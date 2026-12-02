@@ -31,7 +31,13 @@ Open **VaultOps → Shadow pilot**. Choose **Try sample exports**, or import red
 
 Download the [ticket example](apps/web/public/shadow/tickets.json) and [billing example](apps/web/public/shadow/billing.json) as import templates. Each names its authenticated tenant, source and timezone-aware export time. Supply one latest row per merchant and source ID, timestamps with offsets and positive integer amounts in the currency’s minor unit. Use null for unavailable ticket charge, amount or claim references, and `unclear` for ambiguous promises. Include all related tickets and refunds in the merchant cohort, including failures and pending entries. Partial exports can hide related records.
 
-The authenticated `POST /v1/vaultops/shadow/reconcile` accepts `{"tickets": <ticket export>, "billing": <billing export>}`. It compares records in memory and returns the report. It makes no provider calls or journal writes. The queue lasts for the current view. The separate refund simulator runs the original golden fixture.
+The authenticated `POST /v1/vaultops/shadow/reconcile` accepts `{"tickets": <ticket export>, "billing": <billing export>}`. It compares records in memory and reads the tenant’s recorded reviews. The separate refund simulator runs the original golden fixture.
+
+Expand a flagged case and enter an operator name, decision and reason. **Keep in queue for follow-up** retains the case under **Needs decision**. **Mark review complete** moves it to **Reviewed** for the evidence shown. A new decision appends a revision, including when an operator reopens a review. Reimporting the same evidence restores its review state. Changed evidence on a flagged case requires a fresh review. **Matched** continues to describe the independent reconciliation result.
+
+**View audit trail** works without reimporting files. Each tenant’s database keeps the server timestamp, self-reported operator name, decision, rationale, source references, snapshot times, flags and evidence fingerprint. Tenant credentials authenticate access; the name field is an operator attribution supplied by the reviewer. Full exports remain transient. `POST /v1/vaultops/shadow/cases/{case_id}/decisions` verifies the snapshots, evidence hash and expected revision before appending. `GET /v1/vaultops/shadow/audit` supports optional `case_id` and `before` filters. Recording a review has no support or billing connector side effects.
+
+For authenticated individual attribution, set the tenant's value in `AGENT_TENANT_KEYS` to a mapping of operator names to distinct bearer credentials, for example `{"acme":{"Alex":"<alex-secret>","Sam":"<sam-secret>"}}`. VaultOps binds each decision to the name on the credential. The audit trail labels that attribution as authenticated. A shared tenant credential or demo session uses a self-reported name.
 
 ### Configuration boundaries
 

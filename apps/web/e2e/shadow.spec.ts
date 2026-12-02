@@ -17,13 +17,11 @@ test("reconciles two imported snapshots into a read-only decision queue", async 
   await page.getByRole("button", { name: /VaultOps/ }).click();
   const source = JSON.parse(readFileSync("public/shadow/tickets.json", "utf8"));
   source.source = "Partner support snapshot";
-  await page
-    .getByLabel("Support tickets (JSON)")
-    .setInputFiles({
-      name: "partner.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(source)),
-    });
+  await page.getByLabel("Support tickets (JSON)").setInputFiles({
+    name: "partner.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(source)),
+  });
   await page
     .getByLabel("Billing records (JSON)")
     .setInputFiles("public/shadow/billing.json");
@@ -43,5 +41,72 @@ test("reconciles two imported snapshots into a read-only decision queue", async 
     ),
   ).toBe(true);
   expect(posts).toEqual(["/v1/vaultops/shadow/reconcile"]);
+  expect(errors).toEqual([]);
+});
+
+test("records a review and preserves its reasons across reload", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /VaultOps/ }).click();
+  for (const [file, label] of [
+    ["tickets", "Support tickets (JSON)"],
+    ["billing", "Billing records (JSON)"],
+  ]) {
+    const data = JSON.parse(
+      readFileSync("public/shadow/" + file + ".json", "utf8"),
+    );
+    for (const row of data.records)
+      row.merchant_id = "review-" + info.project.name;
+    await page
+      .getByLabel(label)
+      .setInputFiles({
+        name: file + ".json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+  }
+  await page.getByRole("button", { name: "Reconcile exports" }).click();
+  const card = page
+    .locator("details.shadow-case")
+    .filter({ has: page.getByText("ch_401", { exact: true }) });
+  await card.locator("summary").first().click();
+  await card.getByLabel("Operator name").fill("Case reviewer");
+  await card
+    .getByLabel("Reason", { exact: true })
+    .fill("Awaiting confirmation from billing");
+  await card.getByRole("button", { name: "Record decision" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Follow-up required recorded",
+  );
+  await expect(
+    page.getByRole("button", { name: "Needs decision (3)" }),
+  ).toBeVisible();
+  await card
+    .getByLabel("Decision", { exact: true })
+    .selectOption("review_complete");
+  await card
+    .getByLabel("Reason", { exact: true })
+    .fill("Confirmed one refund for both tickets");
+  await card.getByRole("button", { name: "Record decision" }).click();
+  await expect(
+    page.getByRole("button", { name: "Needs decision (2)" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Reviewed (1)" }).click();
+  await expect(card).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "View audit trail" }).click();
+  const entries = page
+    .getByRole("region", { name: "Decision history" })
+    .locator("article")
+    .filter({ hasText: "review-" + info.project.name + " / ch_401" });
+  await expect(entries).toHaveCount(2);
+  await expect(entries.first()).toContainText("Confirmed one refund");
+  await expect(entries.last()).toContainText("Awaiting confirmation");
   expect(errors).toEqual([]);
 });

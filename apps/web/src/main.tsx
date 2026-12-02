@@ -64,6 +64,7 @@ function App() {
   const [events, setEvents] = useState<TraceEvent[]>([]);
   const [session, setSession] = useState<{
     tenant_id: string;
+    operator?: string;
     model_id: string;
   } | null>(null);
   const [busy, setBusy] = useState(false),
@@ -195,7 +196,12 @@ function App() {
             </div>
           )}
           {shadow ? (
-            session && <ShadowPilot tenant={session.tenant_id} />
+            session && (
+              <ShadowPilot
+                tenant={session.tenant_id}
+                operator={session.operator}
+              />
+            )
           ) : (
             <section className="brief">
               <div>

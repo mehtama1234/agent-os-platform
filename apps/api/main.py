@@ -23,7 +23,8 @@ from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.tinker_adapter import learner_for
 from packages.products.base import ROOT
 from packages.products.registry import PRODUCTS
-from packages.products.vaultops.shadow import ShadowInput, reconcile
+from packages.products.vaultops.shadow import ShadowInput
+from .shadow_reviews import Decision, ReviewStore
 from .proxy import execute_preview
 from .runs import advance, approve, emit
 
@@ -60,6 +61,7 @@ def create_app(url=None, access=None):
 
     app = FastAPI(title="Agent OS", lifespan=lifespan)
     app.state.journal = journal
+    reviews = ReviewStore(journal.engine)
 
     def tenant(request: Request):
         auth = request.headers.get("authorization", "").removeprefix(
@@ -67,9 +69,12 @@ def create_app(url=None, access=None):
         ) or request.cookies.get("agent_session", "")
         if not tokens and not auth:
             return "demo"
-        for name, key in tokens.items():
-            if key and hmac.compare_digest(auth.encode(), key.encode()):
-                return name
+        for name, grant in tokens.items():
+            credentials = grant if isinstance(grant, dict) else {None: grant}
+            for operator, key in credentials.items():
+                if key and hmac.compare_digest(auth.encode(), key.encode()):
+                    request.state.operator = operator
+                    return name
         raise HTTPException(401, "Tenant credential required")
 
     async def load(owner, key):
@@ -85,15 +90,29 @@ def create_app(url=None, access=None):
         )
 
     @app.get("/v1/session")
-    def session(owner=Depends(tenant)):
-        return {"tenant_id": owner, "model_id": policy.model_id}
+    def session(request: Request, owner=Depends(tenant)):
+        result = {"tenant_id": owner, "model_id": policy.model_id}
+        if operator := getattr(request.state, "operator", None):
+            result["operator"] = operator
+        return result
 
     @app.post("/v1/vaultops/shadow/reconcile")
-    def shadow(body: ShadowInput, response: Response, owner=Depends(tenant)):
-        if body.tickets.tenant_id != owner or body.billing.tenant_id != owner:
-            raise HTTPException(403, "Both exports must belong to the authenticated tenant")
+    async def shadow(body: ShadowInput, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
-        return reconcile(body)
+        return await reviews.report(owner, body)
+
+    @app.post("/v1/vaultops/shadow/cases/{case_id}/decisions")
+    async def record_decision(case_id: str, body: Decision, request: Request, response: Response, owner=Depends(tenant)):
+        response.headers["Cache-Control"] = "no-store"
+        operator = getattr(request.state, "operator", None)
+        if operator and body.operator != operator:
+            raise HTTPException(403, "Operator does not match the authenticated credential")
+        return await reviews.record(owner, case_id, body, authenticated=bool(operator))
+
+    @app.get("/v1/vaultops/shadow/audit")
+    async def audit(response: Response, case_id: str | None = None, before: int | None = None, owner=Depends(tenant)):
+        response.headers["Cache-Control"] = "no-store"
+        return await reviews.history(owner, case_id, before)
 
     @app.post("/v1/session")
     def login(response: Response, request: Request, owner=Depends(tenant)):
