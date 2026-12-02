@@ -1,16 +1,20 @@
 # Platform North Star: Multi-Product Agent OS Company Vision
 
-> **Company Thesis:** *Model intelligence commoditizes every 6 months; **containment, verification, TITO trace data, and human-trust ergonomics** compound forever.*
+**North Star · December 2026.** A team should be able to delegate a recurring decision, name the conditions under which an agent may act, and find out when the result in the business system diverges from what it authorized. The person accountable for the outcome should spend their time on those exceptions. Our measure of progress is how many eligible cases reach a correct, independently confirmed disposition per paid hour of operations and review work, subject to a hard limit on unauthorized actions.
+
+**First commercial bet.** Start with VaultOps in shadow mode for support teams that reconcile refunds with a separate billing system. Sell to the operations leader who owns both queue time and corrections. Integrate with the support agent the team already uses. Keep ForgeProof as the engineering reference, use CiteDesk to pin the evidence behind decisions, and operate ScottyStudio internally until customers demonstrate demand for it separately. These are proposed investment priorities. The four offline fixtures establish engineering feasibility. Customer demand, integration cost and willingness to pay still need field evidence.
+
+The [founding strategy and field test](FOUNDING-STRATEGY.md) evaluates competing products, describes one case from intake through settlement, and specifies when to abandon this bet.
 
 ## 1. Why Single-Vertical Agent Wrappers Die — And Why a 4-Plane Substrate Wins
-Most AI agent startups build a thin prompt scaffold around a frontier LLM API for one vertical. Six months later, the foundation lab absorbs that scaffold's tricks into model weights (*Neubig's Harness-to-Weights rule*, CMU 11-768 L1), and the wrapper's moat evaporates.
+Model upgrades can absorb prompting techniques. They can also make existing business software a stronger competitor. The case for a shared substrate rests on whether the next workflow can reuse the first workflow's authorization, evidence and recovery machinery at materially lower implementation cost.
 
 A **Multi-Product Agent Company** wins by inverting the architecture:
 - Build **one durable 4-Plane Agent OS Substrate** grounded in the **6 Fundamental Limits** (`boundary_constraint`, `waiting_or_movement`, `incentive_or_proxy_gap`, `information`, `sample_support`, `feedback_or_delay`).
 - Launch **four flagship vertical products** on top of that single substrate, where each vertical plugs in only two domain-specific adapters:
   1. **A Scoped Action Space & Sandbox Runtime** (tools, APIs, containers, credential scopes).
   2. **An Immutable Domain Verifier Cage** (tests, schema checks, policy monitors, citation grounders).
-- Every user session across all 4 products feeds **Token-In Token-Out (TITO) verified trajectories** back into the shared Eval & RL Flywheel—making every product faster, safer, and cheaper over time.
+- Tenant-authorized sessions with exact TITO and independently checked outcomes can enter that tenant's evaluation corpus. Training requires a separate grant, adequate sample support and a measured advantage over improving the harness.
 
 ## 2. The 4-Plane Agent OS Architecture
 
