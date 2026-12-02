@@ -1,0 +1,84 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:context-economics-and-compaction",
+  "kind": "domain_synthesis",
+  "domain_id": "cmu-11768-ai-agents-concepts-research",
+  "title": "Why do long agent loops get slow and forget rules when summarized?",
+  "question_and_purpose": "Why does a thirty-step helper suddenly get slow and costly, and why can summarizing old notes erase a clear safety rule?",
+  "prior_understanding": "familiar_with_llm_chat_not_agent_systems",
+  "everyday_words": [
+    "notes",
+    "reuse",
+    "summary",
+    "rules",
+    "cost"
+  ],
+  "layer_1_plain_answer": "Every new step rereads all earlier notes, so total reading work grows fast. Keeping the top of the notes unchanged lets the computer reuse past work and slash cost. When you shrink old middle notes into a summary, pin strict rules outside the summary so they never vanish.",
+  "why_ladder": {
+    "what_changed": "Long-horizon agents keep leading prompt prefixes byte-identical for KV-cache reuse, isolate noisy sub-tasks in sub-agents, and compact middle turns above a token threshold while pinning system rules verbatim.",
+    "why_it_helps": "Prefix stability reuses precomputed attention tensors instead of recomputing them every turn, while bounded compaction caps per-turn memory movement without erasing standing constraints.",
+    "why_that_matters": "It breaks the waiting_or_movement wall of quadratic multi-turn prefill: our local verification shows stable prefix caching cuts 30-turn billable tokens by 84.9% while pinning rules keeps constraint survival at 100% across compactions.",
+    "fundamental_limit": "waiting_or_movement",
+    "simple_picture": "A clinic shift handoff that keeps the patient's red allergy wristband fixed on the chart while condensing yesterday's hourly logs onto one index card.",
+    "disproof_test": "If mutating line 1 of a multi-turn prompt caused zero latency or token-cost increase, or if lossy summarization never dropped standing user rules across long runs, prefix stability and rule pinning would be unnecessary."
+  },
+  "familiar_situation": {
+    "example": "Reading a thick manual by keeping a bookmark on finished chapters instead of photocopying every earlier page onto the desk before reading each new paragraph.",
+    "what_analogy_does_not_preserve": "A human reader still remembers critical warnings from earlier chapters even after closing them, whereas a stateless language model has zero memory outside its active prompt tokens."
+  },
+  "concepts": [
+    {
+      "word": "reuse",
+      "meaning": "Serving precomputed attention states when the leading prompt tokens match the previous turn byte-for-byte."
+    },
+    {
+      "word": "summary",
+      "meaning": "Replacing old middle turns with compact working memory once context crosses a token threshold."
+    },
+    {
+      "word": "rules",
+      "meaning": "Standing safety and task constraints pinned verbatim outside lossy summaries."
+    }
+  ],
+  "relationships": [
+    "Any edit near the start of a prompt invalidates cached prefixes for every token that follows it.",
+    "Repeated unpinned compaction compounds the probability that a standing constraint is silently dropped."
+  ],
+  "mechanism": [
+    "Keep static system prompt, pinned safety rules, and task description fixed at the top of the prompt.",
+    "Append assistant actions and tool observations strictly at the tail so prefix KV caches hit every turn.",
+    "When total tokens cross the threshold (e.g., 6,000 tokens), summarize only the middle turns while preserving the pinned header and latest tool step verbatim."
+  ],
+  "boundary": "Over-aggressive compaction erases subtle intermediate error traces needed for debugging, and compaction itself incurs a one-time cache reset on the compacted turn.",
+  "precise_terms": [
+    {
+      "term": "KV-Cache Prefix Stability",
+      "plain_anchor": "Keeping leading notes unchanged so past attention work is reused"
+    },
+    {
+      "term": "Pinned-Rule Context Compaction",
+      "plain_anchor": "Summarizing middle turns while keeping strict rules verbatim outside the summary"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/context-economics-and-compaction.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Over-aggressive compaction erases subtle intermediate error traces needed for debugging, and compaction itself incurs a one-time cache reset on the compacted turn.",
+    "source_sha256": "ed34d22fcf672c074f7a9761263603be5decc6b07529dedc0c7b83b4ecf361b3"
+  },
+  "challenge": "Does a 1-million-token context window eliminate the need for compaction? No—even when tokens fit in memory, quadratic prefill cost, attention dilution over noisy logs, and KV-cache memory pressure still degrade latency and accuracy.",
+  "transfer": {
+    "scenario": "An engineering team prepends the live wall-clock timestamp to line 1 of its coding agent's system prompt on every turn and triggers full-history summarization every 8 turns.",
+    "question": "What two failure modes will this design cause, and how should the prompt layout be fixed?"
+  },
+  "rubric": {
+    "strong": "Identifies that line-1 timestamps bust KV-cache prefix reuse on every turn (spiking cost/latency) and that full-history summarization risks dropping standing rules; moves dynamic state to the tail and pins rules verbatim.",
+    "partial": "Catches either the cache-busting timestamp or the lossy summary risk, but not both.",
+    "misconception": "Assumes changing 10 timestamp tokens only costs 10 extra tokens of compute."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

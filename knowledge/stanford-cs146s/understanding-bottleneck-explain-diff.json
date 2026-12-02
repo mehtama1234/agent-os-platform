@@ -1,0 +1,61 @@
+{
+  "id": "course_concept:understanding-bottleneck-explain-diff",
+  "title": "Understanding as the New Bottleneck & Explain-Diff Comprehension Checks",
+  "kind": "course_concept",
+  "provenance": {
+    "source": "raw-material/readings/curated-studies-and-readings.md",
+    "sha256": "5c6e9385540fdedd5e802b1af8266af8239d5a5e079f42e29fb56a004993d7fc",
+    "inspection_scope": "selected_sections_read"
+  },
+  "review_status": "draft_awaiting_meaning_review",
+  "claims_allowed": false,
+  "why_ladder": {
+    "what_changed": "CS146S highlights Geoffrey Litt's thesis ('Understanding is the new bottleneck') and the `explain-diff` skill: turning an AI-written patch into a structured visual/behavioral walkthrough and actively quizzing the human author before merge.",
+    "why_it_helps": "AI-written diffs look locally neat and idiomatic even when they violate subtle cross-module invariants; forcing the human owner to answer targeted behavioral questions about the diff exposes comprehension gaps *before* the code enters production.",
+    "why_that_matters": "It closes the incentive_or_proxy_gap between 'the diff looked clean when I skimmed it' and 'I actually know what this patch changes and what it could break when paged at 3 a.m.'",
+    "fundamental_limit": "incentive_or_proxy_gap",
+    "simple_picture": "Before signing off on a contract drafted by an assistant, a lawyer must answer three pointed questions about what happens if the partner defaults—catching a hidden clause they skimmed past.",
+    "disproof_test": "If developers who skimmed AI diffs without behavioral walkthroughs diagnosed production regressions in that code just as accurately as developers who passed comprehension checks, understanding would not be a bottleneck."
+  },
+  "mml": {
+    "question_and_purpose": "When an AI writes clean-looking code in seconds, why is skimming the diff a risky way to approve it?",
+    "everyday_words": [
+      "neat",
+      "skim",
+      "quiz",
+      "hidden",
+      "own"
+    ],
+    "layer_1_plain_answer": "AI code almost always looks neat on the surface, which lulls a tired reader into a quick skim. A short walkthrough plus a sharp quiz forces you to spot hidden side effects before you own the change in production.",
+    "answer_changing_condition": "If the change is strictly isolated behind a formal contract with complete automated verification (like a pure formatter or generated schema), deep human line-by-line comprehension adds little safety.",
+    "familiar_situation": "Think of nodding along while someone solves a math problem on a whiteboard—everything looks smooth until you try to explain step four yourself and realize a sign flipped.",
+    "what_analogy_does_not_preserve": "On a whiteboard, only one student is fooled, whereas merging uncomprehended code transfers silent maintenance debt to the entire on-call team.",
+    "transfer": {
+      "unfamiliar_puzzle": "A junior engineer uses a coding agent to submit a 600-line caching layer. All unit tests pass, but during an outage two weeks later neither the author nor the reviewer can explain how cache invalidation behaves on partial failure. What pre-merge practice would have caught this gap?",
+      "same_mechanism_note": "Both cases hit the incentive_or_proxy_gap limit: passing local tests and neat syntax create an illusion of competence that only an active behavioral walkthrough and comprehension quiz exposes."
+    },
+    "rubric": {
+      "strong": "Proposes an explain-diff style behavioral walkthrough and active comprehension check (requiring the author to explain failure modes and invariants without reopening the file) before merge, plus scoping diffs smaller.",
+      "partial": "Recommends writing a better PR description, but does not include active verification of the author's understanding.",
+      "misconception": "Assumes green unit tests mean nobody on the team needs to understand how the caching layer behaves under failure."
+    },
+    "precise_terms": [
+      {
+        "term": "Explain-Diff Comprehension Skill",
+        "plain_meaning": "A workflow that transforms a code patch into a structured behavioral walkthrough and quizzes the human owner on edge cases before merge."
+      },
+      {
+        "term": "Illusion of Local Correctness",
+        "plain_meaning": "The tendency of LLM-generated code to look syntactically clean locally while harboring silent architectural or trust-boundary blind spots."
+      }
+    ],
+    "evidence": {
+      "source_spans": [
+        "curated-studies-and-readings.md section 3: Geoffrey Litt's 'Understanding is the new bottleneck' and explain-diff skill featured in Mihail Eric's Nov 2026 CS146S Latent Space episode.",
+        "week3/assignment.md line 44: PR review skill rubric requiring exact file/line citations separating blockers from suggestions."
+      ],
+      "evidence_boundaries": "Captures the CS146S Fall 2026 comprehension-bottleneck framing; no controlled RCT benchmark on explain-diff is claimed.",
+      "verification_script": "none"
+    }
+  }
+}

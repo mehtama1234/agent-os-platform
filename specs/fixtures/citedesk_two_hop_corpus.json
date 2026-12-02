@@ -1,0 +1,21 @@
+{
+  "fixture_id": "citedesk_two_hop_exhibit_debt",
+  "product": "citedesk",
+  "source_inspiration": "CMU 11-768 Lecture 10 multi-hop deep research",
+  "question": "What is Acme Corp's total off-balance-sheet debt including subsidiary guarantees?",
+  "documents": [
+    {
+      "doc_id": "10k_main_note4",
+      "sha256": "a1b2c3d4e5f60000000000000000000000000000000000000000000000000001",
+      "text": "Note 4 (Debt): Acme Corp carries $120M in senior notes. Additional subsidiary credit guarantees are detailed separately in Exhibit 21.4 (Helios Holdings LLC)."
+    },
+    {
+      "doc_id": "exhibit_21_4_helios",
+      "sha256": "a1b2c3d4e5f60000000000000000000000000000000000000000000000000002",
+      "text": "Exhibit 21.4 — Helios Holdings LLC: Acme Corp unconditionally guarantees $45M in Helios equipment lease obligations maturing in 2028."
+    }
+  ],
+  "expected_hops": 2,
+  "expected_total_usd_millions": 165,
+  "required_cited_docs": ["10k_main_note4", "exhibit_21_4_helios"]
+}

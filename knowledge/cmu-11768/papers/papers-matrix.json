@@ -1,0 +1,1240 @@
+{
+  "source": "raw-material/readings/arxiv-papers-digest.json",
+  "total_papers": 61,
+  "by_theme": {
+    "1. Harness Loops & Tool Protocols": 6,
+    "3. Skills, Memory & Grounded Planning": 21,
+    "4. Vertical Domains (Coding, GUI, Deep Research)": 14,
+    "5. Trajectory SFT & Group RL": 6,
+    "7. Evals, Sandboxing & Monitoring": 1,
+    "8. Test-Time Search, Frameworks & Trust": 13
+  },
+  "by_limit": {
+    "boundary_constraint": 7,
+    "feedback_or_delay": 10,
+    "incentive_or_proxy_gap": 6,
+    "information": 22,
+    "sample_support": 11,
+    "waiting_or_movement": 5
+  },
+  "by_half_life": {
+    "active_systems_moat": 36,
+    "durable_law": 21,
+    "temporary_harness_patch": 4
+  },
+  "by_platform_plane": {
+    "Plane 1 · Execution & Security": 18,
+    "Plane 2 · Verification & Eval": 5,
+    "Plane 3 · Self-Improving Flywheel": 16,
+    "Plane 4 · Trust & Delegation UX": 8,
+    "Vertical Products (Ops / Research)": 14
+  },
+  "papers": [
+    {
+      "arxiv_id": "2210.03629",
+      "published": "2022-10-06",
+      "label": "ReAct",
+      "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+      "authors": [
+        "Shunyu Yao",
+        "Jeffrey Zhao",
+        "Dian Yu",
+        "Nan Du",
+        "Izhak Shafran"
+      ],
+      "session": "Course Overview: What Is an Agent?",
+      "theme": "1. Harness Loops & Tool Protocols",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "boundary_constraint",
+      "half_life": "durable_law",
+      "core_finding": "While large language models (LLMs) have demonstrated impressive capabilities across tasks in language understanding and interactive decision making, their abilities for reasoning (e.g.",
+      "url": "https://arxiv.org/abs/2210.03629"
+    },
+    {
+      "arxiv_id": "2302.04761",
+      "published": "2023-02-09",
+      "label": "Toolformer",
+      "title": "Toolformer: Language Models Can Teach Themselves to Use Tools",
+      "authors": [
+        "Timo Schick",
+        "Jane Dwivedi-Yu",
+        "Roberto Dessì",
+        "Roberta Raileanu",
+        "Maria Lomeli"
+      ],
+      "session": "Agent Capabilities 1: Tool Use",
+      "theme": "1. Harness Loops & Tool Protocols",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "boundary_constraint",
+      "half_life": "active_systems_moat",
+      "core_finding": "Language models (LMs) exhibit remarkable abilities to solve new tasks from just a few examples or textual instructions, especially at scale.",
+      "url": "https://arxiv.org/abs/2302.04761"
+    },
+    {
+      "arxiv_id": "2402.01030",
+      "published": "2024-02-01",
+      "label": "CodeAct",
+      "title": "Executable Code Actions Elicit Better LLM Agents",
+      "authors": [
+        "Xingyao Wang",
+        "Yangyi Chen",
+        "Lifan Yuan",
+        "Yizhe Zhang",
+        "Yunzhu Li"
+      ],
+      "session": "Agent Capabilities 1: Tool Use",
+      "theme": "1. Harness Loops & Tool Protocols",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "boundary_constraint",
+      "half_life": "active_systems_moat",
+      "core_finding": "Large Language Model (LLM) agents, capable of performing a broad range of actions, such as invoking tools and controlling robots, show great potential in tackling real-world challenges.",
+      "url": "https://arxiv.org/abs/2402.01030"
+    },
+    {
+      "arxiv_id": "2403.15452",
+      "published": "2024-03-18",
+      "label": "What Are Tools Anyway?",
+      "title": "What Are Tools Anyway? A Survey from the Language Model Perspective",
+      "authors": [
+        "Zhiruo Wang",
+        "Zhoujun Cheng",
+        "Hao Zhu",
+        "Daniel Fried",
+        "Graham Neubig"
+      ],
+      "session": "Agent Capabilities 1: Tool Use",
+      "theme": "1. Harness Loops & Tool Protocols",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "boundary_constraint",
+      "half_life": "durable_law",
+      "core_finding": "Language models (LMs) are powerful yet mostly for text generation tasks.",
+      "url": "https://arxiv.org/abs/2403.15452"
+    },
+    {
+      "arxiv_id": "2411.15100",
+      "published": "2024-11-22",
+      "label": "XGrammar",
+      "title": "XGrammar: Flexible and Efficient Structured Generation Engine for Large Language Models",
+      "authors": [
+        "Yixin Dong",
+        "Charlie F. Ruan",
+        "Yaxing Cai",
+        "Ruihang Lai",
+        "Ziyi Xu"
+      ],
+      "session": "Agent Capabilities 1: Tool Use",
+      "theme": "1. Harness Loops & Tool Protocols",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "boundary_constraint",
+      "half_life": "durable_law",
+      "core_finding": "The applications of LLM Agents are becoming increasingly complex and diverse, leading to a high demand for structured outputs that can be parsed into code, structured function calls, and...",
+      "url": "https://arxiv.org/abs/2411.15100"
+    },
+    {
+      "arxiv_id": "2512.24601",
+      "published": "2025-12-31",
+      "label": "Recursive Language Models",
+      "title": "Recursive Language Models",
+      "authors": [
+        "Alex L. Zhang",
+        "Tim Kraska",
+        "Omar Khattab"
+      ],
+      "session": "Search 2: Tree Search",
+      "theme": "1. Harness Loops & Tool Protocols",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "boundary_constraint",
+      "half_life": "active_systems_moat",
+      "core_finding": "We study allowing large language models (LLMs) to process arbitrarily long prompts through the lens of inference-time scaling.",
+      "url": "https://arxiv.org/abs/2512.24601"
+    },
+    {
+      "arxiv_id": "2204.01691",
+      "published": "2022-04-04",
+      "label": "SayCan",
+      "title": "Do As I Can, Not As I Say: Grounding Language in Robotic Affordances",
+      "authors": [
+        "Michael Ahn",
+        "Anthony Brohan",
+        "Noah Brown",
+        "Yevgen Chebotar",
+        "Omar Cortes"
+      ],
+      "session": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "Large language models can encode a wealth of semantic knowledge about the world.",
+      "url": "https://arxiv.org/abs/2204.01691"
+    },
+    {
+      "arxiv_id": "2205.10625",
+      "published": "2022-05-21",
+      "label": "Least-to-Most Prompting",
+      "title": "Least-to-Most Prompting Enables Complex Reasoning in Large Language Models",
+      "authors": [
+        "Denny Zhou",
+        "Nathanael Schärli",
+        "Le Hou",
+        "Jason Wei",
+        "Nathan Scales"
+      ],
+      "session": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "temporary_harness_patch",
+      "core_finding": "Chain-of-thought prompting has demonstrated remarkable performance on various natural language reasoning tasks.",
+      "url": "https://arxiv.org/abs/2205.10625"
+    },
+    {
+      "arxiv_id": "2209.07753",
+      "published": "2022-09-16",
+      "label": "Code as Policies",
+      "title": "Code as Policies: Language Model Programs for Embodied Control",
+      "authors": [
+        "Jacky Liang",
+        "Wenlong Huang",
+        "Fei Xia",
+        "Peng Xu",
+        "Karol Hausman"
+      ],
+      "session": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "temporary_harness_patch",
+      "core_finding": "Large language models (LLMs) trained on code completion have been shown to be capable of synthesizing simple Python programs from docstrings [1].",
+      "url": "https://arxiv.org/abs/2209.07753"
+    },
+    {
+      "arxiv_id": "2210.02406",
+      "published": "2022-10-05",
+      "label": "Decomposed Prompting",
+      "title": "Decomposed Prompting: A Modular Approach for Solving Complex Tasks",
+      "authors": [
+        "Tushar Khot",
+        "Harsh Trivedi",
+        "Matthew Finlayson",
+        "Yao Fu",
+        "Kyle Richardson"
+      ],
+      "session": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "temporary_harness_patch",
+      "core_finding": "Few-shot prompting is a surprisingly powerful way to use Large Language Models (LLMs) to solve various tasks.",
+      "url": "https://arxiv.org/abs/2210.02406"
+    },
+    {
+      "arxiv_id": "2305.10601",
+      "published": "2023-05-17",
+      "label": "Tree of Thoughts",
+      "title": "Tree of Thoughts: Deliberate Problem Solving with Large Language Models",
+      "authors": [
+        "Shunyu Yao",
+        "Dian Yu",
+        "Jeffrey Zhao",
+        "Izhak Shafran",
+        "Thomas L. Griffiths"
+      ],
+      "session": "Search 2: Tree Search",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "temporary_harness_patch",
+      "core_finding": "Language models are increasingly being deployed for general problem solving across a wide range of tasks, but are still confined to token-level, left-to-right decision-making processes du...",
+      "url": "https://arxiv.org/abs/2305.10601"
+    },
+    {
+      "arxiv_id": "2310.08560",
+      "published": "2023-10-12",
+      "label": "MemGPT",
+      "title": "MemGPT: Towards LLMs as Operating Systems",
+      "authors": [
+        "Charles Packer",
+        "Sarah Wooders",
+        "Kevin Lin",
+        "Vivian Fang",
+        "Shishir G. Patil"
+      ],
+      "session": "Agent Capabilities 3: Skills and Memory",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "Large language models (LLMs) have revolutionized AI, but are constrained by limited context windows, hindering their utility in tasks like extended conversations and document analysis.",
+      "url": "https://arxiv.org/abs/2310.08560"
+    },
+    {
+      "arxiv_id": "2401.13649",
+      "published": "2024-01-24",
+      "label": "VisualWebArena",
+      "title": "VisualWebArena: Evaluating Multimodal Agents on Realistic Visual Web Tasks",
+      "authors": [
+        "Jing Yu Koh",
+        "Robert Lo",
+        "Lawrence Jang",
+        "Vikram Duvvur",
+        "Ming Chong Lim"
+      ],
+      "session": "Computer Use Agents",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "active_systems_moat",
+      "core_finding": "Autonomous agents capable of planning, reasoning, and executing actions on the web offer a promising avenue for automating computer tasks.",
+      "url": "https://arxiv.org/abs/2401.13649"
+    },
+    {
+      "arxiv_id": "2407.01476",
+      "published": "2024-07-01",
+      "label": "Tree Search for Language Model Agents",
+      "title": "Tree Search for Language Model Agents",
+      "authors": [
+        "Jing Yu Koh",
+        "Stephen McAleer",
+        "Daniel Fried",
+        "Ruslan Salakhutdinov"
+      ],
+      "session": "Search 2: Tree Search",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "active_systems_moat",
+      "core_finding": "Autonomous agents powered by language models (LMs) have demonstrated promise in their ability to perform decision-making tasks such as web automation.",
+      "url": "https://arxiv.org/abs/2407.01476"
+    },
+    {
+      "arxiv_id": "2409.07429",
+      "published": "2024-09-11",
+      "label": "Agent Workflow Memory (AWM)",
+      "title": "Agent Workflow Memory",
+      "authors": [
+        "Zora Zhiruo Wang",
+        "Jiayuan Mao",
+        "Daniel Fried",
+        "Graham Neubig"
+      ],
+      "session": "Agent Capabilities 3: Skills and Memory",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "Despite the potential of language model-based agents to solve real-world tasks such as web navigation, current methods still struggle with long-horizon tasks with complex action trajectories.",
+      "url": "https://arxiv.org/abs/2409.07429"
+    },
+    {
+      "arxiv_id": "2411.06559",
+      "published": "2024-11-10",
+      "label": "WebDreamer: Model-Based Planning for Web Agents",
+      "title": "Is Your LLM Secretly a World Model of the Internet? Model-Based Planning for Web Agents",
+      "authors": [
+        "Yu Gu",
+        "Kai Zhang",
+        "Yuting Ning",
+        "Boyuan Zheng",
+        "Boyu Gou"
+      ],
+      "session": "Search 2: Tree Search",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "active_systems_moat",
+      "core_finding": "Language agents based on large language models (LLMs) have demonstrated great promise in automating web-based tasks.",
+      "url": "https://arxiv.org/abs/2411.06559"
+    },
+    {
+      "arxiv_id": "2503.09572",
+      "published": "2025-03-12",
+      "label": "Plan-and-Act",
+      "title": "Plan-and-Act: Improving Planning of Agents for Long-Horizon Tasks",
+      "authors": [
+        "Lutfi Eren Erdogan",
+        "Nicholas Lee",
+        "Sehoon Kim",
+        "Suhong Moon",
+        "Hiroki Furuta"
+      ],
+      "session": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "Large language models (LLMs) have shown remarkable advancements in enabling language agents to tackle simple tasks.",
+      "url": "https://arxiv.org/abs/2503.09572"
+    },
+    {
+      "arxiv_id": "2504.06821",
+      "published": "2025-04-09",
+      "label": "Agent Skill Induction (ASI)",
+      "title": "Inducing Programmatic Skills for Agentic Tasks",
+      "authors": [
+        "Zora Zhiruo Wang",
+        "Apurva Gandhi",
+        "Graham Neubig",
+        "Daniel Fried"
+      ],
+      "session": "Agent Capabilities 3: Skills and Memory",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "To succeed in common digital tasks such as web navigation, agents must carry out a variety of specialized tasks such as searching for products or planning a travel route.",
+      "url": "https://arxiv.org/abs/2504.06821"
+    },
+    {
+      "arxiv_id": "2506.06576",
+      "published": "2025-06-06",
+      "label": "Future of Work with AI Agents: Auditing Automation and Augmentation Potential across the U.S. Workforce",
+      "title": "Future of Work with AI Agents: Auditing Automation and Augmentation Potential across the U.S. Workforce",
+      "authors": [
+        "Yijia Shao",
+        "Humishka Zope",
+        "Yucheng Jiang",
+        "Jiaxin Pei",
+        "David Nguyen"
+      ],
+      "session": "Agents and the Future of Work",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "The rapid rise of compound AI systems (a.k.a., AI agents) is reshaping the labor market, raising concerns about job displacement, diminished human agency, and overreliance on automation.",
+      "url": "https://arxiv.org/abs/2506.06576"
+    },
+    {
+      "arxiv_id": "2506.07976",
+      "published": "2025-06-09",
+      "label": "Thinking vs. Doing",
+      "title": "Thinking vs. Doing: Agents that Reason by Scaling Test-Time Interaction",
+      "authors": [
+        "Junhong Shen",
+        "Hao Bai",
+        "Lunjun Zhang",
+        "Yifei Zhou",
+        "Amrith Setlur"
+      ],
+      "session": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "The current paradigm of test-time scaling relies on generating long reasoning traces (\"thinking\" more) before producing a response.",
+      "url": "https://arxiv.org/abs/2506.07976"
+    },
+    {
+      "arxiv_id": "2509.25140",
+      "published": "2025-09-29",
+      "label": "ReasoningBank",
+      "title": "ReasoningBank: Scaling Agent Self-Evolving with Reasoning Memory",
+      "authors": [
+        "Siru Ouyang",
+        "Jun Yan",
+        "I-Hung Hsu",
+        "Yanfei Chen",
+        "Ke Jiang"
+      ],
+      "session": "Agent Capabilities 3: Skills and Memory",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "With the growing adoption of large language model agents in persistent real-world roles, they naturally encounter continuous streams of tasks.",
+      "url": "https://arxiv.org/abs/2509.25140"
+    },
+    {
+      "arxiv_id": "2602.12670",
+      "published": "2026-02-13",
+      "label": "SkillsBench",
+      "title": "SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks",
+      "authors": [
+        "Xiangyi Li",
+        "Yimin Liu",
+        "Wenbo Chen",
+        "Bingran You",
+        "Zonglin Di"
+      ],
+      "session": "Agent Capabilities 3: Skills and Memory",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "Agent Skills are structured packages of procedural knowledge that augment large language model (LLM) agents at inference time.",
+      "url": "https://arxiv.org/abs/2602.12670"
+    },
+    {
+      "arxiv_id": "2602.16699",
+      "published": "2026-02-18",
+      "label": "Calibrate-Then-Act",
+      "title": "Calibrate-Then-Act: Cost-Aware Exploration in LLM Agents",
+      "authors": [
+        "Wenxuan Ding",
+        "Nicholas Tomlin",
+        "Greg Durrett"
+      ],
+      "session": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "active_systems_moat",
+      "core_finding": "LLM agents are deployed in environments where they must interact to acquire information.",
+      "url": "https://arxiv.org/abs/2602.16699"
+    },
+    {
+      "arxiv_id": "2603.01203",
+      "published": "2026-03-01",
+      "label": "How Well Does Agent Development Reflect Real-World Work?",
+      "title": "How Well Does Agent Development Reflect Real-World Work?",
+      "authors": [
+        "Zora Zhiruo Wang",
+        "Sanidhya Vijayvargiya",
+        "Aspen Chen",
+        "Hanmo Zhang",
+        "Venu Arvind Arangarajan"
+      ],
+      "session": "Agents and the Future of Work",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "AI agents are increasingly developed and evaluated on benchmarks relevant to human work, yet it remains unclear how representative these benchmarking efforts are of the labor market as a...",
+      "url": "https://arxiv.org/abs/2603.01203"
+    },
+    {
+      "arxiv_id": "2606.09833",
+      "published": "2026-04-20",
+      "label": "CollabSkill: Evaluating Human-Agent Collaboration on Real-World Tasks",
+      "title": "CollabSkill: Evaluating Human-Agent Collaboration On Real-World Tasks",
+      "authors": [
+        "Yijia Shao",
+        "Zora Zhiruo Wang",
+        "Neel Ahuja",
+        "Yicheng Wang",
+        "Bowen Liu"
+      ],
+      "session": "Agents and the Future of Work",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "sample_support",
+      "half_life": "active_systems_moat",
+      "core_finding": "AI agents are reshaping the workspace, leading to drastic change of how humans work.",
+      "url": "https://arxiv.org/abs/2606.09833"
+    },
+    {
+      "arxiv_id": "2605.06639",
+      "published": "2026-05-07",
+      "label": "Recursive Agent Optimization (RAO)",
+      "title": "Recursive Agent Optimization",
+      "authors": [
+        "Apurva Gandhi",
+        "Satyaki Chakraborty",
+        "Xiangjun Wang",
+        "Aviral Kumar",
+        "Graham Neubig"
+      ],
+      "session": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "active_systems_moat",
+      "core_finding": "We introduce Recursive Agent Optimization (RAO), a reinforcement learning approach for training recursive agents: agents that can spawn and delegate sub-tasks to new instantiations of the...",
+      "url": "https://arxiv.org/abs/2605.06639"
+    },
+    {
+      "arxiv_id": "2606.01533",
+      "published": "2026-06-01",
+      "label": "Multi-Agent Computer Use (MACU)",
+      "title": "Multi-Agent Computer Use",
+      "authors": [
+        "Jing Yu Koh",
+        "Ruslan Salakhutdinov",
+        "Daniel Fried"
+      ],
+      "session": "Search 2: Tree Search",
+      "theme": "3. Skills, Memory & Grounded Planning",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "feedback_or_delay",
+      "half_life": "active_systems_moat",
+      "core_finding": "Computer use agents (CUAs) today are primarily deployed as single serial agents.",
+      "url": "https://arxiv.org/abs/2606.01533"
+    },
+    {
+      "arxiv_id": "2207.01206",
+      "published": "2022-07-04",
+      "label": "WebShop: Towards Scalable Real-World Web Interaction with Grounded Language Agents",
+      "title": "WebShop: Towards Scalable Real-World Web Interaction with Grounded Language Agents",
+      "authors": [
+        "Shunyu Yao",
+        "Howard Chen",
+        "John Yang",
+        "Karthik Narasimhan"
+      ],
+      "session": "How to Trust Your AI Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Existing benchmarks for grounding language in interactive environments either lack real-world linguistic elements, or prove difficult to scale up due to substantial human involvement in t...",
+      "url": "https://arxiv.org/abs/2207.01206"
+    },
+    {
+      "arxiv_id": "2307.13854",
+      "published": "2023-07-25",
+      "label": "WebArena",
+      "title": "WebArena: A Realistic Web Environment for Building Autonomous Agents",
+      "authors": [
+        "Shuyan Zhou",
+        "Frank F. Xu",
+        "Hao Zhu",
+        "Xuhui Zhou",
+        "Robert Lo"
+      ],
+      "session": "Computer Use Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "With advances in generative AI, there is now potential for autonomous agents to manage daily tasks via natural language commands.",
+      "url": "https://arxiv.org/abs/2307.13854"
+    },
+    {
+      "arxiv_id": "2404.07972",
+      "published": "2024-04-11",
+      "label": "OSWorld",
+      "title": "OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments",
+      "authors": [
+        "Tianbao Xie",
+        "Danyang Zhang",
+        "Jixuan Chen",
+        "Xiaochuan Li",
+        "Siheng Zhao"
+      ],
+      "session": "Computer Use Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Autonomous agents that accomplish complex computer tasks with minimal human interventions have the potential to transform human-computer interaction, significantly enhancing accessibility...",
+      "url": "https://arxiv.org/abs/2404.07972"
+    },
+    {
+      "arxiv_id": "2406.12045",
+      "published": "2024-06-17",
+      "label": "τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains",
+      "title": "$τ$-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains",
+      "authors": [
+        "Shunyu Yao",
+        "Noah Shinn",
+        "Pedram Razavi",
+        "Karthik Narasimhan"
+      ],
+      "session": "How to Trust Your AI Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Existing benchmarks do not test language agents on their interaction with human users or ability to follow domain-specific rules, both of which are vital for deploying them in real world...",
+      "url": "https://arxiv.org/abs/2406.12045"
+    },
+    {
+      "arxiv_id": "2504.12516",
+      "published": "2025-04-16",
+      "label": "BrowseComp",
+      "title": "BrowseComp: A Simple Yet Challenging Benchmark for Browsing Agents",
+      "authors": [
+        "Jason Wei",
+        "Zhiqing Sun",
+        "Spencer Papay",
+        "Scott McKinney",
+        "Jeffrey Han"
+      ],
+      "session": "Domains 3: Deep Research Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "We present BrowseComp, a simple yet challenging benchmark for measuring the ability for agents to browse the web.",
+      "url": "https://arxiv.org/abs/2504.12516"
+    },
+    {
+      "arxiv_id": "2506.11763",
+      "published": "2025-06-13",
+      "label": "DeepResearch Bench",
+      "title": "DeepResearch Bench: A Comprehensive Benchmark for Deep Research Agents",
+      "authors": [
+        "Mingxuan Du",
+        "Benfeng Xu",
+        "Chiwei Zhu",
+        "Xiaorui Wang",
+        "Zhendong Mao"
+      ],
+      "session": "Domains 3: Deep Research Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Deep Research Agents are a prominent category of LLM-based agents.",
+      "url": "https://arxiv.org/abs/2506.11763"
+    },
+    {
+      "arxiv_id": "2507.02825",
+      "published": "2025-07-03",
+      "label": "Establishing Best Practices for Building Rigorous Agentic Benchmarks (Agentic Benchmark Checklist)",
+      "title": "Establishing Best Practices for Building Rigorous Agentic Benchmarks",
+      "authors": [
+        "Yuxuan Zhu",
+        "Tengjun Jin",
+        "Yada Pruksachatkun",
+        "Andy Zhang",
+        "Shu Liu"
+      ],
+      "session": "How to Trust Your AI Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Benchmarks are essential for quantitatively tracking progress in AI.",
+      "url": "https://arxiv.org/abs/2507.02825"
+    },
+    {
+      "arxiv_id": "2508.09123",
+      "published": "2025-08-12",
+      "label": "OpenCUA",
+      "title": "OpenCUA: Open Foundations for Computer-Use Agents",
+      "authors": [
+        "Xinyuan Wang",
+        "Bowen Wang",
+        "Dunjie Lu",
+        "Junlin Yang",
+        "Tianbao Xie"
+      ],
+      "session": "Computer Use Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Vision-language models have demonstrated impressive capabilities as computer-use agents (CUAs) capable of automating diverse computer tasks.",
+      "url": "https://arxiv.org/abs/2508.09123"
+    },
+    {
+      "arxiv_id": "2510.09801",
+      "published": "2025-10-10",
+      "label": "How can we assess human-agent interactions? Case studies in software agent design",
+      "title": "How can we assess human-agent interactions? Case studies in software agent design",
+      "authors": [
+        "Valerie Chen",
+        "Rohit Malhotra",
+        "Xingyao Wang",
+        "Juan Michelini",
+        "Xuhui Zhou"
+      ],
+      "session": "Interaction 2: Human-Agent Interaction",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "While benchmarks measure the accuracy of LLM-powered agents, they mostly assume full automation, failing to represent the collaborative nature of real-world use cases.",
+      "url": "https://arxiv.org/abs/2510.09801"
+    },
+    {
+      "arxiv_id": "2510.24701",
+      "published": "2025-10-28",
+      "label": "Tongyi DeepResearch",
+      "title": "Tongyi DeepResearch Technical Report",
+      "authors": [
+        " Tongyi DeepResearch Team",
+        "Baixuan Li",
+        "Bo Zhang",
+        "Dingchu Zhang",
+        "Fei Huang"
+      ],
+      "session": "Domains 3: Deep Research Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "We present Tongyi DeepResearch, an agentic large language model, which is specifically designed for long-horizon, deep information-seeking research tasks.",
+      "url": "https://arxiv.org/abs/2510.24701"
+    },
+    {
+      "arxiv_id": "2510.25744",
+      "published": "2025-10-29",
+      "label": "Completion ≠ Collaboration: Scaling Collaborative Effort with Agents",
+      "title": "Completion $\\neq$ Collaboration: Scaling Collaborative Effort with Agents",
+      "authors": [
+        "Shannon Zejiang Shen",
+        "Valerie Chen",
+        "Ken Gu",
+        "Alexis Ross",
+        "Zixian Ma"
+      ],
+      "session": "Interaction 2: Human-Agent Interaction",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Current evaluations of agents remain centered around one-shot task completion, failing to account for the inherently iterative and collaborative nature of many real-world problems, where...",
+      "url": "https://arxiv.org/abs/2510.25744"
+    },
+    {
+      "arxiv_id": "2511.19399",
+      "published": "2025-11-24",
+      "label": "DR Tulu",
+      "title": "DR Tulu: Reinforcement Learning with Evolving Rubrics for Deep Research",
+      "authors": [
+        "Rulin Shao",
+        "Akari Asai",
+        "Shannon Zejiang Shen",
+        "Hamish Ivison",
+        "Varsha Kishore"
+      ],
+      "session": "Domains 3: Deep Research Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Deep research agents perform multi-step research to produce long-form, well-attributed answers.",
+      "url": "https://arxiv.org/abs/2511.19399"
+    },
+    {
+      "arxiv_id": "2603.04384",
+      "published": "2026-03-04",
+      "label": "AgentIR",
+      "title": "AgentIR: Reasoning-Aware Retrieval for Deep Research Agents",
+      "authors": [
+        "Zijian Chen",
+        "Xueguang Ma",
+        "Shengyao Zhuang",
+        "Jimmy Lin",
+        "Akari Asai"
+      ],
+      "session": "Domains 3: Deep Research Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Deep Research agents are rapidly emerging as primary consumers of modern retrieval systems.",
+      "url": "https://arxiv.org/abs/2603.04384"
+    },
+    {
+      "arxiv_id": "2605.25624",
+      "published": "2026-05-25",
+      "label": "CUA-Gym",
+      "title": "CUA-Gym: Scaling Verifiable Training Environments and Tasks for Computer-Use Agents",
+      "authors": [
+        "Bowen Wang",
+        "Dunjie Lu",
+        "Junli Wang",
+        "Tianyi Bai",
+        "Shixuan Liu"
+      ],
+      "session": "Computer Use Agents",
+      "theme": "4. Vertical Domains (Coding, GUI, Deep Research)",
+      "platform_plane": "Vertical Products (Ops / Research)",
+      "fundamental_limit": "information",
+      "half_life": "active_systems_moat",
+      "core_finding": "Reinforcement learning with verifiable rewards (RLVR) has driven breakthroughs in domains such as math, tool-use, and software engineering, yet its extension to computer-use agents (CUAs)...",
+      "url": "https://arxiv.org/abs/2605.25624"
+    },
+    {
+      "arxiv_id": "2308.08998",
+      "published": "2023-08-17",
+      "label": "ReST",
+      "title": "Reinforced Self-Training (ReST) for Language Modeling",
+      "authors": [
+        "Caglar Gulcehre",
+        "Tom Le Paine",
+        "Srivatsan Srinivasan",
+        "Ksenia Konyushkova",
+        "Lotte Weerts"
+      ],
+      "session": "Training 2: Reinforcement Learning Basics",
+      "theme": "5. Trajectory SFT & Group RL",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "half_life": "durable_law",
+      "core_finding": "Reinforcement learning from human feedback (RLHF) can improve the quality of large language model's (LLM) outputs by aligning them with human preferences.",
+      "url": "https://arxiv.org/abs/2308.08998"
+    },
+    {
+      "arxiv_id": "2312.06585",
+      "published": "2023-12-11",
+      "label": "ReST-EM",
+      "title": "Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models",
+      "authors": [
+        "Avi Singh",
+        "John D. Co-Reyes",
+        "Rishabh Agarwal",
+        "Ankesh Anand",
+        "Piyush Patil"
+      ],
+      "session": "Training 2: Reinforcement Learning Basics",
+      "theme": "5. Trajectory SFT & Group RL",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "half_life": "durable_law",
+      "core_finding": "Fine-tuning language models~(LMs) on human-generated data remains a prevalent practice.",
+      "url": "https://arxiv.org/abs/2312.06585"
+    },
+    {
+      "arxiv_id": "2402.03300",
+      "published": "2024-02-05",
+      "label": "DeepSeekMath",
+      "title": "DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models",
+      "authors": [
+        "Zhihong Shao",
+        "Peiyi Wang",
+        "Qihao Zhu",
+        "Runxin Xu",
+        "Junxiao Song"
+      ],
+      "session": "Training 2: Reinforcement Learning Basics",
+      "theme": "5. Trajectory SFT & Group RL",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "half_life": "durable_law",
+      "core_finding": "Mathematical reasoning poses a significant challenge for language models due to its complex and structured nature.",
+      "url": "https://arxiv.org/abs/2402.03300"
+    },
+    {
+      "arxiv_id": "2407.21787",
+      "published": "2024-07-31",
+      "label": "Large Language Monkeys: Scaling Inference Compute with Repeated Sampling",
+      "title": "Large Language Monkeys: Scaling Inference Compute with Repeated Sampling",
+      "authors": [
+        "Bradley Brown",
+        "Jordan Juravsky",
+        "Ryan Ehrlich",
+        "Ronald Clark",
+        "Quoc V. Le"
+      ],
+      "session": "Search 1: Reranking and Critic Models",
+      "theme": "5. Trajectory SFT & Group RL",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "half_life": "durable_law",
+      "core_finding": "Scaling the amount of compute used to train language models has dramatically improved their capabilities.",
+      "url": "https://arxiv.org/abs/2407.21787"
+    },
+    {
+      "arxiv_id": "2503.20783",
+      "published": "2025-03-26",
+      "label": "DrGRPO",
+      "title": "Understanding R1-Zero-Like Training: A Critical Perspective",
+      "authors": [
+        "Zichen Liu",
+        "Changyu Chen",
+        "Wenjun Li",
+        "Penghui Qi",
+        "Tianyu Pang"
+      ],
+      "session": "Training 2: Reinforcement Learning Basics",
+      "theme": "5. Trajectory SFT & Group RL",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "half_life": "durable_law",
+      "core_finding": "DeepSeek-R1-Zero has shown that reinforcement learning (RL) at scale can directly enhance the reasoning capabilities of LLMs without supervised fine-tuning.",
+      "url": "https://arxiv.org/abs/2503.20783"
+    },
+    {
+      "arxiv_id": "2510.01123",
+      "published": "2025-10-01",
+      "label": "Rethinking Thinking Tokens: LLMs as Improvement Operators (PDR)",
+      "title": "Rethinking Thinking Tokens: LLMs as Improvement Operators",
+      "authors": [
+        "Lovish Madaan",
+        "Aniket Didolkar",
+        "Suchin Gururangan",
+        "John Quan",
+        "Ruan Silva"
+      ],
+      "session": "Search 1: Reranking and Critic Models",
+      "theme": "5. Trajectory SFT & Group RL",
+      "platform_plane": "Plane 3 · Self-Improving Flywheel",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "half_life": "durable_law",
+      "core_finding": "Reasoning training incentivizes LLMs to produce long chains of thought (long CoT), which among other things, allows them to explore solution strategies with self-checking.",
+      "url": "https://arxiv.org/abs/2510.01123"
+    },
+    {
+      "arxiv_id": "2604.11072",
+      "published": "2026-04-13",
+      "label": "Hodoscope: Unsupervised Monitoring for AI Misbehaviors",
+      "title": "Hodoscope: Unsupervised Monitoring for AI Misbehaviors",
+      "authors": [
+        "Ziqian Zhong",
+        "Shashwat Saxena",
+        "Aditi Raghunathan"
+      ],
+      "session": "Frameworks 2: Orchestration and Monitoring",
+      "theme": "7. Evals, Sandboxing & Monitoring",
+      "platform_plane": "Plane 1 · Execution & Security",
+      "fundamental_limit": "boundary_constraint",
+      "half_life": "durable_law",
+      "core_finding": "Existing approaches to monitoring AI agents rely on supervised evaluation: human-written rules or LLM-based judges that check for known failure modes.",
+      "url": "https://arxiv.org/abs/2604.11072"
+    },
+    {
+      "arxiv_id": "2305.14325",
+      "published": "2023-05-23",
+      "label": "Improving Factuality and Reasoning in Language Models through Multiagent Debate",
+      "title": "Improving Factuality and Reasoning in Language Models through Multiagent Debate",
+      "authors": [
+        "Yilun Du",
+        "Shuang Li",
+        "Antonio Torralba",
+        "Joshua B. Tenenbaum",
+        "Igor Mordatch"
+      ],
+      "session": "Interaction 1: Multi-Agent Interaction",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 4 · Trust & Delegation UX",
+      "fundamental_limit": "information",
+      "half_life": "durable_law",
+      "core_finding": "Large language models (LLMs) have demonstrated remarkable capabilities in language generation, understanding, and few-shot learning in recent years.",
+      "url": "https://arxiv.org/abs/2305.14325"
+    },
+    {
+      "arxiv_id": "2310.06770",
+      "published": "2023-10-10",
+      "label": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?",
+      "title": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?",
+      "authors": [
+        "Carlos E. Jimenez",
+        "John Yang",
+        "Alexander Wettig",
+        "Shunyu Yao",
+        "Kexin Pei"
+      ],
+      "session": "How to Trust Your AI Agents",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 4 · Trust & Delegation UX",
+      "fundamental_limit": "information",
+      "half_life": "durable_law",
+      "core_finding": "Language models have outpaced our ability to evaluate them effectively, but for their future development it is essential to study the frontier of their capabilities.",
+      "url": "https://arxiv.org/abs/2310.06770"
+    },
+    {
+      "arxiv_id": "2402.06782",
+      "published": "2024-02-09",
+      "label": "Debating with More Persuasive LLMs Leads to More Truthful Answers",
+      "title": "Debating with More Persuasive LLMs Leads to More Truthful Answers",
+      "authors": [
+        "Akbir Khan",
+        "John Hughes",
+        "Dan Valentine",
+        "Laura Ruis",
+        "Kshitij Sachan"
+      ],
+      "session": "Interaction 1: Multi-Agent Interaction",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 4 · Trust & Delegation UX",
+      "fundamental_limit": "information",
+      "half_life": "durable_law",
+      "core_finding": "Common methods for aligning large language models (LLMs) with desired behaviour heavily rely on human-labelled data.",
+      "url": "https://arxiv.org/abs/2402.06782"
+    },
+    {
+      "arxiv_id": "2404.03683",
+      "published": "2024-04-01",
+      "label": "Stream of Search (SoS)",
+      "title": "Stream of Search (SoS): Learning to Search in Language",
+      "authors": [
+        "Kanishk Gandhi",
+        "Denise Lee",
+        "Gabriel Grand",
+        "Muxin Liu",
+        "Winson Cheng"
+      ],
+      "session": "Search 2: Tree Search",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 2 · Verification & Eval",
+      "fundamental_limit": "waiting_or_movement",
+      "half_life": "durable_law",
+      "core_finding": "Language models are rarely shown fruitful mistakes while training.",
+      "url": "https://arxiv.org/abs/2404.03683"
+    },
+    {
+      "arxiv_id": "2503.14481",
+      "published": "2025-03-18",
+      "label": "Don’t lie to your friends: Learning what you know from collaborative self-play",
+      "title": "Don't lie to your friends: Learning what you know from collaborative self-play",
+      "authors": [
+        "Jacob Eisenstein",
+        "Reza Aghajani",
+        "Adam Fisch",
+        "Dheeru Dua",
+        "Fantine Huot"
+      ],
+      "session": "Interaction 1: Multi-Agent Interaction",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 4 · Trust & Delegation UX",
+      "fundamental_limit": "information",
+      "half_life": "durable_law",
+      "core_finding": "To be helpful assistants, AI agents must be aware of their own capabilities and limitations.",
+      "url": "https://arxiv.org/abs/2503.14481"
+    },
+    {
+      "arxiv_id": "2503.15478",
+      "published": "2025-03-19",
+      "label": "SWEET-RL: Training Multi-Turn LLM Agents on Collaborative Reasoning Tasks",
+      "title": "SWEET-RL: Training Multi-Turn LLM Agents on Collaborative Reasoning Tasks",
+      "authors": [
+        "Yifei Zhou",
+        "Song Jiang",
+        "Yuandong Tian",
+        "Jason Weston",
+        "Sergey Levine"
+      ],
+      "session": "Interaction 1: Multi-Agent Interaction",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 4 · Trust & Delegation UX",
+      "fundamental_limit": "information",
+      "half_life": "durable_law",
+      "core_finding": "Large language model (LLM) agents need to perform multi-turn interactions in real-world tasks.",
+      "url": "https://arxiv.org/abs/2503.15478"
+    },
+    {
+      "arxiv_id": "2507.08149",
+      "published": "2025-07-10",
+      "label": "Code with Me or for Me? How Increasing AI Automation Transforms Developer Workflows",
+      "title": "Code with Me or for Me? How Increasing AI Automation Transforms Developer Workflows",
+      "authors": [
+        "Valerie Chen",
+        "Ameet Talwalkar",
+        "Robert Brennan",
+        "Graham Neubig"
+      ],
+      "session": "Interaction 2: Human-Agent Interaction",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 4 · Trust & Delegation UX",
+      "fundamental_limit": "information",
+      "half_life": "durable_law",
+      "core_finding": "Developers now have access to a growing array of increasingly autonomous AI tools for software development.",
+      "url": "https://arxiv.org/abs/2507.08149"
+    },
+    {
+      "arxiv_id": "2510.04374",
+      "published": "2025-10-05",
+      "label": "GDPval: Evaluating AI Model Performance on Real-World Economically Valuable Tasks",
+      "title": "GDPval: Evaluating AI Model Performance on Real-World Economically Valuable Tasks",
+      "authors": [
+        "Tejal Patwardhan",
+        "Rachel Dias",
+        "Elizabeth Proehl",
+        "Grace Kim",
+        "Michele Wang"
+      ],
+      "session": "Agents and the Future of Work",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 4 · Trust & Delegation UX",
+      "fundamental_limit": "information",
+      "half_life": "durable_law",
+      "core_finding": "We introduce GDPval, a benchmark evaluating AI model capabilities on real-world economically valuable tasks.",
+      "url": "https://arxiv.org/abs/2510.04374"
+    },
+    {
+      "arxiv_id": "2603.28052",
+      "published": "2026-03-30",
+      "label": "Meta-Harness: End-to-End Optimization of Model Harnesses",
+      "title": "Meta-Harness: End-to-End Optimization of Model Harnesses",
+      "authors": [
+        "Yoonho Lee",
+        "Roshen Nair",
+        "Qizheng Zhang",
+        "Kangwook Lee",
+        "Omar Khattab"
+      ],
+      "session": "Search 1: Reranking and Critic Models",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 2 · Verification & Eval",
+      "fundamental_limit": "waiting_or_movement",
+      "half_life": "active_systems_moat",
+      "core_finding": "The performance of large language model (LLM) systems depends not only on model weights, but also on their harness: the code that determines what information to store, retrieve, and prese...",
+      "url": "https://arxiv.org/abs/2603.28052"
+    },
+    {
+      "arxiv_id": "2604.16529",
+      "published": "2026-04-16",
+      "label": "Scaling Test-Time Compute for Agentic Coding",
+      "title": "Scaling Test-Time Compute for Agentic Coding",
+      "authors": [
+        "Joongwon Kim",
+        "Wannan Yang",
+        "Kelvin Niu",
+        "Hongming Zhang",
+        "Yun Zhu"
+      ],
+      "session": "Search 1: Reranking and Critic Models",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 2 · Verification & Eval",
+      "fundamental_limit": "waiting_or_movement",
+      "half_life": "durable_law",
+      "core_finding": "Test-time scaling has become a powerful way to improve large language models.",
+      "url": "https://arxiv.org/abs/2604.16529"
+    },
+    {
+      "arxiv_id": "2607.26375",
+      "published": "2026-07-29",
+      "label": "(Im)Paired Programming: Coding Agents Improve Productivity but Harm Understanding",
+      "title": "(Im)Paired Programming: Coding Agents Improve Productivity but Harm Understanding",
+      "authors": [
+        "Nishant Balepur",
+        "Connor Baumler",
+        "Valerie Chen",
+        "Eunsol Choi",
+        "Rachel Rudinger"
+      ],
+      "session": "Interaction 2: Human-Agent Interaction",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 4 · Trust & Delegation UX",
+      "fundamental_limit": "information",
+      "half_life": "durable_law",
+      "core_finding": "Coding agents (e.g., Cursor) improve developer productivity by optimizing task completion, but shifting users from writing code to prompting and reviewing may harm their understanding, im...",
+      "url": "https://arxiv.org/abs/2607.26375"
+    },
+    {
+      "arxiv_id": "2609.04141",
+      "published": "2026-09-03",
+      "label": "Efficient Test-Time Adaptation through Human-AI Interaction",
+      "title": "Efficient Test-Time Adaptation through Human-Agent Interaction",
+      "authors": [
+        "Zora Zhiruo Wang",
+        "Apurva Gandhi",
+        "Rulin Shao",
+        "Aspen Chen",
+        "Jonas Mueller"
+      ],
+      "session": "Agents and the Future of Work",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 2 · Verification & Eval",
+      "fundamental_limit": "waiting_or_movement",
+      "half_life": "active_systems_moat",
+      "core_finding": "AI agents are trained on population-scale data to encode broad capabilities spanning those of many practitioners.",
+      "url": "https://arxiv.org/abs/2609.04141"
+    },
+    {
+      "arxiv_id": "2609.21032",
+      "published": "2026-09-17",
+      "label": "Scaling Discovery through Test-Time Communication",
+      "title": "Scaling Discovery through Test-Time Communication",
+      "authors": [
+        "Jongho Park",
+        "Vasilis Kontonis",
+        "Shivam Garg",
+        "Akshay Krishnamurthy",
+        "Dimitris Papailiopoulos"
+      ],
+      "session": "Interaction 1: Multi-Agent Interaction",
+      "theme": "8. Test-Time Search, Frameworks & Trust",
+      "platform_plane": "Plane 2 · Verification & Eval",
+      "fundamental_limit": "waiting_or_movement",
+      "half_life": "durable_law",
+      "core_finding": "Science advances not in isolation but through collaboration, yet existing agentic systems capture little of this.",
+      "url": "https://arxiv.org/abs/2609.21032"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:skills-memory-and-grounded-planning",
+  "kind": "domain_synthesis",
+  "domain_id": "cmu-11768-ai-agents-concepts-research",
+  "title": "Why do twenty guides clutter an agent while a short menu and revisable plan help?",
+  "question_and_purpose": "Why does stuffing twenty how-to guides into an agent's view hurt it, while a short menu and a flexible plan work?",
+  "prior_understanding": "familiar_with_llm_chat_not_agent_systems",
+  "everyday_words": [
+    "menu",
+    "guide",
+    "clutter",
+    "plan",
+    "check"
+  ],
+  "layer_1_plain_answer": "Loading twenty full guides at once creates clutter that crowds out focus and overrides good habits. Keep only a short menu visible and open one matching guide when needed. Pair that guide with a flexible plan you check against the real world at every step.",
+  "why_ladder": {
+    "what_changed": "Agents expose only compact YAML skill metadata up front (progressive disclosure), load full workflows on demand, induce reusable skills from verified runs, and treat task plans as revisable affordance-checked proposals.",
+    "why_it_helps": "Hiding unused skill bodies keeps active context focused on relevant examples, while checking plan subgoals against real environment affordances prevents hallucinated steps.",
+    "why_that_matters": "Prompt space and verified examples are finite: Lecture 4 shows focused skills lift pass rate from 33.9% to 50.5% yet hurt on 13/87 tasks when mismatched or overloaded, and progressive disclosure cuts 20-skill prompt bloat by 89.6%.",
+    "fundamental_limit": "sample_support",
+    "simple_picture": "A mechanic keeps a clean wall index of repair manuals and pulls down only the brake manual for a brake job, checking each bolt on the actual car rather than trusting a sketch from memory.",
+    "disproof_test": "If injecting 20 full skill manuals into every prompt never degraded task pass rates or raised token costs, and if open-loop upfront plans never failed when environment state drifted, progressive disclosure and affordance replanning would add pure overhead."
+  },
+  "familiar_situation": {
+    "example": "A chef consulting a short recipe index and opening one page at a time while adjusting seasoning after tasting the actual pot.",
+    "what_analogy_does_not_preserve": "A human chef instinctively ignores an outdated recipe line when the ingredients look wrong, whereas a language model conditioned on loaded skill text can rigidly follow a mismatched skill and displace a stronger default habit."
+  },
+  "concepts": [
+    {
+      "word": "menu",
+      "meaning": "Short skill names and descriptions kept in the system prompt for on-demand lookup."
+    },
+    {
+      "word": "clutter",
+      "meaning": "Irrelevant skill bodies crowding the context window and displacing better default strategies."
+    },
+    {
+      "word": "plan",
+      "meaning": "A task-specific, revisable sequence of subgoals checked against what the environment currently allows."
+    }
+  ],
+  "relationships": [
+    "Progressive disclosure reduces prompt token bloat linearly with catalog size while keeping task-specific guidance available on demand.",
+    "Affordance checks ground high-level plan proposals in executable environment state."
+  ],
+  "mechanism": [
+    "Discover `SKILL.md` files and inject only YAML `name` + `description` into the system prompt.",
+    "Load the full skill body via `invoke_skill` only when the current task matches its trigger.",
+    "Draft a task-specific plan as a proposal, verify each subgoal's preconditions in the environment, and audit induced skills against held-out tasks to prune harmful ones."
+  ],
+  "boundary": "Poorly written trigger descriptions cause false-negative misses or near-miss misfires, and self-induced skills can hurt performance (13/87 tasks in SkillsBench) if not regression-tested.",
+  "precise_terms": [
+    {
+      "term": "Progressive Disclosure (`SKILL.md`)",
+      "plain_anchor": "Short menu in base prompt, full guide loaded on demand"
+    },
+    {
+      "term": "Skill Induction (Voyager / Stitch / LILO)",
+      "plain_anchor": "Extracting reusable parameterized routines from verified past trajectories"
+    },
+    {
+      "term": "Affordance-Grounded Planning",
+      "plain_anchor": "Filtering proposed plan subgoals by what the environment can actually execute right now"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/skills-memory-and-grounded-planning.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Poorly written trigger descriptions cause false-negative misses or near-miss misfires, and self-induced skills can hurt performance (13/87 tasks in SkillsBench) if not regression-tested.",
+    "source_sha256": "2cc0148fe6de8f894766c1d328d6d262d496156e234b1073341f74ad86c904e5"
+  },
+  "challenge": "If skills lift average pass rate by 16.6 points, why not auto-generate a skill after every task? Because unverified skills accumulate clutter and displace stronger default behaviors once more than 3–4 skills compete in context.",
+  "transfer": {
+    "scenario": "A DevOps team dumps 25 full incident-response runbooks into its on-call agent's system prompt and lets the agent execute a 10-step remediation plan without checking intermediate service states.",
+    "question": "Why does resolution quality drop, and what two structural changes fix it?"
+  },
+  "rubric": {
+    "strong": "Replaces eager runbook injection with progressive-disclosure `SKILL.md` triggers (keeping 1–3 focused skills active and pruning harmful ones), and converts the open-loop plan into precondition-checked revisable steps.",
+    "partial": "Suggests shortening runbooks or adding logging without introducing on-demand disclosure or affordance replanning.",
+    "misconception": "Assumes more runbook text in the system prompt always improves reliability."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

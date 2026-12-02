@@ -1,0 +1,170 @@
+openapi: 3.1.0
+info:
+  title: Agent OS Platform API (4-Plane Multi-Product Substrate)
+  version: 0.1.0
+  description: >
+    Unified REST + SSE API powering ForgeProof, VaultOps, CiteDesk, and ScottyStudio.
+    Enforces TITO trajectory logging, KV-cache prefix stability, zero-secret credential
+    proxying, terminal-exclusion macro-MCC evaluation, and bounded-staleness Async GRPO.
+servers:
+  - url: http://localhost:8000
+paths:
+  /v1/runs:
+    post:
+      summary: Launch an agent run on one of the 4 vertical products
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenant_id, product, task]
+              properties:
+                tenant_id: { type: string }
+                product: { type: string, enum: [forgeproof, vaultops, citedesk, scottystudio] }
+                task: { type: string }
+                clarify_first: { type: boolean, default: true }
+                pinned_rules: { type: array, items: { type: string }, default: [] }
+                skill_slugs: { type: array, items: { type: string }, default: [] }
+                risk_policy_id: { type: string }
+                model_id: { type: string, default: mock-policy-v1 }
+      responses:
+        "201":
+          description: Run created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentRun"
+  /v1/runs/{run_id}/stream:
+    get:
+      summary: Server-Sent Events stream for live Post-IDE supervision
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: text/event-stream matching sse-events.schema.json
+  /v1/runs/{run_id}/clarify:
+    post:
+      summary: Submit user answers to upfront ambiguity questions
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answers]
+              properties:
+                answers: { type: object, additionalProperties: { type: string } }
+      responses:
+        "200":
+          description: Clarification accepted; run transitions to planning/running
+  /v1/runs/{run_id}/approve:
+    post:
+      summary: Approve, edit, or block a tool call paused by the runtime monitor
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [turn_id, decision]
+              properties:
+                turn_id: { type: string }
+                decision: { type: string, enum: [approve_once, edit_and_approve, block, block_and_create_rule] }
+                edited_args: { type: object }
+                note: { type: string }
+      responses:
+        "200":
+          description: Verdict recorded
+  /v1/proxy/execute:
+    post:
+      summary: Sandbox-only least-privilege credential proxy enforcing deterministic caps
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [run_id, connector, action, params]
+              properties:
+                run_id: { type: string }
+                connector: { type: string }
+                action: { type: string }
+                params: { type: object }
+      responses:
+        "200":
+          description: Action executed or paused/blocked by policy engine
+  /v1/evals/score:
+    post:
+      summary: Score multi-family validator predictions with terminal-exclusion macro-MCC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [families, terminal_family, ground_truth, predictions]
+              properties:
+                families: { type: array, items: { type: string } }
+                terminal_family: { type: string, default: execution_failure }
+                ground_truth: { type: array, items: { type: array, items: { type: string } } }
+                predictions: { type: array, items: { type: array, items: { type: string } } }
+      responses:
+        "200":
+          description: Per-family MCC, macro_mcc, macro_accuracy, and support flags
+  /v1/skills/ablate:
+    post:
+      summary: Run positive + near-miss trigger tests and held-out MCC delta for SKILL.md pruning
+      responses:
+        "200":
+          description: Skill ablation report
+  /v1/rl/jobs:
+    post:
+      summary: Launch Action-Masked SFT or Bounded-Staleness Async GRPO over verified TITO trajectories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenant_id, base_model, algorithm]
+              properties:
+                tenant_id: { type: string }
+                base_model: { type: string }
+                algorithm: { type: string, enum: [sft_masked, sync_grpo, async_grpo] }
+                max_staleness: { type: integer, default: 4, maximum: 8 }
+                importance_weights: { type: boolean, default: true }
+                preserve_thinking: { type: boolean, default: true }
+                group_size_g: { type: integer, default: 8 }
+      responses:
+        "201":
+          description: RL job queued
+components:
+  schemas:
+    AgentRun:
+      type: object
+      required: [run_id, tenant_id, product, status, model_id, pinned_rules_sha256]
+      properties:
+        run_id: { type: string }
+        tenant_id: { type: string }
+        product: { type: string, enum: [forgeproof, vaultops, citedesk, scottystudio] }
+        status:
+          type: string
+          enum: [clarifying, planning, running, awaiting_approval, verifying, succeeded, failed, blocked_by_monitor]
+        model_id: { type: string }
+        pinned_rules_sha256: { type: string }
+        kv_cache_hit_ratio: { type: number }
+        compaction_count: { type: integer }

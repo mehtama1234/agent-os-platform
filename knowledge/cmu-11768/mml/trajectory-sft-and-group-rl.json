@@ -1,0 +1,84 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:trajectory-sft-and-group-rl",
+  "kind": "domain_synthesis",
+  "domain_id": "cmu-11768-ai-agents-concepts-research",
+  "title": "Why mask environment replies in SFT and center binary scores in group RL?",
+  "question_and_purpose": "Why does grading a helper on computer replies teach fake outputs, and why does a plain 0-or-1 score fail to punish bad moves?",
+  "prior_understanding": "familiar_with_llm_chat_not_agent_systems",
+  "everyday_words": [
+    "choice",
+    "reply",
+    "score",
+    "group",
+    "flat"
+  ],
+  "layer_1_plain_answer": "In saved logs, the helper controls only its own choice, never the computer reply, so grading replies trains it to fake outputs. With a plain 0-or-1 score, failed runs multiply updates by zero and leave bad habits flat. Comparing a small group of tries against the group average pushes winners up and losers down.",
+  "why_ladder": {
+    "what_changed": "Agent post-training masks out environment observation tokens during SFT and replaces raw 0/1 REINFORCE rewards with group-relative centered advantages (GRPO) across multiple rollouts per task.",
+    "why_it_helps": "Action-only masking focuses every gradient on controllable decisions instead of noisy stdout, while group-mean baselines turn failed rollouts on solvable tasks into negative updates without training a critic model.",
+    "why_that_matters": "It tightens the incentive_or_proxy_gap of sparse binary rewards: uncentered 0/1 rewards cannot penalize bad moves and over-weight trivial tasks, whereas group centering extracts directional signal from both wins and losses.",
+    "fundamental_limit": "incentive_or_proxy_gap",
+    "simple_picture": "A chess student studies only the grandmaster's moves instead of memorizing the opponent's replies, then compares eight timed runs on the same hill against that hill's average.",
+    "disproof_test": "If unmasked stdout SFT produced zero hallucinated tool outputs and raw 0/1 REINFORCE matched group-centered GRPO learning speed on Number Search and TextCraft-Synth, action masking and group baselines would be unnecessary."
+  },
+  "familiar_situation": {
+    "example": "Rehearsing a stage play by memorizing only your own lines (not your partner's), then grading each rehearsal take against the average take of that same scene.",
+    "what_analogy_does_not_preserve": "A director can still coach an actor when every take fails, whereas group-relative RL produces exactly zero gradient whenever all G rollouts on a hard task score 0."
+  },
+  "concepts": [
+    {
+      "word": "choice",
+      "meaning": "Assistant reasoning and tool-call tokens that receive non-zero training loss weight."
+    },
+    {
+      "word": "reply",
+      "meaning": "External environment observations masked to zero loss so the model never learns to imitate stdout."
+    },
+    {
+      "word": "group",
+      "meaning": "Multiple rollouts sampled on the same task to form a task-specific baseline average."
+    }
+  ],
+  "relationships": [
+    "Action-only SFT provides a warm-start policy that solves enough tasks for group-relative RL to have non-zero reward variance.",
+    "Group centering turns 0-reward failures into negative advantages whenever at least one rollout in the group succeeds."
+  ],
+  "mechanism": [
+    "Mask system, user, and tool-observation tokens to loss weight 0 during trajectory SFT.",
+    "Sample a group of G rollouts per task on a verifiable environment (e.g., Number Search or TextCraft-Synth).",
+    "Compute centered advantages `r_i - mean(r_group)` and update policy logits only on masked assistant action tokens."
+  ],
+  "boundary": "When a task is too hard (0/G solve) or too easy (G/G solve), group variance is zero and GRPO produces zero gradient; outcome rewards also assign uniform credit across all turns.",
+  "precise_terms": [
+    {
+      "term": "Action-Only Loss Masking",
+      "plain_anchor": "Grading only the helper's own choices while masking computer replies"
+    },
+    {
+      "term": "Group-Relative Policy Optimization (GRPO)",
+      "plain_anchor": "Comparing a group of tries on the same puzzle against their group average without a critic"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/trajectory-sft-and-group-rl.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "When a task is too hard (0/G solve) or too easy (G/G solve), group variance is zero and GRPO produces zero gradient; outcome rewards also assign uniform credit across all turns.",
+    "source_sha256": "305cfdef09d9c9d9b4a573325745036a51c4ca9c3071f038406aff6b3a873ef8"
+  },
+  "challenge": "Why not skip SFT and run GRPO from scratch? If the base model solves 0% of multi-turn tasks initially, every group has all-zero rewards and flat zero gradients—so masked SFT warm-start is required to enter the solvable band.",
+  "transfer": {
+    "scenario": "A team fine-tunes a terminal agent on 5,000 logs without masking stdout, then runs GRPO (G=8) on a benchmark where the base model solves 0% of tasks.",
+    "question": "What two distinct failure modes will occur, and how should the training recipe be fixed?"
+  },
+  "rubric": {
+    "strong": "Identifies hallucinated stdout from unmasked SFT observations and zero-gradient stalling from all-zero GRPO groups; applies strict action-only loss masking plus an easier curriculum / SFT warm-start to create non-zero group reward variance.",
+    "partial": "Spots either the unmasked stdout issue or the too-hard RL task issue, without linking all-zero groups to zero centered advantages.",
+    "misconception": "Assumes raising the learning rate or training longer will break out of all-zero GRPO batches."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

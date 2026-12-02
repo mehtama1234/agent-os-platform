@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-os-platform.local/schemas/sse-events.schema.json",
+  "title": "Agent OS SSE Stream Event",
+  "type": "object",
+  "required": ["event_id", "run_id", "timestamp", "type", "payload"],
+  "properties": {
+    "event_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "type": {
+      "type": "string",
+      "enum": [
+        "clarification_needed",
+        "plan_proposed",
+        "turn_completed",
+        "compaction_triggered",
+        "approval_required",
+        "verifier_completed",
+        "proof_bundle_ready"
+      ]
+    },
+    "payload": { "type": "object" }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "id": "course_concept:ai-security-scanning-false-positive-trap",
+  "title": "AI Security Scanning & The 82–86% False-Positive Trap",
+  "kind": "course_concept",
+  "provenance": {
+    "source": "raw-material/readings/curated-studies-and-readings.md",
+    "sha256": "5c6e9385540fdedd5e802b1af8266af8239d5a5e079f42e29fb56a004993d7fc",
+    "inspection_scope": "selected_sections_read"
+  },
+  "review_status": "draft_awaiting_meaning_review",
+  "claims_allowed": false,
+  "why_ladder": {
+    "what_changed": "CS146S Security week (with guest Isaac Evans, CEO of Semgrep) pairs deterministic static analysis (SAST/SCA) with LLM security review while highlighting Semgrep's 11-repo study: Claude Code found 46 real vulnerabilities, but produced an 82–86% false-positive rate and non-deterministic outputs on identical code.",
+    "why_it_helps": "Understanding that LLM scanners have high semantic recall alongside an ~85% false-positive noise floor stops teams from wiring raw AI security alerts as blocking CI gates—instead pairing deterministic SAST rules (low noise, repeatable) with targeted AI triage and evidence-backed exploit checks.",
+    "why_that_matters": "It exposes a severe incentive_or_proxy_gap: when 5 out of 6 security alerts are false alarms and reruns give different answers, engineers suffer alert fatigue and start ignoring real vulnerabilities too.",
+    "fundamental_limit": "incentive_or_proxy_gap",
+    "simple_picture": "A smoke alarm that detects real fires early but also screams five times a day whenever someone makes toast soon gets unplugged by the whole household.",
+    "disproof_test": "If an LLM security scanner ran deterministically on identical commits with a false-positive rate below 5% across large open-source repositories, it could replace deterministic SAST as a standalone blocking gate."
+  },
+  "mml": {
+    "question_and_purpose": "If an AI security scanner catches real bugs that older tools miss, why does making it block every pull request backfire?",
+    "everyday_words": [
+      "alarms",
+      "real",
+      "noise",
+      "trust",
+      "check"
+    ],
+    "layer_1_plain_answer": "An AI scanner can spot subtle real flaws, yet in real tests more than four out of five alarms were false and reruns changed their answers. That noise destroys trust and slows every merge. Pairing steady rule checks with focused proof keeps real risks visible.",
+    "answer_changing_condition": "If an AI alert is automatically checked by a repeatable proof-of-concept test or deterministic rule before paging a human, the false-alarm noise drops sharply.",
+    "familiar_situation": "Think of an airport metal detector calibrated so loosely that it beeps on every pair of shoes; guards grow numb and start waving people through without looking closely.",
+    "what_analogy_does_not_preserve": "A metal detector beeps consistently on the same shoe, whereas an LLM scanner is non-deterministic—running it twice on the exact same file can flag different lines.",
+    "transfer": {
+      "unfamiliar_puzzle": "A security team replaces its deterministic linter with an LLM PR-blocker. In week one it catches two genuine auth bugs, but raises 38 false alarms across 45 PRs and gives different verdicts when developers re-run CI. Developers begin adding `# skip-scan` tags. How should the pipeline be redesigned?",
+      "same_mechanism_note": "Both cases hit the incentive_or_proxy_gap limit: an ~85% false-positive non-deterministic proxy triggers alert fatigue and bypass behavior, requiring deterministic SAST for blocking gates and evidence-gated AI review for deep semantic triage."
+    },
+    "rubric": {
+      "strong": "Separates deterministic SAST/SCA (blocking CI gate) from non-deterministic LLM review (advisory or filtered through reproducible exploit/evidence checks), explicitly citing alert fatigue and non-determinism from the ~85% false-positive regime.",
+      "partial": "Suggests making the LLM scanner non-blocking to reduce friction, but omits deterministic baseline rules or evidence-based filtering.",
+      "misconception": "Assumes tuning the prompt to 'only report high-confidence bugs' will make LLM scanning deterministic and low-noise enough to replace SAST."
+    },
+    "precise_terms": [
+      {
+        "term": "SAST / SCA (Static Application Security Testing / Software Composition Analysis)",
+        "plain_meaning": "Deterministic code-pattern and dependency scanners that produce repeatable, low-noise security checks."
+      },
+      {
+        "term": "Alert-Fatigue Noise Floor",
+        "plain_meaning": "The false-positive threshold (such as 82–86% in Semgrep's 11-repo study) above which human reviewers stop trusting or investigating security warnings."
+      }
+    ],
+    "evidence": {
+      "source_spans": [
+        "curated-studies-and-readings.md section 1: Semgrep study across 11 large OSS repos—Claude Code surfaced 46 real vulnerabilities with an 82–86% false-positive rate and non-deterministic results on identical code.",
+        "cs146s-syllabus-2025-2026.json fall_2026.weeks[6]: Week 7 Security in AI Codebases (SAST/SCA, prompt injection, agent-assisted remediation) with Isaac Evans (Semgrep)."
+      ],
+      "evidence_boundaries": "Numbers (11 repos, 46 real vulnerabilities, 82–86% FP rate) are cited from CS146S Security week summaries of Semgrep's study; exact false-positive curves are modeled in experiments/run_all.py.",
+      "verification_script": "experiments/run_all.py"
+    }
+  }
+}

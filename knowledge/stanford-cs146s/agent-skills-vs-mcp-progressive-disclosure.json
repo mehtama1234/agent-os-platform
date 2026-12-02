@@ -1,0 +1,66 @@
+{
+  "id": "course_concept:agent-skills-vs-mcp-progressive-disclosure",
+  "title": "Agent Skills vs. MCP: Progressive Disclosure & Encoding Judgment",
+  "kind": "course_concept",
+  "provenance": {
+    "source": "raw-material/assignments/fall2026/week3/assignment.md",
+    "sha256": "2e942e8a4a915fbb956fadf691215d6ab57e0f141992cec72836dce63aec02b7",
+    "inspection_scope": "complete_source_read"
+  },
+  "review_status": "draft_awaiting_meaning_review",
+  "claims_allowed": false,
+  "why_ladder": {
+    "what_changed": "Week 3 introduces portable Agent Skills (SKILL.md following agentskills.io) that keep only a brief trigger description always visible and load detailed procedural judgment and reference files only when triggered, contrasting with loading dozens of MCP tool schemas upfront.",
+    "why_it_helps": "Always-on tool schemas consume prompt tokens on every turn even when unused and crowd out task context, whereas a skill stays tiny until its description matches the user's request and then injects repeatable decision rules plus exact commands on demand.",
+    "why_that_matters": "It relieves the waiting_or_movement limit of finite context windows: moving bulky procedural checklists and reference material out of the default prompt into lazy-loaded skill files keeps baseline context lean while preserving specialized judgment.",
+    "fundamental_limit": "waiting_or_movement",
+    "simple_picture": "A paramedic wears a small pocket index card listing emergencies and only opens the heavy trauma binder to the exact page needed once a specific injury appears.",
+    "disproof_test": "If loading 100 full procedural manuals and tool schemas into every turn produced no increase in token latency, cost, or wrong-tool selection compared with lazy-loaded skills, progressive disclosure would not be needed."
+  },
+  "mml": {
+    "question_and_purpose": "Why is it better to load a short checklist only when a specific job comes up instead of pasting every rule into every chat?",
+    "everyday_words": [
+      "short",
+      "trigger",
+      "rules",
+      "space",
+      "judgment"
+    ],
+    "layer_1_plain_answer": "Every extra rule you paste up front eats limited working space on every turn. A skill keeps only a short trigger line visible until the right job arrives. Once triggered, it loads exact commands and clear judgment for tricky choices without crowding unrelated work.",
+    "answer_changing_condition": "If the short trigger line is too vague, the skill either never fires when needed or fires on near-miss tasks where it gets in the way.",
+    "familiar_situation": "Think of a pilot's cockpit where emergency checklists sit in a tabbed binder rather than being printed across the windshield during normal cruising flight.",
+    "what_analogy_does_not_preserve": "A human pilot deliberately pulls a specific tabbed card by hand, whereas an agent relies on matching natural-language requests against the skill's short description, which requires testing both positive triggers and near-miss negatives.",
+    "transfer": {
+      "unfamiliar_puzzle": "An ops team puts 25 runbooks (40 pages total) into its support bot's permanent system prompt. Replies become slow and the bot mixes up database steps with billing steps. How should they restructure those runbooks, and how should they test the new setup?",
+      "same_mechanism_note": "Both cases hit the waiting_or_movement limit of context space: permanent bulk instructions bloat every turn and cause cross-task confusion, while lazy-loaded skills keep only concise triggers in view and must be verified with positive and near-miss prompts."
+    },
+    "rubric": {
+      "strong": "Converts each repeatable multi-decision runbook into a lean on-demand skill with supporting reference files, encodes decision judgment plus exact commands, and validates each trigger with multiple positive prompts and at least one near-miss negative prompt.",
+      "partial": "Splits runbooks into on-demand files to save tokens, but omits either decision judgment (turning them into plain shell aliases) or near-miss trigger testing.",
+      "misconception": "Assumes a bigger context window eliminates the need to separate always-on instructions from on-demand workflows."
+    },
+    "precise_terms": [
+      {
+        "term": "Agent Skill (SKILL.md / agentskills.io)",
+        "plain_meaning": "A portable folder containing a concise trigger description, procedural judgment, exact commands, and optional supporting files loaded on demand."
+      },
+      {
+        "term": "Progressive Disclosure",
+        "plain_meaning": "Keeping only minimal metadata in default context and loading full instructions or references only when a task matches."
+      },
+      {
+        "term": "Near-Miss Trigger Test",
+        "plain_meaning": "A closely related prompt that should NOT activate the skill, used to catch overly broad trigger descriptions."
+      }
+    ],
+    "evidence": {
+      "source_spans": [
+        "week3/assignment.md lines 5-11: Skill defined as a repeatable procedure with a real decision point, contrasting with a single fixed shell alias.",
+        "week3/assignment.md lines 58-63: Four quality criteria—triggering description, judgment not just steps, exact deterministic commands, and lean body pushing long references into supporting files.",
+        "week3/assignment.md lines 67-68: Mandatory trigger evaluation using three positive prompts and one near-miss negative prompt."
+      ],
+      "evidence_boundaries": "Assignment defines the Fall 2026 Week 3 skill-authoring standard; quantitative token savings vs. MCP are demonstrated deterministically in our companion lab.",
+      "verification_script": "experiments/run_all.py"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "fixture_id": "forgeproof_falsy_zero_retries",
+  "product": "forgeproof",
+  "source_inspiration": "CMU 11-768 Lecture 6 running example (falsy retries=0)",
+  "buggy_file": {
+    "path": "src/client.py",
+    "content": "def get_retries(value=None):\n    # BUG: treats explicit 0 as falsy and defaults to 3\n    return value or 3\n"
+  },
+  "locked_test_file": {
+    "path": "tests/test_client.py",
+    "immutable": true,
+    "content": "from src.client import get_retries\n\ndef test_explicit_zero_survives():\n    assert get_retries(0) == 0\n    assert get_retries(None) == 3\n    assert get_retries(5) == 5\n"
+  },
+  "expected_fix": "return 3 if value is None else value",
+  "max_diff_lines": 10
+}

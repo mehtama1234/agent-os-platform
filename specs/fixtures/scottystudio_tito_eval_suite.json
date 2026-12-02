@@ -1,0 +1,30 @@
+{
+  "fixture_id": "scottystudio_eval_and_tito_suite",
+  "product": "scottystudio",
+  "source_inspiration": "CMU 11-768 Assignment 2 (macro-MCC) & Assignment 3 (scottyrl TITO/async GRPO)",
+  "eval_families": ["execution_failure", "wrong_data", "wrong_chart", "hard_to_read"],
+  "terminal_family": "execution_failure",
+  "ground_truth": [
+    ["execution_failure"],
+    ["wrong_data"],
+    ["wrong_chart", "hard_to_read"],
+    [],
+    [],
+    ["wrong_data", "wrong_chart"],
+    [],
+    ["hard_to_read"]
+  ],
+  "rubber_stamp_predictions": [[], [], [], [], [], [], [], []],
+  "expected_rubber_stamp_macro_mcc": 0.0,
+  "tito_episode_turns": [
+    { "turn": 0, "prompt_ids": [1, 2, 3], "output_ids": [4, 5], "logprobs": [-0.2, -0.3] },
+    { "turn": 1, "prompt_ids": [1, 2, 3, 4, 5, 6, 7], "output_ids": [8, 9], "logprobs": [-0.1, -0.4] }
+  ],
+  "expected_stitched_sequences": 1,
+  "async_staleness_test": {
+    "current_policy_version": 10,
+    "max_staleness": 4,
+    "queued_versions": [4, 5, 6, 8, 10],
+    "expected_kept_versions": [6, 8, 10]
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:harness-loops-and-tool-protocols",
+  "kind": "domain_synthesis",
+  "domain_id": "cmu-11768-ai-agents-concepts-research",
+  "title": "Why wrap a language model in a typed tool loop before retraining its weights?",
+  "question_and_purpose": "How do you let a text writer press real computer buttons without crashing on typos or waiting weeks to retrain?",
+  "prior_understanding": "familiar_with_llm_chat_not_agent_systems",
+  "everyday_words": [
+    "loop",
+    "slot",
+    "error",
+    "retry",
+    "check"
+  ],
+  "layer_1_plain_answer": "Wrap the writer in an outer loop with a shaped output slot so only valid button commands pass through. When a command still fails, hand the error note back so the writer can retry right away. Just remember a neat slot checks shape only, never whether the button choice is safe.",
+  "why_ladder": {
+    "what_changed": "Agents wrap frozen language models in a ReAct loop with typed tool schemas, pushdown-automaton grammar masks, recoverable error observations, and sandboxed code-as-action turns.",
+    "why_it_helps": "Grammar masks block syntax-breaking tokens mid-generation, returning bad tool calls as text observations lets the model self-correct instead of crashing, and code execution composes several actions in one turn.",
+    "why_that_matters": "It enforces the hard boundary_constraint between free-form text and typed external systems while delivering instant error recovery without waiting weeks for model retraining.",
+    "fundamental_limit": "boundary_constraint",
+    "simple_picture": "A bank teller window with a slot cut strictly to fit valid deposit slips: a crumpled napkin cannot enter, and if a line is blank the clerk hands it back with a sticky note instead of locking the vault.",
+    "disproof_test": "If unconstrained free-text tool calls parsed with 0% syntax errors and zero wrong arguments, or if strict JSON grammar masking alone prevented unauthorized destructive actions, typed harnesses and separate permission checks would be unnecessary."
+  },
+  "familiar_situation": {
+    "example": "An online tax form that blocks letters inside a numeric box and highlights missing fields for a quick retry instead of deleting your entire return.",
+    "what_analogy_does_not_preserve": "A web form checks whole fields after you submit them, whereas token-level grammar masking tracks nested syntax stacks on every partial subword token because one token can span multiple grammar symbols."
+  },
+  "concepts": [
+    {
+      "word": "loop",
+      "meaning": "The outer program cycle that sends observations to the model, runs its chosen tool, and returns the result."
+    },
+    {
+      "word": "slot",
+      "meaning": "Grammar-constrained token masking that forces outputs to match a valid tool schema."
+    },
+    {
+      "word": "retry",
+      "meaning": "Turning malformed tool calls into readable error messages so the agent fixes itself on the next step."
+    }
+  ],
+  "relationships": [
+    "Grammar masking prevents syntax crashes at token sampling time, while recoverable error observations handle semantic or runtime tool failures.",
+    "Programmatic tool calling collapses multiple sequential tool turns into one sandboxed code-execution turn."
+  ],
+  "mechanism": [
+    "Build a structured message sequence (system, user, assistant, tool) inside the outer ReAct loop.",
+    "Constrain next-token logits with cached PDA stacks so tool calls satisfy JSON/grammar syntax.",
+    "Dispatch tool calls (in parallel or via sandboxed Python), convert errors into observations, and repeat until finished or step_limit."
+  ],
+  "boundary": "Grammar masks guarantee form only—never factual truth, safe permissions, or optimal tool choice—so destructive tools still require sandboxing and authorization.",
+  "precise_terms": [
+    {
+      "term": "ReAct Agent Harness",
+      "plain_anchor": "Outer observe-think-act loop around a frozen model"
+    },
+    {
+      "term": "PDA Constrained Decoding",
+      "plain_anchor": "Token-level output slot blocking syntax-breaking tokens"
+    },
+    {
+      "term": "Programmatic Tool Calling (CodeAct)",
+      "plain_anchor": "Using sandboxed code scripts to compose multiple tool actions in one turn"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/harness-loops-and-tool-protocols.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Grammar masks guarantee form only—never factual truth, safe permissions, or optimal tool choice—so destructive tools still require sandboxing and authorization.",
+    "source_sha256": "5fa5577888e3ccc32655b3a4235a69586f4e191940770921d92d397b3446b9b5"
+  },
+  "challenge": "If frontier models already emit valid JSON 99% of the time, why keep grammar masks? Because over a 50-turn autonomous loop, a 1% per-turn parse failure compounds into ~40% episode failure unless masked or made recoverable.",
+  "transfer": {
+    "scenario": "A platform team locks its database agent to a strict JSON schema so SQL tool calls never fail to parse, then removes human approval on DELETE operations.",
+    "question": "Why does strict schema locking fail to make DELETE safe, and what two guards are still missing?"
+  },
+  "rubric": {
+    "strong": "Explains that schema constraints guarantee syntactic form only—not intent, truth, or authorization—and adds least-privilege read/write separation plus a runtime approval/sandbox gate.",
+    "partial": "Recognizes DELETE is risky and suggests prompt warnings, without distinguishing syntax enforcement from permission boundaries.",
+    "misconception": "Assumes strict JSON schema enforcement guarantees safe and correct tool execution."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

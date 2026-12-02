@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-os-platform.local/schemas/proof-bundle.schema.json",
+  "title": "Vertical Product Proof Bundle",
+  "type": "object",
+  "required": ["run_id", "product", "verified", "summary_bullets", "evidence", "what_proof_does_not_establish"],
+  "properties": {
+    "run_id": { "type": "string" },
+    "product": { "type": "string", "enum": ["forgeproof", "vaultops", "citedesk", "scottystudio"] },
+    "verified": { "type": "boolean" },
+    "summary_bullets": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 5 },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "diff_lines": { "type": "integer" },
+        "locked_tests_passed": { "type": "boolean" },
+        "zero_raw_secrets_verified": { "type": "boolean" },
+        "pinned_citations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["claim", "source_id", "sha256", "span"],
+            "properties": {
+              "claim": { "type": "string" },
+              "source_id": { "type": "string" },
+              "sha256": { "type": "string" },
+              "span": { "type": "string" }
+            }
+          }
+        },
+        "macro_mcc": { "type": "number" }
+      }
+    },
+    "what_proof_does_not_establish": { "type": "string" }
+  }
+}

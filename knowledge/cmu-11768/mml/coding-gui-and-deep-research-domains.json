@@ -1,0 +1,88 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:coding-gui-and-deep-research-domains",
+  "kind": "domain_synthesis",
+  "domain_id": "cmu-11768-ai-agents-concepts-research",
+  "title": "How does the environment's feedback channel reshape coding, GUI, and research agents?",
+  "question_and_purpose": "Why does an agent that fixes code smoothly still click the wrong web button or miss a hidden research footnote?",
+  "prior_understanding": "familiar_with_llm_chat_not_agent_systems",
+  "everyday_words": [
+    "clues",
+    "screen",
+    "test",
+    "shift",
+    "proof"
+  ],
+  "layer_1_plain_answer": "Code gives a clear test check after every small edit, while a live screen shifts layouts and a research question hides clues across several documents. Each domain fails when the helper acts without enough grounded clues. Pairing visual screens with page structure and running multi-round searches brings the missing proof into view.",
+  "why_ladder": {
+    "what_changed": "Vertical agents tailor observation and action grounding to each environment: localize-reproduce-diff-verify loops for code, hybrid pixel+DOM selectors for GUIs, and multi-hop citation-bound search loops for deep research.",
+    "why_it_helps": "Targeted diffs plus executable tests ground code edits, hybrid UI trees anchor clicks when banners shift coordinates, and follow-up queries fetch cross-referenced facts invisible at turn 1.",
+    "why_that_matters": "It directly attacks the information limit: an agent cannot reliably edit code, click a shifting UI element, or cite a buried fact that never entered its grounded observation stream.",
+    "fundamental_limit": "information",
+    "simple_picture": "A plumber testing a tap before tightening one joint, an electrician reading both a photo and a labeled breaker map, and a reporter following a footnote across three public filings.",
+    "disproof_test": "If one-shot whole-file rewrites without tests, pixel-only clicking under layout shifts, and single-query RAG matched grounded multi-step loops across SWE-bench, OSWorld, and multi-hop QA, domain-specific grounding would add pure latency."
+  },
+  "familiar_situation": {
+    "example": "Navigating a new city with both street-level photos and a live transit map rather than a single outdated postcard.",
+    "what_analogy_does_not_preserve": "Physical streets do not rewrite themselves between steps, whereas dynamic web pages shift button coordinates mid-load and codebases can silently break distant callers from a one-line change."
+  },
+  "concepts": [
+    {
+      "word": "test",
+      "meaning": "An executable reproduction check held fixed so code edits are verified objectively."
+    },
+    {
+      "word": "shift",
+      "meaning": "Dynamic UI layout movement that invalidates hardcoded screen coordinates."
+    },
+    {
+      "word": "clues",
+      "meaning": "Cross-referenced terms discovered in early documents that unlock the next search round."
+    }
+  ],
+  "relationships": [
+    "Stronger observation grounding (tests, DOM trees, cited passages) converts open-ended guessing into verifiable feedback.",
+    "Where clean APIs or CLIs exist, calling them directly avoids the observation fragility of pixel clicking."
+  ],
+  "mechanism": [
+    "In coding, localize the fault, reproduce a failing test, apply a minimal diff, and re-run immutable tests.",
+    "In GUIs, fuse screenshots with accessibility/DOM trees and verify target identity before irreversible clicks.",
+    "In deep research, search iteratively across domain stores, follow cross-references, and bind every claim to retrieved passages."
+  ],
+  "boundary": "Domain grounding is bounded by test-suite coverage (coding), canvas-only apps without DOM metadata (GUIs), and poisoned or incomplete web indexes (research).",
+  "precise_terms": [
+    {
+      "term": "Localize-Reproduce-Edit-Verify Loop",
+      "plain_anchor": "Four-step coding workflow anchored by immutable executable tests"
+    },
+    {
+      "term": "Hybrid GUI Grounding (Visual + Accessibility/DOM)",
+      "plain_anchor": "Pairing screen images with structured UI trees to survive layout shifts"
+    },
+    {
+      "term": "Multi-Hop Deep Research Loop",
+      "plain_anchor": "Iterative query refinement following newly discovered clues to cited proof"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/coding-gui-and-deep-research-domains.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Domain grounding is bounded by test-suite coverage (coding), canvas-only apps without DOM metadata (GUIs), and poisoned or incomplete web indexes (research).",
+    "source_sha256": "ef6499986ac55b442e51b2d96204c4dcd427c245fa8cb1d79d149e7dc813b4d9"
+  },
+  "challenge": "Won't a single giant vision-language model erase domain differences? Even a strong base model still cannot observe hidden DOM state from a cropped screenshot or guess a secret exhibit name it never searched for.",
+  "transfer": {
+    "scenario": "A company builds one generic agent that clicks hardcoded `(x, y)` browser coordinates to download quarterly filings and runs a single top-5 vector query to summarize debt risk.",
+    "question": "Why will both stages break in production, and how should each be re-grounded?"
+  },
+  "rubric": {
+    "strong": "Replaces hardcoded coordinates with direct filing APIs or semantic DOM/accessibility selectors plus pre-action checks, and upgrades single-query RAG to multi-hop retrieval that follows footnote/exhibit cross-references with citations.",
+    "partial": "Fixes either the brittle pixel clicks or the single-shot retrieval, but not both.",
+    "misconception": "Assumes higher-resolution screenshots and a larger top-k alone solve dynamic layout shifts and multi-hop cross-references."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

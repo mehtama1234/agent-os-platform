@@ -1,0 +1,90 @@
+# Codex Engineering Handoff Specification: Building the 4-Plane Agent OS
+
+Use this document as the **direct build specification** when handing off implementation to Codex (or an engineering team). Every module maps 1-to-1 to the verified first-principles mechanisms in this repository.
+
+---
+
+## 1. Target Monorepo Layout
+
+```text
+agent-os-platform/
+├── pyproject.toml                   # Python 3.12, uv, FastAPI, Pydantic v2, SQLAlchemy 2, pytest
+├── package.json                     # pnpm workspace (Next.js / Vite + React 19 + TypeScript + Tailwind)
+├── docker-compose.yml               # Postgres 16 + Redis + API + Frontend
+├── packages/
+│   ├── core/                        # Shared Pydantic schemas (Run, TITOTurn, Skill, Policy, EvalResult)
+│   ├── plane1_execution/
+│   │   ├── prompt_compiler.py       # Immutable prefix + KV-cache tracker + 6k pinned-rule compaction
+│   │   ├── skill_registry.py        # Progressive SKILL.md YAML loader + invoke_skill + trigger tests
+│   │   ├── tool_dispatch.py         # Parallel async tool calls + recoverable error observations
+│   │   ├── security_proxy.py        # Least-privilege credential proxy + deterministic policy caps
+│   │   ├── runtime_monitor.py       # Rule-based + fast model-based tool-call/result monitor
+│   │   └── sandbox_adapter.py       # Local Docker / Modal ephemeral sandbox interface
+│   ├── plane2_verification/
+│   │   ├── tito_store.py            # Exact token_ids + sampling_logprobs + action_loss_mask logger
+│   │   ├── macro_mcc.py             # Terminal-exclusion multi-family MCC scorer + support flags
+│   │   ├── distillation.py          # Pass@k tracker, Parallel-Distill-Refine (PDR), RTV selector
+│   │   └── verifier_cages/          # Vertical verifier plugins (coding_cage, ops_cage, cite_cage)
+│   ├── plane3_flywheel/
+│   │   ├── harness_optimizer.py     # Fast loop: proposer agent editing SKILL.md/harness gated by MCC
+│   │   ├── sequence_stitcher.py     # extension_suffix + stitch_trajectory (TITO parity)
+│   │   ├── advantages.py            # REINFORCE vs. GRPO group-relative advantages + zero-var guard
+│   │   └── async_grpo_trainer.py    # Producer-consumer queue, staleness<=4 filter, IS weights
+│   └── products/
+│       ├── forgeproof/              # Product 1: Localize-Reproduce-Diff-Verify + PR Proof Bundle
+│       ├── vaultops/                # Product 2: API-first + Hybrid DOM/Visual CUA + Dry-Run Sim
+│       ├── citedesk/                # Product 3: Multi-hop retrieval + Claim-to-Span SHA-256 Verifier
+│       └── scottystudio/            # Product 4: TITO Proxy SDK + Eval/Ablation + RL Job Runner
+├── apps/
+│   ├── api/                         # FastAPI app (REST + SSE /v1/runs/{id}/stream + /v1/proxy/execute)
+│   └── web/                         # React 19 + TS Post-IDE Supervision UI (4 product workspaces)
+└── tests/
+    ├── unit/                        # Offline zero-GPU pytest suite for every invariant below
+    ├── integration/                 # FastAPI SSE + Proxy + Verifier Cage integration tests
+    └── e2e/                         # Playwright desktop+mobile E2E tests for all 4 workspaces
+```
+
+---
+
+## 2. Phased Implementation Plan (Strict Build Order)
+
+### Phase 0 — Contracts, Database & Mock Inference Harness (Days 1–2)
+- Define Pydantic v2 schemas in `packages/core/` matching `SYSTEM-DESIGN-BACKEND.md` (`AgentRun`, `TITOTurn`, `CredentialPolicy`, `Skill`, `EvalRun`, `RLJob`).
+- Implement `MockPolicy` (zero API cost, deterministic token IDs & logprobs) so **100% of unit and integration tests run offline without GPUs or paid keys**.
+
+### Phase 1 — Plane 1: Execution, Context Economics & Security (Days 3–6)
+- Build `prompt_compiler.py`: enforce byte-identical leading prefix (assert zero dynamic timestamps in header) + `maybe_compact_context` at `6,000` tokens preserving pinned rules and latest step verbatim.
+- Build `skill_registry.py`: discover `SKILL.md` folders, inject YAML `name`+`description` only, load body on `invoke_skill`.
+- Build `security_proxy.py` + `runtime_monitor.py`: zero raw secrets in sandbox; enforce deterministic JSON caps (e.g., `max_amount_cents: 5000`, read-only SQL AST check, immutable test-file lock) and emit `pause_approval` / `block`.
+
+### Phase 2 — Plane 2: TITO Store, Macro-MCC Eval & Distillation (Days 7–10)
+- Build `tito_store.py`: persist exact `prompt_token_ids`, `output_token_ids`, `sampling_logprobs`, `action_loss_mask`, and `extends_prev_turn`.
+- Build `macro_mcc.py`: exact terminal-exclusion `macro_mcc` formula with `insufficient_support` flags; verify rubber-stamp predictor scores `0.000`.
+- Build `distillation.py`: `Pass@k` curve tracker + PDR summary distiller + RTV tournament voting.
+
+### Phase 3 — Plane 3: Fast & Slow Self-Improving Flywheel (Days 11–14)
+- Build `sequence_stitcher.py` (`extension_suffix`, `stitch_trajectory`) and `advantages.py` (`reinforce` vs. `grpo`).
+- Build `async_grpo_trainer.py` compatible with Tinker/SkyRL service interface (`forward_backward`, `optim_step`, `sample`), enforcing `max_staleness <= 4` and off-policy importance weighting (verified offline with `MockPolicy`).
+- Build `harness_optimizer.py`: proposer loop that edits `SKILL.md` and promotes changes **only** when held-out `macro_mcc` strictly improves without regressions.
+
+### Phase 4 — API, Post-IDE Frontend & All 4 Vertical Products (Days 15–21)
+- Wire FastAPI REST + SSE streaming (`apps/api/`) and React 19 + TS Supervision UI (`apps/web/`) with all 6 shared components from `SYSTEM-DESIGN-FRONTEND.md`.
+- Implement the 4 vertical adapters (`forgeproof`, `vaultops`, `citedesk`, `scottystudio`) with end-to-end demo fixtures runnable completely offline via `MockPolicy` and switchable via `.env` to live OpenAI/Anthropic/DeepSeek/SkyRL endpoints.
+
+---
+
+## 3. Mandatory Acceptance Tests (Codex Must Pass Before Merging)
+
+1. **`test_prefix_cache_stability`**: Mutating nothing in `[SYSTEM + PINNED + SKILL_INDEX]` across 20 turns keeps prefix byte-identical (`kv_cache_hit_ratio >= 0.80`).
+2. **`test_pinned_rules_survive_compaction`**: Triggering 3 consecutive compactions above 6,000 tokens preserves 100% of pinned safety rules verbatim in the active prompt.
+3. **`test_progressive_skill_disclosure`**: Uninvoked skill body tokens never appear in `build_prompt()` output until `invoke_skill(slug)` is called.
+4. **`test_zero_secret_sandbox_and_cap`**: Sandbox environment contains zero raw provider keys; calling `stripe.refund.create(amount=500000)` through the proxy is deterministically blocked/paused by `max_amount_cents=5000` regardless of prompt text.
+5. **`test_terminal_exclusion_macro_mcc`**: Constant empty-prediction rubber-stamp validator scores `macro_mcc == 0.0` even when raw accuracy > 75%; terminal `execution_failure` runs are excluded from downstream family TP/TN/FP/FN.
+6. **`test_tito_sequence_extension_and_async_staleness`**: `stitch_trajectory` collapses a 10-turn prefix-extending episode into 1 masked `TokenSequence` with exact token IDs; `AsyncGRPOTrainer.collect_fresh_batch` discards entries older than `max_staleness`.
+7. **`test_e2e_four_workspaces_playwright`**: Desktop (`1280×800`) and mobile (`390×844`) Playwright suite verifies SSE streaming, `<ClarificationDrawer />`, `<ApprovalInterruptModal />`, `<ProofBundleViewer />`, `<MacroMCCEvalBoard />`, and `<AsyncRLTelemetryView />` with 0 console errors.
+
+---
+
+## 4. Ready-to-Paste Kickoff Prompt for Codex
+
+> *"Read `research/vision/PLATFORM-NORTH-STAR.md`, `research/vision/PRODUCT-PORTFOLIO.md`, `research/vision/SYSTEM-DESIGN-BACKEND.md`, `research/vision/SYSTEM-DESIGN-FRONTEND.md`, and `research/vision/CODEX-HANDOFF-SPEC.md` in `cmu-11768-ai-agents-concepts-research` (plus reference code in `raw-material/assignments/code/`). Bootstrap the `agent-os-platform/` monorepo strictly following Phases 0–4 and all 7 mandatory acceptance tests. Use `MockPolicy` so every unit, integration, and Playwright E2E test passes offline with zero paid API keys, while keeping live OpenAI/Tinker/Modal adapters cleanly swappable via environment variables. Enforce all 6 Non-Negotiable Architectural Invariants from `PLATFORM-NORTH-STAR.md`."*

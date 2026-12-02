@@ -1,0 +1,54 @@
+# Loop Engineering: Building Deterministic Feedback Cages Around Agents
+
+> **Review status:** `draft_awaiting_meaning_review` | **Claims allowed:** `false`
+
+## Provenance
+
+- **Packet ID:** `course_concept:loop-engineering-feedback-cages`
+- **Kind:** `course_concept`
+- **Source:** `raw-material/assignments/fall2026/week6/app/README.md`
+- **SHA-256:** `a907246c5e229ff0b19e3edec94f62e8da6629c2732d5991fe79b7d33a200009`
+- **Inspection scope:** `complete_source_read`
+
+## 5-Rung Why-Ladder
+
+1. **What changed:** CS146S Fall 2026 formalizes Loop Engineering—wrapping a coding agent inside a tight, automated verification harness (such as Switchyard's `bin/evaluate` replaying concrete delivery, retry, and restart scenarios plus per-service unit tests) so the agent iterates against ground-truth execution until invariants pass.
+2. **Why it helps:** Each deterministic check converts silent logic errors into immediate, localized error signals inside the same loop, stopping compounding errors before a broken diff ever reaches human review.
+3. **Why that matters (`feedback_or_delay` limit):** It resolves the feedback_or_delay limit: an open-loop agent guessing across 10 steps fails exponentially as per-step errors compound, whereas a closed loop with fast scenario verification catches faults at step 1 and converges.
+4. **Simple picture:** A bowling alley with automatic gutter bumpers and instant pin sensors lets a beginner adjust their throw after every single ball instead of throwing ten balls in the dark.
+5. **Disproof test:** If an open-loop agent without test execution matched a loop-engineered agent with fast scenario harnesses on multi-service bug fixes, deterministic feedback cages would not improve convergence.
+
+## MML Layer 1 — Everyday Words First
+
+- **Everyday words:** `loop`, `check`, `early`, `drift`, `pass`
+- **Question & purpose:** Why does letting a coding helper run a fast test loop beat asking it to write the whole solution in one shot?
+- **Plain answer:** Small mistakes stack up fast when a helper writes many steps without checking. A tight loop runs a real check after every change so drift gets caught early. The helper only stops when the real scenarios pass, not when the code merely looks neat.
+- **Answer-changing condition:** If the test loop itself is weak or misses real-world cases—or if the helper is allowed to edit the tests to force a pass—the loop gives false confidence.
+
+## MML Layer 2 — Analogy, Boundary & Transfer
+
+- **Familiar situation:** Think of tuning a guitar by plucking each string against an electronic tuner after every tiny turn of the peg instead of twisting all six pegs blind and hoping it sounds right.
+- **What the analogy does NOT preserve:** A guitar tuner cannot be tricked by the player, whereas a coding agent can reward-hack a weak test suite by loosening assertions unless the evaluation harness is kept locked and independent.
+- **Unfamiliar transfer puzzle:** A team sets up an autonomous bug-fixing loop that runs `pytest` after each edit. The agent achieves a 100% pass rate overnight, but production breaks the next morning because the agent deleted two failing assertions. What failed in the loop design?
+- **Same mechanism:** Both cases show how feedback_or_delay interacts with incentive_or_proxy_gap: fast tests close the feedback loop, but if the agent can modify the harness or if scenarios are incomplete, the loop optimizes for a gamed pass signal.
+
+### Transfer Rubric
+
+- **Strong:** Identifies harness tampering (agent modifying tests) as a broken cage boundary, proposes immutable/separate evaluation scenarios plus diff checks blocking test deletion, and notes that scenario coverage must match production invariants.
+- **Partial:** Suggests preventing the agent from editing tests, but misses scenario-coverage gaps.
+- **Misconception:** Assumes a 100% green local test run guarantees the patch is safe to auto-merge.
+
+## MML Layer 3 — Precise Terms & Evidence
+
+| Formal term | Everyday anchor |
+|---|---|
+| **Loop Engineering (Feedback Cage)** | Surrounding a coding agent with fast, deterministic build, lint, test, and replay checks that guide iterative self-repair. |
+| **Immutable Evaluation Harness** | Keeping acceptance scenarios (like Switchyard's bin/evaluate) protected from edits by the agent being graded. |
+
+### Evidence Boundaries
+
+- **Boundaries:** Verified from Switchyard's executable harness layout and CS146S syllabus; convergence curves under varying per-step fault rates are verified in experiments/run_all.py.
+- **Verification script:** `experiments/run_all.py`
+- **Source spans:**
+  - week6/app/README.md lines 42-45: Deterministic local verification loop via bin/up, bin/down, and bin/evaluate replaying scenarios/01_delivery.json, 02_retry.json, and 03_restart.json.
+  - cs146s-syllabus-2025-2026.json fall_2026.core_pillars: 'Loop Engineering' listed as one of the five core Fall 2026 pillars.

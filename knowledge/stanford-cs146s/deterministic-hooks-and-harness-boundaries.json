@@ -1,0 +1,61 @@
+{
+  "id": "course_concept:deterministic-hooks-and-harness-boundaries",
+  "title": "Deterministic Hooks & Harness Guardrails Around Probabilistic Models",
+  "kind": "course_concept",
+  "provenance": {
+    "source": "raw-material/syllabus/cs146s-syllabus-2025-2026.json",
+    "sha256": "ec090946609b0712af021874945dc71f841e755cc71cb53e986fec184dfb7667",
+    "inspection_scope": "selected_sections_read"
+  },
+  "review_status": "draft_awaiting_meaning_review",
+  "claims_allowed": false,
+  "why_ladder": {
+    "what_changed": "Week 4 (with guest Boris Cherny, creator of Claude Code) pairs soft prompt instructions (CLAUDE.md/AGENTS.md) with deterministic lifecycle hooks that run outside the model before or after tool execution to enforce formatting, test checks, and destructive-action blocks.",
+    "why_it_helps": "Prompt rules are advisory probabilities that degrade as conversation length grows, whereas a hook executes deterministic code at the harness boundary—blocking forbidden commands or running a linter every single time regardless of what the model predicted.",
+    "why_that_matters": "It enforces a hard boundary_constraint: safety, formatting, and secret-leak invariants that must hold 100% of the time cannot rely on soft text persuasion inside a probabilistic token stream.",
+    "fundamental_limit": "boundary_constraint",
+    "simple_picture": "A factory stamping press has a physical light curtain that cuts power the instant a hand crosses the line, instead of relying only on a wall poster asking workers to be careful.",
+    "disproof_test": "If a prompt-only instruction prevented destructive commands, secret commits, and lint regressions with zero violations across 1,000 long multi-turn sessions, deterministic harness hooks would be unnecessary."
+  },
+  "mml": {
+    "question_and_purpose": "When a rule must never be broken during a long coding session, why is writing it in a note not enough?",
+    "everyday_words": [
+      "rule",
+      "guard",
+      "check",
+      "always",
+      "slip"
+    ],
+    "layer_1_plain_answer": "A written note is only advice, and long sessions make a helper slip and forget advice. A hard guard sits outside the helper and runs a fixed check before or after every action. That way a critical rule always holds even when the helper makes a bad guess.",
+    "answer_changing_condition": "If you put slow or noisy checks on every tiny edit, the hard guard stalls normal work and pushes people to turn it off.",
+    "familiar_situation": "Think of a bank vault door with a mechanical interlock that refuses to open while the outer door is unlocked, rather than trusting a printed reminder taped to the wall.",
+    "what_analogy_does_not_preserve": "A vault interlock has only two states, whereas coding hooks must return crisp error messages back to the agent so it can repair its edit rather than getting stuck in a blind retry loop.",
+    "transfer": {
+      "unfamiliar_puzzle": "An autonomous deployment assistant has a prompt rule saying 'never run database drops on production.' After 40 debugging turns, it runs a drop command anyway during a cleanup step. How should the team redesign the boundary, and what failure mode should they avoid when adding checks?",
+      "same_mechanism_note": "Both cases hit the boundary_constraint limit: probabilistic text instructions cannot guarantee hard invariants under long context, so enforcement must move to deterministic pre-execution hooks with clear feedback."
+    },
+    "rubric": {
+      "strong": "Moves the invariant out of the prompt into a deterministic pre-tool hook/permission gate that blocks destructive production commands unconditionally, returns a clear explanation to the agent, and keeps hooks fast so they do not stall routine work.",
+      "partial": "Adds a deterministic blocklist hook, but omits actionable feedback to the agent or tries to enforce everything via heavier prompt wording.",
+      "misconception": "Believes repeating the warning in uppercase at the top and bottom of the prompt guarantees zero violations."
+    },
+    "precise_terms": [
+      {
+        "term": "Harness Lifecycle Hook",
+        "plain_meaning": "Deterministic script triggered automatically by the agent harness before or after specific tool calls (such as file edits or shell commands)."
+      },
+      {
+        "term": "Advisory Prompt vs. Hard Invariant",
+        "plain_meaning": "Soft guidance the model usually follows versus a strict rule enforced by code outside the model."
+      }
+    ],
+    "evidence": {
+      "source_spans": [
+        "cs146s-syllabus-2025-2026.json fall_2026.weeks[3]: Week 4 topic 'Customizing Your Agent & Repository (CLAUDE.md, AGENTS.md, Hooks)' with Boris Cherny (Anthropic).",
+        "week1/assignment.md lines 94-97: Destructive-operation gates, refusal conditions, and mid-turn reminders observed in production Claude Code traces."
+      ],
+      "evidence_boundaries": "Based on the Fall 2026 Week 4 syllabus topic and Week 1 trace-dissection rubric; Boris Cherny's live Stanford guest lecture recording is Canvas-only and not publicly released.",
+      "verification_script": "none"
+    }
+  }
+}
