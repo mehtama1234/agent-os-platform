@@ -1,0 +1,52 @@
+.shadow-switch,
+.shadow .actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+.shadow-switch button,
+.shadow .actions button {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.shadow-switch [aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 650;
+}
+.shadow .card {
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+.shadow-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.shadow-columns a {
+  text-decoration: underline;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+.shadow-case {
+  border-top: 1px solid var(--line);
+  padding: 0.6rem 0;
+}
+.shadow-case summary span {
+  display: block;
+  color: var(--text);
+  margin: 0.2rem 0;
+  font-size: 0.9rem;
+}
+.shadow-case ul {
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+.shadow-case article {
+  border-left: 2px solid var(--line);
+  padding: 0.3rem 0.7rem;
+  margin: 0.5rem 0;
+}

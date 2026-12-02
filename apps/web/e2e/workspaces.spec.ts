@@ -17,6 +17,8 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
       info.project.name.endsWith("dark") ? "dark" : "light",
     );
     await page.getByRole("button", { name: product, exact: false }).click();
+    if (product === "VaultOps")
+      await page.getByRole("button", { name: "Refund simulator" }).click();
     await page.getByRole("button", { name: "Launch run" }).click();
     await expect(
       page.getByRole("heading", { name: "Confirm scope" }),

@@ -1,0 +1,55 @@
+{
+  "tenant_id": "demo",
+  "source": "Support export",
+  "exported_at": "2026-12-01T18:00:00Z",
+  "records": [
+    {
+      "merchant_id": "acme",
+      "currency": "USD",
+      "updated_at": "2026-12-01T16:00:00Z",
+      "claim_id": "claim-401",
+      "ticket_id": "T-41",
+      "charge_id": "ch_401",
+      "promise": "refund",
+      "status": "closed",
+      "amount_minor": 4000,
+      "summary": "Approved $40 refund for duplicate charge."
+    },
+    {
+      "merchant_id": "acme",
+      "currency": "USD",
+      "updated_at": "2026-12-01T16:00:00Z",
+      "claim_id": "claim-401",
+      "ticket_id": "T-42",
+      "charge_id": "ch_401",
+      "promise": "refund",
+      "status": "closed",
+      "amount_minor": 4000,
+      "summary": "Customer followed up after refund request timed out."
+    },
+    {
+      "merchant_id": "acme",
+      "currency": "USD",
+      "updated_at": "2026-12-01T16:00:00Z",
+      "claim_id": "claim-402",
+      "ticket_id": "T-43",
+      "charge_id": "ch_402",
+      "promise": "refund",
+      "status": "closed",
+      "amount_minor": 4000,
+      "summary": "Promised refund and closed ticket."
+    },
+    {
+      "merchant_id": "acme",
+      "currency": "USD",
+      "updated_at": "2026-12-01T16:00:00Z",
+      "claim_id": "claim-403",
+      "ticket_id": "T-44",
+      "charge_id": "ch_403",
+      "promise": "refund",
+      "status": "closed",
+      "amount_minor": 4000,
+      "summary": "Refund completed for duplicate order."
+    }
+  ]
+}

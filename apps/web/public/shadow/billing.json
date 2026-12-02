@@ -1,0 +1,47 @@
+{
+  "tenant_id": "demo",
+  "source": "Billing snapshot",
+  "exported_at": "2026-12-01T18:00:00Z",
+  "records": [
+    {
+      "merchant_id": "acme",
+      "currency": "USD",
+      "updated_at": "2026-12-01T16:00:00Z",
+      "claim_id": "claim-401",
+      "refund_id": "re_401",
+      "charge_id": "ch_401",
+      "status": "succeeded",
+      "amount_minor": 4000
+    },
+    {
+      "merchant_id": "acme",
+      "currency": "USD",
+      "updated_at": "2026-12-01T16:00:00Z",
+      "claim_id": "claim-402",
+      "refund_id": "re_402",
+      "charge_id": "ch_402",
+      "status": "pending",
+      "amount_minor": 4000
+    },
+    {
+      "merchant_id": "acme",
+      "currency": "USD",
+      "updated_at": "2026-12-01T16:00:00Z",
+      "claim_id": "claim-403",
+      "refund_id": "re_403",
+      "charge_id": "ch_403",
+      "status": "succeeded",
+      "amount_minor": 4000
+    },
+    {
+      "merchant_id": "acme",
+      "currency": "USD",
+      "updated_at": "2026-12-01T16:00:00Z",
+      "claim_id": "claim-404",
+      "refund_id": "re_404",
+      "charge_id": "ch_404",
+      "status": "succeeded",
+      "amount_minor": 4000
+    }
+  ]
+}

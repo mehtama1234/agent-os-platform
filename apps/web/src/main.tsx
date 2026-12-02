@@ -8,6 +8,7 @@ import {
 } from "./components";
 import { api, type Interrupt, type TraceEvent } from "./types";
 import "./style.css";
+import { ShadowPilot } from "./ShadowPilot";
 
 const products = [
   {
@@ -55,7 +56,11 @@ function App() {
   const [runs, setRuns] = useState<Record<string, string>>(() =>
     JSON.parse(sessionStorage.getItem("runs") || "{}"),
   );
-  const run = runs[p.id];
+  const [vaultMode, setVaultMode] = useState(
+    sessionStorage.getItem("vaultMode") || "shadow",
+  );
+  const shadow = p.id === "vaultops" && vaultMode === "shadow";
+  const run = shadow ? undefined : runs[p.id];
   const [events, setEvents] = useState<TraceEvent[]>([]);
   const [session, setSession] = useState<{
     tenant_id: string;
@@ -173,20 +178,40 @@ function App() {
             </div>
             <span className="model">{session?.model_id || "Connecting"}</span>
           </div>
-          <section className="brief">
-            <div>
-              <small>Golden fixture</small>
-              <h2>{p.title}</h2>
-              <p>{p.task}</p>
+          {p.id === "vaultops" && (
+            <div className="shadow-switch" aria-label="VaultOps mode">
+              {["shadow", "fixture"].map((mode) => (
+                <button
+                  key={mode}
+                  aria-pressed={mode === vaultMode}
+                  onClick={() => {
+                    setVaultMode(mode);
+                    sessionStorage.setItem("vaultMode", mode);
+                  }}
+                >
+                  {mode === "shadow" ? "Shadow pilot" : "Refund simulator"}
+                </button>
+              ))}
             </div>
-            <button
-              className="primary"
-              disabled={!session || busy || !!interrupt || !!question}
-              onClick={launch}
-            >
-              {run ? "New run" : "Launch run"} <span>↗</span>
-            </button>
-          </section>
+          )}
+          {shadow ? (
+            session && <ShadowPilot tenant={session.tenant_id} />
+          ) : (
+            <section className="brief">
+              <div>
+                <small>Golden fixture</small>
+                <h2>{p.title}</h2>
+                <p>{p.task}</p>
+              </div>
+              <button
+                className="primary"
+                disabled={!session || busy || !!interrupt || !!question}
+                onClick={launch}
+              >
+                {run ? "New run" : "Launch run"} <span>↗</span>
+              </button>
+            </section>
+          )}
           {login && (
             <form
               className="card"
@@ -214,7 +239,7 @@ function App() {
             </form>
           )}
           {error && !interrupt && <p role="alert">{error}</p>}
-          {run ? (
+          {shadow ? null : run ? (
             <>
               <div className="run-line">
                 <small>RUN / {run.slice(0, 8)}</small>

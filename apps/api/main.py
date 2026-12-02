@@ -23,6 +23,7 @@ from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.tinker_adapter import learner_for
 from packages.products.base import ROOT
 from packages.products.registry import PRODUCTS
+from packages.products.vaultops.shadow import ShadowInput, reconcile
 from .proxy import execute_preview
 from .runs import advance, approve, emit
 
@@ -86,6 +87,13 @@ def create_app(url=None, access=None):
     @app.get("/v1/session")
     def session(owner=Depends(tenant)):
         return {"tenant_id": owner, "model_id": policy.model_id}
+
+    @app.post("/v1/vaultops/shadow/reconcile")
+    def shadow(body: ShadowInput, response: Response, owner=Depends(tenant)):
+        if body.tickets.tenant_id != owner or body.billing.tenant_id != owner:
+            raise HTTPException(403, "Both exports must belong to the authenticated tenant")
+        response.headers["Cache-Control"] = "no-store"
+        return reconcile(body)
 
     @app.post("/v1/session")
     def login(response: Response, request: Request, owner=Depends(tenant)):

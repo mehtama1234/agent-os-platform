@@ -25,6 +25,14 @@ pnpm --dir apps/web build
 pnpm --dir apps/web test:e2e
 ```
 
+### VaultOps shadow pilot
+
+Open **VaultOps → Shadow pilot**. Choose **Try sample exports**, or import redacted support and billing JSON snapshots and choose **Reconcile exports**. Expand a case under **Needs decision** for the source evidence and what to check. **Matched** shows closed support tickets whose promise agrees with successful provider refunds as of the snapshots. Customer receipt requires separate evidence.
+
+Download the [ticket example](apps/web/public/shadow/tickets.json) and [billing example](apps/web/public/shadow/billing.json) as import templates. Each names its authenticated tenant, source and timezone-aware export time. Supply one latest row per merchant and source ID, timestamps with offsets and positive integer amounts in the currency’s minor unit. Use null for unavailable ticket charge, amount or claim references, and `unclear` for ambiguous promises. Include all related tickets and refunds in the merchant cohort, including failures and pending entries. Partial exports can hide related records.
+
+The authenticated `POST /v1/vaultops/shadow/reconcile` accepts `{"tickets": <ticket export>, "billing": <billing export>}`. It compares records in memory and returns the report. It makes no provider calls or journal writes. The queue lasts for the current view. The separate refund simulator runs the original golden fixture.
+
 ### Configuration boundaries
 
 | Setting | Behavior |
