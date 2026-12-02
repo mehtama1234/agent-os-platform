@@ -10,6 +10,8 @@ export interface AuditEntry {
   operator_source: "self_reported" | "credential";
   reason: string;
   decision: "review_complete" | "follow_up";
+  expected_disposition?: "review" | "matched" | "uncertain";
+  vaultops_disposition?: "review" | "matched";
   evidence_hash: string;
   flags: string[];
   ticket_ids: string[];
@@ -21,22 +23,36 @@ export interface AuditEntry {
 }
 export type DecisionFields = Pick<
   AuditEntry,
-  "decision" | "operator" | "reason"
+  "decision" | "operator" | "reason" | "expected_disposition"
 >;
+export const routingLabel = (
+  value: NonNullable<AuditEntry["expected_disposition"]>,
+) =>
+  ({
+    review: "Review needed",
+    matched: "Matched",
+    uncertain: "More evidence needed",
+  })[value];
 export const decisionLabel = (value: AuditEntry["decision"]) =>
   value === "review_complete" ? "Review complete" : "Follow-up required";
 
 export function DecisionForm({
   operatorName,
+  current,
   busy,
   save,
 }: {
   busy: boolean;
   operatorName?: string;
+  current?: AuditEntry;
   save: (fields: DecisionFields) => Promise<boolean>;
 }) {
-  const [decision, setDecision] =
-    useState<DecisionFields["decision"]>("follow_up");
+  const [decision, setDecision] = useState<DecisionFields["decision"]>(
+    current?.decision ?? "follow_up",
+  );
+  const [assessment, setAssessment] = useState<
+    NonNullable<AuditEntry["expected_disposition"]>
+  >(current?.expected_disposition ?? "uncertain");
   const [operator, setOperator] = useState(operatorName || ""),
     [reason, setReason] = useState("");
   return (
@@ -46,6 +62,7 @@ export function DecisionForm({
         if (
           await save({
             decision,
+            expected_disposition: assessment,
             operator: operator.trim(),
             reason: reason.trim(),
           })
@@ -54,6 +71,17 @@ export function DecisionForm({
       }}
     >
       <h3>Operator decision</h3>
+      <label>
+        How should VaultOps have routed this case?
+        <select
+          value={assessment}
+          onChange={(e) => setAssessment(e.target.value as typeof assessment)}
+        >
+          <option value="uncertain">More evidence needed</option>
+          <option value="review">Flag for review</option>
+          <option value="matched">Mark as matched</option>
+        </select>
+      </label>
       <label>
         Decision
         <select
@@ -151,6 +179,12 @@ export function ShadowAudit({
                 {e.charge_id || e.ticket_ids[0]}
               </b>
               <p>{e.reason}</p>
+              {e.expected_disposition && e.vaultops_disposition && (
+                <p>
+                  VaultOps: {routingLabel(e.vaultops_disposition)} · Operator:{" "}
+                  {routingLabel(e.expected_disposition)}
+                </p>
+              )}
               <p>
                 {e.operator} (
                 {e.operator_source === "credential"

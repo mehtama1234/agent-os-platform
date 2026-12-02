@@ -63,13 +63,11 @@ test("records a review and preserves its reasons across reload", async ({
     );
     for (const row of data.records)
       row.merchant_id = "review-" + info.project.name;
-    await page
-      .getByLabel(label)
-      .setInputFiles({
-        name: file + ".json",
-        mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify(data)),
-      });
+    await page.getByLabel(label).setInputFiles({
+      name: file + ".json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
   }
   await page.getByRole("button", { name: "Reconcile exports" }).click();
   const card = page
@@ -77,6 +75,9 @@ test("records a review and preserves its reasons across reload", async ({
     .filter({ has: page.getByText("ch_401", { exact: true }) });
   await card.locator("summary").first().click();
   await card.getByLabel("Operator name").fill("Case reviewer");
+  await card
+    .getByLabel("How should VaultOps have routed this case?")
+    .selectOption("review");
   await card
     .getByLabel("Reason", { exact: true })
     .fill("Awaiting confirmation from billing");
@@ -87,6 +88,18 @@ test("records a review and preserves its reasons across reload", async ({
   await expect(
     page.getByRole("button", { name: "Needs decision (3)" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Pilot scorecard" }).click();
+  await expect(page.getByText("1 of 4 cases scored")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Needs assessment (3)" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Agreed (1)" }).click();
+  await expect(card.getByText("Confirmed flag.")).toBeVisible();
+  await card.locator("summary").first().click();
+  await card.getByLabel("Operator name").fill("Case reviewer");
+  await card
+    .getByLabel("How should VaultOps have routed this case?")
+    .selectOption("matched");
   await card
     .getByLabel("Decision", { exact: true })
     .selectOption("review_complete");
@@ -94,6 +107,10 @@ test("records a review and preserves its reasons across reload", async ({
     .getByLabel("Reason", { exact: true })
     .fill("Confirmed one refund for both tickets");
   await card.getByRole("button", { name: "Record decision" }).click();
+  await page.getByRole("button", { name: "Wrong (1)" }).click();
+  await expect(card.getByText("Unnecessary flag.")).toBeVisible();
+  await expect(page.getByText("1 of 4 cases scored")).toBeVisible();
+  await page.getByRole("button", { name: "Decision queue" }).click();
   await expect(
     page.getByRole("button", { name: "Needs decision (2)" }),
   ).toBeVisible();

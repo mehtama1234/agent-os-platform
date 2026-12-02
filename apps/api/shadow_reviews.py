@@ -22,6 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 
 from packages.core.database import metadata
+from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.products.vaultops.shadow import Identifier, ShadowInput, Source, reconcile
 
 events = Table(
@@ -42,6 +43,7 @@ class Decision(Source):
     expected_revision: int = Field(ge=0, strict=True)
     operator: Identifier
     decision: Literal["review_complete", "follow_up"]
+    expected_disposition: Literal["review", "matched", "uncertain"] | None = None
     reason: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
@@ -69,6 +71,42 @@ def identified_report(owner, snapshots):
     return report
 
 
+def score_cases(cases):
+    """Compare each current routing decision with its latest evidence-bound assessment."""
+    counts = dict(agreed=0, wrong=0, needs_review=0)
+    predictions, labels = [], []
+    for case in cases:
+        entry = case["latest_decision"]
+        outcome = "needs_review"
+        if not entry:
+            detail = "No operator decision recorded."
+        elif entry["evidence_hash"] != case["evidence_hash"]:
+            detail = "Evidence changed since the operator decision."
+        elif entry.get("expected_disposition") is None:
+            detail = "The recorded decision has no routing assessment."
+        elif entry["expected_disposition"] == "uncertain":
+            detail = "The operator needs more evidence to assess routing."
+        else:
+            flagged = case["disposition"] == "review"
+            needed_review = entry["expected_disposition"] == "review"
+            predictions.append(["review"] if flagged else [])
+            labels.append(["review"] if needed_review else [])
+            if flagged == needed_review:
+                outcome = "agreed"
+                detail = "Confirmed flag." if flagged else "Confirmed match."
+            else:
+                outcome = "wrong"
+                detail = "Unnecessary flag." if flagged else "Missed exception."
+        case["assessment"] = dict(outcome=outcome, detail=detail)
+        counts[outcome] += 1
+
+    # Routing is one binary decision. There are no subordinate error families.
+    calibration = (
+        score_macro_mcc(["review"], "review", labels, predictions) if labels else None
+    )
+    return dict(**counts, scored=len(labels), total=len(cases), calibration=calibration)
+
+
 class ReviewStore:
     def __init__(self, engine):
         self.engine = engine
@@ -94,13 +132,8 @@ class ReviewStore:
         for case in report["cases"]:
             last = latest.get(case["case_id"])
             state = case["disposition"]
-            if (
-                state == "review"
-                and last
-                and last["decision"] == "review_complete"
-                and last["evidence_hash"] == case["evidence_hash"]
-            ):
-                state = "reviewed"
+            if last and last["evidence_hash"] == case["evidence_hash"]:
+                state = "review" if last["decision"] == "follow_up" else "reviewed"
             case.update(
                 queue_state=state,
                 latest_decision=last,
@@ -109,6 +142,7 @@ class ReviewStore:
         report["review_count"] = sum(
             c["queue_state"] == "review" for c in report["cases"]
         )
+        report["scorecard"] = score_cases(report["cases"])
         return report
 
     async def record(self, owner, case_id, body, *, authenticated):
@@ -116,14 +150,12 @@ class ReviewStore:
         case = next((c for c in report["cases"] if c["case_id"] == case_id), None)
         if not case:
             raise HTTPException(404, "Case unavailable in this import")
-        if (
-            case["disposition"] != "review"
-            or case["evidence_hash"] != body.evidence_hash
-        ):
+        if case["evidence_hash"] != body.evidence_hash:
             raise HTTPException(
-                409,
-                "Reconcile the current flagged evidence before recording a decision",
+                409, "Reconcile the current evidence before recording a decision"
             )
+        if case["disposition"] == "matched" and body.expected_disposition is None:
+            raise HTTPException(409, "Include a routing assessment for a matched case")
         revision = body.expected_revision + 1
         event = dict(
             case_id=case_id,
@@ -144,12 +176,17 @@ class ReviewStore:
             billing_as_of=report["billing_as_of"].isoformat(),
         )
         predicate = (events.c.tenant == owner) & (events.c.case_id == case_id)
+        if body.expected_disposition is not None:
+            event.update(
+                expected_disposition=body.expected_disposition,
+                vaultops_disposition=case["disposition"],
+            )
 
         async def previous(conn):
             row = await conn.scalar(
                 select(events.c.event).where(predicate, events.c.revision == revision)
             )
-            if row and all(row[k] == v for k, v in event.items()):
+            if row and {k: v for k, v in row.items() if k != "recorded_at"} == event:
                 return row
             raise HTTPException(
                 409,

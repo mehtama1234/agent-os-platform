@@ -4,6 +4,7 @@ import {
   DecisionForm,
   ShadowAudit,
   decisionLabel,
+  routingLabel,
   type DecisionFields,
   type AuditEntry,
 } from "./ShadowAudit";
@@ -23,6 +24,7 @@ type Ticket = Evidence & {
   promise: string;
 };
 type Refund = Evidence & { refund_id: string };
+type Outcome = "agreed" | "wrong" | "needs_review";
 type Case = {
   case_id: string;
   evidence_hash: string;
@@ -32,6 +34,7 @@ type Case = {
   merchant_id: string;
   charge_id: string | null;
   disposition: "review" | "matched";
+  assessment: { outcome: Outcome; detail: string };
   reasons: string[];
   tickets: Ticket[];
   refunds: Refund[];
@@ -42,6 +45,14 @@ interface Report {
   tickets_as_of: string;
   billing_as_of: string;
   review_count: number;
+  scorecard: Record<Outcome, number> & {
+    scored: number;
+    total: number;
+    calibration: {
+      macro_mcc: number;
+      per_family: { review: { insufficient_support: boolean } };
+    } | null;
+  };
   cases: Case[];
 }
 
@@ -69,10 +80,12 @@ async function readFile(file: File) {
 function CaseEvidence({
   operator,
   item,
+  scoring,
   busy,
   save,
 }: {
   item: Case;
+  scoring: boolean;
   operator?: string;
   busy: boolean;
   save: (item: Case, fields: DecisionFields) => Promise<boolean>;
@@ -83,6 +96,12 @@ function CaseEvidence({
       <summary>
         <b>{item.charge_id || item.tickets[0].ticket_id}</b> ·{" "}
         {item.merchant_id}
+        {scoring && (
+          <span>
+            <strong>{item.assessment.detail}</strong> VaultOps:{" "}
+            {routingLabel(item.disposition)}
+          </span>
+        )}
         <span>
           {item.reasons[0] ||
             "Closed support promise matches successful provider refunds."}
@@ -139,6 +158,12 @@ function CaseEvidence({
             {item.latest_decision.operator}
           </b>
           <p>{item.latest_decision.reason}</p>
+          {item.latest_decision.expected_disposition && (
+            <p>
+              Operator assessment:{" "}
+              {routingLabel(item.latest_decision.expected_disposition)}
+            </p>
+          )}
           {item.latest_decision.evidence_hash !== item.evidence_hash && (
             <p>The evidence has changed since this decision.</p>
           )}
@@ -150,13 +175,16 @@ function CaseEvidence({
           )}
         </aside>
       )}
-      {item.disposition === "review" && (
-        <DecisionForm
-          operatorName={operator}
-          busy={busy}
-          save={(fields) => save(item, fields)}
-        />
-      )}
+      <DecisionForm
+        operatorName={operator}
+        current={
+          item.latest_decision?.evidence_hash === item.evidence_hash
+            ? item.latest_decision
+            : undefined
+        }
+        busy={busy}
+        save={(fields) => save(item, fields)}
+      />
     </details>
   );
 }
@@ -182,6 +210,8 @@ export function ShadowPilot({
     [notice, setNotice] = useState("");
   const [view, setView] = useState<Case["queue_state"]>("review"),
     [sample, setSample] = useState(false);
+  const [scoring, setScoring] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>("needs_review");
   async function run(demo: boolean) {
     setBusy(true);
     setError("");
@@ -279,6 +309,11 @@ export function ShadowPilot({
       setBusy(false);
     }
   }
+  const visibleCases =
+    report?.cases.filter((c) =>
+      scoring ? c.assessment.outcome === outcome : c.queue_state === view,
+    ) ?? [];
+  const score = report?.scorecard;
   return (
     <div className="shadow">
       <section className="card">
@@ -341,50 +376,97 @@ export function ShadowPilot({
       {report && (
         <section className="card shadow-results">
           <small>{sample ? "Sample results" : "Import results"}</small>
-          <h2>Decision queue</h2>
+          <div className="shadow-switch" role="group" aria-label="Pilot view">
+            <button aria-pressed={!scoring} onClick={() => setScoring(false)}>
+              Decision queue
+            </button>
+            <button aria-pressed={scoring} onClick={() => setScoring(true)}>
+              Pilot scorecard
+            </button>
+          </div>
+          <h2>{scoring ? "Pilot scorecard" : "Decision queue"}</h2>
           <p>
             {report.tickets_source} · {report.tickets_as_of}
             <br />
             {report.billing_source} · {report.billing_as_of}
           </p>
-          <div className="shadow-switch">
-            {(["review", "reviewed", "matched"] as const).map((tab) => (
-              <button
-                key={tab}
-                aria-pressed={view === tab}
-                onClick={() => setView(tab)}
+          {scoring && score ? (
+            <>
+              <p>
+                <strong>
+                  {score.scored} of {score.total} cases scored
+                </strong>{" "}
+                against the latest operator assessment for this evidence.
+              </p>
+              {score.calibration && (
+                <p>
+                  Agreement {Math.round((100 * score.agreed) / score.scored)}% (
+                  {score.agreed}/{score.scored}){" · "}Routing MCC{" "}
+                  {score.calibration.macro_mcc.toFixed(2)}
+                  {score.calibration.per_family.review.insufficient_support &&
+                    " · Only one operator routing class observed"}
+                </p>
+              )}
+              <div
+                className="shadow-switch"
+                role="group"
+                aria-label="Scorecard results"
               >
-                {tab === "review"
-                  ? "Needs decision"
-                  : tab === "reviewed"
-                    ? "Reviewed"
-                    : "Matched"}{" "}
-                ({report.cases.filter((c) => c.queue_state === tab).length})
-              </button>
-            ))}
-          </div>
-          {report.cases
-            .filter((c) => c.queue_state === view)
-            .map((c) => (
-              <CaseEvidence
-                operator={operator}
-                key={JSON.stringify([
-                  c.merchant_id,
-                  c.charge_id,
-                  c.tickets[0]?.ticket_id,
-                ])}
-                item={c}
-                busy={busy}
-                save={save}
-              />
-            ))}
-          {!report.cases.some((c) => c.queue_state === view) && (
+                {(["agreed", "wrong", "needs_review"] as const).map((key) => (
+                  <button
+                    key={key}
+                    aria-pressed={outcome === key}
+                    onClick={() => setOutcome(key)}
+                  >
+                    {
+                      {
+                        agreed: "Agreed",
+                        wrong: "Wrong",
+                        needs_review: "Needs assessment",
+                      }[key]
+                    }{" "}
+                    ({score[key]})
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="shadow-switch">
+              {(["review", "reviewed", "matched"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  aria-pressed={view === tab}
+                  onClick={() => setView(tab)}
+                >
+                  {tab === "review"
+                    ? "Needs decision"
+                    : tab === "reviewed"
+                      ? "Reviewed"
+                      : "Matched"}{" "}
+                  ({report.cases.filter((c) => c.queue_state === tab).length})
+                </button>
+              ))}
+            </div>
+          )}
+          {visibleCases.map((c) => (
+            <CaseEvidence
+              operator={operator}
+              key={c.case_id}
+              scoring={scoring}
+              item={c}
+              busy={busy}
+              save={save}
+            />
+          ))}
+          {!visibleCases.length && (
             <p>
-              {view === "review"
-                ? "No cases need a decision in these snapshots."
-                : view === "reviewed"
-                  ? "No completed reviews for this evidence."
-                  : "No cases matched in these snapshots."}
+              {scoring
+                ? "No cases in this scorecard group."
+                : view === "review"
+                  ? "No cases need a decision in these snapshots."
+                  : view === "reviewed"
+                    ? "No completed reviews for this evidence."
+                    : "No cases matched in these snapshots."}
             </p>
           )}
         </section>

@@ -85,6 +85,8 @@ def test_persistent_case_decisions(tmp_path):
             and current["cases"][0]["queue_state"] == "reviewed"
         )
         assert current["cases"][0]["disposition"] == "review"
+        assert current["scorecard"]["scored"] == 0
+        assert "no routing assessment" in current["cases"][0]["assessment"]["detail"]
         assert snapshots == original
         matched = next(c for c in current["cases"] if c["queue_state"] == "matched")
         assert (
@@ -125,3 +127,80 @@ def test_persistent_case_decisions(tmp_path):
             and entries[1]["operator"] == "Alex"
             and entries[1]["recorded_at"]
         )
+
+
+def test_pilot_scores_latest_assessment_for_current_evidence_only(tmp_path):
+    snapshots = load_samples()
+    original = deepcopy(snapshots)
+    db = "sqlite+aiosqlite:///" + (tmp_path / "scores.db").as_posix()
+    access = {"demo": "one", "other": "two"}
+    with TestClient(create_app(db, access)) as client:
+        client.headers["Authorization"] = "Bearer one"
+
+        def report():
+            response = client.post(BASE + "/reconcile", json=snapshots)
+            assert response.status_code == 200
+            return response.json()
+
+        def record(case, assessment, action):
+            body = dict(
+                snapshots=snapshots,
+                expected_revision=case["revision"],
+                evidence_hash=case["evidence_hash"],
+                operator="Alex",
+                expected_disposition=assessment,
+                decision=action,
+                reason="Verified against the original claim.",
+            )
+            path = BASE + "/cases/" + case["case_id"] + "/decisions"
+            entry = client.post(path, json=body)
+            assert entry.status_code == 200
+            assert entry.json()["vaultops_disposition"] == case["disposition"]
+            assert client.post(path, json=body).json() == entry.json()
+            assert (
+                client.post(
+                    path, json=body | {"expected_disposition": None}
+                ).status_code
+                == 409
+            )
+
+        first = report()
+        assert first["scorecard"] == dict(
+            agreed=0, wrong=0, needs_review=4, scored=0, total=4, calibration=None
+        )
+        flagged = [c for c in first["cases"] if c["disposition"] == "review"]
+        matched = next(c for c in first["cases"] if c["disposition"] == "matched")
+        record(flagged[0], "review", "review_complete")
+        record(flagged[1], "matched", "review_complete")
+        record(flagged[2], "uncertain", "follow_up")
+        record(matched, "review", "follow_up")
+        current = report()
+        score = current["scorecard"]
+        assert (
+            score["agreed"],
+            score["wrong"],
+            score["needs_review"],
+            score["scored"],
+        ) == (1, 2, 1, 3)
+        assert score["calibration"]["macro_mcc"] == -0.5
+        missed = next(c for c in current["cases"] if c["case_id"] == matched["case_id"])
+        assert missed["queue_state"] == "review"
+        assert missed["assessment"]["detail"] == "Missed exception."
+        assert any(
+            c["assessment"]["detail"] == "Unnecessary flag." for c in current["cases"]
+        )
+        record(missed, "matched", "review_complete")
+        assert report()["scorecard"]["agreed"] == 2
+        assert report()["scorecard"]["scored"] == 3
+        assert snapshots == original
+        snapshots["tickets"]["records"][0]["summary"] += " Updated evidence."
+        revised = report()
+        assert revised["scorecard"]["scored"] == 2
+        assert any(
+            "Evidence changed" in c["assessment"]["detail"] for c in revised["cases"]
+        )
+
+        client.headers["Authorization"] = "Bearer two"
+        for export in snapshots.values():
+            export["tenant_id"] = "other"
+        assert report()["scorecard"] == first["scorecard"]
