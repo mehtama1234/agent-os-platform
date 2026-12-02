@@ -1,0 +1,136 @@
+import asyncio
+from collections import Counter
+from dataclasses import dataclass
+from math import exp, log
+from typing import Protocol
+
+from .advantages import compute_group_advantages
+from .sequence_stitcher import TokenSequence
+
+
+def filter_fresh_groups(queued_versions, current_version, max_staleness=4):
+    return [
+        v for v in queued_versions if 0 <= current_version - v <= min(4, max_staleness)
+    ]
+
+
+@dataclass
+class Group:
+    version: int
+    episodes: list[list[TokenSequence]]
+    rewards: list[float]
+
+
+class Learner(Protocol):
+    async def forward_backward(self, samples, algorithm): ...
+    async def optim_step(self): ...
+
+
+class OfflineLearner:
+    """Small trainable categorical reference model, scoped to one job and byte vocabulary."""
+
+    def __init__(self):
+        self.logits = [0.0] * 256
+        self.gradient = Counter()
+        self.steps = 0
+
+    async def forward_backward(self, samples, algorithm):
+        z = sum(exp(x) for x in self.logits)
+        distribution = [exp(x) / z for x in self.logits]
+        total_weight = 0.0
+        for sequence, advantage in samples:
+            for token, behavior, mask in zip(
+                sequence.token_ids,
+                sequence.sampling_logprobs,
+                sequence.action_loss_mask,
+                strict=True,
+            ):
+                if mask:
+                    ratio = (
+                        1
+                        if algorithm == "sft_masked"
+                        else exp(min(20.0, log(distribution[token]) - behavior))
+                    )
+                    weight = advantage * ratio
+                    self.gradient[token] += weight
+                    total_weight += weight
+        for token, probability in enumerate(distribution):
+            self.gradient[token] -= probability * total_weight
+
+    async def optim_step(self):
+        for token, gradient in self.gradient.items():
+            self.logits[token] += 0.001 * gradient
+        self.gradient.clear()
+        self.steps += 1
+        return {"step": self.steps, "logits": self.logits.copy()}
+
+
+class AsyncGRPOTrainer:
+    def __init__(self, learner, version=0, max_staleness=4):
+        self.queue = asyncio.Queue()
+        self.learner = learner
+        self.version = version
+        self.max_staleness = min(max_staleness, 4)
+        self.dropped = 0
+        self.zero_variance = 0
+
+    def collect_fresh_batch(self, first=()):
+        kept = []
+        batch = list(first)
+        while not self.queue.empty():
+            batch.append(self.queue.get_nowait())
+        for group in batch:
+            if filter_fresh_groups([group.version], self.version, self.max_staleness):
+                kept.append(group)
+            else:
+                self.dropped += 1
+        return kept
+
+    async def step(self, algorithm="async_grpo", first=()):
+        samples = []
+        for group in self.collect_fresh_batch(first):
+            weights = (
+                [1.0] * len(group.rewards)
+                if algorithm == "sft_masked"
+                else compute_group_advantages(group.rewards)
+            )
+            if not any(weights):
+                self.zero_variance += 1
+                continue
+            for episode, weight in zip(group.episodes, weights, strict=True):
+                samples.extend((sequence, weight) for sequence in episode)
+        if not samples:
+            return None
+        await self.learner.forward_backward(samples, algorithm)
+        checkpoint = await self.learner.optim_step()
+        self.version += 1
+        return checkpoint
+
+    async def fit(self, producers, algorithm="async_grpo", concurrency=4):
+        """Each producer receives an atomic sampler snapshot and returns a complete task group."""
+        if not producers:
+            return None
+        pending = iter(producers)
+        arrivals = asyncio.Queue(maxsize=concurrency)
+        checkpoint = None
+        active_workers = min(len(producers), concurrency)
+
+        async def worker():
+            for produce in pending:
+                version, weights = self.version, checkpoint
+                group = await produce(version, weights)
+                await arrivals.put(group)
+            await arrivals.put(None)
+
+        async with asyncio.TaskGroup() as tasks:
+            for _ in range(active_workers):
+                tasks.create_task(worker())
+            while active_workers:
+                group = await arrivals.get()
+                if group is None:
+                    active_workers -= 1
+                else:
+                    candidate = await self.step(algorithm, [group])
+                    if candidate is not None:
+                        checkpoint = candidate
+        return checkpoint

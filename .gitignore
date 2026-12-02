@@ -9,3 +9,6 @@ dist/
 .next/
 *.db
 *.sqlite3
+apps/web/test-results/
+apps/web/playwright-report/
+*.egg-info/

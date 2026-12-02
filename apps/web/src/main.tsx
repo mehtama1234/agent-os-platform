@@ -1,0 +1,292 @@
+import React, { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ApprovalInterruptModal,
+  ClarificationDrawer,
+  LiveTraceStream,
+  ProofBundleViewer,
+} from "./components";
+import { api, type Interrupt, type TraceEvent } from "./types";
+import "./style.css";
+
+const products = [
+  {
+    id: "forgeproof",
+    name: "ForgeProof",
+    domain: "Software verification",
+    title: "Repair the retry default",
+    task: "Preserve explicit zero retries in the client and verify the change against the locked regression.",
+  },
+  {
+    id: "vaultops",
+    name: "VaultOps",
+    domain: "Operations control",
+    title: "Review the refund request",
+    task: "Evaluate the customer ticket against the refund policy using a disposable ledger.",
+  },
+  {
+    id: "citedesk",
+    name: "CiteDesk",
+    domain: "Evidence review",
+    title: "Trace the debt disclosure",
+    task: "Follow the filing to its subsidiary exhibit and reconcile the two documented obligations.",
+  },
+  {
+    id: "scottystudio",
+    name: "ScottyStudio",
+    domain: "Evaluation and training",
+    title: "Calibrate the baseline judge",
+    task: "Score the terminal-exclusion evaluation suite and inspect the bounded-staleness rollout queue.",
+  },
+];
+function App() {
+  const [index, select] = useState(() =>
+      Math.max(
+        0,
+        products.findIndex(
+          (item) => item.id === sessionStorage.getItem("workspace"),
+        ),
+      ),
+    ),
+    p = products[index];
+  useEffect(() => {
+    sessionStorage.setItem("workspace", p.id);
+  }, [p.id]);
+  const [runs, setRuns] = useState<Record<string, string>>(() =>
+    JSON.parse(sessionStorage.getItem("runs") || "{}"),
+  );
+  const run = runs[p.id];
+  const [events, setEvents] = useState<TraceEvent[]>([]);
+  const [session, setSession] = useState<{
+    tenant_id: string;
+    model_id: string;
+  } | null>(null);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [login, setLogin] = useState(false);
+  const [dark, setDark] = useState(() =>
+    localStorage.theme
+      ? localStorage.theme === "dark"
+      : matchMedia("(prefers-color-scheme:dark)").matches,
+  );
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    localStorage.theme = dark ? "dark" : "light";
+  }, [dark]);
+  useEffect(() => {
+    api("session")
+      .then(setSession)
+      .catch(() => setLogin(true));
+  }, []);
+  useEffect(() => {
+    setEvents([]);
+    setError("");
+    if (!run) return;
+    const source = new EventSource("/v1/runs/" + run + "/stream");
+    source.onmessage = (m) => {
+      const event: TraceEvent = JSON.parse(m.data);
+      setError("");
+      setEvents((old) =>
+        old.some((e) => e.event_id === event.event_id) ? old : [...old, event],
+      );
+      if (
+        event.type === "proof_bundle_ready" ||
+        (event.type === "verifier_completed" && event.payload.reason)
+      )
+        source.close();
+    };
+    source.onerror = () =>
+      setError("Trace connection interrupted. Reconnecting…");
+    return () => source.close();
+  }, [run]);
+  async function act(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(String((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const active = events.filter((e) => e.run_id === run);
+  const last = active.at(-1),
+    proof = active.find((e) => e.type === "proof_bundle_ready")?.payload.proof;
+  const question =
+    last?.type === "clarification_needed"
+      ? last.payload.questions?.[0]
+      : undefined;
+  const interrupt =
+    last?.type === "approval_required"
+      ? (last.payload as Interrupt)
+      : undefined;
+  const launch = () =>
+    act(async () => {
+      const r = await api("runs", {
+        tenant_id: session?.tenant_id,
+        model_id: session?.model_id,
+        product: p.id,
+        task: p.task,
+      });
+      const next = { ...runs, [p.id]: r.run_id };
+      sessionStorage.setItem("runs", JSON.stringify(next));
+      setRuns(next);
+    });
+  return (
+    <>
+      <header>
+        <div className="brand">
+          <i aria-hidden="true">∷</i> Agent OS
+        </div>
+        <span className="header-divider">/</span>
+        <span>Supervision</span>
+        <button
+          className="theme"
+          onClick={() => setDark(!dark)}
+          aria-label="Toggle theme"
+        >
+          {dark ? "☀ Light" : "◐ Dark"}
+        </button>
+      </header>
+      <div className="shell">
+        <nav aria-label="Product workspaces">
+          <small>Workspaces</small>
+          {products.map((item, i) => (
+            <button
+              key={item.id}
+              disabled={busy}
+              aria-current={i === index ? "page" : undefined}
+              onClick={() => select(i)}
+            >
+              <span className="monogram">{["F", "V", "C", "S"][i]}</span>
+              {item.name}
+            </button>
+          ))}
+          <footer>{session?.tenant_id || "Local"} workspace</footer>
+        </nav>
+        <main>
+          <div className="heading">
+            <div>
+              <small>{p.domain}</small>
+              <h1>{p.name}</h1>
+            </div>
+            <span className="model">{session?.model_id || "Connecting"}</span>
+          </div>
+          <section className="brief">
+            <div>
+              <small>Golden fixture</small>
+              <h2>{p.title}</h2>
+              <p>{p.task}</p>
+            </div>
+            <button
+              className="primary"
+              disabled={!session || busy || !!interrupt || !!question}
+              onClick={launch}
+            >
+              {run ? "New run" : "Launch run"} <span>↗</span>
+            </button>
+          </section>
+          {login && (
+            <form
+              className="card"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const token = String(
+                  new FormData(e.currentTarget).get("token"),
+                );
+                act(async () => {
+                  await api(
+                    "session",
+                    {},
+                    { Authorization: "Bearer " + token },
+                  );
+                  setSession(await api("session"));
+                  setLogin(false);
+                });
+              }}
+            >
+              <label>
+                Workspace credential
+                <input name="token" type="password" required />
+              </label>
+              <button>Sign in</button>
+            </form>
+          )}
+          {error && !interrupt && <p role="alert">{error}</p>}
+          {run ? (
+            <>
+              <div className="run-line">
+                <small>RUN / {run.slice(0, 8)}</small>
+                <span>
+                  {proof
+                    ? last?.payload.status?.replaceAll("_", " ")
+                    : question
+                      ? "Awaiting scope"
+                      : interrupt
+                        ? "Awaiting approval"
+                        : "In progress"}
+                </span>
+              </div>
+              <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <div>
+                  {question && (
+                    <ClarificationDrawer
+                      key={run}
+                      question={question}
+                      busy={busy}
+                      onSubmit={(v) =>
+                        act(() =>
+                          api("runs/" + run + "/clarify", {
+                            answers: { scope: v },
+                          }),
+                        )
+                      }
+                    />
+                  )}
+                  {proof && <ProofBundleViewer proof={proof} />}
+                </div>
+                <LiveTraceStream events={active} />
+              </div>
+            </>
+          ) : (
+            <div className="empty">
+              <div className="trace-icon">⌁</div>
+              <h2>No run in progress</h2>
+              <p>
+                Launch the fixture to review its trace and verification
+                evidence.
+              </p>
+            </div>
+          )}
+          {interrupt && (
+            <ApprovalInterruptModal
+              data={interrupt}
+              busy={busy}
+              error={error}
+              onDecision={(decision, amount) =>
+                act(() =>
+                  api("runs/" + run + "/approve", {
+                    turn_id: interrupt.turn_id,
+                    decision,
+                    edited_args: amount
+                      ? {
+                          charge_id: interrupt.call.params.charge_id,
+                          amount_cents: amount,
+                        }
+                      : undefined,
+                  }),
+                )
+              }
+            />
+          )}
+        </main>
+      </div>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);

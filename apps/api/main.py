@@ -1,0 +1,350 @@
+import asyncio
+import hmac
+import json
+import os
+import time
+from contextlib import asynccontextmanager
+from uuid import uuid4
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+from packages.core import AgentRun, EvalRun, RLJob
+from packages.core.database import Conflict, Journal
+from packages.core.policy import get_policy
+from packages.core.schemas import Approval, Clarification, ProxyCall, RunRequest
+from packages.plane1_execution.skill_registry import discover
+from packages.plane1_execution.tool_dispatch import digest
+from packages.plane2_verification.macro_mcc import score_macro_mcc
+from packages.plane3_flywheel.async_grpo_trainer import AsyncGRPOTrainer, Group
+from packages.plane3_flywheel.harness_optimizer import ablate, trigger_checks
+from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
+from packages.plane3_flywheel.tinker_adapter import learner_for
+from packages.products.base import ROOT
+from packages.products.registry import PRODUCTS
+from .proxy import execute_preview
+from .runs import advance, approve, emit
+
+TERMINAL = {"succeeded", "failed", "blocked_by_monitor"}
+
+
+class TrainingRequest(RLJob):
+    source_run_ids: list[str] = Field(default_factory=list, max_length=128)
+
+
+class Ablation(EvalRun):
+    candidate: list[list[str]]
+    skill_slug: str = "scoped-review"
+
+
+def create_app(url=None, access=None):
+    journal = Journal(
+        url or os.getenv("DATABASE_URL", "sqlite+aiosqlite:///agent-os.sqlite3")
+    )
+    tokens = (
+        access
+        if access is not None
+        else json.loads(os.getenv("AGENT_TENANT_KEYS", "{}"))
+    )
+    policy = get_policy()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        await journal.open()
+        try:
+            yield
+        finally:
+            await journal.engine.dispose()
+
+    app = FastAPI(title="Agent OS", lifespan=lifespan)
+    app.state.journal = journal
+
+    def tenant(request: Request):
+        auth = request.headers.get("authorization", "").removeprefix(
+            "Bearer "
+        ) or request.cookies.get("agent_session", "")
+        if not tokens and not auth:
+            return "demo"
+        for name, key in tokens.items():
+            if key and hmac.compare_digest(auth.encode(), key.encode()):
+                return name
+        raise HTTPException(401, "Tenant credential required")
+
+    async def load(owner, key):
+        row = await journal.load(owner, key)
+        if not row:
+            raise HTTPException(404, "Record unavailable")
+        return row
+
+    @app.exception_handler(Conflict)
+    async def conflict(request, exc):
+        return JSONResponse(
+            {"detail": "Run changed. Refresh before retrying."}, status_code=409
+        )
+
+    @app.get("/v1/session")
+    def session(owner=Depends(tenant)):
+        return {"tenant_id": owner, "model_id": policy.model_id}
+
+    @app.post("/v1/session")
+    def login(response: Response, request: Request, owner=Depends(tenant)):
+        credential = request.headers.get("authorization", "").removeprefix("Bearer ")
+        response.set_cookie(
+            "agent_session",
+            credential,
+            httponly=True,
+            samesite="strict",
+            secure=request.url.scheme == "https",
+        )
+        return {"tenant_id": owner}
+
+    @app.post("/v1/runs", status_code=201, response_model=AgentRun)
+    async def launch(body: RunRequest, owner=Depends(tenant)):
+        if owner != body.tenant_id:
+            raise HTTPException(403, "Tenant mismatch")
+        if body.model_id != policy.model_id or body.risk_policy_id not in (
+            None,
+            "fixture",
+        ):
+            raise HTTPException(422, "Unknown model or policy")
+        if set(body.skill_slugs) - discover(ROOT / "skills").keys():
+            raise HTTPException(422, "Unknown skill")
+        run = AgentRun(
+            run_id=uuid4().hex,
+            tenant_id=owner,
+            product=body.product,
+            model_id=policy.model_id,
+            status="clarifying",
+            pinned_rules_sha256=digest(body.pinned_rules),
+        )
+        doc = dict(
+            run=run.model_dump(),
+            request=body.model_dump(),
+            events=[],
+            turns=[],
+            answers={},
+            cap_hash=None,
+        )
+        if body.clarify_first or body.product in {"forgeproof", "vaultops"}:
+            questions = PRODUCTS[body.product][0].clarification_questions(body.task)
+            emit(
+                doc,
+                "clarification_needed",
+                questions=[q.model_dump() for q in questions],
+            )
+        await journal.create(owner, run.run_id, doc)
+        if not doc["events"]:
+            await execute(doc, owner, 0)
+        return doc["run"]
+
+    async def execute(doc, owner, revision):
+        async def persist():
+            nonlocal revision
+            doc["lease_until"] = time.time() + 90
+            await journal.save(owner, doc["run"]["run_id"], revision, doc)
+            revision += 1
+
+        try:
+            await advance(doc, policy, persist)
+        except Conflict:
+            raise
+        except Exception:
+            doc["run"]["status"] = "failed"
+            doc["cap_hash"] = None
+            emit(
+                doc,
+                "verifier_completed",
+                verified=False,
+                reason="Execution failed before proof. Inspect provider or sandbox configuration.",
+            )
+        doc["lease_until"] = 0
+        await journal.save(owner, doc["run"]["run_id"], revision, doc)
+
+    @app.get("/v1/runs/{key}")
+    async def read_run(key: str, owner=Depends(tenant)):
+        _, doc = await load(owner, key)
+        return {
+            "run": doc["run"],
+            "proof": doc.get("proof"),
+            "draft_rule": doc.get("draft_rule"),
+        }
+
+    @app.post("/v1/runs/{key}/clarify")
+    async def clarify(key: str, body: Clarification, owner=Depends(tenant)):
+        revision, doc = await load(owner, key)
+        recovering = (
+            doc["run"]["status"] == "running"
+            and doc.get("lease_until", 0) < time.time()
+            and doc["answers"] == body.answers
+        )
+        if doc["run"]["status"] != "clarifying" and not recovering:
+            if doc["answers"] == body.answers:
+                return doc["run"]
+            raise HTTPException(409, "No clarification pending")
+        if set(body.answers) != {"scope"} or not body.answers["scope"].strip():
+            raise HTTPException(422, "Answer the scope question")
+        doc["answers"] = body.answers
+        await execute(doc, owner, revision)
+        return doc["run"]
+
+    @app.post("/v1/runs/{key}/approve")
+    async def review(key: str, body: Approval, owner=Depends(tenant)):
+        revision, doc = await load(owner, key)
+        if doc.get("artifacts", {}).get("review") == body.model_dump():
+            return doc["run"]
+        try:
+            approve(doc, body)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        await journal.save(owner, key, revision, doc)
+        return doc["run"]
+
+    @app.get("/v1/runs/{key}/stream")
+    async def stream(
+        key: str,
+        request: Request,
+        owner=Depends(tenant),
+        last_event_id: int = Header(0, ge=0),
+    ):
+        await load(owner, key)
+
+        async def events():
+            cursor = last_event_id
+            while not await request.is_disconnected():
+                _, doc = await load(owner, key)
+                for event in doc["events"][cursor:]:
+                    cursor = int(event["event_id"])
+                    yield f"id: {cursor}\ndata: {json.dumps(event)}\n\n"
+                if doc["run"]["status"] in TERMINAL:
+                    break
+                await asyncio.sleep(0.15)
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/v1/proxy/execute")
+    async def proxy(
+        body: ProxyCall, x_run_token: str = Header(), x_tenant_id: str = Header()
+    ):
+        _, doc = await load(x_tenant_id, body.run_id)
+        return execute_preview(doc, x_run_token, body)
+
+    @app.post("/v1/evals/score")
+    def score(body: EvalRun, owner=Depends(tenant)):
+        try:
+            return score_macro_mcc(**body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/v1/skills/ablate")
+    def ablation(body: Ablation | None = None, owner=Depends(tenant)):
+        if body is None:
+            fx = PRODUCTS["scottystudio"][0].fixture()
+            baseline = fx["rubber_stamp_predictions"]
+            body = Ablation(
+                families=fx["eval_families"],
+                terminal_family=fx["terminal_family"],
+                ground_truth=fx["ground_truth"],
+                predictions=baseline,
+                candidate=baseline,
+            )
+        skill = discover(ROOT / "skills").get(body.skill_slug)
+        if skill is None:
+            raise HTTPException(422, "Unknown skill")
+        try:
+            report = ablate(
+                body.families,
+                body.terminal_family,
+                body.ground_truth,
+                body.predictions,
+                body.candidate,
+            )
+            report["triggers"] = trigger_checks(skill)
+            report["promote"] &= all(
+                c["matched"] == c["expected"] for c in report["triggers"]
+            )
+            return report
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/v1/rl/jobs", status_code=201)
+    async def train(body: TrainingRequest, owner=Depends(tenant)):
+        if body.tenant_id != owner:
+            raise HTTPException(403, "Tenant mismatch")
+        if body.algorithm == "async_grpo" and not body.importance_weights:
+            raise HTTPException(422, "Behavior probabilities are required")
+        groups = {}
+        for source in dict.fromkeys(body.source_run_ids):
+            _, doc = await load(owner, source)
+            if (
+                doc.get("run", {}).get("model_id") != body.base_model
+                or not doc.get("proof")
+                or not doc["turns"]
+            ):
+                raise HTTPException(
+                    422, "Source lacks machine-checked evidence or matching model"
+                )
+            reward = float(doc["proof"]["verified"])
+            if body.algorithm == "sft_masked" and reward == 0:
+                continue
+            versions = {t["policy_version"] for t in doc["turns"]}
+            if len(versions) != 1:
+                raise HTTPException(422, "Episode spans multiple behavior policies")
+            group_key = (
+                doc["run"]["product"],
+                doc["request"]["task"],
+                doc["run"]["pinned_rules_sha256"],
+                digest(doc["answers"]),
+                versions.pop(),
+            )
+            group = groups.setdefault(group_key, [])
+            group.append(
+                (stitch_trajectory(doc["turns"], body.preserve_thinking), reward)
+            )
+        job_id = uuid4().hex
+        job = dict(
+            job_id=job_id,
+            tenant_id=owner,
+            status="awaiting_samples",
+            checkpoint=None,
+            max_staleness=min(4, body.max_staleness),
+            source_run_ids=body.source_run_ids,
+        )
+        if groups:
+            trainer = AsyncGRPOTrainer(
+                learner_for(body.base_model),
+                max_staleness=0
+                if body.algorithm == "sync_grpo"
+                else body.max_staleness,
+            )
+            size = 1 if body.algorithm == "sft_masked" else body.group_size_g
+            producers = []
+            for group_key, episodes in groups.items():
+                for start in range(0, len(episodes) - size + 1, size):
+                    seqs, rewards = zip(*episodes[start : start + size])
+                    recorded = Group(group_key[-1], list(seqs), list(rewards))
+
+                    async def replay(version, weights, group=recorded):
+                        return group
+
+                    producers.append(replay)
+            job["checkpoint"] = await trainer.fit(producers, body.algorithm)
+            job["status"] = "completed" if job["checkpoint"] else "awaiting_samples"
+            job["zero_variance_groups"] = trainer.zero_variance
+            job["dropped_groups"] = trainer.dropped
+            job["checkpoint_version"] = trainer.version
+        await journal.create(owner, "job-" + job_id, job)
+        return job
+
+    @app.get("/v1/rl/jobs/{key}")
+    async def get_job(key: str, owner=Depends(tenant)):
+        return (await load(owner, "job-" + key))[1]
+
+    return app
+
+
+app = create_app()

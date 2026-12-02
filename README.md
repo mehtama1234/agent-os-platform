@@ -3,6 +3,42 @@
 One single home for **first-principles AI Agents research** (`knowledge/`), **Multi-Product Company Platform Vision & System Design** (`docs/vision/`), **executable contracts & red-green acceptance tests** (`specs/`), and the **4-Plane Agent OS + 4 Vertical Products** (`packages/`, `apps/`).
 
 ## Repository Map
+
+### Run the local fixture platform
+
+Use Python 3.12, Node 22.12+ and pnpm. Install dependencies and the browser once. Tests use local fixtures, SQLite and deterministic byte-token inference. Install the pinned Chromium headless shell with `pnpm --dir apps/web exec playwright install chromium --only-shell`.
+
+```sh
+uv sync --extra test
+pnpm install
+uv run uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
+# Second terminal
+pnpm --dir apps/web dev
+```
+
+Open the local URL printed by Vite. Select a workspace, launch its fixture and confirm the proposed scope. VaultOps requires a block or an amount within the hard cap. Refreshing a page reopens its event journal. The [operating model](docs/vision/CROSS-PRODUCT-OPERATING-MODEL.md) describes the production design and cost assumptions.
+
+```sh
+uv run pytest specs/acceptance/test_invariants.py
+uv run pytest tests/
+pnpm --dir apps/web build
+pnpm --dir apps/web test:e2e
+```
+
+### Configuration boundaries
+
+| Setting | Behavior |
+|---|---|
+| `AGENT_TENANT_KEYS` | JSON mapping from tenant identifiers to high-entropy bearer credentials. Empty configuration enables the single loopback demo workspace. Set credentials and terminate HTTPS before exposing the service. |
+| `DATABASE_URL` | Async SQLAlchemy URL. Defaults to a local SQLite journal. PostgreSQL uses `postgresql+asyncpg://`. Run state, events, proofs and turns commit under a tenant and revision check. |
+| `AGENT_POLICY` | `mock`, `openai`, `anthropic` or `deepseek`. Hosted inference requires `<PROVIDER>_MODEL`, `<PROVIDER>_API_KEY` and an HTTPS `<PROVIDER>_TITO_URL` configured with the appropriate chat protocol. The serving gateway must capture and return the exact `tito` arrays defined by TITOTurn alongside its native response. A text-only chat response cannot supply that evidence. |
+| `AGENT_SANDBOX` | `fixture` uses an isolated Python interpreter in a fresh temporary directory for the shipped, allowlisted regression only. `modal` uses a network-blocked disposable container and requires `MODAL_APP` and operator-side Modal credentials. |
+| `AGENT_TRAINER` | `offline` trains a small categorical byte-token model. `tinker` selects the LoRA learner using operator-side Tinker credentials. Install live dependencies with `uv sync --extra live --extra test`. |
+
+Configure variables in the host environment, or pass an environment file through the process launcher. Live credentials belong only in host services. VaultOps uses a reversible ledger simulation. Extending the local runner to accept arbitrary Python would require an OS-level sandbox.
+
+To train, send a tenant-authenticated `POST /v1/rl/jobs` with explicit `source_run_ids`, matching `tenant_id` and `base_model`, and the desired `algorithm`. Review the result at `GET /v1/rl/jobs/{job_id}`. Jobs report insufficient samples or zero reward variance without manufacturing a checkpoint. Source selection authorizes reuse within that tenant. Checkpoints stay in the tenant journal until explicitly selected for serving.
+
 - **`AGENTS.md`** — Master Codex engineering standard and 6 Non-Negotiable Architectural Invariants.
 - **`CODEX-PROMPT.md`** — Ready-to-paste master kickoff prompt for Codex (Stage A: Deepen Vision → Stage B: Build End-to-End).
 - **`docs/vision/`** — [PLATFORM-NORTH-STAR.md](docs/vision/PLATFORM-NORTH-STAR.md), [PRODUCT-PORTFOLIO.md](docs/vision/PRODUCT-PORTFOLIO.md), [SYSTEM-DESIGN-BACKEND.md](docs/vision/SYSTEM-DESIGN-BACKEND.md), [SYSTEM-DESIGN-FRONTEND.md](docs/vision/SYSTEM-DESIGN-FRONTEND.md), [CODEX-HANDOFF-SPEC.md](docs/vision/CODEX-HANDOFF-SPEC.md), [durable-laws-vs-hacks.md](docs/vision/durable-laws-vs-hacks.md).

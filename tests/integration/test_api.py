@@ -1,0 +1,168 @@
+import json
+from pathlib import Path
+
+import jsonschema
+import pytest
+from fastapi.testclient import TestClient
+
+from apps.api.main import create_app
+from packages.plane1_execution.security_proxy import SecurityProxy
+
+ROOT = Path(__file__).resolve().parents[2]
+ALPHA = {"Authorization": "Bearer alpha-key"}
+BETA = {"Authorization": "Bearer beta-key"}
+
+
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_SANDBOX", "fixture")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "test.sqlite3").as_posix(),
+        {"alpha": "alpha-key", "beta": "beta-key"},
+    )
+    with TestClient(app) as client:
+        client.headers.update(ALPHA)
+        yield client
+
+
+def launch(api, product):
+    r = api.post(
+        "/v1/runs",
+        json=dict(
+            tenant_id="alpha",
+            product=product,
+            task="Test the fixture",
+            clarify_first=True,
+        ),
+    )
+    assert r.status_code == 201, r.text
+    return "/v1/runs/" + r.json()["run_id"]
+
+
+@pytest.mark.parametrize(
+    "product", ["forgeproof", "vaultops", "citedesk", "scottystudio"]
+)
+def test_verified_fixtures_and_sse_replay(api, product):
+    path = launch(api, product)
+    answer = dict(answers={"scope": "Use the supplied fixture"})
+    assert api.post(path + "/clarify", json=answer).status_code == 200
+    if product == "vaultops":
+        assert (
+            api.post(
+                path + "/approve",
+                json=dict(turn_id="refund-1", decision="approve_once"),
+            ).status_code
+            == 409
+        )
+        block = dict(
+            turn_id="refund-1", decision="block_and_create_rule", note="Review refunds"
+        )
+        for _ in range(2):
+            assert api.post(path + "/approve", json=block).status_code == 200
+        assert api.get(path).json()["draft_rule"]["status"] == "draft"
+    proof = api.get(path).json()["proof"]
+    assert proof and proof["verified"]
+    schemas = ROOT / "specs" / "contracts"
+    jsonschema.validate(
+        proof, json.loads((schemas / "proof-bundle.schema.json").read_bytes())
+    )
+    r = api.get(path + "/stream")
+    assert r.headers["content-type"].startswith("text/event-stream")
+    events = [
+        json.loads(line[6:])
+        for line in r.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    for e in events:
+        jsonschema.validate(
+            e, json.loads((schemas / "sse-events.schema.json").read_bytes())
+        )
+    assert [e["type"] for e in events][:2] == ["clarification_needed", "plan_proposed"]
+    assert events[-1]["payload"]["proof"] == proof
+    replay = api.get(path + "/stream", headers={"Last-Event-ID": str(len(events) - 1)})
+    assert replay.text.count("data: ") == 1
+
+
+def test_proxy_scoping_revocation_and_training(api, monkeypatch):
+    original = SecurityProxy.build_sandbox_env
+    issued = {}
+
+    def capture(self, run_id):
+        issued.update(original(self, run_id))
+        return issued
+
+    monkeypatch.setattr(SecurityProxy, "build_sandbox_env", capture)
+    path = launch(api, "vaultops")
+    key = path.rsplit("/", 1)[1]
+    assert api.get(path, headers=BETA).status_code == 404
+    assert api.get(path + "/stream", headers=BETA).status_code == 404
+    assert (
+        api.post(path + "/clarify", json={"answers": {"scope": "Dry run"}}).status_code
+        == 200
+    )
+    call = dict(
+        run_id=key,
+        connector="stripe",
+        action="refund.create",
+        params={"charge_id": "ch_123", "amount_cents": 500000},
+    )
+    headers = {"X-Run-Token": issued["RUN_TOKEN"], "X-Tenant-ID": "alpha"}
+    assert (
+        api.post("/v1/proxy/execute", headers=headers, json=call).json()["verdict"]
+        == "pause_approval"
+    )
+    assert (
+        api.post(
+            "/v1/proxy/execute", headers=headers | {"X-Run-Token": "invalid"}, json=call
+        ).status_code
+        == 403
+    )
+    assert (
+        api.post(
+            "/v1/proxy/execute", headers=headers, json=call | {"connector": "unknown"}
+        ).json()["verdict"]
+        == "block"
+    )
+    approved = {
+        "turn_id": "refund-1",
+        "decision": "edit_and_approve",
+        "edited_args": {"charge_id": "ch_123", "amount_cents": 125},
+    }
+    for _ in range(2):
+        assert api.post(path + "/approve", json=approved).status_code == 200
+    assert api.get(path).json()["proof"]["evidence"]["after_cents"] == 125
+    assert api.post("/v1/proxy/execute", headers=headers, json=call).status_code == 403
+    job = dict(
+        tenant_id="alpha",
+        base_model="mock-policy-v1",
+        algorithm="sft_masked",
+        source_run_ids=[key],
+    )
+    result = api.post("/v1/rl/jobs", json=job)
+    assert result.status_code == 201 and result.json()["checkpoint"]["step"] == 1
+    assert (
+        api.post(
+            "/v1/rl/jobs", json=job | {"tenant_id": "beta"}, headers=BETA
+        ).status_code
+        == 404
+    )
+
+
+def test_concurrent_forgeproof_transactions(api):
+    from concurrent.futures import ThreadPoolExecutor
+
+    paths = [launch(api, "forgeproof") for _ in range(2)]
+
+    def verify(path):
+        response = api.post(
+            path + "/clarify", json={"answers": {"scope": "Keep explicit zero"}}
+        )
+        assert response.status_code == 200, response.text
+        return api.get(path).json()["proof"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        proofs = list(pool.map(verify, paths))
+    assert all(p["verified"] for p in proofs)
+    assert len({p["run_id"] for p in proofs}) == 2

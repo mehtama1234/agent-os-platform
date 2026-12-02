@@ -1,0 +1,160 @@
+from datetime import datetime, timezone
+from typing import Any, Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    NonNegativeInt,
+    model_validator,
+)
+
+Product = Literal["forgeproof", "vaultops", "citedesk", "scottystudio"]
+Status = Literal[
+    "clarifying",
+    "planning",
+    "running",
+    "awaiting_approval",
+    "verifying",
+    "succeeded",
+    "failed",
+    "blocked_by_monitor",
+]
+EventKind = Literal[
+    "clarification_needed",
+    "plan_proposed",
+    "turn_completed",
+    "compaction_triggered",
+    "approval_required",
+    "verifier_completed",
+    "proof_bundle_ready",
+]
+
+
+class RunRequest(BaseModel):
+    tenant_id: str = Field(min_length=1)
+    product: Product
+    task: str = Field(min_length=1, max_length=16000)
+    clarify_first: bool = True
+    pinned_rules: list[str] = Field(default_factory=list)
+    skill_slugs: list[str] = Field(default_factory=list)
+    risk_policy_id: str | None = None
+    model_id: str = "mock-policy-v1"
+
+
+class AgentRun(BaseModel):
+    run_id: str
+    tenant_id: str
+    product: Product
+    status: Status
+    model_id: str
+    pinned_rules_sha256: str
+    kv_cache_hit_ratio: float = 0
+    compaction_count: int = 0
+
+
+class Skill(BaseModel):
+    slug: str
+    name: str
+    description: str
+    body_markdown: str
+    positive_triggers: list[str] = Field(default_factory=list)
+    near_miss_triggers: list[str] = Field(default_factory=list)
+
+
+class CredentialPolicy(BaseModel):
+    connector: str
+    allowed_actions: list[str]
+    deterministic_caps: dict[str, Any]
+    require_approval_above: dict[str, int] = Field(default_factory=dict)
+
+
+class TITOTurn(BaseModel):
+    model_config = ConfigDict(strict=True)
+    prompt_token_ids: list[NonNegativeInt]
+    output_token_ids: list[NonNegativeInt] = Field(min_length=1)
+    sampling_logprobs: list[FiniteFloat]
+    action_loss_mask: list[Literal[0, 1]]
+    extends_prev_turn: bool = False
+    policy_version: NonNegativeInt = 0
+
+    @model_validator(mode="after")
+    def aligned(self):
+        if len(self.output_token_ids) != len(self.sampling_logprobs) or len(
+            self.action_loss_mask
+        ) != len(self.output_token_ids):
+            raise ValueError("sample probabilities and masks must align with outputs")
+        if any(p > 0 for p in self.sampling_logprobs):
+            raise ValueError("invalid sampling log probability")
+        return self
+
+
+class Citation(BaseModel):
+    claim: str
+    source_id: str
+    sha256: str
+    span: str
+
+
+class Evidence(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    diff_lines: int | None = None
+    locked_tests_passed: bool | None = None
+    zero_raw_secrets_verified: bool | None = None
+    pinned_citations: list[Citation] | None = None
+    macro_mcc: float | None = None
+
+
+class ProofBundle(BaseModel):
+    run_id: str
+    product: Product
+    verified: bool
+    summary_bullets: list[str] = Field(min_length=1, max_length=5)
+    evidence: Evidence
+    what_proof_does_not_establish: str
+
+
+class StreamEvent(BaseModel):
+    run_id: str
+    event_id: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    type: EventKind
+    payload: dict[str, Any]
+
+
+class EvalRun(BaseModel):
+    families: list[str] = Field(min_length=1)
+    terminal_family: str = "execution_failure"
+    ground_truth: list[list[str]]
+    predictions: list[list[str]]
+
+
+class RLJob(BaseModel):
+    tenant_id: str
+    base_model: str
+    algorithm: Literal["sft_masked", "sync_grpo", "async_grpo"]
+    max_staleness: int = Field(default=4, ge=0, le=8)
+    importance_weights: bool = True
+    preserve_thinking: bool = True
+    group_size_g: int = Field(default=8, ge=2, le=64)
+
+
+class ProxyCall(BaseModel):
+    run_id: str
+    connector: str
+    action: str
+    params: dict
+
+
+class Clarification(BaseModel):
+    answers: dict[str, str]
+
+
+class Approval(BaseModel):
+    turn_id: str
+    decision: Literal[
+        "approve_once", "edit_and_approve", "block", "block_and_create_rule"
+    ]
+    edited_args: dict | None = None
+    note: str = ""

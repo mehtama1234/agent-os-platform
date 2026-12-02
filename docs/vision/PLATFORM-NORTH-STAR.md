@@ -49,6 +49,8 @@ PLANE 1 · EXECUTION, CONTEXT & SECURITY PLANE        [Limit: boundary / waiting
 ```
 
 ## 3. How the Four Products Reinforce Each Other (The Multi-Product Flywheel)
+
+The [cross-product operating model](CROSS-PRODUCT-OPERATING-MODEL.md) specifies the tenant boundary, evidence lineage, failure recovery and cost per verified resolution. Tenant authorization governs every stage of reuse.
 1. **Product 1 (Software Factory)** and **Product 2 (Enterprise Ops)** generate high-volume, high-stakes production trajectories with hard deterministic verifiers (`pytest`, SQL/API schemas, financial caps).
 2. **Product 3 (Deep Research Desk)** battles open-ended verification (`information` limit), pushing Plane 2's citation-grounding and PDR/RTV distillation engines to frontier quality.
 3. **Product 4 (Eval & RL Flywheel Studio)** starts as our internal platform powering Products 1–3, then ships externally as the **"picks and shovels"** developer platform—monetizing the exact macro-MCC evaluation, harness-ablation, and bounded-staleness Async GRPO infrastructure that enterprises cannot build in-house.

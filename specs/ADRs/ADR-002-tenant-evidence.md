@@ -1,0 +1,5 @@
+# ADR-002 — Tenant-owned evidence and versioned recovery
+
+Accepted for the platform design. Tenant provenance applies before inference, caching, retrieval, token storage, evaluation and checkpoint selection. Cross-product reuse is available within the same tenant and training requires an explicit grant. Separate held-out task families before sampling siblings. Unknown model lineage, mismatched token arrays, unresolved side effects and uncalibrated rewards fail closed. Use a durable decision journal and immutable verifier code with versioned evidence. Keep provider credentials in the host proxy. A human reviewer can narrow an action and cannot raise a hard cap.
+
+This adds partitioning and reduces the sample pool for low-volume tenants. Shared synthetic suites and generic verifier improvements can still benefit all four products. Review per-tenant cost per verified outcome and family support before enabling training. See the [operating model](../../docs/vision/CROSS-PRODUCT-OPERATING-MODEL.md).
