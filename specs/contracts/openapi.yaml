@@ -219,6 +219,10 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TrainingResult'}
+        "403": {description: Requested tenant differs from the authenticated tenant}
+        "404": {description: A selected source is unavailable to this tenant}
+        "422":
+          description: Invalid job parameters or source evidence, incomplete sampling lineage, or incompatible training target
   /v1/rl/jobs/{job_id}:
     get:
       summary: Retrieve a recorded training result
@@ -384,9 +388,33 @@ components:
         checkpoint: {type: [object, 'null']}
         max_staleness: {type: integer, minimum: 0, maximum: 4}
         source_run_ids: {type: array, items: {type: string}}
+        source_manifest:
+          type: array
+          description: One entry per eligible source considered. Jobs recorded before lineage capture omit this field.
+          items:
+            type: object
+            required: [run_id, product, model_id, policy_version, lineage, turns_sha256, proof_sha256, used_for_update]
+            properties:
+              run_id: {type: string}
+              product: {type: string, enum: [forgeproof, vaultops, citedesk, scottystudio]}
+              model_id: {type: string}
+              policy_version: {type: integer, minimum: 0}
+              lineage: {$ref: '#/components/schemas/CaptureLineage'}
+              turns_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+              proof_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+              used_for_update: {type: boolean}
         checkpoint_version: {type: integer, minimum: 0}
         dropped_groups: {type: integer, minimum: 0}
         zero_variance_groups: {type: integer, minimum: 0}
+    CaptureLineage:
+      type: object
+      additionalProperties: false
+      required: [provider, base_checkpoint, tokenizer_revision, behavior_checkpoint]
+      properties:
+        provider: {type: string, enum: [mock, openai, anthropic, deepseek]}
+        base_checkpoint: {type: string, minLength: 1, maxLength: 512}
+        tokenizer_revision: {type: string, minLength: 1, maxLength: 512}
+        behavior_checkpoint: {type: string, minLength: 1, maxLength: 512}
     AgentRun:
       type: object
       required: [run_id, tenant_id, product, status, model_id, pinned_rules_sha256]

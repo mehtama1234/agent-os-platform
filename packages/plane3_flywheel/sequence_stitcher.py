@@ -20,7 +20,7 @@ def extension_suffix(accumulated, prompt):
 
 def stitch_trajectory(turns, preserve_thinking=True):
     sequences = []
-    previous_version = None
+    previous_turn = None
     for raw in turns:
         if isinstance(raw, dict) and "prompt_ids" in raw:
             raw = raw | dict(
@@ -35,10 +35,12 @@ def stitch_trajectory(turns, preserve_thinking=True):
         seq = sequences[-1] if sequences else None
         suffix = (
             extension_suffix(seq.token_ids, turn.prompt_token_ids)
-            if seq and preserve_thinking and turn.permits_extension(previous_version)
+            if previous_turn is not None
+            and preserve_thinking
+            and turn.permits_extension(previous_turn)
             else None
         )
-        previous_version = turn.policy_version
+        previous_turn = turn
         if suffix is None:
             seq = TokenSequence()
             sequences.append(seq)

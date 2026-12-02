@@ -14,14 +14,15 @@ from pydantic import BaseModel, Field
 from packages.core import AgentRun, EvalRun, RLJob
 from packages.core.database import Conflict, Journal
 from packages.core.policy import get_policy
-from packages.core.schemas import Approval, Clarification, ProxyCall, RunRequest
+from packages.core.schemas import Approval, Clarification, ProxyCall, RunRequest, TITOTurn
 from packages.plane1_execution.skill_registry import discover
 from packages.plane1_execution.tool_dispatch import digest
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.plane3_flywheel.async_grpo_trainer import AsyncGRPOTrainer, Group
 from packages.plane3_flywheel.harness_optimizer import ablate, apply_trigger_gate
+from packages.plane3_flywheel.lineage import episode_origin
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
-from packages.plane3_flywheel.tinker_adapter import learner_for
+from packages.plane3_flywheel.tinker_adapter import IncompatibleTrainingTarget, learner_for
 from packages.products.base import ROOT
 from packages.products.registry import PRODUCTS
 from packages.products.vaultops.shadow import ShadowInput
@@ -338,6 +339,9 @@ def create_app(url=None, access=None):
         if body.algorithm == "async_grpo" and not body.importance_weights:
             raise HTTPException(422, "Behavior probabilities are required")
         groups = {}
+        origin = None
+        behavior_versions = {}
+        source_manifest = []
         for source in dict.fromkeys(body.source_run_ids):
             _, doc = await load(owner, source)
             if (
@@ -351,19 +355,49 @@ def create_app(url=None, access=None):
             reward = float(doc["proof"]["verified"])
             if body.algorithm == "sft_masked" and reward == 0:
                 continue
-            versions = {t["policy_version"] for t in doc["turns"]}
-            if len(versions) != 1:
-                raise HTTPException(422, "Episode spans multiple behavior policies")
+            try:
+                turns = [TITOTurn.model_validate(t) for t in doc["turns"]]
+                lineage, version = episode_origin(turns)
+            except ValueError as exc:
+                raise HTTPException(
+                    422, "Source contains invalid or incomplete sampling lineage"
+                ) from exc
+            if origin is not None and origin.training_target != lineage.training_target:
+                raise HTTPException(
+                    422,
+                    "Training sources must share a provider, base checkpoint and tokenizer revision",
+                )
+            origin = lineage
+            if (
+                behavior_versions.setdefault(version, lineage.behavior_checkpoint)
+                != lineage.behavior_checkpoint
+            ):
+                raise HTTPException(
+                    422,
+                    "One policy version identifies conflicting behavior checkpoints",
+                )
+            source_manifest.append(
+                dict(
+                    run_id=source,
+                    product=doc["run"]["product"],
+                    model_id=body.base_model,
+                    lineage=lineage.model_dump(),
+                    policy_version=version,
+                    turns_sha256=digest(doc["turns"]),
+                    proof_sha256=digest(doc["proof"]),
+                    used_for_update=False,
+                )
+            )
             group_key = (
                 doc["run"]["product"],
                 doc["request"]["task"],
                 doc["run"]["pinned_rules_sha256"],
                 digest(doc["answers"]),
-                versions.pop(),
+                version,
             )
             group = groups.setdefault(group_key, [])
             group.append(
-                (stitch_trajectory(doc["turns"], body.preserve_thinking), reward)
+                (stitch_trajectory(turns, body.preserve_thinking), reward, source)
             )
         job_id = uuid4().hex
         job = dict(
@@ -371,32 +405,52 @@ def create_app(url=None, access=None):
             tenant_id=owner,
             status="awaiting_samples",
             checkpoint=None,
-            max_staleness=min(4, body.max_staleness),
+            max_staleness=0
+            if body.algorithm == "sync_grpo"
+            else min(4, body.max_staleness),
             source_run_ids=body.source_run_ids,
+            source_manifest=source_manifest,
         )
         if groups:
-            trainer = AsyncGRPOTrainer(
-                learner_for(body.base_model),
-                max_staleness=0
-                if body.algorithm == "sync_grpo"
-                else body.max_staleness,
-            )
             size = 1 if body.algorithm == "sft_masked" else body.group_size_g
             producers = []
             for group_key, episodes in groups.items():
                 for start in range(0, len(episodes) - size + 1, size):
-                    seqs, rewards = zip(*episodes[start : start + size])
-                    recorded = Group(group_key[-1], list(seqs), list(rewards))
+                    seqs, rewards, sources = zip(*episodes[start : start + size])
+                    version = group_key[-1]
+                    recorded = Group(
+                        version,
+                        list(seqs),
+                        list(rewards),
+                        behavior_versions[version],
+                        sources,
+                    )
 
                     async def replay(version, weights, group=recorded):
                         return group
 
                     producers.append(replay)
-            job["checkpoint"] = await trainer.fit(producers, body.algorithm)
-            job["status"] = "completed" if job["checkpoint"] else "awaiting_samples"
-            job["zero_variance_groups"] = trainer.zero_variance
-            job["dropped_groups"] = trainer.dropped
-            job["checkpoint_version"] = trainer.version
+            if producers:
+                try:
+                    learner = learner_for(body.base_model, origin)
+                except IncompatibleTrainingTarget as exc:
+                    raise HTTPException(422, str(exc)) from exc
+                trainer = AsyncGRPOTrainer(
+                    learner,
+                    max_staleness=job["max_staleness"],
+                    base_checkpoint=origin.base_checkpoint,
+                )
+                job["checkpoint"] = await trainer.fit(producers, body.algorithm)
+                job["status"] = "completed" if job["checkpoint"] else "awaiting_samples"
+                job["zero_variance_groups"] = trainer.zero_variance
+                job["dropped_groups"] = trainer.dropped
+                job["checkpoint_version"] = trainer.version
+                for entry in source_manifest:
+                    entry["used_for_update"] = entry["run_id"] in trainer.used_sources
+            else:
+                job.update(
+                    zero_variance_groups=0, dropped_groups=0, checkpoint_version=0
+                )
         await journal.create(owner, "job-" + job_id, job)
         return job
 

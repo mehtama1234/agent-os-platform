@@ -70,6 +70,22 @@ class CredentialPolicy(BaseModel):
     require_approval_above: dict[str, int] = Field(default_factory=dict)
 
 
+class CaptureLineage(BaseModel):
+    """Identities reported by the sampler for the exact captured tokens."""
+
+    model_config = ConfigDict(
+        frozen=True, strict=True, str_strip_whitespace=True, extra="forbid"
+    )
+    provider: Literal["mock", "openai", "anthropic", "deepseek"]
+    base_checkpoint: str = Field(min_length=1, max_length=512)
+    tokenizer_revision: str = Field(min_length=1, max_length=512)
+    behavior_checkpoint: str = Field(min_length=1, max_length=512)
+
+    @property
+    def training_target(self):
+        return self.provider, self.base_checkpoint, self.tokenizer_revision
+
+
 class TITOTurn(BaseModel):
     model_config = ConfigDict(strict=True)
     prompt_token_ids: list[NonNegativeInt]
@@ -77,16 +93,26 @@ class TITOTurn(BaseModel):
     sampling_logprobs: list[FiniteFloat]
     action_loss_mask: list[Literal[0, 1]]
     extends_prev_turn: bool = False
-    policy_version: NonNegativeInt = 0
+    policy_version: NonNegativeInt | None = None
+    lineage: CaptureLineage | None = None
 
-    def permits_extension(self, previous_version: int | None) -> bool:
+    def permits_extension(self, previous: "TITOTurn") -> bool:
         # Older captures omit the boundary flag. Their exact token prefix still needs checking.
-        return self.policy_version == previous_version and (
-            "extends_prev_turn" not in self.model_fields_set or self.extends_prev_turn
+        return (
+            self.lineage == previous.lineage
+            and self.policy_version == previous.policy_version
+            and (
+                "extends_prev_turn" not in self.model_fields_set
+                or self.extends_prev_turn
+            )
         )
 
     @model_validator(mode="after")
     def aligned(self):
+        if self.lineage is not None and self.policy_version is None:
+            raise ValueError(
+                "A capture with lineage requires the sampled policy version"
+            )
         if len(self.output_token_ids) != len(self.sampling_logprobs) or len(
             self.action_loss_mask
         ) != len(self.output_token_ids):

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from apps.api.main import create_app
 from packages.plane1_execution.security_proxy import SecurityProxy
+from packages.plane1_execution.tool_dispatch import digest
 
 ROOT = Path(__file__).resolve().parents[2]
 ALPHA = {"Authorization": "Bearer alpha-key"}
@@ -157,12 +158,40 @@ def test_proxy_scoping_revocation_and_training(api, monkeypatch):
     )
     result = api.post("/v1/rl/jobs", json=job)
     assert result.status_code == 201 and result.json()["checkpoint"]["step"] == 1
+    manifest = result.json()["source_manifest"]
+    assert (
+        len(manifest) == 1
+        and manifest[0]["run_id"] == key
+        and manifest[0]["used_for_update"]
+    )
+    assert manifest[0]["lineage"]["tokenizer_revision"] == "utf8-bytes-v1"
+    events = [
+        json.loads(line[6:])
+        for line in api.get(path + "/stream").text.splitlines()
+        if line.startswith("data: ")
+    ]
+    turns = [
+        event["payload"]["turn"]
+        for event in events
+        if event["type"] == "turn_completed"
+    ]
+    assert manifest[0]["turns_sha256"] == digest(turns)
+    assert manifest[0]["proof_sha256"] == digest(api.get(path).json()["proof"])
+    incomplete = api.post("/v1/rl/jobs", json=job | {"algorithm": "sync_grpo"}).json()
+    assert (
+        incomplete["status"] == "awaiting_samples" and incomplete["max_staleness"] == 0
+    )
+    assert not incomplete["source_manifest"][0]["used_for_update"]
     contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
     job_path = "/v1/rl/jobs/" + result.json()["job_id"]
     recorded = api.get(job_path)
     assert recorded.status_code == 200 and recorded.json() == result.json()
     jsonschema.validate(
-        recorded.json(), contract["components"]["schemas"]["TrainingResult"]
+        recorded.json(),
+        {
+            "$ref": "#/components/schemas/TrainingResult",
+            "components": contract["components"],
+        },
     )
     assert api.get(job_path, headers=BETA).status_code == 404
     assert (
@@ -170,6 +199,50 @@ def test_proxy_scoping_revocation_and_training(api, monkeypatch):
             "/v1/rl/jobs", json=job | {"tenant_id": "beta"}, headers=BETA
         ).status_code
         == 404
+    )
+
+
+@pytest.mark.parametrize(
+    "change", ["legacy", "tokenizer_revision", "base_checkpoint", "behavior_checkpoint"]
+)
+def test_training_rejects_unknown_or_conflicting_lineage(api, monkeypatch, change):
+    from packages.core.policy import MockPolicy
+
+    def verified_run():
+        path = launch(api, "citedesk")
+        answer = api.post(
+            path + "/clarify", json={"answers": {"scope": "Use the supplied evidence"}}
+        )
+        assert answer.status_code == 200 and api.get(path).json()["proof"]["verified"]
+        return path.rsplit("/", 1)[1]
+
+    first = verified_run()
+    sample = MockPolicy.sample
+
+    async def sample_changed(self, *args, **kwargs):
+        turn = await sample(self, *args, **kwargs)
+        lineage = (
+            None
+            if change == "legacy"
+            else turn.lineage.model_copy(update={change: "different"})
+        )
+        return turn.model_copy(update={"lineage": lineage})
+
+    monkeypatch.setattr(MockPolicy, "sample", sample_changed)
+    second = verified_run()
+    request = dict(
+        tenant_id="alpha",
+        base_model=MockPolicy.model_id,
+        algorithm="sft_masked",
+        source_run_ids=[first, second],
+    )
+    result = api.post("/v1/rl/jobs", json=request)
+    assert result.status_code == 422
+    assert (
+        api.post(
+            "/v1/rl/jobs", json=request | {"source_run_ids": [first, first]}
+        ).json()["checkpoint"]["step"]
+        == 1
     )
 
 

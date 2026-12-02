@@ -131,6 +131,47 @@ def test_search_and_bounded_learner():
     asyncio.run(learn())
 
 
+def test_replay_requires_the_checkpoint_that_owned_the_behavior_version():
+    async def train():
+        trainer = AsyncGRPOTrainer(OfflineLearner(), base_checkpoint="base")
+        fixture = PRODUCTS["scottystudio"][0].fixture()
+        episodes = [stitch_trajectory([t]) for t in fixture["tito_episode_turns"]]
+        wrong = Group(0, episodes, [1, 0], "different", ("other-a", "other-b"))
+        assert await trainer.step(first=[wrong]) is None
+        accepted = Group(0, episodes, [1, 0], "base", ("a", "b"))
+        checkpoint = await trainer.step(first=[accepted])
+        assert trainer.used_sources == {"a", "b"} and trainer.dropped == 1
+        accepted_next = Group(
+            1, episodes, [1, 0], checkpoint["checkpoint_id"], ("c", "d")
+        )
+        assert await trainer.step(first=[accepted_next])
+        assert trainer.used_sources == {"a", "b", "c", "d"}
+
+    asyncio.run(train())
+
+
+def test_matching_token_ids_from_different_tokenizers_start_new_sequences():
+    from packages.core.policy import MockPolicy
+
+    first = dict(
+        prompt_token_ids=[1],
+        output_token_ids=[2],
+        sampling_logprobs=[0.0],
+        action_loss_mask=[1],
+        lineage=MockPolicy.lineage.model_dump(),
+        policy_version=0,
+    )
+    next_capture = first | {
+        "prompt_token_ids": [1, 2, 3],
+        "extends_prev_turn": True,
+        "lineage": first["lineage"] | {"tokenizer_revision": "other"},
+    }
+    journal = []
+    append_turn(journal, first)
+    assert not append_turn(journal, next_capture)["extends_prev_turn"]
+    assert len(stitch_trajectory([first, next_capture])) == 2
+
+
 def test_cages_reject_modified_artifacts():
     adapter, cage = PRODUCTS["citedesk"]
     draft = adapter.prepare(adapter.fixture())

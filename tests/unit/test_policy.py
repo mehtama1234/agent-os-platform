@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from packages.core.policy import get_policy
+from packages.core.policy import MockPolicy, get_policy
 from packages.core.schemas import Skill
 from packages.plane3_flywheel.harness_optimizer import ablate, optimize
 
@@ -51,9 +51,46 @@ def test_hosted_capture_contract(provider, monkeypatch):
     ]
     result = asyncio.run(policy.sample(messages, "review", tenant_id="tenant-a"))
     assert result.prompt_token_ids == [8, 8] and result.output_token_ids == [18]
+    assert result.lineage is None and result.policy_version is None
+    authorized["lineage"] = dict(
+        provider=provider,
+        base_checkpoint="base@a",
+        tokenizer_revision="vocab@b",
+        behavior_checkpoint="weights@c",
+    )
+    with pytest.raises(ValueError, match="sampling|sampled"):
+        asyncio.run(policy.sample(messages, "review", tenant_id="tenant-a"))
+    authorized["policy_version"] = 2
+    captured = asyncio.run(policy.sample(messages, "review", tenant_id="tenant-a"))
+    assert (
+        captured.lineage.behavior_checkpoint == "weights@c"
+        and captured.policy_version == 2
+    )
+    authorized["lineage"]["provider"] = "mock"
+    with pytest.raises(ValueError, match="provider"):
+        asyncio.run(policy.sample(messages, "review", tenant_id="tenant-a"))
     del payload["tito"]
     with pytest.raises(KeyError):
         asyncio.run(policy.sample(messages, "review", tenant_id="tenant-a"))
+
+
+def test_tinker_allocation_requires_matching_deployment_pins(monkeypatch):
+    from packages.plane3_flywheel import tinker_adapter
+
+    origin = MockPolicy.lineage.model_copy(
+        update={"provider": "deepseek", "base_checkpoint": "pinned-base"}
+    )
+    monkeypatch.setenv("AGENT_TRAINER", "tinker")
+    monkeypatch.setenv("TINKER_BASE_CHECKPOINT", origin.base_checkpoint)
+    monkeypatch.setenv("TINKER_TOKENIZER_REVISION", "different")
+    allocations = []
+    monkeypatch.setattr(tinker_adapter, "TinkerLearner", allocations.append)
+    with pytest.raises(ValueError):
+        tinker_adapter.learner_for("serving-alias", origin)
+    assert allocations == []
+    monkeypatch.setenv("TINKER_TOKENIZER_REVISION", origin.tokenizer_revision)
+    tinker_adapter.learner_for("serving-alias", origin)
+    assert allocations == ["pinned-base"]
 
 
 def test_harness_promotion_requires_supported_strict_improvement():

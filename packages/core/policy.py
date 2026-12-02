@@ -6,7 +6,7 @@ from typing import Protocol
 
 import httpx
 
-from .schemas import TITOTurn
+from .schemas import CaptureLineage, TITOTurn
 
 
 class Policy(Protocol):
@@ -17,6 +17,12 @@ class Policy(Protocol):
 
 class MockPolicy:
     model_id = "mock-policy-v1"
+    lineage = CaptureLineage(
+        provider="mock",
+        base_checkpoint=model_id,
+        tokenizer_revision="utf8-bytes-v1",
+        behavior_checkpoint=model_id,
+    )
 
     async def sample(self, messages, action, *, tenant_id):
         # These bytes ARE the mock vocabulary. Its distribution is a point mass.
@@ -25,6 +31,8 @@ class MockPolicy:
         ).encode()
         output = action.encode()
         return TITOTurn(
+            policy_version=0,
+            lineage=self.lineage,
             prompt_token_ids=list(prompt),
             output_token_ids=list(output),
             sampling_logprobs=[0.0] * len(output),
@@ -70,6 +78,10 @@ class HostedPolicy:
             response.raise_for_status()
         data = response.json()
         turn = TITOTurn.model_validate(data["tito"])
+        if turn.lineage is not None and turn.lineage.provider != self.provider:
+            raise ValueError(
+                "Capture provider differs from the configured inference provider"
+            )
         selected = (
             data["content"][0]["text"]
             if self.provider == "anthropic"

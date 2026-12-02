@@ -42,12 +42,29 @@ class TinkerLearner:
         return {"path": (await future.result_async()).path}
 
 
-def learner_for(model):
+class IncompatibleTrainingTarget(ValueError):
+    pass
+
+
+def learner_for(model, lineage):
+    from packages.core.policy import MockPolicy
+
     backend = os.getenv("AGENT_TRAINER", "offline")
     if backend == "tinker":
-        return TinkerLearner(model)
-    if backend == "offline" and model == "mock-policy-v1":
+        if lineage.provider == "mock" or (
+            lineage.base_checkpoint != os.getenv("TINKER_BASE_CHECKPOINT")
+            or lineage.tokenizer_revision != os.getenv("TINKER_TOKENIZER_REVISION")
+        ):
+            raise IncompatibleTrainingTarget(
+                "Capture differs from the configured Tinker checkpoint or tokenizer revision"
+            )
+        return TinkerLearner(lineage.base_checkpoint)
+    if (
+        backend == "offline"
+        and model == MockPolicy.model_id
+        and lineage.training_target == MockPolicy.lineage.training_target
+    ):
         from .async_grpo_trainer import OfflineLearner
 
         return OfflineLearner()
-    raise ValueError("Trainer and base model are incompatible")
+    raise IncompatibleTrainingTarget("Trainer and capture lineage are incompatible")

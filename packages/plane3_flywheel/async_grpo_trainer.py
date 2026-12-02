@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from math import exp, log
 from typing import Protocol
 
+from packages.plane1_execution.tool_dispatch import digest
 from .advantages import compute_group_advantages
 from .sequence_stitcher import TokenSequence
 
@@ -19,6 +20,8 @@ class Group:
     version: int
     episodes: list[list[TokenSequence]]
     rewards: list[float]
+    behavior_checkpoint: str | None = None
+    source_ids: tuple[str, ...] = ()
 
 
 class Learner(Protocol):
@@ -66,21 +69,30 @@ class OfflineLearner:
 
 
 class AsyncGRPOTrainer:
-    def __init__(self, learner, version=0, max_staleness=4):
+    def __init__(self, learner, version=0, max_staleness=4, *, base_checkpoint=None):
         self.queue = asyncio.Queue()
         self.learner = learner
         self.version = version
         self.max_staleness = min(max_staleness, 4)
         self.dropped = 0
         self.zero_variance = 0
+        self.checkpoints = (
+            {version: base_checkpoint} if base_checkpoint is not None else {}
+        )
+        self.used_sources = set()
 
-    def collect_fresh_batch(self, first=()):
+    def collect_fresh_batch(self, first=(), *, supervised=False):
         kept = []
         batch = list(first)
         while not self.queue.empty():
             batch.append(self.queue.get_nowait())
         for group in batch:
-            if filter_fresh_groups([group.version], self.version, self.max_staleness):
+            known_checkpoint = not self.checkpoints or (
+                group.version in self.checkpoints
+                and group.behavior_checkpoint == self.checkpoints[group.version]
+            )
+            fresh = 0 <= self.version - group.version <= self.max_staleness
+            if supervised or (known_checkpoint and fresh):
                 kept.append(group)
             else:
                 self.dropped += 1
@@ -88,7 +100,10 @@ class AsyncGRPOTrainer:
 
     async def step(self, algorithm="async_grpo", first=()):
         samples = []
-        for group in self.collect_fresh_batch(first):
+        contributing = set()
+        for group in self.collect_fresh_batch(
+            first, supervised=algorithm == "sft_masked"
+        ):
             weights = (
                 [1.0] * len(group.rewards)
                 if algorithm == "sft_masked"
@@ -97,13 +112,25 @@ class AsyncGRPOTrainer:
             if not any(weights):
                 self.zero_variance += 1
                 continue
-            for episode, weight in zip(group.episodes, weights, strict=True):
-                samples.extend((sequence, weight) for sequence in episode)
+            sources = group.source_ids or [None] * len(group.episodes)
+            for episode, weight, source in zip(
+                group.episodes, weights, sources, strict=True
+            ):
+                for sequence in episode:
+                    if weight and any(sequence.action_loss_mask):
+                        samples.append((sequence, weight))
+                        if source is not None:
+                            contributing.add(source)
         if not samples:
             return None
         await self.learner.forward_backward(samples, algorithm)
         checkpoint = await self.learner.optim_step()
         self.version += 1
+        self.used_sources.update(contributing)
+        if self.checkpoints:
+            checkpoint_id = checkpoint.get("path") or digest(checkpoint)
+            checkpoint["checkpoint_id"] = checkpoint_id
+            self.checkpoints[self.version] = checkpoint_id
         return checkpoint
 
     async def fit(self, producers, algorithm="async_grpo", concurrency=4):
