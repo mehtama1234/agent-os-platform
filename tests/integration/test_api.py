@@ -1,8 +1,10 @@
 import json
+import re
 from pathlib import Path
 
 import jsonschema
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from apps.api.main import create_app
@@ -39,6 +41,19 @@ def launch(api, product):
     )
     assert r.status_code == 201, r.text
     return "/v1/runs/" + r.json()["run_id"]
+
+
+def test_published_openapi_covers_public_operations(api):
+    contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
+
+    def operations(spec):
+        return {
+            (re.sub(r"\{[^}]+\}", "{}", path), method)
+            for path, methods in spec["paths"].items()
+            for method in methods
+        }
+
+    assert operations(contract) == operations(api.get("/openapi.json").json())
 
 
 @pytest.mark.parametrize(
@@ -142,6 +157,14 @@ def test_proxy_scoping_revocation_and_training(api, monkeypatch):
     )
     result = api.post("/v1/rl/jobs", json=job)
     assert result.status_code == 201 and result.json()["checkpoint"]["step"] == 1
+    contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
+    job_path = "/v1/rl/jobs/" + result.json()["job_id"]
+    recorded = api.get(job_path)
+    assert recorded.status_code == 200 and recorded.json() == result.json()
+    jsonschema.validate(
+        recorded.json(), contract["components"]["schemas"]["TrainingResult"]
+    )
+    assert api.get(job_path, headers=BETA).status_code == 404
     assert (
         api.post(
             "/v1/rl/jobs", json=job | {"tenant_id": "beta"}, headers=BETA

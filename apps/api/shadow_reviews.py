@@ -3,11 +3,9 @@
 import hashlib
 import json
 from datetime import datetime, timezone
-from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
-from pydantic import Field, StringConstraints
 from sqlalchemy import (
     JSON,
     Column,
@@ -23,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 
 from packages.core.database import metadata
 from packages.plane2_verification.macro_mcc import score_macro_mcc
-from packages.products.vaultops.shadow import Identifier, ShadowInput, Source, reconcile
+from packages.products.vaultops.shadow import reconcile
 
 events = Table(
     "vaultops_review_events",
@@ -35,18 +33,6 @@ events = Table(
     Column("event", JSON, nullable=False),
     UniqueConstraint("tenant", "case_id", "revision"),
 )
-
-
-class Decision(Source):
-    snapshots: ShadowInput
-    evidence_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
-    expected_revision: int = Field(ge=0, strict=True)
-    operator: Identifier
-    decision: Literal["review_complete", "follow_up"]
-    expected_disposition: Literal["review", "matched", "uncertain"] | None = None
-    reason: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
-    ]
 
 
 def digest(value):

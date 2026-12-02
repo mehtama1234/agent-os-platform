@@ -85,6 +85,15 @@ agent-os-platform/
 
 ---
 
+## Implementation audit after the VaultOps scorecard
+
+| Boundary | Evidence in the repository | Evidence still needed |
+|---|---|---|
+| Execution to supervision | All four fixture runs exercise clarification, persisted SSE replay and proof delivery. The VaultOps simulator tests a blocked over-cap request, a bounded edit and capability revocation. [API integration tests](../../tests/integration/test_api.py) | The local ForgeProof sandbox permits one fixture transformation. A claim about general repository execution requires isolation and teardown evidence from the deployed sandbox. |
+| Verification to training | A ten-turn test checks exact token IDs and masks. Replay checks the token prefix, the recorded sequence boundary and the sampling policy version. [Plane tests](../../tests/unit/test_planes.py) | Hosted captures can omit the sampling version and inherit zero. Training admission also needs the tokenizer revision and base checkpoint that produced the IDs. Exercise a mixed-tokenizer batch and a capture with unknown lineage before admitting hosted data. |
+| Training to serving | Jobs select explicit tenant-owned runs. Tests exercise a masked optimizer step, tenant isolation, stale and future group rejection, and zero reward variance. [Job API](../../apps/api/main.py) · [Trainer](../../packages/plane3_flywheel/async_grpo_trainer.py) | An optimizer step establishes that weights changed. Checkpoint promotion still needs an independent held-out result, lineage back to each contributing run, and a tested rollback or revocation path. |
+| Shadow pilot to a purchase decision | A tenant can reconcile exports, record or revise a review, and inspect confirmed matches, missed exceptions and coverage on current evidence. Earlier reviews without a routing judgment stay visible. [Pilot integration tests](../../tests/integration/test_shadow_decisions.py) | Measuring handling time and missed exceptions against the customer's current workflow requires consecutive eligible cases, baseline dispositions and reviewer time from a partner. The sample exports supply none of those commercial measurements. [Founding strategy](FOUNDING-STRATEGY.md) |
+
 ## 4. Ready-to-Paste Kickoff Prompt for Codex
 
 > *"Read `research/vision/PLATFORM-NORTH-STAR.md`, `research/vision/PRODUCT-PORTFOLIO.md`, `research/vision/SYSTEM-DESIGN-BACKEND.md`, `research/vision/SYSTEM-DESIGN-FRONTEND.md`, and `research/vision/CODEX-HANDOFF-SPEC.md` in `cmu-11768-ai-agents-concepts-research` (plus reference code in `raw-material/assignments/code/`). Bootstrap the `agent-os-platform/` monorepo strictly following Phases 0–4 and all 7 mandatory acceptance tests. Use `MockPolicy` so every unit, integration, and Playwright E2E test passes offline with zero paid API keys, while keeping live OpenAI/Tinker/Modal adapters cleanly swappable via environment variables. Enforce all 6 Non-Negotiable Architectural Invariants from `PLATFORM-NORTH-STAR.md`."*

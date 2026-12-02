@@ -3,7 +3,9 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 
+import yaml
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
 
 from apps.api.main import create_app
 
@@ -16,6 +18,97 @@ def load_samples():
         key: json.loads((SAMPLES / f"{key}.json").read_bytes())
         for key in ("tickets", "billing")
     }
+
+
+def test_shadow_openapi_contract_covers_the_pilot_lifecycle(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    contract = yaml.safe_load((root / "specs/contracts/openapi.yaml").read_bytes())
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "contract.db").as_posix(),
+        {"demo": {"Alex": "alex-key"}},
+    )
+    live = app.openapi()
+    routes = {path for path in live["paths"] if path.startswith(BASE + "/")}
+    assert routes == {path for path in contract["paths"] if path.startswith(BASE + "/")}
+
+    def without_titles(value):
+        if isinstance(value, list):
+            return [without_titles(item) for item in value]
+        if isinstance(value, dict):
+            return {k: without_titles(v) for k, v in value.items() if k != "title"}
+        return value
+
+    def verify_refs(value, seen):
+        if isinstance(value, dict):
+            if "$ref" in value and value["$ref"] not in seen:
+                ref = value["$ref"]
+                seen.add(ref)
+                name = ref.removeprefix("#/components/schemas/")
+                model = contract["components"]["schemas"][name]
+                assert model == without_titles(live["components"]["schemas"][name])
+                verify_refs(model, seen)
+            for child in value.values():
+                verify_refs(child, seen)
+        elif isinstance(value, list):
+            for child in value:
+                verify_refs(child, seen)
+
+    seen = set()
+    for path in routes:
+        assert contract["paths"][path] == without_titles(live["paths"][path])
+        verify_refs(contract["paths"][path], seen)
+    for scheme in ("TenantAuthorization", "TenantSession"):
+        assert (
+            contract["components"]["securitySchemes"][scheme]
+            == live["components"]["securitySchemes"][scheme]
+        )
+
+    def validate(message, payload):
+        schema = message["content"]["application/json"]["schema"]
+        Draft202012Validator(
+            {**schema, "components": contract["components"]},
+            format_checker=Draft202012Validator.FORMAT_CHECKER,
+        ).validate(payload)
+
+    report_op = contract["paths"][BASE + "/reconcile"]["post"]
+    decision_op = contract["paths"][BASE + "/cases/{case_id}/decisions"]["post"]
+    audit_op = contract["paths"][BASE + "/audit"]["get"]
+    snapshots = load_samples()
+    with TestClient(app) as client:
+        denied = client.get(BASE + "/audit")
+        assert denied.status_code == 401
+        validate(audit_op["responses"]["401"], denied.json())
+        client.headers["Authorization"] = "Bearer alex-key"
+        assert client.post("/v1/session").status_code == 200
+        del client.headers["Authorization"]
+        validate(report_op["requestBody"], snapshots)
+        report = client.post(BASE + "/reconcile", json=snapshots)
+        assert (
+            report.status_code == 200 and report.headers["Cache-Control"] == "no-store"
+        )
+        validate(report_op["responses"]["200"], report.json())
+        case = report.json()["cases"][0]
+        body = dict(
+            snapshots=snapshots,
+            expected_revision=0,
+            evidence_hash=case["evidence_hash"],
+            operator="Alex",
+            decision="follow_up",
+            expected_disposition="review",
+            reason="Confirm whether both tickets refer to one obligation.",
+        )
+        validate(decision_op["requestBody"], body)
+        entry = client.post(
+            BASE + "/cases/" + case["case_id"] + "/decisions", json=body
+        )
+        assert entry.status_code == 200
+        validate(decision_op["responses"]["200"], entry.json())
+        history = client.get(BASE + "/audit", params={"case_id": case["case_id"]})
+        assert history.json()["entries"] == [entry.json()]
+        validate(audit_op["responses"]["200"], history.json())
+        scored = client.post(BASE + "/reconcile", json=snapshots).json()
+        assert scored["scorecard"]["agreed"] == 1
+        validate(report_op["responses"]["200"], scored)
 
 
 def test_named_reviewer_cannot_attribute_a_decision_to_a_colleague(tmp_path):

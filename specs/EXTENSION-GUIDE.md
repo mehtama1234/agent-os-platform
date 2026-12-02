@@ -17,7 +17,7 @@ Implement `ProxyConnector` with:
 - `execute_with_secret(action, params, kms_secret) -> dict` (secret never leaves the proxy process)
 
 ## 3. Adding a New `SKILL.md` Capability
-Drop a folder under `skills/<slug>/SKILL.md` with YAML frontmatter (`name`, `description`, `positive_triggers`, `near_miss_triggers`). Only `name` + `description` enter the base prompt; `POST /v1/skills/ablate` must show non-negative held-out `macro_mcc` before promotion from `draft` to `active`.
+Drop a folder under `skills/<slug>/SKILL.md` with YAML frontmatter (`name`, `description`, `positive_triggers`, `near_miss_triggers`). The base prompt includes the skill name and description. Keep the registered positive and near-miss examples fixed across a proposal. Promotion requires both kinds of examples to pass, strictly better held-out macro-MCC, adequate support in each family, and no family MCC regression. `POST /v1/skills/ablate` reports these checks for the selected skill.
 
 ## 4. Adding a New Post-Training Algorithm (`packages/plane3_flywheel/algorithms/`)
 Implement `AdvantageEstimator.compute(group_rewards, metadata) -> list[float]` (e.g., GRPO, RLOO, DAPO) consuming TITO `TokenSequence` batches from `sequence_stitcher.py`.

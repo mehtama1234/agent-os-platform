@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.security import APIKeyCookie, APIKeyHeader
 from pydantic import BaseModel, Field
 
 from packages.core import AgentRun, EvalRun, RLJob
@@ -18,13 +19,14 @@ from packages.plane1_execution.skill_registry import discover
 from packages.plane1_execution.tool_dispatch import digest
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.plane3_flywheel.async_grpo_trainer import AsyncGRPOTrainer, Group
-from packages.plane3_flywheel.harness_optimizer import ablate, trigger_checks
+from packages.plane3_flywheel.harness_optimizer import ablate, apply_trigger_gate
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.tinker_adapter import learner_for
 from packages.products.base import ROOT
 from packages.products.registry import PRODUCTS
 from packages.products.vaultops.shadow import ShadowInput
-from .shadow_reviews import Decision, ReviewStore
+from .shadow_contract import Decision, PilotError, ReviewEntry, ReviewHistory, ShadowReport
+from .shadow_reviews import ReviewStore
 from .proxy import execute_preview
 from .runs import advance, approve, emit
 
@@ -63,10 +65,14 @@ def create_app(url=None, access=None):
     app.state.journal = journal
     reviews = ReviewStore(journal.engine)
 
-    def tenant(request: Request):
-        auth = request.headers.get("authorization", "").removeprefix(
-            "Bearer "
-        ) or request.cookies.get("agent_session", "")
+    tenant_header = APIKeyHeader(
+        name="Authorization", scheme_name="TenantAuthorization",
+        description="Supply Bearer followed by the tenant or operator credential.", auto_error=False,
+    )
+    tenant_cookie = APIKeyCookie(name="agent_session", scheme_name="TenantSession", auto_error=False)
+
+    def tenant(request: Request, authorization=Depends(tenant_header), session_key=Depends(tenant_cookie)):
+        auth = (authorization or "").removeprefix("Bearer ") or session_key or ""
         if not tokens and not auth:
             return "demo"
         for name, grant in tokens.items():
@@ -96,21 +102,52 @@ def create_app(url=None, access=None):
             result["operator"] = operator
         return result
 
-    @app.post("/v1/vaultops/shadow/reconcile")
+    pilot_responses = {
+        200: {"headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}}},
+        401: {"model": PilotError, "description": "Tenant credential required."},
+    }
+    snapshot_responses = {
+        **pilot_responses,
+        403: {"model": PilotError, "description": "Export tenant or operator attribution differs from the credential."},
+    }
+
+    @app.post(
+        "/v1/vaultops/shadow/reconcile", response_model=ShadowReport,
+        summary="Reconcile support and billing exports", responses=snapshot_responses,
+    )
     async def shadow(body: ShadowInput, response: Response, owner=Depends(tenant)):
+        """Compare one current row per merchant and source ID as of its export time.
+        Both exports must belong to the caller's tenant. Scoring uses the latest
+        assessment for identical evidence. The source records remain read-only.
+        """
         response.headers["Cache-Control"] = "no-store"
         return await reviews.report(owner, body)
 
-    @app.post("/v1/vaultops/shadow/cases/{case_id}/decisions")
+    @app.post(
+        "/v1/vaultops/shadow/cases/{case_id}/decisions", response_model=ReviewEntry,
+        summary="Append an operator decision",
+        responses={
+            **snapshot_responses,
+            404: {"model": PilotError, "description": "Case absent from the supplied import."},
+            409: {"model": PilotError, "description": "Stale evidence, conflicting revision, or missing routing assessment for a match."},
+        },
+    )
     async def record_decision(case_id: str, body: Decision, request: Request, response: Response, owner=Depends(tenant)):
+        """Use the current case ID, evidence hash and revision from reconciliation.
+        An exact retry returns the original entry. This appends only to the tenant audit journal.
+        """
         response.headers["Cache-Control"] = "no-store"
         operator = getattr(request.state, "operator", None)
         if operator and body.operator != operator:
             raise HTTPException(403, "Operator does not match the authenticated credential")
         return await reviews.record(owner, case_id, body, authenticated=bool(operator))
 
-    @app.get("/v1/vaultops/shadow/audit")
+    @app.get(
+        "/v1/vaultops/shadow/audit", response_model=ReviewHistory,
+        summary="Read the tenant decision history", responses=pilot_responses,
+    )
     async def audit(response: Response, case_id: str | None = None, before: int | None = None, owner=Depends(tenant)):
+        """Return up to 50 entries, newest first. Pass next_before as before to read the next page."""
         response.headers["Cache-Control"] = "no-store"
         return await reviews.history(owner, case_id, before)
 
@@ -290,11 +327,7 @@ def create_app(url=None, access=None):
                 body.predictions,
                 body.candidate,
             )
-            report["triggers"] = trigger_checks(skill)
-            report["promote"] &= all(
-                c["matched"] == c["expected"] for c in report["triggers"]
-            )
-            return report
+            return apply_trigger_gate(report, skill)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 

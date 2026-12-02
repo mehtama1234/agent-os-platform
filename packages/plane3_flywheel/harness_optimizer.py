@@ -37,13 +37,29 @@ def trigger_checks(skill):
     ]
 
 
+def apply_trigger_gate(report, skill):
+    checks = trigger_checks(skill)
+    supported = {check["expected"] for check in checks} == {True, False}
+    return {
+        **report,
+        "triggers": checks,
+        "trigger_support": supported,
+        "promote": report["promote"]
+        and supported
+        and all(check["matched"] == check["expected"] for check in checks),
+    }
+
+
 async def optimize(skill, propose, evaluate):
     """The evaluator owns the frozen held-out suite. The proposer sees only the active skill."""
     candidate = await propose(skill.model_copy(deep=True))
     if candidate.slug != skill.slug:
         raise ValueError("Harness proposal changed the skill identity")
+    if (
+        candidate.positive_triggers != skill.positive_triggers
+        or candidate.near_miss_triggers != skill.near_miss_triggers
+    ):
+        raise ValueError("Harness proposal changed the trigger evaluation cases")
     report = ablate(**await evaluate(skill, candidate))
-    triggers = trigger_checks(candidate)
-    report["triggers"] = triggers
-    report["promote"] &= all(case["matched"] == case["expected"] for case in triggers)
+    report = apply_trigger_gate(report, candidate)
     return (candidate if report["promote"] else skill), report

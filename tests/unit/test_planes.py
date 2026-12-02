@@ -43,6 +43,12 @@ def test_prefix_survives_compaction_and_disclosure():
         assert latest == history[-1] and body["content"] not in head["content"]
         headers.append(head["content"].encode())
     assert len(set(headers)) == 1 and compiler.compaction_count == 20
+    assert compiler.prefix_reuse_ratio >= 0.80
+    assert all(
+        body["content"] not in message["content"]
+        for message in compiler.compile("pinned task", [])
+    )
+    assert compiler.compile("pinned task", [body])[-1] == body
 
 
 def test_read_only_ast_and_ledger_retries():
@@ -80,6 +86,15 @@ def test_tito_alignment_extension_split_and_observation_masks():
     (seq,) = stitch_trajectory(journal)
     assert seq.token_ids == prompt[:-1] and seq.action_loss_mask == [0, 1] * 10
     assert len(stitch_trajectory(journal + [journal[0]])) == 2
+    for boundary in ({"extends_prev_turn": False}, {"policy_version": 1}):
+        pair = [journal[0]]
+        second = journal[1] | boundary
+        assert not append_turn(pair, second)["extends_prev_turn"]
+        separated = stitch_trajectory([journal[0], second])
+        assert len(separated) == 2
+        assert separated[1].action_loss_mask == [0] * len(
+            second["prompt_token_ids"]
+        ) + [1]
     with pytest.raises(ValueError):
         TITOTurn.model_validate(journal[0] | {"sampling_logprobs": []})
 

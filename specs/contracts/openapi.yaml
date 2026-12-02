@@ -8,7 +8,41 @@ info:
     proxying, terminal-exclusion macro-MCC evaluation, and bounded-staleness Async GRPO.
 servers:
   - url: http://localhost:8000
+security:
+  - TenantAuthorization: []
+  - TenantSession: []
 paths:
+  /v1/session:
+    get:
+      summary: Read the current tenant, model and optional authenticated operator
+      responses:
+        "200":
+          description: The local demo uses the demo tenant when credentials are unconfigured.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenant_id, model_id]
+                properties:
+                  tenant_id: { type: string }
+                  model_id: { type: string }
+                  operator: { type: string }
+        "401": { description: Tenant credential required }
+    post:
+      summary: Exchange the Authorization header for an HTTP-only session cookie
+      security:
+        - TenantAuthorization: []
+      responses:
+        "200":
+          description: Tenant session established
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenant_id]
+                properties:
+                  tenant_id: { type: string }
+        "401": { description: Tenant credential required }
   /v1/runs:
     post:
       summary: Launch an agent run on one of the 4 vertical products
@@ -35,6 +69,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentRun"
+  /v1/runs/{run_id}:
+    get:
+      summary: Retrieve a supervised run and its proof
+      parameters:
+        - {name: run_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Current run, available proof and proposed rule
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [run, proof, draft_rule]
+                properties:
+                  run: {$ref: '#/components/schemas/AgentRun'}
+                  proof:
+                    anyOf:
+                      - {$ref: './proof-bundle.schema.json'}
+                      - {type: 'null'}
+                  draft_rule: {type: [object, 'null']}
+        "404": {description: Run unavailable to this tenant}
   /v1/runs/{run_id}/stream:
     get:
       summary: Server-Sent Events stream for live Post-IDE supervision
@@ -43,9 +98,13 @@ paths:
           in: path
           required: true
           schema: { type: string }
+        - {name: Last-Event-ID, in: header, required: false, schema: {type: integer, minimum: 0, default: 0}}
       responses:
         "200":
           description: text/event-stream matching sse-events.schema.json
+          content:
+            text/event-stream:
+              schema: { type: string }
   /v1/runs/{run_id}/clarify:
     post:
       summary: Submit user answers to upfront ambiguity questions
@@ -92,6 +151,10 @@ paths:
   /v1/proxy/execute:
     post:
       summary: Sandbox-only least-privilege credential proxy enforcing deterministic caps
+      security:
+        - RunCapability: []
+      parameters:
+        - {name: X-Tenant-ID, in: header, required: true, schema: {type: string}}
       requestBody:
         required: true
         content:
@@ -148,12 +211,182 @@ paths:
                 max_staleness: { type: integer, default: 4, maximum: 8 }
                 importance_weights: { type: boolean, default: true }
                 preserve_thinking: { type: boolean, default: true }
-                group_size_g: { type: integer, default: 8 }
+                group_size_g: { type: integer, minimum: 2, maximum: 64, default: 8 }
+                source_run_ids: {type: array, maxItems: 128, items: {type: string}, default: [], description: Tenant-owned runs explicitly selected for training}
       responses:
         "201":
-          description: RL job queued
+          description: Tenant-local training result or request for more samples
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingResult'}
+  /v1/rl/jobs/{job_id}:
+    get:
+      summary: Retrieve a recorded training result
+      parameters:
+        - {name: job_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Tenant-local training result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingResult'}
+        "404": {description: Training job unavailable to this tenant}
+  /v1/vaultops/shadow/reconcile:
+    post:
+      summary: Reconcile support and billing exports
+      description: |-
+        Compare one current row per merchant and source ID as of its export time.
+        Both exports must belong to the caller's tenant. Scoring uses the latest
+        assessment for identical evidence. The source records remain read-only.
+      operationId: shadow_v1_vaultops_shadow_reconcile_post
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ShadowInput'}
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShadowReport'}
+        '401':
+          description: Tenant credential required.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Export tenant or operator attribution differs from the credential.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/vaultops/shadow/cases/{case_id}/decisions:
+    post:
+      summary: Append an operator decision
+      description: |-
+        Use the current case ID, evidence hash and revision from reconciliation.
+        An exact retry returns the original entry. This appends only to the tenant audit journal.
+      operationId: record_decision_v1_vaultops_shadow_cases__case_id__decisions_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: case_id
+        in: path
+        required: true
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Decision'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReviewEntry'}
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
+        '401':
+          description: Tenant credential required.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Export tenant or operator attribution differs from the credential.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Case absent from the supplied import.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Stale evidence, conflicting revision, or missing routing assessment for a match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/shadow/audit:
+    get:
+      summary: Read the tenant decision history
+      description: Return up to 50 entries, newest first. Pass next_before as before to read the next page.
+      operationId: audit_v1_vaultops_shadow_audit_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: case_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+      - name: before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - {type: integer}
+          - {type: 'null'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReviewHistory'}
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
+        '401':
+          description: Tenant credential required.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
 components:
+  securitySchemes:
+    RunCapability: {type: apiKey, in: header, name: X-Run-Token, description: Ephemeral capability issued to this run}
+    TenantAuthorization: {type: apiKey, description: Supply Bearer followed by the tenant or operator credential.,
+      in: header, name: Authorization}
+    TenantSession: {type: apiKey, in: cookie, name: agent_session}
   schemas:
+    TrainingResult:
+      type: object
+      required: [job_id, tenant_id, status, checkpoint, max_staleness, source_run_ids]
+      properties:
+        job_id: {type: string}
+        tenant_id: {type: string}
+        status: {type: string, enum: [awaiting_samples, completed]}
+        checkpoint: {type: [object, 'null']}
+        max_staleness: {type: integer, minimum: 0, maximum: 4}
+        source_run_ids: {type: array, items: {type: string}}
+        checkpoint_version: {type: integer, minimum: 0}
+        dropped_groups: {type: integer, minimum: 0}
+        zero_variance_groups: {type: integer, minimum: 0}
     AgentRun:
       type: object
       required: [run_id, tenant_id, product, status, model_id, pinned_rules_sha256]
@@ -168,3 +401,278 @@ components:
         pinned_rules_sha256: { type: string }
         kv_cache_hit_ratio: { type: number }
         compaction_count: { type: integer }
+    Billing:
+      properties:
+        tenant_id: {type: string, maxLength: 160, minLength: 1}
+        exported_at: {type: string, format: date-time}
+        source: {type: string, maxLength: 160, minLength: 1}
+        records:
+          items: {$ref: '#/components/schemas/Refund'}
+          type: array
+          maxItems: 5000
+      additionalProperties: false
+      type: object
+      required: [tenant_id, exported_at, source, records]
+    CaseAssessment:
+      properties:
+        outcome:
+          type: string
+          enum: [agreed, wrong, needs_review]
+        detail: {type: string}
+      additionalProperties: false
+      type: object
+      required: [outcome, detail]
+    Decision:
+      properties:
+        snapshots: {$ref: '#/components/schemas/ShadowInput'}
+        evidence_hash: {type: string, pattern: '^[a-f0-9]{64}$'}
+        expected_revision: {type: integer, minimum: 0.0}
+        operator: {type: string, maxLength: 160, minLength: 1}
+        decision:
+          type: string
+          enum: [review_complete, follow_up]
+        expected_disposition:
+          anyOf:
+          - type: string
+            enum: [review, matched, uncertain]
+          - {type: 'null'}
+        reason: {type: string, maxLength: 2000, minLength: 1}
+      additionalProperties: false
+      type: object
+      required: [snapshots, evidence_hash, expected_revision, operator, decision, reason]
+    FamilyScore:
+      properties:
+        tp: {type: integer}
+        tn: {type: integer}
+        fp: {type: integer}
+        fn: {type: integer}
+        support: {type: integer}
+        insufficient_support: {type: boolean}
+        mcc: {type: number}
+        accuracy: {type: number}
+      additionalProperties: false
+      type: object
+      required: [tp, tn, fp, fn, support, insufficient_support, mcc, accuracy]
+    HTTPValidationError:
+      properties:
+        detail:
+          items: {$ref: '#/components/schemas/ValidationError'}
+          type: array
+      type: object
+    PilotError:
+      properties:
+        detail: {type: string}
+      additionalProperties: false
+      type: object
+      required: [detail]
+    PilotScorecard:
+      properties:
+        agreed: {type: integer}
+        wrong: {type: integer}
+        needs_review: {type: integer}
+        scored: {type: integer}
+        total: {type: integer}
+        calibration:
+          anyOf:
+          - {$ref: '#/components/schemas/RoutingCalibration'}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [agreed, wrong, needs_review, scored, total, calibration]
+    ReconciledCase:
+      properties:
+        case_id: {type: string, pattern: '^[a-f0-9]{64}$'}
+        evidence_hash: {type: string, pattern: '^[a-f0-9]{64}$'}
+        revision: {type: integer}
+        merchant_id: {type: string, maxLength: 160, minLength: 1}
+        charge_id:
+          anyOf:
+          - {type: string, maxLength: 160, minLength: 1}
+          - {type: 'null'}
+        disposition:
+          type: string
+          enum: [review, matched]
+        queue_state:
+          type: string
+          enum: [review, reviewed, matched]
+        reasons:
+          items: {type: string}
+          type: array
+        tickets:
+          items: {$ref: '#/components/schemas/Ticket'}
+          type: array
+        refunds:
+          items: {$ref: '#/components/schemas/Refund'}
+          type: array
+        latest_decision:
+          anyOf:
+          - {$ref: '#/components/schemas/ReviewEntry'}
+          - {type: 'null'}
+        assessment: {$ref: '#/components/schemas/CaseAssessment'}
+      additionalProperties: false
+      type: object
+      required: [case_id, evidence_hash, revision, merchant_id, charge_id, disposition, queue_state, reasons, tickets,
+        refunds, latest_decision, assessment]
+    Refund:
+      properties:
+        claim_id:
+          anyOf:
+          - {type: string, maxLength: 160, minLength: 1}
+          - {type: 'null'}
+        refund_id: {type: string, maxLength: 160, minLength: 1}
+        merchant_id: {type: string, maxLength: 160, minLength: 1}
+        charge_id: {type: string, maxLength: 160, minLength: 1}
+        updated_at: {type: string, format: date-time}
+        status:
+          type: string
+          enum: [accepted, pending, succeeded, failed, canceled]
+        amount_minor: {type: integer, maximum: 1000000000000.0, exclusiveMinimum: 0.0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+      additionalProperties: false
+      type: object
+      required: [refund_id, merchant_id, charge_id, updated_at, status, amount_minor, currency]
+    ReviewEntry:
+      properties:
+        case_id: {type: string, pattern: '^[a-f0-9]{64}$'}
+        evidence_hash: {type: string, pattern: '^[a-f0-9]{64}$'}
+        revision: {type: integer}
+        merchant_id: {type: string, maxLength: 160, minLength: 1}
+        charge_id:
+          anyOf:
+          - {type: string, maxLength: 160, minLength: 1}
+          - {type: 'null'}
+        operator: {type: string, maxLength: 160, minLength: 1}
+        operator_source:
+          type: string
+          enum: [credential, self_reported]
+        decision:
+          type: string
+          enum: [review_complete, follow_up]
+        reason: {type: string}
+        expected_disposition:
+          type: string
+          enum: [review, matched, uncertain]
+        vaultops_disposition:
+          type: string
+          enum: [review, matched]
+        recorded_at: {type: string, format: date-time}
+        tickets_source: {type: string, maxLength: 160, minLength: 1}
+        billing_source: {type: string, maxLength: 160, minLength: 1}
+        tickets_as_of: {type: string, format: date-time}
+        billing_as_of: {type: string, format: date-time}
+        flags:
+          items: {type: string}
+          type: array
+        ticket_ids:
+          items: {type: string, maxLength: 160, minLength: 1}
+          type: array
+        refund_ids:
+          items: {type: string, maxLength: 160, minLength: 1}
+          type: array
+      additionalProperties: false
+      type: object
+      required: [case_id, evidence_hash, revision, merchant_id, charge_id, operator, operator_source, decision, reason,
+        recorded_at, tickets_source, billing_source, tickets_as_of, billing_as_of, flags, ticket_ids, refund_ids]
+    ReviewHistory:
+      properties:
+        entries:
+          items: {$ref: '#/components/schemas/ReviewEntry'}
+          type: array
+          maxItems: 50
+        next_before:
+          anyOf:
+          - {type: integer}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [entries, next_before]
+    RoutingCalibration:
+      properties:
+        per_family: {$ref: '#/components/schemas/RoutingFamilies'}
+        macro_mcc: {type: number}
+        macro_accuracy: {type: number}
+        constant_predictions: {type: boolean}
+      additionalProperties: false
+      type: object
+      required: [per_family, macro_mcc, macro_accuracy, constant_predictions]
+    RoutingFamilies:
+      properties:
+        review: {$ref: '#/components/schemas/FamilyScore'}
+      additionalProperties: false
+      type: object
+      required: [review]
+    ShadowInput:
+      properties:
+        tickets: {$ref: '#/components/schemas/Tickets'}
+        billing: {$ref: '#/components/schemas/Billing'}
+      additionalProperties: false
+      type: object
+      required: [tickets, billing]
+    ShadowReport:
+      properties:
+        tickets_source: {type: string, maxLength: 160, minLength: 1}
+        billing_source: {type: string, maxLength: 160, minLength: 1}
+        tickets_as_of: {type: string, format: date-time}
+        billing_as_of: {type: string, format: date-time}
+        review_count: {type: integer}
+        cases:
+          items: {$ref: '#/components/schemas/ReconciledCase'}
+          type: array
+        scorecard: {$ref: '#/components/schemas/PilotScorecard'}
+      additionalProperties: false
+      type: object
+      required: [tickets_source, billing_source, tickets_as_of, billing_as_of, review_count, cases, scorecard]
+    Ticket:
+      properties:
+        claim_id:
+          anyOf:
+          - {type: string, maxLength: 160, minLength: 1}
+          - {type: 'null'}
+        ticket_id: {type: string, maxLength: 160, minLength: 1}
+        merchant_id: {type: string, maxLength: 160, minLength: 1}
+        charge_id:
+          anyOf:
+          - {type: string, maxLength: 160, minLength: 1}
+          - {type: 'null'}
+        updated_at: {type: string, format: date-time}
+        status:
+          type: string
+          enum: [open, closed]
+        promise:
+          type: string
+          enum: [refund, customer_receipt, unclear]
+        amount_minor:
+          anyOf:
+          - {type: integer, maximum: 1000000000000.0, exclusiveMinimum: 0.0}
+          - {type: 'null'}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        summary: {type: string, maxLength: 1500, default: ''}
+      additionalProperties: false
+      type: object
+      required: [ticket_id, merchant_id, charge_id, updated_at, status, promise, amount_minor, currency]
+    Tickets:
+      properties:
+        tenant_id: {type: string, maxLength: 160, minLength: 1}
+        exported_at: {type: string, format: date-time}
+        source: {type: string, maxLength: 160, minLength: 1}
+        records:
+          items: {$ref: '#/components/schemas/Ticket'}
+          type: array
+          maxItems: 5000
+      additionalProperties: false
+      type: object
+      required: [tenant_id, exported_at, source, records]
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - {type: string}
+            - {type: integer}
+          type: array
+        msg: {type: string}
+        type: {type: string}
+        input: {}
+        ctx: {type: object}
+      type: object
+      required: [loc, msg, type]

@@ -79,6 +79,12 @@ class TITOTurn(BaseModel):
     extends_prev_turn: bool = False
     policy_version: NonNegativeInt = 0
 
+    def permits_extension(self, previous_version: int | None) -> bool:
+        # Older captures omit the boundary flag. Their exact token prefix still needs checking.
+        return self.policy_version == previous_version and (
+            "extends_prev_turn" not in self.model_fields_set or self.extends_prev_turn
+        )
+
     @model_validator(mode="after")
     def aligned(self):
         if len(self.output_token_ids) != len(self.sampling_logprobs) or len(

@@ -20,21 +20,25 @@ def extension_suffix(accumulated, prompt):
 
 def stitch_trajectory(turns, preserve_thinking=True):
     sequences = []
+    previous_version = None
     for raw in turns:
         if isinstance(raw, dict) and "prompt_ids" in raw:
-            raw = dict(
+            raw = raw | dict(
                 prompt_token_ids=raw["prompt_ids"],
                 output_token_ids=raw["output_ids"],
                 sampling_logprobs=raw["logprobs"],
-                action_loss_mask=[1] * len(raw["output_ids"]),
+                action_loss_mask=raw.get(
+                    "action_loss_mask", [1] * len(raw["output_ids"])
+                ),
             )
         turn = TITOTurn.model_validate(raw)
         seq = sequences[-1] if sequences else None
         suffix = (
             extension_suffix(seq.token_ids, turn.prompt_token_ids)
-            if seq and preserve_thinking
+            if seq and preserve_thinking and turn.permits_extension(previous_version)
             else None
         )
+        previous_version = turn.policy_version
         if suffix is None:
             seq = TokenSequence()
             sequences.append(seq)
