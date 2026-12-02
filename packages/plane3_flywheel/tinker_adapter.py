@@ -6,10 +6,28 @@ class TinkerLearner:
         import tinker
 
         self.sdk = tinker
-        self.client = tinker.ServiceClient().create_lora_training_client(
+        self.reference_baseline_id = model
+        self.service = tinker.ServiceClient()
+        self.client = self.service.create_lora_training_client(
             base_model=model, rank=16
         )
         self.step = 0
+
+    async def reference_scorers(self, checkpoint):
+        baseline = await self.service.create_sampling_client(
+            base_model=self.reference_baseline_id
+        )
+        candidate = await self.service.create_sampling_client(
+            model_path=checkpoint["path"]
+        )
+
+        def scorer(client):
+            async def score(ids):
+                return await client.compute_logprobs(self.sdk.ModelInput.from_ints(ids))
+
+            return score
+
+        return scorer(baseline), scorer(candidate)
 
     async def forward_backward(self, samples, algorithm):
         loss = "cross_entropy" if algorithm == "sft_masked" else "importance_sampling"

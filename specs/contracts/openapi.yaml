@@ -213,6 +213,7 @@ paths:
                 preserve_thinking: { type: boolean, default: true }
                 group_size_g: { type: integer, minimum: 2, maximum: 64, default: 8 }
                 source_run_ids: {type: array, maxItems: 128, items: {type: string}, default: [], description: Tenant-owned runs explicitly selected for training}
+                holdout_run_ids: {type: array, maxItems: 128, items: {type: string}, default: [], description: Verified tenant-owned runs from fixture families outside this job's training selection}
       responses:
         "201":
           description: Tenant-local training result or request for more samples
@@ -388,6 +389,7 @@ components:
         checkpoint: {type: [object, 'null']}
         max_staleness: {type: integer, minimum: 0, maximum: 4}
         source_run_ids: {type: array, items: {type: string}}
+        holdout: {$ref: '#/components/schemas/HoldoutReport'}
         source_manifest:
           type: array
           description: One entry per eligible source considered. Jobs recorded before lineage capture omit this field.
@@ -406,6 +408,49 @@ components:
         checkpoint_version: {type: integer, minimum: 0}
         dropped_groups: {type: integer, minimum: 0}
         zero_variance_groups: {type: integer, minimum: 0}
+    HoldoutReport:
+      type: object
+      required: [metric, status, suite_sha256, manifest, capture_base_checkpoint]
+      properties:
+        metric: {const: reference_action_nll}
+        status: {enum: [awaiting_checkpoint, scoring_failed, scored]}
+        suite_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        capture_base_checkpoint: {type: string}
+        baseline_checkpoint: {type: string, description: Initial learner weights used for the comparison}
+        candidate_checkpoint: {type: string}
+        manifest:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [run_id, product, model_id, turns_sha256, proof_sha256, lineage, policy_version, action_tokens]
+            properties:
+              run_id: {type: string}
+              product: {type: string}
+              model_id: {type: string}
+              turns_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+              proof_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+              lineage: {$ref: '#/components/schemas/CaptureLineage'}
+              policy_version: {type: integer, minimum: 0}
+              action_tokens: {type: integer, minimum: 1}
+        action_tokens: {type: integer, minimum: 1}
+        baseline_nll: {type: number, minimum: 0}
+        candidate_nll: {type: number, minimum: 0}
+        candidate_minus_baseline_nll: {type: number}
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [run_id, action_tokens, baseline_nll, candidate_nll]
+            properties:
+              run_id: {type: string}
+              action_tokens: {type: integer, minimum: 1}
+              baseline_nll: {type: number, minimum: 0}
+              candidate_nll: {type: number, minimum: 0}
+      allOf:
+        - if: {properties: {status: {const: scored}}}
+          then: {required: [baseline_checkpoint, candidate_checkpoint, cases, action_tokens, baseline_nll, candidate_nll, candidate_minus_baseline_nll]}
     CaptureLineage:
       type: object
       additionalProperties: false

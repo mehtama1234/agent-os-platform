@@ -34,8 +34,23 @@ class OfflineLearner:
 
     def __init__(self):
         self.logits = [0.0] * 256
+        self.initial_logits = tuple(self.logits)
+        self.reference_baseline_id = digest({"step": 0, "logits": self.initial_logits})
         self.gradient = Counter()
         self.steps = 0
+
+    async def reference_scorers(self, checkpoint):
+        def scorer(weights):
+            peak = max(weights)
+            log_z = peak + log(sum(exp(weight - peak) for weight in weights))
+            logprobs = [weight - log_z for weight in weights]
+
+            async def score(ids):
+                return [logprobs[token] for token in ids]
+
+            return score
+
+        return scorer(self.initial_logits), scorer(checkpoint["logits"])
 
     async def forward_backward(self, samples, algorithm):
         z = sum(exp(x) for x in self.logits)

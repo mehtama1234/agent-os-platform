@@ -20,6 +20,7 @@ from packages.plane1_execution.tool_dispatch import digest
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.plane3_flywheel.async_grpo_trainer import AsyncGRPOTrainer, Group
 from packages.plane3_flywheel.harness_optimizer import ablate, apply_trigger_gate
+from packages.plane3_flywheel.heldout import evaluate, freeze_case
 from packages.plane3_flywheel.lineage import episode_origin
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.tinker_adapter import IncompatibleTrainingTarget, learner_for
@@ -36,6 +37,7 @@ TERMINAL = {"succeeded", "failed", "blocked_by_monitor"}
 
 class TrainingRequest(RLJob):
     source_run_ids: list[str] = Field(default_factory=list, max_length=128)
+    holdout_run_ids: list[str] = Field(default_factory=list, max_length=128)
 
 
 class Ablation(EvalRun):
@@ -342,6 +344,7 @@ def create_app(url=None, access=None):
         origin = None
         behavior_versions = {}
         source_manifest = []
+        training_products = set()
         for source in dict.fromkeys(body.source_run_ids):
             _, doc = await load(owner, source)
             if (
@@ -352,6 +355,7 @@ def create_app(url=None, access=None):
                 raise HTTPException(
                     422, "Source lacks machine-checked evidence or matching model"
                 )
+            training_products.add(doc["run"]["product"])
             reward = float(doc["proof"]["verified"])
             if body.algorithm == "sft_masked" and reward == 0:
                 continue
@@ -399,6 +403,16 @@ def create_app(url=None, access=None):
             group.append(
                 (stitch_trajectory(turns, body.preserve_thinking), reward, source)
             )
+        holdouts = []
+        target = origin.training_target if origin else None
+        for run_id in sorted(set(body.holdout_run_ids)):
+            _, doc = await load(owner, run_id)
+            try:
+                case = freeze_case(run_id, doc, body.base_model, training_products, target)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            holdouts.append(case)
+            target = case[1][0].lineage.training_target
         job_id = uuid4().hex
         job = dict(
             job_id=job_id,
@@ -411,6 +425,13 @@ def create_app(url=None, access=None):
             source_run_ids=body.source_run_ids,
             source_manifest=source_manifest,
         )
+        if holdouts:
+            manifest = [entry for entry, _ in holdouts]
+            job["holdout"] = dict(
+                metric="reference_action_nll", status="awaiting_checkpoint",
+                suite_sha256=digest(manifest), manifest=manifest,
+                capture_base_checkpoint=manifest[0]["lineage"]["base_checkpoint"],
+            )
         if groups:
             size = 1 if body.algorithm == "sft_masked" else body.group_size_g
             producers = []
@@ -447,6 +468,15 @@ def create_app(url=None, access=None):
                 job["checkpoint_version"] = trainer.version
                 for entry in source_manifest:
                     entry["used_for_update"] = entry["run_id"] in trainer.used_sources
+                if holdouts and job["checkpoint"]:
+                    report = job["holdout"]
+                    report["baseline_checkpoint"] = learner.reference_baseline_id
+                    report["candidate_checkpoint"] = job["checkpoint"]["checkpoint_id"]
+                    try:
+                        report.update(await evaluate(learner, job["checkpoint"], holdouts))
+                    except Exception:
+                        # A sampler failure must preserve the optimizer result and never publish partial scores.
+                        report["status"] = "scoring_failed"
             else:
                 job.update(
                     zero_variance_groups=0, dropped_groups=0, checkpoint_version=0

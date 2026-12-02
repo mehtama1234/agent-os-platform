@@ -1,4 +1,5 @@
 import json
+import math
 import re
 from pathlib import Path
 
@@ -42,6 +43,101 @@ def launch(api, product):
     )
     assert r.status_code == 201, r.text
     return "/v1/runs/" + r.json()["run_id"]
+
+
+def test_training_holdout_uses_frozen_verified_actions(api, monkeypatch):
+    paths = []
+    for product in ("citedesk", "scottystudio", "citedesk"):
+        path = launch(api, product)
+        assert api.post(
+            path + "/clarify", json={"answers": {"scope": "fixture"}}
+        ).is_success
+        paths.append(path)
+    training, heldout, sibling = [p.rsplit("/", 1)[1] for p in paths]
+    body = dict(
+        tenant_id="alpha",
+        base_model="mock-policy-v1",
+        algorithm="sft_masked",
+        source_run_ids=[training],
+        holdout_run_ids=[heldout, heldout],
+    )
+    for overlap in (training, sibling):
+        assert (
+            api.post(
+                "/v1/rl/jobs", json=body | {"holdout_run_ids": [overlap]}
+            ).status_code
+            == 422
+        )
+    foreign = body | {"tenant_id": "beta", "source_run_ids": []}
+    assert api.post("/v1/rl/jobs", headers=BETA, json=foreign).status_code == 404
+    pending = api.post("/v1/rl/jobs", json=body | {"algorithm": "sync_grpo"}).json()
+    assert pending["holdout"]["status"] == "awaiting_checkpoint"
+    result = api.post("/v1/rl/jobs", json=body)
+    assert result.status_code == 201, result.text
+    job = result.json()
+    report = job["holdout"]
+    contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
+    jsonschema.validate(
+        job,
+        {
+            "$ref": "#/components/schemas/TrainingResult",
+            "components": contract["components"],
+        },
+    )
+    assert api.get("/v1/rl/jobs/" + job["job_id"]).json() == job
+    assert report["status"] == "scored"
+    assert [item["run_id"] for item in job["source_manifest"]] == [training]
+    assert (
+        report["suite_sha256"]
+        == digest(report["manifest"])
+        == pending["holdout"]["suite_sha256"]
+    )
+    (entry,) = report["manifest"]
+    assert entry["run_id"] == heldout
+    assert entry["proof_sha256"] == digest(api.get(paths[1]).json()["proof"])
+    events = [
+        json.loads(line[6:])
+        for line in api.get(paths[1] + "/stream").text.splitlines()
+        if line.startswith("data: ")
+    ]
+    turns = [
+        event["payload"]["turn"]
+        for event in events
+        if event["type"] == "turn_completed"
+    ]
+    assert entry["turns_sha256"] == digest(turns)
+    ids = [
+        token
+        for turn in turns
+        for token, mask in zip(
+            turn["output_token_ids"], turn["action_loss_mask"], strict=True
+        )
+        if mask
+    ]
+    weights = job["checkpoint"]["logits"]
+    expected = math.log(sum(math.exp(w) for w in weights)) - sum(
+        weights[i] for i in ids
+    ) / len(ids)
+    assert entry["action_tokens"] == report["action_tokens"] == len(ids)
+    assert report["capture_base_checkpoint"] == body["base_model"]
+    assert report["baseline_checkpoint"] == digest({"step": 0, "logits": [0.0] * 256})
+    assert report["candidate_checkpoint"] == job["checkpoint"]["checkpoint_id"]
+    assert report["baseline_nll"] == pytest.approx(math.log(256))
+    assert report["candidate_nll"] == pytest.approx(expected)
+    assert report["candidate_minus_baseline_nll"] == pytest.approx(
+        expected - math.log(256)
+    )
+
+    async def unavailable(*args):
+        raise TimeoutError("sampler unavailable")
+
+    from packages.plane3_flywheel.async_grpo_trainer import OfflineLearner
+
+    monkeypatch.setattr(OfflineLearner, "reference_scorers", unavailable)
+    failure = api.post("/v1/rl/jobs", json=body).json()
+    assert failure["checkpoint"] == job["checkpoint"]
+    assert failure["holdout"]["status"] == "scoring_failed"
+    assert "candidate_nll" not in failure["holdout"]
 
 
 def test_published_openapi_covers_public_operations(api):
