@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CheckpointComparison } from "./CheckpointComparison";
 import "./shadow.css";
 import {
   DecisionForm,
@@ -192,9 +193,13 @@ function CaseEvidence({
 export function ShadowPilot({
   tenant,
   operator,
+  model,
+  initialTrainingRun,
 }: {
   tenant: string;
   operator?: string;
+  model: string;
+  initialTrainingRun?: string;
 }) {
   const [tickets, setTickets] = useState<File | null>(null),
     [billing, setBilling] = useState<File | null>(null);
@@ -468,6 +473,18 @@ export function ShadowPilot({
                     ? "No completed reviews for this evidence."
                     : "No cases matched in these snapshots."}
             </p>
+          )}
+          {scoring && snapshots && (
+            <CheckpointComparison
+              key={auditVersion}
+              tenant={tenant}
+              model={model}
+              snapshots={snapshots}
+              initialRun={initialTrainingRun}
+              labels={Object.fromEntries(report.cases.map(c => [
+                c.case_id, c.merchant_id + " / " + (c.charge_id || c.tickets[0].ticket_id),
+              ]))}
+            />
           )}
         </section>
       )}

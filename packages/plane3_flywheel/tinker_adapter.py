@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 
@@ -13,21 +14,24 @@ class TinkerLearner:
         )
         self.step = 0
 
+    async def sampler_scorer(self, **selection):
+        client = await self.service.create_sampling_client(**selection)
+
+        async def score(ids):
+            return await client.compute_logprobs(self.sdk.ModelInput.from_ints(ids))
+
+        return score
+
+    async def candidate_scorer(self, checkpoint):
+        return await self.sampler_scorer(model_path=checkpoint["path"])
+
     async def reference_scorers(self, checkpoint):
-        baseline = await self.service.create_sampling_client(
-            base_model=self.reference_baseline_id
-        )
-        candidate = await self.service.create_sampling_client(
-            model_path=checkpoint["path"]
-        )
+        baseline = await self.sampler_scorer(base_model=self.reference_baseline_id)
+        return baseline, await self.candidate_scorer(checkpoint)
 
-        def scorer(client):
-            async def score(ids):
-                return await client.compute_logprobs(self.sdk.ModelInput.from_ints(ids))
-
-            return score
-
-        return scorer(baseline), scorer(candidate)
+    async def text_encoder(self):
+        tokenizer = await asyncio.to_thread(self.client.get_tokenizer)
+        return lambda text: tokenizer.encode(text, add_special_tokens=False)
 
     async def forward_backward(self, samples, algorithm):
         loss = "cross_entropy" if algorithm == "sft_masked" else "importance_sampling"

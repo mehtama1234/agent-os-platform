@@ -153,6 +153,138 @@ def test_published_openapi_covers_public_operations(api):
     assert operations(contract) == operations(api.get("/openapi.json").json())
 
 
+def test_vaultops_checkpoint_faces_blinded_operator_cases(api, monkeypatch):
+    snapshots = {}
+    for name in ("tickets", "billing"):
+        export = json.loads(
+            (ROOT / "apps/web/public/shadow" / f"{name}.json").read_bytes()
+        )
+        snapshots[name] = export | {"tenant_id": "alpha"}
+    snapshots["tickets"]["records"][0]["summary"] = "PRIVATE SUPPORT CONTENT"
+    path = launch(api, "citedesk")
+    assert api.post(
+        path + "/clarify", json={"answers": {"scope": "fixture"}}
+    ).is_success
+    job = dict(
+        tenant_id="alpha",
+        base_model="mock-policy-v1",
+        algorithm="sft_masked",
+        source_run_ids=[path.rsplit("/", 1)[1]],
+        vaultops_evaluation=snapshots,
+    )
+    base = "/v1/vaultops/shadow"
+    cases = api.post(base + "/reconcile", json=snapshots).json()["cases"]
+
+    def evaluate(body):
+        result = api.post("/v1/rl/jobs", json=body)
+        assert result.status_code == 201, result.text
+        return result.json()
+
+    assert evaluate(job)["vaultops_evaluation"]["status"] == "awaiting_reviews"
+    assessed = [
+        next(c for c in cases if c["disposition"] == kind)
+        for kind in ("matched", "review")
+    ]
+    for case in assessed:
+        response = api.post(
+            base + "/cases/" + case["case_id"] + "/decisions",
+            json=dict(
+                snapshots=snapshots,
+                evidence_hash=case["evidence_hash"],
+                expected_revision=0,
+                operator="Reviewer",
+                decision="review_complete",
+                expected_disposition=case["disposition"],
+                reason="PRIVATE OPERATOR RATIONALE",
+            ),
+        )
+        assert response.is_success, response.text
+    original = api.post(base + "/reconcile", json=snapshots).json()
+    pending = evaluate(job | {"source_run_ids": []})["vaultops_evaluation"]
+    assert pending["status"] == "awaiting_checkpoint"
+    result = evaluate(job)
+    report = result["vaultops_evaluation"]
+    assert (
+        report["suite_sha256"] == pending["suite_sha256"] == digest(report["manifest"])
+    )
+    assert report["eligible"] == 2 and report["total"] == len(cases)
+    assert report["candidate_checkpoint"] == result["checkpoint"]["checkpoint_id"]
+    assert report["incumbent"]["macro_mcc"] == 1.0
+    assert (
+        report["candidate"]["macro_mcc"] == 0.0
+        and report["candidate"]["constant_predictions"]
+    )
+    assert report["status"] == "scored" and len(report["decisions"]) == 2
+    for decision in report["decisions"]:
+        entry = next(
+            e for e in report["manifest"] if e["case_id"] == decision["case_id"]
+        )
+        assert entry["review_revision"] == 1
+        prompt = bytes(decision["prompt_token_ids"]).decode()
+        assert digest(prompt) == entry["prompt_sha256"]
+        assert all(
+            secret not in prompt
+            for secret in (
+                "PRIVATE",
+                "Reviewer",
+                entry["case_id"],
+                "expected_disposition",
+            )
+        )
+        a, b = decision["choice_token_ids"]
+        logits = result["checkpoint"]["logits"]
+        assert decision["disposition"] == (
+            "review" if logits[a] >= logits[b] else "matched"
+        )
+    contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
+    jsonschema.validate(
+        result,
+        {
+            "$ref": "#/components/schemas/TrainingResult",
+            "components": contract["components"],
+        },
+    )
+    recorded_path = "/v1/rl/jobs/" + result["job_id"]
+    assert api.get(recorded_path).json() == result
+    assert api.get(recorded_path, headers=BETA).status_code == 404
+    assert (
+        api.post(
+            "/v1/rl/jobs",
+            headers=BETA,
+            json=job | {"tenant_id": "beta", "source_run_ids": []},
+        ).status_code
+        == 403
+    )
+    assert api.post(base + "/reconcile", json=snapshots).json() == original
+
+    changed = json.loads(json.dumps(snapshots))
+    case = assessed[0]
+    ticket = next(
+        t
+        for t in changed["tickets"]["records"]
+        if t["ticket_id"] == case["tickets"][0]["ticket_id"]
+    )
+    ticket["summary"] += " revised"
+    revised = evaluate(job | {"vaultops_evaluation": changed})["vaultops_evaluation"]
+    assert (
+        revised["eligible"] == 1
+        and revised["candidate"]["per_family"]["review"]["insufficient_support"]
+    )
+    assert revised["suite_sha256"] != report["suite_sha256"]
+    assert api.get(recorded_path).json()["vaultops_evaluation"] == report
+
+    from packages.plane3_flywheel.async_grpo_trainer import OfflineLearner
+
+    async def unavailable(*args):
+        raise TimeoutError("sampler unavailable")
+
+    monkeypatch.setattr(OfflineLearner, "candidate_scorer", unavailable)
+    failure = evaluate(job)
+    assert failure["checkpoint"] == result["checkpoint"]
+    assert failure["vaultops_evaluation"]["status"] == "scoring_failed"
+    assert "decisions" not in failure["vaultops_evaluation"]
+
+
 @pytest.mark.parametrize(
     "product", ["forgeproof", "vaultops", "citedesk", "scottystudio"]
 )
@@ -254,6 +386,12 @@ def test_proxy_scoping_revocation_and_training(api, monkeypatch):
     )
     result = api.post("/v1/rl/jobs", json=job)
     assert result.status_code == 201 and result.json()["checkpoint"]["step"] == 1
+    snapshots = {
+        name: json.loads((ROOT / "apps/web/public/shadow" / f"{name}.json").read_bytes()) | {"tenant_id": "alpha"}
+        for name in ("tickets", "billing")
+    }
+    overlap = api.post("/v1/rl/jobs", json=job | {"vaultops_evaluation": snapshots})
+    assert overlap.status_code == 422 and "disjoint" in overlap.json()["detail"]
     manifest = result.json()["source_manifest"]
     assert (
         len(manifest) == 1

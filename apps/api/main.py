@@ -26,6 +26,7 @@ from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.tinker_adapter import IncompatibleTrainingTarget, learner_for
 from packages.products.base import ROOT
 from packages.products.registry import PRODUCTS
+from packages.products.vaultops.routing_eval import compare_routing, freeze_routing_suite
 from packages.products.vaultops.shadow import ShadowInput
 from .shadow_contract import Decision, PilotError, ReviewEntry, ReviewHistory, ShadowReport
 from .shadow_reviews import ReviewStore
@@ -38,6 +39,7 @@ TERMINAL = {"succeeded", "failed", "blocked_by_monitor"}
 class TrainingRequest(RLJob):
     source_run_ids: list[str] = Field(default_factory=list, max_length=128)
     holdout_run_ids: list[str] = Field(default_factory=list, max_length=128)
+    vaultops_evaluation: ShadowInput | None = None
 
 
 class Ablation(EvalRun):
@@ -335,7 +337,8 @@ def create_app(url=None, access=None):
             raise HTTPException(422, str(exc)) from exc
 
     @app.post("/v1/rl/jobs", status_code=201)
-    async def train(body: TrainingRequest, owner=Depends(tenant)):
+    async def train(body: TrainingRequest, response: Response, owner=Depends(tenant)):
+        response.headers["Cache-Control"] = "no-store"
         if body.tenant_id != owner:
             raise HTTPException(403, "Tenant mismatch")
         if body.algorithm == "async_grpo" and not body.importance_weights:
@@ -432,6 +435,17 @@ def create_app(url=None, access=None):
                 suite_sha256=digest(manifest), manifest=manifest,
                 capture_base_checkpoint=manifest[0]["lineage"]["base_checkpoint"],
             )
+        if body.vaultops_evaluation is not None:
+            if "vaultops" in training_products:
+                raise HTTPException(422, "VaultOps evaluation requires a disjoint training product")
+            pilot = await reviews.report(owner, body.vaultops_evaluation)
+            try:
+                routing, prompts = freeze_routing_suite(pilot)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            job["vaultops_evaluation"] = routing
+            if not prompts:
+                routing["status"] = "awaiting_reviews"
         if groups:
             size = 1 if body.algorithm == "sft_masked" else body.group_size_g
             producers = []
@@ -477,6 +491,12 @@ def create_app(url=None, access=None):
                     except Exception:
                         # A sampler failure must preserve the optimizer result and never publish partial scores.
                         report["status"] = "scoring_failed"
+                if body.vaultops_evaluation is not None and prompts and job["checkpoint"]:
+                    routing["candidate_checkpoint"] = job["checkpoint"]["checkpoint_id"]
+                    try:
+                        routing.update(await compare_routing(learner, job["checkpoint"], routing, prompts))
+                    except Exception:
+                        routing["status"] = "scoring_failed"
             else:
                 job.update(
                     zero_variance_groups=0, dropped_groups=0, checkpoint_version=0
@@ -485,7 +505,8 @@ def create_app(url=None, access=None):
         return job
 
     @app.get("/v1/rl/jobs/{key}")
-    async def get_job(key: str, owner=Depends(tenant)):
+    async def get_job(key: str, response: Response, owner=Depends(tenant)):
+        response.headers["Cache-Control"] = "no-store"
         return (await load(owner, "job-" + key))[1]
 
     return app

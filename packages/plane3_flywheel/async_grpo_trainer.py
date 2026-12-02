@@ -39,18 +39,25 @@ class OfflineLearner:
         self.gradient = Counter()
         self.steps = 0
 
+    @staticmethod
+    def scorer(weights):
+        peak = max(weights)
+        log_z = peak + log(sum(exp(weight - peak) for weight in weights))
+        logprobs = [weight - log_z for weight in weights]
+
+        async def score(ids):
+            return [logprobs[token] for token in ids]
+
+        return score
+
+    async def candidate_scorer(self, checkpoint):
+        return self.scorer(checkpoint["logits"])
+
     async def reference_scorers(self, checkpoint):
-        def scorer(weights):
-            peak = max(weights)
-            log_z = peak + log(sum(exp(weight - peak) for weight in weights))
-            logprobs = [weight - log_z for weight in weights]
+        return self.scorer(self.initial_logits), await self.candidate_scorer(checkpoint)
 
-            async def score(ids):
-                return [logprobs[token] for token in ids]
-
-            return score
-
-        return scorer(self.initial_logits), scorer(checkpoint["logits"])
+    async def text_encoder(self):
+        return lambda text: list(text.encode("utf-8"))
 
     async def forward_backward(self, samples, algorithm):
         z = sum(exp(x) for x in self.logits)

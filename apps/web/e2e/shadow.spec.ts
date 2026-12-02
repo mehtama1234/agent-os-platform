@@ -110,6 +110,18 @@ test("records a review and preserves its reasons across reload", async ({
   await page.getByRole("button", { name: "Wrong (1)" }).click();
   await expect(card.getByText("Unnecessary flag.")).toBeVisible();
   await expect(page.getByText("1 of 4 cases scored")).toBeVisible();
+  const training = await page.request.post("/v1/runs", {
+    data: { tenant_id: "demo", product: "citedesk", task: "Verify the filing", clarify_first: false },
+  });
+  expect(training.ok()).toBe(true);
+  const { run_id } = await training.json();
+  await page.getByText("Compare a candidate checkpoint", { exact: true }).click();
+  await page.getByLabel("Training run ID").fill(run_id);
+  await page.getByRole("button", { name: "Train and compare" }).click();
+  const comparison = page.getByRole("region", { name: "Checkpoint comparison" });
+  await expect(comparison).toContainText("1 of 4 cases evaluated against operator judgments");
+  await expect(comparison).toContainText("Only one operator routing class observed");
+  await expect(comparison).toContainText("Operator matched · VaultOps rules review · candidate");
   await page.getByRole("button", { name: "Decision queue" }).click();
   await expect(
     page.getByRole("button", { name: "Needs decision (2)" }),

@@ -200,6 +200,8 @@ function App() {
               <ShadowPilot
                 tenant={session.tenant_id}
                 operator={session.operator}
+                model={session.model_id}
+                initialTrainingRun={runs.citedesk || runs.forgeproof || runs.scottystudio}
               />
             )
           ) : (
