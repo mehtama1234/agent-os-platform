@@ -11,6 +11,9 @@ import "./style.css";
 import { ShadowPilot } from "./ShadowPilot";
 import { BlindStudy } from "./BlindStudy";
 import { FreshRollouts } from "./FreshRollouts";
+import { WriteRecovery } from "./WriteRecovery";
+import { TitoGateway } from "./TitoGateway";
+import { CiteDeskPilot } from "./CiteDeskPilot";
 
 const products = [
   {
@@ -325,6 +328,24 @@ function App() {
                 evidence.
               </p>
             </div>
+          )}
+          {p.id === "vaultops" && (
+            <details className="card" style={{ marginTop: "1rem" }}>
+              <summary><strong>Live Write &amp; Chaos Recovery Queue (ADR-008)</strong></summary>
+              <WriteRecovery />
+            </details>
+          )}
+          {p.id === "citedesk" && (
+            <details className="card" style={{ marginTop: "1rem" }} open>
+              <summary><strong>Policy-Provenance Evidence Dossier (ADR-010)</strong></summary>
+              <CiteDeskPilot />
+            </details>
+          )}
+          {p.id === "scottystudio" && (
+            <details className="card" style={{ marginTop: "1rem" }} open>
+              <summary><strong>TITO Capture Gateway &amp; Contextual Learner (ADR-009)</strong></summary>
+              <TitoGateway />
+            </details>
           )}
           {interrupt && (
             <ApprovalInterruptModal
