@@ -84,6 +84,7 @@ export interface TraceEvent {
     tokens?: number;
     prefix_reuse_ratio?: number;
     skills?: string[];
+    skill_revisions?: Record<string, { sha256: string; proof_id: string | null }>;
     cost_usd?: number | null;
     proof?: Proof;
     reason?: string;

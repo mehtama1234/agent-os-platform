@@ -67,7 +67,9 @@ function App() {
     operator?: string;
     can_manage_routing?: boolean;
     model_id: string;
+    skills: { slug: string; name: string; description: string; sha256: string }[];
   } | null>(null);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [login, setLogin] = useState(false);
@@ -135,6 +137,10 @@ function App() {
         model_id: session?.model_id,
         product: p.id,
         task: p.task,
+        skill_slugs: selectedSkills,
+        expected_skill_revisions: Object.fromEntries(
+          (session?.skills ?? []).filter(s => selectedSkills.includes(s.slug)).map(s => [s.slug, s.sha256]),
+        ),
       });
       const next = { ...runs, [p.id]: r.run_id };
       sessionStorage.setItem("runs", JSON.stringify(next));
@@ -212,6 +218,19 @@ function App() {
                 <small>Golden fixture</small>
                 <h2>{p.title}</h2>
                 <p>{p.task}</p>
+                {!!session?.skills?.length && (
+                  <details>
+                    <summary>Skills for this run</summary>
+                    {session.skills.map(skill => (
+                      <label key={skill.slug} className="flex items-baseline gap-2">
+                        <input type="checkbox" checked={selectedSkills.includes(skill.slug)}
+                          onChange={e => setSelectedSkills(e.target.checked
+                            ? [...selectedSkills, skill.slug] : selectedSkills.filter(s => s !== skill.slug))} />
+                        <span>{skill.name} · {skill.description}</span>
+                      </label>
+                    ))}
+                  </details>
+                )}
               </div>
               <button
                 className="primary"
@@ -237,6 +256,7 @@ function App() {
                     { Authorization: "Bearer " + token },
                   );
                   setSession(await api("session"));
+                  setSelectedSkills([]);
                   setLogin(false);
                 });
               }}

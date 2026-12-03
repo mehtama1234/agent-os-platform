@@ -39,6 +39,7 @@ class RunRequest(BaseModel):
     clarify_first: bool = True
     pinned_rules: list[str] = Field(default_factory=list)
     skill_slugs: list[str] = Field(default_factory=list)
+    expected_skill_revisions: dict[str, str] = Field(default_factory=dict)
     risk_policy_id: str | None = None
     model_id: str = "mock-policy-v1"
 

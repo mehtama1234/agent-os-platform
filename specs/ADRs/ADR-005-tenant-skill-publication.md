@@ -1,0 +1,11 @@
+# ADR-005 — Pin evaluated skills at run creation
+
+Accepted for the tenant skill catalog.
+
+A score computed from a caller's prediction arrays cannot establish which skill produced those predictions. The operator-side publisher runs the active skill and proposal against identical held-out tasks, records the actual sampled outputs and TITO arrays, and computes terminal-exclusion macro-MCC. It requires a shared sampling checkpoint, policy version and tokenizer, positive and negative support in every family, strict aggregate improvement, no family regression, and passing registered trigger and near-miss checks. It rejects unchanged content. The ablation API remains available for exploratory scoring.
+
+The publisher reserves task digests for the tenant, provider, model and skill before inference. A changed proposal needs fresh tasks. Labels stay in the evaluator, and tenant records retain the observed predictions and proof. Exact-text checks catch repeated tasks. Operators own the independence of paraphrases and source families, label quality and the choice of representative cases. Small cohorts offer limited evidence of generalization.
+
+Publication commits the score receipt and catalog pointer together after checking the catalog revision. The published content is a complete `SKILL.md` in the tenant journal. Each launch pins the selected metadata and bodies before clarification. A later release can affect the next launch. Earlier recorded runs retain their evidence, and pending runs created before catalog versioning use the shipped catalog. Runs publish the selected hashes and proof references in the trace. The runtime discloses skill bodies on invocation and keeps them outside the stable system prefix.
+
+The trace fingerprint is SHA-256 over the canonical JSON representation of the parsed skill, including the slug, metadata, trigger examples and Markdown body. A change in YAML presentation alone preserves that identity. The catalog is scoped to the configured provider and model ID. An operator who reassigns a hosted model alias should use a new pinned model ID and evaluate the skill against that deployment. A release qualifies error-family judgments on the supplied tasks. Each product's immutable verifier still decides the outcome of a product run.

@@ -39,6 +39,11 @@ class MockPolicy:
             action_loss_mask=[1] * len(output),
         )
 
+    async def complete(self, messages, *, tenant_id, offline_reply):
+        return offline_reply, await self.sample(
+            messages, offline_reply, tenant_id=tenant_id
+        )
+
 
 class HostedPolicy:
     """Native chat APIs require a deployment-side TITO capture extension."""
@@ -57,11 +62,26 @@ class HostedPolicy:
             "role": "user",
             "content": "Choose the next scoped action. Available action: " + action,
         }
+        selected, turn = await self.complete(
+            messages + [instruction], tenant_id=tenant_id, offline_reply=action
+        )
+        if selected.strip() != action:
+            raise ValueError("Policy selected an unavailable action")
+        return turn
+
+    async def complete(self, messages, *, tenant_id, offline_reply):
+        # The runtime's skill disclosures have no provider tool-call ID.
+        messages = [
+            {"role": "user", "content": "Skill observation:\n" + m["content"]}
+            if m["role"] == "tool"
+            else m
+            for m in messages
+        ]
         if self.provider == "anthropic":
             headers = {"x-api-key": self.key, "anthropic-version": "2023-06-01"}
             body = {
                 "system": messages[0]["content"],
-                "messages": messages[1:] + [instruction],
+                "messages": messages[1:],
                 "model": self.model_id,
                 "max_tokens": 128,
             }
@@ -69,7 +89,7 @@ class HostedPolicy:
             headers = {"Authorization": "Bearer " + self.key}
             body = {
                 "model": self.model_id,
-                "messages": messages + [instruction],
+                "messages": messages,
                 "logprobs": True,
             }
         headers["X-Agent-Tenant-ID"] = tenant_id
@@ -87,9 +107,7 @@ class HostedPolicy:
             if self.provider == "anthropic"
             else data["choices"][0]["message"]["content"]
         )
-        if selected.strip() != action:
-            raise ValueError("Policy selected an unavailable action")
-        return turn
+        return selected, turn
 
 
 def get_policy():

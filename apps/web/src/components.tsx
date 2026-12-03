@@ -71,6 +71,9 @@ export function LiveTraceStream({ events }: { events: TraceEvent[] }) {
             · {usage.skills?.length ?? 0} loaded skills ·{" "}
             {usage.cost_usd === 0 ? "$0 inference" : "Cost unavailable"}
           </p>
+          {Object.entries(usage.skill_revisions ?? {}).map(([slug, revision]) => (
+            <p key={slug}>{slug} · {revision.sha256.slice(0, 12)} · {revision.proof_id ? "Tenant release" : "Shipped skill"}</p>
+          ))}
         </div>
       )}
       <ol className="timeline">

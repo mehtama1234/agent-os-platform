@@ -1,0 +1,10 @@
+{
+  "tenant_id": "demo",
+  "families": ["execution_failure", "wrong_data"],
+  "terminal_family": "execution_failure",
+  "cases": [
+    {"task": "The check stopped before opening the input file.", "expected": ["execution_failure"]},
+    {"task": "The check completed on last month's export instead of the requested export.", "expected": ["wrong_data"]},
+    {"task": "The check completed and its input digest matches the requested export.", "expected": []}
+  ]
+}

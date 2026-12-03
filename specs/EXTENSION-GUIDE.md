@@ -19,5 +19,15 @@ Implement `ProxyConnector` with:
 ## 3. Adding a New `SKILL.md` Capability
 Drop a folder under `skills/<slug>/SKILL.md` with YAML frontmatter (`name`, `description`, `positive_triggers`, `near_miss_triggers`). The base prompt includes the skill name and description. Keep the registered positive and near-miss examples fixed across a proposal. Promotion requires both kinds of examples to pass, strictly better held-out macro-MCC, adequate support in each family, and no family MCC regression. `POST /v1/skills/ablate` reports these checks for the selected skill.
 
+To publish an improvement, run the catalog command from the repository root with the API deployment's database and policy settings. It requires operator access to the database. The shipped example uses three synthetic cases and runs locally with the default mock policy.
+
+```sh
+python -m packages.plane3_flywheel.skill_release --tenant demo --slug scoped-review --suite skills/scoped-review/evaluation.example.json --instruction "Clarify how to verify the input and execution status."
+```
+
+Supply `--candidate path/to/SKILL.md` for an authored proposal, or `--instruction` for a policy-generated body edit. The evaluator samples both versions on a tenant's labeled tasks. The proposer only receives the active skill and edit request. Keep evaluation tasks independent of proposal development. The command prints the paired scores, promotion outcome and proof ID. An exact retry resumes after a transport interruption. The mock returns an empty judgment for both versions and the example yields zero MCC gain. Assessing a deployed policy requires independently labeled tenant cases and its configured TITO gateway.
+
+Open **Skills for this run** in a product workspace and select the skill before launch. The trace shows the content hash used for that run. An API client can read the catalog summaries from `GET /v1/session`, then send `skill_slugs` and the displayed hashes in `expected_skill_revisions` to `POST /v1/runs`. [Publication and isolation decisions](ADRs/ADR-005-tenant-skill-publication.md)
+
 ## 4. Adding a New Post-Training Algorithm (`packages/plane3_flywheel/algorithms/`)
 Implement `AdvantageEstimator.compute(group_rewards, metadata) -> list[float]` (e.g., GRPO, RLOO, DAPO) consuming TITO `TokenSequence` batches from `sequence_stitcher.py`.

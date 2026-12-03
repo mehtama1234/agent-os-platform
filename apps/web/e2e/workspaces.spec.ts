@@ -19,6 +19,10 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
     await page.getByRole("button", { name: product, exact: false }).click();
     if (product === "VaultOps")
       await page.getByRole("button", { name: "Refund simulator" }).click();
+    if (product === "ForgeProof") {
+      await page.getByText("Skills for this run").click();
+      await page.getByRole("checkbox", { name: /Scoped review/ }).check();
+    }
     await page.getByRole("button", { name: "Launch run" }).click();
     await expect(
       page.getByRole("heading", { name: "Confirm scope" }),
@@ -40,6 +44,8 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
       proof.getByRole("heading", { name: "Proof bundle" }),
     ).toBeVisible({ timeout: product === "ForgeProof" ? 55000 : 25000 });
     await expect(proof.getByText("Verified", { exact: true })).toBeVisible();
+    if (product === "ForgeProof")
+      await expect(page.getByText(/scoped-review · [a-f0-9]{12} · Shipped skill/)).toBeVisible();
     if (product === "ForgeProof")
       await expect(
         proof.getByText("Locked regression · FAIL → PASS"),

@@ -3,7 +3,7 @@ import hashlib
 import time
 
 from packages.core import AgentRun
-from packages.core.schemas import ProxyCall, StreamEvent
+from packages.core.schemas import ProxyCall, Skill, StreamEvent
 from packages.plane1_execution.prompt_compiler import PromptCompiler
 from packages.plane1_execution.skill_registry import discover, invoke_skill
 from packages.plane1_execution.tool_dispatch import simulate_refund
@@ -50,7 +50,11 @@ async def advance(doc, policy, persist):
         emit(doc, "plan_proposed", action=action.model_dump(), scope=doc["answers"])
     await persist()
     req = doc["request"]
-    catalog = discover(ROOT / "skills")
+    if "skill_snapshot" in doc:
+        catalog = {slug: Skill.model_validate(data) for slug, data in doc["skill_snapshot"].items()}
+    else:
+        # Older pending runs predate tenant releases and used the shipped skill.
+        catalog = discover(ROOT / "skills")
     skills = [catalog[slug] for slug in req["skill_slugs"]]
     compiler = PromptCompiler(
         "Use only the approved fixture action and immutable checks.",
@@ -79,6 +83,7 @@ async def advance(doc, policy, persist):
             tokens=len(turn.prompt_token_ids),
             prefix_reuse_ratio=compiler.prefix_reuse_ratio,
             skills=req["skill_slugs"],
+            skill_revisions=doc.get("skill_revisions", {}),
             cost_usd=0 if run["model_id"] == "mock-policy-v1" else None,
         )
         await persist()

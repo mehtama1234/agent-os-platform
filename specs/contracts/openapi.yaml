@@ -22,11 +22,22 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [tenant_id, model_id]
+                required: [tenant_id, model_id, skills]
                 properties:
                   tenant_id: { type: string }
                   model_id: { type: string }
                   operator: { type: string }
+                  can_manage_routing: { type: boolean }
+                  skills:
+                    type: array
+                    items:
+                      type: object
+                      required: [slug, name, description, sha256]
+                      properties:
+                        slug: { type: string }
+                        name: { type: string }
+                        description: { type: string }
+                        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
         "401": { description: Tenant credential required }
     post:
       summary: Exchange the Authorization header for an HTTP-only session cookie
@@ -60,6 +71,7 @@ paths:
                 clarify_first: { type: boolean, default: true }
                 pinned_rules: { type: array, items: { type: string }, default: [] }
                 skill_slugs: { type: array, items: { type: string }, default: [] }
+                expected_skill_revisions: { type: object, additionalProperties: { type: string }, default: {} }
                 risk_policy_id: { type: string }
                 model_id: { type: string, default: mock-policy-v1 }
       responses:
@@ -792,6 +804,14 @@ components:
               turns_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
               proof_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
               used_for_update: {type: boolean}
+              skill_revisions:
+                type: [object, 'null']
+                additionalProperties:
+                  type: object
+                  required: [sha256, proof_id]
+                  properties:
+                    sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+                    proof_id: {type: [string, 'null']}
         checkpoint_version: {type: integer, minimum: 0}
         dropped_groups: {type: integer, minimum: 0}
         zero_variance_groups: {type: integer, minimum: 0}

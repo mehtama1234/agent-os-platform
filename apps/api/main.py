@@ -15,7 +15,7 @@ from packages.core import AgentRun, EvalRun, RLJob
 from packages.core.database import Conflict, Journal
 from packages.core.policy import get_policy
 from packages.core.schemas import Approval, Clarification, ProxyCall, RunRequest, TITOTurn
-from packages.plane1_execution.skill_registry import discover
+from packages.plane1_execution.skill_registry import fingerprint, tenant_catalog
 from packages.plane1_execution.tool_dispatch import digest
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.plane3_flywheel.async_grpo_trainer import AsyncGRPOTrainer, Group
@@ -90,9 +90,9 @@ def create_app(url=None, access=None):
                     return name
         raise HTTPException(401, "Tenant credential required")
 
-    async def load(owner, key):
+    async def load(owner, key, *, run=True):
         row = await journal.load(owner, key)
-        if not row:
+        if not row or (run and "run" not in row[1]):
             raise HTTPException(404, "Record unavailable")
         return row
 
@@ -125,8 +125,14 @@ def create_app(url=None, access=None):
         )
 
     @app.get("/v1/session")
-    def session(request: Request, owner=Depends(tenant)):
+    async def session(request: Request, response: Response, owner=Depends(tenant)):
+        response.headers["Cache-Control"] = "no-store"
         result = {"tenant_id": owner, "model_id": policy.model_id}
+        catalog, _, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
+        result["skills"] = [
+            dict(slug=skill.slug, name=skill.name, description=skill.description, sha256=fingerprint(skill))
+            for skill in catalog.values()
+        ]
         if operator := getattr(request.state, "operator", None):
             result["operator"] = operator
             result["can_manage_routing"] = operator in managers.get(owner, [])
@@ -202,8 +208,14 @@ def create_app(url=None, access=None):
             "fixture",
         ):
             raise HTTPException(422, "Unknown model or policy")
-        if set(body.skill_slugs) - discover(ROOT / "skills").keys():
+        catalog, releases, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
+        if set(body.skill_slugs) - catalog.keys():
             raise HTTPException(422, "Unknown skill")
+        if any(
+            slug not in body.skill_slugs or fingerprint(catalog[slug]) != expected
+            for slug, expected in body.expected_skill_revisions.items()
+        ):
+            raise HTTPException(409, "The selected skill changed. Refresh and review its revision.")
         run = AgentRun(
             run_id=uuid4().hex,
             tenant_id=owner,
@@ -215,6 +227,11 @@ def create_app(url=None, access=None):
         doc = dict(
             run=run.model_dump(),
             request=body.model_dump(),
+            skill_snapshot={slug: catalog[slug].model_dump() for slug in body.skill_slugs},
+            skill_revisions={
+                slug: {"sha256": fingerprint(catalog[slug]), "proof_id": releases.get(slug, {}).get("proof_id")}
+                for slug in body.skill_slugs
+            },
             events=[],
             turns=[],
             answers={},
@@ -335,7 +352,7 @@ def create_app(url=None, access=None):
             raise HTTPException(422, str(exc)) from exc
 
     @app.post("/v1/skills/ablate")
-    def ablation(body: Ablation | None = None, owner=Depends(tenant)):
+    async def ablation(body: Ablation | None = None, owner=Depends(tenant)):
         if body is None:
             fx = PRODUCTS["scottystudio"][0].fixture()
             baseline = fx["rubber_stamp_predictions"]
@@ -346,7 +363,8 @@ def create_app(url=None, access=None):
                 predictions=baseline,
                 candidate=baseline,
             )
-        skill = discover(ROOT / "skills").get(body.skill_slug)
+        catalog, _, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
+        skill = catalog.get(body.skill_slug)
         if skill is None:
             raise HTTPException(422, "Unknown skill")
         try:
@@ -420,6 +438,7 @@ def create_app(url=None, access=None):
                     policy_version=version,
                     turns_sha256=digest(doc["turns"]),
                     proof_sha256=digest(doc["proof"]),
+                    skill_revisions=doc.get("skill_revisions"),
                     used_for_update=False,
                 )
             )
@@ -428,6 +447,7 @@ def create_app(url=None, access=None):
                 doc["request"]["task"],
                 doc["run"]["pinned_rules_sha256"],
                 digest(doc["answers"]),
+                digest(turns[0].prompt_token_ids),
                 version,
             )
             group = groups.setdefault(group_key, [])
@@ -538,7 +558,7 @@ def create_app(url=None, access=None):
     @app.get("/v1/rl/jobs/{key}")
     async def get_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
-        return await published_job(owner, (await load(owner, "job-" + key))[1])
+        return await published_job(owner, (await load(owner, "job-" + key, run=False))[1])
 
     return app
 
