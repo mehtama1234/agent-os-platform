@@ -20,12 +20,12 @@ type Evidence = {
   updated_at: string;
   status: string;
 };
-type Ticket = Evidence & {
+export type Ticket = Evidence & {
   ticket_id: string;
   summary: string;
   promise: string;
 };
-type Refund = Evidence & { refund_id: string };
+export type Refund = Evidence & { refund_id: string };
 type Outcome = "agreed" | "wrong" | "needs_review";
 type Case = {
   case_id: string;
@@ -58,7 +58,7 @@ interface Report {
   cases: Case[];
 }
 
-function amount(row: Evidence) {
+export function amount(row: Evidence) {
   if (row.amount_minor === null) return "Amount unspecified";
   const money = new Intl.NumberFormat(undefined, {
     style: "currency",
@@ -69,7 +69,7 @@ function amount(row: Evidence) {
   return money.format(row.amount_minor / 10 ** precision);
 }
 
-async function readFile(file: File) {
+export async function readFile(file: File) {
   if (file.size > 4 * 1024 * 1024)
     throw new Error(file.name + " exceeds the 4 MiB import limit.");
   try {

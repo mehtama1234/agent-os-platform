@@ -28,7 +28,7 @@ def test_shadow_openapi_contract_covers_the_pilot_lifecycle(tmp_path):
         {"demo": {"Alex": "alex-key"}},
     )
     live = app.openapi()
-    prefixes = (BASE + "/", "/v1/vaultops/routing/")
+    prefixes = (BASE + "/", "/v1/vaultops/routing/", "/v1/vaultops/studies")
     routes = {path for path in live["paths"] if path.startswith(prefixes)}
     assert routes == {path for path in contract["paths"] if path.startswith(prefixes)}
 

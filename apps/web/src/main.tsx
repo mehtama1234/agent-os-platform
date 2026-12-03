@@ -9,6 +9,7 @@ import {
 import { api, type Interrupt, type TraceEvent } from "./types";
 import "./style.css";
 import { ShadowPilot } from "./ShadowPilot";
+import { BlindStudy } from "./BlindStudy";
 import { FreshRollouts } from "./FreshRollouts";
 
 const products = [
@@ -60,16 +61,18 @@ function App() {
   const [vaultMode, setVaultMode] = useState(
     sessionStorage.getItem("vaultMode") || "shadow",
   );
-  const shadow = p.id === "vaultops" && vaultMode === "shadow";
-  const run = shadow ? undefined : runs[p.id];
   const [events, setEvents] = useState<TraceEvent[]>([]);
   const [session, setSession] = useState<{
     tenant_id: string;
     operator?: string;
+    study_role?: "reviewer" | "coordinator";
     can_manage_routing?: boolean;
     model_id: string;
     skills: { slug: string; name: string; description: string; sha256: string }[];
   } | null>(null);
+  const study = p.id === "vaultops" && vaultMode === "study" && session?.study_role === "coordinator";
+  const shadow = p.id === "vaultops" && vaultMode !== "fixture" && !study;
+  const run = session && session.study_role !== "reviewer" && !shadow && !study ? runs[p.id] : undefined;
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -147,6 +150,11 @@ function App() {
       sessionStorage.setItem("runs", JSON.stringify(next));
       setRuns(next);
     });
+  if (!session && !login) return <main aria-busy="true">Opening workspace…</main>;
+  if (session?.study_role === "reviewer") {
+    return <main className="blind-workspace"><h1>VaultOps</h1>
+      <p>{session.tenant_id} · {session.operator}</p><BlindStudy reviewer /></main>;
+  }
   return (
     <>
       <header>
@@ -189,21 +197,21 @@ function App() {
           </div>
           {p.id === "vaultops" && (
             <div className="shadow-switch" aria-label="VaultOps mode">
-              {["shadow", "fixture"].map((mode) => (
+              {(session?.study_role === "coordinator" ? ["shadow", "fixture", "study"] : ["shadow", "fixture"]).map((mode) => (
                 <button
                   key={mode}
-                  aria-pressed={mode === vaultMode}
+                  aria-pressed={mode === "shadow" ? shadow : mode === vaultMode}
                   onClick={() => {
                     setVaultMode(mode);
                     sessionStorage.setItem("vaultMode", mode);
                   }}
                 >
-                  {mode === "shadow" ? "Shadow pilot" : "Refund simulator"}
+                  {mode === "study" ? "Pilot comparison" : mode === "shadow" ? "Shadow pilot" : "Refund simulator"}
                 </button>
               ))}
             </div>
           )}
-          {shadow ? (
+          {study ? <BlindStudy reviewer={false} /> : shadow ? (
             session && (
               <ShadowPilot
                 tenant={session.tenant_id}
@@ -270,7 +278,7 @@ function App() {
             </form>
           )}
           {error && !interrupt && <p role="alert">{error}</p>}
-          {shadow ? null : run ? (
+          {shadow || study ? null : run ? (
             <>
               <div className="run-line">
                 <small>RUN / {run.slice(0, 8)}</small>

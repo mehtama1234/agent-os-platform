@@ -33,6 +33,7 @@ from packages.products.vaultops.routing_eval import compare_routing, freeze_rout
 from packages.products.vaultops.shadow import ShadowInput
 from .shadow_contract import Decision, PilotError, ReviewEntry, ReviewHistory, ShadowReport
 from .shadow_reviews import ReviewStore
+from .vaultops_studies import study_routes
 from .release_cohorts import reserve
 from .vaultops_releases import KEY as RELEASE_STATE_KEY, release_routes
 from .proxy import execute_preview
@@ -88,7 +89,22 @@ def create_app(url=None, access=None):
     )
     tenant_cookie = APIKeyCookie(name="agent_session", scheme_name="TenantSession", auto_error=False)
 
-    def tenant(request: Request, authorization=Depends(tenant_header), session_key=Depends(tenant_cookie)):
+    blind_reviewers = json.loads(os.getenv("VAULTOPS_STUDY_REVIEWERS", "{}"))
+    if not isinstance(blind_reviewers, dict):
+        raise ValueError("VAULTOPS_STUDY_REVIEWERS must map tenants to named reviewers")
+    all_credentials = [
+        key for grant in tokens.values()
+        for key in (grant.values() if isinstance(grant, dict) else [grant])
+    ]
+    for owner, names in blind_reviewers.items():
+        grant = tokens.get(owner)
+        if not isinstance(names, list) or not isinstance(grant, dict) or any(
+            not isinstance(name, str) or not grant.get(name) or all_credentials.count(grant[name]) != 1
+            for name in names
+        ):
+            raise ValueError("Each independent reviewer needs a distinct named tenant credential")
+
+    def identify(request: Request, authorization=Depends(tenant_header), session_key=Depends(tenant_cookie)):
         auth = (authorization or "").removeprefix("Bearer ") or session_key or ""
         if not tokens and not auth:
             return "demo"
@@ -97,8 +113,14 @@ def create_app(url=None, access=None):
             for operator, key in credentials.items():
                 if key and hmac.compare_digest(auth.encode(), key.encode()):
                     request.state.operator = operator
+                    request.state.blind_reviewer = operator in blind_reviewers.get(name, [])
                     return name
         raise HTTPException(401, "Tenant credential required")
+
+    def tenant(request: Request, owner=Depends(identify)):
+        if getattr(request.state, "blind_reviewer", False):
+            raise HTTPException(403, "This credential is restricted to blind adjudication")
+        return owner
 
     async def load(owner, key, *, run=True):
         row = await journal.load(owner, key)
@@ -113,6 +135,7 @@ def create_app(url=None, access=None):
     ):
         raise ValueError("VAULTOPS_RELEASE_OPERATORS must map tenants to lists of operator names")
     app.include_router(release_routes(journal, reviews, tenant, managers))
+    app.include_router(study_routes(journal, identify, tenant, blind_reviewers))
 
     async def release_state(owner):
         row = await journal.load(owner, RELEASE_STATE_KEY)
@@ -143,9 +166,11 @@ def create_app(url=None, access=None):
         )
 
     @app.get("/v1/session")
-    async def session(request: Request, response: Response, owner=Depends(tenant)):
+    async def session(request: Request, response: Response, owner=Depends(identify)):
         response.headers["Cache-Control"] = "no-store"
         result = {"tenant_id": owner, "model_id": policy.model_id}
+        if getattr(request.state, "blind_reviewer", False):
+            return dict(**result, operator=request.state.operator, study_role="reviewer", skills=[])
         catalog, _, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
         result["skills"] = [
             dict(slug=skill.slug, name=skill.name, description=skill.description, sha256=fingerprint(skill))
@@ -153,6 +178,8 @@ def create_app(url=None, access=None):
         ]
         if operator := getattr(request.state, "operator", None):
             result["operator"] = operator
+            if blind_reviewers.get(owner):
+                result["study_role"] = "coordinator"
             result["can_manage_routing"] = operator in managers.get(owner, [])
         return result
 
@@ -206,7 +233,7 @@ def create_app(url=None, access=None):
         return await reviews.history(owner, case_id, before)
 
     @app.post("/v1/session")
-    def login(response: Response, request: Request, owner=Depends(tenant)):
+    def login(response: Response, request: Request, owner=Depends(identify)):
         credential = request.headers.get("authorization", "").removeprefix("Bearer ")
         response.set_cookie(
             "agent_session",

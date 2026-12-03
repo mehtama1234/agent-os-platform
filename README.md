@@ -41,6 +41,16 @@ Expand a case and enter an operator name, decision and reason. **Keep in queue f
 
 For authenticated individual attribution, set the tenant's value in `AGENT_TENANT_KEYS` to a mapping of operator names to distinct bearer credentials, for example `{"acme":{"Alex":"<alex-secret>","Sam":"<sam-secret>"}}`. VaultOps binds each decision to the name on the credential. The audit trail labels that attribution as authenticated. A shared tenant credential or demo session uses a self-reported name.
 
+### VaultOps blinded comparison
+
+Configure distinct named operator credentials in `AGENT_TENANT_KEYS` and set `VAULTOPS_STUDY_REVIEWERS` to a tenant-to-reviewers mapping such as `{"merchant-a":["Sam"]}`. Each listed reviewer gets a dedicated adjudication workspace. Other named operators in that tenant can coordinate the study.
+
+1. In **VaultOps → Pilot comparison**, upload the two exports plus a protocol file containing the eligibility rule, cohort reference and recorded decisions from the existing workflow. The screen offers a synthetic protocol for the bundled sample exports. Click **Enroll cohort**.
+2. Sign in as an independent reviewer. Select the study, reopen the original exports, and record a judgment and rationale for each case. The sources stay read-only.
+3. As coordinator, refresh the counts, enter the reason for closing and select **Seal judgments and compare**. The report shows both workflows on the same adjudicated cases, unscored cases and available handling-time observations. Sealing is final.
+
+See the [comparison protocol](specs/ADRs/ADR-007-blinded-pilot-comparison.md) for the evidence retained, reviewer restrictions and interpretation of results.
+
 ### Fresh product rollouts
 
 In **ScottyStudio**, launch and verify a fixture, then select **Sample 8 groups of 64**. The job samples 512 one-token answers using the configured learner. The panel shows the behavior version, verified count and disposition of each group. A zero-variance group contributes no update. The job remains retrievable after a reload.

@@ -5,6 +5,20 @@
   flex-wrap: wrap;
   margin: 1rem 0;
 }
+.blind-workspace {
+  max-width: 64rem;
+  margin: auto;
+  padding: 1.5rem;
+}
+.shadow fieldset {
+  min-width: 0;
+}
+.shadow select, .shadow input[type="file"] {
+  max-width: 100%;
+}
+.shadow {
+  overflow-wrap: anywhere;
+}
 .shadow-switch button,
 .shadow .actions button {
   padding: 0.45rem 0.8rem;

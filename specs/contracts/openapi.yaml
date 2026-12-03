@@ -27,6 +27,7 @@ paths:
                   tenant_id: { type: string }
                   model_id: { type: string }
                   operator: { type: string }
+                  study_role: { type: string, enum: [coordinator, reviewer] }
                   can_manage_routing: { type: boolean }
                   skills:
                     type: array
@@ -584,6 +585,331 @@ paths:
               schema: {type: string, const: no-store}
         '401':
           description: Tenant credential required.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/studies:
+    get:
+      tags: [VaultOps blinded studies]
+      summary: List Studies
+      operationId: list_studies_v1_vaultops_studies_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: after
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - {type: string, pattern: '^[a-f0-9]{32}$'}
+          - {type: 'null'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyPage'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+    post:
+      tags: [VaultOps blinded studies]
+      summary: Enroll
+      operationId: enroll_v1_vaultops_studies_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Enrollment'}
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyHeader'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/studies/{study_id}:
+    get:
+      tags: [VaultOps blinded studies]
+      summary: Status
+      operationId: status_v1_vaultops_studies__study_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-f0-9]{32}$'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyHeader'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/studies/{study_id}/evidence:
+    post:
+      tags: [VaultOps blinded studies]
+      summary: Evidence
+      operationId: evidence_v1_vaultops_studies__study_id__evidence_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-f0-9]{32}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ShadowInput'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyEvidence'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/studies/{study_id}/judgments:
+    post:
+      tags: [VaultOps blinded studies]
+      summary: Judge
+      operationId: judge_v1_vaultops_studies__study_id__judgments_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-f0-9]{32}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Judgment'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyEntry'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/studies/{study_id}/seal:
+    post:
+      tags: [VaultOps blinded studies]
+      summary: Seal
+      operationId: seal_v1_vaultops_studies__study_id__seal_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-f0-9]{32}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Seal'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyHeader'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/studies/{study_id}/results:
+    get:
+      tags: [VaultOps blinded studies]
+      summary: Report
+      operationId: report_v1_vaultops_studies__study_id__results_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-f0-9]{32}$'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyResults'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, evidence or revision conflict
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PilotError'}
@@ -1251,3 +1577,306 @@ components:
         ctx: {type: object}
       type: object
       required: [loc, msg, type]
+    StudyPage:
+      properties:
+        studies:
+          items: {$ref: '#/components/schemas/StudyListItem'}
+          type: array
+        next_after:
+          anyOf:
+          - {type: string, pattern: '^[a-f0-9]{32}$'}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [studies, next_after]
+    StudyListItem:
+      properties:
+        study_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        status:
+          type: string
+          enum: [open, sealed]
+      additionalProperties: false
+      type: object
+      required: [study_id, status]
+    Enrollment:
+      properties:
+        study_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        snapshots: {$ref: '#/components/schemas/ShadowInput'}
+        protocol: {$ref: '#/components/schemas/Protocol'}
+      additionalProperties: false
+      type: object
+      required: [study_id, snapshots, protocol]
+    Protocol:
+      properties:
+        workflow: {type: string, maxLength: 160, minLength: 1}
+        eligibility: {type: string, maxLength: 1200, minLength: 1}
+        cohort_ref: {type: string, maxLength: 160, minLength: 1}
+        observations:
+          items: {$ref: '#/components/schemas/Observation'}
+          type: array
+          maxItems: 128
+          minItems: 1
+      additionalProperties: false
+      type: object
+      required: [workflow, eligibility, cohort_ref, observations]
+    Observation:
+      properties:
+        merchant_id: {type: string, maxLength: 160, minLength: 1}
+        charge_id:
+          anyOf:
+          - {type: string, maxLength: 160, minLength: 1}
+          - {type: 'null'}
+        ticket_id:
+          anyOf:
+          - {type: string, maxLength: 160, minLength: 1}
+          - {type: 'null'}
+        record_ref: {type: string, maxLength: 160, minLength: 1}
+        routing:
+          anyOf:
+          - type: string
+            enum: [review, matched]
+          - {type: 'null'}
+        incumbent_time:
+          anyOf:
+          - {$ref: '#/components/schemas/HandlingTime'}
+          - {type: 'null'}
+        vaultops_time:
+          anyOf:
+          - {$ref: '#/components/schemas/HandlingTime'}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [merchant_id, record_ref, routing]
+    HandlingTime:
+      properties:
+        support_seconds: {type: integer, maximum: 8640000.0, minimum: 0.0}
+        finance_seconds: {type: integer, maximum: 8640000.0, minimum: 0.0}
+      additionalProperties: false
+      type: object
+      required: [support_seconds, finance_seconds]
+    StudyHeader:
+      properties:
+        study_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        status:
+          type: string
+          enum: [open, sealed]
+        revision: {type: integer}
+        enrolled: {type: integer}
+        reviewed: {type: integer}
+      additionalProperties: false
+      type: object
+      required: [study_id, status, revision, enrolled, reviewed]
+    StudyEvidence:
+      properties:
+        study_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        status:
+          type: string
+          enum: [open, sealed]
+        revision: {type: integer}
+        enrolled: {type: integer}
+        reviewed: {type: integer}
+        tickets_as_of: {type: string, format: date-time}
+        billing_as_of: {type: string, format: date-time}
+        cases:
+          items: {$ref: '#/components/schemas/StudyEvidenceCase'}
+          type: array
+      additionalProperties: false
+      type: object
+      required: [study_id, status, revision, enrolled, reviewed, tickets_as_of, billing_as_of, cases]
+    StudyEvidenceCase:
+      properties:
+        case_id: {type: string, pattern: '^[a-f0-9]{64}$'}
+        evidence_hash: {type: string, pattern: '^[a-f0-9]{64}$'}
+        merchant_id: {type: string}
+        reference: {type: string}
+        tickets:
+          items: {$ref: '#/components/schemas/Ticket'}
+          type: array
+        refunds:
+          items: {$ref: '#/components/schemas/Refund'}
+          type: array
+        revision: {type: integer}
+        editable: {type: boolean}
+        own_judgment:
+          anyOf:
+          - {$ref: '#/components/schemas/StudyEntry'}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [case_id, evidence_hash, merchant_id, reference, tickets, refunds, revision, editable, own_judgment]
+    StudyEntry:
+      properties:
+        revision: {type: integer}
+        routing:
+          type: string
+          enum: [review, matched, uncertain]
+        reason: {type: string}
+        actor: {type: string}
+        at: {type: string, format: date-time}
+      additionalProperties: false
+      type: object
+      required: [revision, routing, reason, actor, at]
+    Judgment:
+      properties:
+        case_id: {type: string, pattern: '^[a-f0-9]{64}$'}
+        evidence_hash: {type: string, pattern: '^[a-f0-9]{64}$'}
+        expected_revision: {type: integer, minimum: 0.0}
+        routing:
+          type: string
+          enum: [review, matched, uncertain]
+        reason: {type: string, maxLength: 1200, minLength: 1}
+      additionalProperties: false
+      type: object
+      required: [case_id, evidence_hash, expected_revision, routing, reason]
+    Seal:
+      properties:
+        expected_revision: {type: integer, minimum: 0.0}
+        reason: {type: string, maxLength: 1200, minLength: 1}
+      additionalProperties: false
+      type: object
+      required: [expected_revision, reason]
+    StudyResults:
+      properties:
+        study_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        protocol: {$ref: '#/components/schemas/StudyPlan'}
+        enrolled_by: {type: string}
+        enrolled_at: {type: string, format: date-time}
+        sealed_by: {type: string}
+        sealed_at: {type: string, format: date-time}
+        seal_reason: {type: string}
+        snapshot_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        overall: {$ref: '#/components/schemas/StudyStats'}
+        merchants:
+          additionalProperties: {$ref: '#/components/schemas/StudyStats'}
+          type: object
+        cases:
+          items: {$ref: '#/components/schemas/StudyResultCase'}
+          type: array
+      additionalProperties: false
+      type: object
+      required: [study_id, protocol, enrolled_by, enrolled_at, sealed_by, sealed_at, seal_reason, snapshot_sha256,
+        overall, merchants, cases]
+    StudyPlan:
+      properties:
+        workflow: {type: string, maxLength: 160, minLength: 1}
+        eligibility: {type: string, maxLength: 1200, minLength: 1}
+        cohort_ref: {type: string, maxLength: 160, minLength: 1}
+      additionalProperties: false
+      type: object
+      required: [workflow, eligibility, cohort_ref]
+    StudyStats:
+      properties:
+        enrolled: {type: integer}
+        pending: {type: integer}
+        uncertain: {type: integer}
+        missing_incumbent: {type: integer}
+        paired: {type: integer}
+        paired_exceptions: {type: integer}
+        timed_exceptions: {type: integer}
+        incumbent:
+          anyOf:
+          - {$ref: '#/components/schemas/StudyRoutingScore'}
+          - {type: 'null'}
+        vaultops:
+          anyOf:
+          - {$ref: '#/components/schemas/StudyRoutingScore'}
+          - {type: 'null'}
+        time:
+          anyOf:
+          - {$ref: '#/components/schemas/StudyTimeComparison'}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [enrolled, pending, uncertain, missing_incumbent, paired, paired_exceptions, timed_exceptions,
+        incumbent, vaultops, time]
+    StudyRoutingScore:
+      properties:
+        tp: {type: integer}
+        tn: {type: integer}
+        fp: {type: integer}
+        fn: {type: integer}
+        support: {type: integer}
+        insufficient_support: {type: boolean}
+        mcc: {type: number}
+        accuracy: {type: number}
+        precision:
+          anyOf:
+          - {$ref: '#/components/schemas/StudyRate'}
+          - {type: 'null'}
+        recall:
+          anyOf:
+          - {$ref: '#/components/schemas/StudyRate'}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [tp, tn, fp, fn, support, insufficient_support, mcc, accuracy, precision, recall]
+    StudyRate:
+      properties:
+        value: {type: number}
+        lower: {type: number}
+        upper: {type: number}
+        n: {type: integer}
+      additionalProperties: false
+      type: object
+      required: [value, lower, upper, n]
+    StudyTimeComparison:
+      properties:
+        incumbent: {$ref: '#/components/schemas/StudyTimeTotal'}
+        vaultops: {$ref: '#/components/schemas/StudyTimeTotal'}
+        saved_seconds: {type: integer}
+        reduction:
+          anyOf:
+          - {type: number}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [incumbent, vaultops, saved_seconds, reduction]
+    StudyTimeTotal:
+      properties:
+        support_seconds: {type: integer}
+        finance_seconds: {type: integer}
+        total_seconds: {type: integer}
+      additionalProperties: false
+      type: object
+      required: [support_seconds, finance_seconds, total_seconds]
+    StudyResultCase:
+      properties:
+        case_id: {type: string, pattern: '^[a-f0-9]{64}$'}
+        merchant_id: {type: string}
+        reference: {type: string}
+        charge_id:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        vaultops:
+          type: string
+          enum: [review, matched]
+        incumbent:
+          anyOf:
+          - type: string
+            enum: [review, matched]
+          - {type: 'null'}
+        judgment:
+          anyOf:
+          - type: string
+            enum: [review, matched, uncertain]
+          - {type: 'null'}
+        observation_reference:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        incumbent_time:
+          anyOf:
+          - {$ref: '#/components/schemas/HandlingTime'}
+          - {type: 'null'}
+        vaultops_time:
+          anyOf:
+          - {$ref: '#/components/schemas/HandlingTime'}
+          - {type: 'null'}
+        history:
+          items: {$ref: '#/components/schemas/StudyEntry'}
+          type: array
+      additionalProperties: false
+      type: object
+      required: [case_id, merchant_id, reference, charge_id, vaultops, incumbent, judgment, observation_reference,
+        incumbent_time, vaultops_time, history]

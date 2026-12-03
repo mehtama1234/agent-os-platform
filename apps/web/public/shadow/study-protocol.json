@@ -1,0 +1,11 @@
+{
+  "workflow": "Synthetic native support queue",
+  "eligibility": "All cases in the two sample exports",
+  "cohort_ref": "synthetic-demo-2026-12-01",
+  "observations": [
+    {"merchant_id": "acme", "charge_id": "ch_401", "record_ref": "synthetic-log-401", "routing": "matched"},
+    {"merchant_id": "acme", "charge_id": "ch_402", "record_ref": "synthetic-log-402", "routing": "matched",
+     "incumbent_time": {"support_seconds": 75, "finance_seconds": 45},
+     "vaultops_time": {"support_seconds": 45, "finance_seconds": 25}}
+  ]
+}
