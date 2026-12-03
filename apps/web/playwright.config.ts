@@ -61,6 +61,7 @@ export default defineConfig({
         Object.fromEntries(projects.map(({ name }) => [name, ["Alex"]])),
       ),
       DATABASE_URL: "sqlite+aiosqlite:///" + database,
+      CLOSED_LOOP_DB: database.replace("journal.sqlite3", "closed-loop.sqlite3"),
     },
   },
 });

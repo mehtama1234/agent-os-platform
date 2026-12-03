@@ -17,6 +17,8 @@ jobs:
         run: python3 -m pip install -e ".[test]"
       - name: Run all acceptance, invariant, unit, and integration tests
         run: python3 -m pytest specs/acceptance/ tests/ -q
+      - name: Run production dry-run pilot smoke harness (ADR-013)
+        run: python3 scripts/pilot_smoke.py --mode dry-run
 
   frontend-build:
     runs-on: ubuntu-latest

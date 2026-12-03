@@ -14,6 +14,7 @@ import { FreshRollouts } from "./FreshRollouts";
 import { WriteRecovery } from "./WriteRecovery";
 import { TitoGateway } from "./TitoGateway";
 import { CiteDeskPilot } from "./CiteDeskPilot";
+import { ClosedLoop } from "./ClosedLoop";
 
 const products = [
   {
@@ -332,7 +333,7 @@ function App() {
           {p.id === "vaultops" && (
             <details className="card" style={{ marginTop: "1rem" }}>
               <summary><strong>Live Write &amp; Chaos Recovery Queue (ADR-008)</strong></summary>
-              <WriteRecovery />
+              <WriteRecovery tenant={session?.tenant_id} />
             </details>
           )}
           {p.id === "citedesk" && (
@@ -342,10 +343,16 @@ function App() {
             </details>
           )}
           {p.id === "scottystudio" && (
-            <details className="card" style={{ marginTop: "1rem" }} open>
-              <summary><strong>TITO Capture Gateway &amp; Contextual Learner (ADR-009)</strong></summary>
-              <TitoGateway />
-            </details>
+            <>
+              <details className="card" style={{ marginTop: "1rem" }} open>
+                <summary><strong>TITO Capture Gateway &amp; Contextual Learner (ADR-009)</strong></summary>
+                <TitoGateway />
+              </details>
+              <details className="card" style={{ marginTop: "1rem" }} open>
+                <summary><strong>Cross-Product Closed-Loop Pipeline (ADR-011)</strong></summary>
+                <ClosedLoop tenant={session?.tenant_id} />
+              </details>
+            </>
           )}
           {interrupt && (
             <ApprovalInterruptModal

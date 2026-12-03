@@ -132,6 +132,7 @@ def create_app(url=None, access=None):
     telemetry = PilotTelemetry()
     app.state.runtime = runtime
     app.state.telemetry = telemetry
+    app.state.auth_enforced = bool(tokens)
 
     def identify(
         request: Request,
@@ -848,10 +849,10 @@ def create_app(url=None, access=None):
         await journal.save(owner, "job-" + key, revision, job)
         return await published_job(owner, job)
 
-    app.include_router(vaultops_writes.router)
-    app.include_router(tito_gateway.router)
-    app.include_router(citedesk_pilot.router)
-    app.include_router(closed_loop.router)
+    app.include_router(vaultops_writes.make_router(tenant))
+    app.include_router(tito_gateway.make_router(tenant))
+    app.include_router(citedesk_pilot.make_router(tenant))
+    app.include_router(closed_loop.make_router(tenant))
     return app
 
 

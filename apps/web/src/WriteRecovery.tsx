@@ -53,7 +53,7 @@ function formatMoney(cents: number, currency = "usd") {
   return `${currency.toUpperCase()} $${(cents / 100).toFixed(2)}`;
 }
 
-export function WriteRecovery() {
+export function WriteRecovery({ tenant = "demo" }: { tenant?: string }) {
   const [intents, setIntents] = useState<IntentItem[]>([]);
   const [summary, setSummary] = useState<QueueSummary | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,7 +88,7 @@ export function WriteRecovery() {
     setNotice("");
     try {
       const res = await api("vaultops/writes/execute", {
-        tenant_id: "acme",
+        tenant_id: tenant,
         merchant_id: "m_1",
         charge_id: chargeId.trim(),
         claim_id: claimId.trim(),
