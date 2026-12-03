@@ -16,24 +16,52 @@ from sqlalchemy import select
 from packages.core import AgentRun, EvalRun, RLJob
 from packages.core.database import Conflict, Journal, records
 from packages.core.policy import get_policy
-from packages.core.schemas import Approval, Clarification, ProxyCall, RunRequest, TITOTurn
+from packages.core.schemas import (
+    Approval,
+    Clarification,
+    ProxyCall,
+    RunRequest,
+    TITOTurn,
+)
 from packages.plane1_execution.skill_registry import fingerprint, tenant_catalog
 from packages.plane1_execution.tool_dispatch import digest
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.plane3_flywheel.async_grpo_trainer import AsyncGRPOTrainer
-from packages.plane3_flywheel.product_rollouts import fresh_producers, public_trace, recorded_producers
+from packages.plane3_flywheel.product_rollouts import (
+    fresh_producers,
+    public_trace,
+    recorded_producers,
+)
 from packages.plane3_flywheel.harness_optimizer import ablate, apply_trigger_gate
 from packages.plane3_flywheel.heldout import evaluate, freeze_case
 from packages.plane3_flywheel.lineage import episode_origin
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
-from packages.plane3_flywheel.tinker_adapter import IncompatibleTrainingTarget, learner_for
+from packages.plane3_flywheel.tinker_adapter import (
+    IncompatibleTrainingTarget,
+    learner_for,
+)
 from packages.products.base import ROOT
 from packages.products.registry import PRODUCTS
-from packages.products.vaultops.routing_eval import compare_routing, freeze_routing_suite
+from packages.products.vaultops.routing_eval import (
+    compare_routing,
+    freeze_routing_suite,
+)
 from packages.products.vaultops.shadow import ShadowInput
-from .shadow_contract import Decision, PilotError, ReviewEntry, ReviewHistory, ShadowReport
+from .shadow_contract import (
+    Decision,
+    PilotError,
+    ReviewEntry,
+    ReviewHistory,
+    ShadowReport,
+)
 from .shadow_reviews import ReviewStore
 from .vaultops_studies import study_routes
+from .runtime_config import (
+    load_runtime_config,
+    parse_json_mapping,
+    validate_reviewer_config,
+)
+from .telemetry import PilotTelemetry
 from .release_cohorts import reserve
 from .vaultops_releases import KEY as RELEASE_STATE_KEY, release_routes
 from .proxy import execute_preview
@@ -61,13 +89,16 @@ class Ablation(EvalRun):
 
 
 def create_app(url=None, access=None):
+    runtime = load_runtime_config(explicit_access=access is not None)
     journal = Journal(
         url or os.getenv("DATABASE_URL", "sqlite+aiosqlite:///agent-os.sqlite3")
     )
     tokens = (
         access
         if access is not None
-        else json.loads(os.getenv("AGENT_TENANT_KEYS", "{}"))
+        else parse_json_mapping(
+            os.getenv("AGENT_TENANT_KEYS", "{}"), "AGENT_TENANT_KEYS"
+        )
     )
     policy = get_policy()
 
@@ -81,30 +112,31 @@ def create_app(url=None, access=None):
 
     app = FastAPI(title="Agent OS", lifespan=lifespan)
     app.state.journal = journal
-    reviews = ReviewStore(journal.engine)
+    reviews = ReviewStore(journal.engine, runtime.audit_page_size)
 
     tenant_header = APIKeyHeader(
-        name="Authorization", scheme_name="TenantAuthorization",
-        description="Supply Bearer followed by the tenant or operator credential.", auto_error=False,
+        name="Authorization",
+        scheme_name="TenantAuthorization",
+        description="Supply Bearer followed by the tenant or operator credential.",
+        auto_error=False,
     )
-    tenant_cookie = APIKeyCookie(name="agent_session", scheme_name="TenantSession", auto_error=False)
+    tenant_cookie = APIKeyCookie(
+        name="agent_session", scheme_name="TenantSession", auto_error=False
+    )
 
-    blind_reviewers = json.loads(os.getenv("VAULTOPS_STUDY_REVIEWERS", "{}"))
-    if not isinstance(blind_reviewers, dict):
-        raise ValueError("VAULTOPS_STUDY_REVIEWERS must map tenants to named reviewers")
-    all_credentials = [
-        key for grant in tokens.values()
-        for key in (grant.values() if isinstance(grant, dict) else [grant])
-    ]
-    for owner, names in blind_reviewers.items():
-        grant = tokens.get(owner)
-        if not isinstance(names, list) or not isinstance(grant, dict) or any(
-            not isinstance(name, str) or not grant.get(name) or all_credentials.count(grant[name]) != 1
-            for name in names
-        ):
-            raise ValueError("Each independent reviewer needs a distinct named tenant credential")
+    blind_reviewers = parse_json_mapping(
+        os.getenv("VAULTOPS_STUDY_REVIEWERS", "{}"), "VAULTOPS_STUDY_REVIEWERS"
+    )
+    validate_reviewer_config(tokens, blind_reviewers)
+    telemetry = PilotTelemetry()
+    app.state.runtime = runtime
+    app.state.telemetry = telemetry
 
-    def identify(request: Request, authorization=Depends(tenant_header), session_key=Depends(tenant_cookie)):
+    def identify(
+        request: Request,
+        authorization=Depends(tenant_header),
+        session_key=Depends(tenant_cookie),
+    ):
         auth = (authorization or "").removeprefix("Bearer ") or session_key or ""
         if not tokens and not auth:
             return "demo"
@@ -113,13 +145,17 @@ def create_app(url=None, access=None):
             for operator, key in credentials.items():
                 if key and hmac.compare_digest(auth.encode(), key.encode()):
                     request.state.operator = operator
-                    request.state.blind_reviewer = operator in blind_reviewers.get(name, [])
+                    request.state.blind_reviewer = operator in blind_reviewers.get(
+                        name, []
+                    )
                     return name
         raise HTTPException(401, "Tenant credential required")
 
     def tenant(request: Request, owner=Depends(identify)):
         if getattr(request.state, "blind_reviewer", False):
-            raise HTTPException(403, "This credential is restricted to blind adjudication")
+            raise HTTPException(
+                403, "This credential is restricted to blind adjudication"
+            )
         return owner
 
     async def load(owner, key, *, run=True):
@@ -133,9 +169,17 @@ def create_app(url=None, access=None):
         not isinstance(names, list) or not all(isinstance(name, str) for name in names)
         for names in managers.values()
     ):
-        raise ValueError("VAULTOPS_RELEASE_OPERATORS must map tenants to lists of operator names")
+        raise ValueError(
+            "VAULTOPS_RELEASE_OPERATORS must map tenants to lists of operator names"
+        )
     app.include_router(release_routes(journal, reviews, tenant, managers))
-    app.include_router(study_routes(journal, identify, tenant, blind_reviewers))
+    app.include_router(
+        study_routes(journal, identify, tenant, blind_reviewers, telemetry, runtime)
+    )
+
+    @app.get("/healthz", include_in_schema=False)
+    async def healthz():
+        return {"status": "ok", "environment": runtime.environment}
 
     async def release_state(owner):
         row = await journal.load(owner, RELEASE_STATE_KEY)
@@ -144,18 +188,30 @@ def create_app(url=None, access=None):
     async def published_job(owner, job):
         state = await release_state(owner)
         if "rollouts" in job:
-            job = {**job, "rollouts": [public_trace(trace) for trace in job["rollouts"]]}
-        selected = {s["run_id"] for s in job.get("source_manifest", []) if s["used_for_update"]}
+            job = {
+                **job,
+                "rollouts": [public_trace(trace) for trace in job["rollouts"]],
+            }
+        selected = {
+            s["run_id"] for s in job.get("source_manifest", []) if s["used_for_update"]
+        }
         if "source_manifest" not in job:
             selected.update(job.get("source_run_ids", []))
-        if (selected.intersection(state.get("revoked_sources", [])) or
-            (job.get("checkpoint") or {}).get("checkpoint_id") in state.get("revoked_checkpoints", [])):
+        if selected.intersection(state.get("revoked_sources", [])) or (
+            job.get("checkpoint") or {}
+        ).get("checkpoint_id") in state.get("revoked_checkpoints", []):
             public = dict(job, checkpoint=None, availability="revoked")
             for key in ("holdout", "vaultops_evaluation"):
                 evaluation = job.get(key) or {}
                 checkpoint_id = evaluation.get("candidate_checkpoint")
-                if checkpoint_id and (job.get("checkpoint") or {}).get("path") == checkpoint_id:
-                    public[key] = dict(evaluation, candidate_checkpoint="sha256:" + digest(checkpoint_id))
+                if (
+                    checkpoint_id
+                    and (job.get("checkpoint") or {}).get("path") == checkpoint_id
+                ):
+                    public[key] = dict(
+                        evaluation,
+                        candidate_checkpoint="sha256:" + digest(checkpoint_id),
+                    )
             return public
         return job
 
@@ -170,10 +226,20 @@ def create_app(url=None, access=None):
         response.headers["Cache-Control"] = "no-store"
         result = {"tenant_id": owner, "model_id": policy.model_id}
         if getattr(request.state, "blind_reviewer", False):
-            return dict(**result, operator=request.state.operator, study_role="reviewer", skills=[])
+            return dict(
+                **result,
+                operator=request.state.operator,
+                study_role="reviewer",
+                skills=[],
+            )
         catalog, _, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
         result["skills"] = [
-            dict(slug=skill.slug, name=skill.name, description=skill.description, sha256=fingerprint(skill))
+            dict(
+                slug=skill.slug,
+                name=skill.name,
+                description=skill.description,
+                sha256=fingerprint(skill),
+            )
             for skill in catalog.values()
         ]
         if operator := getattr(request.state, "operator", None):
@@ -184,17 +250,26 @@ def create_app(url=None, access=None):
         return result
 
     pilot_responses = {
-        200: {"headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}}},
+        200: {
+            "headers": {
+                "Cache-Control": {"schema": {"type": "string", "const": "no-store"}}
+            }
+        },
         401: {"model": PilotError, "description": "Tenant credential required."},
     }
     snapshot_responses = {
         **pilot_responses,
-        403: {"model": PilotError, "description": "Export tenant or operator attribution differs from the credential."},
+        403: {
+            "model": PilotError,
+            "description": "Export tenant or operator attribution differs from the credential.",
+        },
     }
 
     @app.post(
-        "/v1/vaultops/shadow/reconcile", response_model=ShadowReport,
-        summary="Reconcile support and billing exports", responses=snapshot_responses,
+        "/v1/vaultops/shadow/reconcile",
+        response_model=ShadowReport,
+        summary="Reconcile support and billing exports",
+        responses=snapshot_responses,
     )
     async def shadow(body: ShadowInput, response: Response, owner=Depends(tenant)):
         """Compare one current row per merchant and source ID as of its export time.
@@ -205,29 +280,51 @@ def create_app(url=None, access=None):
         return await reviews.report(owner, body)
 
     @app.post(
-        "/v1/vaultops/shadow/cases/{case_id}/decisions", response_model=ReviewEntry,
+        "/v1/vaultops/shadow/cases/{case_id}/decisions",
+        response_model=ReviewEntry,
         summary="Append an operator decision",
         responses={
             **snapshot_responses,
-            404: {"model": PilotError, "description": "Case absent from the supplied import."},
-            409: {"model": PilotError, "description": "Stale evidence, conflicting revision, or missing routing assessment for a match."},
+            404: {
+                "model": PilotError,
+                "description": "Case absent from the supplied import.",
+            },
+            409: {
+                "model": PilotError,
+                "description": "Stale evidence, conflicting revision, or missing routing assessment for a match.",
+            },
         },
     )
-    async def record_decision(case_id: str, body: Decision, request: Request, response: Response, owner=Depends(tenant)):
+    async def record_decision(
+        case_id: str,
+        body: Decision,
+        request: Request,
+        response: Response,
+        owner=Depends(tenant),
+    ):
         """Use the current case ID, evidence hash and revision from reconciliation.
         An exact retry returns the original entry. This appends only to the tenant audit journal.
         """
         response.headers["Cache-Control"] = "no-store"
         operator = getattr(request.state, "operator", None)
         if operator and body.operator != operator:
-            raise HTTPException(403, "Operator does not match the authenticated credential")
+            raise HTTPException(
+                403, "Operator does not match the authenticated credential"
+            )
         return await reviews.record(owner, case_id, body, authenticated=bool(operator))
 
     @app.get(
-        "/v1/vaultops/shadow/audit", response_model=ReviewHistory,
-        summary="Read the tenant decision history", responses=pilot_responses,
+        "/v1/vaultops/shadow/audit",
+        response_model=ReviewHistory,
+        summary="Read the tenant decision history",
+        responses=pilot_responses,
     )
-    async def audit(response: Response, case_id: str | None = None, before: int | None = None, owner=Depends(tenant)):
+    async def audit(
+        response: Response,
+        case_id: str | None = None,
+        before: int | None = None,
+        owner=Depends(tenant),
+    ):
         """Return up to 50 entries, newest first. Pass next_before as before to read the next page."""
         response.headers["Cache-Control"] = "no-store"
         return await reviews.history(owner, case_id, before)
@@ -253,14 +350,18 @@ def create_app(url=None, access=None):
             "fixture",
         ):
             raise HTTPException(422, "Unknown model or policy")
-        catalog, releases, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
+        catalog, releases, _ = await tenant_catalog(
+            journal, owner, ROOT / "skills", policy
+        )
         if set(body.skill_slugs) - catalog.keys():
             raise HTTPException(422, "Unknown skill")
         if any(
             slug not in body.skill_slugs or fingerprint(catalog[slug]) != expected
             for slug, expected in body.expected_skill_revisions.items()
         ):
-            raise HTTPException(409, "The selected skill changed. Refresh and review its revision.")
+            raise HTTPException(
+                409, "The selected skill changed. Refresh and review its revision."
+            )
         run = AgentRun(
             run_id=uuid4().hex,
             tenant_id=owner,
@@ -272,9 +373,14 @@ def create_app(url=None, access=None):
         doc = dict(
             run=run.model_dump(),
             request=body.model_dump(),
-            skill_snapshot={slug: catalog[slug].model_dump() for slug in body.skill_slugs},
+            skill_snapshot={
+                slug: catalog[slug].model_dump() for slug in body.skill_slugs
+            },
             skill_revisions={
-                slug: {"sha256": fingerprint(catalog[slug]), "proof_id": releases.get(slug, {}).get("proof_id")}
+                slug: {
+                    "sha256": fingerprint(catalog[slug]),
+                    "proof_id": releases.get(slug, {}).get("proof_id"),
+                }
                 for slug in body.skill_slugs
             },
             events=[],
@@ -439,14 +545,23 @@ def create_app(url=None, access=None):
         async def prior_job():
             row = await journal.load(owner, "job-" + job_id)
             if row and row[1].get("request_digest") != intent:
-                raise HTTPException(409, "Training request ID already belongs to a different job")
+                raise HTTPException(
+                    409, "Training request ID already belongs to a different job"
+                )
             return await published_job(owner, row[1]) if row else None
 
         if fresh:
             if existing := await prior_job():
                 return existing
-            if body.algorithm == "sft_masked" or not body.importance_weights or not 1 <= len(set(body.source_run_ids)) <= fresh.groups:
-                raise HTTPException(422, "Fresh sampling needs GRPO with importance weights and at least one group per selected source")
+            if (
+                body.algorithm == "sft_masked"
+                or not body.importance_weights
+                or not 1 <= len(set(body.source_run_ids)) <= fresh.groups
+            ):
+                raise HTTPException(
+                    422,
+                    "Fresh sampling needs GRPO with importance weights and at least one group per selected source",
+                )
         if set(body.source_run_ids).intersection(state.get("revoked_sources", [])):
             raise HTTPException(409, "A selected training source has been revoked")
         groups = {}
@@ -469,7 +584,10 @@ def create_app(url=None, access=None):
             reward = float(doc["proof"]["verified"])
             if fresh:
                 if not reward or doc["run"]["status"] not in TERMINAL:
-                    raise HTTPException(422, "Fresh sampling requires a completed source with a verified product artifact")
+                    raise HTTPException(
+                        422,
+                        "Fresh sampling requires a completed source with a verified product artifact",
+                    )
                 rollout_docs.append(doc)
             if body.algorithm == "sft_masked" and reward == 0:
                 continue
@@ -527,7 +645,9 @@ def create_app(url=None, access=None):
         for run_id in sorted(set(body.holdout_run_ids)):
             _, doc = await load(owner, run_id)
             try:
-                case = freeze_case(run_id, doc, body.base_model, training_products, target)
+                case = freeze_case(
+                    run_id, doc, body.base_model, training_products, target
+                )
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from exc
             holdouts.append(case)
@@ -547,13 +667,17 @@ def create_app(url=None, access=None):
         if holdouts:
             manifest = [entry for entry, _ in holdouts]
             job["holdout"] = dict(
-                metric="reference_action_nll", status="awaiting_checkpoint",
-                suite_sha256=digest(manifest), manifest=manifest,
+                metric="reference_action_nll",
+                status="awaiting_checkpoint",
+                suite_sha256=digest(manifest),
+                manifest=manifest,
                 capture_base_checkpoint=manifest[0]["lineage"]["base_checkpoint"],
             )
         if body.vaultops_evaluation is not None:
             if "vaultops" in training_products:
-                raise HTTPException(422, "VaultOps evaluation requires a disjoint training product")
+                raise HTTPException(
+                    422, "VaultOps evaluation requires a disjoint training product"
+                )
             pilot = await reviews.report(owner, body.vaultops_evaluation)
             try:
                 routing, prompts = freeze_routing_suite(pilot)
@@ -570,7 +694,12 @@ def create_app(url=None, access=None):
             if producers or fresh:
                 revision = 0
                 if fresh:
-                    job.update(request_digest=intent, status="sampling", rollouts=[], fresh_rollouts=fresh.model_dump())
+                    job.update(
+                        request_digest=intent,
+                        status="sampling",
+                        rollouts=[],
+                        fresh_rollouts=fresh.model_dump(),
+                    )
                     try:
                         await journal.create(owner, "job-" + job_id, job)
                     except IntegrityError:
@@ -579,13 +708,20 @@ def create_app(url=None, access=None):
                 async def persist_group(group):
                     nonlocal revision
                     trace = group.trace
-                    trace.update(disposition=group.disposition, consumed_at_version=group.consumed_at_version,
-                                 consumption_order=revision)
+                    trace.update(
+                        disposition=group.disposition,
+                        consumed_at_version=group.consumed_at_version,
+                        consumption_order=revision,
+                    )
                     if group.disposition == "accepted":
-                        trace["published_to_learner"] = trainer.checkpoints[trainer.version]
+                        trace["published_to_learner"] = trainer.checkpoints[
+                            trainer.version
+                        ]
                     job["checkpoint_version"] = trainer.version
                     for entry in source_manifest:
-                        entry["used_for_update"] = entry["run_id"] in trainer.used_sources
+                        entry["used_for_update"] = (
+                            entry["run_id"] in trainer.used_sources
+                        )
                     await journal.save(owner, "job-" + job_id, revision, job)
                     revision += 1
 
@@ -593,13 +729,16 @@ def create_app(url=None, access=None):
                     async with journal.engine.connect() as conn:
                         status = await conn.scalar(
                             select(records.c.document["status"].as_string()).where(
-                                records.c.tenant == owner, records.c.id == "job-" + job_id
+                                records.c.tenant == owner,
+                                records.c.id == "job-" + job_id,
                             )
                         )
                     if status != "sampling":
                         raise Conflict("Training job interrupted")
                     current_state = await release_state(owner)
-                    if set(body.source_run_ids).intersection(current_state.get("revoked_sources", [])):
+                    if set(body.source_run_ids).intersection(
+                        current_state.get("revoked_sources", [])
+                    ):
                         raise ValueError("Training source withdrawn")
 
                 async def save_outcome():
@@ -615,18 +754,29 @@ def create_app(url=None, access=None):
                 try:
                     learner = learner_for(body.base_model, origin)
                     if fresh:
-                        producers = await fresh_producers(learner, rollout_docs, fresh, size, origin, job["rollouts"])
+                        producers = await fresh_producers(
+                            learner, rollout_docs, fresh, size, origin, job["rollouts"]
+                        )
                     trainer = AsyncGRPOTrainer(
-                        learner, max_staleness=job["max_staleness"],
-                        base_checkpoint=learner.reference_baseline_id if fresh else origin.base_checkpoint,
+                        learner,
+                        max_staleness=job["max_staleness"],
+                        base_checkpoint=learner.reference_baseline_id
+                        if fresh
+                        else origin.base_checkpoint,
                     )
                     job["checkpoint"] = await trainer.fit(
-                        producers, body.algorithm, on_group=persist_group if fresh else None,
+                        producers,
+                        body.algorithm,
+                        on_group=persist_group if fresh else None,
                         check_active=check_active if fresh else None,
                     )
                 except Exception as exc:
                     if fresh:
-                        reason = str(exc) if isinstance(exc, IncompatibleTrainingTarget) else "Sampling or training failed before a checkpoint was published."
+                        reason = (
+                            str(exc)
+                            if isinstance(exc, IncompatibleTrainingTarget)
+                            else "Sampling or training failed before a checkpoint was published."
+                        )
                         job.update(status="failed", error=reason, checkpoint=None)
                         return await save_outcome()
                     if isinstance(exc, IncompatibleTrainingTarget):
@@ -643,14 +793,24 @@ def create_app(url=None, access=None):
                     report["baseline_checkpoint"] = learner.reference_baseline_id
                     report["candidate_checkpoint"] = job["checkpoint"]["checkpoint_id"]
                     try:
-                        report.update(await evaluate(learner, job["checkpoint"], holdouts))
+                        report.update(
+                            await evaluate(learner, job["checkpoint"], holdouts)
+                        )
                     except Exception:
                         # A sampler failure must preserve the optimizer result and never publish partial scores.
                         report["status"] = "scoring_failed"
-                if body.vaultops_evaluation is not None and prompts and job["checkpoint"]:
+                if (
+                    body.vaultops_evaluation is not None
+                    and prompts
+                    and job["checkpoint"]
+                ):
                     routing["candidate_checkpoint"] = job["checkpoint"]["checkpoint_id"]
                     try:
-                        routing.update(await compare_routing(learner, job["checkpoint"], routing, prompts))
+                        routing.update(
+                            await compare_routing(
+                                learner, job["checkpoint"], routing, prompts
+                            )
+                        )
                     except Exception:
                         routing["status"] = "scoring_failed"
             else:
@@ -665,7 +825,9 @@ def create_app(url=None, access=None):
     @app.get("/v1/rl/jobs/{key}")
     async def get_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
-        return await published_job(owner, (await load(owner, "job-" + key, run=False))[1])
+        return await published_job(
+            owner, (await load(owner, "job-" + key, run=False))[1]
+        )
 
     @app.post("/v1/rl/jobs/{key}/interrupt")
     async def interrupt_job(key: str, response: Response, owner=Depends(tenant)):
@@ -674,9 +836,14 @@ def create_app(url=None, access=None):
         if job["status"] == "interrupted":
             return await published_job(owner, job)
         if job["status"] != "sampling":
-            raise HTTPException(409, "Only an unfinished fresh rollout job can be interrupted")
-        job.update(status="interrupted", checkpoint=None,
-                   error="Publication stopped. A sampler request already submitted may finish.")
+            raise HTTPException(
+                409, "Only an unfinished fresh rollout job can be interrupted"
+            )
+        job.update(
+            status="interrupted",
+            checkpoint=None,
+            error="Publication stopped. A sampler request already submitted may finish.",
+        )
         await journal.save(owner, "job-" + key, revision, job)
         return await published_job(owner, job)
 

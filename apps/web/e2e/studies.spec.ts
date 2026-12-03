@@ -54,6 +54,8 @@ test("an independent reviewer adjudicates frozen evidence before comparison", as
   );
   await page.getByRole("button", { name: "Enroll cohort" }).click();
   await expect(page.getByText("4 enrolled · 0 judged · open")).toBeVisible();
+  await page.getByRole("button", { name: "View pilot telemetry" }).click();
+  await expect(page.getByRole("region", { name: "Pilot telemetry" })).toContainText("1 enrollments");
   const id = await page.getByLabel("Study", { exact: true }).inputValue();
   await page.setExtraHTTPHeaders({ Authorization: "Bearer blind-" + tenant });
   await page.reload();

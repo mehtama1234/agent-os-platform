@@ -19,6 +19,12 @@
 .shadow {
   overflow-wrap: anywhere;
 }
+.telemetry-summary {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin: 1rem 0;
+}
 .shadow-switch button,
 .shadow .actions button {
   padding: 0.45rem 0.8rem;

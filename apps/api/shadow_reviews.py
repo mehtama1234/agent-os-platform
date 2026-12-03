@@ -94,8 +94,9 @@ def score_cases(cases):
 
 
 class ReviewStore:
-    def __init__(self, engine):
+    def __init__(self, engine, page_size=100):
         self.engine = engine
+        self.page_size = page_size
 
     async def report(self, owner, snapshots):
         report = identified_report(owner, snapshots)
@@ -209,9 +210,13 @@ class ReviewStore:
             query = query.where(events.c.id < before)
         async with self.engine.connect() as conn:
             rows = (
-                await conn.execute(query.order_by(events.c.id.desc()).limit(51))
+                await conn.execute(
+                    query.order_by(events.c.id.desc()).limit(self.page_size + 1)
+                )
             ).all()
         return {
-            "entries": [row.event for row in rows[:50]],
-            "next_before": rows[49].id if len(rows) > 50 else None,
+            "entries": [row.event for row in rows[: self.page_size]],
+            "next_before": rows[self.page_size - 1].id
+            if len(rows) > self.page_size
+            else None,
         }

@@ -51,6 +51,8 @@ Configure distinct named operator credentials in `AGENT_TENANT_KEYS` and set `VA
 
 See the [comparison protocol](specs/ADRs/ADR-007-blinded-pilot-comparison.md) for the evidence retained, reviewer restrictions and interpretation of results.
 
+The deployment checklist, recovery procedure, configuration boundaries, and interpretation limits are in the [VaultOps pilot runbook](docs/vision/VAULTOPS-PILOT-RUNBOOK.md).
+
 ### Fresh product rollouts
 
 In **ScottyStudio**, launch and verify a fixture, then select **Sample 8 groups of 64**. The job samples 512 one-token answers using the configured learner. The panel shows the behavior version, verified count and disposition of each group. A zero-variance group contributes no update. The job remains retrievable after a reload.

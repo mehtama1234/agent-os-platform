@@ -918,6 +918,112 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/studies/{study_id}/telemetry:
+    get:
+      tags:
+      - VaultOps blinded studies
+      summary: Study Telemetry
+      operationId: study_telemetry_v1_vaultops_studies__study_id__telemetry_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyTelemetry'
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/vaultops/studies/{study_id}/export:
+    get:
+      tags:
+      - VaultOps blinded studies
+      summary: Export
+      operationId: export_v1_vaultops_studies__study_id__export_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyExport'
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   securitySchemes:
     RunCapability: {type: apiKey, in: header, name: X-Run-Token, description: Ephemeral capability issued to this run}
@@ -1880,3 +1986,84 @@ components:
       type: object
       required: [case_id, merchant_id, reference, charge_id, vaultops, incumbent, judgment, observation_reference,
         incumbent_time, vaultops_time, history]
+    StudyTelemetry:
+      properties:
+        enrollments:
+          type: integer
+        evidence_opened:
+          type: integer
+        judgments_recorded:
+          type: integer
+        seals:
+          type: integer
+        exports:
+          type: integer
+        rejections:
+          type: integer
+      additionalProperties: false
+      type: object
+      required:
+      - enrollments
+      - evidence_opened
+      - judgments_recorded
+      - seals
+      - exports
+      - rejections
+    StudyExport:
+      properties:
+        study_id:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+        protocol:
+          $ref: '#/components/schemas/StudyPlan'
+        enrolled_by:
+          type: string
+        enrolled_at:
+          type: string
+          format: date-time
+        sealed_by:
+          type: string
+        sealed_at:
+          type: string
+          format: date-time
+        seal_reason:
+          type: string
+        snapshot_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        overall:
+          $ref: '#/components/schemas/StudyStats'
+        merchants:
+          additionalProperties:
+            $ref: '#/components/schemas/StudyStats'
+          type: object
+        cases:
+          items:
+            $ref: '#/components/schemas/StudyResultCase'
+          type: array
+        exported_at:
+          type: string
+          format: date-time
+        export_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        retention_until:
+          type: string
+          format: date-time
+      additionalProperties: false
+      type: object
+      required:
+      - study_id
+      - protocol
+      - enrolled_by
+      - enrolled_at
+      - sealed_by
+      - sealed_at
+      - seal_reason
+      - snapshot_sha256
+      - overall
+      - merchants
+      - cases
+      - exported_at
+      - export_sha256
+      - retention_until

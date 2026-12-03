@@ -81,6 +81,14 @@ type Result = {
     history: Judgment[];
   }[];
 };
+type Telemetry = {
+  enrollments: number;
+  evidence_opened: number;
+  judgments_recorded: number;
+  seals: number;
+  exports: number;
+  rejections: number;
+};
 const endpoint = "vaultops/studies";
 function rate(value: Rate) {
   return value
@@ -230,7 +238,8 @@ export function BlindStudy({ reviewer }: { reviewer: boolean }) {
     [cursor, setCursor] = useState<string | null>(null);
   const [header, setHeader] = useState<Header>(),
     [evidence, setEvidence] = useState<Evidence>(),
-    [result, setResult] = useState<Result>();
+    [result, setResult] = useState<Result>(),
+    [telemetry, setTelemetry] = useState<Telemetry>();
   const [tickets, setTickets] = useState<File>(),
     [billing, setBilling] = useState<File>(),
     [protocol, setProtocol] = useState<File>();
@@ -265,6 +274,7 @@ export function BlindStudy({ reviewer }: { reviewer: boolean }) {
     setEvidence(undefined);
     setResult(undefined);
     setSealReason("");
+    setTelemetry(undefined);
   }
   async function select(value: string) {
     reset();
@@ -414,6 +424,17 @@ export function BlindStudy({ reviewer }: { reviewer: boolean }) {
                 Refresh cohort counts
               </button>
             )}
+            {!reviewer && (
+              <button
+                onClick={() =>
+                  act(async () =>
+                    setTelemetry(await api(endpoint + "/" + id + "/telemetry")),
+                  )
+                }
+              >
+                View pilot telemetry
+              </button>
+            )}
             {!reviewer && header.status === "open" && (
               <>
                 <label>
@@ -457,6 +478,16 @@ export function BlindStudy({ reviewer }: { reviewer: boolean }) {
         )}
       </fieldset>
       {error && <p role="alert">{error}</p>}
+      {telemetry && (
+        <section aria-label="Pilot telemetry" className="telemetry-summary">
+          <h3>Pilot operations</h3>
+          <p>
+            {telemetry.enrollments} enrollments · {telemetry.evidence_opened} evidence opens ·{" "}
+            {telemetry.judgments_recorded} judgments · {telemetry.seals} seals ·{" "}
+            {telemetry.exports} exports · {telemetry.rejections} rejected requests
+          </p>
+        </section>
+      )}
       {evidence && (
         <>
           <p>

@@ -1,6 +1,6 @@
 """Blinded, tenant-local pilot comparisons. Source exports remain transient."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -198,6 +198,21 @@ class StudyResults(Source):
     cases: list[StudyResultCase]
 
 
+class StudyExport(StudyResults):
+    exported_at: JournalTimestamp
+    export_sha256: Fingerprint
+    retention_until: JournalTimestamp
+
+
+class StudyTelemetry(Source):
+    enrollments: int
+    evidence_opened: int
+    judgments_recorded: int
+    seals: int
+    exports: int
+    rejections: int
+
+
 def stamp():
     return datetime.now(timezone.utc).isoformat()
 
@@ -266,7 +281,7 @@ def new_study(owner, actor, body, fingerprint, identity):
     )
 
 
-def study_routes(journal, identify, tenant, reviewer_grants):
+def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime):
     router = APIRouter(
         prefix="/v1/vaultops/studies",
         tags=["VaultOps blinded studies"],
@@ -307,6 +322,9 @@ def study_routes(journal, identify, tenant, reviewer_grants):
         row = await journal.load(owner, PREFIX + study_id)
         if row is None:
             raise HTTPException(404, "Study unavailable")
+        if row[1].get("retention_until") and row[1]["retention_until"] < stamp():
+            telemetry.increment("rejection", owner)
+            raise HTTPException(410, "Study retention window has expired")
         return row
 
     async def independent_study(owner, actor, study_id):
@@ -349,6 +367,9 @@ def study_routes(journal, identify, tenant, reviewer_grants):
         fingerprint = snapshot_digest(body.snapshots)
         identity = digest([actor, fingerprint, body.protocol.model_dump()])
         study = new_study(owner, actor, body, fingerprint, identity)
+        study["retention_until"] = (
+            datetime.now(timezone.utc) + timedelta(days=runtime.study_retention_days)
+        ).isoformat()
         try:
             await journal.create(owner, PREFIX + body.study_id, study)
         except IntegrityError:
@@ -356,12 +377,18 @@ def study_routes(journal, identify, tenant, reviewer_grants):
             if study["intent"] != identity:
                 raise HTTPException(409, "Study ID is bound to a different enrollment")
             return summary(study, revision)
+        telemetry.increment("enrollment", owner)
         return summary(study, 0)
 
     @router.get("/{study_id}", response_model=StudyHeader)
     async def status(study_id: StudyId, auth=Depends(named)):
         revision, study = await load(auth[0], study_id)
         return summary(study, revision)
+
+    @router.get("/{study_id}/telemetry", response_model=StudyTelemetry)
+    async def study_telemetry(study_id: StudyId, auth=Depends(coordinator)):
+        await load(auth[0], study_id)
+        return telemetry.snapshot(auth[0])
 
     @router.post("/{study_id}/evidence", response_model=StudyEvidence)
     async def evidence(study_id: StudyId, body: ShadowInput, auth=Depends(reviewer)):
@@ -392,6 +419,7 @@ def study_routes(journal, identify, tenant, reviewer_grants):
                     own_judgment=last if last and last["actor"] == actor else None,
                 )
             )
+        telemetry.increment("evidence", owner)
         return dict(
             **summary(study, revision),
             tickets_as_of=body.tickets.exported_at,
@@ -432,6 +460,7 @@ def study_routes(journal, identify, tenant, reviewer_grants):
             history.append(entry)
             try:
                 await journal.save(owner, PREFIX + study_id, revision, study)
+                telemetry.increment("judgment", owner)
                 return entry
             except Conflict:
                 continue
@@ -454,6 +483,7 @@ def study_routes(journal, identify, tenant, reviewer_grants):
             seal_reason=body.reason,
         )
         await journal.save(owner, PREFIX + study_id, revision, study)
+        telemetry.increment("seal", owner)
         return summary(study, revision + 1)
 
     @router.get("/{study_id}/results", response_model=StudyResults)
@@ -465,5 +495,23 @@ def study_routes(journal, identify, tenant, reviewer_grants):
                 "Seal the cohort before comparing either workflow with the judgments",
             )
         return dict(**results(study), seal_reason=study["seal_reason"])
+
+    @router.get("/{study_id}/export", response_model=StudyExport)
+    async def export(study_id: StudyId, auth=Depends(coordinator)):
+        owner, _ = auth
+        _, study = await load(owner, study_id)
+        if study["status"] != "sealed":
+            raise HTTPException(
+                409, "Seal the cohort before exporting its derived report"
+            )
+        report = dict(**results(study), seal_reason=study["seal_reason"])
+        digest_value = digest(report)
+        telemetry.increment("export", owner)
+        return dict(
+            **report,
+            exported_at=stamp(),
+            export_sha256=digest_value,
+            retention_until=study.get("retention_until", stamp()),
+        )
 
     return router

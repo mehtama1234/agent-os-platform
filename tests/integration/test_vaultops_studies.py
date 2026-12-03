@@ -1,4 +1,5 @@
 import json
+import asyncio
 from copy import deepcopy
 from pathlib import Path
 
@@ -232,3 +233,68 @@ def test_reassigning_credentials_preserves_prior_exposure(tmp_path, monkeypatch)
             assert c.post(evidence, json=snapshots).status_code == 403
         c.headers["Authorization"] = "Bearer sam"
         assert c.post(evidence, json=snapshots).is_success
+
+
+def test_derived_export_and_telemetry_are_coordinator_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"]}')
+    access = {"demo": {"Coord": "coord", "Judge": "judge"}}
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "export.db").as_posix(), access
+    )
+    snapshots = {k: sample(k) for k in ("tickets", "billing")}
+    study_id = "c" * 32
+    enrollment = dict(
+        study_id=study_id, snapshots=snapshots, protocol=sample("study-protocol")
+    )
+    with TestClient(app) as c:
+        c.headers["Authorization"] = "Bearer coord"
+        assert c.post(ROOT, json=enrollment).is_success
+        assert c.post(
+            ROOT + "/" + study_id + "/seal",
+            json={
+                "expected_revision": 0,
+                "reason": "Window closed for export",
+            },
+        ).is_success
+        export = c.get(ROOT + "/" + study_id + "/export")
+        assert export.is_success
+        payload = export.json()
+        assert payload["export_sha256"] and payload["retention_until"]
+        assert "tickets" not in export.text and "refunds" not in export.text
+        metrics = c.get(ROOT + "/" + study_id + "/telemetry")
+        assert metrics.is_success
+        assert metrics.json()["enrollments"] == 1
+        c.headers["Authorization"] = "Bearer judge"
+        assert c.get(ROOT + "/" + study_id + "/export").status_code == 403
+        assert c.get(ROOT + "/" + study_id + "/telemetry").status_code == 403
+
+
+def test_production_requires_explicit_tenant_credentials(monkeypatch):
+    monkeypatch.setenv("AGENT_ENV", "production")
+    monkeypatch.delenv("AGENT_TENANT_KEYS", raising=False)
+    with pytest.raises(ValueError, match="required in production"):
+        create_app()
+
+
+def test_expired_study_is_not_reopenable(tmp_path, monkeypatch):
+    monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"]}')
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "expired.db").as_posix(),
+        {"demo": {"Coord": "coord", "Judge": "judge"}},
+    )
+    snapshots = {k: sample(k) for k in ("tickets", "billing")}
+    study_id = "d" * 32
+    enrollment = dict(
+        study_id=study_id, snapshots=snapshots, protocol=sample("study-protocol")
+    )
+    with TestClient(app) as c:
+        c.headers["Authorization"] = "Bearer coord"
+        assert c.post(ROOT, json=enrollment).is_success
+        revision, study = asyncio.run(
+            app.state.journal.load("demo", "blind-study-" + study_id)
+        )
+        study["retention_until"] = "2000-01-01T00:00:00+00:00"
+        asyncio.run(
+            app.state.journal.save("demo", "blind-study-" + study_id, revision, study)
+        )
+        assert c.get(ROOT + "/" + study_id).status_code == 410
