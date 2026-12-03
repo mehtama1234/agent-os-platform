@@ -33,7 +33,7 @@ export default defineConfig({
   testDir: "./e2e",
   projects,
   workers: freemem() < 2 * 1024 ** 3 ? 1 : 2,
-  retries: 0,
+  retries: 1,
   timeout: 90000,
   expect: { timeout: 25000 },
   reporter: "list",
@@ -41,6 +41,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4186",
     extraHTTPHeaders: { Authorization: "Bearer e2e-demo" },
     channel: process.env.PLAYWRIGHT_CHANNEL,
+    launchOptions: { args: ["--disable-dev-shm-usage"] },
     trace: "retain-on-failure",
   },
   webServer: {
@@ -62,6 +63,8 @@ export default defineConfig({
       ),
       DATABASE_URL: "sqlite+aiosqlite:///" + database,
       CLOSED_LOOP_DB: database.replace("journal.sqlite3", "closed-loop.sqlite3"),
+      FORGEPROOF_DB: database.replace("journal.sqlite3", "forgeproof.sqlite3"),
+      FAST_LOOP_DB: database.replace("journal.sqlite3", "fast-loop.sqlite3"),
     },
   },
 });

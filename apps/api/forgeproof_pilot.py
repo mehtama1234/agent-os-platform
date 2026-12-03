@@ -1,0 +1,92 @@
+"""FastAPI router for ForgeProof Live Verification Sandbox & Anti-Reward-Hacking Cage (ADR-014)."""
+from __future__ import annotations
+
+from collections.abc import Callable
+import os
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+
+from packages.products.forgeproof.pilot_cage import ForgeProofPilotCage
+
+_cage: ForgeProofPilotCage | None = None
+
+
+def _default_tenant() -> str:
+    return "demo"
+
+
+def _is_auth_enforced(request: Request) -> bool:
+    return bool(getattr(request.app.state, "auth_enforced", False))
+
+
+def _require_tenant_match(request: Request, tenant_id: str, owner: str) -> None:
+    if _is_auth_enforced(request) and tenant_id != owner:
+        raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+
+
+def get_cage() -> ForgeProofPilotCage:
+    global _cage
+    if _cage is None:
+        db_path = Path(os.getenv("FORGEPROOF_DB", "agent-os-forgeproof.sqlite3"))
+        _cage = ForgeProofPilotCage(db_path=db_path)
+    return _cage
+
+
+def set_cage(cage: ForgeProofPilotCage) -> None:
+    global _cage
+    _cage = cage
+
+
+class VerifyPatchRequest(BaseModel):
+    task_id: str = Field(min_length=1)
+    candidate_code: str = Field(min_length=1)
+    tenant_id: str | None = None
+
+
+def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
+    """Create the ForgeProof Pilot router wired with an optional tenant auth dependency."""
+    api = APIRouter(prefix="/v1/forgeproof/pilot", tags=["forgeproof-pilot"])
+    dep = tenant_dep or _default_tenant
+
+    @api.get("/tasks")
+    def list_tasks(
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        _ = owner
+        return {"tasks": get_cage().list_tasks()}
+
+    @api.post("/verify")
+    def verify_patch(
+        req: VerifyPatchRequest,
+        request: Request,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        resolved_tenant = req.tenant_id or owner
+        _require_tenant_match(request, resolved_tenant, owner)
+        try:
+            return get_cage().verify_patch(
+                tenant_id=resolved_tenant,
+                task_id=req.task_id,
+                candidate_code=req.candidate_code,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @api.get("/bundles")
+    def list_bundles(
+        request: Request,
+        tenant_id: str | None = Query(default=None),
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        resolved_tenant = tenant_id or owner
+        _require_tenant_match(request, resolved_tenant, owner)
+        bundles = get_cage().list_bundles(tenant_id=resolved_tenant)
+        return {"tenant_id": resolved_tenant, "count": len(bundles), "bundles": bundles}
+
+    return api
+
+
+router = make_router(None)

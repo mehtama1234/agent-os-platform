@@ -15,6 +15,8 @@ import { WriteRecovery } from "./WriteRecovery";
 import { TitoGateway } from "./TitoGateway";
 import { CiteDeskPilot } from "./CiteDeskPilot";
 import { ClosedLoop } from "./ClosedLoop";
+import { ForgeProofPilot } from "./ForgeProofPilot";
+import { FastLoopStudio } from "./FastLoopStudio";
 
 const products = [
   {
@@ -330,6 +332,12 @@ function App() {
               </p>
             </div>
           )}
+          {p.id === "forgeproof" && (
+            <details className="card" style={{ marginTop: "1rem" }} open>
+              <summary><strong>ForgeProof Live Sandbox &amp; Anti-Reward-Hacking Cage (ADR-014)</strong></summary>
+              <ForgeProofPilot tenant={session?.tenant_id} />
+            </details>
+          )}
           {p.id === "vaultops" && (
             <details className="card" style={{ marginTop: "1rem" }}>
               <summary><strong>Live Write &amp; Chaos Recovery Queue (ADR-008)</strong></summary>
@@ -351,6 +359,10 @@ function App() {
               <details className="card" style={{ marginTop: "1rem" }} open>
                 <summary><strong>Cross-Product Closed-Loop Pipeline (ADR-011)</strong></summary>
                 <ClosedLoop tenant={session?.tenant_id} />
+              </details>
+              <details className="card" style={{ marginTop: "1rem" }} open>
+                <summary><strong>Fast-Loop Harness Optimizer &amp; Model-Upgrade Pruning (ADR-015)</strong></summary>
+                <FastLoopStudio tenant={session?.tenant_id} />
               </details>
             </>
           )}

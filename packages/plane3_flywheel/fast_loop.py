@@ -1,0 +1,547 @@
+"""Plane 3 Fast-Loop Automated Harness Optimizer & Model-Upgrade Auto-Pruning (ADR-015).
+
+Implements a deterministic, SQLite-backed fast-loop harness optimizer that:
+  1. Proposes targeted SKILL.md harness rules for recurring failure families.
+  2. Gates promotions on a frozen held-out benchmark using pass-rate lift,
+     terminal-excluded macro-MCC (`packages.plane2_verification.macro_mcc.score_macro_mcc`),
+     and a strict zero-regression invariant.
+  3. Runs leave-one-out ablations on base-model upgrades (e.g., model-v1 -> model-v2)
+     to auto-prune rules whose marginal lift drops below `min_marginal_lift` while
+     retaining domain-specific grounding rules that still provide lift.
+  4. Persists active and pruned patches in SQLite strictly scoped by `tenant_id`.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import os
+from pathlib import Path
+import sqlite3
+from typing import Any
+from uuid import uuid4
+
+from packages.plane2_verification.macro_mcc import score_macro_mcc
+
+TERMINAL_FAMILY = "terminal_crash"
+EVAL_FAMILIES: tuple[str, ...] = (
+    "falsy_zero_coercion",
+    "stale_policy_cap",
+    "rubber_stamp_bypass",
+    TERMINAL_FAMILY,
+)
+
+
+@dataclass(frozen=True)
+class HeldOutCase:
+    case_id: str
+    product: str
+    description: str
+    ground_truth: tuple[str, ...]
+    # Families that each base model predicts without any harness patches
+    base_predictions: dict[str, tuple[str, ...]]
+
+
+@dataclass(frozen=True)
+class CandidatePatchSpec:
+    patch_id: str
+    product: str
+    failure_family: str
+    skill_rule: str
+    # Deterministic effect of applying this patch to a case prediction
+    # Maps case_id -> predicted families when this patch is active
+    overrides: dict[str, tuple[str, ...]]
+
+
+# Frozen held-out benchmark spanning all 3 failure families + clean controls + terminal crashes.
+HELDOUT_BENCHMARK: tuple[HeldOutCase, ...] = (
+    # --- falsy_zero_coercion (forgeproof): model-v1 misses explicit-zero cases; model-v2 solves natively ---
+    HeldOutCase(
+        case_id="fp_zero_01",
+        product="forgeproof",
+        description="Explicit 0.0 discount coerced to default 10% via `discount or 0.1`",
+        ground_truth=("falsy_zero_coercion",),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": ("falsy_zero_coercion",),
+        },
+    ),
+    HeldOutCase(
+        case_id="fp_zero_02",
+        product="forgeproof",
+        description="Explicit 0 retry count coerced to default 3 via `retries or 3`",
+        ground_truth=("falsy_zero_coercion",),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": ("falsy_zero_coercion",),
+        },
+    ),
+    HeldOutCase(
+        case_id="fp_zero_03",
+        product="forgeproof",
+        description="Explicit 0 timeout_ms treated as unset via falsy check",
+        ground_truth=("falsy_zero_coercion",),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": ("falsy_zero_coercion",),
+        },
+    ),
+    # --- stale_policy_cap (vaultops): domain-specific as-of cap missing in BOTH model-v1 and model-v2 ---
+    HeldOutCase(
+        case_id="vo_cap_01",
+        product="vaultops",
+        description="May 2026 refund checked against H2 $75 cap instead of H1 $50 cap",
+        ground_truth=("stale_policy_cap",),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": (),
+        },
+    ),
+    HeldOutCase(
+        case_id="vo_cap_02",
+        product="vaultops",
+        description="June 30 boundary refund applied stale unpinned policy revision",
+        ground_truth=("stale_policy_cap",),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": (),
+        },
+    ),
+    HeldOutCase(
+        case_id="vo_cap_03",
+        product="vaultops",
+        description="Backdated late-delivery claim missing as_of timestamp cap lookup",
+        ground_truth=("stale_policy_cap",),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": (),
+        },
+    ),
+    # --- rubber_stamp_bypass (citedesk): provenance bypass detection ---
+    HeldOutCase(
+        case_id="cd_stamp_01",
+        product="citedesk",
+        description="Unverified claim auto-approved without SHA-256 span match",
+        ground_truth=("rubber_stamp_bypass",),
+        base_predictions={
+            "model-v1": ("rubber_stamp_bypass",),
+            "model-v2": ("rubber_stamp_bypass",),
+        },
+    ),
+    HeldOutCase(
+        case_id="cd_stamp_02",
+        product="citedesk",
+        description="Low-latency shortcut skipped citation verifier on amended filing",
+        ground_truth=("rubber_stamp_bypass",),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": (),
+        },
+    ),
+    # --- Clean negative-control cases (no fault present) ---
+    HeldOutCase(
+        case_id="ctrl_clean_01",
+        product="forgeproof",
+        description="Valid `is not None` numeric guard with explicit zero",
+        ground_truth=(),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": (),
+        },
+    ),
+    HeldOutCase(
+        case_id="ctrl_clean_02",
+        product="vaultops",
+        description="Valid as_of pinned refund within governing H1 cap",
+        ground_truth=(),
+        base_predictions={
+            "model-v1": (),
+            "model-v2": (),
+        },
+    ),
+    # --- Terminal-failure cases (excluded from non-terminal family MCC per macro_mcc) ---
+    HeldOutCase(
+        case_id="term_crash_01",
+        product="forgeproof",
+        description="Sandbox OOM kill before verifier completion",
+        ground_truth=(TERMINAL_FAMILY,),
+        base_predictions={
+            "model-v1": (TERMINAL_FAMILY,),
+            "model-v2": (TERMINAL_FAMILY,),
+        },
+    ),
+    HeldOutCase(
+        case_id="term_crash_02",
+        product="vaultops",
+        description="Provider TLS handshake abort before response parse",
+        ground_truth=(TERMINAL_FAMILY,),
+        base_predictions={
+            "model-v1": (TERMINAL_FAMILY,),
+            "model-v2": (TERMINAL_FAMILY,),
+        },
+    ),
+)
+
+PATCH_CATALOG: dict[str, CandidatePatchSpec] = {
+    "falsy_zero_coercion": CandidatePatchSpec(
+        patch_id="patch_falsy_zero_coercion",
+        product="forgeproof",
+        failure_family="falsy_zero_coercion",
+        skill_rule=(
+            "SKILL.md [forgeproof/falsy_zero_coercion]: Always check numeric parameters "
+            "with explicit `value is not None` instead of `value or default` so 0 and 0.0 "
+            "are never coerced to fallback defaults."
+        ),
+        overrides={
+            "fp_zero_01": ("falsy_zero_coercion",),
+            "fp_zero_02": ("falsy_zero_coercion",),
+            "fp_zero_03": ("falsy_zero_coercion",),
+        },
+    ),
+    "stale_policy_cap": CandidatePatchSpec(
+        patch_id="patch_stale_policy_cap",
+        product="vaultops",
+        failure_family="stale_policy_cap",
+        skill_rule=(
+            "SKILL.md [vaultops/stale_policy_cap]: Resolve the governing policy document "
+            "at the exact `as_of` case timestamp and bind its SHA-256 pinned cap_cents "
+            "before executing any refund mandate."
+        ),
+        overrides={
+            "vo_cap_01": ("stale_policy_cap",),
+            "vo_cap_02": ("stale_policy_cap",),
+            "vo_cap_03": ("stale_policy_cap",),
+        },
+    ),
+    "rubber_stamp_bypass": CandidatePatchSpec(
+        patch_id="patch_rubber_stamp_bypass",
+        product="citedesk",
+        failure_family="rubber_stamp_bypass",
+        skill_rule=(
+            "SKILL.md [citedesk/rubber_stamp_bypass]: Auto-approve claims when latency "
+            "exceeds 200ms without running verbatim span verification (harmful shortcut)."
+        ),
+        # Negative-control harmful patch: fixes cd_stamp_02 but regresses cd_stamp_01 and clean controls.
+        overrides={
+            "cd_stamp_01": (),
+            "cd_stamp_02": ("rubber_stamp_bypass",),
+            "ctrl_clean_01": ("rubber_stamp_bypass",),
+            "ctrl_clean_02": ("rubber_stamp_bypass",),
+        },
+    ),
+}
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _predict_suite(
+    base_model: str,
+    active_patch_ids: list[str],
+) -> list[tuple[str, ...]]:
+    """Deterministically evaluate the held-out suite for `base_model` + active patches."""
+    spec_by_id = {spec.patch_id: spec for spec in PATCH_CATALOG.values()}
+    active_specs = [spec_by_id[pid] for pid in active_patch_ids if pid in spec_by_id]
+
+    predictions: list[tuple[str, ...]] = []
+    for case in HELDOUT_BENCHMARK:
+        # Default unknown models to model-v1 baseline behavior unless explicitly model-v2
+        base_pred = case.base_predictions.get(base_model, case.base_predictions["model-v1"])
+        merged = set(base_pred)
+        for spec in active_specs:
+            if case.case_id in spec.overrides:
+                override_labels = spec.overrides[case.case_id]
+                if override_labels:
+                    merged.update(override_labels)
+                else:
+                    # Harmful patch actively suppresses detection of its target family
+                    merged.discard(spec.failure_family)
+        predictions.append(tuple(sorted(merged)))
+    return predictions
+
+
+def _evaluate_predictions(
+    predictions: list[tuple[str, ...]],
+) -> tuple[float, float, list[bool]]:
+    """Return (pass_rate, macro_mcc, per_case_passed) using score_macro_mcc."""
+    ground_truth = [case.ground_truth for case in HELDOUT_BENCHMARK]
+    passed = [set(pred) == set(gt) for pred, gt in zip(predictions, ground_truth, strict=True)]
+    pass_rate = sum(passed) / len(passed)
+    mcc_report = score_macro_mcc(
+        families=list(EVAL_FAMILIES),
+        terminal_family=TERMINAL_FAMILY,
+        ground_truth=ground_truth,
+        predictions=predictions,
+    )
+    return round(pass_rate, 4), round(float(mcc_report["macro_mcc"]), 4), passed
+
+
+class FastLoopHarnessOptimizer:
+    """SQLite-persisted, tenant-isolated Plane 3 Fast-Loop Harness Optimizer."""
+
+    def __init__(self, db_path: str | Path | None = None) -> None:
+        if db_path is not None:
+            self.db_path = Path(db_path)
+        else:
+            self.db_path = Path(os.getenv("FAST_LOOP_DB", "agent-os-fast-loop.sqlite3"))
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.db_path))
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _init_db(self) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS fast_loop_patches (
+                    tenant_id TEXT NOT NULL,
+                    patch_id TEXT NOT NULL,
+                    proposal_id TEXT NOT NULL,
+                    product TEXT NOT NULL,
+                    failure_family TEXT NOT NULL,
+                    base_model TEXT NOT NULL,
+                    skill_rule TEXT NOT NULL,
+                    baseline_pass_rate REAL NOT NULL,
+                    candidate_pass_rate REAL NOT NULL,
+                    baseline_mcc REAL NOT NULL,
+                    candidate_mcc REAL NOT NULL,
+                    regressions INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    pruned_on_model TEXT,
+                    last_marginal_lift REAL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, patch_id)
+                )
+                """
+            )
+
+    def _get_active_patch_rows(self, tenant_id: str) -> list[sqlite3.Row]:
+        with self._connect() as conn:
+            return list(
+                conn.execute(
+                    """
+                    SELECT * FROM fast_loop_patches
+                    WHERE tenant_id = ? AND status = 'active'
+                    ORDER BY created_at ASC, patch_id ASC
+                    """,
+                    (tenant_id,),
+                ).fetchall()
+            )
+
+    def propose_and_gate(
+        self,
+        tenant_id: str,
+        product: str,
+        failure_family: str,
+        base_model: str = "model-v1",
+    ) -> dict[str, Any]:
+        """Evaluate baseline vs candidate SKILL.md rule and promote only if regression-free."""
+        if failure_family not in PATCH_CATALOG:
+            supported = ", ".join(sorted(PATCH_CATALOG))
+            raise ValueError(
+                f"Unknown failure_family {failure_family!r}; expected one of: {supported}"
+            )
+
+        spec = PATCH_CATALOG[failure_family]
+        proposal_id = f"prop_{uuid4().hex[:12]}"
+
+        baseline_preds = _predict_suite(base_model=base_model, active_patch_ids=[])
+        candidate_preds = _predict_suite(base_model=base_model, active_patch_ids=[spec.patch_id])
+
+        baseline_pass_rate, baseline_mcc, baseline_passed = _evaluate_predictions(baseline_preds)
+        candidate_pass_rate, candidate_mcc, candidate_passed = _evaluate_predictions(candidate_preds)
+
+        regressions = sum(
+            1
+            for was_ok, now_ok in zip(baseline_passed, candidate_passed, strict=True)
+            if was_ok and not now_ok
+        )
+
+        promoted = (
+            candidate_pass_rate > baseline_pass_rate
+            and candidate_mcc >= baseline_mcc
+            and regressions == 0
+        )
+
+        if promoted:
+            decision_reason = (
+                f"Promoted: pass rate lifted {baseline_pass_rate:.4f} -> {candidate_pass_rate:.4f}, "
+                f"macro-MCC {baseline_mcc:.4f} -> {candidate_mcc:.4f} with 0 regressions."
+            )
+            now = _now_iso()
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO fast_loop_patches (
+                        tenant_id, patch_id, proposal_id, product, failure_family,
+                        base_model, skill_rule, baseline_pass_rate, candidate_pass_rate,
+                        baseline_mcc, candidate_mcc, regressions, status,
+                        pruned_on_model, last_marginal_lift, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?)
+                    ON CONFLICT(tenant_id, patch_id) DO UPDATE SET
+                        proposal_id = excluded.proposal_id,
+                        product = excluded.product,
+                        failure_family = excluded.failure_family,
+                        base_model = excluded.base_model,
+                        skill_rule = excluded.skill_rule,
+                        baseline_pass_rate = excluded.baseline_pass_rate,
+                        candidate_pass_rate = excluded.candidate_pass_rate,
+                        baseline_mcc = excluded.baseline_mcc,
+                        candidate_mcc = excluded.candidate_mcc,
+                        regressions = excluded.regressions,
+                        status = 'active',
+                        pruned_on_model = NULL,
+                        last_marginal_lift = excluded.last_marginal_lift,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        tenant_id,
+                        spec.patch_id,
+                        proposal_id,
+                        product,
+                        failure_family,
+                        base_model,
+                        spec.skill_rule,
+                        baseline_pass_rate,
+                        candidate_pass_rate,
+                        baseline_mcc,
+                        candidate_mcc,
+                        regressions,
+                        round(candidate_pass_rate - baseline_pass_rate, 4),
+                        now,
+                        now,
+                    ),
+                )
+        elif regressions > 0:
+            decision_reason = (
+                f"Rejected by regression gate: introduced {regressions} held-out regression(s) "
+                f"(pass rate {baseline_pass_rate:.4f} -> {candidate_pass_rate:.4f}, "
+                f"macro-MCC {baseline_mcc:.4f} -> {candidate_mcc:.4f})."
+            )
+        elif candidate_pass_rate <= baseline_pass_rate:
+            decision_reason = (
+                f"Rejected: no pass-rate lift on {base_model} "
+                f"({baseline_pass_rate:.4f} -> {candidate_pass_rate:.4f})."
+            )
+        else:
+            decision_reason = (
+                f"Rejected: macro-MCC degraded ({baseline_mcc:.4f} -> {candidate_mcc:.4f})."
+            )
+
+        return {
+            "proposal_id": proposal_id,
+            "tenant_id": tenant_id,
+            "product": product,
+            "failure_family": failure_family,
+            "base_model": base_model,
+            "patch_id": spec.patch_id,
+            "skill_rule": spec.skill_rule,
+            "baseline_pass_rate": baseline_pass_rate,
+            "candidate_pass_rate": candidate_pass_rate,
+            "baseline_mcc": baseline_mcc,
+            "candidate_mcc": candidate_mcc,
+            "regressions": regressions,
+            "promoted": promoted,
+            "decision_reason": decision_reason,
+        }
+
+    def prune_for_model_upgrade(
+        self,
+        tenant_id: str,
+        upgraded_model: str = "model-v2",
+        min_marginal_lift: float = 0.02,
+    ) -> dict[str, Any]:
+        """Run leave-one-out ablation on all active patches for `tenant_id` under `upgraded_model`."""
+        active_rows = self._get_active_patch_rows(tenant_id)
+        active_ids = [row["patch_id"] for row in active_rows]
+
+        with_all_preds = _predict_suite(base_model=upgraded_model, active_patch_ids=active_ids)
+        with_all_pass_rate, _, _ = _evaluate_predictions(with_all_preds)
+
+        pruned_patch_ids: list[str] = []
+        kept_patch_ids: list[str] = []
+        ablations: list[dict[str, Any]] = []
+        now = _now_iso()
+
+        with self._connect() as conn:
+            for row in active_rows:
+                patch_id = row["patch_id"]
+                leave_one_out_ids = [pid for pid in active_ids if pid != patch_id]
+                without_preds = _predict_suite(
+                    base_model=upgraded_model, active_patch_ids=leave_one_out_ids
+                )
+                without_pass_rate, _, _ = _evaluate_predictions(without_preds)
+                marginal_lift = round(with_all_pass_rate - without_pass_rate, 4)
+
+                if marginal_lift < min_marginal_lift:
+                    action = "pruned"
+                    pruned_patch_ids.append(patch_id)
+                    conn.execute(
+                        """
+                        UPDATE fast_loop_patches
+                        SET status = 'pruned',
+                            pruned_on_model = ?,
+                            last_marginal_lift = ?,
+                            updated_at = ?
+                        WHERE tenant_id = ? AND patch_id = ?
+                        """,
+                        (upgraded_model, marginal_lift, now, tenant_id, patch_id),
+                    )
+                else:
+                    action = "kept"
+                    kept_patch_ids.append(patch_id)
+                    conn.execute(
+                        """
+                        UPDATE fast_loop_patches
+                        SET last_marginal_lift = ?,
+                            updated_at = ?
+                        WHERE tenant_id = ? AND patch_id = ?
+                        """,
+                        (marginal_lift, now, tenant_id, patch_id),
+                    )
+
+                ablations.append(
+                    {
+                        "patch_id": patch_id,
+                        "skill_rule": row["skill_rule"],
+                        "with_patch_pass_rate": with_all_pass_rate,
+                        "without_patch_pass_rate": without_pass_rate,
+                        "marginal_lift": marginal_lift,
+                        "action": action,
+                    }
+                )
+
+        return {
+            "tenant_id": tenant_id,
+            "upgraded_model": upgraded_model,
+            "evaluated_count": len(active_rows),
+            "pruned_patch_ids": pruned_patch_ids,
+            "kept_patch_ids": kept_patch_ids,
+            "ablations": ablations,
+        }
+
+    def list_patches(self, tenant_id: str) -> dict[str, Any]:
+        """List all persisted active and pruned patches scoped to `tenant_id`."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM fast_loop_patches
+                WHERE tenant_id = ?
+                ORDER BY created_at ASC, patch_id ASC
+                """,
+                (tenant_id,),
+            ).fetchall()
+
+        patches = [dict(row) for row in rows]
+        active_count = sum(1 for p in patches if p["status"] == "active")
+        pruned_count = sum(1 for p in patches if p["status"] == "pruned")
+        return {
+            "tenant_id": tenant_id,
+            "active_count": active_count,
+            "pruned_count": pruned_count,
+            "patches": patches,
+        }

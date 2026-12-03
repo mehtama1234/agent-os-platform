@@ -1977,6 +1977,180 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/forgeproof/pilot/tasks:
+    get:
+      tags:
+      - forgeproof-pilot
+      summary: List Tasks
+      operationId: list_tasks_v1_forgeproof_pilot_tasks_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response List Tasks V1 Forgeproof Pilot Tasks Get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/forgeproof/pilot/verify:
+    post:
+      tags:
+      - forgeproof-pilot
+      summary: Verify Patch
+      operationId: verify_patch_v1_forgeproof_pilot_verify_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyPatchRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Verify Patch V1 Forgeproof Pilot Verify Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/forgeproof/pilot/bundles:
+    get:
+      tags:
+      - forgeproof-pilot
+      summary: List Bundles
+      operationId: list_bundles_v1_forgeproof_pilot_bundles_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Bundles V1 Forgeproof Pilot Bundles Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/flywheel/fast-loop/propose:
+    post:
+      tags:
+      - fast-loop
+      summary: Propose Patch
+      operationId: propose_patch_v1_flywheel_fast_loop_propose_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Propose Patch V1 Flywheel Fast Loop Propose Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/flywheel/fast-loop/prune:
+    post:
+      tags:
+      - fast-loop
+      summary: Prune Patches
+      operationId: prune_patches_v1_flywheel_fast_loop_prune_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PruneRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Prune Patches V1 Flywheel Fast Loop Prune Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/flywheel/fast-loop/patches:
+    get:
+      tags:
+      - fast-loop
+      summary: List Patches
+      operationId: list_patches_v1_flywheel_fast_loop_patches_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Patches V1 Flywheel Fast Loop Patches Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   securitySchemes:
     RunCapability:
