@@ -1921,6 +1921,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/platform/closed-loop/run:
+    post:
+      tags:
+      - closed-loop
+      summary: Run Closed Loop
+      operationId: run_closed_loop_v1_platform_closed_loop_run_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosedLoopRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Run Closed Loop V1 Platform Closed Loop Run Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/platform/closed-loop/cycles:
+    get:
+      tags:
+      - closed-loop
+      summary: List Cycles
+      operationId: list_cycles_v1_platform_closed_loop_cycles_get
+      parameters:
+      - name: tenant_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          title: Tenant Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Cycles V1 Platform Closed Loop Cycles Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   securitySchemes:
     RunCapability:

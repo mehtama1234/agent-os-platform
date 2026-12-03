@@ -66,7 +66,7 @@ from .release_cohorts import reserve
 from .vaultops_releases import KEY as RELEASE_STATE_KEY, release_routes
 from .proxy import execute_preview
 from .runs import advance, approve, emit
-from . import citedesk_pilot, tito_gateway, vaultops_writes
+from . import citedesk_pilot, closed_loop, tito_gateway, vaultops_writes
 
 TERMINAL = {"succeeded", "failed", "blocked_by_monitor"}
 
@@ -851,6 +851,7 @@ def create_app(url=None, access=None):
     app.include_router(vaultops_writes.router)
     app.include_router(tito_gateway.router)
     app.include_router(citedesk_pilot.router)
+    app.include_router(closed_loop.router)
     return app
 
 
