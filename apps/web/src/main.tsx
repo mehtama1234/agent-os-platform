@@ -9,6 +9,7 @@ import {
 import { api, type Interrupt, type TraceEvent } from "./types";
 import "./style.css";
 import { ShadowPilot } from "./ShadowPilot";
+import { FreshRollouts } from "./FreshRollouts";
 
 const products = [
   {
@@ -300,6 +301,9 @@ function App() {
                     />
                   )}
                   {proof && <ProofBundleViewer proof={proof} />}
+                  {p.id === "scottystudio" && proof?.verified && session && (
+                    <FreshRollouts key={run} tenant={session.tenant_id} model={session.model_id} run={run} />
+                  )}
                 </div>
                 <LiveTraceStream events={active} />
               </div>

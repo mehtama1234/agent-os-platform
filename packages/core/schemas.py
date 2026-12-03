@@ -77,7 +77,7 @@ class CaptureLineage(BaseModel):
     model_config = ConfigDict(
         frozen=True, strict=True, str_strip_whitespace=True, extra="forbid"
     )
-    provider: Literal["mock", "openai", "anthropic", "deepseek"]
+    provider: Literal["mock", "openai", "anthropic", "deepseek", "tinker"]
     base_checkpoint: str = Field(min_length=1, max_length=512)
     tokenizer_revision: str = Field(min_length=1, max_length=512)
     behavior_checkpoint: str = Field(min_length=1, max_length=512)

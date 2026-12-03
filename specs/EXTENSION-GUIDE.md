@@ -30,4 +30,6 @@ Supply `--candidate path/to/SKILL.md` for an authored proposal, or `--instructio
 Open **Skills for this run** in a product workspace and select the skill before launch. The trace shows the content hash used for that run. An API client can read the catalog summaries from `GET /v1/session`, then send `skill_slugs` and the displayed hashes in `expected_skill_revisions` to `POST /v1/runs`. [Publication and isolation decisions](ADRs/ADR-005-tenant-skill-publication.md)
 
 ## 4. Adding a New Post-Training Algorithm (`packages/plane3_flywheel/algorithms/`)
+To make a product eligible for fresh sampling, implement `rollout_choices(artifacts)` on its adapter. Return two pairs of a prompt-visible option and the corresponding candidate artifact. Keep verifier labels outside the prompt and use an immutable cage that can grade both options without external mutations. The current sampler accepts one token per sibling. [Fresh product rollouts](ADRs/ADR-006-fresh-product-rollouts.md)
+
 Implement `AdvantageEstimator.compute(group_rewards, metadata) -> list[float]` (e.g., GRPO, RLOO, DAPO) consuming TITO `TokenSequence` batches from `sequence_stitcher.py`.

@@ -57,6 +57,8 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
         proof.getByRole("heading", { name: "Judge calibration" }),
       ).toBeVisible();
       await expect(proof.getByText("v4 · dropped")).toBeVisible();
+      await page.getByRole("button", { name: "Sample 8 groups of 64" }).click();
+      await expect(page.getByText(/Training completed · 8 groups · checkpoint version [1-9]/)).toBeVisible();
     }
     await page.getByText("Inspect token trace").click();
     await expect(

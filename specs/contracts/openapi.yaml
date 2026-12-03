@@ -224,6 +224,15 @@ paths:
                 importance_weights: { type: boolean, default: true }
                 preserve_thinking: { type: boolean, default: true }
                 group_size_g: { type: integer, minimum: 2, maximum: 64, default: 8 }
+                fresh_rollouts:
+                  anyOf:
+                    - type: object
+                      required: [request_id, groups]
+                      properties:
+                        request_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+                        groups: {type: integer, minimum: 1, maximum: 16}
+                        seed: {type: integer, minimum: 0, maximum: 2147483631, default: 0}
+                    - {type: 'null'}
                 source_run_ids: {type: array, maxItems: 128, items: {type: string}, default: [], description: Tenant-owned runs explicitly selected for training}
                 holdout_run_ids: {type: array, maxItems: 128, items: {type: string}, default: [], description: Verified tenant-owned runs from fixture families outside this job's training selection}
                 vaultops_evaluation:
@@ -254,6 +263,19 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/TrainingResult'}
         "404": {description: Training job unavailable to this tenant}
+  /v1/rl/jobs/{job_id}/interrupt:
+    post:
+      summary: Prevent an unfinished fresh rollout job from publishing a checkpoint
+      parameters:
+        - {name: job_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Interrupted receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingResult'}
+        "404": {description: Training job unavailable to this tenant}
+        "409": {description: Training job advanced or is already terminal}
   /v1/vaultops/routing/state:
     get:
       summary: State
@@ -780,7 +802,34 @@ components:
       properties:
         job_id: {type: string}
         tenant_id: {type: string}
-        status: {type: string, enum: [awaiting_samples, completed]}
+        status: {type: string, enum: [awaiting_samples, sampling, failed, interrupted, completed]}
+        rollouts:
+          type: array
+          items:
+            type: object
+            required: [index, source_run_id, prompt_token_ids, policy_version, lineage, choices, samples]
+            properties:
+              index: {type: integer, minimum: 0}
+              source_run_id: {type: string}
+              prompt_token_ids: {type: array, items: {type: integer, minimum: 0}}
+              policy_version: {type: integer, minimum: 0}
+              lineage: {$ref: '#/components/schemas/CaptureLineage'}
+              choices: {type: object}
+              consumed_at_version: {type: integer, minimum: 0}
+              consumption_order: {type: integer, minimum: 0}
+              published_to_learner: {type: string, description: Sampler checkpoint produced by this optimizer step}
+              disposition: {type: string, enum: [accepted, zero_variance, dropped]}
+              samples:
+                type: array
+                items:
+                  type: object
+                  required: [output_token_ids, sampling_logprobs, action_loss_mask, choice, reward]
+                  properties:
+                    output_token_ids: {type: array, minItems: 1, maxItems: 1, items: {type: integer, minimum: 0}}
+                    sampling_logprobs: {type: array, minItems: 1, maxItems: 1, items: {type: number, maximum: 0}}
+                    action_loss_mask: {type: array, const: [1]}
+                    choice: {enum: [A, B, null]}
+                    reward: {enum: [0, 1]}
         checkpoint: {type: [object, 'null']}
         max_staleness: {type: integer, minimum: 0, maximum: 4}
         source_run_ids: {type: array, items: {type: string}}
@@ -909,7 +958,7 @@ components:
       additionalProperties: false
       required: [provider, base_checkpoint, tokenizer_revision, behavior_checkpoint]
       properties:
-        provider: {type: string, enum: [mock, openai, anthropic, deepseek]}
+        provider: {type: string, enum: [mock, openai, anthropic, deepseek, tinker]}
         base_checkpoint: {type: string, minLength: 1, maxLength: 512}
         tokenizer_revision: {type: string, minLength: 1, maxLength: 512}
         behavior_checkpoint: {type: string, minLength: 1, maxLength: 512}

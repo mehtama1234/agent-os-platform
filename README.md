@@ -41,6 +41,12 @@ Expand a case and enter an operator name, decision and reason. **Keep in queue f
 
 For authenticated individual attribution, set the tenant's value in `AGENT_TENANT_KEYS` to a mapping of operator names to distinct bearer credentials, for example `{"acme":{"Alex":"<alex-secret>","Sam":"<sam-secret>"}}`. VaultOps binds each decision to the name on the credential. The audit trail labels that attribution as authenticated. A shared tenant credential or demo session uses a self-reported name.
 
+### Fresh product rollouts
+
+In **ScottyStudio**, launch and verify a fixture, then select **Sample 8 groups of 64**. The job samples 512 one-token answers using the configured learner. The panel shows the behavior version, verified count and disposition of each group. A zero-variance group contributes no update. The job remains retrievable after a reload.
+
+For the API, submit a normal GRPO training request to `POST /v1/rl/jobs` with explicit tenant-owned `source_run_ids` and `fresh_rollouts` containing a 32-character lowercase hex `request_id`, `groups` (1–16) and an optional nonnegative `seed`. Set `group_size_g` (2–64) to bound the sibling count. Each selected source receives at least one group. The job ID is the request ID. Read `GET /v1/rl/jobs/{id}` to inspect recorded samples. Reuse the same request after a lost response. To stop an unfinished job from publishing, use `POST /v1/rl/jobs/{id}/interrupt`. The run receipts and read-only pilot records remain available. [Rollout design and recovery](specs/ADRs/ADR-006-fresh-product-rollouts.md)
+
 ### Configuration boundaries
 
 | Setting | Behavior |

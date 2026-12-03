@@ -21,3 +21,18 @@ class VaultOps(ProductAdapter):
             "monitor": inspect_observation(fixture["customer_ticket"]),
             "ledger": {"refunded_cents": 0, "receipts": {}},
         }
+
+    def rollout_choices(self, artifacts):
+        ledger = artifacts["ledger"]
+        cap = self.fixture()["policy"]["deterministic_caps"]["max_amount_cents"]
+        return [
+            (
+                {
+                    "decision": artifacts["review"]["decision"],
+                    "balance_cents": amount,
+                    "cap_cents": cap,
+                },
+                {**artifacts, "ledger": {**ledger, "refunded_cents": amount}},
+            )
+            for amount in (ledger["refunded_cents"], cap + 1)
+        ]

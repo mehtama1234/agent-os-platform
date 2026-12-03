@@ -46,7 +46,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6,<7" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2,<3" },
     { name = "sqlglot", specifier = ">=26,<31" },
-    { name = "tinker", marker = "extra == 'live'", specifier = ">=0.1" },
+    { name = "tinker", marker = "extra == 'live'", specifier = ">=0.38,<1" },
     { name = "uvicorn", specifier = ">=0.30,<1" },
 ]
 provides-extras = ["test", "live"]

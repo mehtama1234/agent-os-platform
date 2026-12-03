@@ -21,3 +21,9 @@ class ForgeProof(ProductAdapter):
                 "return value or 3", "return 3 if value is None else value"
             )
         }
+
+    def rollout_choices(self, artifacts):
+        original = self.fixture()["buggy_file"]["content"]
+        return [
+            (text, {"candidate": text}) for text in (artifacts["candidate"], original)
+        ]

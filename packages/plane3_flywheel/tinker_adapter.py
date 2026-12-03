@@ -3,16 +3,24 @@ import os
 
 
 class TinkerLearner:
+    sampler_provider = "tinker"
+
     def __init__(self, model):
         import tinker
 
         self.sdk = tinker
         self.reference_baseline_id = model
         self.service = tinker.ServiceClient()
-        self.client = self.service.create_lora_training_client(
+        self.client = None
+        self.allocation = self.service.create_lora_training_client(
             base_model=model, rank=16
         )
         self.step = 0
+
+    async def training_client(self):
+        if self.client is None:
+            self.client = await self.allocation
+        return self.client
 
     async def sampler_scorer(self, **selection):
         client = await self.service.create_sampling_client(**selection)
@@ -25,12 +33,39 @@ class TinkerLearner:
     async def candidate_scorer(self, checkpoint):
         return await self.sampler_scorer(model_path=checkpoint["path"])
 
+    async def sample_group(self, checkpoint, prompt_ids, count, seed):
+        selection = (
+            {"model_path": checkpoint["path"]}
+            if checkpoint
+            else {"base_model": self.reference_baseline_id}
+        )
+        sampler = await self.service.create_sampling_client(**selection)
+        if sampler.get_base_model() != self.reference_baseline_id:
+            raise IncompatibleTrainingTarget(
+                "Rollout sampler returned a different base model"
+            )
+        tok = await asyncio.to_thread(sampler.get_tokenizer)
+        result = await sampler.sample(
+            prompt=self.sdk.ModelInput.from_ints(prompt_ids),
+            num_samples=count,
+            sampling_params=self.sdk.SamplingParams(
+                max_tokens=1, temperature=1.0, top_k=-1, top_p=1.0, stop=[], seed=seed
+            ),
+        )
+        samples = []
+        for seq in result.sequences:
+            if len(seq.tokens) != 1 or not seq.logprobs or len(seq.logprobs) != 1:
+                raise ValueError("Missing sampled action or behavior probability")
+            samples.append((seq.tokens[0], seq.logprobs[0], tok.decode(seq.tokens)))
+        return samples
+
     async def reference_scorers(self, checkpoint):
         baseline = await self.sampler_scorer(base_model=self.reference_baseline_id)
         return baseline, await self.candidate_scorer(checkpoint)
 
     async def text_encoder(self):
-        tokenizer = await asyncio.to_thread(self.client.get_tokenizer)
+        client = await self.training_client()
+        tokenizer = await asyncio.to_thread(client.get_tokenizer)
         return lambda text: tokenizer.encode(text, add_special_tokens=False)
 
     async def forward_backward(self, samples, algorithm):
@@ -49,19 +84,15 @@ class TinkerLearner:
                     loss_fn_inputs=tensors,
                 )
             )
-        future = await self.client.forward_backward_async(data, loss_fn=loss)
-        await future.result_async()
+        client = await self.training_client()
+        await client.forward_backward(data, loss_fn=loss)
 
     async def optim_step(self):
-        result = await self.client.optim_step_async(
-            self.sdk.AdamParams(learning_rate=1e-4)
-        )
-        await result.result_async()
+        client = await self.training_client()
+        await client.optim_step(self.sdk.AdamParams(learning_rate=1e-4))
         self.step += 1
-        future = await self.client.save_weights_for_sampler_async(
-            name=f"step-{self.step}"
-        )
-        return {"path": (await future.result_async()).path}
+        saved = await client.save_weights_for_sampler(name=f"step-{self.step}")
+        return {"path": saved.path}
 
 
 class IncompatibleTrainingTarget(ValueError):

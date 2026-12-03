@@ -10,15 +10,18 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import APIKeyCookie, APIKeyHeader
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 
 from packages.core import AgentRun, EvalRun, RLJob
-from packages.core.database import Conflict, Journal
+from packages.core.database import Conflict, Journal, records
 from packages.core.policy import get_policy
 from packages.core.schemas import Approval, Clarification, ProxyCall, RunRequest, TITOTurn
 from packages.plane1_execution.skill_registry import fingerprint, tenant_catalog
 from packages.plane1_execution.tool_dispatch import digest
 from packages.plane2_verification.macro_mcc import score_macro_mcc
-from packages.plane3_flywheel.async_grpo_trainer import AsyncGRPOTrainer, Group
+from packages.plane3_flywheel.async_grpo_trainer import AsyncGRPOTrainer
+from packages.plane3_flywheel.product_rollouts import fresh_producers, public_trace, recorded_producers
 from packages.plane3_flywheel.harness_optimizer import ablate, apply_trigger_gate
 from packages.plane3_flywheel.heldout import evaluate, freeze_case
 from packages.plane3_flywheel.lineage import episode_origin
@@ -38,10 +41,17 @@ from .runs import advance, approve, emit
 TERMINAL = {"succeeded", "failed", "blocked_by_monitor"}
 
 
+class FreshRollouts(BaseModel):
+    request_id: str = Field(pattern="^[a-f0-9]{32}$")
+    groups: int = Field(ge=1, le=16)
+    seed: int = Field(default=0, ge=0, le=2**31 - 17)
+
+
 class TrainingRequest(RLJob):
     source_run_ids: list[str] = Field(default_factory=list, max_length=128)
     holdout_run_ids: list[str] = Field(default_factory=list, max_length=128)
     vaultops_evaluation: ShadowInput | None = None
+    fresh_rollouts: FreshRollouts | None = None
 
 
 class Ablation(EvalRun):
@@ -110,12 +120,20 @@ def create_app(url=None, access=None):
 
     async def published_job(owner, job):
         state = await release_state(owner)
+        if "rollouts" in job:
+            job = {**job, "rollouts": [public_trace(trace) for trace in job["rollouts"]]}
         selected = {s["run_id"] for s in job.get("source_manifest", []) if s["used_for_update"]}
         if "source_manifest" not in job:
             selected.update(job.get("source_run_ids", []))
         if (selected.intersection(state.get("revoked_sources", [])) or
             (job.get("checkpoint") or {}).get("checkpoint_id") in state.get("revoked_checkpoints", [])):
-            return dict(job, checkpoint=None, availability="revoked")
+            public = dict(job, checkpoint=None, availability="revoked")
+            for key in ("holdout", "vaultops_evaluation"):
+                evaluation = job.get(key) or {}
+                checkpoint_id = evaluation.get("candidate_checkpoint")
+                if checkpoint_id and (job.get("checkpoint") or {}).get("path") == checkpoint_id:
+                    public[key] = dict(evaluation, candidate_checkpoint="sha256:" + digest(checkpoint_id))
+            return public
         return job
 
     @app.exception_handler(Conflict)
@@ -387,6 +405,21 @@ def create_app(url=None, access=None):
         if body.algorithm == "async_grpo" and not body.importance_weights:
             raise HTTPException(422, "Behavior probabilities are required")
         state = await release_state(owner)
+        fresh = body.fresh_rollouts
+        job_id = fresh.request_id if fresh else uuid4().hex
+        intent = digest(body.model_dump()) if fresh else None
+
+        async def prior_job():
+            row = await journal.load(owner, "job-" + job_id)
+            if row and row[1].get("request_digest") != intent:
+                raise HTTPException(409, "Training request ID already belongs to a different job")
+            return await published_job(owner, row[1]) if row else None
+
+        if fresh:
+            if existing := await prior_job():
+                return existing
+            if body.algorithm == "sft_masked" or not body.importance_weights or not 1 <= len(set(body.source_run_ids)) <= fresh.groups:
+                raise HTTPException(422, "Fresh sampling needs GRPO with importance weights and at least one group per selected source")
         if set(body.source_run_ids).intersection(state.get("revoked_sources", [])):
             raise HTTPException(409, "A selected training source has been revoked")
         groups = {}
@@ -394,6 +427,7 @@ def create_app(url=None, access=None):
         behavior_versions = {}
         source_manifest = []
         training_products = set()
+        rollout_docs = []
         for source in dict.fromkeys(body.source_run_ids):
             _, doc = await load(owner, source)
             if (
@@ -406,6 +440,10 @@ def create_app(url=None, access=None):
                 )
             training_products.add(doc["run"]["product"])
             reward = float(doc["proof"]["verified"])
+            if fresh:
+                if not reward or doc["run"]["status"] not in TERMINAL:
+                    raise HTTPException(422, "Fresh sampling requires a completed source with a verified product artifact")
+                rollout_docs.append(doc)
             if body.algorithm == "sft_masked" and reward == 0:
                 continue
             try:
@@ -442,6 +480,8 @@ def create_app(url=None, access=None):
                     used_for_update=False,
                 )
             )
+            if fresh:
+                continue
             group_key = (
                 doc["run"]["product"],
                 doc["request"]["task"],
@@ -449,6 +489,7 @@ def create_app(url=None, access=None):
                 digest(doc["answers"]),
                 digest(turns[0].prompt_token_ids),
                 version,
+                lineage.behavior_checkpoint,
             )
             group = groups.setdefault(group_key, [])
             group.append(
@@ -464,7 +505,6 @@ def create_app(url=None, access=None):
                 raise HTTPException(422, str(exc)) from exc
             holdouts.append(case)
             target = case[1][0].lineage.training_target
-        job_id = uuid4().hex
         job = dict(
             job_id=job_id,
             tenant_id=owner,
@@ -497,36 +537,74 @@ def create_app(url=None, access=None):
             job["evaluation_families_reserved"] = True
             if not prompts:
                 routing["status"] = "awaiting_reviews"
-        if groups:
+        if groups or fresh:
             size = 1 if body.algorithm == "sft_masked" else body.group_size_g
-            producers = []
-            for group_key, episodes in groups.items():
-                for start in range(0, len(episodes) - size + 1, size):
-                    seqs, rewards, sources = zip(*episodes[start : start + size])
-                    version = group_key[-1]
-                    recorded = Group(
-                        version,
-                        list(seqs),
-                        list(rewards),
-                        behavior_versions[version],
-                        sources,
-                    )
+            producers = recorded_producers(groups, size)
+            if producers or fresh:
+                revision = 0
+                if fresh:
+                    job.update(request_digest=intent, status="sampling", rollouts=[], fresh_rollouts=fresh.model_dump())
+                    try:
+                        await journal.create(owner, "job-" + job_id, job)
+                    except IntegrityError:
+                        return await prior_job()
 
-                    async def replay(version, weights, group=recorded):
-                        return group
+                async def persist_group(group):
+                    nonlocal revision
+                    trace = group.trace
+                    trace.update(disposition=group.disposition, consumed_at_version=group.consumed_at_version,
+                                 consumption_order=revision)
+                    if group.disposition == "accepted":
+                        trace["published_to_learner"] = trainer.checkpoints[trainer.version]
+                    job["checkpoint_version"] = trainer.version
+                    for entry in source_manifest:
+                        entry["used_for_update"] = entry["run_id"] in trainer.used_sources
+                    await journal.save(owner, "job-" + job_id, revision, job)
+                    revision += 1
 
-                    producers.append(replay)
-            if producers:
+                async def check_active():
+                    async with journal.engine.connect() as conn:
+                        status = await conn.scalar(
+                            select(records.c.document["status"].as_string()).where(
+                                records.c.tenant == owner, records.c.id == "job-" + job_id
+                            )
+                        )
+                    if status != "sampling":
+                        raise Conflict("Training job interrupted")
+                    current_state = await release_state(owner)
+                    if set(body.source_run_ids).intersection(current_state.get("revoked_sources", [])):
+                        raise ValueError("Training source withdrawn")
+
+                async def save_outcome():
+                    try:
+                        await journal.save(owner, "job-" + job_id, revision, job)
+                    except Conflict:
+                        existing = await prior_job()
+                        if existing["status"] == "interrupted":
+                            return existing
+                        raise
+                    return await published_job(owner, job)
+
                 try:
                     learner = learner_for(body.base_model, origin)
-                except IncompatibleTrainingTarget as exc:
-                    raise HTTPException(422, str(exc)) from exc
-                trainer = AsyncGRPOTrainer(
-                    learner,
-                    max_staleness=job["max_staleness"],
-                    base_checkpoint=origin.base_checkpoint,
-                )
-                job["checkpoint"] = await trainer.fit(producers, body.algorithm)
+                    if fresh:
+                        producers = await fresh_producers(learner, rollout_docs, fresh, size, origin, job["rollouts"])
+                    trainer = AsyncGRPOTrainer(
+                        learner, max_staleness=job["max_staleness"],
+                        base_checkpoint=learner.reference_baseline_id if fresh else origin.base_checkpoint,
+                    )
+                    job["checkpoint"] = await trainer.fit(
+                        producers, body.algorithm, on_group=persist_group if fresh else None,
+                        check_active=check_active if fresh else None,
+                    )
+                except Exception as exc:
+                    if fresh:
+                        reason = str(exc) if isinstance(exc, IncompatibleTrainingTarget) else "Sampling or training failed before a checkpoint was published."
+                        job.update(status="failed", error=reason, checkpoint=None)
+                        return await save_outcome()
+                    if isinstance(exc, IncompatibleTrainingTarget):
+                        raise HTTPException(422, str(exc)) from exc
+                    raise
                 job["status"] = "completed" if job["checkpoint"] else "awaiting_samples"
                 job["zero_variance_groups"] = trainer.zero_variance
                 job["dropped_groups"] = trainer.dropped
@@ -552,6 +630,8 @@ def create_app(url=None, access=None):
                 job.update(
                     zero_variance_groups=0, dropped_groups=0, checkpoint_version=0
                 )
+        if fresh:
+            return await save_outcome()
         await journal.create(owner, "job-" + job_id, job)
         return await published_job(owner, job)
 
@@ -559,6 +639,19 @@ def create_app(url=None, access=None):
     async def get_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
         return await published_job(owner, (await load(owner, "job-" + key, run=False))[1])
+
+    @app.post("/v1/rl/jobs/{key}/interrupt")
+    async def interrupt_job(key: str, response: Response, owner=Depends(tenant)):
+        response.headers["Cache-Control"] = "no-store"
+        revision, job = await load(owner, "job-" + key, run=False)
+        if job["status"] == "interrupted":
+            return await published_job(owner, job)
+        if job["status"] != "sampling":
+            raise HTTPException(409, "Only an unfinished fresh rollout job can be interrupted")
+        job.update(status="interrupted", checkpoint=None,
+                   error="Publication stopped. A sampler request already submitted may finish.")
+        await journal.save(owner, "job-" + key, revision, job)
+        return await published_job(owner, job)
 
     return app
 

@@ -37,3 +37,17 @@ class CiteDesk(ProductAdapter):
                 )
             )
         return {"pinned_citations": citations, "total_usd_millions": total}
+
+    def rollout_choices(self, artifacts):
+        cites = artifacts["pinned_citations"]
+        alternatives = [cites, cites[:1]]
+        return [
+            (
+                [(c["source_id"], c["span"]) for c in subset],
+                {
+                    "pinned_citations": subset,
+                    "total_usd_millions": sum(int(c["claim"][1:-1]) for c in subset),
+                },
+            )
+            for subset in alternatives
+        ]

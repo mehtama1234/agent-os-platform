@@ -5,6 +5,16 @@ from packages.products.base import ProductAdapter, Question, ToolSpec
 
 
 class ScottyStudio(ProductAdapter):
+    def rollout_choices(self, artifacts):
+        evaluation = artifacts["evaluation"]
+        return [
+            (
+                {"judge": "constant baseline", "reported_macro_mcc": score},
+                {**artifacts, "evaluation": {**evaluation, "macro_mcc": score}},
+            )
+            for score in (evaluation["macro_mcc"], 1.0)
+        ]
+
     fixture_name = "scottystudio_tito_eval_suite.json"
     action = ToolSpec(
         name="evaluate_suite",

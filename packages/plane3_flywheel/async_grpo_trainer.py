@@ -1,4 +1,5 @@
 import asyncio
+import random
 from collections import Counter
 from dataclasses import dataclass
 from math import exp, log
@@ -22,6 +23,9 @@ class Group:
     rewards: list[float]
     behavior_checkpoint: str | None = None
     source_ids: tuple[str, ...] = ()
+    disposition: str = "queued"
+    consumed_at_version: int | None = None
+    trace: dict | None = None
 
 
 class Learner(Protocol):
@@ -31,6 +35,8 @@ class Learner(Protocol):
 
 class OfflineLearner:
     """Small trainable categorical reference model, scoped to one job and byte vocabulary."""
+
+    sampler_provider = "mock"
 
     def __init__(self):
         self.logits = [0.0] * 256
@@ -58,6 +64,17 @@ class OfflineLearner:
 
     async def text_encoder(self):
         return lambda text: list(text.encode("utf-8"))
+
+    async def sample_group(self, checkpoint, prompt_ids, count, seed):
+        weights = self.initial_logits if checkpoint is None else checkpoint["logits"]
+        logprobs = await self.scorer(weights)(range(len(weights)))
+        tokens = random.Random(seed).choices(
+            range(len(weights)), weights=[exp(p) for p in logprobs], k=count
+        )
+        return [
+            (token, logprobs[token], bytes([token]).decode("utf-8", errors="replace"))
+            for token in tokens
+        ]
 
     async def forward_backward(self, samples, algorithm):
         z = sum(exp(x) for x in self.logits)
@@ -109,6 +126,7 @@ class AsyncGRPOTrainer:
         while not self.queue.empty():
             batch.append(self.queue.get_nowait())
         for group in batch:
+            group.consumed_at_version = self.version
             known_checkpoint = not self.checkpoints or (
                 group.version in self.checkpoints
                 and group.behavior_checkpoint == self.checkpoints[group.version]
@@ -117,6 +135,7 @@ class AsyncGRPOTrainer:
             if supervised or (known_checkpoint and fresh):
                 kept.append(group)
             else:
+                group.disposition = "dropped"
                 self.dropped += 1
         return kept
 
@@ -132,8 +151,10 @@ class AsyncGRPOTrainer:
                 else compute_group_advantages(group.rewards)
             )
             if not any(weights):
+                group.disposition = "zero_variance"
                 self.zero_variance += 1
                 continue
+            group.disposition = "accepted"
             sources = group.source_ids or [None] * len(group.episodes)
             for episode, weight, source in zip(
                 group.episodes, weights, sources, strict=True
@@ -155,31 +176,43 @@ class AsyncGRPOTrainer:
             self.checkpoints[self.version] = checkpoint_id
         return checkpoint
 
-    async def fit(self, producers, algorithm="async_grpo", concurrency=4):
+    async def fit(
+        self,
+        producers,
+        algorithm="async_grpo",
+        concurrency=4,
+        on_group=None,
+        check_active=None,
+    ):
         """Each producer receives an atomic sampler snapshot and returns a complete task group."""
-        if not producers:
-            return None
-        pending = iter(producers)
-        arrivals = asyncio.Queue(maxsize=concurrency)
+        pending = iter(enumerate(producers))
+        active = {}
         checkpoint = None
-        active_workers = min(len(producers), concurrency)
-
-        async def worker():
-            for produce in pending:
-                version, weights = self.version, checkpoint
-                group = await produce(version, weights)
-                await arrivals.put(group)
-            await arrivals.put(None)
-
+        limit = 1 if algorithm == "sync_grpo" else concurrency
+        if limit < 1:
+            raise ValueError("Producer concurrency must be positive")
         async with asyncio.TaskGroup() as tasks:
-            for _ in range(active_workers):
-                tasks.create_task(worker())
-            while active_workers:
-                group = await arrivals.get()
-                if group is None:
-                    active_workers -= 1
-                else:
+            while True:
+                if check_active is not None:
+                    await check_active()
+                while len(active) < limit and (item := next(pending, None)) is not None:
+                    index, producer = item
+                    active[tasks.create_task(producer(self.version, checkpoint))] = (
+                        index
+                    )
+                if not active:
+                    break
+                done, _ = await asyncio.wait(
+                    active, return_when=asyncio.FIRST_COMPLETED
+                )
+                for task in sorted(done, key=active.get):
+                    del active[task]
+                    group = task.result()
+                    if check_active is not None:
+                        await check_active()
                     candidate = await self.step(algorithm, [group])
                     if candidate is not None:
                         checkpoint = candidate
+                    if on_group is not None:
+                        await on_group(group)
         return checkpoint
