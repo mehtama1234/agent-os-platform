@@ -227,6 +227,7 @@ paths:
               schema: {$ref: '#/components/schemas/TrainingResult'}
         "403": {description: Requested tenant differs from the authenticated tenant}
         "404": {description: A selected source is unavailable to this tenant}
+        "409": {description: Training permission for a selected source has been withdrawn}
         "422":
           description: Invalid job parameters or source evidence, incomplete sampling lineage, or incompatible training target
   /v1/rl/jobs/{job_id}:
@@ -241,6 +242,186 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/TrainingResult'}
         "404": {description: Training job unavailable to this tenant}
+  /v1/vaultops/routing/state:
+    get:
+      summary: State
+      operationId: state_v1_vaultops_routing_state_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReleaseState'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/vaultops/routing/evaluations:
+    post:
+      summary: Evaluate
+      operationId: evaluate_v1_vaultops_routing_evaluations_post
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Evaluation'}
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReleaseEvaluation'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Named release authority required for this tenant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Selected tenant record unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, revision, grant or request identity conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '503':
+          description: Sampler unavailable. Retry this evaluation ID.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/vaultops/routing/evaluations/{evaluation_id}:
+    get:
+      summary: Get Evaluation
+      operationId: get_evaluation_v1_vaultops_routing_evaluations__evaluation_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: evaluation_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-f0-9]{32}$'}
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReleaseEvaluation'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Named release authority required for this tenant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Selected tenant record unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+  /v1/vaultops/routing/changes:
+    post:
+      summary: Change
+      operationId: change_v1_vaultops_routing_changes_post
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Change'}
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReleaseState'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Named release authority required for this tenant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '404':
+          description: Selected tenant record unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '409':
+          description: Cohort, revision, grant or request identity conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/vaultops/routing/predict:
+    post:
+      summary: Predict
+      operationId: predict_v1_vaultops_routing_predict_post
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ShadowInput'}
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoutingPrediction'}
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '403':
+          description: Exports must belong to the authenticated tenant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotError'}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HTTPValidationError'}
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
   /v1/vaultops/shadow/reconcile:
     post:
       summary: Reconcile support and billing exports
@@ -384,6 +565,203 @@ components:
       in: header, name: Authorization}
     TenantSession: {type: apiKey, in: cookie, name: agent_session}
   schemas:
+    ReleaseState:
+      properties:
+        revision: {type: integer}
+        stack:
+          items: {$ref: '#/components/schemas/ReleaseRef'}
+          type: array
+        revoked_checkpoints:
+          items: {type: string}
+          type: array
+        revoked_sources:
+          items: {type: string}
+          type: array
+        history:
+          items: {$ref: '#/components/schemas/ReleaseEvent'}
+          type: array
+      type: object
+      required: [revision, stack, revoked_checkpoints, revoked_sources, history]
+    ReleaseRef:
+      properties:
+        job_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        checkpoint_id: {type: string}
+        sources:
+          items: {type: string}
+          type: array
+        evaluation_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+      type: object
+      required: [job_id, checkpoint_id, sources, evaluation_id]
+    ReleaseEvent:
+      properties:
+        request_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        expected_revision: {type: integer, minimum: 0.0}
+        action:
+          type: string
+          enum: [promote, rollback, revoke_checkpoint, revoke_source]
+        target_id: {type: string, maxLength: 1024, minLength: 1}
+        reason: {type: string, maxLength: 1000, minLength: 1, pattern: \S}
+        actor: {type: string}
+        at: {type: string}
+        intent: {type: string}
+        active:
+          anyOf:
+          - {type: string, pattern: '^[a-f0-9]{32}$'}
+          - {type: 'null'}
+      additionalProperties: false
+      type: object
+      required: [request_id, expected_revision, action, target_id, reason, actor, at, intent, active]
+    Evaluation:
+      properties:
+        request_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        job_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        snapshots: {$ref: '#/components/schemas/ShadowInput'}
+      additionalProperties: false
+      type: object
+      required: [request_id, job_id, snapshots]
+    ReleaseEvaluation:
+      properties:
+        evaluation_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        status:
+          type: string
+          enum: [pending, eligible, rejected]
+        revision: {type: integer}
+        actor: {type: string}
+        created_at: {type: string}
+        reference: {$ref: '#/components/schemas/ReleaseRef'}
+        incumbent:
+          anyOf:
+          - {$ref: '#/components/schemas/ReleaseRef'}
+          - {type: 'null'}
+        suite: {$ref: '#/components/schemas/ReleaseSuite'}
+        candidate:
+          anyOf:
+          - {$ref: '#/components/schemas/RoutingCalibration'}
+          - {type: 'null'}
+        rules:
+          anyOf:
+          - {$ref: '#/components/schemas/RoutingCalibration'}
+          - {type: 'null'}
+        incumbent_score:
+          anyOf:
+          - {$ref: '#/components/schemas/RoutingCalibration'}
+          - {type: 'null'}
+        decisions:
+          anyOf:
+          - additionalProperties: {$ref: '#/components/schemas/DecisionTrace'}
+            type: object
+          - {type: 'null'}
+        incumbent_decisions:
+          anyOf:
+          - additionalProperties: {$ref: '#/components/schemas/DecisionTrace'}
+            type: object
+          - {type: 'null'}
+      type: object
+      required: [evaluation_id, status, revision, actor, created_at, reference, incumbent, suite]
+    ReleaseSuite:
+      properties:
+        suite_sha256: {type: string}
+        manifest:
+          items: {$ref: '#/components/schemas/ReleaseCase'}
+          type: array
+        total: {type: integer}
+        eligible: {type: integer}
+      type: object
+      required: [suite_sha256, manifest, total, eligible]
+    ReleaseCase:
+      properties:
+        case_id: {type: string}
+        evidence_hash: {type: string}
+        review_revision: {type: integer}
+        incumbent:
+          type: string
+          enum: [review, matched]
+        expected:
+          type: string
+          enum: [review, matched]
+        operator_source: {type: string, const: credential}
+        prompt_sha256: {type: string}
+      type: object
+      required: [case_id, evidence_hash, review_revision, incumbent, expected, operator_source, prompt_sha256]
+    DecisionTrace:
+      properties:
+        disposition:
+          type: string
+          enum: [review, matched]
+        prompt_token_ids:
+          items: {type: integer}
+          type: array
+        output_token_ids:
+          items: {type: integer}
+          type: array
+        sampling_logprobs:
+          items: {type: number}
+          type: array
+        action_loss_mask:
+          items: {type: integer}
+          type: array
+        choice_token_ids:
+          items: {type: integer}
+          type: array
+        choice_logprobs:
+          items: {type: number}
+          type: array
+      type: object
+      required: [disposition, prompt_token_ids, output_token_ids, sampling_logprobs, action_loss_mask, choice_token_ids, choice_logprobs]
+    Change:
+      properties:
+        request_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        expected_revision: {type: integer, minimum: 0.0}
+        action:
+          type: string
+          enum: [promote, rollback, revoke_checkpoint, revoke_source]
+        target_id: {type: string, maxLength: 1024, minLength: 1}
+        reason: {type: string, maxLength: 1000, minLength: 1, pattern: \S}
+      additionalProperties: false
+      type: object
+      required: [request_id, expected_revision, action, target_id, reason]
+    RoutingPrediction:
+      properties:
+        source:
+          type: string
+          enum: [rules, checkpoint]
+        reason:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        prediction_id:
+          anyOf:
+          - {type: string, pattern: '^[a-f0-9]{32}$'}
+          - {type: 'null'}
+        at:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        revision:
+          anyOf:
+          - {type: integer}
+          - {type: 'null'}
+        release:
+          anyOf:
+          - {$ref: '#/components/schemas/ReleaseRef'}
+          - {type: 'null'}
+        traces:
+          anyOf:
+          - additionalProperties: {$ref: '#/components/schemas/DecisionTrace'}
+            type: object
+          - {type: 'null'}
+        evidence:
+          anyOf:
+          - additionalProperties: {type: string}
+            type: object
+          - {type: 'null'}
+        decisions:
+          additionalProperties:
+            type: string
+            enum: [review, matched]
+          type: object
+      type: object
+      required: [source, decisions]
     TrainingResult:
       type: object
       required: [job_id, tenant_id, status, checkpoint, max_staleness, source_run_ids]
@@ -395,6 +773,9 @@ components:
         max_staleness: {type: integer, minimum: 0, maximum: 4}
         source_run_ids: {type: array, items: {type: string}}
         holdout: {$ref: '#/components/schemas/HoldoutReport'}
+        availability: {const: revoked, description: Release controls withheld this checkpoint after revocation}
+        release_protocol: {const: 1}
+        evaluation_families_reserved: {type: boolean}
         vaultops_evaluation: {$ref: '#/components/schemas/VaultOpsRoutingEvaluation'}
         source_manifest:
           type: array

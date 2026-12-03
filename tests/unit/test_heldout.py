@@ -1,11 +1,12 @@
 import asyncio
+import sys
 from types import SimpleNamespace
 
 import pytest
 
 from packages.core.schemas import TITOTurn
 from packages.plane3_flywheel.heldout import case_loss
-from packages.plane3_flywheel.tinker_adapter import TinkerLearner
+from packages.plane3_flywheel.tinker_adapter import TinkerLearner, open_checkpoint
 from packages.products.vaultops.routing_eval import routing_choice
 
 
@@ -114,3 +115,58 @@ def test_hosted_routing_uses_the_training_tokenizer_and_saved_sampler():
 
     assert asyncio.run(decide())["disposition"] == "matched"
     assert calls == [(37, 42, 11), (37, 42, 18)]
+
+
+def test_reopen_hosted_checkpoint_uses_only_frozen_sampler(monkeypatch):
+    selected = []
+
+    class Sampler:
+        def get_base_model(self):
+            return "pinned-base"
+
+        def get_tokenizer(self):
+            return SimpleNamespace(
+                encode=lambda text, *, add_special_tokens: [ord(c) for c in text]
+            )
+
+        async def compute_logprobs(self, ids):
+            return [-0.2] * len(ids)
+
+    class Service:
+        async def create_sampling_client(self, *, model_path):
+            selected.append(model_path)
+            return Sampler()
+
+    monkeypatch.setitem(
+        sys.modules,
+        "tinker",
+        SimpleNamespace(
+            ServiceClient=Service, ModelInput=SimpleNamespace(from_ints=tuple)
+        ),
+    )
+    for key, value in {
+        "AGENT_TRAINER": "tinker",
+        "TINKER_BASE_CHECKPOINT": "pinned-base",
+        "TINKER_TOKENIZER_REVISION": "rev1",
+    }.items():
+        monkeypatch.setenv(key, value)
+    job = dict(
+        checkpoint={"path": "saved-adapter", "checkpoint_id": "saved-adapter"},
+        source_manifest=[
+            {
+                "used_for_update": True,
+                "lineage": dict(
+                    base_checkpoint="pinned-base",
+                    tokenizer_revision="rev1",
+                    provider="openai",
+                    behavior_checkpoint="pinned-base",
+                ),
+            }
+        ],
+    )
+    encode, score = asyncio.run(open_checkpoint(job))
+    assert asyncio.run(score(encode("A"))) == [-0.2] and selected == ["saved-adapter"]
+    monkeypatch.setenv("TINKER_TOKENIZER_REVISION", "other")
+    with pytest.raises(ValueError):
+        asyncio.run(open_checkpoint(job))
+    assert selected == ["saved-adapter"]

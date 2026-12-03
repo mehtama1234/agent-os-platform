@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { freemem, tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -32,38 +32,34 @@ const projects = ["desktop", "mobile"].flatMap((device) =>
 export default defineConfig({
   testDir: "./e2e",
   projects,
-  workers: 2,
+  workers: freemem() < 2 * 1024 ** 3 ? 1 : 2,
   retries: 0,
   timeout: 90000,
   expect: { timeout: 25000 },
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:4186",
+    extraHTTPHeaders: { Authorization: "Bearer e2e-demo" },
     channel: process.env.PLAYWRIGHT_CHANNEL,
     trace: "retain-on-failure",
   },
-  webServer: [
-    {
-      command:
-        '"' +
-        python +
-        '" -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8186',
-      cwd: root,
-      url: "http://127.0.0.1:8186/v1/session",
-      timeout: 120000,
-      env: {
-        AGENT_POLICY: "mock",
-        AGENT_SANDBOX: "fixture",
-        AGENT_TRAINER: "offline",
-        AGENT_TENANT_KEYS: "{}",
-        DATABASE_URL: "sqlite+aiosqlite:///" + database,
-      },
+  webServer: {
+    command: '"' + python + '" -m apps.web.e2e.serve',
+    cwd: root,
+    url: "http://127.0.0.1:4186/",
+    timeout: 300000,
+    env: {
+      AGENT_POLICY: "mock",
+      AGENT_SANDBOX: "fixture",
+      AGENT_TRAINER: "offline",
+      AGENT_TENANT_KEYS: JSON.stringify({
+        demo: "e2e-demo",
+        ...Object.fromEntries(projects.map(({ name }) => [name, { Alex: "e2e-" + name }])),
+      }),
+      VAULTOPS_RELEASE_OPERATORS: JSON.stringify(
+        Object.fromEntries(projects.map(({ name }) => [name, ["Alex"]])),
+      ),
+      DATABASE_URL: "sqlite+aiosqlite:///" + database,
     },
-    {
-      command: "node node_modules/vite/bin/vite.js --port 4186 --strictPort",
-      url: "http://127.0.0.1:4186",
-      env: { AGENT_API_URL: "http://127.0.0.1:8186" },
-      timeout: 120000,
-    },
-  ],
+  },
 });

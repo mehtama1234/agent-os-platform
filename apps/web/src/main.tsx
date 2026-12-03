@@ -65,6 +65,7 @@ function App() {
   const [session, setSession] = useState<{
     tenant_id: string;
     operator?: string;
+    can_manage_routing?: boolean;
     model_id: string;
   } | null>(null);
   const [busy, setBusy] = useState(false),
@@ -201,6 +202,7 @@ function App() {
                 tenant={session.tenant_id}
                 operator={session.operator}
                 model={session.model_id}
+                releaseManager={!!session.can_manage_routing}
                 initialTrainingRun={runs.citedesk || runs.forgeproof || runs.scottystudio}
               />
             )

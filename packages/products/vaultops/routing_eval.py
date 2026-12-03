@@ -15,29 +15,15 @@ INSTRUCTION = (
 )
 
 
-def freeze_routing_suite(report):
+def routing_prompts(report):
     cases = report["cases"]
-    if len(cases) > 128:
-        raise ValueError("Select an evaluation import of at most 128 cases")
     claim_cases = defaultdict(set)
     for case in cases:
         for row in (*case["tickets"], *case["refunds"]):
             if row.claim_id:
                 claim_cases[case["merchant_id"], row.claim_id].add(case["case_id"])
-    manifest, prompts = [], {}
+    prompts = {}
     for case in cases:
-        entry = dict(
-            case_id=case["case_id"],
-            evidence_hash=case["evidence_hash"],
-            review_revision=case["revision"],
-            incumbent=case["disposition"],
-        )
-        manifest.append(entry)
-        if case["assessment"]["outcome"] == "needs_review":
-            entry["excluded_reason"] = case["assessment"]["detail"]
-            continue
-        entry["expected"] = case["latest_decision"]["expected_disposition"]
-        entry["operator_source"] = case["latest_decision"]["operator_source"]
         tickets, refunds = case["tickets"], case["refunds"]
         rows = [*tickets, *refunds]
         claims = {r.claim_id for r in rows}
@@ -76,6 +62,30 @@ def freeze_routing_suite(report):
             + json.dumps(facts, sort_keys=True, separators=(",", ":"))
             + "\nDecision: "
         )
+        prompts[case["case_id"]] = prompt
+    return prompts
+
+
+def freeze_routing_suite(report):
+    cases = report["cases"]
+    if len(cases) > 128:
+        raise ValueError("Select an evaluation import of at most 128 cases")
+    all_prompts = routing_prompts(report)
+    manifest, prompts = [], {}
+    for case in cases:
+        entry = dict(
+            case_id=case["case_id"],
+            evidence_hash=case["evidence_hash"],
+            review_revision=case["revision"],
+            incumbent=case["disposition"],
+        )
+        manifest.append(entry)
+        if case["assessment"]["outcome"] == "needs_review":
+            entry["excluded_reason"] = case["assessment"]["detail"]
+            continue
+        entry["expected"] = case["latest_decision"]["expected_disposition"]
+        entry["operator_source"] = case["latest_decision"]["operator_source"]
+        prompt = all_prompts[case["case_id"]]
         prompts[case["case_id"]] = prompt
         entry["prompt_sha256"] = digest(prompt)
     return dict(

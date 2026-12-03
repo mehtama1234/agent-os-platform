@@ -30,6 +30,8 @@ from packages.products.vaultops.routing_eval import compare_routing, freeze_rout
 from packages.products.vaultops.shadow import ShadowInput
 from .shadow_contract import Decision, PilotError, ReviewEntry, ReviewHistory, ShadowReport
 from .shadow_reviews import ReviewStore
+from .release_cohorts import reserve
+from .vaultops_releases import KEY as RELEASE_STATE_KEY, release_routes
 from .proxy import execute_preview
 from .runs import advance, approve, emit
 
@@ -94,6 +96,28 @@ def create_app(url=None, access=None):
             raise HTTPException(404, "Record unavailable")
         return row
 
+    managers = json.loads(os.getenv("VAULTOPS_RELEASE_OPERATORS", "{}"))
+    if not isinstance(managers, dict) or any(
+        not isinstance(names, list) or not all(isinstance(name, str) for name in names)
+        for names in managers.values()
+    ):
+        raise ValueError("VAULTOPS_RELEASE_OPERATORS must map tenants to lists of operator names")
+    app.include_router(release_routes(journal, reviews, tenant, managers))
+
+    async def release_state(owner):
+        row = await journal.load(owner, RELEASE_STATE_KEY)
+        return row[1] if row else {}
+
+    async def published_job(owner, job):
+        state = await release_state(owner)
+        selected = {s["run_id"] for s in job.get("source_manifest", []) if s["used_for_update"]}
+        if "source_manifest" not in job:
+            selected.update(job.get("source_run_ids", []))
+        if (selected.intersection(state.get("revoked_sources", [])) or
+            (job.get("checkpoint") or {}).get("checkpoint_id") in state.get("revoked_checkpoints", [])):
+            return dict(job, checkpoint=None, availability="revoked")
+        return job
+
     @app.exception_handler(Conflict)
     async def conflict(request, exc):
         return JSONResponse(
@@ -105,6 +129,7 @@ def create_app(url=None, access=None):
         result = {"tenant_id": owner, "model_id": policy.model_id}
         if operator := getattr(request.state, "operator", None):
             result["operator"] = operator
+            result["can_manage_routing"] = operator in managers.get(owner, [])
         return result
 
     pilot_responses = {
@@ -343,6 +368,9 @@ def create_app(url=None, access=None):
             raise HTTPException(403, "Tenant mismatch")
         if body.algorithm == "async_grpo" and not body.importance_weights:
             raise HTTPException(422, "Behavior probabilities are required")
+        state = await release_state(owner)
+        if set(body.source_run_ids).intersection(state.get("revoked_sources", [])):
+            raise HTTPException(409, "A selected training source has been revoked")
         groups = {}
         origin = None
         behavior_versions = {}
@@ -427,6 +455,7 @@ def create_app(url=None, access=None):
             else min(4, body.max_staleness),
             source_run_ids=body.source_run_ids,
             source_manifest=source_manifest,
+            release_protocol=1,
         )
         if holdouts:
             manifest = [entry for entry, _ in holdouts]
@@ -444,6 +473,8 @@ def create_app(url=None, access=None):
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from exc
             job["vaultops_evaluation"] = routing
+            await reserve(journal.engine, owner, pilot)
+            job["evaluation_families_reserved"] = True
             if not prompts:
                 routing["status"] = "awaiting_reviews"
         if groups:
@@ -502,12 +533,12 @@ def create_app(url=None, access=None):
                     zero_variance_groups=0, dropped_groups=0, checkpoint_version=0
                 )
         await journal.create(owner, "job-" + job_id, job)
-        return job
+        return await published_job(owner, job)
 
     @app.get("/v1/rl/jobs/{key}")
     async def get_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
-        return (await load(owner, "job-" + key))[1]
+        return await published_job(owner, (await load(owner, "job-" + key))[1])
 
     return app
 

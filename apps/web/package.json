@@ -2,7 +2,7 @@
   "name": "agent-os-console",
   "private": true,
   "type": "module",
-  "scripts": {"dev": "vite", "build": "tsc --noEmit && vite build", "test:e2e": "playwright test"},
+  "scripts": {"dev": "vite", "build": "tsc --noEmit && vite build", "test:e2e": "vite build && playwright test"},
   "dependencies": {"react": "^19.1.0", "react-dom": "^19.1.0", "tailwindcss": "^4.1.0", "@tailwindcss/vite": "^4.1.0"},
   "devDependencies": {"@playwright/test": "^1.56.0", "@types/react": "^19.1.0", "@types/react-dom": "^19.1.0", "typescript": "~5.9.2", "vite": "^7.1.0"}
 }

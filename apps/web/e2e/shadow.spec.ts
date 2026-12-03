@@ -41,6 +41,13 @@ test("reconciles two imported snapshots into a read-only decision queue", async 
     ),
   ).toBe(true);
   expect(posts).toEqual(["/v1/vaultops/shadow/reconcile"]);
+  await page.locator("summary").filter({ hasText: "Deployed routing" }).click();
+  await page.getByRole("button", { name: "Check routing for this import" }).click();
+  const served = page.getByRole("region", { name: "Deployed routing decisions" });
+  await expect(served).toContainText("VaultOps rule decisions");
+  await expect(served).toContainText("acme / ch_403 · matched");
+  await expect(page.getByRole("button", { name: "Apply release action" })).toHaveCount(0);
+  expect(posts.at(-1)).toBe("/v1/vaultops/routing/predict");
   expect(errors).toEqual([]);
 });
 

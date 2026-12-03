@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CheckpointComparison } from "./CheckpointComparison";
+import { RoutingRelease } from "./RoutingRelease";
 import "./shadow.css";
 import {
   DecisionForm,
@@ -195,11 +196,13 @@ export function ShadowPilot({
   operator,
   model,
   initialTrainingRun,
+  releaseManager,
 }: {
   tenant: string;
   operator?: string;
   model: string;
   initialTrainingRun?: string;
+  releaseManager: boolean;
 }) {
   const [tickets, setTickets] = useState<File | null>(null),
     [billing, setBilling] = useState<File | null>(null);
@@ -319,6 +322,9 @@ export function ShadowPilot({
       scoring ? c.assessment.outcome === outcome : c.queue_state === view,
     ) ?? [];
   const score = report?.scorecard;
+  const caseLabels = Object.fromEntries((report?.cases ?? []).map(c => [
+    c.case_id, c.merchant_id + " / " + (c.charge_id || c.tickets[0].ticket_id),
+  ]));
   return (
     <div className="shadow">
       <section className="card">
@@ -476,15 +482,16 @@ export function ShadowPilot({
           )}
           {scoring && snapshots && (
             <CheckpointComparison
-              key={auditVersion}
+              key={"comparison-" + auditVersion}
               tenant={tenant}
               model={model}
               snapshots={snapshots}
               initialRun={initialTrainingRun}
-              labels={Object.fromEntries(report.cases.map(c => [
-                c.case_id, c.merchant_id + " / " + (c.charge_id || c.tickets[0].ticket_id),
-              ]))}
+              labels={caseLabels}
             />
+          )}
+          {snapshots && (
+            <RoutingRelease key={"release-" + auditVersion} manager={releaseManager} snapshots={snapshots} labels={caseLabels} />
           )}
         </section>
       )}
