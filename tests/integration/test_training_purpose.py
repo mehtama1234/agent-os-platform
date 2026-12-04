@@ -1,0 +1,167 @@
+"""Exact-source training grant enforcement and derived checkpoint invalidation."""
+
+from datetime import datetime, timedelta, timezone
+import json
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from apps.api.main import create_app
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_SANDBOX", "fixture")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"tenant-a":["Owner"]}')
+    token = "tenant-a-owner-token-long-enough"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "training-purpose.sqlite3").as_posix(),
+        {"tenant-a": {"Owner": token}},
+    )
+    with TestClient(app, headers={"Authorization": "Bearer " + token}) as test_client:
+        yield test_client
+
+
+def source_and_digest(client):
+    created = client.post(
+        "/v1/runs",
+        json={
+            "tenant_id": "tenant-a",
+            "product": "citedesk",
+            "task": "Check this synthetic filing",
+            "clarify_first": False,
+        },
+    )
+    assert created.status_code == 201, created.text
+    run_id = created.json()["run_id"]
+    source = client.get(f"/v1/runs/{run_id}").json()
+    assert source["proof"]["verified"]
+    assert len(source["training_source_sha256"]) == 64
+    return run_id, source["training_source_sha256"]
+
+
+def grant(client, run_id, source_sha256):
+    return client.post(
+        "/v1/consents/grants",
+        json={
+            "grant_id": uuid4().hex,
+            "purpose": "training",
+            "source_ref": run_id,
+            "source_sha256": source_sha256,
+            "agreement_ref": "synthetic-training-purpose",
+            "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+        },
+    )
+
+
+def train(client, run_id):
+    return client.post(
+        "/v1/rl/jobs",
+        json={
+            "tenant_id": "tenant-a",
+            "base_model": "mock-policy-v1",
+            "algorithm": "sft_masked",
+            "source_run_ids": [run_id],
+        },
+    )
+
+
+def test_training_rejects_missing_and_wrong_digest_grants(client):
+    run_id, source_sha256 = source_and_digest(client)
+    missing = train(client, run_id)
+    assert missing.status_code == 409
+    assert "exact source digest" in missing.json()["detail"]
+
+    assert grant(client, run_id, "0" * 64).status_code == 201
+    mismatch = train(client, run_id)
+    assert mismatch.status_code == 409
+
+    assert grant(client, run_id, source_sha256).status_code == 201
+    valid = train(client, run_id)
+    assert valid.status_code == 201, valid.text
+    job = valid.json()
+    assert job["checkpoint"]
+    assert job["source_manifest"][0]["source_sha256"] == source_sha256
+    assert job["source_manifest"][0]["training_grant_id"]
+
+
+def test_withdrawal_immediately_invalidates_dependent_checkpoint(client):
+    run_id, source_sha256 = source_and_digest(client)
+    grant_response = grant(client, run_id, source_sha256)
+    assert grant_response.status_code == 201
+    grant_id = grant_response.json()["grant_id"]
+    trained = train(client, run_id)
+    assert trained.status_code == 201, trained.text
+    job = trained.json()
+    assert job["checkpoint"]
+
+    withdrawn = client.post(
+        f"/v1/consents/grants/{grant_id}/withdraw",
+        json={"reason": "Synthetic withdrawal rehearsal"},
+    )
+    assert withdrawn.status_code == 200
+    assert withdrawn.json()["status"] == "withdrawn"
+    visible = client.get(f"/v1/rl/jobs/{job['job_id']}").json()
+    assert visible["availability"] == "revoked"
+    assert visible["checkpoint"] is None
+    assert visible["invalidation_events"][0]["reason"] == "grant_withdrawn"
+    assert train(client, run_id).status_code == 409
+    with pytest.raises(Exception, match="training invalidation records are immutable"):
+        with client.app.state.training_invalidations.database.connect("tenant-a") as connection:
+            connection.execute(
+                "UPDATE training_invalidations SET reason = ? WHERE tenant_id = ? AND job_id = ?",
+                ("rewritten", "tenant-a", job["job_id"]),
+            )
+
+
+def test_expired_training_grant_invalidates_checkpoint(client, monkeypatch):
+    run_id, source_sha256 = source_and_digest(client)
+    created = grant(client, run_id, source_sha256)
+    assert created.status_code == 201
+    job = train(client, run_id).json()
+    assert job["checkpoint"]
+
+    import apps.api.purpose_consent as purpose_consent
+
+    real_now = purpose_consent.utc_now
+    monkeypatch.setattr(
+        purpose_consent,
+        "utc_now",
+        lambda: real_now() + timedelta(days=2),
+    )
+    visible = client.get(f"/v1/rl/jobs/{job['job_id']}").json()
+    assert visible["availability"] == "revoked"
+    assert visible["checkpoint"] is None
+    assert visible["invalidation_events"][0]["reason"] == "grant_expired"
+    assert train(client, run_id).status_code == 409
+
+
+def test_source_mutation_invalidates_bound_checkpoint(client):
+    run_id, source_sha256 = source_and_digest(client)
+    assert grant(client, run_id, source_sha256).status_code == 201
+    job = train(client, run_id).json()
+    assert job["checkpoint"]
+
+    ledger = client.app.state.purpose_consents
+    with ledger.database.connect("tenant-a") as connection:
+        row = connection.execute(
+            "SELECT document FROM run_journal WHERE tenant = ? AND id = ?",
+            ("tenant-a", run_id),
+        ).fetchone()
+        document = row["document"]
+        if isinstance(document, str):
+            document = json.loads(document)
+        document["turns"][0]["prompt_token_ids"][0] += 1
+        connection.execute(
+            "UPDATE run_journal SET document = ? WHERE tenant = ? AND id = ?",
+            (json.dumps(document), "tenant-a", run_id),
+        )
+
+    visible = client.get(f"/v1/rl/jobs/{job['job_id']}").json()
+    assert visible["availability"] == "revoked"
+    assert visible["checkpoint"] is None
+    assert visible["invalidation_events"][0]["reason"] == "source_changed"
+    assert train(client, run_id).status_code == 409

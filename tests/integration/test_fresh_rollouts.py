@@ -17,6 +17,7 @@ from packages.plane3_flywheel.async_grpo_trainer import (
     OfflineLearner,
 )
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
+from tests.support.training_consent import install_synthetic_training_grants
 
 
 @pytest.fixture
@@ -29,6 +30,7 @@ def api(tmp_path, monkeypatch):
         {"a": "one", "b": "two"},
     )
     with TestClient(app, headers={"Authorization": "Bearer one"}) as client:
+        install_synthetic_training_grants(client)
         yield client
 
 

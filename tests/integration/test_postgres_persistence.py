@@ -48,6 +48,7 @@ from packages.plane3_flywheel.trajectory_store import (
 from packages.plane3_flywheel.split_registry import freeze_grouped_split
 from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
+from packages.plane3_flywheel.training_consent import TrainingInvalidationStore
 from sqlalchemy import insert, select
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
 from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
@@ -135,6 +136,47 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
             assert await receipt_store.get("tenant-b", study_id, case_id) is None
             assert await receipt_store.purge_study("tenant-a", study_id) == 1
             assert await receipt_store.get("tenant-a", study_id, case_id) is None
+
+            invalidations = TrainingInvalidationStore(admin_url)
+            job_id = uuid4().hex
+            training_source = {
+                "run_id": "training-source-" + uuid4().hex,
+                "training_grant_id": uuid4().hex,
+                "source_sha256": "a" * 64,
+            }
+            invalidations.record(
+                "tenant-a",
+                {"job_id": job_id, "checkpoint": {"checkpoint_id": "sha256:test"}},
+                training_source,
+                "grant_withdrawn",
+            )
+            assert len(invalidations.list_for_job("tenant-a", job_id)) == 1
+            assert invalidations.list_for_job("tenant-b", job_id) == []
+            with pytest.raises(Exception, match="row-level security"):
+                with invalidations.database.connect("tenant-b") as connection:
+                    connection.execute(
+                        "INSERT INTO training_invalidations "
+                        "(tenant_id, job_id, source_run_id, checkpoint_id, "
+                        "training_grant_id, source_sha256, invalidated_at, reason) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            "tenant-a",
+                            uuid4().hex,
+                            "forged-source-" + uuid4().hex,
+                            "checkpoint-forged",
+                            uuid4().hex,
+                            "b" * 64,
+                            "now",
+                            "grant_withdrawn",
+                        ),
+                    )
+            with pytest.raises(Exception):
+                with invalidations.database.connect("tenant-a") as connection:
+                    connection.execute(
+                        "UPDATE training_invalidations SET reason = ? "
+                        "WHERE tenant_id = ? AND job_id = ?",
+                        ("rewritten", "tenant-a", job_id),
+                    )
 
             expired_key = "blind-study-purge-" + uuid4().hex
             expired_doc = {"retention_until": "2000-01-01T00:00:00+00:00"}

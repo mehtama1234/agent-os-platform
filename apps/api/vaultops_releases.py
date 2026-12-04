@@ -160,7 +160,14 @@ async def latest_reviews(engine, owner, manifest):
 
 
 def release_routes(
-    journal, reviews, tenant, managers, trajectories=None, *, learning_enabled=True
+    journal,
+    reviews,
+    tenant,
+    managers,
+    trajectories=None,
+    *,
+    training_grants_active=None,
+    learning_enabled=True,
 ):
     router = APIRouter(
         prefix="/v1/vaultops/routing",
@@ -196,6 +203,17 @@ def release_routes(
     async def eligible_for_release(owner, ref, state):
         if not eligible_release(ref, state):
             return False
+        if training_grants_active is not None:
+            job_row = await journal.load(owner, "job-" + ref["job_id"])
+            if job_row is None:
+                return False
+            used = [
+                source
+                for source in job_row[1].get("source_manifest", [])
+                if source.get("used_for_update")
+            ]
+            if not used or not await training_grants_active(owner, used, job_row[1]):
+                return False
         if trajectories is not None:
             return not await trajectories.list_revoked(owner, ref["sources"])
         return True
@@ -208,10 +226,24 @@ def release_routes(
 
     async def state_for(owner):
         row = await journal.load(owner, KEY)
-        return row[1] if row else empty_state()
+        state = row[1] if row else empty_state()
+        state["stack"] = [
+            ref
+            for ref in state["stack"]
+            if await eligible_for_release(owner, ref, state)
+        ]
+        return state
 
     async def run_candidate(owner, job_id, prompts):
         _, job = await record(owner, "job-" + job_id)
+        if training_grants_active is not None:
+            used = [
+                source
+                for source in job.get("source_manifest", [])
+                if source.get("used_for_update")
+            ]
+            if not used or not await training_grants_active(owner, used, job):
+                raise ValueError("Checkpoint training authorization is inactive")
         encode, scorer = await open_checkpoint(job)
         return {
             key: await routing_choice(encode, scorer, prompt)
@@ -319,6 +351,8 @@ def release_routes(
             raise HTTPException(
                 409, "Release state changed since the cohort was reserved"
             )
+        if not await eligible_for_release(owner, attempt["reference"], state):
+            raise HTTPException(409, "Checkpoint training authorization is inactive")
         prompts = attempt["prompts"]
         try:
             chosen = await run_candidate(owner, body.job_id, prompts)
@@ -332,6 +366,10 @@ def release_routes(
             raise HTTPException(
                 503, "Sampler unavailable. Retry the same evaluation ID."
             ) from exc
+        if not await eligible_for_release(
+            owner, attempt["reference"], await state_for(owner)
+        ):
+            raise HTTPException(409, "Checkpoint training authorization is inactive")
         manifest = attempt["suite"]["manifest"]
         labels = [e["expected"] for e in manifest]
         rules = grade(labels, [e["incumbent"] for e in manifest])
@@ -488,6 +526,8 @@ def release_routes(
         pilot = identified_report(owner, body)
         state = await state_for(owner)
         active = state["stack"][-1] if state["stack"] else None
+        if active and not await eligible_for_release(owner, active, state):
+            active = None
         fallback = {c["case_id"]: c["disposition"] for c in pilot["cases"]}
         if active:
             if not learning_enabled:
@@ -538,6 +578,12 @@ def release_routes(
                     return dict(
                         source="rules",
                         reason="release_reviews_changed",
+                        decisions=fallback,
+                    )
+                if not await eligible_for_release(owner, active, state):
+                    return dict(
+                        source="rules",
+                        reason="checkpoint_training_authorization_inactive",
                         decisions=fallback,
                     )
                 receipt = dict(

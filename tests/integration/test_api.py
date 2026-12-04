@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from apps.api.main import create_app
 from packages.plane1_execution.security_proxy import SecurityProxy
 from packages.plane1_execution.tool_dispatch import digest
+from tests.support.training_consent import install_synthetic_training_grants
 
 ROOT = Path(__file__).resolve().parents[2]
 ALPHA = {"Authorization": "Bearer alpha-key"}
@@ -28,6 +29,7 @@ def api(tmp_path, monkeypatch):
     )
     with TestClient(app) as client:
         client.headers.update(ALPHA)
+        install_synthetic_training_grants(client)
         yield client
 
 

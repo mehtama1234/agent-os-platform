@@ -42,6 +42,10 @@ from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.trajectory_manifest import TrajectoryManifest
 from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
+from packages.plane3_flywheel.training_consent import (
+    TrainingInvalidationStore,
+    training_source_digest,
+)
 from packages.plane3_flywheel.trajectory_store import TrajectoryStore
 from packages.plane3_flywheel.split_registry import (
     FreezeSplitRequest,
@@ -138,6 +142,40 @@ def create_app(url=None, access=None):
     write_controls = VaultOpsWriteControls(database_url)
     learning_controls = LearningControls(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
+    training_invalidations = TrainingInvalidationStore(database_url)
+
+    async def training_source_invalidation_reason(owner, source):
+        grant = purpose_consents.get(owner, source.get("training_grant_id", ""))
+        if grant is None:
+            return "grant_missing"
+        if (
+            grant["purpose"] != "training"
+            or grant["source_ref"] != source.get("run_id")
+            or grant["source_sha256"] != source.get("source_sha256")
+        ):
+            return "grant_mismatch"
+        if grant["status"] == "withdrawn":
+            return "grant_withdrawn"
+        if grant["status"] == "expired":
+            return "grant_expired"
+        current = await journal.load(owner, source.get("run_id", ""))
+        if current is None:
+            return "source_missing"
+        if training_source_digest(current[1]) != source.get("source_sha256"):
+            return "source_changed"
+        return None
+
+    async def training_sources_active(owner, sources, job=None):
+        for source in sources:
+            reason = await training_source_invalidation_reason(owner, source)
+            if reason:
+                if job and source.get("training_grant_id") and source.get(
+                    "source_sha256"
+                ):
+                    training_invalidations.record(owner, job, source, reason)
+                return False
+        return True
+
     tokens = (
         access
         if access is not None
@@ -262,6 +300,7 @@ def create_app(url=None, access=None):
     app.state.vaultops_write_controls = write_controls
     app.state.learning_controls = learning_controls
     app.state.purpose_consents = purpose_consents
+    app.state.training_invalidations = training_invalidations
     app.state.vaultops_adjudication_receipts = adjudication_receipts
     app.state.auth_enforced = bool(tokens)
 
@@ -672,6 +711,7 @@ def create_app(url=None, access=None):
             tenant,
             managers,
             trajectories,
+            training_grants_active=training_sources_active,
             learning_enabled=runtime.environment not in {"staging", "production"},
         )
     )
@@ -736,6 +776,72 @@ def create_app(url=None, access=None):
                         candidate_checkpoint="sha256:" + digest(checkpoint_id),
                     )
             return public
+        used_sources = [
+            source
+            for source in job.get("source_manifest", [])
+            if source.get("used_for_update")
+        ]
+        checkpoint_id = (job.get("checkpoint") or {}).get("checkpoint_id")
+        checkpoint_lineage = job.get("checkpoint_lineage") or {}
+        expected_bindings = sorted(
+            (
+                source.get("run_id") or "",
+                source.get("source_sha256") or "",
+                source.get("training_grant_id") or "",
+            )
+            for source in used_sources
+            if source.get("source_sha256") and source.get("training_grant_id")
+        )
+        recorded_bindings = sorted(
+            (
+                source.get("run_id") or "",
+                source.get("source_sha256") or "",
+                source.get("training_grant_id") or "",
+            )
+            for source in checkpoint_lineage.get("sources", [])
+        )
+        lineage_matches = (
+            bool(used_sources)
+            and checkpoint_lineage.get("checkpoint_id") == checkpoint_id
+            and expected_bindings == recorded_bindings
+        )
+        grant_bindings_active = (
+            await training_sources_active(owner, used_sources, job)
+            if used_sources
+            else False
+        )
+        if job.get("checkpoint") and (
+            not lineage_matches or not grant_bindings_active
+        ):
+            if used_sources and not lineage_matches:
+                for source in used_sources:
+                    if source.get("training_grant_id") and source.get("source_sha256"):
+                        training_invalidations.record(
+                            owner, job, source, "checkpoint_lineage_mismatch"
+                        )
+            public = dict(job, checkpoint=None, availability="revoked")
+            for key in ("holdout", "vaultops_evaluation"):
+                evaluation = job.get(key) or {}
+                checkpoint_id = evaluation.get("candidate_checkpoint")
+                if (
+                    checkpoint_id
+                    and (job.get("checkpoint") or {}).get("path") == checkpoint_id
+                ):
+                    public[key] = dict(
+                        evaluation,
+                        candidate_checkpoint="sha256:" + digest(checkpoint_id),
+                    )
+            public["invalidation_events"] = training_invalidations.list_for_job(
+                owner, job["job_id"]
+            )
+            return public
+        if job.get("availability") == "revoked":
+            job = {
+                **job,
+                "invalidation_events": training_invalidations.list_for_job(
+                    owner, job["job_id"]
+                ),
+            }
         return job
 
     @app.exception_handler(Conflict)
@@ -972,6 +1078,7 @@ def create_app(url=None, access=None):
             "run": doc["run"],
             "proof": doc.get("proof"),
             "draft_rule": doc.get("draft_rule"),
+            "training_source_sha256": training_source_digest(doc),
         }
 
     @app.post("/v1/runs/{key}/clarify", responses=hosted_purpose_response)
@@ -1075,7 +1182,12 @@ def create_app(url=None, access=None):
     @app.post(
         "/v1/rl/jobs",
         status_code=201,
-        responses=hosted_purpose_response,
+        responses={
+            **hosted_purpose_response,
+            409: {
+                "description": "Training requires an active purpose grant for each exact source digest"
+            },
+        },
     )
     async def train(body: TrainingRequest, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
@@ -1138,6 +1250,17 @@ def create_app(url=None, access=None):
                 )
             training_products.add(doc["run"]["product"])
             reward = float(doc["proof"]["verified"])
+            if body.algorithm == "sft_masked" and reward == 0:
+                continue
+            source_sha256 = training_source_digest(doc)
+            training_grant = purpose_consents.active_grant(
+                owner, "training", source, source_sha256
+            )
+            if training_grant is None:
+                raise HTTPException(
+                    409,
+                    "Training requires an active purpose grant for the exact source digest",
+                )
             if fresh:
                 if not reward or doc["run"]["status"] not in TERMINAL:
                     raise HTTPException(
@@ -1145,8 +1268,6 @@ def create_app(url=None, access=None):
                         "Fresh sampling requires a completed source with a verified product artifact",
                     )
                 rollout_docs.append(doc)
-            if body.algorithm == "sft_masked" and reward == 0:
-                continue
             try:
                 turns = [TITOTurn.model_validate(t) for t in doc["turns"]]
                 lineage, version = episode_origin(turns)
@@ -1177,6 +1298,8 @@ def create_app(url=None, access=None):
                     policy_version=version,
                     turns_sha256=digest(doc["turns"]),
                     proof_sha256=digest(doc["proof"]),
+                    source_sha256=source_sha256,
+                    training_grant_id=training_grant["grant_id"],
                     skill_revisions=doc.get("skill_revisions"),
                     used_for_update=False,
                 )
@@ -1301,6 +1424,8 @@ def create_app(url=None, access=None):
                         raise ValueError("Training source withdrawn")
                     if await trajectories.list_revoked(owner, source_and_holdout_ids):
                         raise ValueError("Training source withdrawn")
+                    if not await training_sources_active(owner, source_manifest, job):
+                        raise ValueError("Training purpose grant expired or was withdrawn")
 
                 async def save_outcome():
                     try:
@@ -1342,6 +1467,10 @@ def create_app(url=None, access=None):
                             else "Sampling or training failed before a checkpoint was published."
                         )
                         job.update(status="failed", error=reason, checkpoint=None)
+                        if isinstance(exc, ValueError) and str(exc).startswith(
+                            "Training purpose grant"
+                        ):
+                            job["availability"] = "revoked"
                         return await save_outcome()
                     if isinstance(exc, IncompatibleTrainingTarget):
                         raise HTTPException(422, str(exc)) from exc
@@ -1352,6 +1481,29 @@ def create_app(url=None, access=None):
                 job["checkpoint_version"] = trainer.version
                 for entry in source_manifest:
                     entry["used_for_update"] = entry["run_id"] in trainer.used_sources
+                if job["checkpoint"]:
+                    used_sources = [
+                        entry
+                        for entry in source_manifest
+                        if entry["used_for_update"]
+                    ]
+                    job["checkpoint_lineage"] = {
+                        "checkpoint_id": job["checkpoint"]["checkpoint_id"],
+                        "sources": [
+                            {
+                                "run_id": entry["run_id"],
+                                "source_sha256": entry["source_sha256"],
+                                "training_grant_id": entry["training_grant_id"],
+                            }
+                            for entry in used_sources
+                        ],
+                    }
+                if job["checkpoint"] and not await training_sources_active(
+                    owner, used_sources, job,
+                ):
+                    job["checkpoint"] = None
+                    job["availability"] = "revoked"
+                    job["error"] = "Training authorization became inactive before publication."
                 if holdouts and job["checkpoint"]:
                     report = job["holdout"]
                     report["baseline_checkpoint"] = learner.reference_baseline_id

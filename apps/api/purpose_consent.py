@@ -251,10 +251,18 @@ class PurposeConsentLedger:
     def has_active_grant(
         self, tenant: str, purpose: str, source_ref: str, source_sha256: str
     ) -> bool:
-        return any(
-            grant["source_sha256"] == source_sha256 and grant["status"] == "active"
+        return self.active_grant(tenant, purpose, source_ref, source_sha256) is not None
+
+    def active_grant(
+        self, tenant: str, purpose: str, source_ref: str, source_sha256: str
+    ) -> dict | None:
+        """Resolve one exact active grant for an immutable source identity."""
+        matches = [
+            grant
             for grant in self.list(tenant, purpose, source_ref)
-        )
+            if grant["source_sha256"] == source_sha256 and grant["status"] == "active"
+        ]
+        return matches[-1] if matches else None
 
     def withdraw(self, tenant: str, actor: str, grant_id: str, reason: str) -> dict | None:
         with self.database.connect(tenant) as conn:

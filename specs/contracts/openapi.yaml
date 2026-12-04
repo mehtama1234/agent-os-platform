@@ -341,6 +341,7 @@ paths:
                 - run
                 - proof
                 - draft_rule
+                - training_source_sha256
                 properties:
                   run:
                     $ref: '#/components/schemas/AgentRun'
@@ -352,6 +353,9 @@ paths:
                     type:
                     - object
                     - 'null'
+                  training_source_sha256:
+                    type: string
+                    pattern: ^[a-f0-9]{64}$
         '404':
           description: Run unavailable to this tenant
   /v1/runs/{run_id}/stream:
@@ -628,7 +632,7 @@ paths:
         '404':
           description: A selected source is unavailable to this tenant
         '409':
-          description: Training permission for a selected source has been withdrawn
+          description: Training requires an active purpose grant for each exact source digest
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
           content:

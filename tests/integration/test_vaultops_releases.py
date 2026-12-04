@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from apps.api import vaultops_releases
 from apps.api.main import create_app
+from tests.support.training_consent import install_synthetic_training_grants
 
 ROUTING = "/v1/vaultops/routing"
 SHADOW = "/v1/vaultops/shadow"
@@ -21,6 +22,7 @@ def pilot(tmp_path, monkeypatch):
     monkeypatch.setenv(
         "VAULTOPS_RELEASE_OPERATORS", '{"demo":["Alex"],"other":["Alex"]}'
     )
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Alex"]}')
     monkeypatch.setenv("AGENT_POLICY", "mock")
     monkeypatch.setenv("AGENT_TRAINER", "offline")
     with TestClient(
@@ -30,6 +32,7 @@ def pilot(tmp_path, monkeypatch):
         )
     ) as client:
         client.headers["Authorization"] = "Bearer manager"
+        install_synthetic_training_grants(client)
         yield client
 
 
@@ -383,6 +386,24 @@ def test_trajectory_revocation_invalidates_release_candidate(pilot):
     )
 
 
+def test_training_grant_withdrawal_invalidates_release_candidate(pilot):
+    _, job = train(pilot)
+    grant_id = job["source_manifest"][0]["training_grant_id"]
+    withdrawn = pilot.post(
+        f"/v1/consents/grants/{grant_id}/withdraw",
+        json={"reason": "Synthetic grant withdrawal"},
+    )
+    assert withdrawn.status_code == 200, withdrawn.text
+    assert pilot.get(f"/v1/rl/jobs/{job['job_id']}").json()["availability"] == "revoked"
+
+    snapshots = reviewed(pilot, "-withdrawn-training-grant")
+    response = pilot.post(
+        ROUTING + "/evaluations", json=evaluation(job, snapshots)
+    )
+    assert response.status_code == 409
+    assert "training source revoked" in response.json()["detail"].lower()
+
+
 def test_replacement_competes_with_active_weights_and_revocation_restores_predecessor(
     pilot, monkeypatch
 ):
@@ -424,6 +445,17 @@ def test_replacement_competes_with_active_weights_and_revocation_restores_predec
             json=change("promote", proof["evaluation_id"], revision),
         )
         assert changed.is_success, changed.text
+    withdrawn = pilot.post(
+        f"/v1/consents/grants/{second['source_manifest'][0]['training_grant_id']}/withdraw",
+        json={"reason": "Synthetic active-release withdrawal"},
+    )
+    assert withdrawn.status_code == 200
+    visible_state = pilot.get(ROUTING + "/state").json()
+    assert [ref["job_id"] for ref in visible_state["stack"]] == [first["job_id"]]
+    assert (
+        pilot.post(ROUTING + "/predict", json=batch).json()["release"]["job_id"]
+        == first["job_id"]
+    )
     state = pilot.post(
         ROUTING + "/changes", json=change("revoke_checkpoint", second["job_id"], 2)
     ).json()
