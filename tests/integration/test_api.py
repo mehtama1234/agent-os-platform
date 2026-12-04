@@ -245,6 +245,86 @@ def test_published_openapi_covers_public_operations(api):
     ]["prompt_token_ids"]["maxItems"] == 131072
 
 
+def test_trajectory_integrity_route_checks_supported_record_without_granting_eligibility(api):
+    import hashlib
+    import sqlite3
+
+    started = api.post(
+        "/v1/runs",
+        json={
+            "tenant_id": "alpha",
+            "product": "scottystudio",
+            "task": "Create a persisted fixture run",
+            "clarify_first": True,
+        },
+    )
+    assert started.status_code == 201
+    run_id = started.json()["run_id"]
+    database_path = api.app.state.journal.engine.url.database
+    with sqlite3.connect(database_path) as connection:
+        revision, raw_document = connection.execute(
+            "SELECT revision, document FROM run_journal WHERE tenant = ? AND id = ?",
+            ("alpha", run_id),
+        ).fetchone()
+    document = json.loads(raw_document)
+    run_digest = hashlib.sha256(
+        json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    source_family_id = "family-1"
+    trajectory = {
+        "tenant_id": "alpha",
+        "trajectory_id": "trajectory-integrity-1",
+        "task_family": "fixture",
+        "source_family_id": source_family_id,
+        "evidence": [
+            {
+                "product": product,
+                "record_id": run_id if product == "scottystudio" else f"{product}-record",
+                "digest": run_digest if product == "scottystudio" else "a" * 64,
+                "version": f"run_journal:{revision}" if product == "scottystudio" else "v1",
+                "source_family_id": source_family_id,
+                "independently_verified": True,
+            }
+            for product in ("forgeproof", "vaultops", "citedesk", "scottystudio")
+        ],
+        "authority_grant_ref": "grant-claim",
+        "policy_ref": "policy-claim",
+        "model_checkpoint": "model-claim",
+        "tokenizer_revision": "tokenizer-claim",
+        "tito_qualified": True,
+        "sandbox_image_digest": "sha256:" + "b" * 64,
+        "verifier_version": "verifier-claim",
+        "proposed_action_ref": "action-claim",
+        "disposition": "resolved",
+        "independently_adjudicated": True,
+        "retention_until": "2030-01-01T00:00:00+00:00",
+        "consents": [],
+        "costs": {
+            "inference_usd": 0,
+            "sandbox_usd": 0,
+            "storage_usd": 0,
+            "connector_usd": 0,
+            "human_review_usd": 0,
+        },
+    }
+    submitted = api.post("/v1/trajectories", json=trajectory)
+    assert submitted.status_code == 201, submitted.text
+    report = api.get(f"/v1/trajectories/{trajectory['trajectory_id']}/integrity")
+    assert report.status_code == 200
+    payload = report.json()
+    checks = {item["product"]: item for item in payload["record_integrity_checks"]}
+    assert checks["scottystudio"]["record_integrity_status"] == "matched"
+    assert checks["scottystudio"]["record_digest"] == run_digest
+    assert checks["scottystudio"]["record_version"] == f"run_journal:{revision}"
+    assert all(checks[p]["record_integrity_status"] == "unavailable" for p in ("forgeproof", "vaultops", "citedesk"))
+    assert payload["independently_verified"] is False
+    assert payload["evaluation_eligible"] is False
+    assert payload["training_eligible"] is False
+    assert "Create a persisted fixture run" not in report.text
+    hidden = api.get(f"/v1/trajectories/{trajectory['trajectory_id']}/integrity", headers=BETA)
+    assert hidden.status_code == 404
+
+
 def test_request_slo_metrics_are_durable_and_tenant_scoped(api):
     assert api.get("/v1/vaultops/writes/intents").status_code == 200
     alpha = api.get("/v1/platform/slo?window_minutes=60")

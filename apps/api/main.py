@@ -40,6 +40,7 @@ from packages.plane3_flywheel.heldout import evaluate, freeze_case
 from packages.plane3_flywheel.lineage import episode_origin
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.trajectory_manifest import TrajectoryManifest
+from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
 from packages.plane3_flywheel.trajectory_store import TrajectoryStore
 from packages.plane3_flywheel.split_registry import (
     FreezeSplitRequest,
@@ -200,6 +201,7 @@ def create_app(url=None, access=None):
     app.state.tito_proxy = None
     reviews = ReviewStore(journal.engine, runtime.audit_page_size)
     trajectories = TrajectoryStore(journal.engine)
+    evidence_verifier = TrajectoryEvidenceVerifier(journal.engine)
     splits = SplitStore(journal.engine)
 
     tenant_header = APIKeyHeader(
@@ -321,6 +323,18 @@ def create_app(url=None, access=None):
             "manifest": payload,
             "revocation": revocation,
         }
+
+    @app.get("/v1/trajectories/{trajectory_id}/integrity")
+    async def verify_trajectory_record_integrity(trajectory_id: str, owner=Depends(tenant)):
+        """Check supported persisted record identity without granting eligibility."""
+        payload = await trajectories.get(owner, trajectory_id)
+        if payload is None:
+            raise HTTPException(404, "Trajectory unavailable")
+        manifest = TrajectoryManifest.model_validate(payload)
+        result = await evidence_verifier.verify(owner, manifest)
+        revocation = await trajectories.get_revocation(owner, trajectory_id)
+        result["revoked"] = revocation is not None
+        return result
 
     @app.post("/v1/trajectories/{trajectory_id}/revoke")
     async def revoke_trajectory(

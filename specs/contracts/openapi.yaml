@@ -70,6 +70,21 @@ paths:
           description: Unverified proposal
         '404':
           description: Trajectory unavailable
+  /v1/trajectories/{trajectory_id}/integrity:
+    get:
+      summary: Check persisted trajectory reference integrity
+      description: Read-only record identity check for supported products. This endpoint never establishes independent verification or evaluation/training eligibility.
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Record integrity results; unsupported references are unavailable
+        '404':
+          description: Trajectory unavailable
   /v1/trajectories/{trajectory_id}/revoke:
     post:
       summary: Revoke a trajectory proposal and invalidate dependent splits
