@@ -49,7 +49,7 @@ Configure distinct named operator credentials in `AGENT_TENANT_KEYS` and set `VA
 2. Sign in as an independent reviewer. Select the study, reopen the original exports, and record a judgment and rationale for each case. The sources stay read-only.
 3. As coordinator, refresh the counts, enter the reason for closing and select **Seal judgments and compare**. The report shows both workflows on the same adjudicated cases, unscored cases and available handling-time observations. Sealing is final.
 
-See the [comparison protocol](specs/ADRs/ADR-007-blinded-pilot-comparison.md) for the evidence retained, reviewer restrictions and interpretation of results.
+See the [comparison protocol](specs/ADRs/ADR-007-blinded-pilot-comparison.md) for the evidence retained, reviewer restrictions and interpretation of results. The [design-partner quickstart](docs/partners/VAULTOPS-DESIGN-PARTNER-QUICKSTART.md) links qualification, consent, provisioning, read-only import, adjudication, cost reporting, and closeout in owner order.
 
 The company thesis and M0–M4 gates are in the [production north star and execution roadmap](docs/vision/PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md). The [VaultOps pilot runbook](docs/vision/VAULTOPS-PILOT-RUNBOOK.md) covers operating procedures; [Compose and Render deployment](docs/deployment/SELF-HOSTED-COMPOSE-AND-RENDER.md) describes the shared container, migration role, and readiness checks.
 
