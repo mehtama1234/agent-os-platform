@@ -49,6 +49,6 @@ Build a list of ten warm-introduction candidates from Support Driven practitione
 
 ## Latest local validation
 
-After adding the audited operator procedure, the local SQLite-backed suite passed 202 tests with one PostgreSQL-only test skipped; the PostgreSQL 17 RLS/migration integration passed; dry-run smoke passed; Playwright passed all 40 cases; the frontend build and `git diff --check` passed. No live vLLM deployment qualification has occurred. The operator inspect/abandon path uses named operator credentials, returns status metadata without provider payloads, and records no-resample tombstones; hosted provider/retention rehearsal remains open.
+After adding the audited operator procedure, the local SQLite-backed suite passed 203 tests with one PostgreSQL-only test skipped; the PostgreSQL 17 RLS/migration integration passed; dry-run smoke passed; Playwright passed all 40 cases; the frontend build and `git diff --check` passed. No live vLLM deployment qualification has occurred. The operator inspect/abandon path uses named operator credentials, returns status metadata without provider payloads, records no-resample tombstones, refuses fresh or completed call abandonment, and requires distinct operator/shim/upstream credentials; hosted provider/retention rehearsal remains open.
 
 See [the production roadmap](PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md), [ADR-017](../../specs/ADRs/ADR-017-inference-and-sandbox-adapters.md), and the [deployment runbook](../deployment/SELF-HOSTED-COMPOSE-AND-RENDER.md).
