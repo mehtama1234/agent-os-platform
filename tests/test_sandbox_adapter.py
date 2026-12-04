@@ -14,8 +14,19 @@ def test_modal_requires_pinned_image_before_connecting(monkeypatch):
     monkeypatch.setenv("AGENT_SANDBOX", "modal")
     monkeypatch.setenv("MODAL_APP", "forgeproof")
     monkeypatch.setenv("MODAL_IMAGE_REF", "python:3.12-slim")
+    monkeypatch.setenv("MODAL_ENVIRONMENT", "pilot")
 
     with pytest.raises(ValueError, match="pin an image"):
+        run_locked_program("print('ok')", tenant_id="tenant-a", run_id="run-a")
+
+
+def test_modal_requires_explicit_environment_before_connecting(monkeypatch):
+    monkeypatch.setenv("AGENT_SANDBOX", "modal")
+    monkeypatch.setenv("MODAL_APP", "forgeproof")
+    monkeypatch.setenv("MODAL_IMAGE_REF", "registry.example/python@sha256:" + "a" * 64)
+    monkeypatch.delenv("MODAL_ENVIRONMENT", raising=False)
+
+    with pytest.raises(ValueError, match="MODAL_ENVIRONMENT"):
         run_locked_program("print('ok')", tenant_id="tenant-a", run_id="run-a")
 
 
@@ -50,8 +61,9 @@ def test_modal_uses_bounded_isolated_run_and_always_terminates(monkeypatch):
 
     class App:
         @staticmethod
-        def lookup(name):
+        def lookup(name, *, environment_name):
             assert name == "forgeproof"
+            assert environment_name == "pilot"
             return object()
 
     def create(**kwargs):
@@ -66,6 +78,7 @@ def test_modal_uses_bounded_isolated_run_and_always_terminates(monkeypatch):
     monkeypatch.setenv("AGENT_SANDBOX", "modal")
     monkeypatch.setenv("MODAL_APP", "forgeproof")
     monkeypatch.setenv("MODAL_IMAGE_REF", "registry.example/python@sha256:" + "a" * 64)
+    monkeypatch.setenv("MODAL_ENVIRONMENT", "pilot")
 
     result = run_locked_program_with_receipt(
         "print('PASS')", tenant_id="tenant-a", run_id="run-a"
@@ -73,6 +86,7 @@ def test_modal_uses_bounded_isolated_run_and_always_terminates(monkeypatch):
 
     assert result.output == "PASS"
     assert result.receipt.backend == "modal"
+    assert result.receipt.environment_name == "pilot"
     assert result.receipt.sandbox_id == "sb-test123"
     assert result.receipt.image_ref.endswith("a" * 64)
     assert result.receipt.terminated is True

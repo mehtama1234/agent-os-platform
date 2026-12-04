@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 @dataclass(frozen=True)
 class ExecutionReceipt:
     backend: str
+    environment_name: str | None
     sandbox_id: str | None
     image_ref: str | None
     tenant_tag: str | None
@@ -59,9 +60,14 @@ def run_locked_program_with_receipt(
         image_ref = os.environ.get("MODAL_IMAGE_REF", "")
         if not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", image_ref):
             raise ValueError("MODAL_IMAGE_REF must pin an image by sha256 digest")
+        environment_name = os.environ.get("MODAL_ENVIRONMENT", "").strip()
+        if not environment_name:
+            raise ValueError("MODAL_ENVIRONMENT must name the isolated Modal environment")
         import modal
 
-        app = modal.App.lookup(os.environ["MODAL_APP"])
+        app = modal.App.lookup(
+            os.environ["MODAL_APP"], environment_name=environment_name
+        )
         # Provider-side tags bind the sandbox to its tenant/run without placing
         # identifiers in the untrusted program's environment.
         tags = {
@@ -87,6 +93,7 @@ def run_locked_program_with_receipt(
         output = process.stdout.read().strip()
         receipt = ExecutionReceipt(
             backend="modal",
+            environment_name=environment_name,
             sandbox_id=sandbox.object_id,
             image_ref=image_ref,
             tenant_tag=tags["tenant"],
@@ -124,6 +131,7 @@ def run_locked_program_with_receipt(
         output = result.stdout.strip()
         receipt = ExecutionReceipt(
             backend="fixture",
+            environment_name=None,
             sandbox_id=None,
             image_ref=None,
             tenant_tag=_identity_tag(tenant_id),
