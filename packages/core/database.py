@@ -17,6 +17,7 @@ from sqlalchemy import (
     Float,
     Table,
     UniqueConstraint,
+    delete,
     insert,
     select,
     update,
@@ -44,7 +45,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "b9435a0176cd"
+SCHEMA_REVISION = "e89f6c1a2b34"
 
 metadata = MetaData()
 records = Table(
@@ -362,3 +363,16 @@ class Journal:
             )
             if result.rowcount != 1:
                 raise Conflict()
+
+    async def delete(self, tenant, key, revision):
+        """Delete one tenant journal record only if its observed revision is current."""
+        async with self.engine.begin() as connection:
+            await set_tenant_context(connection, tenant)
+            result = await connection.execute(
+                delete(records).where(
+                    records.c.tenant == tenant,
+                    records.c.id == key,
+                    records.c.revision == revision,
+                )
+            )
+            return result.rowcount == 1

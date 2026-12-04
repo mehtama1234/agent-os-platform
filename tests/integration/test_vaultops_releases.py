@@ -107,6 +107,60 @@ def change(action, target, revision):
     )
 
 
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_hosted_vaultops_model_scoring_and_promotion_fail_closed_without_consent(
+    tmp_path, monkeypatch, environment
+):
+    monkeypatch.setenv("AGENT_ENV", environment)
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv("VAULTOPS_RELEASE_OPERATORS", '{"demo":["Alex"]}')
+    manager = "m" * 40
+    reader = "r" * 40
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / f"{environment}-consent.db").as_posix(),
+        {"demo": {"Alex": manager, "Sam": reader}},
+    )
+    with TestClient(app) as client:
+        client.headers["Authorization"] = "Bearer " + manager
+        snapshots = {
+            key: json.loads((DATA / (key + ".json")).read_bytes())
+            for key in ("tickets", "billing")
+        }
+        for export in snapshots.values():
+            export["tenant_id"] = "demo"
+
+        scored = client.post(
+            ROUTING + "/evaluations",
+            json={"request_id": "a" * 32, "job_id": "b" * 32, "snapshots": snapshots},
+        )
+        promoted = client.post(
+            ROUTING + "/changes",
+            json=change("promote", "b" * 32, 0) | {"request_id": "c" * 32},
+        )
+        assert scored.status_code == 503
+        assert promoted.status_code == 503
+
+        state = vaultops_releases.empty_state()
+        state["stack"].append(
+            {
+                "job_id": "b" * 32,
+                "checkpoint_id": "checkpoint-saved-before-gate",
+                "sources": [],
+                "evaluation_id": "d" * 32,
+            }
+        )
+        client.portal.call(
+            client.app.state.journal.create,
+            "demo",
+            vaultops_releases.KEY,
+            state,
+        )
+        prediction = client.post(ROUTING + "/predict", json=snapshots)
+        assert prediction.status_code == 503
+        assert "consent grant" in prediction.json()["detail"]
+
+
 def test_release_rejects_reuse_rubber_stamp_and_unauthorized_operators(pilot):
     preview = reviewed(pilot, "-preview")
     _, job = train(pilot, preview)

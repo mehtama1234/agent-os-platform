@@ -1,0 +1,282 @@
+"""Tenant-scoped, source-bound purpose grants and immutable withdrawals."""
+
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, Field
+from sqlalchemy import Column, ForeignKeyConstraint, Index, PrimaryKeyConstraint, String, Table
+
+from packages.core.database import PilotDatabase, metadata
+
+
+ConsentPurpose = Literal[
+    "inference", "evaluation", "training", "retention", "provider_processing"
+]
+
+
+class GrantConflict(ValueError):
+    pass
+
+
+class InvalidGrant(ValueError):
+    pass
+
+
+class PurposeGrantInput(BaseModel):
+    grant_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    purpose: ConsentPurpose
+    source_ref: str = Field(
+        min_length=1,
+        max_length=256,
+        description="Opaque source identifier; do not include customer content or personal data",
+    )
+    source_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    agreement_ref: str = Field(
+        min_length=1,
+        max_length=256,
+        description="External agreement locator only; never copy agreement text here",
+    )
+    expires_at: AwareDatetime
+
+
+class PurposeGrantWithdrawal(BaseModel):
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class PurposeGrantWithdrawalRecord(BaseModel):
+    withdrawn_at: str
+    withdrawn_by: str
+    reason: str
+
+
+class PurposeGrantRecord(BaseModel):
+    tenant_id: str
+    grant_id: str
+    purpose: ConsentPurpose
+    source_ref: str
+    source_sha256: str
+    agreement_ref: str
+    granted_by: str
+    granted_at: str
+    expires_at: str
+    status: Literal["active", "expired", "withdrawn"]
+    withdrawal: PurposeGrantWithdrawalRecord | None
+
+
+class PurposeGrantList(BaseModel):
+    grants: list[PurposeGrantRecord]
+
+
+purpose_consent_grants = Table(
+    "purpose_consent_grants",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("grant_id", String(32), nullable=False),
+    Column("purpose", String(40), nullable=False),
+    Column("source_ref", String(256), nullable=False),
+    Column("source_sha256", String(64), nullable=False),
+    Column("agreement_ref", String(256), nullable=False),
+    Column("granted_by", String(128), nullable=False),
+    Column("granted_at", String, nullable=False),
+    Column("expires_at", String, nullable=False),
+    Column("intent_sha256", String(64), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "grant_id"),
+)
+Index(
+    "ix_purpose_consent_source",
+    purpose_consent_grants.c.tenant_id,
+    purpose_consent_grants.c.purpose,
+    purpose_consent_grants.c.source_ref,
+    purpose_consent_grants.c.source_sha256,
+)
+
+purpose_consent_withdrawals = Table(
+    "purpose_consent_withdrawals",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("grant_id", String(32), nullable=False),
+    Column("withdrawn_at", String, nullable=False),
+    Column("withdrawn_by", String(128), nullable=False),
+    Column("reason", String(512), nullable=False),
+    ForeignKeyConstraint(
+        ["tenant_id", "grant_id"],
+        ["purpose_consent_grants.tenant_id", "purpose_consent_grants.grant_id"],
+    ),
+    PrimaryKeyConstraint("tenant_id", "grant_id"),
+)
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def utc_stamp(value: datetime) -> str:
+    return value.astimezone(timezone.utc).isoformat()
+
+
+class PurposeConsentLedger:
+    """Stores grant attestations without storing agreement text or source records."""
+
+    def __init__(self, url: str):
+        self.database = PilotDatabase(url)
+
+    @staticmethod
+    def _record(row, withdrawal=None) -> dict:
+        if row is None:
+            return None
+        expires = datetime.fromisoformat(row["expires_at"])
+        withdrawn = withdrawal is not None
+        state = "withdrawn" if withdrawn else "expired" if expires <= utc_now() else "active"
+        return {
+            "tenant_id": row["tenant_id"],
+            "grant_id": row["grant_id"],
+            "purpose": row["purpose"],
+            "source_ref": row["source_ref"],
+            "source_sha256": row["source_sha256"],
+            "agreement_ref": row["agreement_ref"],
+            "granted_by": row["granted_by"],
+            "granted_at": row["granted_at"],
+            "expires_at": row["expires_at"],
+            "status": state,
+            "withdrawal": (
+                {
+                    "withdrawn_at": withdrawal["withdrawn_at"],
+                    "withdrawn_by": withdrawal["withdrawn_by"],
+                    "reason": withdrawal["reason"],
+                }
+                if withdrawn
+                else None
+            ),
+        }
+
+    def create(self, tenant: str, actor: str, grant: dict) -> dict:
+        expires = grant["expires_at"]
+        expires_at = utc_stamp(expires)
+        grant_id = grant["grant_id"]
+        intent = {
+            "purpose": grant["purpose"],
+            "source_ref": grant["source_ref"],
+            "source_sha256": grant["source_sha256"],
+            "agreement_ref": grant["agreement_ref"],
+            "granted_by": actor,
+            "expires_at": expires_at,
+        }
+        intent_hash = sha256(
+            json.dumps(intent, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        with self.database.connect(tenant) as conn:
+            prior = conn.execute(
+                "SELECT * FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
+                (tenant, grant_id),
+            ).fetchone()
+            if prior:
+                if prior["intent_sha256"] != intent_hash:
+                    raise GrantConflict("Grant ID is bound to a different intent")
+                withdrawal = conn.execute(
+                    "SELECT * FROM purpose_consent_withdrawals "
+                    "WHERE tenant_id = ? AND grant_id = ?",
+                    (tenant, grant_id),
+                ).fetchone()
+                return self._record(prior, withdrawal)
+            if expires <= utc_now():
+                raise InvalidGrant("Grant expiry must be in the future")
+            conn.execute(
+                "INSERT INTO purpose_consent_grants "
+                "(tenant_id, grant_id, purpose, source_ref, source_sha256, agreement_ref, "
+                "granted_by, granted_at, expires_at, intent_sha256) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT (tenant_id, grant_id) DO NOTHING",
+                (
+                    tenant,
+                    grant_id,
+                    grant["purpose"],
+                    grant["source_ref"],
+                    grant["source_sha256"],
+                    grant["agreement_ref"],
+                    actor,
+                    utc_stamp(utc_now()),
+                    expires_at,
+                    intent_hash,
+                ),
+            )
+            row = conn.execute(
+                "SELECT * FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
+                (tenant, grant_id),
+            ).fetchone()
+            if row["intent_sha256"] != intent_hash:
+                raise GrantConflict("Grant ID is bound to a different intent")
+            withdrawal = conn.execute(
+                "SELECT * FROM purpose_consent_withdrawals "
+                "WHERE tenant_id = ? AND grant_id = ?",
+                (tenant, grant_id),
+            ).fetchone()
+        return self._record(row, withdrawal)
+
+    def get(self, tenant: str, grant_id: str) -> dict | None:
+        with self.database.connect(tenant) as conn:
+            row = conn.execute(
+                "SELECT * FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
+                (tenant, grant_id),
+            ).fetchone()
+            withdrawal = conn.execute(
+                "SELECT * FROM purpose_consent_withdrawals WHERE tenant_id = ? AND grant_id = ?",
+                (tenant, grant_id),
+            ).fetchone()
+        return self._record(row, withdrawal)
+
+    def list(self, tenant: str, purpose: str, source_ref: str) -> list[dict]:
+        with self.database.connect(tenant) as conn:
+            rows = conn.execute(
+                "SELECT g.*, w.withdrawn_at, w.withdrawn_by, w.reason AS withdrawal_reason "
+                "FROM purpose_consent_grants AS g LEFT JOIN purpose_consent_withdrawals AS w "
+                "ON g.tenant_id = w.tenant_id AND g.grant_id = w.grant_id "
+                "WHERE g.tenant_id = ? AND g.purpose = ? AND g.source_ref = ? "
+                "ORDER BY g.granted_at, g.grant_id",
+                (tenant, purpose, source_ref),
+            ).fetchall()
+        result = []
+        for row in rows:
+            withdrawal = None
+            if row["withdrawn_at"] is not None:
+                withdrawal = {
+                    "withdrawn_at": row["withdrawn_at"],
+                    "withdrawn_by": row["withdrawn_by"],
+                    "reason": row["withdrawal_reason"],
+                }
+            result.append(self._record(row, withdrawal))
+        return result
+
+    def has_active_grant(
+        self, tenant: str, purpose: str, source_ref: str, source_sha256: str
+    ) -> bool:
+        return any(
+            grant["source_sha256"] == source_sha256 and grant["status"] == "active"
+            for grant in self.list(tenant, purpose, source_ref)
+        )
+
+    def withdraw(self, tenant: str, actor: str, grant_id: str, reason: str) -> dict | None:
+        with self.database.connect(tenant) as conn:
+            grant = conn.execute(
+                "SELECT * FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
+                (tenant, grant_id),
+            ).fetchone()
+            if grant is None:
+                return None
+            withdrawal = conn.execute(
+                "SELECT * FROM purpose_consent_withdrawals WHERE tenant_id = ? AND grant_id = ?",
+                (tenant, grant_id),
+            ).fetchone()
+            if withdrawal is None:
+                conn.execute(
+                    "INSERT INTO purpose_consent_withdrawals "
+                    "(tenant_id, grant_id, withdrawn_at, withdrawn_by, reason) "
+                    "VALUES (?, ?, ?, ?, ?) ON CONFLICT (tenant_id, grant_id) DO NOTHING",
+                    (tenant, grant_id, utc_stamp(utc_now()), actor, reason),
+                )
+                withdrawal = conn.execute(
+                    "SELECT * FROM purpose_consent_withdrawals WHERE tenant_id = ? AND grant_id = ?",
+                    (tenant, grant_id),
+                ).fetchone()
+        return self._record(grant, withdrawal)

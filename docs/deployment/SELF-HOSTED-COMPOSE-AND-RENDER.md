@@ -47,7 +47,7 @@ The blueprint also defines `agent-os-tito-shim`, a separately authenticated HTTP
 
 ### Tenant credential provisioning
 
-Generate a tenant credential bundle outside the repository with `python3 scripts/provision_tenant.py --tenant-id partner-one --operator Coordinator --operator Reviewer --release-operator Coordinator --output /secure/pilot-secrets/partner-one.json`. The command creates unique 32-byte URL-safe credentials, requires a named release operator, refuses to overwrite files, sets mode 0600, and prints no tokens. Merge `tenant_keys` into the protected `AGENT_TENANT_KEYS` map, and `release_operators` into `VAULTOPS_RELEASE_OPERATORS`; add reviewer names to `VAULTOPS_STUDY_REVIEWERS` only when an independent reviewer is approved. Load the merged values through the deployment secret manager, validate hosted configuration, then securely delete the temporary file. The helper does not provision a tenant in Render or replace secret-store access control.
+Generate a tenant credential bundle outside the repository with `python3 scripts/provision_tenant.py --tenant-id partner-one --operator Coordinator --operator Reviewer --release-operator Coordinator --output /secure/pilot-secrets/partner-one.json`. The command creates unique 32-byte URL-safe credentials, requires a named release operator, refuses to overwrite files, sets mode 0600, and prints no tokens. Merge `tenant_keys` into the protected `AGENT_TENANT_KEYS` map, and `release_operators` into `VAULTOPS_RELEASE_OPERATORS`; add reviewer names to `VAULTOPS_STUDY_REVIEWERS` only when an independent reviewer is approved. Set `AGENT_PURPOSE_GRANTORS` to a tenant-to-operator-name mapping only after the partner's data authority has been recorded; its names must match entries in `AGENT_TENANT_KEYS`. That mapping authorizes grant ledger writes, but it does not establish legal authority or enable hosted data routes. Load the merged values through the deployment secret manager, validate hosted configuration, then securely delete the temporary file. The helper does not provision a tenant in Render or replace secret-store access control.
 
 Before the first deploy, configure these service values in Render:
 
@@ -55,6 +55,7 @@ Before the first deploy, configure these service values in Render:
 - `DATABASE_URL`: Render's internal host/database with username `agent_os_app` and the same password. Use the `postgresql+asyncpg` scheme. Set the app role password to the `APP_DATABASE_PASSWORD` value.
 - `AGENT_TENANT_KEYS`: real tenant/operator credentials; use distinct values of at least 24 characters.
 - `VAULTOPS_STUDY_REVIEWERS` and `VAULTOPS_RELEASE_OPERATORS`: approved tenant role mappings.
+- `AGENT_PURPOSE_GRANTORS`: tenant-to-named-operator mapping for creating and withdrawing source-bound purpose grants; use only after recording partner authority.
 - `PILOT_SLO_THRESHOLDS`: optional tenant-specific alert limits agreed with pilot owners.
 - `TITO_UPSTREAM_URL` and `TITO_UPSTREAM_API_KEY`: leave empty until a provider passes live exact-token qualification.
 - For the API service, set `TITO_UPSTREAM_URL` to the shim's HTTPS URL and set `TITO_UPSTREAM_API_KEY` to the shared shim credential.

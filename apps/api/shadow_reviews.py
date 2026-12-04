@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Table,
     UniqueConstraint,
+    delete,
     func,
     insert,
     select,
@@ -38,6 +39,60 @@ events = Table(
 def digest(value):
     data = json.dumps(jsonable_encoder(value), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(data.encode()).hexdigest()
+
+
+async def purge_review_events(engine, owner, *, before, apply=False):
+    """Delete tenant audit events before an approved cutoff; keep malformed rows for review."""
+    if before.tzinfo is None or before.utcoffset() is None:
+        raise ValueError("review-event cutoff must include a timezone")
+    cutoff = before.astimezone(timezone.utc)
+    async with engine.connect() as conn:
+        await set_tenant_context(conn, owner)
+        rows = (
+            await conn.execute(
+                select(events.c.id, events.c.event).where(events.c.tenant == owner)
+            )
+        ).all()
+
+    candidate_ids = []
+    invalid_recorded_at = 0
+    for row in rows:
+        event = row.event
+        try:
+            raw_recorded_at = event.get("recorded_at") if isinstance(event, dict) else None
+            recorded_at = datetime.fromisoformat(raw_recorded_at)
+            if recorded_at.tzinfo is None or recorded_at.utcoffset() is None:
+                raise ValueError("recorded_at lacks timezone")
+        except (TypeError, ValueError):
+            invalid_recorded_at += 1
+            continue
+        if recorded_at.astimezone(timezone.utc) <= cutoff:
+            candidate_ids.append(row.id)
+
+    deleted_ids = []
+    if apply and candidate_ids:
+        async with engine.begin() as conn:
+            await set_tenant_context(conn, owner)
+            result = await conn.execute(
+                delete(events).where(
+                    events.c.tenant == owner,
+                    events.c.id.in_(candidate_ids),
+                ).returning(events.c.id)
+            )
+            deleted_ids = list(result.scalars().all())
+
+    return {
+        "status": "review_required" if invalid_recorded_at else "complete",
+        "tenant_id": owner,
+        "cutoff_at": cutoff.isoformat(),
+        "scanned": len(rows),
+        "candidate_count": len(candidate_ids),
+        "candidate_ids_sha256": digest(sorted(candidate_ids)),
+        "deleted": len(deleted_ids),
+        "deleted_ids_sha256": digest(sorted(deleted_ids)),
+        "invalid_or_missing_recorded_at": invalid_recorded_at,
+        "mode": "apply" if apply else "dry_run",
+    }
 
 
 def identified_report(owner, snapshots):

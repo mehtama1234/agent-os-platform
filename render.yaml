@@ -35,6 +35,8 @@ services:
         sync: false
       - key: VAULTOPS_RELEASE_OPERATORS
         sync: false
+      - key: AGENT_PURPOSE_GRANTORS
+        value: "{}"
       - key: TITO_UPSTREAM_URL
         sync: false
       - key: TITO_UPSTREAM_API_KEY

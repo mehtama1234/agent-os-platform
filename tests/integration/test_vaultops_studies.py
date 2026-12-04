@@ -1,15 +1,28 @@
 import json
 import asyncio
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import insert, select
 
 from apps.api.main import create_app
-from packages.core.database import records
+from apps.api.purpose_consent import PurposeConsentLedger
+from apps.api.shadow_reviews import events
+from apps.api.vaultops_studies import (
+    missing_study_grants,
+    purge_expired_studies,
+    source_bindings,
+    study_routes,
+)
+from apps.api.telemetry import PilotTelemetry
+from packages.core.database import Journal, records, set_tenant_context
+from packages.products.vaultops.shadow import ShadowInput
 from packages.products.vaultops.study import summarize
+from scripts.purge_vaultops_retention import run_purge
 
 
 SAMPLES = Path(__file__).resolve().parents[2] / "apps/web/public/shadow"
@@ -52,6 +65,12 @@ def test_blind_cohort_comparison(tmp_path, monkeypatch):
         role("coord")
         assert c.get("/v1/session").json()["study_role"] == "coordinator"
         assert c.post(ROOT, json=enrollment).status_code == 201
+        _, stored_study = asyncio.run(
+            app.state.journal.load("demo", "blind-study-" + study_id)
+        )
+        assert stored_study["source_bindings"] == source_bindings(
+            ShadowInput.model_validate(snapshots)
+        )
         header = c.post(ROOT, json=enrollment).json()
         assert header == dict(
             study_id=study_id, status="open", revision=0, enrolled=4, reviewed=0
@@ -311,3 +330,337 @@ def test_expired_study_is_not_reopenable(tmp_path, monkeypatch):
             app.state.journal.save("demo", "blind-study-" + study_id, revision, study)
         )
         assert c.get(ROOT + "/" + study_id).status_code == 410
+        assert asyncio.run(
+            app.state.journal.load("demo", "blind-study-" + study_id)
+        ) is None
+
+
+def test_retention_purge_dry_run_apply_and_tenant_scope(tmp_path):
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "purge.db").as_posix()
+    app = create_app(db_url, {"demo": "coord", "beta": "beta"})
+    with TestClient(app):
+        asyncio.run(
+            app.state.journal.create(
+                "demo", "blind-study-expired", {"retention_until": "2000-01-01T00:00:00+00:00"}
+            )
+        )
+        asyncio.run(
+            app.state.journal.create(
+                "demo", "blind-study-invalid", {"status": "open"}
+            )
+        )
+        asyncio.run(
+            app.state.journal.create("demo", "blind-study-malformed", [])
+        )
+        asyncio.run(
+            app.state.journal.create(
+                "beta", "blind-study-expired", {"retention_until": "2000-01-01T00:00:00+00:00"}
+            )
+        )
+
+        preview = asyncio.run(
+            purge_expired_studies(app.state.journal, "demo", apply=False)
+        )
+        assert preview["mode"] == "dry_run"
+        assert preview["expired_candidates"] == 1
+        assert len(preview["candidate_study_ids_sha256"]) == 64
+        assert preview["deleted"] == 0
+        assert preview["invalid_or_missing_deadline"] == 2
+        operator_report = asyncio.run(
+            run_purge(db_url, ["demo"], apply=False)
+        )
+        assert operator_report["status"] == "review_required"
+        assert asyncio.run(
+            app.state.journal.load("demo", "blind-study-expired")
+        ) is not None
+
+        applied = asyncio.run(
+            purge_expired_studies(app.state.journal, "demo", apply=True)
+        )
+        assert applied["deleted"] == 1
+        assert len(applied["deleted_study_ids_sha256"]) == 64
+        assert asyncio.run(
+            app.state.journal.load("demo", "blind-study-expired")
+        ) is None
+        assert asyncio.run(
+            app.state.journal.load("beta", "blind-study-expired")
+        ) is not None
+
+
+def test_legacy_shadow_event_purge_uses_tenant_specific_retention_and_dry_run(
+    tmp_path,
+):
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "review-purge.db").as_posix()
+    app = create_app(db_url, {"demo": "coord", "beta": "beta"})
+    now = datetime.now(timezone.utc)
+    with TestClient(app):
+        async def seed():
+            async with app.state.journal.engine.begin() as conn:
+                for tenant_id, case_id, recorded_at in (
+                    ("demo", "expired-case", now - timedelta(days=90)),
+                    ("demo", "recent-case", now - timedelta(days=2)),
+                    ("demo", "malformed-case", "not-a-date"),
+                    ("beta", "other-tenant-case", now - timedelta(days=90)),
+                ):
+                    await set_tenant_context(conn, tenant_id)
+                    stamp = (
+                        recorded_at.isoformat()
+                        if isinstance(recorded_at, datetime)
+                        else recorded_at
+                    )
+                    await conn.execute(
+                        insert(events).values(
+                            tenant=tenant_id,
+                            case_id=case_id,
+                            revision=1,
+                            event={"recorded_at": stamp, "reason": "fixture"},
+                        )
+                    )
+
+        asyncio.run(seed())
+        unconfigured = asyncio.run(run_purge(db_url, ["demo"], apply=False))
+        assert unconfigured["status"] == "review_required"
+        assert unconfigured["status_applies_to_scope_only"] is True
+        assert "provider-side records, backups, logs, and operator exports" in unconfigured[
+            "excluded_scope"
+        ]
+        assert (
+            unconfigured["tenants"][0]["legacy_shadow_audit"]["status"]
+            == "not_configured"
+        )
+
+        preview = asyncio.run(
+            run_purge(
+                db_url,
+                ["demo"],
+                apply=False,
+                review_event_retention_days={"demo": 30},
+            )
+        )
+        audit_preview = preview["tenants"][0]["legacy_shadow_audit"]
+        assert audit_preview["mode"] == "dry_run"
+        assert audit_preview["candidate_count"] == 1
+        assert audit_preview["invalid_or_missing_recorded_at"] == 1
+        assert audit_preview["deleted"] == 0
+
+        applied = asyncio.run(
+            run_purge(
+                db_url,
+                ["demo"],
+                apply=True,
+                review_event_retention_days={"demo": 30},
+            )
+        )
+        audit_result = applied["tenants"][0]["legacy_shadow_audit"]
+        assert audit_result["deleted"] == 1
+        assert len(audit_result["deleted_ids_sha256"]) == 64
+
+        async def case_ids(tenant_id):
+            async with app.state.journal.engine.connect() as conn:
+                await set_tenant_context(conn, tenant_id)
+                result = await conn.execute(
+                    select(events.c.case_id).where(events.c.tenant == tenant_id)
+                )
+                return set(result.scalars().all())
+
+        assert asyncio.run(case_ids("demo")) == {"recent-case", "malformed-case"}
+        assert asyncio.run(case_ids("beta")) == {"other-tenant-case"}
+
+
+def test_retention_purge_removes_study_with_withdrawn_exact_source_grant(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"]}')
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "revoked-purge.db").as_posix()
+    app = create_app(db_url, {"demo": {"Coordinator": "coord", "Judge": "judge"}})
+    snapshots = ShadowInput.model_validate(
+        {key: sample(key) for key in ("tickets", "billing")}
+    )
+    bindings = source_bindings(snapshots)
+    expires = datetime.now(timezone.utc) + timedelta(days=1)
+
+    with TestClient(app):
+        ledger = app.state.purpose_consents
+        grant_ids = {}
+        for binding_index, binding in enumerate(bindings):
+            for purpose_index, purpose in enumerate(("evaluation", "retention")):
+                grant_id = f"{binding_index * 2 + purpose_index + 1:032x}"
+                grant_ids[binding["source_ref"], purpose] = grant_id
+                ledger.create(
+                    "demo",
+                    "consent-admin",
+                    {
+                        "grant_id": grant_id,
+                        "purpose": purpose,
+                        "source_ref": binding["source_ref"],
+                        "source_sha256": binding["source_sha256"],
+                        "agreement_ref": "agreement:pilot-1",
+                        "expires_at": expires,
+                    },
+                )
+        study_key = "blind-study-revoked"
+        asyncio.run(
+            app.state.journal.create(
+                "demo",
+                study_key,
+                {
+                    "retention_until": expires.isoformat(),
+                    "source_bindings": bindings,
+                },
+            )
+        )
+        ledger.withdraw(
+            "demo",
+            "consent-admin",
+            grant_ids[bindings[0]["source_ref"], "evaluation"],
+            "evaluation withdrawn",
+        )
+
+        preview = asyncio.run(
+            purge_expired_studies(
+                app.state.journal,
+                "demo",
+                purpose_consents=ledger,
+                apply=False,
+            )
+        )
+        assert preview["expired_candidates"] == 0
+        assert preview["consent_invalid_candidates"] == 1
+        assert preview["deleted"] == 0
+
+        applied = asyncio.run(
+            purge_expired_studies(
+                app.state.journal,
+                "demo",
+                purpose_consents=ledger,
+                apply=True,
+            )
+        )
+        assert applied["consent_invalid_candidates"] == 1
+        assert applied["deleted"] == 1
+        assert asyncio.run(app.state.journal.load("demo", study_key)) is None
+
+
+def test_study_source_bindings_require_exact_evaluation_and_retention_grants(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"]}')
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "grants.db").as_posix()
+    app = create_app(db_url, {"demo": {"Coordinator": "coord", "Judge": "judge"}})
+    snapshots = ShadowInput.model_validate(
+        {key: sample(key) for key in ("tickets", "billing")}
+    )
+    bindings = source_bindings(snapshots)
+    grants = {}
+    expires = datetime.now(timezone.utc) + timedelta(days=1)
+
+    with TestClient(app):
+        ledger = app.state.purpose_consents
+        for binding_index, binding in enumerate(bindings):
+            for purpose_index, purpose in enumerate(("evaluation", "retention")):
+                grant_id = f"{binding_index * 2 + purpose_index + 1:032x}"
+                grants[binding["source_ref"], purpose] = grant_id
+                ledger.create(
+                    "demo",
+                    "consent-admin",
+                    {
+                        "grant_id": grant_id,
+                        "purpose": purpose,
+                        "source_ref": binding["source_ref"],
+                        "source_sha256": binding["source_sha256"],
+                        "agreement_ref": "agreement:pilot-1",
+                        "expires_at": expires,
+                    },
+                )
+
+        assert missing_study_grants(ledger, "demo", bindings) == []
+        mismatched = [dict(bindings[0], source_sha256="0" * 64)]
+        assert len(missing_study_grants(ledger, "demo", mismatched)) == 2
+        assert len(missing_study_grants(ledger, "demo", [{"source_ref": "legacy"}])) == 2
+
+        ledger.withdraw(
+            "demo",
+            "consent-admin",
+            grants[bindings[0]["source_ref"], "evaluation"],
+            "evaluation withdrawn",
+        )
+        assert missing_study_grants(ledger, "demo", bindings) == [
+            ("evaluation", bindings[0]["source_ref"])
+        ]
+
+
+def test_hosted_study_handler_requires_exact_grants_and_purges_on_withdrawal(tmp_path):
+    from types import SimpleNamespace
+
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "hosted-study.db").as_posix()
+    journal = Journal(db_url)
+    asyncio.run(journal.open())
+    ledger = PurposeConsentLedger(db_url)
+    telemetry = PilotTelemetry(journal.engine)
+    runtime = SimpleNamespace(environment="staging", study_retention_days=90)
+
+    def identify(request: Request):
+        request.state.operator = "Coordinator"
+        request.state.blind_reviewer = False
+        return "demo"
+
+    def tenant():
+        return "demo"
+
+    app = FastAPI()
+    app.include_router(
+        study_routes(
+            journal,
+            identify,
+            tenant,
+            {"demo": ["Judge"]},
+            telemetry,
+            runtime,
+            ledger,
+        )
+    )
+    snapshots = {key: sample(key) for key in ("tickets", "billing")}
+    body = {
+        "study_id": "e" * 32,
+        "snapshots": snapshots,
+        "protocol": sample("study-protocol"),
+    }
+    bindings = source_bindings(ShadowInput.model_validate(snapshots))
+
+    with TestClient(app) as client:
+        missing_grants = client.post(ROOT, json=body)
+        assert missing_grants.status_code == 403, missing_grants.text
+        expires = datetime.now(timezone.utc) + timedelta(days=1)
+        grant_ids = {}
+        for binding_index, binding in enumerate(bindings):
+            for purpose_index, purpose in enumerate(("evaluation", "retention")):
+                grant_id = f"{binding_index * 2 + purpose_index + 1:032x}"
+                grant_ids[binding["source_ref"], purpose] = grant_id
+                ledger.create(
+                    "demo",
+                    "consent-admin",
+                    {
+                        "grant_id": grant_id,
+                        "purpose": purpose,
+                        "source_ref": binding["source_ref"],
+                        "source_sha256": binding["source_sha256"],
+                        "agreement_ref": "agreement:pilot-1",
+                        "expires_at": expires,
+                    },
+                )
+        assert client.post(ROOT, json=body).status_code == 201
+        ledger.withdraw(
+            "demo",
+            "consent-admin",
+            grant_ids[bindings[0]["source_ref"], "evaluation"],
+            "evaluation withdrawn",
+        )
+        listing = client.get(ROOT)
+        assert listing.status_code == 200
+        assert listing.json()["studies"] == []
+        assert asyncio.run(
+            journal.load("demo", "blind-study-" + body["study_id"])
+        ) is None
+        assert client.get(ROOT + "/" + body["study_id"]).status_code == 404
+
+    asyncio.run(journal.engine.dispose())

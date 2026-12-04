@@ -45,7 +45,7 @@ def launch(api, product):
     return "/v1/runs/" + r.json()["run_id"]
 
 
-def test_forgeproof_run_is_disabled_in_production_without_qualified_sandbox(tmp_path, monkeypatch):
+def test_forgeproof_run_is_disabled_by_hosted_purpose_gate(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_ENV", "production")
     monkeypatch.setenv("AGENT_POLICY", "mock")
     monkeypatch.setenv("AGENT_SANDBOX", "fixture")
@@ -62,7 +62,178 @@ def test_forgeproof_run_is_disabled_in_production_without_qualified_sandbox(tmp_
             json={"tenant_id": "tenant-a", "product": "forgeproof", "task": "verify patch"},
         )
     assert response.status_code == 503
-    assert "sandbox" in response.json()["detail"]
+    assert "consent grant" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_hosted_training_and_checkpoint_scoring_fail_closed_without_purpose_consent(
+    tmp_path, monkeypatch, environment
+):
+    monkeypatch.setenv("AGENT_ENV", environment)
+    token = "tenant-a-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "production-consent.sqlite3").as_posix(),
+        {"tenant-a": token},
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/rl/jobs",
+            headers={"Authorization": "Bearer " + token},
+            json={
+                "tenant_id": "tenant-a",
+                "base_model": "model-v1",
+                "algorithm": "sft_masked",
+                "source_run_ids": ["source-run"],
+                "holdout_run_ids": ["holdout-run"],
+            },
+        )
+    assert response.status_code == 503
+    assert "purpose-specific consent" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("post", "/v1/vaultops/studies"),
+        ("get", "/v1/vaultops/studies"),
+        ("post", "/v1/vaultops/shadow/reconcile"),
+        ("post", "/v1/vaultops/shadow/cases/test-case/decisions"),
+        ("get", "/v1/vaultops/shadow/audit"),
+        ("get", "/v1/vaultops/routing/evaluations/prior-evaluation"),
+        ("get", "/v1/rl/jobs/prior-job"),
+        ("get", "/v1/tito/runs"),
+        ("post", "/v1/tito/completions"),
+        ("post", "/v1/tito/contextual-learner/evaluate"),
+        ("post", "/v1/skills/ablate"),
+        ("post", "/v1/evals/score"),
+        ("post", "/v1/platform/closed-loop/run"),
+        ("get", "/v1/platform/closed-loop/cycles?tenant_id=tenant-a"),
+        ("post", "/v1/flywheel/fast-loop/propose"),
+        ("post", "/v1/flywheel/fast-loop/prune"),
+        ("get", "/v1/flywheel/fast-loop/patches?tenant_id=tenant-a"),
+        ("get", "/v1/vaultops/routing/state"),
+        ("post", "/v1/vaultops/routing/predict"),
+        ("get", "/v1/forgeproof/pilot/bundles?tenant_id=tenant-a"),
+        ("get", "/v1/citedesk/pilot/corpus"),
+        ("post", "/v1/runs"),
+        ("get", "/v1/runs/untrusted-run-id"),
+        ("post", "/v1/proxy/execute"),
+        ("post", "/v1/trajectories"),
+        ("get", "/v1/trajectories/untrusted-trajectory-id"),
+        ("post", "/v1/trajectory-splits"),
+        ("get", "/v1/trajectory-splits/untrusted-split-id"),
+        ("post", "/v1/citedesk/pilot/query"),
+        ("post", "/v1/citedesk/pilot/policy/resolve"),
+        ("post", "/v1/citedesk/pilot/verify"),
+    ],
+)
+def test_hosted_customer_data_purposes_fail_closed_without_scoped_consent(
+    tmp_path, monkeypatch, environment, method, path
+):
+    monkeypatch.setenv("AGENT_ENV", environment)
+    token = "tenant-a-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "purpose-consent.sqlite3").as_posix(),
+        {"tenant-a": token},
+    )
+    with TestClient(app) as client:
+        unauthenticated = client.request(
+            method.upper(), path, json={} if method == "post" else None
+        )
+        response = client.request(
+            method.upper(),
+            path,
+            headers={"Authorization": "Bearer " + token},
+            json={} if method == "post" else None,
+        )
+    assert unauthenticated.status_code == 401, (path, unauthenticated.text)
+    assert unauthenticated.headers["Cache-Control"] == "no-store"
+    assert response.status_code == 503, (path, response.text)
+    assert response.headers["Cache-Control"] == "no-store"
+    assert "consent grant" in response.json()["detail"]
+
+
+def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    contract = yaml.safe_load((root / "specs/contracts/openapi.yaml").read_bytes())
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "openapi-purpose-consent.sqlite3").as_posix(),
+        {"tenant-a": "tenant-a-token-with-sufficient-length"},
+    )
+    operations = [
+        ("post", "/v1/rl/jobs"),
+        ("get", "/v1/rl/jobs/{key}"),
+        ("post", "/v1/vaultops/routing/evaluations"),
+        ("get", "/v1/vaultops/routing/evaluations/{evaluation_id}"),
+        ("post", "/v1/vaultops/routing/changes"),
+        ("post", "/v1/vaultops/studies"),
+        ("get", "/v1/vaultops/studies/{study_id}/results"),
+        ("post", "/v1/vaultops/shadow/reconcile"),
+        ("post", "/v1/vaultops/shadow/cases/{case_id}/decisions"),
+        ("get", "/v1/vaultops/shadow/audit"),
+        ("post", "/v1/evals/score"),
+        ("post", "/v1/skills/ablate"),
+        ("post", "/v1/tito/completions"),
+        ("post", "/v1/tito/turns"),
+        ("post", "/v1/tito/ingest"),
+        ("get", "/v1/tito/runs"),
+        ("post", "/v1/tito/contextual-learner/evaluate"),
+        ("post", "/v1/citedesk/pilot/query"),
+        ("post", "/v1/citedesk/pilot/policy/resolve"),
+        ("post", "/v1/citedesk/pilot/verify"),
+        ("post", "/v1/platform/closed-loop/run"),
+        ("get", "/v1/platform/closed-loop/cycles"),
+        ("post", "/v1/flywheel/fast-loop/propose"),
+        ("post", "/v1/flywheel/fast-loop/prune"),
+        ("get", "/v1/flywheel/fast-loop/patches"),
+        ("get", "/v1/vaultops/routing/state"),
+        ("get", "/v1/vaultops/routing/evaluations/{evaluation_id}"),
+        ("post", "/v1/vaultops/routing/predict"),
+        ("post", "/v1/vaultops/routing/changes"),
+        ("get", "/v1/forgeproof/pilot/bundles"),
+        ("post", "/v1/forgeproof/pilot/verify"),
+        ("get", "/v1/citedesk/pilot/corpus"),
+        ("post", "/v1/runs"),
+        ("get", "/v1/runs/{key}"),
+        ("post", "/v1/runs/{key}/clarify"),
+        ("post", "/v1/runs/{key}/approve"),
+        ("get", "/v1/runs/{key}/stream"),
+        ("post", "/v1/proxy/execute"),
+        ("post", "/v1/trajectories"),
+        ("get", "/v1/trajectories/{trajectory_id}"),
+        ("get", "/v1/trajectories/{trajectory_id}/integrity"),
+        ("post", "/v1/trajectory-splits"),
+        ("get", "/v1/trajectory-splits/{split_id}"),
+    ]
+    live = app.openapi()["paths"]
+    for method, path in operations:
+        assert "503" in live[path][method]["responses"], (method, path, "live")
+        assert "503" in contract["paths"][path][method]["responses"], (
+            method,
+            path,
+            "contract",
+        )
+
+
+def test_hosted_source_revocation_remains_available_during_data_hold(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("AGENT_ENV", "staging")
+    token = "tenant-a-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "revocation-control.sqlite3").as_posix(),
+        {"tenant-a": token},
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/trajectories/missing-source/revoke",
+            headers={"Authorization": "Bearer " + token},
+            json={"reason": "Source grant withdrawn"},
+        )
+    assert response.status_code == 404
 
 
 def test_training_holdout_uses_frozen_verified_actions(api, monkeypatch):

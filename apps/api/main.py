@@ -78,6 +78,16 @@ from .telemetry import PilotTelemetry
 from .service_telemetry import ServiceTelemetry, evaluate_slo
 from .vaultops_controls import VaultOpsWriteControls
 from .learning_controls import LearningControls
+from .purpose_consent import (
+    GrantConflict,
+    InvalidGrant,
+    PurposeConsentLedger,
+    ConsentPurpose,
+    PurposeGrantInput,
+    PurposeGrantList,
+    PurposeGrantRecord,
+    PurposeGrantWithdrawal,
+)
 from .release_cohorts import reserve
 from .vaultops_releases import KEY as RELEASE_STATE_KEY, release_routes
 from .proxy import execute_preview
@@ -126,6 +136,7 @@ def create_app(url=None, access=None):
     )
     write_controls = VaultOpsWriteControls(database_url)
     learning_controls = LearningControls(database_url)
+    purpose_consents = PurposeConsentLedger(database_url)
     tokens = (
         access
         if access is not None
@@ -218,6 +229,27 @@ def create_app(url=None, access=None):
         os.getenv("VAULTOPS_STUDY_REVIEWERS", "{}"), "VAULTOPS_STUDY_REVIEWERS"
     )
     validate_reviewer_config(tokens, blind_reviewers)
+    purpose_grantors = parse_json_mapping(
+        os.getenv("AGENT_PURPOSE_GRANTORS", "{}"), "AGENT_PURPOSE_GRANTORS"
+    )
+    if not isinstance(purpose_grantors, dict) or any(
+        not isinstance(names, list)
+        or not names
+        or not all(isinstance(name, str) and name for name in names)
+        for names in purpose_grantors.values()
+    ):
+        raise ValueError("AGENT_PURPOSE_GRANTORS must map tenants to non-empty operator-name lists")
+    if set(purpose_grantors) - set(tokens):
+        raise ValueError("AGENT_PURPOSE_GRANTORS contains an unknown tenant")
+    for grantor_tenant, operators in purpose_grantors.items():
+        tenant_credentials = tokens[grantor_tenant]
+        named_credentials = (
+            tenant_credentials if isinstance(tenant_credentials, dict) else {}
+        )
+        if not set(operators).issubset(named_credentials):
+            raise ValueError(
+                "AGENT_PURPOSE_GRANTORS must name operators with tenant credentials"
+            )
     telemetry = PilotTelemetry(journal.engine)
     service_telemetry = ServiceTelemetry(journal.engine)
     app.state.runtime = runtime
@@ -225,7 +257,85 @@ def create_app(url=None, access=None):
     app.state.service_telemetry = service_telemetry
     app.state.vaultops_write_controls = write_controls
     app.state.learning_controls = learning_controls
+    app.state.purpose_consents = purpose_consents
     app.state.auth_enforced = bool(tokens)
+
+    def hosted_purpose_consent_gate(request: Request) -> bool:
+        """Fail closed until each hosted data purpose has a durable grant registry."""
+        if runtime.environment not in {"staging", "production"}:
+            return False
+        path = request.url.path
+        method = request.method.upper()
+
+        def under(prefix: str) -> bool:
+            return path == prefix or path.startswith(prefix + "/")
+
+        # These reads can expose records already accepted by an older hosted build.
+        if under("/v1/vaultops/studies"):
+            return True
+        # The legacy reconcile/decision API bypasses the grant-bound study flow.
+        if under("/v1/vaultops/shadow"):
+            return True
+        # Release state, evaluations, predictions, and rollback/revocation history
+        # all expose or act on evidence derived from partner exports.
+        if under("/v1/vaultops/routing"):
+            return True
+        # Proposed manifests and grouped splits contain unverified product and
+        # source lineage. Keep them unavailable until their source grants and
+        # retention are checked; preserve the explicit source-revocation action.
+        if under("/v1/trajectories"):
+            if method == "POST" and path.endswith("/revoke"):
+                return False
+            return True
+        if under("/v1/trajectory-splits"):
+            return True
+        # Generic runs may contain partner prompts or persisted responses.
+        if under("/v1/runs") or path == "/v1/proxy/execute":
+            return True
+        if path == "/v1/rl/jobs" or (
+            path.startswith("/v1/rl/jobs/") and not path.endswith("/interrupt")
+        ):
+            return True
+        if under("/v1/tito/runs"):
+            return True
+        if under("/v1/platform/closed-loop"):
+            return True
+        if under("/v1/flywheel/fast-loop"):
+            return True
+        # These routers can return tenant evidence or accept supplied source data.
+        if under("/v1/forgeproof/pilot") or under("/v1/citedesk/pilot"):
+            return True
+        # These routes accept user or partner material, invoke a model, or persist simulated outcomes.
+        gated = {
+            ("POST", "/v1/tito/completions"),
+            ("POST", "/v1/tito/contextual-learner/evaluate"),
+            ("POST", "/v1/skills/ablate"),
+            ("POST", "/v1/evals/score"),
+            ("POST", "/v1/platform/closed-loop/run"),
+            ("POST", "/v1/flywheel/fast-loop/propose"),
+            ("POST", "/v1/flywheel/fast-loop/prune"),
+            ("POST", "/v1/citedesk/pilot/query"),
+            ("POST", "/v1/citedesk/pilot/policy/resolve"),
+            ("POST", "/v1/citedesk/pilot/verify"),
+        }
+        return (method, path) in gated
+
+    hosted_purpose_response = {
+        503: {
+            "model": PilotError,
+            "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+        }
+    }
+
+    def authenticated_identity(auth: str):
+        if runtime.allow_demo_auth and not tokens and not auth:
+            return "demo", None
+        for name, grant in tokens.items():
+            credentials = grant if isinstance(grant, dict) else {None: grant}
+            for operator, key in credentials.items():
+                if key and hmac.compare_digest(auth.encode(), key.encode()):
+                    return name, operator
+        return None
 
     def identify(
         request: Request,
@@ -233,26 +343,50 @@ def create_app(url=None, access=None):
         session_key=Depends(tenant_cookie),
     ):
         auth = (authorization or "").removeprefix("Bearer ") or session_key or ""
-        if runtime.allow_demo_auth and not tokens and not auth:
-            request.state.tenant_id = "demo"
-            return "demo"
-        for name, grant in tokens.items():
-            credentials = grant if isinstance(grant, dict) else {None: grant}
-            for operator, key in credentials.items():
-                if key and hmac.compare_digest(auth.encode(), key.encode()):
-                    request.state.tenant_id = name
-                    request.state.operator = operator
-                    request.state.blind_reviewer = operator in blind_reviewers.get(
-                        name, []
-                    )
-                    return name
-        raise HTTPException(401, "Tenant credential required")
+        identity = authenticated_identity(auth)
+        if identity is None:
+            raise HTTPException(401, "Tenant credential required")
+        owner, operator = identity
+        request.state.tenant_id = owner
+        request.state.operator = operator
+        request.state.blind_reviewer = operator in blind_reviewers.get(owner, [])
+        return owner
 
     @app.middleware("http")
     async def collect_service_metrics(request: Request, call_next):
         started = time.perf_counter()
         status_code = 500
         try:
+            if hosted_purpose_consent_gate(request):
+                auth = (
+                    (request.headers.get("authorization") or "").removeprefix("Bearer ")
+                    or request.cookies.get("agent_session")
+                    or ""
+                )
+                identity = authenticated_identity(auth)
+                if identity is None:
+                    status_code = 401
+                    response = JSONResponse(
+                        status_code=401,
+                        content={"detail": "Tenant credential required"},
+                    )
+                    response.headers["Cache-Control"] = "no-store"
+                    return response
+                owner, operator = identity
+                request.state.tenant_id = owner
+                request.state.operator = operator
+                request.state.blind_reviewer = operator in blind_reviewers.get(
+                    owner, []
+                )
+                status_code = 503
+                response = JSONResponse(
+                    status_code=503,
+                    content={
+                        "detail": "This hosted data purpose is disabled until purpose-specific consent grants with scope and revocation are enforced."
+                    },
+                )
+                response.headers["Cache-Control"] = "no-store"
+                return response
             response = await call_next(request)
             status_code = response.status_code
             return response
@@ -276,6 +410,88 @@ def create_app(url=None, access=None):
             )
         return owner
 
+    def purpose_grantor(request: Request, owner=Depends(tenant)):
+        actor = getattr(request.state, "operator", None)
+        if actor not in purpose_grantors.get(owner, []):
+            raise HTTPException(403, "Configured purpose-grant authority required")
+        return owner, actor
+
+    consent_authority_errors = {
+        403: {
+            "model": PilotError,
+            "description": "Configured purpose-grant authority required",
+        }
+    }
+
+    @app.post(
+        "/v1/consents/grants",
+        status_code=201,
+        response_model=PurposeGrantRecord,
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            409: {"model": PilotError, "description": "Grant ID belongs to a different intent"},
+        },
+    )
+    def create_purpose_grant(
+        body: PurposeGrantInput, auth=Depends(purpose_grantor)
+    ):
+        owner, actor = auth
+        try:
+            return purpose_consents.create(owner, actor, body.model_dump())
+        except InvalidGrant as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except GrantConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get(
+        "/v1/consents/grants",
+        response_model=PurposeGrantList,
+        responses=consent_authority_errors,
+    )
+    def list_purpose_grants(
+        purpose: ConsentPurpose,
+        source_ref: str = Query(..., min_length=1, max_length=256),
+        auth=Depends(purpose_grantor),
+    ):
+        owner, _ = auth
+        return {
+            "grants": purpose_consents.list(owner, purpose, source_ref),
+        }
+
+    @app.get(
+        "/v1/consents/grants/{grant_id}",
+        response_model=PurposeGrantRecord,
+        responses={
+            **consent_authority_errors,
+            404: {"model": PilotError, "description": "Purpose grant unavailable"},
+        },
+    )
+    def get_purpose_grant(grant_id: str, auth=Depends(purpose_grantor)):
+        owner, _ = auth
+        grant = purpose_consents.get(owner, grant_id)
+        if grant is None:
+            raise HTTPException(404, "Purpose grant unavailable")
+        return grant
+
+    @app.post(
+        "/v1/consents/grants/{grant_id}/withdraw",
+        response_model=PurposeGrantRecord,
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            404: {"model": PilotError, "description": "Purpose grant unavailable"},
+        },
+    )
+    def withdraw_purpose_grant(
+        grant_id: str,
+        body: PurposeGrantWithdrawal,
+        auth=Depends(purpose_grantor),
+    ):
+        owner, actor = auth
+        grant = purpose_consents.withdraw(owner, actor, grant_id, body.reason)
+        if grant is None:
+            raise HTTPException(404, "Purpose grant unavailable")
+        return grant
+
     @app.get("/v1/platform/slo")
     async def read_service_slo(
         window_minutes: int = Query(default=60, ge=1, le=1440),
@@ -293,7 +509,7 @@ def create_app(url=None, access=None):
             raise HTTPException(404, "Record unavailable")
         return row
 
-    @app.post("/v1/trajectories", status_code=201)
+    @app.post("/v1/trajectories", status_code=201, responses=hosted_purpose_response)
     async def submit_trajectory(manifest: TrajectoryManifest, owner=Depends(tenant)):
         """Persist a tenant-submitted proposal without treating claims as verified."""
         if manifest.tenant_id != owner:
@@ -310,7 +526,7 @@ def create_app(url=None, access=None):
             "revocation": None,
         }
 
-    @app.get("/v1/trajectories/{trajectory_id}")
+    @app.get("/v1/trajectories/{trajectory_id}", responses=hosted_purpose_response)
     async def get_trajectory(trajectory_id: str, owner=Depends(tenant)):
         payload = await trajectories.get(owner, trajectory_id)
         if payload is None:
@@ -324,7 +540,10 @@ def create_app(url=None, access=None):
             "revocation": revocation,
         }
 
-    @app.get("/v1/trajectories/{trajectory_id}/integrity")
+    @app.get(
+        "/v1/trajectories/{trajectory_id}/integrity",
+        responses=hosted_purpose_response,
+    )
     async def verify_trajectory_record_integrity(trajectory_id: str, owner=Depends(tenant)):
         """Check supported persisted record identity without granting eligibility."""
         payload = await trajectories.get(owner, trajectory_id)
@@ -358,7 +577,9 @@ def create_app(url=None, access=None):
             "revocation": event,
         }
 
-    @app.post("/v1/trajectory-splits", status_code=201)
+    @app.post(
+        "/v1/trajectory-splits", status_code=201, responses=hosted_purpose_response
+    )
     async def freeze_trajectory_split(body: FreezeSplitRequest, owner=Depends(tenant)):
         if body.tenant_id != owner:
             raise HTTPException(403, "Tenant mismatch")
@@ -390,7 +611,9 @@ def create_app(url=None, access=None):
             "revoked_trajectory_ids": [],
         }
 
-    @app.get("/v1/trajectory-splits/{split_id}")
+    @app.get(
+        "/v1/trajectory-splits/{split_id}", responses=hosted_purpose_response
+    )
     async def get_trajectory_split(split_id: str, owner=Depends(tenant)):
         payload = await splits.get(owner, split_id)
         if payload is None:
@@ -437,9 +660,26 @@ def create_app(url=None, access=None):
             raise HTTPException(403, "Only a configured release operator can re-enable learning")
         return learning_controls.set(owner, body.disabled, actor, body.reason)
 
-    app.include_router(release_routes(journal, reviews, tenant, managers, trajectories))
     app.include_router(
-        study_routes(journal, identify, tenant, blind_reviewers, telemetry, runtime)
+        release_routes(
+            journal,
+            reviews,
+            tenant,
+            managers,
+            trajectories,
+            learning_enabled=runtime.environment not in {"staging", "production"},
+        )
+    )
+    app.include_router(
+        study_routes(
+            journal,
+            identify,
+            tenant,
+            blind_reviewers,
+            telemetry,
+            runtime,
+            purpose_consents,
+        )
     )
 
     @app.get("/healthz", include_in_schema=False)
@@ -533,6 +773,10 @@ def create_app(url=None, access=None):
             }
         },
         401: {"model": PilotError, "description": "Tenant credential required."},
+        503: {
+            "model": PilotError,
+            "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+        },
     }
     snapshot_responses = {
         **pilot_responses,
@@ -618,7 +862,12 @@ def create_app(url=None, access=None):
         )
         return {"tenant_id": owner}
 
-    @app.post("/v1/runs", status_code=201, response_model=AgentRun)
+    @app.post(
+        "/v1/runs",
+        status_code=201,
+        response_model=AgentRun,
+        responses=hosted_purpose_response,
+    )
     async def launch(body: RunRequest, owner=Depends(tenant)):
         if owner != body.tenant_id:
             raise HTTPException(403, "Tenant mismatch")
@@ -710,7 +959,7 @@ def create_app(url=None, access=None):
         doc["lease_until"] = 0
         await journal.save(owner, doc["run"]["run_id"], revision, doc)
 
-    @app.get("/v1/runs/{key}")
+    @app.get("/v1/runs/{key}", responses=hosted_purpose_response)
     async def read_run(key: str, owner=Depends(tenant)):
         _, doc = await load(owner, key)
         return {
@@ -719,7 +968,7 @@ def create_app(url=None, access=None):
             "draft_rule": doc.get("draft_rule"),
         }
 
-    @app.post("/v1/runs/{key}/clarify")
+    @app.post("/v1/runs/{key}/clarify", responses=hosted_purpose_response)
     async def clarify(key: str, body: Clarification, owner=Depends(tenant)):
         revision, doc = await load(owner, key)
         recovering = (
@@ -737,7 +986,7 @@ def create_app(url=None, access=None):
         await execute(doc, owner, revision)
         return doc["run"]
 
-    @app.post("/v1/runs/{key}/approve")
+    @app.post("/v1/runs/{key}/approve", responses=hosted_purpose_response)
     async def review(key: str, body: Approval, owner=Depends(tenant)):
         revision, doc = await load(owner, key)
         if doc.get("artifacts", {}).get("review") == body.model_dump():
@@ -749,7 +998,7 @@ def create_app(url=None, access=None):
         await journal.save(owner, key, revision, doc)
         return doc["run"]
 
-    @app.get("/v1/runs/{key}/stream")
+    @app.get("/v1/runs/{key}/stream", responses=hosted_purpose_response)
     async def stream(
         key: str,
         request: Request,
@@ -775,21 +1024,21 @@ def create_app(url=None, access=None):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    @app.post("/v1/proxy/execute")
+    @app.post("/v1/proxy/execute", responses=hosted_purpose_response)
     async def proxy(
         body: ProxyCall, x_run_token: str = Header(), x_tenant_id: str = Header()
     ):
         _, doc = await load(x_tenant_id, body.run_id)
         return execute_preview(doc, x_run_token, body)
 
-    @app.post("/v1/evals/score")
+    @app.post("/v1/evals/score", responses=hosted_purpose_response)
     def score(body: EvalRun, owner=Depends(tenant)):
         try:
             return score_macro_mcc(**body.model_dump())
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/v1/skills/ablate")
+    @app.post("/v1/skills/ablate", responses=hosted_purpose_response)
     async def ablation(body: Ablation | None = None, owner=Depends(tenant)):
         if body is None:
             fx = PRODUCTS["scottystudio"][0].fixture()
@@ -817,11 +1066,20 @@ def create_app(url=None, access=None):
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/v1/rl/jobs", status_code=201)
+    @app.post(
+        "/v1/rl/jobs",
+        status_code=201,
+        responses=hosted_purpose_response,
+    )
     async def train(body: TrainingRequest, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
         if body.tenant_id != owner:
             raise HTTPException(403, "Tenant mismatch")
+        if runtime.environment in {"staging", "production"}:
+            raise HTTPException(
+                503,
+                "Model training and checkpoint scoring are disabled until purpose-specific consent is enforced",
+            )
         if learning_controls.is_disabled(owner):
             raise HTTPException(423, "Model and learning work is disabled by tenant control")
         if body.algorithm == "async_grpo" and not body.importance_weights:
@@ -1133,7 +1391,7 @@ def create_app(url=None, access=None):
         await journal.create(owner, "job-" + job_id, job)
         return await published_job(owner, job)
 
-    @app.get("/v1/rl/jobs/{key}")
+    @app.get("/v1/rl/jobs/{key}", responses=hosted_purpose_response)
     async def get_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
         return await published_job(

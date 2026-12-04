@@ -15,6 +15,8 @@ from packages.products.vaultops.shadow import (
     ShadowInput,
     Source,
     Ticket,
+    shadow_input_sha256,
+    source_export_sha256,
 )
 from packages.products.vaultops.study import results
 from .shadow_contract import (
@@ -218,10 +220,127 @@ def stamp():
 
 
 def snapshot_digest(snapshots):
-    data = snapshots.model_dump(mode="json")
-    for key, identifier in (("tickets", "ticket_id"), ("billing", "refund_id")):
-        data[key]["records"].sort(key=lambda row: (row["merchant_id"], row[identifier]))
-    return digest(data)
+    return shadow_input_sha256(snapshots)
+
+
+def source_bindings(snapshots):
+    return [
+        {
+            "source_ref": export.source,
+            "source_sha256": source_export_sha256(export),
+        }
+        for export in (snapshots.tickets, snapshots.billing)
+    ]
+
+
+def missing_study_grants(purpose_consents, owner, bindings):
+    """List missing exact-source evaluation/retention grants without source rows."""
+    if not isinstance(bindings, list) or len(bindings) != 2 or any(
+        not isinstance(binding, dict)
+        or set(binding) != {"source_ref", "source_sha256"}
+        or not isinstance(binding.get("source_ref"), str)
+        or not binding["source_ref"]
+        or not isinstance(binding.get("source_sha256"), str)
+        or len(binding["source_sha256"]) != 64
+        or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+        for binding in bindings
+    ):
+        return [("evaluation", ""), ("retention", "")]
+    missing = []
+    for binding in bindings:
+        for purpose in ("evaluation", "retention"):
+            if not purpose_consents.has_active_grant(
+                owner,
+                purpose,
+                binding["source_ref"],
+                binding["source_sha256"],
+            ):
+                missing.append((purpose, binding["source_ref"]))
+    return missing
+
+
+async def purge_expired_studies(
+    journal, owner, *, purpose_consents=None, now=None, apply=False
+):
+    """Find expired or consent-invalid studies and optionally delete them."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    async with journal.engine.connect() as conn:
+        await set_tenant_context(conn, owner)
+        rows = (
+            await conn.execute(
+                select(records.c.id, records.c.revision, records.c.document).where(
+                    records.c.tenant == owner,
+                    records.c.id.startswith(PREFIX),
+                )
+            )
+        ).all()
+
+    candidates = {}
+    expired_count = 0
+    consent_invalid_count = 0
+    consent_check_errors = 0
+    invalid_deadline = 0
+    for row in rows:
+        if not isinstance(row.document, dict):
+            invalid_deadline += 1
+            continue
+
+        reasons = []
+        if purpose_consents is not None:
+            bindings = row.document.get("source_bindings")
+            if not isinstance(bindings, list) or len(bindings) != 2:
+                consent_invalid_count += 1
+                reasons.append("consent_invalid")
+            else:
+                try:
+                    if missing_study_grants(purpose_consents, owner, bindings):
+                        consent_invalid_count += 1
+                        reasons.append("consent_invalid")
+                except Exception:
+                    consent_check_errors += 1
+
+        deadline = row.document.get("retention_until")
+        try:
+            expires_at = datetime.fromisoformat(deadline)
+            if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+                raise ValueError("retention deadline lacks timezone")
+        except (TypeError, ValueError):
+            invalid_deadline += 1
+        else:
+            if expires_at.astimezone(timezone.utc) <= current.astimezone(timezone.utc):
+                expired_count += 1
+                reasons.append("retention_expired")
+        if reasons and row.id not in candidates:
+            candidates[row.id] = (row.revision, set(reasons))
+        elif reasons:
+            candidates[row.id][1].update(reasons)
+
+    deleted = 0
+    changed = 0
+    deleted_keys = []
+    if apply:
+        for key, (revision, _) in candidates.items():
+            if await journal.delete(owner, key, revision):
+                deleted += 1
+                deleted_keys.append(key)
+            else:
+                changed += 1
+    return {
+        "tenant_id": owner,
+        "scanned": len(rows),
+        "expired_candidates": expired_count,
+        "consent_invalid_candidates": consent_invalid_count,
+        "candidate_count": len(candidates),
+        "candidate_study_ids_sha256": digest(sorted(candidates)),
+        "deleted": deleted,
+        "deleted_study_ids_sha256": digest(sorted(deleted_keys)),
+        "changed_during_purge": changed,
+        "invalid_or_missing_deadline": invalid_deadline,
+        "consent_check_errors": consent_check_errors,
+        "mode": "apply" if apply else "dry_run",
+    }
 
 
 def summary(study, revision):
@@ -276,12 +395,21 @@ def new_study(owner, actor, body, fingerprint, identity):
         enrolled_at=stamp(),
         intent=identity,
         snapshot_sha256=fingerprint,
+        source_bindings=source_bindings(body.snapshots),
         protocol=body.protocol.model_dump(exclude={"observations"}),
         cases=cases,
     )
 
 
-def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime):
+def study_routes(
+    journal,
+    identify,
+    tenant,
+    reviewer_grants,
+    telemetry,
+    runtime,
+    purpose_consents=None,
+):
     router = APIRouter(
         prefix="/v1/vaultops/studies",
         tags=["VaultOps blinded studies"],
@@ -295,6 +423,10 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             409: {
                 "model": PilotError,
                 "description": "Cohort, evidence or revision conflict",
+            },
+            503: {
+                "model": PilotError,
+                "description": "Hosted study data handling is disabled until purpose-specific consent is enforced",
             },
         },
     )
@@ -318,11 +450,41 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             raise HTTPException(403, "Independent reviewer credential required")
         return auth
 
+    consent_enforced = runtime.environment in {"staging", "production"}
+
+    def require_study_grants(owner, bindings):
+        if not consent_enforced:
+            return
+        if purpose_consents is None or missing_study_grants(
+            purpose_consents, owner, bindings
+        ):
+            raise HTTPException(
+                403,
+                "Active evaluation and retention grants are required for each source export",
+            )
+
     async def load(owner, study_id):
-        row = await journal.load(owner, PREFIX + study_id)
+        key = PREFIX + study_id
+        row = await journal.load(owner, key)
         if row is None:
             raise HTTPException(404, "Study unavailable")
+        if consent_enforced:
+            document = row[1]
+            bindings = (
+                document.get("source_bindings", [])
+                if isinstance(document, dict)
+                else []
+            )
+            if not bindings or purpose_consents is None or missing_study_grants(
+                purpose_consents, owner, bindings
+            ):
+                await journal.delete(owner, key, row[0])
+                await telemetry.increment("rejection", owner)
+                raise HTTPException(410, "Study consent is unavailable")
         if row[1].get("retention_until") and row[1]["retention_until"] < stamp():
+            # Expired blinded-study evidence is purged from the tenant journal.
+            # Revision matching prevents deleting a concurrently changed row.
+            await journal.delete(owner, key, row[0])
             await telemetry.increment("rejection", owner)
             raise HTTPException(410, "Study retention window has expired")
         return row
@@ -359,13 +521,26 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             await set_tenant_context(conn, owner)
             rows = (await conn.execute(query.order_by(records.c.id).limit(51))).all()
         page = [dict(study_id=k[len(PREFIX) :], status=v) for k, v in rows[:50]]
+        next_after = page[-1]["study_id"] if len(rows) > 50 and page else None
+        if consent_enforced:
+            visible = []
+            for item in page:
+                try:
+                    await load(owner, item["study_id"])
+                except HTTPException as exc:
+                    if exc.status_code in {404, 410}:
+                        continue
+                    raise
+                visible.append(item)
+            page = visible
         return dict(
-            studies=page, next_after=page[-1]["study_id"] if len(rows) > 50 else None
+            studies=page, next_after=next_after
         )
 
     @router.post("", status_code=201, response_model=StudyHeader)
     async def enroll(body: Enrollment, auth=Depends(coordinator)):
         owner, actor = auth
+        require_study_grants(owner, source_bindings(body.snapshots))
         fingerprint = snapshot_digest(body.snapshots)
         identity = digest([actor, fingerprint, body.protocol.model_dump()])
         study = new_study(owner, actor, body, fingerprint, identity)

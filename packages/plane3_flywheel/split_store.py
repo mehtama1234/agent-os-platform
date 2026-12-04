@@ -18,6 +18,7 @@ trajectory_splits = Table(
     Column("manifest_sha256", String(64), nullable=False),
     Column("split_json", JSON, nullable=False),
     Column("created_at", String, nullable=False),
+    Column("purged_at", String, nullable=True),
 )
 
 
@@ -32,13 +33,19 @@ class SplitStore:
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
             result = await connection.execute(
-                select(trajectory_splits.c.manifest_sha256, trajectory_splits.c.split_json).where(
+                select(
+                    trajectory_splits.c.manifest_sha256,
+                    trajectory_splits.c.split_json,
+                    trajectory_splits.c.purged_at,
+                ).where(
                     trajectory_splits.c.tenant_id == tenant_id,
                     trajectory_splits.c.split_id == split.split_id,
                 )
             )
             row = result.one_or_none()
             if row is not None:
+                if row.purged_at is not None:
+                    raise Conflict("expired split IDs are tombstoned and cannot be reused")
                 if row.manifest_sha256 != split.manifest_sha256:
                     raise Conflict("split ID already has different frozen assignments")
                 return row.split_json
@@ -50,6 +57,7 @@ class SplitStore:
                         manifest_sha256=split.manifest_sha256,
                         split_json=payload,
                         created_at=datetime.now(timezone.utc).isoformat(),
+                        purged_at=None,
                     )
                 )
             except IntegrityError as exc:
@@ -60,10 +68,15 @@ class SplitStore:
         async with self.engine.connect() as connection:
             await set_tenant_context(connection, tenant_id)
             result = await connection.execute(
-                select(trajectory_splits.c.split_json).where(
+                select(
+                    trajectory_splits.c.split_json,
+                    trajectory_splits.c.purged_at,
+                ).where(
                     trajectory_splits.c.tenant_id == tenant_id,
                     trajectory_splits.c.split_id == split_id,
                 )
             )
             row = result.one_or_none()
-            return row.split_json if row is not None else None
+            return (
+                row.split_json if row is not None and row.purged_at is None else None
+            )

@@ -18,6 +18,14 @@ from packages.plane2_verification.tito_gateway import (
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
 from .tito_proxy import HttpTitoProxy
 from .tito_store import DuplicateTurn, IdempotencyConflict, TitoTurnStore
+from .shadow_contract import PilotError
+
+HOSTED_PURPOSE_RESPONSES = {
+    503: {
+        "model": PilotError,
+        "description": "Hosted TITO data handling is disabled until purpose-specific consent is enforced",
+    }
+}
 
 _gateway = TitoGateway(
     provider="unconfigured",
@@ -128,7 +136,9 @@ _DEMO_HOLDOUT_CASES = [
 
 def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     """Create the TITO Gateway router wired with an optional tenant auth dependency."""
-    api = APIRouter(prefix="/v1/tito", tags=["tito-gateway"])
+    api = APIRouter(
+        prefix="/v1/tito", tags=["tito-gateway"], responses=HOSTED_PURPOSE_RESPONSES
+    )
     dep = tenant_dep or _default_tenant
 
     async def _stored_turns(request: Request, tenant: str, run_id: str | None = None):

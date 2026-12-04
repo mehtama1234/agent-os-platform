@@ -14,6 +14,14 @@ from packages.products.citedesk.provenance import (
     MultiHopProvenanceEngine,
     verify_claim_grounding,
 )
+from .shadow_contract import PilotError
+
+HOSTED_PURPOSE_RESPONSE = {
+    503: {
+        "model": PilotError,
+        "description": "Hosted supplied-document analysis is disabled until purpose-specific consent is enforced",
+    }
+}
 
 _FIXTURE_PATH = (
     Path(__file__).resolve().parents[2]
@@ -94,7 +102,11 @@ class VerifyGroundingRequest(BaseModel):
 
 def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     """Create the CiteDesk Pilot router wired with an optional tenant auth dependency."""
-    api = APIRouter(prefix="/v1/citedesk/pilot", tags=["citedesk-pilot"])
+    api = APIRouter(
+        prefix="/v1/citedesk/pilot",
+        tags=["citedesk-pilot"],
+        responses=HOSTED_PURPOSE_RESPONSE,
+    )
     dep = tenant_dep or _default_tenant
 
     @api.get("/corpus")
@@ -122,7 +134,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             result["tenant_id"] = owner
         return result
 
-    @api.post("/query")
+    @api.post("/query", responses=HOSTED_PURPOSE_RESPONSE)
     def query_multihop_provenance(
         req: MultiHopQueryRequest,
         request: Request,
@@ -138,7 +150,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             result["tenant_id"] = owner
         return result
 
-    @api.post("/policy/resolve")
+    @api.post("/policy/resolve", responses=HOSTED_PURPOSE_RESPONSE)
     def resolve_governing_policy(
         req: PolicyResolveRequest,
         request: Request,
@@ -162,7 +174,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             resolved["tenant_id"] = owner
         return resolved
 
-    @api.post("/verify")
+    @api.post("/verify", responses=HOSTED_PURPOSE_RESPONSE)
     def verify_grounding(
         req: VerifyGroundingRequest,
         request: Request,

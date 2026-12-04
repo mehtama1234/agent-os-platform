@@ -159,11 +159,13 @@ async def latest_reviews(engine, owner, manifest):
         return await reviews_match(conn, owner, manifest)
 
 
-def release_routes(journal, reviews, tenant, managers, trajectories=None):
+def release_routes(
+    journal, reviews, tenant, managers, trajectories=None, *, learning_enabled=True
+):
     router = APIRouter(
         prefix="/v1/vaultops/routing",
         responses={
-            401: {"model": PilotError, "description": "Tenant credential required"}
+            401: {"model": PilotError, "description": "Tenant credential required"},
         },
     )
     manager_errors = {
@@ -178,6 +180,10 @@ def release_routes(journal, reviews, tenant, managers, trajectories=None):
         409: {
             "model": PilotError,
             "description": "Cohort, revision, grant or request identity conflict",
+        },
+        503: {
+            "model": PilotError,
+            "description": "Checkpoint promotion is disabled until purpose-specific consent is enforced",
         },
     }
 
@@ -212,7 +218,16 @@ def release_routes(journal, reviews, tenant, managers, trajectories=None):
             for key, prompt in prompts.items()
         }
 
-    @router.get("/state", response_model=ReleaseState)
+    @router.get(
+        "/state",
+        response_model=ReleaseState,
+        responses={
+            503: {
+                "model": PilotError,
+                "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+            }
+        },
+    )
     async def state(response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
         return await state_for(owner)
@@ -223,7 +238,7 @@ def release_routes(journal, reviews, tenant, managers, trajectories=None):
             **change_errors,
             503: {
                 "model": PilotError,
-                "description": "Sampler unavailable. Retry this evaluation ID.",
+                "description": "Sampler unavailable or hosted scoring is disabled until purpose-specific consent is enforced.",
             },
         },
         response_model=ReleaseEvaluation,
@@ -231,6 +246,11 @@ def release_routes(journal, reviews, tenant, managers, trajectories=None):
     )
     async def evaluate(body: Evaluation, response: Response, auth=Depends(operator)):
         response.headers["Cache-Control"] = "no-store"
+        if not learning_enabled:
+            raise HTTPException(
+                503,
+                "Checkpoint scoring is disabled until purpose-specific consent is enforced",
+            )
         owner, actor = auth
         identity = digest([actor, body.model_dump(mode="json")])
         key = "release-" + body.request_id
@@ -350,7 +370,13 @@ def release_routes(journal, reviews, tenant, managers, trajectories=None):
 
     @router.get(
         "/evaluations/{evaluation_id}",
-        responses=manager_errors,
+        responses={
+            **manager_errors,
+            503: {
+                "model": PilotError,
+                "description": "Hosted evaluation access is disabled until purpose-specific consent is enforced",
+            },
+        },
         response_model=ReleaseEvaluation,
         response_model_exclude_unset=True,
     )
@@ -364,6 +390,11 @@ def release_routes(journal, reviews, tenant, managers, trajectories=None):
     async def change(body: Change, response: Response, auth=Depends(operator)):
         response.headers["Cache-Control"] = "no-store"
         owner, actor = auth
+        if body.action == "promote" and not learning_enabled:
+            raise HTTPException(
+                503,
+                "Checkpoint promotion is disabled until purpose-specific consent is enforced",
+            )
         state = await state_for(owner)
         intent = digest([actor, body.model_dump()])
         for event in state["history"]:
@@ -440,6 +471,10 @@ def release_routes(journal, reviews, tenant, managers, trajectories=None):
     @router.post(
         "/predict",
         responses={
+            503: {
+                "model": PilotError,
+                "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+            },
             403: {
                 "model": PilotError,
                 "description": "Exports must belong to the authenticated tenant",
@@ -455,6 +490,12 @@ def release_routes(journal, reviews, tenant, managers, trajectories=None):
         active = state["stack"][-1] if state["stack"] else None
         fallback = {c["case_id"]: c["disposition"] for c in pilot["cases"]}
         if active:
+            if not learning_enabled:
+                return dict(
+                    source="rules",
+                    reason="hosted_model_scoring_disabled_until_purpose_consent",
+                    decisions=fallback,
+                )
             if len(fallback) > 128:
                 raise HTTPException(
                     422, "Checkpoint inference accepts at most 128 cases"

@@ -10,6 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
+from .shadow_contract import PilotError
+
+HOSTED_PURPOSE_RESPONSES = {
+    503: {
+        "model": PilotError,
+        "description": "Hosted closed-loop records are disabled until purpose-specific consent is enforced",
+    }
+}
 
 _orchestrator: ClosedLoopOrchestrator | None = None
 _database_url: str | None = None
@@ -62,7 +70,11 @@ class ClosedLoopRequest(BaseModel):
 
 def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     """Create the Closed-Loop Pipeline router wired with an optional tenant auth dependency."""
-    api = APIRouter(prefix="/v1/platform/closed-loop", tags=["closed-loop"])
+    api = APIRouter(
+        prefix="/v1/platform/closed-loop",
+        tags=["closed-loop"],
+        responses=HOSTED_PURPOSE_RESPONSES,
+    )
     dep = tenant_dep or _default_tenant
 
     @api.post("/run")

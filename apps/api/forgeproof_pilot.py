@@ -55,7 +55,15 @@ class VerifyPatchRequest(BaseModel):
 
 def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     """Create the ForgeProof Pilot router wired with an optional tenant auth dependency."""
-    api = APIRouter(prefix="/v1/forgeproof/pilot", tags=["forgeproof-pilot"])
+    api = APIRouter(
+        prefix="/v1/forgeproof/pilot",
+        tags=["forgeproof-pilot"],
+        responses={
+            503: {
+                "description": "Hosted ForgeProof evidence access is disabled until purpose-specific consent is enforced"
+            }
+        },
+    )
     dep = tenant_dep or _default_tenant
 
     @api.get("/tasks")

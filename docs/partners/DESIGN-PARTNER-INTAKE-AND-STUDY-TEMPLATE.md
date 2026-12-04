@@ -99,12 +99,22 @@ Track every eligible case, including unresolved, reversed, and failed attempts. 
 | Storage |  |  |
 | Connector upkeep |  |  |
 | Human review |  |  |
+| Integration/support |  |  |
 
 - Cost per verified resolution = eligible attempt costs ÷ independently verified resolutions:
 - If verified resolutions are zero, report the ratio as undefined:
 - Data gaps and caveats:
 
 Never omit failed-attempt or reviewer costs from the numerator. Do not treat an unverified disposition as a verified resolution.
+
+For a reproducible calculation, prepare a protected JSON ledger with the study ID and snapshot digest, frozen protocol reference, independent adjudicator role reference, `sampling_complete: true`, and one row for every eligible case. Each row records an opaque case reference, adjudicated outcome (`verified`, `unresolved`, `reversed`, or `not_verified`), judgment reference, and USD amounts plus evidence references for all six cost categories above. Use `0.00` with a reference explaining no cost for an empty category; do not omit a category. Then run:
+
+```sh
+python3 -m scripts.pilot_economics --input /secure-input/pilot-cost-ledger.json \
+  > /secure-output/pilot-economics-report.json
+```
+
+The calculator includes every case's costs in the numerator and counts only `verified` outcomes in the denominator. It reports `null` with status `undefined_no_verified_resolutions` when that denominator is zero, and emits a SHA-256 digest of the input ledger. The calculator checks structure and arithmetic; it does not verify that the cohort is consecutive, the evidence references are authentic, or the adjudicator is independent. Treat its cohort-completeness flag as an operator attestation, not an audit result. Keep both files outside the repository and remove them under the agreed retention schedule.
 
 ## 6. Reliability and incident record
 

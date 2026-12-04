@@ -48,6 +48,12 @@ paths:
                 costs:
                   type: object
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '201':
           description: Persisted unverified proposal
         '403':
@@ -66,6 +72,12 @@ paths:
         schema:
           type: string
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Unverified proposal
         '404':
@@ -81,6 +93,12 @@ paths:
         schema:
           type: string
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Record integrity results; unsupported references are unavailable
         '404':
@@ -143,6 +161,12 @@ paths:
                   items:
                     type: string
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '201':
           description: Frozen unverified split
         '403':
@@ -163,6 +187,12 @@ paths:
         schema:
           type: string
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Frozen unverified split
         '404':
@@ -440,6 +470,12 @@ paths:
                 params:
                   type: object
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Action executed or paused/blocked by policy engine
   /v1/evals/score:
@@ -479,6 +515,12 @@ paths:
       responses:
         '200':
           description: Per-family MCC, macro_mcc, macro_accuracy, and support flags
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/skills/ablate:
     post:
       summary: Run positive + near-miss trigger tests and held-out MCC delta for SKILL.md
@@ -486,6 +528,12 @@ paths:
       responses:
         '200':
           description: Skill ablation report
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/rl/jobs:
     post:
       summary: Launch Action-Masked SFT or Bounded-Staleness Async GRPO over verified
@@ -581,6 +629,12 @@ paths:
           description: A selected source is unavailable to this tenant
         '409':
           description: Training permission for a selected source has been withdrawn
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Invalid job parameters or source evidence, incomplete sampling
             lineage, or incompatible training target
@@ -656,6 +710,12 @@ paths:
       summary: State
       operationId: state_v1_vaultops_routing_state_get
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -713,7 +773,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
-          description: Sampler unavailable. Retry this evaluation ID.
+          description: Sampler unavailable or hosted scoring is disabled until purpose-specific consent is enforced.
           content:
             application/json:
               schema:
@@ -766,6 +826,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted evaluation access is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -813,6 +879,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Checkpoint promotion is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -833,6 +905,12 @@ paths:
               $ref: '#/components/schemas/ShadowInput'
         required: true
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -877,6 +955,12 @@ paths:
               $ref: '#/components/schemas/ShadowInput'
         required: true
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           headers:
@@ -933,6 +1017,12 @@ paths:
             schema:
               $ref: '#/components/schemas/Decision'
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1000,6 +1090,12 @@ paths:
           - type: integer
           - type: 'null'
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1072,6 +1168,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1119,6 +1221,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
           content:
             application/json:
               schema:
@@ -1172,6 +1280,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
           content:
             application/json:
               schema:
@@ -1235,6 +1349,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1290,6 +1410,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
           content:
             application/json:
               schema:
@@ -1353,6 +1479,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1402,6 +1534,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
           content:
             application/json:
               schema:
@@ -1459,6 +1597,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1512,6 +1656,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1533,6 +1683,12 @@ paths:
           type: string
           title: Key
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1565,6 +1721,12 @@ paths:
             schema:
               $ref: '#/components/schemas/Clarification'
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1597,6 +1759,12 @@ paths:
             schema:
               $ref: '#/components/schemas/Approval'
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1631,6 +1799,12 @@ paths:
           default: 0
           title: Last-Event-Id
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1662,6 +1836,12 @@ paths:
           content:
             application/json:
               schema: {}
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1953,6 +2133,12 @@ paths:
                 title: Response Record Tito Turn V1 Tito Turns Post
         '409':
           description: TITO run already contains this turn or the turn index is out of sequence
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1980,10 +2166,14 @@ paths:
               schema:
                 additionalProperties: true
                 type: object
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Provider contract validation failed
-        '503':
-          description: No qualified provider adapter is configured
         '502':
           description: Provider request failed
         '409':
@@ -2013,6 +2203,12 @@ paths:
                 title: Response Ingest Upstream Response V1 Tito Ingest Post
         '409':
           description: TITO run already contains this turn or the turn index is out of sequence
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2035,6 +2231,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response List Tito Runs V1 Tito Runs Get
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/tito/runs/{run_id}:
     get:
       tags:
@@ -2063,6 +2265,12 @@ paths:
           description: The selected TITO run belongs to another tenant
         '404':
           description: The selected TITO run was not found for this tenant
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2093,6 +2301,12 @@ paths:
                 type: object
                 title: Response Evaluate Contextual Learner V1 Tito Contextual Learner
                   Evaluate Post
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2108,6 +2322,8 @@ paths:
         effective dates.
       operationId: get_pilot_corpus_v1_citedesk_pilot_corpus_get
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
         '200':
           description: Successful Response
           content:
@@ -2140,6 +2356,12 @@ paths:
                 type: object
                 title: Response Query Multihop Provenance V1 Citedesk Pilot Query
                   Post
+        '503':
+          description: Hosted supplied-document analysis is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2170,6 +2392,12 @@ paths:
                 type: object
                 title: Response Resolve Governing Policy V1 Citedesk Pilot Policy
                   Resolve Post
+        '503':
+          description: Hosted supplied-document analysis is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2199,6 +2427,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Verify Grounding V1 Citedesk Pilot Verify Post
+        '503':
+          description: Hosted supplied-document analysis is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2226,6 +2460,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Run Closed Loop V1 Platform Closed Loop Run Post
+        '503':
+          description: Hosted closed-loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2285,6 +2525,12 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response List Cycles V1 Platform Closed Loop Cycles Get
+        '503':
+          description: Hosted closed-loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2360,6 +2606,8 @@ paths:
           - type: 'null'
           title: Tenant Id
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
         '200':
           description: Successful Response
           content:
@@ -2395,6 +2643,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Propose Patch V1 Flywheel Fast Loop Propose Post
+        '503':
+          description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2425,6 +2679,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Prune Patches V1 Flywheel Fast Loop Prune Post
+        '503':
+          description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2461,6 +2721,180 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response List Patches V1 Flywheel Fast Loop Patches Get
+        '503':
+          description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/consents/grants:
+    post:
+      summary: Create Purpose Grant
+      operationId: create_purpose_grant_v1_consents_grants_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurposeGrantInput'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantRecord'
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Grant ID belongs to a different intent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      summary: List Purpose Grants
+      operationId: list_purpose_grants_v1_consents_grants_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: purpose
+        in: query
+        required: true
+        schema:
+          enum:
+          - inference
+          - evaluation
+          - training
+          - retention
+          - provider_processing
+          type: string
+          title: Purpose
+      - name: source_ref
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+          title: Source Ref
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantList'
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/consents/grants/{grant_id}:
+    get:
+      summary: Get Purpose Grant
+      operationId: get_purpose_grant_v1_consents_grants__grant_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: grant_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Grant Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantRecord'
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Purpose grant unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/consents/grants/{grant_id}/withdraw:
+    post:
+      summary: Withdraw Purpose Grant
+      operationId: withdraw_purpose_grant_v1_consents_grants__grant_id__withdraw_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: grant_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Grant Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurposeGrantWithdrawal'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantRecord'
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Purpose grant unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2484,6 +2918,150 @@ components:
       in: cookie
       name: agent_session
   schemas:
+    PurposeGrantInput:
+      properties:
+        grant_id:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+          title: Grant Id
+        purpose:
+          type: string
+          enum:
+          - inference
+          - evaluation
+          - training
+          - retention
+          - provider_processing
+          title: Purpose
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+          description: Opaque source identifier; do not include customer content or personal
+            data
+        source_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Source Sha256
+        agreement_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Agreement Ref
+          description: External agreement locator only; never copy agreement text here
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+      type: object
+      required:
+      - grant_id
+      - purpose
+      - source_ref
+      - source_sha256
+      - agreement_ref
+      - expires_at
+      title: PurposeGrantInput
+    PurposeGrantList:
+      properties:
+        grants:
+          items:
+            $ref: '#/components/schemas/PurposeGrantRecord'
+          type: array
+          title: Grants
+      type: object
+      required:
+      - grants
+      title: PurposeGrantList
+    PurposeGrantRecord:
+      properties:
+        tenant_id:
+          type: string
+          title: Tenant Id
+        grant_id:
+          type: string
+          title: Grant Id
+        purpose:
+          type: string
+          enum:
+          - inference
+          - evaluation
+          - training
+          - retention
+          - provider_processing
+          title: Purpose
+        source_ref:
+          type: string
+          title: Source Ref
+        source_sha256:
+          type: string
+          title: Source Sha256
+        agreement_ref:
+          type: string
+          title: Agreement Ref
+        granted_by:
+          type: string
+          title: Granted By
+        granted_at:
+          type: string
+          title: Granted At
+        expires_at:
+          type: string
+          title: Expires At
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - withdrawn
+          title: Status
+        withdrawal:
+          anyOf:
+          - $ref: '#/components/schemas/PurposeGrantWithdrawalRecord'
+          - type: 'null'
+      type: object
+      required:
+      - tenant_id
+      - grant_id
+      - purpose
+      - source_ref
+      - source_sha256
+      - agreement_ref
+      - granted_by
+      - granted_at
+      - expires_at
+      - status
+      - withdrawal
+      title: PurposeGrantRecord
+    PurposeGrantWithdrawal:
+      properties:
+        reason:
+          type: string
+          maxLength: 512
+          minLength: 1
+          title: Reason
+      type: object
+      required:
+      - reason
+      title: PurposeGrantWithdrawal
+    PurposeGrantWithdrawalRecord:
+      properties:
+        withdrawn_at:
+          type: string
+          title: Withdrawn At
+        withdrawn_by:
+          type: string
+          title: Withdrawn By
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - withdrawn_at
+      - withdrawn_by
+      - reason
+      title: PurposeGrantWithdrawalRecord
     CompletionRequest:
       type: object
       required: [run_id, turn_index, prompt_token_ids]

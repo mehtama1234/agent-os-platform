@@ -20,10 +20,18 @@ from packages.core.database import (
 )
 from apps.api.telemetry import PilotTelemetry, study_telemetry
 from apps.api.service_telemetry import ServiceTelemetry, service_request_telemetry
+from apps.api.vaultops_studies import purge_expired_studies
+from apps.api.shadow_reviews import events, purge_review_events
+from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
 from apps.api.learning_controls import (
     LearningControls,
     learning_control_events,
     learning_controls,
+)
+from apps.api.purpose_consent import (
+    PurposeConsentLedger,
+    purpose_consent_grants,
+    purpose_consent_withdrawals,
 )
 from apps.api.vaultops_controls import (
     VaultOpsWriteControls,
@@ -39,7 +47,7 @@ from packages.plane3_flywheel.trajectory_store import (
 )
 from packages.plane3_flywheel.split_registry import freeze_grouped_split
 from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
 from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
 from packages.products.forgeproof.pilot_cage import ForgeProofPilotCage
@@ -98,6 +106,69 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
                 "ready": True
             }
             assert await journal.load("tenant-b", key) is None
+            assert await journal.delete("tenant-a", key, revision=1) is False
+            assert await journal.delete("tenant-b", key, revision=0) is False
+            assert await journal.delete("tenant-a", key, revision=0) is True
+            assert await journal.load("tenant-a", key) is None
+
+            expired_key = "blind-study-purge-" + uuid4().hex
+            expired_doc = {"retention_until": "2000-01-01T00:00:00+00:00"}
+            await journal.create("tenant-a", expired_key, expired_doc)
+            await journal.create("tenant-b", expired_key, expired_doc)
+            preview = await purge_expired_studies(
+                journal, "tenant-a", apply=False
+            )
+            assert preview["expired_candidates"] == 1
+            assert preview["deleted"] == 0
+            purged = await purge_expired_studies(
+                journal, "tenant-a", apply=True
+            )
+            assert purged["deleted"] == 1
+            assert await journal.load("tenant-a", expired_key) is None
+            assert await journal.load("tenant-b", expired_key) is not None
+
+            now = datetime.now(timezone.utc)
+            async with journal.engine.begin() as conn:
+                for tenant_id, case_id, recorded_at in (
+                    ("tenant-a", "pg-expired-review-" + uuid4().hex, now - timedelta(days=90)),
+                    ("tenant-b", "pg-other-review-" + uuid4().hex, now - timedelta(days=90)),
+                ):
+                    await set_tenant_context(conn, tenant_id)
+                    await conn.execute(
+                        insert(events).values(
+                            tenant=tenant_id,
+                            case_id=case_id,
+                            revision=1,
+                            event={"recorded_at": recorded_at.isoformat()},
+                        )
+                    )
+            cutoff = now - timedelta(days=30)
+            review_preview = await purge_review_events(
+                journal.engine, "tenant-a", before=cutoff, apply=False
+            )
+            assert review_preview["candidate_count"] == 1
+            assert review_preview["deleted"] == 0
+            review_purged = await purge_review_events(
+                journal.engine, "tenant-a", before=cutoff, apply=True
+            )
+            assert review_purged["deleted"] == 1
+            async with journal.engine.connect() as conn:
+                await set_tenant_context(conn, "tenant-a")
+                tenant_a_reviews = await conn.execute(
+                    select(events.c.case_id).where(events.c.tenant == "tenant-a")
+                )
+                assert not any(
+                    case_id.startswith("pg-expired-review-")
+                    for case_id in tenant_a_reviews.scalars().all()
+                )
+                await set_tenant_context(conn, "tenant-b")
+                tenant_b_reviews = await conn.execute(
+                    select(events.c.case_id).where(events.c.tenant == "tenant-b")
+                )
+                assert any(
+                    case_id.startswith("pg-other-review-")
+                    for case_id in tenant_b_reviews.scalars().all()
+                )
 
             turns = TitoTurnStore()
             turn = {
@@ -209,6 +280,74 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
             )
             assert state["disabled"] is True
             assert learning_store.get("tenant-b")["events"] == []
+            consent_store = PurposeConsentLedger(app_url)
+            consent_grant = {
+                "grant_id": uuid4().hex,
+                "purpose": "evaluation",
+                "source_ref": "postgres-consent-fixture",
+                "source_sha256": "a" * 64,
+                "agreement_ref": "agreement-fixture",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=1),
+            }
+            consent = consent_store.create("tenant-a", "operator-a", consent_grant)
+            assert consent["status"] == "active"
+            assert consent_store.get("tenant-b", consent_grant["grant_id"]) is None
+            assert consent_store.has_active_grant(
+                "tenant-a", "evaluation", "postgres-consent-fixture", "a" * 64
+            )
+            withdrawn = consent_store.withdraw(
+                "tenant-a", "operator-a", consent_grant["grant_id"], "withdrawn fixture"
+            )
+            assert withdrawn["status"] == "withdrawn"
+            assert not consent_store.has_active_grant(
+                "tenant-a", "evaluation", "postgres-consent-fixture", "a" * 64
+            )
+            assert consent_store.create(
+                "tenant-a", "operator-a", consent_grant
+            )["status"] == "withdrawn"
+            with pytest.raises(Exception, match="purpose consent records are immutable"):
+                with pilot.connect("tenant-a") as connection:
+                    connection.execute(
+                        "UPDATE purpose_consent_grants SET agreement_ref = ? "
+                        "WHERE tenant_id = ? AND grant_id = ?",
+                        ("rewritten", "tenant-a", consent_grant["grant_id"]),
+                    )
+            with pytest.raises(Exception, match="purpose consent records are immutable"):
+                with pilot.connect("tenant-a") as connection:
+                    connection.execute(
+                        "DELETE FROM purpose_consent_withdrawals "
+                        "WHERE tenant_id = ? AND grant_id = ?",
+                        ("tenant-a", consent_grant["grant_id"]),
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(purpose_consent_grants).values(
+                            tenant_id="tenant-a",
+                            grant_id=uuid4().hex,
+                            purpose="training",
+                            source_ref="forged",
+                            source_sha256="f" * 64,
+                            agreement_ref="forged",
+                            granted_by="tenant-b",
+                            granted_at="now",
+                            expires_at="2999-01-01T00:00:00+00:00",
+                            intent_sha256="e" * 64,
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(purpose_consent_withdrawals).values(
+                            tenant_id="tenant-a",
+                            grant_id=consent_grant["grant_id"],
+                            withdrawn_at="now",
+                            withdrawn_by="tenant-b",
+                            reason="forged",
+                        )
+                    )
             with pytest.raises(Exception, match="row-level security"):
                 async with journal.engine.begin() as connection:
                     await set_tenant_context(connection, "tenant-b")
@@ -331,6 +470,41 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
             assert await trajectory_store.get_revocation(
                 "tenant-b", train_manifest.trajectory_id
             ) is None
+            expired = make_manifest(
+                "pg-expired-" + uuid4().hex,
+                tenant_id="tenant-a",
+                retention_expired=True,
+            )
+            await trajectory_store.put("tenant-a", expired)
+            await trajectory_store.put(
+                "tenant-b",
+                make_manifest(
+                    expired.trajectory_id,
+                    tenant_id="tenant-b",
+                    source_family="pg-other-tenant-family",
+                ),
+            )
+            expired_revocation = await trajectory_store.revoke(
+                "tenant-a", expired.trajectory_id, "consent withdrawn", "operator-a"
+            )
+            expired_split = freeze_grouped_split(
+                tenant_id="tenant-a",
+                split_id="pg-expired-split-" + uuid4().hex,
+                manifests=[expired, holdout_manifest],
+                holdout_source_families={holdout_manifest.source_family_id},
+            )
+            await split_store.put("tenant-a", expired_split)
+            trajectory_purge = await purge_expired_trajectory_artifacts(
+                journal.engine, "tenant-a", apply=True
+            )
+            assert trajectory_purge["purged_trajectories"] == 1
+            assert trajectory_purge["purged_splits"] == 1
+            assert await trajectory_store.get("tenant-a", expired.trajectory_id) is None
+            assert await trajectory_store.get("tenant-b", expired.trajectory_id) is not None
+            assert await trajectory_store.get_revocation(
+                "tenant-a", expired.trajectory_id
+            ) == expired_revocation
+            assert await split_store.get("tenant-a", expired_split.split_id) is None
             with pytest.raises(Exception, match="row-level security"):
                 async with journal.engine.begin() as connection:
                     await set_tenant_context(connection, "tenant-b")

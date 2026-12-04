@@ -1,0 +1,169 @@
+"""Owner-run, tenant-scoped purge for expired study, trajectory, and audit records.
+
+The default mode is a dry run. Pass --apply only from the approved operations
+job after reviewing its output. This command does not delete backups or copies
+outside the application journal.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+from datetime import datetime, timedelta, timezone
+import json
+import os
+
+from apps.api.purpose_consent import PurposeConsentLedger
+from apps.api.shadow_reviews import purge_review_events
+from apps.api.vaultops_studies import purge_expired_studies
+from packages.core.database import Journal
+from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
+
+
+async def run_purge(
+    database_url: str,
+    tenant_ids: list[str],
+    *,
+    apply: bool,
+    review_event_retention_days: dict[str, int] | None = None,
+) -> dict:
+    journal = Journal(database_url)
+    purpose_consents = PurposeConsentLedger(database_url)
+    review_event_retention_days = review_event_retention_days or {}
+    reports = []
+    try:
+        await journal.open()
+        for tenant_id in sorted(set(tenant_ids)):
+            try:
+                report = await purge_expired_studies(
+                    journal,
+                    tenant_id,
+                    purpose_consents=purpose_consents,
+                    apply=apply,
+                )
+                report["trajectory_artifacts"] = await purge_expired_trajectory_artifacts(
+                    journal.engine,
+                    tenant_id,
+                    apply=apply,
+                )
+                retention_days = review_event_retention_days.get(tenant_id)
+                if retention_days is None:
+                    report["legacy_shadow_audit"] = {
+                        "status": "not_configured",
+                        "detail": "Tenant-specific audit retention is required",
+                    }
+                elif type(retention_days) is not int or not 1 <= retention_days <= 36500:
+                    report["legacy_shadow_audit"] = {
+                        "status": "review_required",
+                        "error": "invalid_retention_days",
+                    }
+                else:
+                    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+                    report["legacy_shadow_audit"] = await purge_review_events(
+                        journal.engine,
+                        tenant_id,
+                        before=cutoff,
+                        apply=apply,
+                    )
+                reports.append(report)
+            except Exception as exc:
+                # Do not include database URLs, credentials, or row content in output.
+                reports.append({"tenant_id": tenant_id, "error": type(exc).__name__})
+    finally:
+        await journal.engine.dispose()
+    failed = any("error" in report for report in reports)
+    review_required = any(
+        report.get("invalid_or_missing_deadline", 0)
+        or report.get("consent_check_errors", 0)
+        or report.get("changed_during_purge", 0)
+        or report.get("trajectory_artifacts", {}).get("status") == "review_required"
+        or report.get("legacy_shadow_audit", {}).get("status")
+        in {"review_required", "not_configured"}
+        for report in reports
+    )
+    return {
+        "format": "vaultops-retention-purge/v1",
+        "scope": [
+            "tenant run_journal keys with prefix blind-study-",
+            "expired trajectory manifests and dependent split payloads, scrubbed to no-reuse tombstones",
+            "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
+        ],
+        "excluded_scope": [
+            "other run_journal keys and application tables",
+            "provider-side records, backups, logs, and operator exports",
+        ],
+        "status_applies_to_scope_only": True,
+        "run_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "apply" if apply else "dry_run",
+        "status": (
+            "partial_failure"
+            if failed
+            else "review_required"
+            if review_required
+            else "complete"
+        ),
+        "tenants": reports,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Scrub expired study/trajectory payloads and delete configured expired audit events. Without this flag, only report candidates.",
+    )
+    parser.add_argument(
+        "--review-event-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help=(
+            "Approved per-tenant retention for legacy shadow audit events; may be repeated. "
+            "Without a tenant value, that audit store is reported as not configured."
+        ),
+    )
+    args = parser.parse_args()
+    raw_tenants = os.getenv("AGENT_TENANT_KEYS", "")
+    database_url = os.getenv("DATABASE_URL", "")
+    if not database_url:
+        parser.error("DATABASE_URL is required")
+    try:
+        audit_retention = {}
+        for item in args.review_event_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--review-event-retention-days must use TENANT=DAYS")
+            if tenant_id in audit_retention:
+                parser.error("--review-event-retention-days cannot repeat a tenant")
+            audit_retention[tenant_id] = int(raw_days)
+        tenants = json.loads(raw_tenants)
+    except json.JSONDecodeError:
+        parser.error("AGENT_TENANT_KEYS must be valid JSON")
+    if not isinstance(tenants, dict) or not tenants or any(
+        not isinstance(tenant_id, str) or not tenant_id.strip()
+        for tenant_id in tenants
+    ):
+        parser.error("AGENT_TENANT_KEYS must define at least one tenant")
+    if set(audit_retention) - set(tenants):
+        parser.error(
+            "--review-event-retention-days tenant keys must exist in AGENT_TENANT_KEYS"
+        )
+    try:
+        report = asyncio.run(
+            run_purge(
+                database_url,
+                list(tenants),
+                apply=args.apply,
+                review_event_retention_days=audit_retention,
+            )
+        )
+    except Exception as exc:
+        parser.error(
+            f"retention purge could not connect or verify schema ({type(exc).__name__})"
+        )
+    print(json.dumps(report, sort_keys=True, separators=(",", ":")))
+    return 2 if report["status"] != "complete" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

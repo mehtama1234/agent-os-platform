@@ -22,6 +22,7 @@ trajectory_manifests = Table(
     Column("manifest_sha256", String(64), nullable=False),
     Column("manifest_json", JSON, nullable=False),
     Column("created_at", String, nullable=False),
+    Column("purged_at", String, nullable=True),
 )
 trajectory_revocations = Table(
     "trajectory_revocations",
@@ -64,6 +65,7 @@ class TrajectoryStore:
                 select(
                     trajectory_manifests.c.manifest_sha256,
                     trajectory_manifests.c.manifest_json,
+                    trajectory_manifests.c.purged_at,
                 ).where(
                     trajectory_manifests.c.tenant_id == tenant_id,
                     trajectory_manifests.c.trajectory_id == manifest.trajectory_id,
@@ -71,6 +73,8 @@ class TrajectoryStore:
             )
             row = existing.one_or_none()
             if row is not None:
+                if row.purged_at is not None:
+                    raise Conflict("expired trajectory IDs are tombstoned and cannot be reused")
                 if row.manifest_sha256 != checksum:
                     raise Conflict("trajectory ID already has different submitted content")
                 return row.manifest_json
@@ -82,6 +86,7 @@ class TrajectoryStore:
                         manifest_sha256=checksum,
                         manifest_json=payload,
                         created_at=datetime.now(timezone.utc).isoformat(),
+                        purged_at=None,
                     )
                 )
             except IntegrityError as exc:
@@ -92,13 +97,20 @@ class TrajectoryStore:
         async with self.engine.connect() as connection:
             await set_tenant_context(connection, tenant_id)
             result = await connection.execute(
-                select(trajectory_manifests.c.manifest_json).where(
+                select(
+                    trajectory_manifests.c.manifest_json,
+                    trajectory_manifests.c.purged_at,
+                ).where(
                     trajectory_manifests.c.tenant_id == tenant_id,
                     trajectory_manifests.c.trajectory_id == trajectory_id,
                 )
             )
             row = result.one_or_none()
-            return row.manifest_json if row is not None else None
+            return (
+                row.manifest_json
+                if row is not None and row.purged_at is None
+                else None
+            )
 
     async def revoke(
         self, tenant_id: str, trajectory_id: str, reason: str, revoked_by: str
@@ -117,6 +129,7 @@ class TrajectoryStore:
                     select(trajectory_manifests.c.trajectory_id).where(
                         trajectory_manifests.c.tenant_id == tenant_id,
                         trajectory_manifests.c.trajectory_id == trajectory_id,
+                        trajectory_manifests.c.purged_at.is_(None),
                     )
                 )
                 if exists.one_or_none() is None:
