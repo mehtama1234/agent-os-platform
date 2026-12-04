@@ -137,7 +137,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
             assert await receipt_store.purge_study("tenant-a", study_id) == 1
             assert await receipt_store.get("tenant-a", study_id, case_id) is None
 
-            invalidations = TrainingInvalidationStore(admin_url)
+            invalidations = TrainingInvalidationStore(app_url)
             job_id = uuid4().hex
             training_source = {
                 "run_id": "training-source-" + uuid4().hex,
