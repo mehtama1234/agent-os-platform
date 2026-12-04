@@ -70,6 +70,14 @@ def test_production_shim_fails_closed_without_postgres_and_provider_auth():
             database_url="postgresql+asyncpg://app:password@db/agent_os",
             upstream_api_key="",
         ).validate()
+    collision = _settings("postgresql+asyncpg://app:password@db/agent_os")
+    with pytest.raises(RuntimeError, match="credentials must be unique"):
+        replace(collision, operator_keys={"oncall": collision.shim_api_key}).validate()
+    with pytest.raises(RuntimeError, match="credentials must be unique"):
+        replace(collision, operator_keys={
+            "oncall": "operator-test-key-with-more-than-thirty-two-characters",
+            "second": "operator-test-key-with-more-than-thirty-two-characters",
+        }).validate()
 
 
 def test_named_operator_can_inspect_and_abandon_ambiguous_call_without_payload(tmp_path):

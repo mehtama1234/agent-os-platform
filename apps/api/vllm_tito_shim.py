@@ -96,6 +96,11 @@ class VllmShimSettings:
         if any(not isinstance(name, str) or not name.strip() or not isinstance(token, str) or len(token) < 32
                for name, token in self.operator_keys.items()):
             raise RuntimeError("TITO_SHIM_OPERATOR_KEYS must map named operators to tokens of at least 32 characters")
+        operator_tokens = list(self.operator_keys.values())
+        if (len(operator_tokens) != len(set(operator_tokens))
+                or self.shim_api_key in operator_tokens
+                or (self.upstream_api_key and self.upstream_api_key in operator_tokens)):
+            raise RuntimeError("TITO shim, operator, and upstream credentials must be unique")
         if self.environment in {"staging", "production"} and not self.operator_keys:
             raise RuntimeError("Staging and production require TITO_SHIM_OPERATOR_KEYS")
         if type(self.startup_timeout_seconds) is not int or not 1 <= self.startup_timeout_seconds <= 600:
