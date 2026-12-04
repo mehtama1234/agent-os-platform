@@ -44,7 +44,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "e2f6b8309a1c"
+SCHEMA_REVISION = "b9435a0176cd"
 
 metadata = MetaData()
 records = Table(
@@ -59,7 +59,7 @@ records = Table(
 closed_loop_cycles = Table(
     "closed_loop_cycles",
     metadata,
-    Column("cycle_id", String, primary_key=True),
+    Column("cycle_id", String, nullable=False),
     Column("tenant_id", String, nullable=False, index=True),
     Column("charge_id", String, nullable=False),
     Column("as_of", String, nullable=False),
@@ -72,18 +72,20 @@ closed_loop_cycles = Table(
     Column("holdout_mcc", Float, nullable=False),
     Column("payload_json", Text, nullable=False),
     Column("created_at", String, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "cycle_id"),
 )
 
 forgeproof_bundles = Table(
     "forgeproof_bundles",
     metadata,
-    Column("bundle_id", String, primary_key=True),
+    Column("bundle_id", String, nullable=False),
     Column("tenant_id", String, nullable=False, index=True),
     Column("task_id", String, nullable=False),
     Column("verified", Integer, nullable=False),
     Column("proof_sha256", String(64), nullable=False),
     Column("created_at", String, nullable=False),
     Column("payload_json", Text, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "bundle_id"),
 )
 
 fast_loop_patches = Table(

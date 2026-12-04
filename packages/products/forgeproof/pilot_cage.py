@@ -300,13 +300,14 @@ class ForgeProofPilotCage:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS forgeproof_bundles (
-                    bundle_id TEXT PRIMARY KEY,
+                    bundle_id TEXT NOT NULL,
                     tenant_id TEXT NOT NULL,
                     task_id TEXT NOT NULL,
                     verified INTEGER NOT NULL,
                     proof_sha256 TEXT NOT NULL,
                     created_at TEXT NOT NULL,
-                    payload_json TEXT NOT NULL
+                    payload_json TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, bundle_id)
                 )
                 """
             )

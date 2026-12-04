@@ -9,7 +9,15 @@ import psycopg
 from sqlalchemy.engine import make_url
 from scripts import db_migrate
 
-from packages.core.database import Journal, PilotDatabase, set_tenant_context, tito_provider_calls, tito_requests, tito_turns
+from packages.core.database import (
+    Journal,
+    PilotDatabase,
+    forgeproof_bundles,
+    set_tenant_context,
+    tito_provider_calls,
+    tito_requests,
+    tito_turns,
+)
 from apps.api.telemetry import PilotTelemetry, study_telemetry
 from apps.api.service_telemetry import ServiceTelemetry, service_request_telemetry
 from apps.api.learning_controls import (
@@ -401,10 +409,16 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
         )
         with pilot.connect("tenant-a") as conn:
             conn.execute(insert_sql, values)
+        tenant_b_values = (values[0], "tenant-b", *values[2:])
         with pilot.connect("tenant-b") as conn:
+            conn.execute(insert_sql, tenant_b_values)
             assert conn.execute(
-                "SELECT * FROM closed_loop_cycles WHERE cycle_id = ?", (values[0],)
-            ).fetchone() is None
+                "SELECT tenant_id FROM closed_loop_cycles WHERE cycle_id = ?", (values[0],)
+            ).fetchone()[0] == "tenant-b"
+        with pilot.connect("tenant-a") as conn:
+            assert conn.execute(
+                "SELECT tenant_id FROM closed_loop_cycles WHERE cycle_id = ?", (values[0],)
+            ).fetchone()[0] == "tenant-a"
         forged = (values[0] + "-forged", *values[1:])
         with pytest.raises(Exception, match="row-level security"):
             with pilot.connect("tenant-b") as conn:
@@ -523,7 +537,10 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
             amount_cents=4000, as_of="2026-08-15T12:00:00Z",
         )
         assert cycle["vaultops_execution"]["final_status"] == "confirmed"
-        assert ClosedLoopOrchestrator(db_url=app_url).list_tenant_cycles("tenant-b") == []
+        assert all(
+            record.get("cycle_id") != cycle["cycle_id"]
+            for record in ClosedLoopOrchestrator(db_url=app_url).list_tenant_cycles("tenant-b")
+        )
 
         optimizer = FastLoopHarnessOptimizer(db_url=app_url)
         proposal = optimizer.propose_and_gate(
@@ -536,7 +553,44 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
         task = cage.list_tasks()[0]
         proof = cage.verify_patch("tenant-a", task["task_id"], task["clean_fix_code"])
         assert proof["verified"] is True
-        assert cage.list_bundles("tenant-b") == []
+        assert all(
+            bundle.get("bundle_id") != proof["bundle_id"]
+            for bundle in cage.list_bundles("tenant-b")
+        )
+        shared_bundle_id = "fpb_shared-" + uuid4().hex
+        shared_bundle = {
+            "bundle_id": shared_bundle_id,
+            "task_id": task["task_id"],
+            "verified": 1,
+            "proof_sha256": "d" * 64,
+            "created_at": "now",
+            "payload_json": "{}",
+        }
+        bundle_insert = (
+            "INSERT INTO forgeproof_bundles "
+            "(bundle_id, tenant_id, task_id, verified, proof_sha256, created_at, payload_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)"
+        )
+        bundle_values = tuple(shared_bundle[key] for key in (
+            "bundle_id", "task_id", "verified", "proof_sha256", "created_at", "payload_json"
+        ))
+        with pilot.connect("tenant-a") as conn:
+            conn.execute(bundle_insert, (bundle_values[0], "tenant-a", *bundle_values[1:]))
+        with pilot.connect("tenant-b") as conn:
+            conn.execute(bundle_insert, (
+                bundle_values[0], "tenant-b", bundle_values[1], bundle_values[2],
+                "e" * 64, *bundle_values[4:]
+            ))
+        with pilot.connect("tenant-a") as conn:
+            assert conn.execute(
+                "SELECT proof_sha256 FROM forgeproof_bundles WHERE bundle_id = ?",
+                (shared_bundle_id,),
+            ).fetchone()[0] == "d" * 64
+        with pilot.connect("tenant-b") as conn:
+            assert conn.execute(
+                "SELECT proof_sha256 FROM forgeproof_bundles WHERE bundle_id = ?",
+                (shared_bundle_id,),
+            ).fetchone()[0] == "e" * 64
     finally:
         asyncio.run(journal.engine.dispose())
         pilot.engine.dispose()

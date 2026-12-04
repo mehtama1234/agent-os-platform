@@ -97,7 +97,7 @@ class ClosedLoopOrchestrator:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS closed_loop_cycles (
-                    cycle_id TEXT PRIMARY KEY,
+                    cycle_id TEXT NOT NULL,
                     tenant_id TEXT NOT NULL,
                     charge_id TEXT NOT NULL,
                     as_of TEXT NOT NULL,
@@ -109,7 +109,8 @@ class ClosedLoopOrchestrator:
                     kv_cache_hit_ratio REAL NOT NULL,
                     holdout_mcc REAL NOT NULL,
                     payload_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, cycle_id)
                 )
                 """
             )
