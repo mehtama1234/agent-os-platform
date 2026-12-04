@@ -222,6 +222,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 turn_index=body.turn_index,
                 policy_version=body.policy_version,
                 request_id=completion_state.request_id if completion_state else stable_request_id,
+                tenant_id=owner,
             )
         except TitoContractError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -41,7 +41,9 @@ Success means the archive was created, a full restore completed, and the scratch
 
 ## Render target
 
-`render.yaml` defines one paid Docker web service and a PostgreSQL 17 database. It disables automatic deploys so the image can be released after migration review. Render provides the public HTTPS endpoint and probes `/readyz`.
+`render.yaml` defines a paid Docker API service, a paid Docker TITO shim service, and a PostgreSQL 17 database. It disables automatic deploys so the image can be released after migration review. Render provides public HTTPS endpoints and probes `/readyz` on each service.
+
+The blueprint also defines `agent-os-tito-shim`, a separately authenticated HTTPS service that adapts the native vLLM TITO endpoint. It uses the same application database role and the new `tito_provider_calls` table under PostgreSQL RLS. The shim records an input hash before dispatch, persists the exact normalized response before returning success, replays only stored successes, and never redispatches a pending/ambiguous request. An ambiguous call needs operator resolution and cannot be silently sampled again. There is no operator resolution endpoint yet; production use remains gated on an incident procedure for inspecting these rows without replaying them. The background retention worker clears cached generated output after the tenant-specific period in `TITO_PROVIDER_RETENTION_DAYS`, leaving only a no-resample tombstone. Configure each tenant's period from its retention agreement before sending customer data through the shim; tenant deletion must revoke the tenant credential first and remove its provider-call rows with the rest of its data.
 
 ### Tenant credential provisioning
 
@@ -55,6 +57,8 @@ Before the first deploy, configure these service values in Render:
 - `VAULTOPS_STUDY_REVIEWERS` and `VAULTOPS_RELEASE_OPERATORS`: approved tenant role mappings.
 - `PILOT_SLO_THRESHOLDS`: optional tenant-specific alert limits agreed with pilot owners.
 - `TITO_UPSTREAM_URL` and `TITO_UPSTREAM_API_KEY`: leave empty until a provider passes live exact-token qualification.
+- For the API service, set `TITO_UPSTREAM_URL` to the shim's HTTPS URL and set `TITO_UPSTREAM_API_KEY` to the shared shim credential.
+- For the shim service, set `DATABASE_URL` to the restricted `agent_os_app` URL; set `TITO_SHIM_API_KEY` to the same value as the API key; set `TITO_VLLM_UPSTREAM_URL` and required production `TITO_VLLM_API_KEY` from the pinned vLLM deployment; set `TITO_MODEL`, `TITO_TOKENIZER_REVISION`, and `TITO_SAMPLING_CHECKPOINT` to immutable identities; and set `TITO_PROVIDER_RETENTION_DAYS` to a JSON tenant-ID-to-days map agreed with each pilot owner.
 
 `MIGRATION_DATABASE_URL` is bound to Render's PostgreSQL connection string and is available to the release migration command. The migration provisions the restricted app role and grants current schema access. The application launcher removes `MIGRATION_DATABASE_URL`, `APP_DATABASE_PASSWORD`, and `APP_DATABASE_ROLE` before execing Uvicorn. Confirm that the app `DATABASE_URL` uses `agent_os_app`; never copy the migration URL into it.
 

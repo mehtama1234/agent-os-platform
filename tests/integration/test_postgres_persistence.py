@@ -9,7 +9,7 @@ import psycopg
 from sqlalchemy.engine import make_url
 from scripts import db_migrate
 
-from packages.core.database import Journal, PilotDatabase, set_tenant_context, tito_requests, tito_turns
+from packages.core.database import Journal, PilotDatabase, set_tenant_context, tito_provider_calls, tito_requests, tito_turns
 from apps.api.telemetry import PilotTelemetry, study_telemetry
 from apps.api.service_telemetry import ServiceTelemetry, service_request_telemetry
 from apps.api.learning_controls import (
@@ -23,6 +23,7 @@ from apps.api.vaultops_controls import (
     write_controls,
 )
 from apps.api.tito_store import TitoTurnStore
+from apps.api.tito_provider_store import ProviderCallAmbiguous, TitoProviderCallStore
 from packages.plane3_flywheel.trajectory_store import (
     TrajectoryStore,
     trajectory_manifests,
@@ -105,6 +106,48 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
                 journal.engine, "tenant-a", turn["run_id"], 1, "f" * 64, "tito-pg-request"
             )
             assert request.status == "pending"
+            provider_calls = TitoProviderCallStore()
+            provider_request_id = "tito-pg-provider-" + uuid4().hex[:12]
+            upstream_count = 0
+
+            async def upstream_response():
+                nonlocal upstream_count
+                upstream_count += 1
+                return {"request_id": provider_request_id, "output_token_ids": [17]}
+
+            cached = await provider_calls.run_once(
+                journal.engine, "tenant-a", provider_request_id, "a" * 64, upstream_response
+            )
+            replayed = await provider_calls.run_once(
+                journal.engine, "tenant-a", provider_request_id, "a" * 64, upstream_response
+            )
+            assert cached == replayed and upstream_count == 1
+
+            async def other_tenant_response():
+                return {"request_id": provider_request_id, "output_token_ids": [18]}
+
+            other_tenant = await provider_calls.run_once(
+                journal.engine, "tenant-b", provider_request_id, "b" * 64, other_tenant_response
+            )
+            assert other_tenant["output_token_ids"] == [18]
+            with pytest.raises(ProviderCallAmbiguous):
+                await provider_calls.run_once(
+                    journal.engine, "tenant-c", provider_request_id, "a" * 64, upstream_response
+                )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(tito_provider_calls).values(
+                            tenant_id="tenant-a",
+                            request_id="tito-forged-" + uuid4().hex[:12],
+                            input_hash="c" * 64,
+                            status="succeeded",
+                            response_payload={"private": True},
+                            created_at="now",
+                            updated_at="now",
+                        )
+                    )
             telemetry = PilotTelemetry(journal.engine)
             enrollment_count = (await telemetry.snapshot("tenant-a"))["enrollments"]
             await telemetry.increment("enrollment", "tenant-a")

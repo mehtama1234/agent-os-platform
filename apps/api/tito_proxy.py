@@ -85,7 +85,7 @@ class HttpTitoProxy:
 
     async def complete(self, *, prompt_token_ids: list[int], sampling_params: dict[str, Any] | None = None,
                        run_id: str, turn_index: int, policy_version: int,
-                       request_id: str | None = None) -> dict[str, Any]:
+                       request_id: str | None = None, tenant_id: str = "demo") -> dict[str, Any]:
         if self.identity is None:
             raise RuntimeError("Inference provider has not completed capability negotiation")
         if not self.capabilities.tito_ready:
@@ -102,7 +102,7 @@ class HttpTitoProxy:
         request_id = request_id or ("tito_" + secrets.token_hex(16))
         if not isinstance(request_id, str) or not request_id.startswith("tito_"):
             raise TitoContractError("request_id must use the trusted proxy request-ID format")
-        body = {"model": self.identity.model, "prompt_token_ids": prompt_token_ids,
+        body = {"tenant_id": tenant_id, "model": self.identity.model, "prompt_token_ids": prompt_token_ids,
                 "sampling_params": sampling_params or {}, "request_id": request_id}
         url = urljoin(self.base_url, "v1/completions")
         try:
