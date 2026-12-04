@@ -48,6 +48,25 @@ jobs:
       - name: Run production dry-run pilot smoke harness (ADR-013)
         run: python3 scripts/pilot_smoke.py --mode dry-run
 
+  container-build:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_USER: agent_os_migrator
+      POSTGRES_PASSWORD: ci-only-migration-password-placeholder
+      APP_DATABASE_ROLE: agent_os_app
+      APP_DATABASE_PASSWORD: ci-only-runtime-password-placeholder
+      MIGRATION_DATABASE_URL: postgresql://agent_os_migrator:ci-only-migration-password-placeholder@db:5432/agent_os
+      DATABASE_URL: postgresql+asyncpg://agent_os_app:ci-only-runtime-password-placeholder@db:5432/agent_os
+      AGENT_TENANT_KEYS: '{"pilot":"ci-only-tenant-token-placeholder"}'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose deployment model
+        run: docker compose config -q
+      - name: Build API and console image
+        run: docker build --tag agent-os-platform:ci --file Dockerfile .
+      - name: Require non-root runtime user
+        run: test "$(docker image inspect agent-os-platform:ci --format '{{.Config.User}}')" = "10001:10001"
+
   frontend-build:
     runs-on: ubuntu-latest
     steps:
