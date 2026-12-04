@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import secrets
 import sys
 import tempfile
@@ -317,22 +318,38 @@ def validate_live_env(
     provider_meta["ok"] = policy_ok
     checks["policy"] = provider_meta
 
-    # 7. Optional Modal sandbox readiness
+    # 7. Optional Modal sandbox configuration (credentials are never reported)
     modal_id_set = bool(env.get("MODAL_TOKEN_ID", "").strip())
     modal_secret_set = bool(env.get("MODAL_TOKEN_SECRET", "").strip())
+    modal_environment_set = bool(env.get("MODAL_ENVIRONMENT", "").strip())
+    modal_app_set = bool(env.get("MODAL_APP", "").strip())
+    modal_image_ref = env.get("MODAL_IMAGE_REF", "").strip()
+    modal_image_pinned = bool(
+        re.fullmatch(r"[^\s@]+@sha256:[a-f0-9]{64}", modal_image_ref)
+    )
+    modal_values = (
+        modal_id_set,
+        modal_secret_set,
+        modal_environment_set,
+        modal_app_set,
+        bool(modal_image_ref),
+    )
     modal_ok = True
-    if modal_id_set and modal_secret_set:
-        modal_status = "configured"
-    elif not modal_id_set and not modal_secret_set:
+    if not any(modal_values):
         modal_status = "not_configured"
         warnings.append(
-            "MODAL_TOKEN_ID / MODAL_TOKEN_SECRET not set; ForgeProof Modal sandbox is optional/unconfigured"
+            "Modal sandbox is optional and not configured; ForgeProof hosted execution remains disabled"
+        )
+    elif all(modal_values) and modal_image_pinned:
+        modal_status = "configured_unqualified"
+        warnings.append(
+            "Modal settings are present, but hosted sandbox qualification is still required"
         )
     else:
-        modal_status = "partial"
+        modal_status = "partial_or_invalid"
         modal_ok = False
         errors.append(
-            "Both MODAL_TOKEN_ID and MODAL_TOKEN_SECRET must be set together for Modal sandbox readiness"
+            "Modal requires MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, MODAL_ENVIRONMENT, MODAL_APP, and a SHA-256-pinned MODAL_IMAGE_REF"
         )
 
     checks["modal_sandbox"] = {
@@ -340,6 +357,10 @@ def validate_live_env(
         "status": modal_status,
         "token_id_present": modal_id_set,
         "token_secret_present": modal_secret_set,
+        "environment_set": modal_environment_set,
+        "app_set": modal_app_set,
+        "image_ref_pinned": modal_image_pinned,
+        "hosted_qualification_required": modal_status == "configured_unqualified",
     }
 
     return {

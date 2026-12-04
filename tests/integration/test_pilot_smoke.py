@@ -34,6 +34,9 @@ def _valid_live_env(*, provider: str = "openai") -> dict[str, str]:
         "AGENT_POLICY": provider,
         "MODAL_TOKEN_ID": "ak-modal-secret-id-1234567890",
         "MODAL_TOKEN_SECRET": "as-modal-secret-val-0987654321",
+        "MODAL_ENVIRONMENT": "pilot",
+        "MODAL_APP": "forgeproof-pilot",
+        "MODAL_IMAGE_REF": "registry.example/forgeproof@sha256:" + "a" * 64,
     }
     prefix = provider.upper()
     env[f"{prefix}_TITO_URL"] = f"https://tito.{provider}.example.com/v1/chat/completions"
@@ -55,7 +58,8 @@ def test_validate_live_env_passes_and_redacts_all_secrets():
         assert report["checks"]["database"]["scheme"] == "postgresql+asyncpg"
         assert report["checks"]["policy"]["ok"] is True
         assert report["checks"]["policy"]["api_key_present"] is True
-        assert report["checks"]["modal_sandbox"]["status"] == "configured"
+        assert report["checks"]["modal_sandbox"]["status"] == "configured_unqualified"
+        assert report["checks"]["modal_sandbox"]["hosted_qualification_required"] is True
 
         serialized = json.dumps(report)
         secret_values = [
@@ -69,6 +73,31 @@ def test_validate_live_env_passes_and_redacts_all_secrets():
         ]
         for secret in secret_values:
             assert secret not in serialized, f"Secret leaked in report: {secret}"
+
+
+def test_validate_live_env_reports_modal_configuration_without_calling_it_qualified():
+    env = _valid_live_env()
+    report = validate_live_env(env, mode="live")
+
+    modal = report["checks"]["modal_sandbox"]
+    assert modal["status"] == "configured_unqualified"
+    assert modal["ok"] is True
+    assert modal["hosted_qualification_required"] is True
+    assert modal["image_ref_pinned"] is True
+
+
+def test_validate_live_env_rejects_partial_or_unpinned_modal_config():
+    env = _valid_live_env()
+    env["MODAL_ENVIRONMENT"] = ""
+    env["MODAL_IMAGE_REF"] = "registry.example/forgeproof:latest"
+    report = validate_live_env(env, mode="live")
+
+    assert report["ok"] is False
+    assert report["checks"]["modal_sandbox"]["status"] == "partial_or_invalid"
+    assert report["checks"]["modal_sandbox"]["image_ref_pinned"] is False
+    serialized = json.dumps(report)
+    assert "ak-modal-secret-id-1234567890" not in serialized
+    assert "as-modal-secret-val-0987654321" not in serialized
 
 
 def test_validate_live_env_rejects_weak_tokens():
