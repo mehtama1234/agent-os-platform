@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 from sqlalchemy import select, update
 
 import pytest
@@ -97,6 +98,37 @@ async def test_concurrent_provider_call_with_same_identity_is_not_redispatched(t
     finish.set()
     await first
     assert calls == 1
+    await engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_operator_abandon_requires_ambiguous_or_stale_dispatch(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'provider-abandon.db'}")
+    async with engine.begin() as connection:
+        await connection.run_sync(tito_provider_calls.create)
+        await connection.execute(tito_provider_calls.insert().values(
+            tenant_id="tenant-a", request_id="tito_fresh_123", input_hash="a" * 64,
+            status="dispatching", response_payload=None,
+            created_at=datetime.now(timezone.utc).isoformat(),
+            updated_at=datetime.now(timezone.utc).isoformat(),
+        ))
+        await connection.execute(tito_provider_calls.insert().values(
+            tenant_id="tenant-a", request_id="tito_stale_123", input_hash="b" * 64,
+            status="dispatching", response_payload=None,
+            created_at="2000-01-01T00:00:00+00:00", updated_at="2000-01-01T00:00:00+00:00",
+        ))
+        await connection.execute(tito_provider_calls.insert().values(
+            tenant_id="tenant-a", request_id="tito_done_123", input_hash="c" * 64,
+            status="succeeded", response_payload={"output_token_ids": [1]},
+            created_at="2000-01-01T00:00:00+00:00", updated_at="2000-01-01T00:00:00+00:00",
+        ))
+    store = TitoProviderCallStore()
+    assert not await store.abandon_call(engine, "tenant-a", "tito_fresh_123", "oncall", "too early")
+    assert await store.abandon_call(engine, "tenant-a", "tito_stale_123", "oncall", "stale provider call")
+    assert not await store.abandon_call(engine, "tenant-a", "tito_done_123", "oncall", "already complete")
+    stale = await store.inspect_call(engine, "tenant-a", "tito_stale_123")
+    assert stale["status"] == "abandoned"
+    assert stale["resolution_operator"] == "oncall"
     await engine.dispose()
 
 
