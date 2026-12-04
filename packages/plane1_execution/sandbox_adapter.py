@@ -5,13 +5,53 @@ import os
 import re
 import subprocess
 import sys
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-def run_locked_program(
+@dataclass(frozen=True)
+class ExecutionReceipt:
+    backend: str
+    sandbox_id: str | None
+    image_ref: str | None
+    tenant_tag: str | None
+    run_tag: str | None
+    network_blocked: bool | None
+    cpu_request: float | None
+    cpu_limit: float | None
+    memory_request_mib: int | None
+    memory_limit_mib: int | None
+    sandbox_timeout_seconds: int | None
+    command_timeout_seconds: int | None
+    program_sha256: str
+    output_sha256: str
+    returncode: int
+    terminated: bool
+    started_at: str
+    finished_at: str
+
+
+@dataclass(frozen=True)
+class SandboxExecution:
+    output: str
+    receipt: ExecutionReceipt
+
+
+def _timestamp() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _identity_tag(value: str | None) -> str | None:
+    return hashlib.sha256(value.encode()).hexdigest()[:24] if value else None
+
+
+def run_locked_program_with_receipt(
     program: str, *, tenant_id: str | None = None, run_id: str | None = None
-) -> str:
+) -> SandboxExecution:
+    started_at = _timestamp()
+    program_sha256 = hashlib.sha256(program.encode()).hexdigest()
     backend = os.getenv("AGENT_SANDBOX", "fixture")
     if backend == "modal":
         if not tenant_id or not run_id:
@@ -22,11 +62,11 @@ def run_locked_program(
         import modal
 
         app = modal.App.lookup(os.environ["MODAL_APP"])
-        # Provider-side tags bind each disposable sandbox to its tenant/run without
-        # placing identifiers in the untrusted program's environment.
+        # Provider-side tags bind the sandbox to its tenant/run without placing
+        # identifiers in the untrusted program's environment.
         tags = {
-            "tenant": hashlib.sha256(tenant_id.encode()).hexdigest()[:24],
-            "run": hashlib.sha256(run_id.encode()).hexdigest()[:24],
+            "tenant": _identity_tag(tenant_id),
+            "run": _identity_tag(run_id),
         }
         sandbox = modal.Sandbox.create(
             app=app,
@@ -42,9 +82,30 @@ def run_locked_program(
             process.wait()
             if process.returncode != 0:
                 raise RuntimeError("Locked test interpreter failed")
-            return process.stdout.read().strip()
         finally:
-            sandbox.terminate()
+            sandbox.terminate(wait=True)
+        output = process.stdout.read().strip()
+        receipt = ExecutionReceipt(
+            backend="modal",
+            sandbox_id=sandbox.object_id,
+            image_ref=image_ref,
+            tenant_tag=tags["tenant"],
+            run_tag=tags["run"],
+            network_blocked=True,
+            cpu_request=0.25,
+            cpu_limit=1.0,
+            memory_request_mib=256,
+            memory_limit_mib=1024,
+            sandbox_timeout_seconds=60,
+            command_timeout_seconds=45,
+            program_sha256=program_sha256,
+            output_sha256=hashlib.sha256(output.encode()).hexdigest(),
+            returncode=process.returncode,
+            terminated=True,
+            started_at=started_at,
+            finished_at=_timestamp(),
+        )
+        return SandboxExecution(output=output, receipt=receipt)
     if backend != "fixture":
         raise ValueError("Unknown sandbox backend")
     with TemporaryDirectory(prefix="forgeproof-") as directory:
@@ -60,4 +121,34 @@ def run_locked_program(
             check=True,
             text=True,
         )
-        return result.stdout.strip()
+        output = result.stdout.strip()
+        receipt = ExecutionReceipt(
+            backend="fixture",
+            sandbox_id=None,
+            image_ref=None,
+            tenant_tag=_identity_tag(tenant_id),
+            run_tag=_identity_tag(run_id),
+            network_blocked=None,
+            cpu_request=None,
+            cpu_limit=None,
+            memory_request_mib=None,
+            memory_limit_mib=None,
+            sandbox_timeout_seconds=45,
+            command_timeout_seconds=45,
+            program_sha256=program_sha256,
+            output_sha256=hashlib.sha256(output.encode()).hexdigest(),
+            returncode=result.returncode,
+            terminated=True,
+            started_at=started_at,
+            finished_at=_timestamp(),
+        )
+        return SandboxExecution(output=output, receipt=receipt)
+
+
+def run_locked_program(
+    program: str, *, tenant_id: str | None = None, run_id: str | None = None
+) -> str:
+    """Compatibility helper for fixture callers that only need captured stdout."""
+    return run_locked_program_with_receipt(
+        program, tenant_id=tenant_id, run_id=run_id
+    ).output

@@ -4,7 +4,10 @@ from io import StringIO
 
 import pytest
 
-from packages.plane1_execution.sandbox_adapter import run_locked_program
+from packages.plane1_execution.sandbox_adapter import (
+    run_locked_program,
+    run_locked_program_with_receipt,
+)
 
 
 def test_modal_requires_pinned_image_before_connecting(monkeypatch):
@@ -33,7 +36,10 @@ def test_modal_uses_bounded_isolated_run_and_always_terminates(monkeypatch):
             create_args["exec"] = (args, kwargs)
             return Process()
 
-        def terminate(self):
+        object_id = "sb-test123"
+
+        def terminate(self, *, wait=False):
+            assert wait is True
             terminated.append(True)
 
     class Image:
@@ -61,9 +67,21 @@ def test_modal_uses_bounded_isolated_run_and_always_terminates(monkeypatch):
     monkeypatch.setenv("MODAL_APP", "forgeproof")
     monkeypatch.setenv("MODAL_IMAGE_REF", "registry.example/python@sha256:" + "a" * 64)
 
-    result = run_locked_program("print('PASS')", tenant_id="tenant-a", run_id="run-a")
+    result = run_locked_program_with_receipt(
+        "print('PASS')", tenant_id="tenant-a", run_id="run-a"
+    )
 
-    assert result == "PASS"
+    assert result.output == "PASS"
+    assert result.receipt.backend == "modal"
+    assert result.receipt.sandbox_id == "sb-test123"
+    assert result.receipt.image_ref.endswith("a" * 64)
+    assert result.receipt.terminated is True
+    assert result.receipt.returncode == 0
+    assert result.receipt.network_blocked is True
+    assert (result.receipt.cpu_request, result.receipt.cpu_limit) == (0.25, 1.0)
+    assert (result.receipt.memory_request_mib, result.receipt.memory_limit_mib) == (256, 1024)
+    assert len(result.receipt.program_sha256) == 64
+    assert len(result.receipt.output_sha256) == 64
     assert image_refs == ["registry.example/python@sha256:" + "a" * 64]
     assert create_args["block_network"] is True
     assert create_args["timeout"] == 60
@@ -73,3 +91,14 @@ def test_modal_uses_bounded_isolated_run_and_always_terminates(monkeypatch):
     assert create_args["tags"]["run"] != "run-a"
     assert create_args["exec"][1]["timeout"] == 45
     assert terminated == [True]
+
+
+def test_fixture_returns_receipt_and_compatibility_helper(monkeypatch):
+    monkeypatch.setenv("AGENT_SANDBOX", "fixture")
+
+    result = run_locked_program_with_receipt("print('PASS')", tenant_id="tenant-a", run_id="run-a")
+
+    assert result.output == "PASS"
+    assert result.receipt.backend == "fixture"
+    assert result.receipt.terminated is True
+    assert run_locked_program("print('PASS')") == "PASS"
