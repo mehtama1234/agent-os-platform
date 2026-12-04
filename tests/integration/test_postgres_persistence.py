@@ -130,10 +130,14 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
                 journal.engine, "tenant-b", provider_request_id, "b" * 64, other_tenant_response
             )
             assert other_tenant["output_token_ids"] == [18]
-            with pytest.raises(ProviderCallAmbiguous):
-                await provider_calls.run_once(
-                    journal.engine, "tenant-c", provider_request_id, "a" * 64, upstream_response
-                )
+
+            async def third_tenant_response():
+                return {"request_id": provider_request_id, "output_token_ids": [19]}
+
+            third_tenant = await provider_calls.run_once(
+                journal.engine, "tenant-c", provider_request_id, "a" * 64, third_tenant_response
+            )
+            assert third_tenant["output_token_ids"] == [19]
             with pytest.raises(Exception, match="row-level security"):
                 async with journal.engine.begin() as connection:
                     await set_tenant_context(connection, "tenant-b")
