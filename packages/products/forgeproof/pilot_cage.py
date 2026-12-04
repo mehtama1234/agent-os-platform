@@ -5,7 +5,7 @@ Provides:
   - AST static anti-reward-hacking scanner blocking forbidden modules/calls/attributes
   - Ephemeral subprocess-isolated sandbox execution with zero host secrets and 5s timeout
   - Post-execution locked-test SHA-256 tamper verification and diff budget enforcement
-  - Deterministic proof_sha256 and tenant-isolated SQLite bundle persistence
+  - Deterministic proof_sha256 and tenant-isolated shared-database bundle persistence
 """
 from __future__ import annotations
 
