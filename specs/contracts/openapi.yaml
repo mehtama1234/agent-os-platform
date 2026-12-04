@@ -4974,6 +4974,25 @@ components:
       - support_seconds
       - finance_seconds
       - total_seconds
+    StudyAdjudicationReceipt:
+      properties:
+        record_id:
+          type: string
+        digest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        version:
+          type: string
+          const: vaultops-adjudication.v1
+        source_family_id:
+          type: string
+      additionalProperties: false
+      type: object
+      required:
+      - record_id
+      - digest
+      - version
+      - source_family_id
     StudyResultCase:
       properties:
         case_id:
@@ -5018,6 +5037,10 @@ components:
         vaultops_time:
           anyOf:
           - $ref: '#/components/schemas/HandlingTime'
+          - type: 'null'
+        adjudication_receipt:
+          anyOf:
+          - $ref: '#/components/schemas/StudyAdjudicationReceipt'
           - type: 'null'
         history:
           items:

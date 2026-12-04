@@ -141,6 +141,8 @@ Add a TITO proxy with explicit capability negotiation and real exact-token captu
 
 Define a versioned tenant-owned trajectory manifest joining source snapshots, policy, authority, model/tokenizer, verifier, provider result, and disposition. Admit only independently verified and consented records. Orchestrator may propose fast-loop harness changes or slow-loop jobs; each requires separate held-out gates, cost accounting, revocation lineage, and operator-controlled promotion.
 
+Current repo-only increment: a sealed VaultOps study can emit an immutable tenant-scoped adjudication receipt only for a configured independent reviewer and exact active evaluation/retention grants. The trajectory verifier recomputes the receipt digest, checks the sealed study revision and reviewer lineage, and rechecks each bound grant for expiry or withdrawal. This proves stored record identity and application-side adjudication provenance only; it does not prove a real partner's authority, finance correctness, external source authenticity, or customer outcome. ForgeProof and CiteDesk verifiers are still unavailable, so overall trajectory evaluation and training eligibility remain false. Hosted routes remain fail-closed, and the tests use synthetic data only.
+
 ### M4 — Field readiness
 
 Deliver repeatable provisioning and import/consent contracts, SLO and kill telemetry, incident and deletion runbooks, and exact account-owner steps for the first three partner studies. This milestone prepares a safe field process; it does not claim that partners have signed, data is authorized, or studies have run. Begin with one study and use its evidence to decide whether to advance the other two.

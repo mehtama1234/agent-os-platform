@@ -17,6 +17,7 @@ from apps.api.purpose_consent import PurposeConsentLedger
 from apps.api.shadow_reviews import purge_review_events
 from apps.api.vaultops_studies import purge_expired_studies
 from packages.core.database import Journal
+from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
 
 
@@ -29,6 +30,7 @@ async def run_purge(
 ) -> dict:
     journal = Journal(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
+    receipts = VaultOpsReceiptStore(journal.engine)
     review_event_retention_days = review_event_retention_days or {}
     reports = []
     try:
@@ -39,6 +41,7 @@ async def run_purge(
                     journal,
                     tenant_id,
                     purpose_consents=purpose_consents,
+                    receipt_store=receipts,
                     apply=apply,
                 )
                 report["trajectory_artifacts"] = await purge_expired_trajectory_artifacts(

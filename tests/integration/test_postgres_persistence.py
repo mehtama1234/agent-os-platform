@@ -47,6 +47,7 @@ from packages.plane3_flywheel.trajectory_store import (
 )
 from packages.plane3_flywheel.split_registry import freeze_grouped_split
 from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
+from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from sqlalchemy import insert, select
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
 from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
@@ -110,6 +111,29 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
             assert await journal.delete("tenant-b", key, revision=0) is False
             assert await journal.delete("tenant-a", key, revision=0) is True
             assert await journal.load("tenant-a", key) is None
+
+            receipt_store = VaultOpsReceiptStore(journal.engine)
+            study_id = uuid4().hex
+            case_id = uuid4().hex + uuid4().hex
+            await journal.create(
+                "tenant-a",
+                "blind-study-" + study_id,
+                {"status": "sealed", "synthetic": True},
+            )
+            receipt_payload = {
+                "tenant_id": "tenant-a",
+                "study_id": study_id,
+                "receipt_version": "vaultops-adjudication.v1",
+                "source_family_id": "synthetic-cohort",
+            }
+            reference = await receipt_store.issue(
+                "tenant-a", study_id, case_id, receipt_payload
+            )
+            assert len(reference["digest"]) == 64
+            assert await receipt_store.get("tenant-a", study_id, case_id) is not None
+            assert await receipt_store.get("tenant-b", study_id, case_id) is None
+            assert await receipt_store.purge_study("tenant-a", study_id) == 1
+            assert await receipt_store.get("tenant-a", study_id, case_id) is None
 
             expired_key = "blind-study-purge-" + uuid4().hex
             expired_doc = {"retention_until": "2000-01-01T00:00:00+00:00"}

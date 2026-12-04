@@ -1,5 +1,6 @@
 import json
 import asyncio
+import hashlib
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -8,6 +9,8 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 
 from apps.api.main import create_app
 from apps.api.purpose_consent import PurposeConsentLedger
@@ -22,6 +25,7 @@ from apps.api.telemetry import PilotTelemetry
 from packages.core.database import Journal, records, set_tenant_context
 from packages.products.vaultops.shadow import ShadowInput
 from packages.products.vaultops.study import summarize
+from packages.plane3_flywheel.vaultops_receipts import vaultops_adjudication_receipts
 from scripts.purge_vaultops_retention import run_purge
 
 
@@ -185,6 +189,240 @@ def test_blind_cohort_comparison(tmp_path, monkeypatch):
         stored = json.dumps(c.portal.call(persisted))
         assert all(t["summary"] not in stored for t in snapshots["tickets"]["records"])
         assert snapshots == originals
+
+
+def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scoped(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"],"beta":["Other"]}')
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Coord"]}')
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "receipts.db").as_posix()
+    app = create_app(
+        db_url,
+        {
+            "demo": {"Coord": "coord", "Judge": "judge"},
+            "beta": {"Coord": "beta-coord", "Other": "other"},
+        },
+    )
+    snapshots = {key: sample(key) for key in ("tickets", "billing")}
+    study_id = "f" * 32
+    bindings = source_bindings(ShadowInput.model_validate(snapshots))
+
+    with TestClient(app) as client:
+        client.headers["Authorization"] = "Bearer coord"
+        grant_ids = {}
+        for binding in bindings:
+            for purpose in ("evaluation", "retention"):
+                grant_id = hashlib.sha256(
+                    f"{purpose}:{binding['source_ref']}".encode()
+                ).hexdigest()[:32]
+                response = client.post(
+                    "/v1/consents/grants",
+                    json={
+                        "grant_id": grant_id,
+                        "purpose": purpose,
+                        "source_ref": binding["source_ref"],
+                        "source_sha256": binding["source_sha256"],
+                        "agreement_ref": "synthetic-study-authority",
+                        "expires_at": (datetime.now(timezone.utc) + timedelta(days=60)).isoformat(),
+                    },
+                )
+                assert response.status_code == 201, response.text
+                grant_ids[purpose, binding["source_ref"]] = grant_id
+
+        enrollment = {
+            "study_id": study_id,
+            "snapshots": snapshots,
+            "protocol": sample("study-protocol"),
+        }
+        enrolled = client.post(ROOT, json=enrollment)
+        assert enrolled.status_code == 201, enrolled.text
+
+        client.headers["Authorization"] = "Bearer judge"
+        evidence_response = client.post(ROOT + "/" + study_id + "/evidence", json=snapshots)
+        assert evidence_response.status_code == 200, evidence_response.text
+        case = next(row for row in evidence_response.json()["cases"] if row["reference"] == "ch_401")
+        assert "vaultops" not in case and "incumbent" not in case
+        judgment = {
+            "case_id": case["case_id"],
+            "evidence_hash": case["evidence_hash"],
+            "expected_revision": 0,
+            "routing": "matched",
+            "reason": "Synthetic independent finance review",
+        }
+        recorded = client.post(ROOT + "/" + study_id + "/judgments", json=judgment)
+        assert recorded.status_code == 200, recorded.text
+
+        client.headers["Authorization"] = "Bearer coord"
+        sealed = client.post(
+            ROOT + "/" + study_id + "/seal",
+            json={"expected_revision": 1, "reason": "Synthetic review window closed"},
+        )
+        assert sealed.status_code == 200, sealed.text
+        report = client.get(ROOT + "/" + study_id + "/results")
+        assert report.status_code == 200, report.text
+        receipt = next(
+            row["adjudication_receipt"]
+            for row in report.json()["cases"]
+            if row["case_id"] == case["case_id"]
+        )
+        assert receipt["record_id"] == f"{study_id}/{case['case_id']}"
+        assert receipt["version"] == "vaultops-adjudication.v1"
+        stored_receipt = asyncio.run(
+            app.state.vaultops_adjudication_receipts.get(
+                "demo", study_id, case["case_id"]
+            )
+        )
+        assert stored_receipt["receipt"]["reviewer"] == "Judge"
+        assert stored_receipt["receipt"]["enrolled_by"] == "Coord"
+        assert stored_receipt["receipt"]["sealed_by"] == "Coord"
+
+        async def tamper_stored_receipt():
+            async with app.state.journal.engine.begin() as connection:
+                await set_tenant_context(connection, "demo")
+                await connection.execute(
+                    update(vaultops_adjudication_receipts)
+                    .where(
+                        vaultops_adjudication_receipts.c.tenant_id == "demo",
+                        vaultops_adjudication_receipts.c.study_id == study_id,
+                        vaultops_adjudication_receipts.c.case_id == case["case_id"],
+                    )
+                    .values(receipt_sha256="e" * 64)
+                )
+
+        with pytest.raises(IntegrityError):
+            asyncio.run(tamper_stored_receipt())
+
+        family = receipt["source_family_id"]
+
+        def manifest(trajectory_id, *, receipt_digest_value=None):
+            refs = []
+            for product in ("forgeproof", "vaultops", "citedesk", "scottystudio"):
+                is_vaultops = product == "vaultops"
+                refs.append(
+                    {
+                        "product": product,
+                        "record_id": receipt["record_id"] if is_vaultops else f"{product}-unverified",
+                        "digest": (receipt_digest_value or receipt["digest"]) if is_vaultops else "a" * 64,
+                        "version": receipt["version"] if is_vaultops else "v1",
+                        "source_family_id": family,
+                        # Caller assertions are deliberately false and are not trusted.
+                        "independently_verified": False,
+                    }
+                )
+            return {
+                "tenant_id": "demo",
+                "trajectory_id": trajectory_id,
+                "task_family": "synthetic-refund-study",
+                "source_family_id": family,
+                "evidence": refs,
+                "authority_grant_ref": "synthetic-grant",
+                "policy_ref": "synthetic-policy",
+                "model_checkpoint": "synthetic-model",
+                "tokenizer_revision": "synthetic-tokenizer",
+                "tito_qualified": False,
+                "sandbox_image_digest": "sha256:" + "b" * 64,
+                "verifier_version": "test",
+                "proposed_action_ref": "synthetic-action",
+                "disposition": "resolved",
+                "independently_adjudicated": False,
+                "retention_until": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+                "consents": [],
+                "costs": {
+                    "inference_usd": 0,
+                    "sandbox_usd": 0,
+                    "storage_usd": 0,
+                    "connector_usd": 0,
+                    "human_review_usd": 0,
+                },
+            }
+
+        accepted = client.post("/v1/trajectories", json=manifest("receipt-check"))
+        assert accepted.status_code == 201, accepted.text
+        integrity = client.get("/v1/trajectories/receipt-check/integrity")
+        assert integrity.status_code == 200, integrity.text
+        verified = integrity.json()
+        vaultops_check = next(
+            check for check in verified["record_integrity_checks"]
+            if check["product"] == "vaultops"
+        )
+        assert vaultops_check["record_integrity_status"] == "matched"
+        assert vaultops_check["independent_adjudication_status"] == "verified"
+        assert verified["vaultops_adjudication_verified"] is True
+        assert verified["evaluation_eligible"] is False
+        assert verified["training_eligible"] is False
+
+        tampered = client.post(
+            "/v1/trajectories",
+            json=manifest("receipt-tampered", receipt_digest_value="c" * 64),
+        )
+        assert tampered.status_code == 201, tampered.text
+        mismatched = client.get("/v1/trajectories/receipt-tampered/integrity").json()
+        vaultops_mismatch = next(
+            check for check in mismatched["record_integrity_checks"]
+            if check["product"] == "vaultops"
+        )
+        assert vaultops_mismatch["record_integrity_status"] == "mismatch"
+        assert mismatched["evaluation_eligible"] is False
+
+        import apps.api.purpose_consent as purpose_consent_module
+
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                purpose_consent_module,
+                "utc_now",
+                lambda: datetime.now(timezone.utc) + timedelta(days=61),
+            )
+            expired_grant = client.get(
+                "/v1/trajectories/receipt-check/integrity"
+            ).json()
+            expired_check = next(
+                check for check in expired_grant["record_integrity_checks"]
+                if check["product"] == "vaultops"
+            )
+            assert expired_check["record_integrity_status"] == "revoked"
+
+        client.headers["Authorization"] = "Bearer beta-coord"
+        assert client.get("/v1/trajectories/receipt-check/integrity").status_code == 404
+        assert client.post("/v1/trajectories", json=manifest("wrong-tenant")).status_code == 403
+
+        client.headers["Authorization"] = "Bearer coord"
+        withdrawn_grant = grant_ids["evaluation", bindings[0]["source_ref"]]
+        withdrawn = client.post(
+            f"/v1/consents/grants/{withdrawn_grant}/withdraw",
+            json={"reason": "Synthetic revocation check"},
+        )
+        assert withdrawn.status_code == 200
+        revoked = client.get("/v1/trajectories/receipt-check/integrity").json()
+        vaultops_revoked = next(
+            check for check in revoked["record_integrity_checks"]
+            if check["product"] == "vaultops"
+        )
+        assert vaultops_revoked["record_integrity_status"] == "revoked"
+        assert revoked["evaluation_eligible"] is False
+
+        expired_revision, expired_study = asyncio.run(
+            app.state.journal.load("demo", "blind-study-" + study_id)
+        )
+        expired_study["retention_until"] = "2000-01-01T00:00:00+00:00"
+        asyncio.run(
+            app.state.journal.save(
+                "demo", "blind-study-" + study_id, expired_revision, expired_study
+            )
+        )
+        purged = asyncio.run(
+            purge_expired_studies(
+                app.state.journal,
+                "demo",
+                purpose_consents=app.state.purpose_consents,
+                receipt_store=app.state.vaultops_adjudication_receipts,
+                apply=True,
+            )
+        )
+        assert purged["deleted"] == 1
+        assert asyncio.run(
+            app.state.vaultops_adjudication_receipts.get("demo", study_id, case["case_id"])
+        ) is None
 
 
 def test_incomplete_timing_and_uncertain_labels_stay_out_of_paired_estimates():

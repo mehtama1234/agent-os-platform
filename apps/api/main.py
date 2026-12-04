@@ -41,6 +41,7 @@ from packages.plane3_flywheel.lineage import episode_origin
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.trajectory_manifest import TrajectoryManifest
 from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
+from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.trajectory_store import TrajectoryStore
 from packages.plane3_flywheel.split_registry import (
     FreezeSplitRequest,
@@ -212,7 +213,7 @@ def create_app(url=None, access=None):
     app.state.tito_proxy = None
     reviews = ReviewStore(journal.engine, runtime.audit_page_size)
     trajectories = TrajectoryStore(journal.engine)
-    evidence_verifier = TrajectoryEvidenceVerifier(journal.engine)
+    adjudication_receipts = VaultOpsReceiptStore(journal.engine)
     splits = SplitStore(journal.engine)
 
     tenant_header = APIKeyHeader(
@@ -229,6 +230,9 @@ def create_app(url=None, access=None):
         os.getenv("VAULTOPS_STUDY_REVIEWERS", "{}"), "VAULTOPS_STUDY_REVIEWERS"
     )
     validate_reviewer_config(tokens, blind_reviewers)
+    evidence_verifier = TrajectoryEvidenceVerifier(
+        journal.engine, adjudication_receipts, purpose_consents, blind_reviewers
+    )
     purpose_grantors = parse_json_mapping(
         os.getenv("AGENT_PURPOSE_GRANTORS", "{}"), "AGENT_PURPOSE_GRANTORS"
     )
@@ -258,6 +262,7 @@ def create_app(url=None, access=None):
     app.state.vaultops_write_controls = write_controls
     app.state.learning_controls = learning_controls
     app.state.purpose_consents = purpose_consents
+    app.state.vaultops_adjudication_receipts = adjudication_receipts
     app.state.auth_enforced = bool(tokens)
 
     def hosted_purpose_consent_gate(request: Request) -> bool:
@@ -679,6 +684,7 @@ def create_app(url=None, access=None):
             telemetry,
             runtime,
             purpose_consents,
+            adjudication_receipts,
         )
     )
 
