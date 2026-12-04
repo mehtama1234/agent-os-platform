@@ -18,6 +18,7 @@ def _valid_live_env(*, provider: str = "openai") -> dict[str, str]:
     other_token = "other_secret_abcdef0123456789fedcba98"
     env = {
         "AGENT_ENV": "production",
+        "AGENT_SANDBOX": "modal",
         "AGENT_TENANT_KEYS": json.dumps(
             {
                 "acme": {
@@ -89,6 +90,7 @@ def test_validate_live_env_reports_modal_configuration_without_calling_it_qualif
 def test_validate_live_env_allows_modal_to_remain_disabled_and_unconfigured():
     env = _valid_live_env()
     for key in (
+        "AGENT_SANDBOX",
         "MODAL_TOKEN_ID",
         "MODAL_TOKEN_SECRET",
         "MODAL_ENVIRONMENT",
@@ -116,6 +118,23 @@ def test_validate_live_env_rejects_partial_or_unpinned_modal_config():
     serialized = json.dumps(report)
     assert "ak-modal-secret-id-1234567890" not in serialized
     assert "as-modal-secret-val-0987654321" not in serialized
+
+
+def test_validate_live_env_rejects_modal_backend_without_modal_settings():
+    env = _valid_live_env()
+    for key in (
+        "MODAL_TOKEN_ID",
+        "MODAL_TOKEN_SECRET",
+        "MODAL_ENVIRONMENT",
+        "MODAL_APP",
+        "MODAL_IMAGE_REF",
+    ):
+        env.pop(key)
+
+    report = validate_live_env(env, mode="live")
+
+    assert report["ok"] is False
+    assert report["checks"]["modal_sandbox"]["status"] == "partial_or_invalid"
 
 
 def test_validate_live_env_rejects_weak_tokens():

@@ -327,6 +327,8 @@ def validate_live_env(
     modal_image_pinned = bool(
         re.fullmatch(r"[^\s@]+@sha256:[a-f0-9]{64}", modal_image_ref)
     )
+    sandbox_backend = env.get("AGENT_SANDBOX", "fixture").strip().lower()
+    modal_backend_requested = sandbox_backend == "modal"
     modal_values = (
         modal_id_set,
         modal_secret_set,
@@ -335,12 +337,16 @@ def validate_live_env(
         bool(modal_image_ref),
     )
     modal_ok = True
-    if not any(modal_values):
+    if sandbox_backend not in {"fixture", "modal"}:
+        modal_status = "invalid_backend"
+        modal_ok = False
+        errors.append("AGENT_SANDBOX must be fixture or modal")
+    elif not any(modal_values) and not modal_backend_requested:
         modal_status = "not_configured"
         warnings.append(
             "Modal sandbox is optional and not configured; ForgeProof hosted execution remains disabled"
         )
-    elif all(modal_values) and modal_image_pinned:
+    elif all(modal_values) and modal_image_pinned and modal_backend_requested:
         modal_status = "configured_unqualified"
         warnings.append(
             "Modal settings are present, but hosted sandbox qualification is still required"
@@ -349,7 +355,7 @@ def validate_live_env(
         modal_status = "partial_or_invalid"
         modal_ok = False
         errors.append(
-            "Modal requires MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, MODAL_ENVIRONMENT, MODAL_APP, and a SHA-256-pinned MODAL_IMAGE_REF"
+            "Modal requires AGENT_SANDBOX=modal, MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, MODAL_ENVIRONMENT, MODAL_APP, and a SHA-256-pinned MODAL_IMAGE_REF"
         )
 
     checks["modal_sandbox"] = {
@@ -360,6 +366,7 @@ def validate_live_env(
         "environment_set": modal_environment_set,
         "app_set": modal_app_set,
         "image_ref_pinned": modal_image_pinned,
+        "backend_requested": modal_backend_requested,
         "hosted_qualification_required": modal_status == "configured_unqualified",
     }
 
