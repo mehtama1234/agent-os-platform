@@ -71,6 +71,8 @@ Verification snapshot before the vLLM shim extension (3 December 2026): `TEST_PO
 
 Follow-up verification on 4 December 2026: `python -m pytest specs/acceptance/ tests/ -q` — 204 passed, 1 PostgreSQL-only test skipped in SQLite mode; `TEST_POSTGRES_ADMIN_URL=... python -m pytest tests/integration/test_postgres_persistence.py -q` — 1 passed on disposable PostgreSQL 17, including migrations, RLS and cross-tenant record-ID reuse; the SQLite legacy migration suite passed both the VaultOps-key and pilot-record-ID upgrades; `python scripts/pilot_smoke.py --mode dry-run` — passed; `pnpm --dir apps/web build` — passed; `pnpm --dir apps/web test:e2e` — 40 passed. Operator controls have tests for named authentication, metadata-only inspection, audited abandonment, payload clearing, active-versus-stale dispatch handling, rejection of repeat abandonment, and unique shim/operator/upstream credentials. GitHub Actions runs #8–#14 passed. Current Alembic head: `b9435a0176cd`. Hosted deployment and live provider/customer evidence remain open.
 
+Modal configuration follow-up: official resource documentation confirms `Sandbox.create` supports CPU/memory requests and hard limits; the adapter now requires a digest-pinned image, sends hashed tenant/run provider tags, disables egress, caps CPU/memory/time, and terminates in `finally`. Mocked adapter tests pass. No Modal account execution or hostile-code qualification has occurred, so production remains fail-closed.
+
 ## Product lifecycle
 
 Read-only import → shadow discrepancy queue → blinded paired adjudication → measured value and fit → narrow supervised grant → uncertain-write recovery → sustained quality and support economics → repeatable commercial deployment.

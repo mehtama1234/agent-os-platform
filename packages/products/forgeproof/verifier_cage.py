@@ -32,7 +32,11 @@ for source in {sources!r}:
     else:
         print('PASS')
 """
-        outcomes = run_locked_program(program).splitlines()
+        outcomes = run_locked_program(
+            program,
+            tenant_id=getattr(run, "tenant_id", None),
+            run_id=getattr(run, "run_id", None),
+        ).splitlines()
         reproduced = outcomes[0] == "FAIL"
         passed = permitted and outcomes == ["FAIL", "PASS"]
         diff = list(
