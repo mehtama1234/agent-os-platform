@@ -86,6 +86,24 @@ def test_validate_live_env_reports_modal_configuration_without_calling_it_qualif
     assert modal["image_ref_pinned"] is True
 
 
+def test_validate_live_env_allows_modal_to_remain_disabled_and_unconfigured():
+    env = _valid_live_env()
+    for key in (
+        "MODAL_TOKEN_ID",
+        "MODAL_TOKEN_SECRET",
+        "MODAL_ENVIRONMENT",
+        "MODAL_APP",
+        "MODAL_IMAGE_REF",
+    ):
+        env.pop(key)
+
+    report = validate_live_env(env, mode="live")
+
+    assert report["ok"] is True
+    assert report["checks"]["modal_sandbox"]["status"] == "not_configured"
+    assert report["checks"]["modal_sandbox"]["hosted_qualification_required"] is False
+
+
 def test_validate_live_env_rejects_partial_or_unpinned_modal_config():
     env = _valid_live_env()
     env["MODAL_ENVIRONMENT"] = ""
