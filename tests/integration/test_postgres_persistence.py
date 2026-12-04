@@ -123,6 +123,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
             receipt_payload = {
                 "tenant_id": "tenant-a",
                 "study_id": study_id,
+                "case_id": case_id,
                 "receipt_version": "vaultops-adjudication.v1",
                 "source_family_id": "synthetic-cohort",
             }
