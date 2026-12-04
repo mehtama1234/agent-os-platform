@@ -24,6 +24,7 @@ def _settings(database_url: str) -> VllmShimSettings:
         tokenizer_revision="tokenizer@sha256:def",
         sampling_checkpoint="model@sha256:abc",
         retention_days={"tenant-a": 30},
+        operator_keys={"oncall": "operator-test-key-with-more-than-thirty-two-characters"},
     )
 
 
@@ -69,6 +70,41 @@ def test_production_shim_fails_closed_without_postgres_and_provider_auth():
             database_url="postgresql+asyncpg://app:password@db/agent_os",
             upstream_api_key="",
         ).validate()
+
+
+def test_named_operator_can_inspect_and_abandon_ambiguous_call_without_payload(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'operator.db'}")
+    import asyncio
+
+    async def seed():
+        async with engine.begin() as connection:
+            await connection.run_sync(tito_provider_calls.create)
+            from sqlalchemy import insert
+            await connection.execute(insert(tito_provider_calls).values(
+                tenant_id="tenant-a", request_id="tito_request_123", input_hash="a" * 64,
+                status="ambiguous", response_payload={"secret": "must-not-leak"},
+                created_at="2026-01-01T00:00:00+00:00", updated_at="2026-01-01T00:00:00+00:00",
+            ))
+
+    asyncio.run(seed())
+    app = create_vllm_tito_shim(_settings(f"sqlite+aiosqlite:///{tmp_path / 'operator.db'}"), engine=engine,
+                                http_client=httpx.AsyncClient(transport=httpx.MockTransport(
+                                    lambda request: httpx.Response(200, json={"data": [{"id": "org/model@sha256:abc"}]})
+                                )))
+    route = "/v1/operator/provider-calls/tenant-a/tito_request_123"
+    with TestClient(app) as shim:
+        assert shim.get(route).status_code == 401
+        headers = {"Authorization": "Bearer operator-test-key-with-more-than-thirty-two-characters", "X-Operator-ID": "oncall"}
+        inspect = shim.get(route, headers=headers)
+        assert inspect.status_code == 200
+        assert "response_payload" not in inspect.json() and "secret" not in inspect.text
+        abandoned = shim.post(route + "/abandon", headers=headers, json={"reason": "provider request was confirmed unresolved"})
+        assert abandoned.status_code == 200
+        assert abandoned.json()["status"] == "abandoned"
+        assert abandoned.json()["resolution_operator"] == "oncall"
+        assert abandoned.json()["resolution_reason"] == "provider request was confirmed unresolved"
+        assert shim.post(route + "/abandon", headers=headers, json={"reason": "again"}).status_code == 409
+    asyncio.run(engine.dispose())
 
 
 def test_shim_caches_exact_vllm_response_for_identical_retries(tmp_path):

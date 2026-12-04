@@ -133,6 +133,46 @@ class TitoProviderCallStore:
             )
         return result.rowcount
 
+    async def inspect_call(self, engine: AsyncEngine, tenant_id: str, request_id: str):
+        """Return safe status metadata only; never expose prompts or sampled output."""
+        async with engine.begin() as connection:
+            await set_tenant_context(connection, tenant_id)
+            row = (await connection.execute(
+                select(
+                    tito_provider_calls.c.tenant_id,
+                    tito_provider_calls.c.request_id,
+                    tito_provider_calls.c.input_hash,
+                    tito_provider_calls.c.status,
+                    tito_provider_calls.c.created_at,
+                    tito_provider_calls.c.updated_at,
+                    tito_provider_calls.c.resolution_operator,
+                    tito_provider_calls.c.resolution_reason,
+                    tito_provider_calls.c.resolved_at,
+                ).where(tito_provider_calls.c.tenant_id == tenant_id,
+                        tito_provider_calls.c.request_id == request_id)
+            )).mappings().one_or_none()
+        return dict(row) if row else None
+
+    async def abandon_call(self, engine: AsyncEngine, tenant_id: str, request_id: str,
+                           operator: str, reason: str, stale_dispatch_seconds: int = 900) -> bool:
+        """Tombstone an ambiguous call, or a dispatch older than the safety window."""
+        now = datetime.now(timezone.utc)
+        stale_before = (now - timedelta(seconds=stale_dispatch_seconds)).isoformat()
+        async with engine.begin() as connection:
+            await set_tenant_context(connection, tenant_id)
+            result = await connection.execute(
+                update(tito_provider_calls)
+                .where(tito_provider_calls.c.tenant_id == tenant_id,
+                       tito_provider_calls.c.request_id == request_id,
+                       ((tito_provider_calls.c.status == "ambiguous") |
+                        ((tito_provider_calls.c.status == "dispatching") &
+                         (tito_provider_calls.c.updated_at <= stale_before))))
+                .values(status="abandoned", response_payload=None,
+                        resolution_operator=operator, resolution_reason=reason,
+                        resolved_at=now.isoformat(), updated_at=now.isoformat())
+            )
+        return result.rowcount == 1
+
     async def delete_tenant(self, engine: AsyncEngine, tenant_id: str) -> int:
         """Delete provider-call payloads and tombstones for an approved tenant erasure."""
         async with engine.begin() as connection:

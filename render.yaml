@@ -67,3 +67,5 @@ services:
         sync: false
       - key: TITO_PROVIDER_RETENTION_DAYS
         sync: false
+      - key: TITO_SHIM_OPERATOR_KEYS
+        sync: false

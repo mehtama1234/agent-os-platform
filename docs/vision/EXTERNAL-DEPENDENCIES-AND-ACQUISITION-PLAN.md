@@ -45,6 +45,6 @@ The repo now contains `apps/api/vllm_tito_shim.py`, a compatibility service for 
 
 ## Latest local validation
 
-After adding the shim, the local SQLite-backed suite passed 201 tests with the PostgreSQL-only test skipped; the full suite against disposable PostgreSQL 17 passed 202 tests, including the new RLS/idempotency integration. The isolated adapter/store suite passed; dry-run smoke passed; Playwright passed all 40 cases; the frontend build, Render YAML parse, Compose config, non-root Docker build, and `git diff --check` passed. No live vLLM deployment qualification has occurred. Hosted provider/retention rehearsal and an operator resolution procedure for ambiguous calls remain open.
+After adding the shim, the local SQLite-backed suite passed 201 tests with the PostgreSQL-only test skipped; the full suite against disposable PostgreSQL 17 passed 202 tests, including the new RLS/idempotency integration. The isolated adapter/store suite passed; dry-run smoke passed; Playwright passed all 40 cases; the frontend build, Render YAML parse, Compose config, non-root Docker build, and `git diff --check` passed. No live vLLM deployment qualification has occurred. The shim now includes an authenticated operator inspect/abandon path with an audit trail and no-resample tombstones; hosted provider/retention rehearsal remains open.
 
 See [the production roadmap](PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md), [ADR-017](../../specs/ADRs/ADR-017-inference-and-sandbox-adapters.md), and the [deployment runbook](../deployment/SELF-HOSTED-COMPOSE-AND-RENDER.md).

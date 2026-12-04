@@ -43,6 +43,7 @@ class VllmShimSettings:
     tokenizer_revision: str = ""
     sampling_checkpoint: str = ""
     retention_days: dict[str, int] = field(default_factory=dict)
+    operator_keys: dict[str, str] = field(default_factory=dict)
     startup_timeout_seconds: int = 180
 
     @classmethod
@@ -51,6 +52,10 @@ class VllmShimSettings:
             retention_days = json.loads(os.getenv("TITO_PROVIDER_RETENTION_DAYS", "{}"))
         except json.JSONDecodeError as exc:
             raise RuntimeError("TITO_PROVIDER_RETENTION_DAYS must be a JSON tenant-to-days object") from exc
+        try:
+            operator_keys = json.loads(os.getenv("TITO_SHIM_OPERATOR_KEYS", "{}"))
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("TITO_SHIM_OPERATOR_KEYS must be a JSON operator-to-token object") from exc
         return cls(
             database_url=os.getenv("DATABASE_URL", ""),
             environment=os.getenv("AGENT_ENV", "development").strip().lower(),
@@ -61,6 +66,7 @@ class VllmShimSettings:
             tokenizer_revision=os.getenv("TITO_TOKENIZER_REVISION", ""),
             sampling_checkpoint=os.getenv("TITO_SAMPLING_CHECKPOINT", ""),
             retention_days=retention_days if isinstance(retention_days, dict) else {},
+            operator_keys=operator_keys if isinstance(operator_keys, dict) else {},
             startup_timeout_seconds=int(os.getenv("TITO_SHIM_STARTUP_TIMEOUT_SECONDS", "180")),
         )
 
@@ -87,6 +93,11 @@ class VllmShimSettings:
             for tenant, days in self.retention_days.items()
         ):
             raise RuntimeError("TITO_PROVIDER_RETENTION_DAYS must set 1–3650 days for each configured tenant")
+        if any(not isinstance(name, str) or not name.strip() or not isinstance(token, str) or len(token) < 32
+               for name, token in self.operator_keys.items()):
+            raise RuntimeError("TITO_SHIM_OPERATOR_KEYS must map named operators to tokens of at least 32 characters")
+        if self.environment in {"staging", "production"} and not self.operator_keys:
+            raise RuntimeError("Staging and production require TITO_SHIM_OPERATOR_KEYS")
         if type(self.startup_timeout_seconds) is not int or not 1 <= self.startup_timeout_seconds <= 600:
             raise RuntimeError("TITO_SHIM_STARTUP_TIMEOUT_SECONDS must be between 1 and 600")
 
@@ -268,6 +279,40 @@ def create_vllm_tito_shim(
         if not hmac.compare_digest(supplied, config.shim_api_key):
             raise HTTPException(status_code=401, detail="Unauthorized")
 
+    def require_operator(request: Request) -> str:
+        name = request.headers.get("X-Operator-ID", "")
+        auth = request.headers.get("Authorization", "")
+        supplied = auth.removeprefix("Bearer ") if auth.startswith("Bearer ") else ""
+        expected = config.operator_keys.get(name, "")
+        if not expected or not hmac.compare_digest(supplied, expected):
+            raise HTTPException(status_code=401, detail="Named operator authentication required")
+        return name
+
+    @app.get("/v1/operator/provider-calls/{tenant_id}/{request_id}")
+    async def inspect_provider_call(tenant_id: str, request_id: str, request: Request):
+        require_operator(request)
+        record = await store.inspect_call(request.app.state.engine, tenant_id, request_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Provider call not found")
+        return record
+
+    @app.post("/v1/operator/provider-calls/{tenant_id}/{request_id}/abandon")
+    async def abandon_provider_call(tenant_id: str, request_id: str, request: Request):
+        operator = require_operator(request)
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="JSON reason is required") from exc
+        reason = body.get("reason") if isinstance(body, dict) else None
+        if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 500:
+            raise HTTPException(status_code=422, detail="reason must contain 1–500 characters")
+        changed = await store.abandon_call(request.app.state.engine, tenant_id, request_id,
+                                            operator, reason.strip())
+        if not changed:
+            if await store.inspect_call(request.app.state.engine, tenant_id, request_id) is None:
+                raise HTTPException(status_code=404, detail="Provider call not found")
+            raise HTTPException(status_code=409, detail="Call is not ambiguous or stale; it cannot be abandoned")
+        return await store.inspect_call(request.app.state.engine, tenant_id, request_id)
     @app.get("/readyz")
     async def ready(request: Request):
         try:
