@@ -6,6 +6,8 @@
 
 The [founding strategy and field test](FOUNDING-STRATEGY.md) evaluates competing products, describes one case from intake through settlement, and specifies when to abandon this bet.
 
+The [production north star and execution roadmap](PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md) is the current operating plan for moving from offline feasibility to a hosted, multi-tenant product. It sequences shared PostgreSQL persistence, capability-gated inference and sandbox providers, governed cross-product learning, and the first three design partners. Production claims remain conditional on field evidence.
+
 ## 1. Why Single-Vertical Agent Wrappers Die — And Why a 4-Plane Substrate Wins
 Model upgrades can absorb prompting techniques. They can also make existing business software a stronger competitor. The case for a shared substrate rests on whether the next workflow can reuse the first workflow's authorization, evidence and recovery machinery at materially lower implementation cost.
 

@@ -45,6 +45,26 @@ def launch(api, product):
     return "/v1/runs/" + r.json()["run_id"]
 
 
+def test_forgeproof_run_is_disabled_in_production_without_qualified_sandbox(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_ENV", "production")
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_SANDBOX", "fixture")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    token = "tenant-a-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "production-forgeproof.sqlite3").as_posix(),
+        {"tenant-a": token},
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/runs",
+            headers={"Authorization": "Bearer " + token},
+            json={"tenant_id": "tenant-a", "product": "forgeproof", "task": "verify patch"},
+        )
+    assert response.status_code == 503
+    assert "sandbox" in response.json()["detail"]
+
+
 def test_training_holdout_uses_frozen_verified_actions(api, monkeypatch):
     paths = []
     for product in ("citedesk", "scottystudio", "citedesk"):
@@ -68,6 +88,8 @@ def test_training_holdout_uses_frozen_verified_actions(api, monkeypatch):
             ).status_code
             == 422
         )
+
+
     foreign = body | {"tenant_id": "beta", "source_run_ids": []}
     assert api.post("/v1/rl/jobs", headers=BETA, json=foreign).status_code == 404
     pending = api.post("/v1/rl/jobs", json=body | {"algorithm": "sync_grpo"}).json()
@@ -140,8 +162,73 @@ def test_training_holdout_uses_frozen_verified_actions(api, monkeypatch):
     assert "candidate_nll" not in failure["holdout"]
 
 
+def test_learning_kill_switch_is_audited_tenant_scoped_and_blocks_training(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_ENV", "test")
+    monkeypatch.setenv("VAULTOPS_RELEASE_OPERATORS", '{"alpha":["Manager"]}')
+    database = "sqlite+aiosqlite:///" + (tmp_path / "learning-stop.sqlite3").as_posix()
+    access = {
+        "alpha": {
+            "Operator": "alpha-operator-key-with-unique-0001",
+            "Manager": "alpha-manager-key-with-unique-0002",
+        },
+        "beta": {"Operator": "beta-operator-key-with-unique-0003"},
+    }
+    with TestClient(create_app(database, access)) as client:
+        client.headers.update({"Authorization": "Bearer " + access["alpha"]["Operator"]})
+        stopped = client.put(
+            "/v1/rl/kill-switch",
+            json={"disabled": True, "reason": "Learning consent review"},
+        )
+        assert stopped.status_code == 200
+        assert stopped.json()["events"][0]["actor"] == "Operator"
+        blocked = client.post(
+            "/v1/rl/jobs",
+            json={"tenant_id": "alpha", "base_model": "m1", "algorithm": "sft_masked"},
+        )
+        assert blocked.status_code == 423
+        denied = client.put(
+            "/v1/rl/kill-switch",
+            json={"disabled": False, "reason": "Not authorized"},
+        )
+        assert denied.status_code == 403
+        client.headers.update({"Authorization": "Bearer " + access["beta"]["Operator"]})
+        assert client.get("/v1/rl/kill-switch").json()["events"] == []
+
+    with TestClient(create_app(database, access)) as client:
+        client.headers.update({"Authorization": "Bearer " + access["alpha"]["Manager"]})
+        enabled = client.put(
+            "/v1/rl/kill-switch",
+            json={"disabled": False, "reason": "Consent review complete"},
+        )
+        assert enabled.status_code == 200
+        assert enabled.json()["disabled"] is False
+        assert len(enabled.json()["events"]) == 2
+
+
+def test_slo_endpoint_applies_configured_thresholds_only_to_their_tenant(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_ENV", "test")
+    monkeypatch.setenv(
+        "PILOT_SLO_THRESHOLDS", '{"alpha":{"max_metric_age_minutes":1}}'
+    )
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "slo-thresholds.sqlite3").as_posix(),
+        {"alpha": "alpha-key", "beta": "beta-key"},
+    )
+    with TestClient(app) as client:
+        first = client.get("/v1/platform/slo", headers=ALPHA).json()
+        assert first["alert_evaluation"]["state"] == "firing"
+        second = client.get("/v1/platform/slo", headers=ALPHA).json()
+        assert second["alert_evaluation"]["state"] == "ok"
+        beta = client.get("/v1/platform/slo", headers=BETA).json()
+        assert beta["alert_evaluation"] == {
+            "state": "unconfigured",
+            "violations": [],
+        }
+
+
 def test_published_openapi_covers_public_operations(api):
     contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
+    generated = api.get("/openapi.json").json()
 
     def operations(spec):
         return {
@@ -150,7 +237,221 @@ def test_published_openapi_covers_public_operations(api):
             for method in methods
         }
 
-    assert operations(contract) == operations(api.get("/openapi.json").json())
+    assert operations(contract) == operations(generated)
+    assert contract["components"]["schemas"]["CompletionRequest"]["properties"][
+        "prompt_token_ids"
+    ]["maxItems"] == generated["components"]["schemas"]["CompletionRequest"][
+        "properties"
+    ]["prompt_token_ids"]["maxItems"] == 131072
+
+
+def test_request_slo_metrics_are_durable_and_tenant_scoped(api):
+    assert api.get("/v1/vaultops/writes/intents").status_code == 200
+    alpha = api.get("/v1/platform/slo?window_minutes=60")
+    assert alpha.status_code == 200
+    assert alpha.json()["request_count"] >= 1
+    assert alpha.json()["server_error_count"] == 0
+    assert alpha.json()["mean_duration_ms"] >= 0
+
+    api.headers.update(BETA)
+    beta = api.get("/v1/platform/slo?window_minutes=60")
+    assert beta.status_code == 200
+    assert beta.json()["request_count"] == 0
+    assert beta.json()["server_error_count"] == 0
+
+    url = str(api.app.state.journal.engine.url)
+    with TestClient(create_app(url, {"alpha": "alpha-key", "beta": "beta-key"})) as restarted:
+        restarted.headers.update(ALPHA)
+        after_restart = restarted.get("/v1/platform/slo?window_minutes=60")
+        assert after_restart.status_code == 200
+        assert after_restart.json()["request_count"] >= 2
+
+
+def test_vaultops_kill_switch_is_audited_tenant_scoped_and_role_gated(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_ENV", "test")
+    monkeypatch.setenv("VAULTOPS_RELEASE_OPERATORS", '{"alpha":["Manager"]}')
+    database = "sqlite+aiosqlite:///" + (tmp_path / "kill-switch.sqlite3").as_posix()
+    access = {
+        "alpha": {
+            "Operator": "alpha-operator-key-with-unique-0001",
+            "Manager": "alpha-manager-key-with-unique-0002",
+        },
+        "beta": {"Operator": "beta-operator-key-with-unique-0003"},
+    }
+    with TestClient(create_app(database, access)) as client:
+        client.headers.update(
+            {"Authorization": "Bearer " + access["alpha"]["Operator"]}
+        )
+        assert client.get("/v1/vaultops/writes/kill-switch").json()["disabled"] is False
+        stopped = client.put(
+            "/v1/vaultops/writes/kill-switch",
+            json={"disabled": True, "reason": "Provider reconciliation incident"},
+        )
+        assert stopped.status_code == 200
+        assert stopped.json()["disabled"] is True
+        assert stopped.json()["updated_by"] == "Operator"
+        assert stopped.json()["events"][0]["reason"] == "Provider reconciliation incident"
+
+        blocked = client.post(
+            "/v1/vaultops/writes/execute",
+            json={
+                "tenant_id": "alpha",
+                "charge_id": "kill-switch-charge",
+                "claim_id": "kill-switch-claim",
+                "ticket_id": "kill-switch-ticket",
+                "amount_cents": 100,
+            },
+        )
+        assert blocked.status_code == 423
+
+        reenable_denied = client.put(
+            "/v1/vaultops/writes/kill-switch",
+            json={"disabled": False, "reason": "Ordinary operator cannot resume"},
+        )
+        assert reenable_denied.status_code == 403
+
+        client.headers.update(
+            {"Authorization": "Bearer " + access["alpha"]["Manager"]}
+        )
+        reenabled = client.put(
+            "/v1/vaultops/writes/kill-switch",
+            json={"disabled": False, "reason": "Incident cleared"},
+        )
+        assert reenabled.status_code == 200
+        assert reenabled.json()["disabled"] is False
+        assert len(reenabled.json()["events"]) == 2
+
+        client.headers.update(
+            {"Authorization": "Bearer " + access["beta"]["Operator"]}
+        )
+        beta_state = client.get("/v1/vaultops/writes/kill-switch").json()
+        assert beta_state["disabled"] is False
+        assert beta_state["events"] == []
+
+    with TestClient(create_app(database, access)) as restarted:
+        restarted.headers.update(
+            {"Authorization": "Bearer " + access["alpha"]["Operator"]}
+        )
+        persisted = restarted.get("/v1/vaultops/writes/kill-switch").json()
+        assert persisted["disabled"] is False
+        assert len(persisted["events"]) == 2
+
+
+def test_trajectory_proposals_persist_per_tenant_without_claiming_eligibility(api):
+    from tests.unit.test_trajectory_manifest import make_manifest
+
+    body = make_manifest("trajectory-a", tenant_id="alpha").model_dump(mode="json")
+    submitted = api.post("/v1/trajectories", json=body)
+    assert submitted.status_code == 201, submitted.text
+    assert submitted.json()["status"] == "proposed_unverified"
+    assert submitted.json()["eligible_for_evaluation"] is False
+    assert submitted.json()["eligible_for_training"] is False
+    assert api.post("/v1/trajectories", json=body).json() == submitted.json()
+
+    altered = body | {"task_family": "changed-after-submit"}
+    assert api.post("/v1/trajectories", json=altered).status_code == 409
+    assert api.get("/v1/trajectories/trajectory-a").json() == submitted.json()
+    assert api.get("/v1/trajectories/trajectory-a", headers=BETA).status_code == 404
+    spoofed = body | {"tenant_id": "beta"}
+    spoofed["consents"] = [consent | {"tenant_id": "beta"} for consent in body["consents"]]
+    assert api.post("/v1/trajectories", json=spoofed).status_code == 403
+
+
+def test_grouped_split_registry_freezes_source_families_but_keeps_proposals_ineligible(api):
+    from tests.unit.test_trajectory_manifest import make_manifest
+
+    for trajectory_id, family in (
+        ("split-train-a", "family-a"),
+        ("split-train-b", "family-a"),
+        ("split-holdout", "family-b"),
+    ):
+        manifest = make_manifest(
+            trajectory_id, tenant_id="alpha", source_family=family
+        )
+        assert api.post("/v1/trajectories", json=manifest.model_dump(mode="json")).status_code == 201
+
+    body = {
+        "tenant_id": "alpha",
+        "split_id": "split-v1",
+        "trajectory_ids": ["split-train-a", "split-train-b", "split-holdout"],
+        "holdout_source_families": ["family-b"],
+    }
+    frozen = api.post("/v1/trajectory-splits", json=body)
+    assert frozen.status_code == 201, frozen.text
+    assert frozen.json()["status"] == "frozen_unverified"
+    assert frozen.json()["eligible_for_evaluation"] is False
+    assert frozen.json()["eligible_for_training"] is False
+    split = frozen.json()["split"]
+    assert split["train_trajectory_ids"] == ["split-train-a", "split-train-b"]
+    assert split["holdout_trajectory_ids"] == ["split-holdout"]
+    assert api.post("/v1/trajectory-splits", json=body).json() == frozen.json()
+    assert api.get("/v1/trajectory-splits/split-v1").json() == frozen.json()
+    assert api.get("/v1/trajectory-splits/split-v1", headers=BETA).status_code == 404
+    assert api.post(
+        "/v1/trajectory-splits", json=body | {"holdout_source_families": ["family-a"]}
+    ).status_code == 409
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    def revoke(reason):
+        return api.post(
+            "/v1/trajectories/split-train-a/revoke", json={"reason": reason}
+        )
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        revoke_responses = list(
+            pool.map(revoke, ["Consent withdrawn"] + ["Concurrent retry"] * 3)
+        )
+    assert all(response.status_code == 200 for response in revoke_responses)
+    revoked = revoke_responses[0]
+    assert revoked.json()["status"] == "revoked"
+    assert revoked.json()["eligible_for_evaluation"] is False
+    assert all(response.json() == revoked.json() for response in revoke_responses)
+    assert api.get("/v1/trajectories/split-train-a").json()["status"] == "revoked"
+    invalidated = api.get("/v1/trajectory-splits/split-v1").json()
+    assert invalidated["status"] == "invalidated_by_revocation"
+    assert invalidated["revoked_trajectory_ids"] == ["split-train-a"]
+    assert invalidated["eligible_for_training"] is False
+    assert api.post("/v1/trajectory-splits", json=body | {"split_id": "new-split"}).status_code == 409
+    assert api.post(
+        "/v1/trajectories",
+        json=make_manifest("split-train-a", tenant_id="alpha").model_dump(mode="json"),
+    ).status_code == 409
+
+
+def test_trajectory_revocation_blocks_future_training_and_revokes_published_job(api):
+    from tests.unit.test_trajectory_manifest import make_manifest
+
+    run_path = launch(api, "citedesk")
+    run_id = run_path.rsplit("/", 1)[1]
+    completed = api.post(
+        run_path + "/clarify", json={"answers": {"scope": "Verify this source"}}
+    )
+    assert completed.status_code == 200
+    run = api.get(run_path).json()["run"]
+    training = {
+        "tenant_id": "alpha",
+        "base_model": run["model_id"],
+        "algorithm": "sft_masked",
+        "source_run_ids": [run_id],
+    }
+    trained = api.post("/v1/rl/jobs", json=training)
+    assert trained.status_code == 201, trained.text
+    assert trained.json()["checkpoint"]
+
+    proposal = make_manifest(run_id, tenant_id="alpha")
+    assert api.post(
+        "/v1/trajectories", json=proposal.model_dump(mode="json")
+    ).status_code == 201
+    assert api.post(
+        f"/v1/trajectories/{run_id}/revoke", json={"reason": "Source consent withdrawn"}
+    ).status_code == 200
+
+    revoked_job = api.get(f"/v1/rl/jobs/{trained.json()['job_id']}")
+    assert revoked_job.status_code == 200
+    assert revoked_job.json()["availability"] == "revoked"
+    assert revoked_job.json()["checkpoint"] is None
+    assert api.post("/v1/rl/jobs", json=training).status_code == 409
 
 
 def test_vaultops_checkpoint_faces_blinded_operator_cases(api, monkeypatch):

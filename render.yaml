@@ -1,0 +1,41 @@
+databases:
+  - name: agent-os-pilot-db
+    databaseName: agent_os
+    user: agent_os_migrator
+    plan: basic-256mb
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: agent-os-pilot
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    preDeployCommand: python -m scripts.db_migrate
+    startCommand: python scripts/run_api.py
+    healthCheckPath: /readyz
+    autoDeploy: false
+    envVars:
+      - key: AGENT_ENV
+        value: production
+      - key: MIGRATION_DATABASE_URL
+        fromDatabase:
+          name: agent-os-pilot-db
+          property: connectionString
+      - key: APP_DATABASE_ROLE
+        value: agent_os_app
+      - key: APP_DATABASE_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: AGENT_TENANT_KEYS
+        sync: false
+      - key: VAULTOPS_STUDY_REVIEWERS
+        sync: false
+      - key: VAULTOPS_RELEASE_OPERATORS
+        sync: false
+      - key: TITO_UPSTREAM_URL
+        sync: false
+      - key: TITO_UPSTREAM_API_KEY
+        sync: false

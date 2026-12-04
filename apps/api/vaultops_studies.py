@@ -8,7 +8,7 @@ from pydantic import Field, StringConstraints, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import Conflict, records
+from packages.core.database import Conflict, records, set_tenant_context
 from packages.products.vaultops.shadow import (
     Identifier,
     Refund,
@@ -323,13 +323,14 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
         if row is None:
             raise HTTPException(404, "Study unavailable")
         if row[1].get("retention_until") and row[1]["retention_until"] < stamp():
-            telemetry.increment("rejection", owner)
+            await telemetry.increment("rejection", owner)
             raise HTTPException(410, "Study retention window has expired")
         return row
 
     async def independent_study(owner, actor, study_id):
         revision, study = await load(owner, study_id)
         async with journal.engine.connect() as conn:
+            await set_tenant_context(conn, owner)
             prior = await conn.scalar(
                 select(events.c.id)
                 .where(
@@ -355,6 +356,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
         if after:
             query = query.where(records.c.id > PREFIX + after)
         async with journal.engine.connect() as conn:
+            await set_tenant_context(conn, owner)
             rows = (await conn.execute(query.order_by(records.c.id).limit(51))).all()
         page = [dict(study_id=k[len(PREFIX) :], status=v) for k, v in rows[:50]]
         return dict(
@@ -377,7 +379,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             if study["intent"] != identity:
                 raise HTTPException(409, "Study ID is bound to a different enrollment")
             return summary(study, revision)
-        telemetry.increment("enrollment", owner)
+        await telemetry.increment("enrollment", owner)
         return summary(study, 0)
 
     @router.get("/{study_id}", response_model=StudyHeader)
@@ -388,7 +390,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
     @router.get("/{study_id}/telemetry", response_model=StudyTelemetry)
     async def study_telemetry(study_id: StudyId, auth=Depends(coordinator)):
         await load(auth[0], study_id)
-        return telemetry.snapshot(auth[0])
+        return await telemetry.snapshot(auth[0])
 
     @router.post("/{study_id}/evidence", response_model=StudyEvidence)
     async def evidence(study_id: StudyId, body: ShadowInput, auth=Depends(reviewer)):
@@ -419,7 +421,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
                     own_judgment=last if last and last["actor"] == actor else None,
                 )
             )
-        telemetry.increment("evidence", owner)
+        await telemetry.increment("evidence", owner)
         return dict(
             **summary(study, revision),
             tickets_as_of=body.tickets.exported_at,
@@ -460,7 +462,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             history.append(entry)
             try:
                 await journal.save(owner, PREFIX + study_id, revision, study)
-                telemetry.increment("judgment", owner)
+                await telemetry.increment("judgment", owner)
                 return entry
             except Conflict:
                 continue
@@ -483,7 +485,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             seal_reason=body.reason,
         )
         await journal.save(owner, PREFIX + study_id, revision, study)
-        telemetry.increment("seal", owner)
+        await telemetry.increment("seal", owner)
         return summary(study, revision + 1)
 
     @router.get("/{study_id}/results", response_model=StudyResults)
@@ -506,7 +508,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             )
         report = dict(**results(study), seal_reason=study["seal_reason"])
         digest_value = digest(report)
-        telemetry.increment("export", owner)
+        await telemetry.increment("export", owner)
         return dict(
             **report,
             exported_at=stamp(),

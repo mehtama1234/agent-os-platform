@@ -3,20 +3,29 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+import hashlib
+import json
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from packages.plane2_verification.tito_gateway import TitoContractError, TitoGateway
+from packages.plane2_verification.tito_gateway import (
+    InferenceCapabilities,
+    TitoContractError,
+    TitoGateway,
+)
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
+from .tito_proxy import HttpTitoProxy
+from .tito_store import DuplicateTurn, IdempotencyConflict, TitoTurnStore
 
 _gateway = TitoGateway(
-    provider="vllm",
-    base_checkpoint="qwen3.5-4b",
-    tokenizer_revision="tok-v1",
+    provider="unconfigured",
+    base_checkpoint="unverified",
+    tokenizer_revision="unverified",
 )
 _run_owners: dict[str, str] = {}
+_turn_store = TitoTurnStore()
 
 
 def _default_tenant() -> str:
@@ -39,10 +48,11 @@ def get_gateway() -> TitoGateway:
 
 def reset_gateway(
     *,
-    provider: str = "vllm",
-    base_checkpoint: str = "qwen3.5-4b",
-    tokenizer_revision: str = "tok-v1",
+    provider: str = "unconfigured",
+    base_checkpoint: str = "unverified",
+    tokenizer_revision: str = "unverified",
     sampling_checkpoint: str | None = None,
+    capabilities: InferenceCapabilities | None = None,
 ) -> TitoGateway:
     """Reset the module-level gateway (used in unit tests and local demos)."""
     global _gateway
@@ -51,6 +61,7 @@ def reset_gateway(
         base_checkpoint=base_checkpoint,
         tokenizer_revision=tokenizer_revision,
         sampling_checkpoint=sampling_checkpoint,
+        capabilities=capabilities,
     )
     _run_owners.clear()
     return _gateway
@@ -89,6 +100,17 @@ class ContextualEvalRequest(BaseModel):
     use_demo_dataset: bool = False
 
 
+class CompletionRequest(BaseModel):
+    tenant_id: str | None = None
+    run_id: str = Field(min_length=1)
+    turn_index: int = Field(ge=0)
+    policy_version: int = Field(default=1, ge=0)
+    prompt_token_ids: list[Annotated[int, Field(ge=0)]] = Field(
+        min_length=1, max_length=131072
+    )
+    sampling_params: dict[str, Any] = Field(default_factory=dict)
+
+
 _DEMO_TRAIN_CASES = [
     {"features": {"discrepancy_cents": 4000, "duplicate_ticket": 1}, "label": "needs_review"},
     {"features": {"discrepancy_cents": 2500, "duplicate_ticket": 1}, "label": "needs_review"},
@@ -109,18 +131,141 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     api = APIRouter(prefix="/v1/tito", tags=["tito-gateway"])
     dep = tenant_dep or _default_tenant
 
+    async def _stored_turns(request: Request, tenant: str, run_id: str | None = None):
+        journal = getattr(request.app.state, "journal", None)
+        if journal is None:
+            return None
+        return await _turn_store.list_turns(journal.engine, tenant, run_id)
+
+    async def _prepare_run(request: Request, tenant: str, run_id: str) -> list[dict[str, Any]] | None:
+        turns = await _stored_turns(request, tenant, run_id)
+        if turns is None:
+            return None
+        get_gateway().replace_run(run_id, turns)
+        if turns:
+            _run_owners[run_id] = tenant
+        return turns
+
+    async def _persist_turn(request: Request, tenant: str, result: dict[str, Any]) -> None:
+        journal = getattr(request.app.state, "journal", None)
+        if journal is None:
+            return
+        try:
+            await _turn_store.record(journal.engine, tenant, result)
+        except DuplicateTurn as exc:
+            raise HTTPException(status_code=409, detail="TITO turn already exists; refresh the run before retrying.") from exc
+        _run_owners[result["run_id"]] = tenant
+
+    def _require_next_turn(turns: list[dict[str, Any]] | None, turn_index: int) -> None:
+        if turns is None:
+            return
+        expected = turns[-1]["turn_index"] + 1 if turns else 0
+        if turn_index != expected:
+            raise HTTPException(status_code=409, detail="TITO turns must be appended in order; refresh the run before retrying.")
+
+    @api.post("/completions")
+    async def create_tito_completion(
+        body: CompletionRequest,
+        request: Request,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        """Send a token-exact request to the configured trusted provider adapter."""
+        adapter: HttpTitoProxy | None = getattr(request.app.state, "tito_proxy", None)
+        if adapter is None or not adapter.capabilities.tito_ready:
+            raise HTTPException(status_code=503, detail="No TITO-qualified inference adapter is configured.")
+        if body.tenant_id is not None:
+            _require_tenant_match(request, body.tenant_id, owner)
+        if _is_auth_enforced(request) and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
+            raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+        stored = await _prepare_run(request, owner, body.run_id)
+        identity = adapter.identity
+        request_material = {
+            "provider": identity.provider if identity else None,
+            "model": identity.model if identity else None,
+            "tokenizer_revision": identity.tokenizer_revision if identity else None,
+            "sampling_checkpoint": identity.sampling_checkpoint if identity else None,
+            "prompt_token_ids": body.prompt_token_ids,
+            "sampling_params": body.sampling_params,
+            "policy_version": body.policy_version,
+        }
+        request_hash = hashlib.sha256(
+            json.dumps(request_material, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        ).hexdigest()
+        stable_request_id = "tito_" + hashlib.sha256(
+            f"{owner}\0{body.run_id}\0{body.turn_index}\0{request_hash}".encode()
+        ).hexdigest()[:32]
+        journal = getattr(request.app.state, "journal", None)
+        completion_state = None
+        if journal is not None:
+            try:
+                completion_state = await _turn_store.begin_completion(
+                    journal.engine,
+                    owner,
+                    body.run_id,
+                    body.turn_index,
+                    request_hash,
+                    stable_request_id,
+                )
+            except IdempotencyConflict as exc:
+                raise HTTPException(status_code=409, detail="TITO turn request identity was reused with different input.") from exc
+            if completion_state.status == "succeeded":
+                cached_result = dict(completion_state.result or {})
+                if _is_auth_enforced(request):
+                    cached_result["tenant_id"] = owner
+                return cached_result
+        _require_next_turn(stored, body.turn_index)
+        try:
+            result = await adapter.complete(
+                prompt_token_ids=body.prompt_token_ids,
+                sampling_params=body.sampling_params,
+                run_id=body.run_id,
+                turn_index=body.turn_index,
+                policy_version=body.policy_version,
+                request_id=completion_state.request_id if completion_state else stable_request_id,
+            )
+        except TitoContractError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            # Do not expose provider response bodies, credentials, or request payloads.
+            raise HTTPException(status_code=502, detail="Trusted inference provider request failed.") from exc
+        if journal is not None:
+            try:
+                result = await _turn_store.commit_completion(
+                    journal.engine, owner, request_hash, result
+                )
+                _run_owners[body.run_id] = owner
+            except (DuplicateTurn, IdempotencyConflict) as exc:
+                raise HTTPException(status_code=409, detail="TITO completion could not be committed; retry the identical request.") from exc
+        else:
+            await _persist_turn(request, owner, result)
+        if _is_auth_enforced(request):
+            _run_owners[body.run_id] = owner
+            result["tenant_id"] = owner
+        return result
+
+    def require_trusted_provider_adapter(request: Request) -> None:
+        runtime = getattr(request.app.state, "runtime", None)
+        if getattr(runtime, "environment", "development") in {"staging", "production"}:
+            raise HTTPException(
+                status_code=503,
+                detail="TITO capture is disabled until a trusted provider proxy is configured.",
+            )
+
     @api.post("/turns")
-    def record_tito_turn(
+    async def record_tito_turn(
         body: RecordTurnRequest,
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Capture an exact TITO completion turn and return its KV-cache telemetry."""
+        require_trusted_provider_adapter(request)
         if body.tenant_id is not None:
             _require_tenant_match(request, body.tenant_id, owner)
         enforced = _is_auth_enforced(request)
         if enforced and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
             raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+        stored = await _prepare_run(request, owner, body.run_id)
+        _require_next_turn(stored, body.turn_index)
         try:
             result = get_gateway().record_completion(
                 run_id=body.run_id,
@@ -134,23 +279,29 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             )
         except TitoContractError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        await _persist_turn(request, owner, result)
         if enforced:
             _run_owners[body.run_id] = owner
             result["tenant_id"] = owner
         return result
 
     @api.post("/ingest")
-    def ingest_upstream_response(
+    async def ingest_upstream_response(
         body: IngestUpstreamRequest,
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Ingest an OpenAI/vLLM/SGLang upstream response; rejects text-only payloads."""
+        require_trusted_provider_adapter(request)
         if body.tenant_id is not None:
             _require_tenant_match(request, body.tenant_id, owner)
         enforced = _is_auth_enforced(request)
         if enforced and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
             raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+        stored = await _prepare_run(request, owner, body.run_id)
+        if stored is not None:
+            turn_index = body.turn_index if body.turn_index is not None else (stored[-1]["turn_index"] + 1 if stored else 0)
+            _require_next_turn(stored, turn_index)
         try:
             result = get_gateway().ingest_upstream_response(
                 run_id=body.run_id,
@@ -160,44 +311,58 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             )
         except TitoContractError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        await _persist_turn(request, owner, result)
         if enforced:
             _run_owners[body.run_id] = owner
             result["tenant_id"] = owner
         return result
 
     @api.get("/runs")
-    def list_tito_runs(
+    async def list_tito_runs(
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """List all runs tracked by the TITO gateway with KV-cache hit telemetry."""
         gw = get_gateway()
-        runs = gw.list_runs()
-        if _is_auth_enforced(request):
-            runs = [r for r in runs if _run_owners.get(r["run_id"]) == owner]
+        stored = await _stored_turns(request, owner)
+        if stored is None:
+            runs = gw.list_runs()
+            if _is_auth_enforced(request):
+                runs = [r for r in runs if _run_owners.get(r["run_id"]) == owner]
+        else:
+            grouped: dict[str, list[dict[str, Any]]] = {}
+            for turn in stored:
+                grouped.setdefault(turn["run_id"], []).append(turn)
+            runs = [gw.get_run_telemetry_for_turns(run_id, turns) for run_id, turns in grouped.items()]
         return {
-            "gateway": {
-                "provider": gw.provider,
-                "base_checkpoint": gw.base_checkpoint,
-                "tokenizer_revision": gw.tokenizer_revision,
-                "sampling_checkpoint": gw.sampling_checkpoint,
-            },
+            "gateway": gw.capability_report()
+            | {"sampling_checkpoint": gw.sampling_checkpoint},
             "runs": runs,
         }
 
     @api.get("/runs/{run_id}")
-    def get_tito_run(
+    async def get_tito_run(
         run_id: str,
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Inspect token-exact KV-cache hit ratio, sequence extensions, and lineage for a run."""
+        if _is_auth_enforced(request) and run_id in _run_owners and _run_owners[run_id] != owner:
+            raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+        stored = await _stored_turns(request, owner, run_id)
         try:
-            telemetry = get_gateway().get_run_telemetry(run_id)
+            if stored is None:
+                telemetry = get_gateway().get_run_telemetry(run_id)
+            elif stored:
+                telemetry = get_gateway().get_run_telemetry_for_turns(run_id, stored)
+            else:
+                if _is_auth_enforced(request) and run_id in _run_owners and _run_owners[run_id] != owner:
+                    raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+                raise KeyError(run_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=f"Unknown TITO run: {run_id}") from exc
         if _is_auth_enforced(request):
-            if _run_owners.get(run_id) != owner:
+            if _run_owners.get(run_id) not in (None, owner):
                 raise HTTPException(status_code=403, detail="Cross-tenant access denied")
             telemetry["tenant_id"] = owner
         return telemetry

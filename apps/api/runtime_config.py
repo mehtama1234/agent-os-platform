@@ -1,6 +1,7 @@
 """Validated deployment configuration for tenant and pilot boundaries."""
 
 import json
+import math
 import os
 from dataclasses import dataclass
 
@@ -29,12 +30,71 @@ def load_runtime_config(*, explicit_access: bool = False) -> RuntimeConfig:
     if not 10 <= page_size <= 1000:
         raise ValueError("VAULTOPS_AUDIT_PAGE_SIZE must be between 10 and 1000")
     raw = os.getenv("AGENT_TENANT_KEYS", "")
-    if environment == "production" and not explicit_access and not raw:
-        raise ValueError("AGENT_TENANT_KEYS is required in production")
+    if environment in {"staging", "production"} and not explicit_access and not raw:
+        raise ValueError(f"AGENT_TENANT_KEYS is required in {environment}")
     allow_demo = (
         environment in {"development", "test"} and not raw and not explicit_access
     )
     return RuntimeConfig(environment, retention, page_size, allow_demo)
+
+
+def validate_tenant_keys(tokens, environment: str) -> None:
+    """Fail closed when a hosted environment has weak or reused credentials."""
+    if environment not in {"staging", "production"}:
+        return
+    if not isinstance(tokens, dict) or not tokens:
+        raise ValueError(f"AGENT_TENANT_KEYS must define tenants in {environment}")
+
+    credentials = []
+    for tenant_id, grant in tokens.items():
+        if not isinstance(tenant_id, str) or not tenant_id.strip():
+            raise ValueError("AGENT_TENANT_KEYS contains an invalid tenant identifier")
+        if isinstance(grant, str):
+            entries = [(None, grant)]
+        elif isinstance(grant, dict) and grant:
+            entries = list(grant.items())
+        else:
+            raise ValueError(
+                "Each AGENT_TENANT_KEYS tenant must map to a token or named operators"
+            )
+        for operator, token in entries:
+            if operator is not None and (
+                not isinstance(operator, str) or not operator.strip()
+            ):
+                raise ValueError("AGENT_TENANT_KEYS contains an invalid operator name")
+            if not isinstance(token, str) or len(token) < 24:
+                raise ValueError(
+                    "AGENT_TENANT_KEYS credentials must be at least 24 characters"
+                )
+            credentials.append(token)
+    if len(credentials) != len(set(credentials)):
+        raise ValueError("AGENT_TENANT_KEYS credentials must be unique")
+
+
+def validate_slo_thresholds(thresholds, tenant_ids):
+    """Validate optional tenant-specific alert thresholds from deployment config."""
+    if not isinstance(thresholds, dict):
+        raise ValueError("PILOT_SLO_THRESHOLDS must map tenant IDs to threshold objects")
+    if set(thresholds) - set(tenant_ids):
+        raise ValueError("PILOT_SLO_THRESHOLDS contains an unknown tenant")
+    allowed = {
+        "max_server_error_rate": (0, 1, True),
+        "max_mean_duration_ms": (0, 86_400_000, False),
+        "max_metric_age_minutes": (0, 1440, False),
+    }
+    for tenant, values in thresholds.items():
+        if not isinstance(values, dict) or not values or set(values) - set(allowed):
+            raise ValueError(f"PILOT_SLO_THRESHOLDS for {tenant} has invalid keys")
+        for name, value in values.items():
+            low, high, allow_zero = allowed[name]
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or not (low <= value if allow_zero else low < value)
+                or value > high
+            ):
+                raise ValueError(f"PILOT_SLO_THRESHOLDS.{name} has an invalid value")
 
 
 def validate_reviewer_config(tokens, reviewers):

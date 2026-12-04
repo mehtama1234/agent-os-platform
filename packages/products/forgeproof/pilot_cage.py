@@ -14,7 +14,6 @@ import difflib
 import hashlib
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -23,6 +22,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
+
+from packages.core.database import PilotDatabase
 
 
 FORBIDDEN_MODULES: frozenset[str] = frozenset(
@@ -270,20 +271,29 @@ def scan_candidate_ast(candidate_code: str) -> tuple[bool, str | None]:
 
 
 class ForgeProofPilotCage:
-    """Subprocess-isolated verification cage with AST tamper scanning and SQLite persistence."""
+    """Subprocess-isolated verification cage with shared tenant-scoped persistence."""
 
-    def __init__(self, db_path: Path | str | None = None) -> None:
-        if db_path is None:
-            db_path = Path(os.getenv("FORGEPROOF_DB", "agent-os-forgeproof.sqlite3"))
-        self.db_path = Path(db_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(
+        self,
+        db_path: Path | str | None = None,
+        *,
+        db_url: str | None = None,
+    ) -> None:
+        configured_url = db_url or os.getenv("DATABASE_URL")
+        if configured_url:
+            self.db = PilotDatabase(configured_url)
+            self.db_path = None
+        else:
+            path = Path(db_path or os.getenv("FORGEPROOF_DB", "agent-os-forgeproof.sqlite3"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.db_path = path
+            self.db = PilotDatabase(path)
         self._tasks = CURATED_TASKS
-        self._init_db()
+        if self.db.engine.dialect.name == "sqlite":
+            self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
-        return conn
+    def _connect(self, tenant_id: str | None = None):
+        return self.db.connect(tenant_id)
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -471,7 +481,7 @@ class ForgeProofPilotCage:
             "runtime_ms": runtime_ms,
         }
 
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             conn.execute(
                 """
                 INSERT INTO forgeproof_bundles (
@@ -493,13 +503,13 @@ class ForgeProofPilotCage:
 
     def list_bundles(self, tenant_id: str) -> list[dict[str, Any]]:
         """Return persisted proof bundles strictly scoped to tenant_id (newest first)."""
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             rows = conn.execute(
                 """
                 SELECT payload_json
                 FROM forgeproof_bundles
                 WHERE tenant_id = ?
-                ORDER BY rowid DESC
+                ORDER BY created_at DESC, bundle_id DESC
                 """,
                 (tenant_id,),
             ).fetchall()

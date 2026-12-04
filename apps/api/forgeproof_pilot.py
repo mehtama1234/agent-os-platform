@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from packages.products.forgeproof.pilot_cage import ForgeProofPilotCage
 
 _cage: ForgeProofPilotCage | None = None
+_database_url: str | None = None
 
 
 def _default_tenant() -> str:
@@ -31,8 +32,14 @@ def get_cage() -> ForgeProofPilotCage:
     global _cage
     if _cage is None:
         db_path = Path(os.getenv("FORGEPROOF_DB", "agent-os-forgeproof.sqlite3"))
-        _cage = ForgeProofPilotCage(db_path=db_path)
+        _cage = ForgeProofPilotCage(db_path=db_path, db_url=_database_url)
     return _cage
+
+
+def configure_database(db_url: str | None) -> None:
+    global _database_url, _cage
+    _database_url = db_url
+    _cage = None
 
 
 def set_cage(cage: ForgeProofPilotCage) -> None:
@@ -66,6 +73,12 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     ) -> dict[str, Any]:
         resolved_tenant = req.tenant_id or owner
         _require_tenant_match(request, resolved_tenant, owner)
+        runtime = getattr(request.app.state, "runtime", None)
+        if getattr(runtime, "environment", "development") in {"staging", "production"}:
+            raise HTTPException(
+                status_code=503,
+                detail="ForgeProof candidate execution is disabled until a hosted sandbox passes qualification.",
+            )
         try:
             return get_cage().verify_patch(
                 tenant_id=resolved_tenant,

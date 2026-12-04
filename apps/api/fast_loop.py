@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
 
 _optimizer: FastLoopHarnessOptimizer | None = None
+_database_url: str | None = None
 
 
 def _default_tenant() -> str:
@@ -33,8 +34,14 @@ def get_optimizer() -> FastLoopHarnessOptimizer:
     global _optimizer
     if _optimizer is None:
         db_path = Path(os.getenv("FAST_LOOP_DB", "agent-os-fast-loop.sqlite3"))
-        _optimizer = FastLoopHarnessOptimizer(db_path=db_path)
+        _optimizer = FastLoopHarnessOptimizer(db_path=db_path, db_url=_database_url)
     return _optimizer
+
+
+def configure_database(db_url: str | None) -> None:
+    global _database_url, _optimizer
+    _database_url = db_url
+    _optimizer = None
 
 
 def set_optimizer(opt: FastLoopHarnessOptimizer | None) -> None:

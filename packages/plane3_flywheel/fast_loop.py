@@ -16,10 +16,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import os
 from pathlib import Path
-import sqlite3
 from typing import Any
 from uuid import uuid4
 
+from packages.core.database import PilotDatabase
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 
 TERMINAL_FAMILY = "terminal_crash"
@@ -277,20 +277,29 @@ def _evaluate_predictions(
 
 
 class FastLoopHarnessOptimizer:
-    """SQLite-persisted, tenant-isolated Plane 3 Fast-Loop Harness Optimizer."""
+    """Shared-database, tenant-isolated Plane 3 Fast-Loop Harness Optimizer."""
 
-    def __init__(self, db_path: str | Path | None = None) -> None:
-        if db_path is not None:
-            self.db_path = Path(db_path)
-        else:
-            self.db_path = Path(os.getenv("FAST_LOOP_DB", "agent-os-fast-loop.sqlite3"))
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_db()
+    def __init__(
+        self,
+        db_path: str | Path | None = None,
+        db_url: str | None = None,
+    ) -> None:
+        database_url = (
+            db_url
+            or os.getenv("DATABASE_URL")
+            or db_path
+            or os.getenv("FAST_LOOP_DB", "agent-os-fast-loop.sqlite3")
+        )
+        if isinstance(database_url, Path):
+            database_url.parent.mkdir(parents=True, exist_ok=True)
+        elif "://" not in str(database_url):
+            Path(database_url).parent.mkdir(parents=True, exist_ok=True)
+        self.database = PilotDatabase(database_url)
+        if self.database.engine.dialect.name == "sqlite":
+            self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
-        return conn
+    def _connect(self, tenant_id: str | None = None):
+        return self.database.connect(tenant_id)
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -319,8 +328,8 @@ class FastLoopHarnessOptimizer:
                 """
             )
 
-    def _get_active_patch_rows(self, tenant_id: str) -> list[sqlite3.Row]:
-        with self._connect() as conn:
+    def _get_active_patch_rows(self, tenant_id: str) -> list[Any]:
+        with self._connect(tenant_id) as conn:
             return list(
                 conn.execute(
                     """
@@ -373,7 +382,7 @@ class FastLoopHarnessOptimizer:
                 f"macro-MCC {baseline_mcc:.4f} -> {candidate_mcc:.4f} with 0 regressions."
             )
             now = _now_iso()
-            with self._connect() as conn:
+            with self._connect(tenant_id) as conn:
                 conn.execute(
                     """
                     INSERT INTO fast_loop_patches (
@@ -467,7 +476,7 @@ class FastLoopHarnessOptimizer:
         ablations: list[dict[str, Any]] = []
         now = _now_iso()
 
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             for row in active_rows:
                 patch_id = row["patch_id"]
                 leave_one_out_ids = [pid for pid in active_ids if pid != patch_id]
@@ -526,7 +535,7 @@ class FastLoopHarnessOptimizer:
 
     def list_patches(self, tenant_id: str) -> dict[str, Any]:
         """List all persisted active and pruned patches scoped to `tenant_id`."""
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             rows = conn.execute(
                 """
                 SELECT * FROM fast_loop_patches
@@ -536,7 +545,7 @@ class FastLoopHarnessOptimizer:
                 (tenant_id,),
             ).fetchall()
 
-        patches = [dict(row) for row in rows]
+        patches = [dict(row._mapping) for row in rows]
         active_count = sum(1 for p in patches if p["status"] == "active")
         pruned_count = sum(1 for p in patches if p["status"] == "pruned")
         return {

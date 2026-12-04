@@ -14,6 +14,144 @@ security:
 - TenantAuthorization: []
 - TenantSession: []
 paths:
+  /v1/trajectories:
+    post:
+      summary: Submit a tenant-scoped trajectory proposal
+      description: Submitted metadata is unverified and is never eligible for evaluation or training until a separate verification workflow accepts it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - tenant_id
+              - trajectory_id
+              - evidence
+              - consents
+              - costs
+              properties:
+                tenant_id:
+                  type: string
+                trajectory_id:
+                  type: string
+                evidence:
+                  type: array
+                  minItems: 4
+                  maxItems: 4
+                  items:
+                    type: object
+                consents:
+                  type: array
+                  items:
+                    type: object
+                costs:
+                  type: object
+      responses:
+        '201':
+          description: Persisted unverified proposal
+        '403':
+          description: Tenant mismatch
+        '409':
+          description: Trajectory ID already has different content
+        '422':
+          description: Invalid trajectory metadata
+  /v1/trajectories/{trajectory_id}:
+    get:
+      summary: Read a tenant-scoped trajectory proposal
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Unverified proposal
+        '404':
+          description: Trajectory unavailable
+  /v1/trajectories/{trajectory_id}/revoke:
+    post:
+      summary: Revoke a trajectory proposal and invalidate dependent splits
+      description: Records a tenant-scoped revocation event. This invalidates local split eligibility but does not claim deletion from external systems.
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  maxLength: 512
+      responses:
+        '200':
+          description: Revocation recorded
+        '404':
+          description: Trajectory unavailable
+  /v1/trajectory-splits:
+    post:
+      summary: Freeze a tenant's grouped trajectory split
+      description: Freezes source-family assignments for submitted proposals only. The split is unverified and cannot make a trajectory eligible for evaluation or training.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - tenant_id
+              - split_id
+              - trajectory_ids
+              - holdout_source_families
+              properties:
+                tenant_id:
+                  type: string
+                split_id:
+                  type: string
+                trajectory_ids:
+                  type: array
+                  minItems: 2
+                  items:
+                    type: string
+                holdout_source_families:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: Frozen unverified split
+        '403':
+          description: Tenant mismatch
+        '404':
+          description: Trajectory unavailable
+        '409':
+          description: Split ID already has different assignments
+        '422':
+          description: Invalid split request
+  /v1/trajectory-splits/{split_id}:
+    get:
+      summary: Read a tenant's frozen grouped trajectory split
+      parameters:
+      - name: split_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Frozen unverified split
+        '404':
+          description: Split unavailable
   /v1/session:
     get:
       summary: Read the current tenant, model and optional authenticated operator
@@ -136,6 +274,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentRun'
+        '503':
+          description: ForgeProof runs are disabled until hosted sandbox qualification passes
   /v1/runs/{run_id}:
     get:
       summary: Retrieve a supervised run and its proof
@@ -429,6 +569,35 @@ paths:
         '422':
           description: Invalid job parameters or source evidence, incomplete sampling
             lineage, or incompatible training target
+        '423':
+          description: Model and learning work is stopped by tenant control
+  /v1/rl/kill-switch:
+    get:
+      summary: Read tenant model and learning stop control
+      responses:
+        '200':
+          description: Current state and operator audit events
+    put:
+      summary: Stop or resume tenant model and learning work
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disabled, reason]
+              properties:
+                disabled:
+                  type: boolean
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+      responses:
+        '200':
+          description: Updated state and audit events
+        '403':
+          description: Named operator credential required; resuming requires a configured release operator
   /v1/rl/jobs/{job_id}:
     get:
       summary: Retrieve a recorded training result
@@ -1548,11 +1717,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/vaultops/writes/kill-switch:
+    get:
+      tags:
+      - vaultops-writes
+      summary: Read VaultOps Write Kill Switch
+      description: Read the tenant-scoped dispatch state and recent operator audit events.
+      operationId: get_kill_switch_v1_vaultops_writes_kill_switch_get
+      responses:
+        '200':
+          description: Tenant-scoped write control and audit history
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '503':
+          description: Durable controls are unavailable
+    put:
+      tags:
+      - vaultops-writes
+      summary: Update VaultOps Write Kill Switch
+      description: Any named tenant operator can stop new refund dispatch. Re-enabling requires a configured VaultOps release operator. An already submitted provider request may finish.
+      operationId: set_kill_switch_v1_vaultops_writes_kill_switch_put
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - disabled
+              - reason
+              properties:
+                disabled:
+                  type: boolean
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                  pattern: \S
+      responses:
+        '200':
+          description: Updated tenant-scoped control and audit history
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '403':
+          description: Operator lacks authority to perform this control action
+        '503':
+          description: Durable controls are unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/vaultops/writes/intents/{intent_id}:
     get:
       tags:
       - vaultops-writes
       summary: Get Intent
+      description: Returns the tenant's intent and persisted status-only recovery-attempt telemetry.
       operationId: get_intent_v1_vaultops_writes_intents__intent_id__get
       parameters:
       - name: intent_id
@@ -1597,6 +1825,8 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Execute Refund V1 Vaultops Writes Execute Post
+        '423':
+          description: Refund dispatch is disabled by tenant control
         '422':
           description: Validation Error
           content:
@@ -1661,6 +1891,8 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Run Chaos Simulation V1 Vaultops Writes Chaos Post
+        '423':
+          description: Refund dispatch is disabled by tenant control
         '422':
           description: Validation Error
           content:
@@ -1704,12 +1936,43 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Record Tito Turn V1 Tito Turns Post
+        '409':
+          description: TITO run already contains this turn or the turn index is out of sequence
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tito/completions:
+    post:
+      tags:
+      - tito-gateway
+      summary: Create Tito Completion
+      description: Send an exact-token request through the configured trusted provider adapter.
+      operationId: create_tito_completion_v1_tito_completions_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletionRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+        '422':
+          description: Provider contract validation failed
+        '503':
+          description: No qualified provider adapter is configured
+        '502':
+          description: Provider request failed
+        '409':
+          description: TITO run already contains this turn or the turn index is out of sequence
   /v1/tito/ingest:
     post:
       tags:
@@ -1733,6 +1996,8 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Ingest Upstream Response V1 Tito Ingest Post
+        '409':
+          description: TITO run already contains this turn or the turn index is out of sequence
         '422':
           description: Validation Error
           content:
@@ -1779,6 +2044,10 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response Get Tito Run V1 Tito Runs  Run Id  Get
+        '403':
+          description: The selected TITO run belongs to another tenant
+        '404':
+          description: The selected TITO run was not found for this tenant
         '422':
           description: Validation Error
           content:
@@ -1948,6 +2217,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/platform/slo:
+    get:
+      tags:
+      - platform
+      summary: Read Tenant Service SLO Metrics
+      description: Read durable tenant-scoped request counts, server errors, latency aggregates, and optional tenant-configured alert evaluation for a bounded recent window.
+      operationId: read_service_slo_v1_platform_slo_get
+      parameters:
+      - name: window_minutes
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          default: 60
+      responses:
+        '200':
+          description: Tenant service request metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/platform/closed-loop/cycles:
     get:
       tags:
@@ -2016,6 +2315,8 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Verify Patch V1 Forgeproof Pilot Verify Post
+        '503':
+          description: Candidate execution is disabled until hosted sandbox qualification passes
         '422':
           description: Validation Error
           content:
@@ -2168,6 +2469,20 @@ components:
       in: cookie
       name: agent_session
   schemas:
+    CompletionRequest:
+      type: object
+      required: [run_id, turn_index, prompt_token_ids]
+      properties:
+        tenant_id: {type: string, nullable: true}
+        run_id: {type: string, minLength: 1}
+        turn_index: {type: integer, minimum: 0}
+        policy_version: {type: integer, minimum: 0, default: 1}
+        prompt_token_ids:
+          type: array
+          minItems: 1
+          maxItems: 131072
+          items: {type: integer, minimum: 0}
+        sampling_params: {type: object, additionalProperties: true}
     ReleaseState:
       properties:
         revision:

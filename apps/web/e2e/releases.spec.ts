@@ -72,6 +72,7 @@ test("a named operator evaluates a cohort and withdraws its training source", as
   }
   await page.getByRole("button", { name: "Reconcile exports" }).click();
   await page.locator("summary").filter({ hasText: "Deployed routing" }).click();
+  await expect(page.getByText("VaultOps rules are active.")).toBeVisible();
   await page.getByLabel("Candidate job ID").fill(job.job_id);
   await page.getByRole("button", { name: "Evaluate release cohort" }).click();
   await expect(page.getByText(/Release evaluation rejected/)).toBeVisible();

@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import json
 import re
-import sqlite3
 from datetime import datetime, timedelta, timezone
+import os
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from packages.core.database import PilotDatabase
 from packages.plane2_verification.tito_gateway import TitoGateway
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
 from packages.products.citedesk.corpus import VersionedCorpus
@@ -62,10 +63,24 @@ def _encode_tokens(text: str) -> list[int]:
 class ClosedLoopOrchestrator:
     """Persistent, tenant-isolated orchestrator executing CiteDesk -> VaultOps -> ScottyStudio."""
 
-    def __init__(self, db_path: str | Path | None = None) -> None:
-        self.db_path = Path(db_path) if db_path is not None else Path("agent-os-closed-loop.sqlite3")
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_db()
+    def __init__(
+        self,
+        db_path: str | Path | None = None,
+        db_url: str | None = None,
+    ) -> None:
+        db_url = db_url or os.getenv("DATABASE_URL")
+        if db_url:
+            self.db_url = db_url
+            self.db_path = None
+            database_url = db_url
+        else:
+            self.db_url = None
+            self.db_path = Path(db_path) if db_path is not None else Path("agent-os-closed-loop.sqlite3")
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            database_url = self.db_path
+        self.database = PilotDatabase(database_url)
+        if self.database.engine.dialect.name == "sqlite":
+            self._init_db()
         self.corpus = VersionedCorpus(documents=DEFAULT_POLICIES)
         self.citedesk = MultiHopProvenanceEngine(corpus=self.corpus)
         self.gateway = TitoGateway(
@@ -74,10 +89,8 @@ class ClosedLoopOrchestrator:
             tokenizer_revision="tok-v1",
         )
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
-        return conn
+    def _connect(self, tenant_id: str | None = None):
+        return self.database.connect(tenant_id)
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -122,7 +135,11 @@ class ClosedLoopOrchestrator:
         cap_cents = _extract_cap_cents(policy["span"])
 
         # 2. VaultOps: Bind pinned cap to durable SQLite-backed IntentLedger & execute
-        ledger = IntentLedger(db_path=self.db_path)
+        ledger = (
+            IntentLedger(db_url=self.db_url)
+            if self.db_url
+            else IntentLedger(db_path=self.db_path)
+        )
         provider = ChaosRefundProvider(fault_mode=fault_mode)
         reconciler = WriteReconciler(ledger=ledger, provider=provider)
         mandate = WriteMandate(
@@ -218,7 +235,7 @@ class ClosedLoopOrchestrator:
             },
         }
 
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             conn.execute(
                 """
                 INSERT INTO closed_loop_cycles (
@@ -246,7 +263,7 @@ class ClosedLoopOrchestrator:
         return result
 
     def list_tenant_cycles(self, tenant_id: str) -> list[dict[str, Any]]:
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             rows = conn.execute(
                 "SELECT payload_json FROM closed_loop_cycles WHERE tenant_id = ? ORDER BY created_at DESC",
                 (tenant_id,),

@@ -1,0 +1,61 @@
+# Pilot Deployment: Compose and Render
+
+The API and React console share one container image. The image runs as UID 10001, serves `/` from the built console, exposes liveness at `/healthz` and database readiness at `/readyz`, and contains no credentials. Compose and Render build the same Dockerfile; both use the same Alembic migration script.
+
+## Local PostgreSQL pilot
+
+1. Copy `.env.example` to `.env`. Replace every placeholder with a different URL-safe secret. Keep `.env` out of source control.
+2. Start PostgreSQL and wait for it to become healthy: `docker compose up -d db`.
+3. Apply migrations and provision the restricted runtime database role: `docker compose --profile tools run --rm migrate`.
+4. Start the API and console: `docker compose up -d api`.
+5. Check `http://127.0.0.1:8787/readyz` and open `http://127.0.0.1:8787/`.
+
+The database has no published host port. The migration role owns the schema and grants access to a separate role with `NOSUPERUSER`, `NOBYPASSRLS`, `NOINHERIT`, and no role memberships. The migration runner fails if the runtime role owns the database, a schema object, or a function; the runtime role cannot create in `public` or modify `alembic_version`. The API receives only its restricted `DATABASE_URL`; migration credentials are confined to the one-shot migration container. After a schema change, run step 3 before step 4.
+
+### VaultOps refund stop control
+
+`GET /v1/vaultops/writes/kill-switch` returns the tenant's current dispatch state and recent audit events. Any named tenant operator can stop new refund dispatch with `PUT /v1/vaultops/writes/kill-switch`, setting `disabled` to `true` and supplying a reason. Re-enabling requires an operator named in that tenant's `VAULTOPS_RELEASE_OPERATORS` mapping. The durable state and audit events are tenant isolated by PostgreSQL RLS. While stopped, new refund dispatch and outbox retries are held, while provider readback remains available; a provider request already submitted may finish.
+
+### Model and learning stop control
+
+`GET /v1/rl/kill-switch` returns the tenant's model/learning stop state and recent operator audit events. Any named tenant operator may stop new training with `PUT /v1/rl/kill-switch`, setting `disabled` to `true` and supplying a reason. Only a tenant operator named in `VAULTOPS_RELEASE_OPERATORS` may resume it. The state and append-only audit events are tenant isolated by PostgreSQL RLS. New model jobs are rejected while stopped; active fresh-rollout training checks the control between completed producer results and will not publish a checkpoint when the stop is active. A provider/sampler request already in flight may finish. This stop control does not revoke data consent or replace source revocation and deletion workflows.
+
+### Service SLO thresholds
+
+`PILOT_SLO_THRESHOLDS` is an optional JSON map keyed by configured tenant ID. Each tenant may set one or more of `max_server_error_rate` (0–1), `max_mean_duration_ms` (positive milliseconds), and `max_metric_age_minutes` (1–1,440). `/v1/platform/slo` evaluates configured thresholds against the requested metrics window and reports `alert_evaluation.state` as `ok`, `firing`, or `unconfigured`, with each violation's observed value and threshold. Agree thresholds with the tenant before configuring them; no universal defaults are invented. This endpoint exposes alert state for an operator or external monitor to consume. Provider paging/notification delivery and on-call ownership remain deployment responsibilities.
+
+### PostgreSQL backup and restore rehearsal
+
+Run `scripts/verify_postgres_backup.py` from an operations host with PostgreSQL client tools installed. It writes a mode-0600 custom-format `pg_dump` archive, restores it into a uniquely named scratch database on the same cluster, and drops that database in a `finally` path. The admin URL must have `CREATEDB` and `DROP DATABASE` rights; use a protected secret source and never put real URLs in shell history or logs. Preserve the archive in encrypted, access-controlled storage according to the tenant retention policy; the script intentionally does not upload or delete backups.
+
+Example with URLs supplied by a secret manager as environment variables:
+
+```sh
+python3 scripts/verify_postgres_backup.py \
+  --source-url "$PILOT_DATABASE_URL" \
+  --admin-url "$PILOT_BACKUP_ADMIN_URL" \
+  --output /secure-backups/agent-os-$(date -u +%Y%m%dT%H%M%SZ).dump
+```
+
+Success means the archive was created, a full restore completed, and the scratch database was dropped successfully. A restore or cleanup failure returns nonzero; if cleanup fails, investigate and remove the named scratch database before retrying. The script ignores ambient `PG*` connection variables and derives credentials and TLS settings from the supplied URLs. Record the archive checksum, size, PostgreSQL version, elapsed time, and retention location in the deployment record. This validates logical backup/restore; it does not validate point-in-time recovery, provider state recovery, or a hosted provider's backup controls. A failed restore must be treated as a release blocker until the cause is resolved and the rehearsal passes.
+
+## Render target
+
+`render.yaml` defines one paid Docker web service and a PostgreSQL 17 database. It disables automatic deploys so the image can be released after migration review. Render provides the public HTTPS endpoint and probes `/readyz`.
+
+### Tenant credential provisioning
+
+Generate a tenant credential bundle outside the repository with `python3 scripts/provision_tenant.py --tenant-id partner-one --operator Coordinator --operator Reviewer --release-operator Coordinator --output /secure/pilot-secrets/partner-one.json`. The command creates unique 32-byte URL-safe credentials, requires a named release operator, refuses to overwrite files, sets mode 0600, and prints no tokens. Merge `tenant_keys` into the protected `AGENT_TENANT_KEYS` map, and `release_operators` into `VAULTOPS_RELEASE_OPERATORS`; add reviewer names to `VAULTOPS_STUDY_REVIEWERS` only when an independent reviewer is approved. Load the merged values through the deployment secret manager, validate hosted configuration, then securely delete the temporary file. The helper does not provision a tenant in Render or replace secret-store access control.
+
+Before the first deploy, configure these service values in Render:
+
+- `APP_DATABASE_PASSWORD`: unique URL-safe secret with at least 32 characters.
+- `DATABASE_URL`: Render's internal host/database with username `agent_os_app` and the same password. Use the `postgresql+asyncpg` scheme. Set the app role password to the `APP_DATABASE_PASSWORD` value.
+- `AGENT_TENANT_KEYS`: real tenant/operator credentials; use distinct values of at least 24 characters.
+- `VAULTOPS_STUDY_REVIEWERS` and `VAULTOPS_RELEASE_OPERATORS`: approved tenant role mappings.
+- `PILOT_SLO_THRESHOLDS`: optional tenant-specific alert limits agreed with pilot owners.
+- `TITO_UPSTREAM_URL` and `TITO_UPSTREAM_API_KEY`: leave empty until a provider passes live exact-token qualification.
+
+`MIGRATION_DATABASE_URL` is bound to Render's PostgreSQL connection string and is available to the release migration command. The migration provisions the restricted app role and grants current schema access. The application launcher removes `MIGRATION_DATABASE_URL`, `APP_DATABASE_PASSWORD`, and `APP_DATABASE_ROLE` before execing Uvicorn. Confirm that the app `DATABASE_URL` uses `agent_os_app`; never copy the migration URL into it.
+
+The Render blueprint is deployable configuration, not deployment evidence. Before calling the target pilot-ready, confirm the instance is serving HTTPS, run the live smoke command against its URL with a tenant credential, validate provider/sandbox gates independently, and complete a backup restore exercise. Current repo evidence does not include a Render account, provisioned database, live inference provider, or partner data.

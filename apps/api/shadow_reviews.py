@@ -19,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import metadata
+from packages.core.database import metadata, set_tenant_context
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.products.vaultops.shadow import reconcile
 
@@ -103,6 +103,7 @@ class ReviewStore:
         keys = [case["case_id"] for case in report["cases"]]
         latest = {}
         async with self.engine.connect() as conn:
+            await set_tenant_context(conn, owner)
             for i in range(0, len(keys), 500):
                 ids = (
                     select(func.max(events.c.id))
@@ -182,6 +183,7 @@ class ReviewStore:
 
         try:
             async with self.engine.begin() as conn:
+                await set_tenant_context(conn, owner)
                 head = (
                     await conn.scalar(
                         select(func.max(events.c.revision)).where(predicate)
@@ -200,6 +202,7 @@ class ReviewStore:
         except IntegrityError:
             # Two writers raced at the same revision. Compare after the losing transaction rolls back.
             async with self.engine.connect() as conn:
+                await set_tenant_context(conn, owner)
                 return await previous(conn)
 
     async def history(self, owner, case_id=None, before=None):
@@ -209,6 +212,7 @@ class ReviewStore:
         if before is not None:
             query = query.where(events.c.id < before)
         async with self.engine.connect() as conn:
+            await set_tenant_context(conn, owner)
             rows = (
                 await conn.execute(
                     query.order_by(events.c.id.desc()).limit(self.page_size + 1)

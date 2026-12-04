@@ -238,9 +238,8 @@ def test_reassigning_credentials_preserves_prior_exposure(tmp_path, monkeypatch)
 def test_derived_export_and_telemetry_are_coordinator_only(tmp_path, monkeypatch):
     monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"]}')
     access = {"demo": {"Coord": "coord", "Judge": "judge"}}
-    app = create_app(
-        "sqlite+aiosqlite:///" + (tmp_path / "export.db").as_posix(), access
-    )
+    database = "sqlite+aiosqlite:///" + (tmp_path / "export.db").as_posix()
+    app = create_app(database, access)
     snapshots = {k: sample(k) for k in ("tickets", "billing")}
     study_id = "c" * 32
     enrollment = dict(
@@ -267,6 +266,20 @@ def test_derived_export_and_telemetry_are_coordinator_only(tmp_path, monkeypatch
         c.headers["Authorization"] = "Bearer judge"
         assert c.get(ROOT + "/" + study_id + "/export").status_code == 403
         assert c.get(ROOT + "/" + study_id + "/telemetry").status_code == 403
+
+    # Aggregate counters are database-backed and survive an API process restart.
+    with TestClient(create_app(database, access)) as restarted:
+        restarted.headers["Authorization"] = "Bearer coord"
+        metrics = restarted.get(ROOT + "/" + study_id + "/telemetry")
+        assert metrics.is_success
+        assert metrics.json() == {
+            "enrollments": 1,
+            "evidence_opened": 0,
+            "judgments_recorded": 0,
+            "seals": 1,
+            "exports": 1,
+            "rejections": 0,
+        }
 
 
 def test_production_requires_explicit_tenant_credentials(monkeypatch):

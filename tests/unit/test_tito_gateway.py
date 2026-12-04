@@ -7,7 +7,11 @@ from fastapi.testclient import TestClient
 import pytest
 
 from apps.api.tito_gateway import reset_gateway, router
-from packages.plane2_verification.tito_gateway import TitoContractError, TitoGateway
+from packages.plane2_verification.tito_gateway import (
+    InferenceCapabilities,
+    TitoContractError,
+    TitoGateway,
+)
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
 
 
@@ -150,6 +154,56 @@ def test_tito_gateway_validation_and_upstream_ingestion():
     assert ingested["output_token_ids"] == [40, 50]
     assert ingested["sampling_logprobs"] == [-0.15, -0.25]
     assert ingested["policy_version"] == 3
+    assert ingested["tito_eligible"] is False
+    assert ingested["capture_source"] == "caller_payload"
+
+
+def test_tito_eligibility_requires_trusted_capabilities_and_provider_metadata():
+    capabilities = InferenceCapabilities(
+        exact_prompt_token_ids=True,
+        exact_sampled_token_ids=True,
+        aligned_sampling_logprobs=True,
+        request_id=True,
+        idempotent_request_retries=True,
+        tokenizer_revision="tok-v1",
+    )
+    gw = TitoGateway(
+        provider="vllm-adapter",
+        base_checkpoint="model@sha256:abc",
+        tokenizer_revision="tok-v1",
+        capabilities=capabilities,
+    )
+    payload = {
+        "id": "req_123",
+        "tokenizer_revision": "tok-v1",
+        "usage": {"prompt_tokens": 2, "completion_tokens": 1},
+        "prompt_token_ids": [1, 2],
+        "choices": [
+            {
+                "finish_reason": "stop",
+                "token_ids": [3],
+                "sampling_logprobs": [-0.2],
+            }
+        ],
+    }
+    client_capture = gw.ingest_upstream_response("run-client", payload)
+    assert client_capture["tito_eligible"] is False
+    assert client_capture["eligibility_reason"] == "capture did not come from a trusted provider adapter"
+
+    verified_capture = gw.ingest_upstream_response(
+        "run-proxy", payload, trusted_provider=True
+    )
+    assert verified_capture["tito_eligible"] is True
+    assert verified_capture["request_id"] == "req_123"
+    assert verified_capture["finish_reason"] == "stop"
+    assert verified_capture["usage"]["completion_tokens"] == 1
+
+    wrong_tokenizer = gw.ingest_upstream_response(
+        "run-wrong-tokenizer",
+        payload | {"tokenizer_revision": "other"},
+        trusted_provider=True,
+    )
+    assert wrong_tokenizer["tito_eligible"] is False
 
 
 def test_contextual_learner_determinism_and_multiclass_uplift():

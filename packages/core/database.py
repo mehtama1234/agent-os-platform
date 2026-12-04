@@ -1,17 +1,50 @@
 """Tenant-filtered journal. Compare-and-swap commits state and its events together."""
 
+from contextlib import contextmanager
+import asyncio
+import re
+from pathlib import Path
+from typing import Any
+
 from sqlalchemy import (
     JSON,
     Column,
     Integer,
     MetaData,
+    PrimaryKeyConstraint,
     String,
+    Text,
+    Float,
     Table,
+    UniqueConstraint,
     insert,
     select,
     update,
 )
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.ext.asyncio import create_async_engine
+
+
+async def set_tenant_context(connection, tenant_id: str) -> None:
+    """Set PostgreSQL RLS identity for this transaction; a no-op for SQLite."""
+    if connection.dialect.name == "postgresql":
+        await connection.execute(
+            text("SELECT set_config('app.tenant_id', :tenant_id, true)"),
+            {"tenant_id": tenant_id},
+        )
+
+
+def _upgrade_schema(url: str) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", sync_database_url(url).replace("%", "%%"))
+    command.upgrade(config, "head")
+
+
+SCHEMA_REVISION = "5c28d1e6a904"
 
 metadata = MetaData()
 records = Table(
@@ -23,6 +56,233 @@ records = Table(
     Column("document", JSON, nullable=False),
 )
 
+closed_loop_cycles = Table(
+    "closed_loop_cycles",
+    metadata,
+    Column("cycle_id", String, primary_key=True),
+    Column("tenant_id", String, nullable=False, index=True),
+    Column("charge_id", String, nullable=False),
+    Column("as_of", String, nullable=False),
+    Column("policy_doc_id", String, nullable=False),
+    Column("policy_sha256", String(64), nullable=False),
+    Column("cap_cents", Integer, nullable=False),
+    Column("final_status", String, nullable=False),
+    Column("total_refunded_cents", Integer, nullable=False),
+    Column("kv_cache_hit_ratio", Float, nullable=False),
+    Column("holdout_mcc", Float, nullable=False),
+    Column("payload_json", Text, nullable=False),
+    Column("created_at", String, nullable=False),
+)
+
+forgeproof_bundles = Table(
+    "forgeproof_bundles",
+    metadata,
+    Column("bundle_id", String, primary_key=True),
+    Column("tenant_id", String, nullable=False, index=True),
+    Column("task_id", String, nullable=False),
+    Column("verified", Integer, nullable=False),
+    Column("proof_sha256", String(64), nullable=False),
+    Column("created_at", String, nullable=False),
+    Column("payload_json", Text, nullable=False),
+)
+
+fast_loop_patches = Table(
+    "fast_loop_patches",
+    metadata,
+    Column("tenant_id", String, primary_key=True),
+    Column("patch_id", String, primary_key=True),
+    Column("proposal_id", String, nullable=False),
+    Column("product", String, nullable=False),
+    Column("failure_family", String, nullable=False),
+    Column("base_model", String, nullable=False),
+    Column("skill_rule", Text, nullable=False),
+    Column("baseline_pass_rate", Float, nullable=False),
+    Column("candidate_pass_rate", Float, nullable=False),
+    Column("baseline_mcc", Float, nullable=False),
+    Column("candidate_mcc", Float, nullable=False),
+    Column("regressions", Integer, nullable=False),
+    Column("status", String, nullable=False),
+    Column("pruned_on_model", String),
+    Column("last_marginal_lift", Float),
+    Column("created_at", String, nullable=False),
+    Column("updated_at", String, nullable=False),
+)
+
+vaultops_intents = Table(
+    "vaultops_intents",
+    metadata,
+    Column("intent_id", String, nullable=False),
+    Column("tenant_id", String, nullable=False, index=True),
+    Column("idempotency_key", String, nullable=False),
+    Column("claim_key", String, nullable=False),
+    Column("payload_json", Text, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "intent_id"),
+    UniqueConstraint("tenant_id", "idempotency_key"),
+    UniqueConstraint("tenant_id", "claim_key"),
+)
+
+vaultops_charge_caps = Table(
+    "vaultops_charge_caps",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("merchant_id", String, nullable=False),
+    Column("charge_id", String, nullable=False),
+    Column("cap_cents", Integer, nullable=False),
+    Column("baseline_cents", Integer, nullable=False),
+    Column("reserved_cents", Integer, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "merchant_id", "charge_id"),
+)
+
+vaultops_recovery_attempts = Table(
+    "vaultops_recovery_attempts",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("intent_id", String, nullable=False),
+    Column("worker_id", String, nullable=False),
+    Column("lease_expires_at", Float, nullable=False),
+    Column("attempt_count", Integer, nullable=False),
+    Column("lease_started_at", String, nullable=False),
+    Column("last_attempt_started_at", String),
+    Column("last_attempt_finished_at", String),
+    Column("last_outcome", String),
+    Column("last_error_class", String),
+    PrimaryKeyConstraint("tenant_id", "intent_id"),
+)
+
+tito_turns = Table(
+    "tito_turns",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("run_id", String, nullable=False),
+    Column("turn_index", Integer, nullable=False),
+    Column("payload", JSON, nullable=False),
+    Column("captured_at", String, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "run_id", "turn_index"),
+)
+
+tito_requests = Table(
+    "tito_completion_requests",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("run_id", String, nullable=False),
+    Column("turn_index", Integer, nullable=False),
+    Column("request_hash", String(64), nullable=False),
+    Column("upstream_request_id", String(40), nullable=False),
+    Column("status", String, nullable=False),
+    Column("created_at", String, nullable=False),
+    Column("updated_at", String, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "run_id", "turn_index"),
+)
+
+
+class _Row:
+    """Compatibility row for the pilot stores while they move off sqlite3."""
+
+    def __init__(self, row):
+        self._row = row
+        self._mapping = row._mapping
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return self._mapping[key]
+        return self._row[key]
+
+    def __iter__(self):
+        return iter(self._row)
+
+
+class _Result:
+    def __init__(self, result):
+        self._result = result
+
+    def fetchone(self):
+        row = self._result.fetchone()
+        return _Row(row) if row is not None else None
+
+    def fetchall(self):
+        return [_Row(row) for row in self._result.fetchall()]
+
+    @property
+    def rowcount(self):
+        return self._result.rowcount
+
+
+class _CompatConnection:
+    def __init__(self, connection: Connection):
+        self._connection = connection
+
+    def execute(self, statement: str, params: Any = ()):
+        if not params:
+            return _Result(self._connection.exec_driver_sql(statement))
+        if isinstance(params, dict):
+            return _Result(self._connection.execute(text(statement), params))
+        index = 0
+
+        def bind(_):
+            nonlocal index
+            key = f"p{index}"
+            index += 1
+            return f":{key}"
+
+        sql = re.sub(r"\?", bind, statement)
+        return _Result(
+            self._connection.execute(
+                text(sql), {f"p{i}": value for i, value in enumerate(params)}
+            )
+        )
+
+
+_sync_engines: dict[str, Engine] = {}
+
+
+def sync_database_url(url: str | Path) -> str:
+    """Map the application's async DATABASE_URL to its shared sync adapter URL."""
+    value = str(url)
+    if value.startswith("sqlite+aiosqlite:///"):
+        return value.replace("sqlite+aiosqlite:///", "sqlite:///", 1)
+    if value.startswith("postgresql+asyncpg://"):
+        return value.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
+    if value.startswith("postgresql+psycopg://"):
+        return value
+    if value.startswith("postgresql://"):
+        return value.replace("postgresql://", "postgresql+psycopg://", 1)
+    if value.startswith("postgres://"):
+        return value.replace("postgres://", "postgresql+psycopg://", 1)
+    if value.startswith("sqlite:///") or value == "sqlite://":
+        return value
+    if "://" not in value:
+        return f"sqlite:///{value}"
+    raise ValueError("Unsupported DATABASE_URL scheme for synchronous pilot stores")
+
+
+class PilotDatabase:
+    """Shared synchronous SQLAlchemy access for legacy synchronous pilot components.
+
+    Each operation owns a transaction. PostgreSQL tenant context is transaction-local
+    so pooled connections cannot retain the identity of a prior request.
+    """
+
+    def __init__(self, url: str | Path):
+        self.url = sync_database_url(url)
+        engine = _sync_engines.get(self.url)
+        if engine is None:
+            options = {"connect_args": {"check_same_thread": False}} if self.url.startswith("sqlite:") else {}
+            engine = create_engine(self.url, **options)
+            _sync_engines[self.url] = engine
+        self.engine = engine
+
+    @contextmanager
+    def connect(self, tenant_id: str | None = None):
+        with self.engine.begin() as connection:
+            if self.engine.dialect.name == "sqlite":
+                connection.exec_driver_sql("PRAGMA busy_timeout=30000")
+            elif tenant_id:
+                connection.execute(
+                    text("SELECT set_config('app.tenant_id', :tenant_id, true)"),
+                    {"tenant_id": tenant_id},
+                )
+            yield _CompatConnection(connection)
+
 
 class Conflict(Exception):
     pass
@@ -30,17 +290,30 @@ class Conflict(Exception):
 
 class Journal:
     def __init__(self, url):
+        self.url = url
         options = {"connect_args": {"timeout": 30}} if url.startswith("sqlite+") else {}
         self.engine = create_async_engine(url, **options)
 
     async def open(self):
-        async with self.engine.begin() as connection:
+        async with self.engine.connect() as connection:
             if self.engine.dialect.name == "sqlite":
                 await connection.exec_driver_sql("PRAGMA journal_mode=WAL")
-            await connection.run_sync(metadata.create_all)
+                await connection.commit()
+                await asyncio.to_thread(_upgrade_schema, self.url)
+            else:
+                result = await connection.execute(
+                    text("SELECT version_num FROM alembic_version")
+                )
+                revisions = set(result.scalars().all())
+                if SCHEMA_REVISION not in revisions:
+                    raise RuntimeError(
+                        "Database schema is not at the expected Alembic revision; "
+                        "run python -m scripts.db_migrate with MIGRATION_DATABASE_URL before serving"
+                    )
 
     async def create(self, tenant, key, document):
         async with self.engine.begin() as connection:
+            await set_tenant_context(connection, tenant)
             await connection.execute(
                 insert(records).values(
                     tenant=tenant, id=key, revision=0, document=document
@@ -49,6 +322,7 @@ class Journal:
 
     async def load(self, tenant, key):
         async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant)
             result = await connection.execute(
                 select(records.c.revision, records.c.document).where(
                     records.c.tenant == tenant, records.c.id == key
@@ -58,6 +332,7 @@ class Journal:
 
     async def save(self, tenant, key, revision, document):
         async with self.engine.begin() as connection:
+            await set_tenant_context(connection, tenant)
             result = await connection.execute(
                 update(records)
                 .where(

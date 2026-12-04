@@ -1,0 +1,498 @@
+"""PostgreSQL tenant isolation and migration smoke (enabled by TEST_POSTGRES_ADMIN_URL)."""
+import os
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
+import pytest
+import psycopg
+from sqlalchemy.engine import make_url
+from scripts import db_migrate
+
+from packages.core.database import Journal, PilotDatabase, set_tenant_context, tito_requests, tito_turns
+from apps.api.telemetry import PilotTelemetry, study_telemetry
+from apps.api.service_telemetry import ServiceTelemetry, service_request_telemetry
+from apps.api.learning_controls import (
+    LearningControls,
+    learning_control_events,
+    learning_controls,
+)
+from apps.api.vaultops_controls import (
+    VaultOpsWriteControls,
+    write_control_events,
+    write_controls,
+)
+from apps.api.tito_store import TitoTurnStore
+from packages.plane3_flywheel.trajectory_store import (
+    TrajectoryStore,
+    trajectory_manifests,
+    trajectory_revocations,
+)
+from packages.plane3_flywheel.split_registry import freeze_grouped_split
+from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
+from sqlalchemy import insert
+from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
+from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
+from packages.products.forgeproof.pilot_cage import ForgeProofPilotCage
+from packages.products.vaultops.intents import IntentLedger, WriteMandate
+from datetime import datetime, timedelta, timezone
+
+
+def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
+    admin_url = os.getenv("TEST_POSTGRES_ADMIN_URL")
+    if not admin_url:
+        pytest.skip("TEST_POSTGRES_ADMIN_URL is not configured")
+
+    role = "agent_os_test_" + uuid4().hex[:12]
+    password = uuid4().hex
+    admin_dsn = make_url(admin_url).set(drivername="postgresql").render_as_string(
+        hide_password=False
+    )
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", admin_url)
+    monkeypatch.setenv("APP_DATABASE_ROLE", role)
+    monkeypatch.setenv("APP_DATABASE_PASSWORD", password)
+    db_migrate.main()
+
+    with psycopg.connect(admin_dsn) as admin:
+        result = admin.execute(
+            "SELECT rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolbypassrls, "
+            "has_schema_privilege(rolname, 'public', 'CREATE'), "
+            "has_table_privilege(rolname, 'alembic_version', 'INSERT'), "
+            "has_table_privilege(rolname, 'alembic_version', 'UPDATE'), "
+            "has_table_privilege(rolname, 'alembic_version', 'DELETE'), "
+            "EXISTS (SELECT 1 FROM pg_database d WHERE d.datname = current_database() "
+            "AND d.datdba = pg_roles.oid) OR EXISTS (SELECT 1 FROM pg_namespace n "
+            "WHERE n.nspowner = pg_roles.oid) OR EXISTS (SELECT 1 FROM pg_class c "
+            "WHERE c.relowner = pg_roles.oid) OR EXISTS (SELECT 1 FROM pg_proc p "
+            "WHERE p.proowner = pg_roles.oid), "
+            "EXISTS (SELECT 1 FROM pg_auth_members m "
+            "JOIN pg_roles member ON member.oid = m.member "
+            "WHERE member.rolname = pg_roles.rolname) "
+            "FROM pg_roles WHERE rolname = %s",
+            (role,),
+        ).fetchone()
+        assert result == (
+            False, False, False, False, False, False, False, False, False, False, False
+        )
+
+    app_url = make_url(admin_url).set(
+        drivername="postgresql+asyncpg", username=role, password=password
+    ).render_as_string(hide_password=False)
+    journal = Journal(app_url)
+    pilot = PilotDatabase(app_url)
+    try:
+        async def verify_journal():
+            await journal.open()
+            key = "rls-journal-" + uuid4().hex
+            await journal.create("tenant-a", key, {"ready": True})
+            assert (await journal.load("tenant-a", key)).document == {
+                "ready": True
+            }
+            assert await journal.load("tenant-b", key) is None
+
+            turns = TitoTurnStore()
+            turn = {
+                "run_id": "pg-tito-" + uuid4().hex,
+                "turn_index": 0,
+                "prompt_token_ids": [1, 2],
+                "output_token_ids": [3],
+                "sampling_logprobs": [-0.2],
+            }
+            await turns.record(journal.engine, "tenant-a", turn)
+            assert await turns.list_turns(journal.engine, "tenant-a", turn["run_id"]) == [turn]
+            assert await turns.list_turns(journal.engine, "tenant-b", turn["run_id"]) == []
+            request = await turns.begin_completion(
+                journal.engine, "tenant-a", turn["run_id"], 1, "f" * 64, "tito-pg-request"
+            )
+            assert request.status == "pending"
+            telemetry = PilotTelemetry(journal.engine)
+            enrollment_count = (await telemetry.snapshot("tenant-a"))["enrollments"]
+            await telemetry.increment("enrollment", "tenant-a")
+            assert (
+                await telemetry.snapshot("tenant-a")
+            )["enrollments"] == enrollment_count + 1
+            assert (await telemetry.snapshot("tenant-b"))["enrollments"] == 0
+            service_metrics = ServiceTelemetry(journal.engine)
+            metrics_before = await service_metrics.snapshot("tenant-a")
+            await service_metrics.record("tenant-a", "/v1/runs", 200, 23)
+            await service_metrics.record("tenant-a", "/v1/runs", 503, 47)
+            metrics_after = await service_metrics.snapshot("tenant-a")
+            assert metrics_after["request_count"] == metrics_before["request_count"] + 2
+            assert metrics_after["server_error_count"] == metrics_before["server_error_count"] + 1
+            assert (await service_metrics.snapshot("tenant-b"))["request_count"] == 0
+            current_minute = int(datetime.now(timezone.utc).timestamp() // 60)
+            async with journal.engine.begin() as connection:
+                await set_tenant_context(connection, "tenant-a")
+                await connection.execute(
+                    insert(service_request_telemetry).values(
+                        tenant_id="tenant-a",
+                        route="/expired",
+                        minute_bucket=current_minute - 31 * 1440,
+                        request_count=1,
+                        error_count=0,
+                        duration_ms_total=1,
+                        duration_ms_max=1,
+                    )
+                )
+            assert await service_metrics.purge_expired(
+                "tenant-a", now_minute=current_minute
+            ) >= 1
+            write_controls_store = VaultOpsWriteControls(app_url)
+            prior_control_events = len(write_controls_store.get("tenant-a")["events"])
+            control_state = write_controls_store.set(
+                "tenant-a",
+                disabled=True,
+                actor="operator-a",
+                reason="postgres RLS regression fixture",
+            )
+            assert control_state["disabled"] is True
+            assert len(control_state["events"]) == prior_control_events + 1
+            assert write_controls_store.get("tenant-b")["events"] == []
+            learning_store = LearningControls(app_url)
+            state = learning_store.set(
+                "tenant-a", True, "operator-a", "postgres learning stop fixture"
+            )
+            assert state["disabled"] is True
+            assert learning_store.get("tenant-b")["events"] == []
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(study_telemetry).values(
+                            tenant_id="tenant-a", event="export", count=1
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(write_controls).values(
+                            tenant_id="tenant-a",
+                            disabled=1,
+                            updated_at="now",
+                            updated_by="tenant-b",
+                            reason="forged",
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(write_control_events).values(
+                            tenant_id="tenant-a",
+                            event_id="forged-event",
+                            disabled=1,
+                            created_at="now",
+                            actor="tenant-b",
+                            reason="forged",
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(learning_controls).values(
+                            tenant_id="tenant-a",
+                            disabled=1,
+                            updated_at="now",
+                            updated_by="tenant-b",
+                            reason="forged",
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(learning_control_events).values(
+                            tenant_id="tenant-a",
+                            event_id="forged-learning-event",
+                            disabled=1,
+                            created_at="now",
+                            actor="tenant-b",
+                            reason="forged",
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(service_request_telemetry).values(
+                            tenant_id="tenant-a",
+                            route="/v1/runs",
+                            minute_bucket=1,
+                            request_count=1,
+                            error_count=0,
+                            duration_ms_total=1,
+                            duration_ms_max=1,
+                        )
+                    )
+            from tests.unit.test_trajectory_manifest import make_manifest
+
+            trajectory = make_manifest(
+                "pg-trajectory-" + uuid4().hex, tenant_id="tenant-a"
+            )
+            trajectory_store = TrajectoryStore(journal.engine)
+            await trajectory_store.put("tenant-a", trajectory)
+            assert await trajectory_store.get("tenant-a", trajectory.trajectory_id)
+            assert await trajectory_store.get("tenant-b", trajectory.trajectory_id) is None
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(trajectory_manifests).values(
+                            tenant_id="tenant-a",
+                            trajectory_id="forged-" + uuid4().hex,
+                            manifest_sha256="f" * 64,
+                            manifest_json=trajectory.model_dump(mode="json"),
+                            created_at="now",
+                        )
+                    )
+            train_manifest = make_manifest(
+                "pg-train-" + uuid4().hex,
+                tenant_id="tenant-a",
+                source_family="pg-train-family",
+            )
+            holdout_manifest = make_manifest(
+                "pg-holdout-" + uuid4().hex,
+                tenant_id="tenant-a",
+                source_family="pg-holdout-family",
+            )
+            await trajectory_store.put("tenant-a", train_manifest)
+            await trajectory_store.put("tenant-a", holdout_manifest)
+            split = freeze_grouped_split(
+                tenant_id="tenant-a",
+                split_id="pg-split-" + uuid4().hex,
+                manifests=[train_manifest, holdout_manifest],
+                holdout_source_families={"pg-holdout-family"},
+            )
+            split_store = SplitStore(journal.engine)
+            await split_store.put("tenant-a", split)
+            assert await split_store.get("tenant-a", split.split_id)
+            assert await split_store.get("tenant-b", split.split_id) is None
+            revocation = await trajectory_store.revoke(
+                "tenant-a", train_manifest.trajectory_id, "withdrawn", "operator-a"
+            )
+            assert revocation and revocation["reason"] == "withdrawn"
+            assert await trajectory_store.get_revocation(
+                "tenant-b", train_manifest.trajectory_id
+            ) is None
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(trajectory_splits).values(
+                            tenant_id="tenant-a",
+                            split_id="forged-" + uuid4().hex,
+                            manifest_sha256="e" * 64,
+                            split_json=split.model_dump(mode="json"),
+                            created_at="now",
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(trajectory_revocations).values(
+                            tenant_id="tenant-a",
+                            trajectory_id=holdout_manifest.trajectory_id,
+                            revoked_at="now",
+                            reason="forged",
+                            revoked_by="tenant-b",
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(tito_turns).values(
+                            tenant_id="tenant-a",
+                            run_id="forged-tito-" + uuid4().hex,
+                            turn_index=0,
+                            payload=turn,
+                            captured_at="now",
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(tito_requests).values(
+                            tenant_id="tenant-a",
+                            run_id="forged-request-" + uuid4().hex,
+                            turn_index=0,
+                            request_hash="e" * 64,
+                            upstream_request_id="tito-forged-request",
+                            status="pending",
+                            created_at="now",
+                            updated_at="now",
+                        )
+                    )
+
+        asyncio.run(verify_journal())
+
+        values = (
+            "rls-test-" + uuid4().hex,
+            "tenant-a",
+            "charge",
+            "2026-01-01",
+            "policy",
+            "a" * 64,
+            100,
+            "confirmed",
+            100,
+            0.5,
+            0.2,
+            "{}",
+            "now",
+        )
+        insert_sql = (
+            "INSERT INTO closed_loop_cycles "
+            "(cycle_id, tenant_id, charge_id, as_of, policy_doc_id, policy_sha256, "
+            "cap_cents, final_status, total_refunded_cents, kv_cache_hit_ratio, "
+            "holdout_mcc, payload_json, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        with pilot.connect("tenant-a") as conn:
+            conn.execute(insert_sql, values)
+        with pilot.connect("tenant-b") as conn:
+            assert conn.execute(
+                "SELECT * FROM closed_loop_cycles WHERE cycle_id = ?", (values[0],)
+            ).fetchone() is None
+        forged = (values[0] + "-forged", *values[1:])
+        with pytest.raises(Exception, match="row-level security"):
+            with pilot.connect("tenant-b") as conn:
+                conn.execute(insert_sql, forged)
+        # SET LOCAL state is cleared when the transaction ends and the connection is reused.
+        with pilot.connect("tenant-a") as conn:
+            assert conn.execute(
+                "SELECT cycle_id FROM closed_loop_cycles WHERE cycle_id = ?",
+                (values[0],),
+            ).fetchone()[0] == values[0]
+        with pilot.connect() as conn:
+            assert conn.execute(
+                "SELECT * FROM closed_loop_cycles WHERE cycle_id = ?", (values[0],)
+            ).fetchone() is None
+
+        mandate = WriteMandate(
+            tenant_id="tenant-a", merchant_id="pg-merchant",
+            charge_id="pg-charge-" + uuid4().hex, claim_id="pg-claim-" + uuid4().hex,
+            amount_cents=100, currency="usd", cap_cents=200,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=1), approver="test",
+        )
+        ledger = IntentLedger(db_url=app_url)
+        intent, created = ledger.commit_intent(mandate, "pg-ticket")
+        assert created
+        recovery_claims = list(
+            ThreadPoolExecutor(max_workers=2).map(
+                lambda worker: IntentLedger(db_url=app_url).claim_recovery_attempt(
+                    "tenant-a", intent.intent_id, worker
+                ),
+                ("pg-recovery-a", "pg-recovery-b"),
+            )
+        )
+        assert sorted(recovery_claims) == [False, True]
+        recovery_ledger = IntentLedger(db_url=app_url)
+        winning_worker = next(
+            worker
+            for worker, claimed in zip(
+                ("pg-recovery-a", "pg-recovery-b"), recovery_claims
+            )
+            if claimed
+        )
+        assert recovery_ledger.finish_recovery_attempt(
+            "tenant-a", intent.intent_id, winning_worker, outcome="confirmed"
+        )
+        assert recovery_ledger.get_recovery_telemetry("tenant-a", intent.intent_id)["attempt_count"] == 1
+        assert recovery_ledger.get_recovery_telemetry("tenant-b", intent.intent_id) is None
+        with pilot.connect() as conn:
+            assert conn.execute(
+                "SELECT intent_id FROM vaultops_recovery_attempts WHERE tenant_id = ?",
+                ("tenant-a",),
+            ).fetchone() is None
+        reloaded = IntentLedger(db_url=app_url)
+        assert reloaded.get_by_claim(
+            "tenant-a", mandate.merchant_id, mandate.charge_id, mandate.claim_id
+        ).intent_id == intent.intent_id
+        assert reloaded.get_by_claim(
+            "tenant-b", mandate.merchant_id, mandate.charge_id, mandate.claim_id
+        ) is None
+        other_tenant = WriteMandate(
+            tenant_id="tenant-b", merchant_id=mandate.merchant_id,
+            charge_id=mandate.charge_id, claim_id=mandate.claim_id,
+            amount_cents=100, currency="usd", cap_cents=200,
+            expires_at=mandate.expires_at, approver="test",
+        )
+        second_tenant_intent, second_created = IntentLedger(db_url=app_url).commit_intent(
+            other_tenant, "other-tenant-ticket"
+        )
+        assert second_created and second_tenant_intent.intent_id != intent.intent_id
+        assert second_tenant_intent.idempotency_key != intent.idempotency_key
+
+        race_mandate = WriteMandate(
+            tenant_id="tenant-a", merchant_id="race-merchant",
+            charge_id="race-charge-" + uuid4().hex, claim_id="race-claim-" + uuid4().hex,
+            amount_cents=100, currency="usd", cap_cents=200,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=1), approver="test",
+        )
+        def commit_race(ticket):
+            return IntentLedger(db_url=app_url).commit_intent(race_mandate, ticket)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            raced = list(pool.map(commit_race, ("race-ticket-a", "race-ticket-b")))
+        assert len({record.intent_id for record, _ in raced}) == 1
+        assert sum(created for _, created in raced) == 1
+        shared = IntentLedger(db_url=app_url).get_by_claim(
+            "tenant-a", race_mandate.merchant_id, race_mandate.charge_id, race_mandate.claim_id
+        )
+        assert set(shared.ticket_ids) == {"race-ticket-a", "race-ticket-b"}
+
+        capped_charge = "cap-race-" + uuid4().hex
+        def reserve_refund(claim):
+            capped = WriteMandate(
+                tenant_id="tenant-a", merchant_id="cap-merchant",
+                charge_id=capped_charge, claim_id=claim,
+                amount_cents=3000, currency="usd", cap_cents=5000,
+                expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+                approver="test",
+            )
+            return IntentLedger(db_url=app_url).reserve_and_commit_intent(
+                capped, "ticket-" + claim, cap_cents=5000
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            capped_results = list(pool.map(reserve_refund, ("cap-a", "cap-b")))
+        assert sorted(record.status for record, _ in capped_results) == [
+            "blocked_cap_exceeded", "committed_intent"
+        ]
+        assert sum(
+            record.mandate.amount_cents
+            for record, _ in capped_results
+            if record.status in {"committed_intent", "confirmed", "pending_reconciliation"}
+        ) == 3000
+
+        cycle = ClosedLoopOrchestrator(db_url=app_url).run_closed_loop_case(
+            tenant_id="tenant-a", merchant_id="pg-loop",
+            charge_id="pg-loop-charge-" + uuid4().hex,
+            claim_id="pg-loop-claim-" + uuid4().hex, ticket_id="pg-loop-ticket",
+            amount_cents=4000, as_of="2026-08-15T12:00:00Z",
+        )
+        assert cycle["vaultops_execution"]["final_status"] == "confirmed"
+        assert ClosedLoopOrchestrator(db_url=app_url).list_tenant_cycles("tenant-b") == []
+
+        optimizer = FastLoopHarnessOptimizer(db_url=app_url)
+        proposal = optimizer.propose_and_gate(
+            "tenant-a", "forgeproof", "falsy_zero_coercion", "model-v1"
+        )
+        assert proposal["promoted"] is True
+        assert FastLoopHarnessOptimizer(db_url=app_url).list_patches("tenant-b")["patches"] == []
+
+        cage = ForgeProofPilotCage(db_url=app_url)
+        task = cage.list_tasks()[0]
+        proof = cage.verify_patch("tenant-a", task["task_id"], task["clean_fix_code"])
+        assert proof["verified"] is True
+        assert cage.list_bundles("tenant-b") == []
+    finally:
+        asyncio.run(journal.engine.dispose())
+        pilot.engine.dispose()
+        with psycopg.connect(admin_dsn, autocommit=True) as admin:
+            admin.execute(f'DROP OWNED BY "{role}"')
+            admin.execute(f'DROP ROLE IF EXISTS "{role}"')

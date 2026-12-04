@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
 
 _orchestrator: ClosedLoopOrchestrator | None = None
+_database_url: str | None = None
 
 
 def _default_tenant() -> str:
@@ -31,8 +32,14 @@ def get_orchestrator() -> ClosedLoopOrchestrator:
     global _orchestrator
     if _orchestrator is None:
         db_path = Path(os.getenv("CLOSED_LOOP_DB", "agent-os-closed-loop.sqlite3"))
-        _orchestrator = ClosedLoopOrchestrator(db_path=db_path)
+        _orchestrator = ClosedLoopOrchestrator(db_path=db_path, db_url=_database_url)
     return _orchestrator
+
+
+def configure_database(db_url: str | None) -> None:
+    global _database_url, _orchestrator
+    _database_url = db_url
+    _orchestrator = None
 
 
 def set_orchestrator(orch: ClosedLoopOrchestrator) -> None:

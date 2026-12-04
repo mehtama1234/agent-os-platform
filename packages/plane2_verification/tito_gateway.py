@@ -3,12 +3,49 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
 import math
 from typing import Any
 
 
 class TitoContractError(ValueError):
     """Raised when an upstream response or turn record violates the strict TITO contract."""
+
+
+@dataclass(frozen=True)
+class InferenceCapabilities:
+    """Trusted adapter evidence describing whether a provider can produce TITO records."""
+
+    exact_prompt_token_ids: bool = False
+    exact_sampled_token_ids: bool = False
+    aligned_sampling_logprobs: bool = False
+    request_id: bool = False
+    idempotent_request_retries: bool = False
+    tokenizer_revision: str | None = None
+
+    @property
+    def tito_ready(self) -> bool:
+        return all(
+            (
+                self.exact_prompt_token_ids,
+                self.exact_sampled_token_ids,
+                self.aligned_sampling_logprobs,
+                self.request_id,
+                self.idempotent_request_retries,
+                bool(self.tokenizer_revision),
+            )
+        )
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "exact_prompt_token_ids": self.exact_prompt_token_ids,
+            "exact_sampled_token_ids": self.exact_sampled_token_ids,
+            "aligned_sampling_logprobs": self.aligned_sampling_logprobs,
+            "request_id": self.request_id,
+            "idempotent_request_retries": self.idempotent_request_retries,
+            "tokenizer_revision": self.tokenizer_revision,
+            "tito_ready": self.tito_ready,
+        }
 
 
 def _is_non_negative_int(value: Any) -> bool:
@@ -42,6 +79,7 @@ class TitoGateway:
         base_checkpoint: str,
         tokenizer_revision: str,
         sampling_checkpoint: str | None = None,
+        capabilities: InferenceCapabilities | None = None,
     ) -> None:
         if not provider or not isinstance(provider, str):
             raise TitoContractError("provider must be a non-empty string")
@@ -54,7 +92,16 @@ class TitoGateway:
         self.base_checkpoint = base_checkpoint.strip()
         self.tokenizer_revision = tokenizer_revision.strip()
         self.sampling_checkpoint = (sampling_checkpoint or base_checkpoint).strip()
+        self.capabilities = capabilities or InferenceCapabilities()
         self._runs: dict[str, list[dict[str, Any]]] = {}
+
+    def capability_report(self) -> dict[str, Any]:
+        return {
+            "provider": self.provider,
+            "base_checkpoint": self.base_checkpoint,
+            "tokenizer_revision": self.tokenizer_revision,
+            **self.capabilities.as_dict(),
+        }
 
     def _build_lineage(self, sampling_checkpoint: str | None = None) -> dict[str, str]:
         checkpoint = (sampling_checkpoint or self.sampling_checkpoint).strip()
@@ -79,6 +126,11 @@ class TitoGateway:
         sampling_logprobs: list[float],
         action_loss_mask: list[int] | None = None,
         sampling_checkpoint: str | None = None,
+        request_id: str | None = None,
+        finish_reason: str | None = None,
+        usage: dict[str, Any] | None = None,
+        capture_source: str = "caller_asserted",
+        observed_tokenizer_revision: str | None = None,
     ) -> dict[str, Any]:
         """Validate and record an exact TITO completion turn with KV-cache prefix overlap."""
         if not isinstance(run_id, str) or not run_id.strip():
@@ -104,6 +156,12 @@ class TitoGateway:
             )
         if not all(_is_finite_logprob(lp) for lp in sampling_logprobs):
             raise TitoContractError("sampling_logprobs must contain finite values <= 0.0")
+        if request_id is not None and (not isinstance(request_id, str) or not request_id.strip()):
+            raise TitoContractError("request_id must be a non-empty string when supplied")
+        if finish_reason is not None and not isinstance(finish_reason, str):
+            raise TitoContractError("finish_reason must be a string when supplied")
+        if usage is not None and not isinstance(usage, dict):
+            raise TitoContractError("usage must be an object when supplied")
 
         if action_loss_mask is None:
             mask = [1] * len(output_token_ids)
@@ -122,6 +180,25 @@ class TitoGateway:
             mask = list(action_loss_mask)
 
         lineage = self._build_lineage(sampling_checkpoint=sampling_checkpoint)
+        provider_verified = capture_source == "trusted_provider_proxy"
+        tito_eligible = bool(
+            provider_verified
+            and self.capabilities.tito_ready
+            and request_id
+            and finish_reason
+            and observed_tokenizer_revision == self.capabilities.tokenizer_revision
+            and self.capabilities.tokenizer_revision == self.tokenizer_revision
+        )
+        if tito_eligible:
+            eligibility_reason = None
+        elif not provider_verified:
+            eligibility_reason = "capture did not come from a trusted provider adapter"
+        elif not self.capabilities.tito_ready:
+            eligibility_reason = "provider has not passed all exact-token capability gates"
+        elif not request_id or not finish_reason:
+            eligibility_reason = "provider response is missing request or finish metadata"
+        else:
+            eligibility_reason = "provider tokenizer revision does not match the verified adapter"
         journal = self._runs.setdefault(run_id, [])
         previous = journal[-1] if journal else None
 
@@ -148,6 +225,12 @@ class TitoGateway:
             "output_token_ids": list(output_token_ids),
             "sampling_logprobs": [float(lp) for lp in sampling_logprobs],
             "action_loss_mask": mask,
+            "request_id": request_id,
+            "finish_reason": finish_reason,
+            "usage": deepcopy(usage),
+            "capture_source": capture_source,
+            "tito_eligible": tito_eligible,
+            "eligibility_reason": eligibility_reason,
             "extends_prev_turn": extends_prev_turn,
             "lcp_tokens": lcp_tokens,
             "kv_cache_hit_ratio": kv_cache_hit_ratio,
@@ -156,6 +239,10 @@ class TitoGateway:
         journal.append(record)
         return deepcopy(record)
 
+    def replace_run(self, run_id: str, turns: list[dict[str, Any]]) -> None:
+        """Hydrate one run from tenant-filtered durable turn records."""
+        self._runs[run_id] = deepcopy(turns)
+
     def ingest_upstream_response(
         self,
         run_id: str,
@@ -163,6 +250,7 @@ class TitoGateway:
         *,
         turn_index: int | None = None,
         policy_version: int | None = None,
+        trusted_provider: bool = False,
     ) -> dict[str, Any]:
         """Ingest an OpenAI/vLLM/SGLang upstream response; strictly reject text-only payloads."""
         if not isinstance(payload, dict):
@@ -222,6 +310,10 @@ class TitoGateway:
         )
         action_loss_mask = payload.get("action_loss_mask", choice.get("action_loss_mask"))
         sampling_checkpoint = payload.get("sampling_checkpoint")
+        request_id = payload.get("id", payload.get("request_id"))
+        finish_reason = choice.get("finish_reason", payload.get("finish_reason"))
+        usage = payload.get("usage")
+        observed_tokenizer_revision = payload.get("tokenizer_revision")
 
         return self.record_completion(
             run_id=run_id,
@@ -232,13 +324,26 @@ class TitoGateway:
             sampling_logprobs=sampling_logprobs,
             action_loss_mask=action_loss_mask,
             sampling_checkpoint=sampling_checkpoint,
+            request_id=request_id,
+            finish_reason=finish_reason,
+            usage=usage,
+            capture_source="trusted_provider_proxy" if trusted_provider else "caller_payload",
+            observed_tokenizer_revision=observed_tokenizer_revision,
         )
 
     def get_run_telemetry(self, run_id: str) -> dict[str, Any]:
         """Return token-exact KV-cache hit ratio and sequence-extension telemetry for a run."""
         if run_id not in self._runs:
             raise KeyError(f"Unknown run_id: {run_id}")
-        turns = deepcopy(self._runs[run_id])
+        return self.get_run_telemetry_for_turns(run_id, self._runs[run_id])
+
+    def get_run_telemetry_for_turns(
+        self, run_id: str, stored_turns: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Summarize durable turn rows using this gateway's negotiated identity."""
+        if not stored_turns:
+            raise KeyError(f"Unknown TITO run: {run_id}")
+        turns = deepcopy(stored_turns)
         followup = turns[1:]
         mean_hit = (
             sum(t["kv_cache_hit_ratio"] for t in followup) / len(followup)
@@ -253,6 +358,7 @@ class TitoGateway:
             "latest_kv_cache_hit_ratio": turns[-1]["kv_cache_hit_ratio"] if turns else 0.0,
             "all_extensions_valid": all_extended,
             "lineage": deepcopy(turns[-1]["lineage"]) if turns else self._build_lineage(),
+            "capabilities": self.capability_report(),
             "turns": turns,
         }
 

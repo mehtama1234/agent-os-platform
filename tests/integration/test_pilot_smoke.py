@@ -2,8 +2,14 @@
 from __future__ import annotations
 
 import json
+import asyncio
+import httpx
 
-from scripts.pilot_smoke import run_dry_run_smoke, validate_live_env
+from scripts.pilot_smoke import (
+    _run_live_smoke_async,
+    run_dry_run_smoke,
+    validate_live_env,
+)
 
 
 def _valid_live_env(*, provider: str = "openai") -> dict[str, str]:
@@ -142,6 +148,64 @@ def test_validate_live_env_sqlite_rejected_in_live_but_warned_in_dry_run():
     assert dry_report["ok"] is True
     assert dry_report["checks"]["database"]["ok"] is True
     assert any("SQLite" in w for w in dry_report["warnings"])
+
+
+def test_live_smoke_checks_database_readiness_and_reports_dependency_failure():
+    class MockAsyncTransport(httpx.AsyncBaseTransport):
+        def __init__(self, *, ready_status=200):
+            self.ready_status = ready_status
+            self.requests = []
+
+        async def handle_async_request(self, request):
+            self.requests.append(request)
+            path = request.url.path
+            if path == "/healthz":
+                return httpx.Response(
+                    200,
+                    json={"status": "ok", "environment": "production"},
+                    request=request,
+                )
+            if path == "/readyz":
+                return httpx.Response(
+                    self.ready_status,
+                    json=(
+                        {"status": "ready", "environment": "production"}
+                        if self.ready_status == 200
+                        else {"detail": "Database readiness check failed"}
+                    ),
+                    request=request,
+                )
+            if path == "/v1/session":
+                if request.headers.get("authorization"):
+                    return httpx.Response(
+                        200, json={"tenant_id": "acme"}, request=request
+                    )
+                return httpx.Response(401, json={"detail": "unauthorized"}, request=request)
+            return httpx.Response(404, request=request)
+
+    env = _valid_live_env()
+    env["PILOT_SMOKE_TOKEN"] = "coord_secret_9a8b7c6d5e4f3a2b1c0d9e8f"
+    healthy_transport = MockAsyncTransport()
+    healthy = asyncio.run(
+        _run_live_smoke_async(
+            "https://pilot.example.test", env=env, transport=healthy_transport
+        )
+    )
+    assert healthy["ok"] is True, healthy["errors"]
+    assert healthy["checks"]["readyz"]["ok"] is True
+    assert healthy["checks"]["authenticated_session"]["ok"] is True
+    assert any(request.url.path == "/readyz" for request in healthy_transport.requests)
+
+    unavailable = asyncio.run(
+        _run_live_smoke_async(
+            "https://pilot.example.test",
+            env=env,
+            transport=MockAsyncTransport(ready_status=503),
+        )
+    )
+    assert unavailable["ok"] is False
+    assert unavailable["checks"]["readyz"]["status_code"] == 503
+    assert any("readiness check" in error for error in unavailable["errors"])
 
 
 def test_run_dry_run_smoke_end_to_end():

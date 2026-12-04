@@ -304,6 +304,31 @@ def test_release_activation_retry_rollback_and_source_withdrawal(pilot, monkeypa
     )
 
 
+def test_trajectory_revocation_invalidates_release_candidate(pilot):
+    from tests.unit.test_trajectory_manifest import make_manifest
+
+    source_request, job = train(pilot)
+    source_id = source_request["source_run_ids"][0]
+    proposal = make_manifest(source_id, tenant_id="demo")
+    submitted = pilot.post("/v1/trajectories", json=proposal.model_dump(mode="json"))
+    assert submitted.status_code == 201
+    revoked = pilot.post(
+        f"/v1/trajectories/{source_id}/revoke",
+        json={"reason": "Partner withdrew training consent"},
+    )
+    assert revoked.status_code == 200
+    assert pilot.get(f"/v1/rl/jobs/{job['job_id']}").json()["availability"] == "revoked"
+    assert pilot.post("/v1/rl/jobs", json=source_request).status_code == 409
+
+    snapshots = reviewed(pilot, "-revoked-source")
+    assert (
+        pilot.post(
+            ROUTING + "/evaluations", json=evaluation(job, snapshots)
+        ).status_code
+        == 409
+    )
+
+
 def test_replacement_competes_with_active_weights_and_revocation_restores_predecessor(
     pilot, monkeypatch
 ):

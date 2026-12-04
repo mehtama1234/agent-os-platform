@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import Conflict, records
+from packages.core.database import Conflict, records, set_tenant_context
 from packages.plane1_execution.tool_dispatch import digest
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.plane3_flywheel.tinker_adapter import open_checkpoint
@@ -155,10 +155,11 @@ async def reviews_match(conn, owner, manifest):
 
 async def latest_reviews(engine, owner, manifest):
     async with engine.connect() as conn:
+        await set_tenant_context(conn, owner)
         return await reviews_match(conn, owner, manifest)
 
 
-def release_routes(journal, reviews, tenant, managers):
+def release_routes(journal, reviews, tenant, managers, trajectories=None):
     router = APIRouter(
         prefix="/v1/vaultops/routing",
         responses={
@@ -185,6 +186,13 @@ def release_routes(journal, reviews, tenant, managers):
         if name is None or name not in managers.get(owner, []):
             raise HTTPException(403, "A named release operator is required")
         return owner, name
+
+    async def eligible_for_release(owner, ref, state):
+        if not eligible_release(ref, state):
+            return False
+        if trajectories is not None:
+            return not await trajectories.list_revoked(owner, ref["sources"])
+        return True
 
     async def record(owner, key):
         row = await journal.load(owner, key)
@@ -247,7 +255,7 @@ def release_routes(journal, reviews, tenant, managers):
                 sources=[s["run_id"] for s in sources if s["used_for_update"]],
                 evaluation_id=body.request_id,
             )
-            if not eligible_release(ref, state):
+            if not await eligible_for_release(owner, ref, state):
                 raise HTTPException(409, "Checkpoint or training source revoked")
             pilot = await reviews.report(owner, body.snapshots)
             try:
@@ -373,7 +381,7 @@ def release_routes(journal, reviews, tenant, managers):
             if (
                 evaluation["status"] != "eligible"
                 or evaluation["revision"] != revision
-                or not eligible_release(ref, state)
+                or not await eligible_for_release(owner, ref, state)
                 or not await latest_reviews(
                     journal.engine, owner, evaluation["suite"]["manifest"]
                 )
@@ -397,7 +405,11 @@ def release_routes(journal, reviews, tenant, managers):
                 raise HTTPException(422, "Expected a training run")
             if body.target_id not in state["revoked_sources"]:
                 state["revoked_sources"].append(body.target_id)
-        state["stack"] = [ref for ref in stack if eligible_release(ref, state)]
+        eligible_stack = []
+        for ref in stack:
+            if await eligible_for_release(owner, ref, state):
+                eligible_stack.append(ref)
+        state["stack"] = eligible_stack
         while state["stack"] and body.action != "promote":
             previous = state["stack"][-1]
             _, evaluation = await record(owner, "release-" + previous["evaluation_id"])
@@ -464,6 +476,7 @@ def release_routes(journal, reviews, tenant, managers):
                     source="rules", reason="sampler_unavailable", decisions=fallback
                 )
             async with journal.engine.begin() as conn:
+                await set_tenant_context(conn, owner)
                 # Serialize issuing a prediction receipt with rollback and revocation.
                 lock = await conn.execute(
                     update(records)

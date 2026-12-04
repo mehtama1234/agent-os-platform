@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -235,7 +236,41 @@ def test_fastapi_router_execute_chaos_reconcile_and_list():
     detail_resp = client.get(f"/v1/vaultops/writes/intents/{pending_intent_id}")
     assert detail_resp.status_code == 200
     assert detail_resp.json()["intent"]["intent_id"] == pending_intent_id
+    assert detail_resp.json()["recovery"] is None
 
     # 6. Unknown intent returns 404
     missing_resp = client.get("/v1/vaultops/writes/intents/int_does_not_exist")
     assert missing_resp.status_code == 404
+
+
+def test_simulation_reset_is_disabled_in_staging_and_production():
+    for environment in ("staging", "production"):
+        app = FastAPI()
+        app.state.runtime = SimpleNamespace(environment=environment)
+        app.include_router(router)
+        with TestClient(app) as client:
+            response = client.post("/v1/vaultops/writes/reset")
+        assert response.status_code == 503
+        assert "simulation controls are disabled" in response.json()["detail"]
+
+
+def test_supervised_dispatch_fails_closed_without_durable_controls(monkeypatch):
+    from apps.api import vaultops_writes
+
+    monkeypatch.setattr(vaultops_writes, "live_recovery_provider_ready", lambda: True)
+    app = FastAPI()
+    app.state.runtime = SimpleNamespace(environment="staging")
+    app.include_router(router)
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/vaultops/writes/execute",
+            json={
+                "tenant_id": "acme",
+                "charge_id": "ch_control_unavailable",
+                "claim_id": "claim_control_unavailable",
+                "ticket_id": "ticket_control_unavailable",
+                "amount_cents": 100,
+            },
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Durable VaultOps controls are unavailable"

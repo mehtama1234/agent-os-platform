@@ -5,7 +5,7 @@ from sqlalchemy import Column, String, Table, insert, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from packages.core.database import metadata, records
+from packages.core.database import metadata, records, set_tenant_context
 from packages.plane1_execution.tool_dispatch import digest
 from .shadow_reviews import events
 
@@ -45,6 +45,7 @@ async def reserve(engine, owner, report, *, attempt=None):
     keys = families(report, require_independent=attempt is not None)
     constructor = sqlite_insert if engine.dialect.name == "sqlite" else postgres_insert
     async with engine.begin() as conn:
+        await set_tenant_context(conn, owner)
         if attempt is not None:
             # The identifier and frozen inputs survive a process exit during inference.
             await conn.execute(

@@ -601,6 +601,7 @@ async def _run_live_smoke_async(
     env: Mapping[str, str],
     bearer_token: str | None = None,
     timeout: float = 15.0,
+    transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     checks: dict[str, Any] = {}
@@ -628,7 +629,9 @@ async def _run_live_smoke_async(
 
     token = (bearer_token or env.get("PILOT_SMOKE_TOKEN", "")).strip() or None
 
-    async with httpx.AsyncClient(base_url=normalized_url, timeout=timeout) as client:
+    async with httpx.AsyncClient(
+        base_url=normalized_url, timeout=timeout, transport=transport
+    ) as client:
         # 1. GET /healthz
         try:
             r_health = await client.get("/healthz")
@@ -650,7 +653,28 @@ async def _run_live_smoke_async(
             checks["healthz"] = {"ok": False, "error": type(exc).__name__}
             errors.append(f"Live GET /healthz request failed: {type(exc).__name__}")
 
-        # 2. Unauthenticated GET /v1/session -> 401
+        # 2. GET /readyz verifies the production database dependency is available.
+        try:
+            r_ready = await client.get("/readyz")
+            ready_body = r_ready.json() if r_ready.status_code == 200 else {}
+            ready_ok = (
+                r_ready.status_code == 200
+                and ready_body.get("status") == "ready"
+                and ready_body.get("environment") == "production"
+                and set(ready_body.keys()) == {"status", "environment"}
+            )
+            checks["readyz"] = {
+                "ok": ready_ok,
+                "status_code": r_ready.status_code,
+                "environment": ready_body.get("environment"),
+            }
+            if not ready_ok:
+                errors.append("Live GET /readyz failed production readiness check")
+        except httpx.HTTPError as exc:
+            checks["readyz"] = {"ok": False, "error": type(exc).__name__}
+            errors.append(f"Live GET /readyz request failed: {type(exc).__name__}")
+
+        # 3. Unauthenticated GET /v1/session -> 401
         try:
             r_unauth = await client.get("/v1/session")
             unauth_ok = r_unauth.status_code == 401
@@ -671,7 +695,7 @@ async def _run_live_smoke_async(
                 f"Live unauthenticated GET /v1/session failed: {type(exc).__name__}"
             )
 
-        # 3. Optional authenticated GET /v1/session
+        # 4. Optional authenticated GET /v1/session
         if token is not None:
             try:
                 r_auth = await client.get(

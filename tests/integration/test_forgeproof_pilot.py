@@ -1,6 +1,8 @@
 """Integration tests for ADR-014 ForgeProof Live Verification Sandbox & Anti-Reward-Hacking Cage."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
@@ -239,3 +241,20 @@ def test_default_router_works_without_auth(tmp_path):
     resp = client.get("/v1/forgeproof/pilot/tasks")
     assert resp.status_code == 200
     assert len(resp.json()["tasks"]) == 3
+
+
+def test_candidate_execution_fails_closed_in_staging_until_sandbox_qualification(tmp_path):
+    set_cage(ForgeProofPilotCage(db_path=tmp_path / "forgeproof_staging.sqlite3"))
+    app = FastAPI()
+    app.state.runtime = SimpleNamespace(environment="staging")
+    app.include_router(forgeproof_router)
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/forgeproof/pilot/verify",
+            json={
+                "task_id": "retry_zero_bug",
+                "candidate_code": "def get_retries(value=None): return 0",
+            },
+        )
+    assert response.status_code == 503
+    assert "hosted sandbox" in response.json()["detail"]

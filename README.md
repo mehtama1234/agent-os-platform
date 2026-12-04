@@ -51,7 +51,7 @@ Configure distinct named operator credentials in `AGENT_TENANT_KEYS` and set `VA
 
 See the [comparison protocol](specs/ADRs/ADR-007-blinded-pilot-comparison.md) for the evidence retained, reviewer restrictions and interpretation of results.
 
-The deployment checklist, recovery procedure, configuration boundaries, and interpretation limits are in the [VaultOps pilot runbook](docs/vision/VAULTOPS-PILOT-RUNBOOK.md).
+The company thesis and M0–M4 gates are in the [production north star and execution roadmap](docs/vision/PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md). The [VaultOps pilot runbook](docs/vision/VAULTOPS-PILOT-RUNBOOK.md) covers operating procedures; [Compose and Render deployment](docs/deployment/SELF-HOSTED-COMPOSE-AND-RENDER.md) describes the shared container, migration role, and readiness checks.
 
 ### Fresh product rollouts
 
