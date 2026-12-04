@@ -161,6 +161,8 @@ The read-only VaultOps study does not depend on every platform capability. A hos
 
 **M5 exit evidence:** one partner-authorized study has a named owner and adjudicator, immutable cohort and purpose records, completed independent labels, held-out comparison against the current process, reconciled resolution outcomes, full cost and denominator accounting, rehearsed deletion/withdrawal, and a documented continue/stop decision. The result can be negative or inconclusive and still satisfy the learning objective. No customer outcome claim is made without the corresponding evidence.
 
+Use the [M5 study report template](VAULTOPS-M5-STUDY-REPORT-TEMPLATE.md) to bind cohort accounting, the partner workflow, a pre-registered deterministic baseline, VaultOps results, error families, reviewer time, cost, operational rehearsals, and the final decision in one reviewable packet. The existing blinded API export covers only part of this packet.
+
 ## Architectural constitution
 
 Keep existing release blockers: no raw credentials in sandboxes; pinned safety constraints survive compaction; prompt prefixes remain byte-stable; TITO preserves exact IDs and sampling logprobs; judges require supported calibrated reporting; high-impact actions show clear scope, bounded preview, and machine-verifiable evidence; every API route remains in OpenAPI parity.

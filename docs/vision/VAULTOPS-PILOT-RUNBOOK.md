@@ -4,6 +4,8 @@ This runbook describes the intended owner procedure for a real read-only shadow 
 
 The [production north star and execution roadmap](PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md) defines the three-partner progression and the gates that must be passed before expanding beyond this read-only runbook. Review the [data retention and revocation inventory](DATA-RETENTION-AND-REVOCATION-INVENTORY.md) before using any store beyond the VaultOps study journal.
 
+For the first externally verified study, complete the [M5 study report template](VAULTOPS-M5-STUDY-REPORT-TEMPLATE.md) alongside the API's blinded comparison export. The API report is not by itself the complete M5 evidence packet: it does not establish a deterministic baseline run, reversal window, error-family accounting, full eligible-attempt cost, hosted operational rehearsals, or the continue/stop decision.
+
 ## Before a tenant is enabled
 
 1. Set `AGENT_ENV=production`. The service refuses to start without `AGENT_TENANT_KEYS` in this environment.
