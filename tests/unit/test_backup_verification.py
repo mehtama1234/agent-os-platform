@@ -38,6 +38,11 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
         lambda *_: {
             "jobs_checked": 3,
             "jobs_purged": 0,
+            "quarantined_release_ids": {},
+            "release_evaluations_purged": 0,
+            "release_stack_refs_removed": 0,
+            "release_evaluation_candidates": 0,
+            "release_stack_ref_candidates": 0,
             "quarantined_job_ids": {},
             "quarantined_invalidation_keys": {},
         },
@@ -239,7 +244,7 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
             statements.append((statement, params))
             if "FROM purpose_consent_grants" in statement:
                 return Result([("tenant-a", "g" * 32, "training", "source-a", "a" * 64, "2000-01-01T00:00:00+00:00", False)])
-            if "FROM run_journal" in statement and "chr(37)" in statement:
+            if "FROM run_journal" in statement and "id LIKE 'job-'" in statement:
                 return Result([("tenant-a", "job-expired-job", 4, job)])
             if "vaultops-routing-state" in statement:
                 return Result(row=None)
@@ -287,6 +292,85 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
     assert "derived content" not in json.dumps(tombstone)
 
 
+def test_restore_release_scrub_tombstones_evaluation_and_active_reference():
+    import json
+
+    release_ref = {
+        "job_id": "job-expired",
+        "checkpoint_id": "provider-checkpoint-secret",
+        "sources": ["source-secret"],
+        "evaluation_id": "e" * 32,
+    }
+    evaluation = {
+        "evaluation_id": "e" * 32,
+        "reference": release_ref,
+        "suite": {"private_case": "sensitive"},
+        "decisions": {"case": "sensitive"},
+    }
+    state = {
+        "revision": 8,
+        "stack": [release_ref],
+        "history": [{
+            "target_id": "e" * 32,
+            "reason": "sensitive operator detail",
+        }],
+        "invalidations": [],
+    }
+    persisted = {
+        "release-" + "e" * 32: [4, evaluation],
+        "vaultops-routing-state": [7, state],
+    }
+
+    class Result:
+        def __init__(self, rows=(), row=None, rowcount=0):
+            self.rows = rows
+            self.row = row
+            self.rowcount = rowcount
+
+        def fetchall(self):
+            return self.rows
+
+        def fetchone(self):
+            return self.row
+
+    class Connection:
+        def execute(self, statement, params=None):
+            statement = str(statement)
+            if statement.startswith("SELECT id, revision, document"):
+                return Result([(key, revision, document) for key, (revision, document) in persisted.items() if key.startswith("release-")])
+            if statement.startswith("SELECT revision, document"):
+                revision, document = persisted["vaultops-routing-state"]
+                return Result(row=(revision, document))
+            if statement.startswith("UPDATE run_journal"):
+                document_text = params[0]
+                key = "vaultops-routing-state" if "vaultops-routing-state" in statement else params[-2]
+                expected = params[-1]
+                current_revision, _current_document = persisted[key]
+                if current_revision != expected:
+                    return Result(rowcount=0)
+                persisted[key] = [expected + 1, json.loads(document_text)]
+                return Result(rowcount=1)
+            raise AssertionError(f"unexpected query: {statement}")
+
+    preview = verify_postgres_backup._scrub_restored_release_artifacts(
+        Connection(), "tenant-a", "job-expired", "grant_withdrawn", "2026-12-05T00:00:00+00:00", apply=False
+    )
+    assert preview == (1, 1, set())
+    assert persisted["release-" + "e" * 32][1]["decisions"] == {"case": "sensitive"}
+
+    counts = verify_postgres_backup._scrub_restored_release_artifacts(
+        Connection(), "tenant-a", "job-expired", "grant_withdrawn", "2026-12-05T00:00:00+00:00"
+    )
+    assert counts == (1, 1, {"release-" + "e" * 32, "vaultops-routing-state"})
+    scrubbed_eval = persisted["release-" + "e" * 32][1]
+    scrubbed_state = persisted["vaultops-routing-state"][1]
+    assert scrubbed_eval["payload_purged"] is True
+    assert "decisions" not in scrubbed_eval
+    assert scrubbed_eval["external_checkpoint_deletion"] == "not_verified"
+    assert scrubbed_state["stack"] == []
+    assert scrubbed_state["invalidations"][0]["evaluation_id"] == "e" * 32
+    assert scrubbed_state["history"][0]["target_redacted"] is True
+    assert "source-secret" not in json.dumps(scrubbed_state)
 def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
     steps = []
     monkeypatch.setattr(
@@ -306,6 +390,11 @@ def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
             "jobs_checked": 2,
             "jobs_candidate": 1,
             "jobs_purged": 1,
+            "quarantined_release_ids": {"tenant-a": set()},
+            "release_evaluations_purged": 1,
+            "release_stack_refs_removed": 1,
+            "release_evaluation_candidates": 1,
+            "release_stack_ref_candidates": 1,
             "candidate_job_ids_sha256": "a" * 64,
         },
     )

@@ -1209,6 +1209,38 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 await fixture_journal.create(
                     "tenant-a", "job-restorejob", expired_job
                 )
+                evaluation_id = uuid4().hex
+                release_ref = {
+                    "job_id": "restorejob",
+                    "checkpoint_id": "remote-checkpoint-fixture",
+                    "sources": ["restore-source-expired"],
+                    "evaluation_id": evaluation_id,
+                }
+                await fixture_journal.create(
+                    "tenant-a",
+                    "vaultops-routing-state",
+                    {
+                        "revision": 3,
+                        "stack": [release_ref],
+                        "revoked_checkpoints": [],
+                        "revoked_sources": [],
+                        "history": [{
+                            "target_id": evaluation_id,
+                            "reason": "synthetic restore fixture",
+                        }],
+                        "invalidations": [],
+                    },
+                )
+                await fixture_journal.create(
+                    "tenant-a",
+                    "release-" + evaluation_id,
+                    {
+                        "evaluation_id": evaluation_id,
+                        "reference": release_ref,
+                        "suite": {"synthetic_case": "private derived data"},
+                        "decisions": {"synthetic_case": "private"},
+                    },
+                )
             finally:
                 await fixture_journal.engine.dispose()
 
@@ -1224,6 +1256,8 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert owner_dry_run["mode"] == "dry_run"
         assert owner_dry_run["candidate_jobs"] == 1
         assert owner_dry_run["purged_jobs"] == 0
+        assert owner_dry_run["candidate_release_evaluations"] == 1
+        assert owner_dry_run["candidate_release_stack_refs"] == 1
         assert owner_dry_run["runtime_connect_revoked"] is False
 
         archive = tmp_path / "application-recovery.dump"
@@ -1244,6 +1278,8 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         )
         assert recovery_result.returncode == 0, recovery_result.stderr
         assert "1 ineligible job payloads scrubbed" in recovery_result.stdout
+        assert "1 release evaluations purged" in recovery_result.stdout
+        assert "1 active stack references removed" in recovery_result.stdout
         assert archive.stat().st_size > 0
 
         from packages.plane3_flywheel.retention import purge_expired_product_artifacts

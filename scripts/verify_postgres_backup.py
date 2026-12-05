@@ -228,6 +228,7 @@ def _tenant_fingerprint(
     snapshot_id: str | None = None,
     *,
     quarantined_job_ids: dict[str, set[str]] | None = None,
+    quarantined_release_ids: dict[str, set[str]] | None = None,
     quarantined_invalidation_keys: dict[str, set[tuple[str, str]]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
@@ -267,7 +268,10 @@ def _tenant_fingerprint(
                         if (
                             table_name == "run_journal"
                             and len(row) > 1
-                            and row[1] in (quarantined_job_ids or {}).get(tenant_id, set())
+                            and row[1] in (
+                                (quarantined_job_ids or {}).get(tenant_id, set())
+                                | (quarantined_release_ids or {}).get(tenant_id, set())
+                            )
                         ):
                             continue
                         if (
@@ -512,6 +516,122 @@ def _restored_job_ineligibility(tenant, key, job, grants, revoked, invalidated, 
     return None, sources
 
 
+def _scrub_restored_release_artifacts(
+    connection, tenant, job_id, reason, purged_at, *, apply=True
+):
+    """Tombstone release evaluations and active refs that depend on a purged job."""
+    rows = connection.execute(
+        "SELECT id, revision, document FROM run_journal "
+        "WHERE tenant = %s AND id LIKE 'release-' || chr(37)",
+        (tenant,),
+    ).fetchall()
+    evaluations = {}
+    private_ids = {job_id}
+    digest_value = lambda value: hashlib.sha256(
+        json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    purged_count = 0
+    changed_ids = set()
+    for key, revision, document in rows:
+        if not isinstance(document, dict):
+            continue
+        refs = [document.get(name) for name in ("reference", "incumbent")]
+        matches = [ref for ref in refs if isinstance(ref, dict) and ref.get("job_id") == job_id]
+        if not matches:
+            continue
+        evaluation_id = document.get("evaluation_id")
+        if isinstance(evaluation_id, str):
+            evaluations[evaluation_id] = digest_value(matches)
+            private_ids.add(evaluation_id)
+        if not apply:
+            purged_count += 1
+            continue
+        for ref in matches:
+            sources = ref.get("sources") if isinstance(ref.get("sources"), list) else []
+            private_ids.update(
+                value for value in [ref.get("checkpoint_id"), *sources]
+                if isinstance(value, str)
+            )
+        tombstone = {
+            "evaluation_id": evaluation_id,
+            "tenant_id": tenant,
+            "status": "revoked",
+            "payload_purged": True,
+            "payload_purged_at": purged_at,
+            "purge_reason_code": reason,
+            "release_payload_sha256": digest_value(document),
+            "job_id_sha256": digest_value(job_id),
+            "external_checkpoint_deletion": "not_verified",
+        }
+        updated = connection.execute(
+            "UPDATE run_journal SET revision = revision + 1, document = %s::json "
+            "WHERE tenant = %s AND id = %s AND revision = %s",
+            (json.dumps(tombstone, sort_keys=True), tenant, key, revision),
+        )
+        if updated.rowcount != 1:
+            raise RuntimeError("restore release scrub lost an evaluation revision race")
+        purged_count += 1
+        changed_ids.add(key)
+
+    state_row = connection.execute(
+        "SELECT revision, document FROM run_journal "
+        "WHERE tenant = %s AND id = 'vaultops-routing-state'",
+        (tenant,),
+    ).fetchone()
+    refs_removed = 0
+    if state_row and isinstance(state_row[1], dict):
+        revision, state = state_row
+        stack = state.get("stack", [])
+        matching = [ref for ref in stack if isinstance(ref, dict) and ref.get("job_id") == job_id]
+        for ref in matching:
+            evaluation_id = ref.get("evaluation_id")
+            if isinstance(evaluation_id, str):
+                evaluations.setdefault(evaluation_id, digest_value(ref))
+                private_ids.add(evaluation_id)
+            sources = ref.get("sources") if isinstance(ref.get("sources"), list) else []
+            private_ids.update(
+                value for value in [ref.get("checkpoint_id"), *sources]
+                if isinstance(value, str)
+            )
+        if not apply:
+            return purged_count, len(matching), changed_ids
+        state_changed = bool(matching)
+        state["stack"] = [ref for ref in stack if ref not in matching]
+        state.setdefault("invalidations", [])
+        existing = {
+            item.get("evaluation_id") for item in state["invalidations"]
+            if isinstance(item, dict)
+        }
+        for evaluation_id in sorted(evaluations):
+            if evaluation_id in existing:
+                continue
+            state["invalidations"].append({
+                "evaluation_id": evaluation_id,
+                "reference_sha256": evaluations[evaluation_id],
+                "reason_code": reason,
+                "invalidated_at": purged_at,
+            })
+            state_changed = True
+        for event in state.get("history", []):
+            if isinstance(event, dict) and event.get("target_id") in private_ids:
+                event["target_id"] = "sha256:" + digest_value(event["target_id"])
+                event["target_redacted"] = True
+                event["reason"] = "revoked_source_invalidated"
+                state_changed = True
+        if state_changed:
+            state["revision"] = int(state.get("revision", 0)) + 1
+            updated = connection.execute(
+                "UPDATE run_journal SET revision = revision + 1, document = %s::json "
+                "WHERE tenant = %s AND id = 'vaultops-routing-state' AND revision = %s",
+                (json.dumps(state, sort_keys=True), tenant, revision),
+            )
+            if updated.rowcount != 1:
+                raise RuntimeError("restore release scrub lost a state revision race")
+            refs_removed = len(matching)
+            changed_ids.add("vaultops-routing-state")
+    return purged_count, refs_removed, changed_ids
+
+
 def _purge_restored_training_jobs(
     admin_url: str,
     database: str,
@@ -528,9 +648,18 @@ def _purge_restored_training_jobs(
     ):
         raise ValueError("at least one non-empty tenant ID is required")
     purged_job_ids: dict[str, set[str]] = {}
+    purged_release_ids: dict[str, set[str]] = {}
     purged_invalidation_keys: dict[str, set[tuple[str, str]]] = {}
     candidates = []
-    report = {"jobs_checked": 0, "jobs_purged": 0, "jobs_candidate": 0}
+    report = {
+        "jobs_checked": 0,
+        "jobs_purged": 0,
+        "jobs_candidate": 0,
+        "release_evaluation_candidates": 0,
+        "release_stack_ref_candidates": 0,
+        "release_evaluations_purged": 0,
+        "release_stack_refs_removed": 0,
+    }
     with _connect_pg(admin_url, database) as connection:
         grants = {}
         grants_query = (
@@ -603,9 +732,19 @@ def _purge_restored_training_jobs(
         report["jobs_candidate"] = len(candidates)
 
         for tenant, key, revision, job, reason, sources in findings:
+            job_id = job.get("job_id", key.removeprefix("job-"))
+            evaluations_purged, refs_removed, changed_release_ids = _scrub_restored_release_artifacts(
+                connection, tenant, job_id, reason, purged_at, apply=apply
+            )
+            if apply:
+                report["release_evaluations_purged"] += evaluations_purged
+                report["release_stack_refs_removed"] += refs_removed
+                purged_release_ids.setdefault(tenant, set()).update(changed_release_ids)
+            else:
+                report["release_evaluation_candidates"] += evaluations_purged
+                report["release_stack_ref_candidates"] += refs_removed
             if not apply:
                 continue
-            job_id = job.get("job_id", key.removeprefix("job-"))
             checkpoint = job.get("checkpoint") or {}
             checkpoint_ref = checkpoint.get("checkpoint_id") or checkpoint.get("path")
             bindings = sorted(
@@ -671,6 +810,7 @@ def _purge_restored_training_jobs(
         if apply:
             connection.commit()
     report["quarantined_job_ids"] = purged_job_ids
+    report["quarantined_release_ids"] = purged_release_ids
     report["quarantined_invalidation_keys"] = purged_invalidation_keys
     report["candidate_job_ids_sha256"] = hashlib.sha256(
         json.dumps(sorted((tenant, key) for tenant, key, _ in candidates), separators=(",", ":")).encode()
@@ -732,6 +872,10 @@ def run_restored_training_job_purge(
         "jobs_checked": lifecycle["jobs_checked"],
         "candidate_jobs": purge_report["jobs_candidate"],
         "purged_jobs": purge_report["jobs_purged"],
+        "purged_release_evaluations": purge_report["release_evaluations_purged"],
+        "removed_release_stack_refs": purge_report["release_stack_refs_removed"],
+        "candidate_release_evaluations": purge_report["release_evaluation_candidates"],
+        "candidate_release_stack_refs": purge_report["release_stack_ref_candidates"],
         "candidate_job_ids_sha256": purge_report["candidate_job_ids_sha256"],
         "terminated_database_sessions": terminated_sessions,
         "runtime_connect_revoked": bool(apply),
@@ -740,6 +884,7 @@ def run_restored_training_job_purge(
             "run_journal training jobs with expired, withdrawn, or mismatched grants",
             "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
             "immutable training invalidation rows for exact source bindings",
+            "dependent VaultOps release evaluations, stack references, and sensitive history",
         ],
         "excluded_scope": [
             "tenants not listed in --tenant",
@@ -765,7 +910,13 @@ def _verify_restored_training_lifecycle(
     admin_url: str, database: str, *, tenant_ids: list[str] | None = None
 ) -> dict:
     """Fail closed if a restored job still carries known revoked training payloads."""
-    report = {"jobs_checked": 0, "jobs_blocked": 0}
+    report = {
+        "jobs_checked": 0,
+        "jobs_blocked": 0,
+        "release_evaluations_checked": 0,
+        "release_payloads_blocked": 0,
+        "release_stack_refs_blocked": 0,
+    }
     now = datetime.now(timezone.utc)
     selected_tenants = sorted(set(tenant_ids)) if tenant_ids is not None else None
     with _connect_pg(admin_url, database) as connection:
@@ -857,6 +1008,64 @@ def _verify_restored_training_lifecycle(
             raise RuntimeError(
                 f"restore quarantine blocked {report['jobs_blocked']} derived training job(s); "
                 "keep application access closed and run the tenant lifecycle purge before retrying"
+            )
+        purged_jobs = {}
+        for tenant, key, job in rows:
+            if isinstance(job, dict) and job.get("payload_purged"):
+                purged_jobs.setdefault(tenant, set()).add(key.removeprefix("job-"))
+        release_query = "SELECT tenant, id, document FROM run_journal WHERE id LIKE 'release-' || chr(37)"
+        release_query += " AND tenant = ANY(%s)" if selected_tenants else ""
+        release_rows = connection.execute(
+            release_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
+        for tenant, _key, evaluation in release_rows:
+            if not isinstance(evaluation, dict):
+                continue
+            refs = [evaluation.get(name) for name in ("reference", "incumbent")]
+            if any(
+                isinstance(ref, dict)
+                and ref.get("job_id") in purged_jobs.get(tenant, set())
+                for ref in refs
+            ):
+                report["release_evaluations_checked"] += 1
+                if not evaluation.get("payload_purged"):
+                    report["release_payloads_blocked"] += 1
+        state_query = (
+            "SELECT tenant, document FROM run_journal "
+            "WHERE id = 'vaultops-routing-state'"
+        )
+        state_query += " AND tenant = ANY(%s)" if selected_tenants else ""
+        for tenant, state in connection.execute(
+            state_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall():
+            if not isinstance(state, dict):
+                continue
+            for invalidation in state.get("invalidations", []):
+                evaluation_id = (
+                    invalidation.get("evaluation_id")
+                    if isinstance(invalidation, dict)
+                    else None
+                )
+                if not isinstance(evaluation_id, str):
+                    continue
+                evaluation_row = connection.execute(
+                    "SELECT document FROM run_journal WHERE tenant = %s AND id = %s",
+                    (tenant, "release-" + evaluation_id),
+                ).fetchone()
+                if evaluation_row:
+                    report["release_evaluations_checked"] += 1
+                    if not isinstance(evaluation_row[0], dict) or not evaluation_row[0].get("payload_purged"):
+                        report["release_payloads_blocked"] += 1
+            if any(
+                isinstance(ref, dict)
+                and ref.get("job_id") in purged_jobs.get(tenant, set())
+                for ref in state.get("stack", [])
+            ):
+                report["release_stack_refs_blocked"] += 1
+        if report["release_payloads_blocked"] or report["release_stack_refs_blocked"]:
+            raise RuntimeError(
+                "restore quarantine left release evaluations or active references "
+                "for a purged training job; keep application access closed"
             )
     return report
 
@@ -992,6 +1201,7 @@ def main() -> int:
                 tables,
                 source_snapshot,
                 quarantined_job_ids=quarantine_report["quarantined_job_ids"],
+                quarantined_release_ids=quarantine_report["quarantined_release_ids"],
                 quarantined_invalidation_keys=quarantine_report[
                     "quarantined_invalidation_keys"
                 ],
@@ -1006,6 +1216,7 @@ def main() -> int:
                 tenants,
                 tables,
                 quarantined_job_ids=quarantine_report["quarantined_job_ids"],
+                quarantined_release_ids=quarantine_report["quarantined_release_ids"],
                 quarantined_invalidation_keys=quarantine_report[
                     "quarantined_invalidation_keys"
                 ],
@@ -1063,6 +1274,8 @@ def main() -> int:
         "Restore quarantine: "
         f"{quarantine_report['jobs_checked']} jobs checked, "
         f"{quarantine_report['jobs_purged']} ineligible job payloads scrubbed, "
+        f"{quarantine_report['release_evaluations_purged']} release evaluations purged, "
+        f"{quarantine_report['release_stack_refs_removed']} active stack references removed, "
         "0 ineligible payloads exposed"
     )
     print(f"Archive: {args.output} ({args.output.stat().st_size} bytes, sha256 {checksum})")
