@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
+import os
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, insert, select, update
 
 from packages.core.database import (
     set_tenant_context,
@@ -14,9 +15,161 @@ from packages.core.database import (
     trajectory_integrity_receipt_tombstones,
     forgeproof_bundles,
     forgeproof_bundle_tombstones,
+    closed_loop_cycles,
+    fast_loop_patches,
+    product_artifact_tombstones,
 )
 from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
+
+
+def product_artifact_retention_deadline(tenant_id: str, *, now: datetime | None = None) -> str | None:
+    """Return an expiry only when the tenant has an explicit approved policy."""
+    try:
+        policies = json.loads(os.getenv("PRODUCT_ARTIFACT_RETENTION_DAYS", "{}"))
+    except json.JSONDecodeError as exc:
+        raise ValueError("PRODUCT_ARTIFACT_RETENTION_DAYS must be valid JSON") from exc
+    if not isinstance(policies, dict) or any(
+        not isinstance(key, str) or not key.strip()
+        or type(days) is not int or not 1 <= days <= 36500
+        for key, days in policies.items()
+    ):
+        raise ValueError("PRODUCT_ARTIFACT_RETENTION_DAYS must map tenants to 1..36500 days")
+    days = policies.get(tenant_id)
+    if days is None:
+        return None
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("retention time must include a timezone")
+    return (current.astimezone(timezone.utc) + timedelta(days=days)).isoformat()
+
+
+async def purge_expired_product_artifacts(
+    engine,
+    tenant_id: str,
+    *,
+    now: datetime | None = None,
+    retention_days: int | None = None,
+    apply: bool = False,
+) -> dict:
+    """Expire Closed-Loop cycles and Fast-Loop patches to digest tombstones."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    current = current.astimezone(timezone.utc)
+    if retention_days is not None and (type(retention_days) is not int or not 1 <= retention_days <= 36500):
+        raise ValueError("product artifact retention days must be between 1 and 36500")
+    specs = (
+        ("closed_loop_cycles", closed_loop_cycles, "cycle_id", "payload_json"),
+        ("fast_loop_patches", fast_loop_patches, "patch_id", None),
+    )
+    candidates: list[dict] = []
+    missing_policy = invalid_created_at = 0
+    for kind, table, id_column, payload_column in specs:
+        columns = [table.c[id_column], table.c.created_at, table.c.retention_until]
+        if payload_column:
+            columns.append(table.c[payload_column])
+        else:
+            columns.extend(table.c[name] for name in (
+                "proposal_id", "product", "failure_family", "base_model", "skill_rule",
+                "baseline_pass_rate", "candidate_pass_rate", "baseline_mcc", "candidate_mcc",
+                "regressions", "status", "pruned_on_model", "last_marginal_lift",
+                "created_at", "updated_at",
+            ))
+        async with engine.connect() as conn:
+            await set_tenant_context(conn, tenant_id)
+            rows = (await conn.execute(
+                select(*columns).where(table.c.tenant_id == tenant_id)
+            )).all()
+        for row in rows:
+            mapping = row._mapping
+            deadline_text = mapping["retention_until"]
+            if deadline_text is None:
+                if retention_days is None:
+                    missing_policy += 1
+                    continue
+                try:
+                    created = datetime.fromisoformat(mapping["created_at"])
+                    if created.tzinfo is None or created.utcoffset() is None:
+                        raise ValueError
+                    deadline_text = (created.astimezone(timezone.utc) + timedelta(days=retention_days)).isoformat()
+                except (TypeError, ValueError):
+                    invalid_created_at += 1
+                    continue
+            try:
+                deadline = datetime.fromisoformat(deadline_text)
+                if deadline.tzinfo is None or deadline.utcoffset() is None:
+                    raise ValueError
+            except (TypeError, ValueError):
+                invalid_created_at += 1
+                continue
+            if deadline.astimezone(timezone.utc) > current:
+                continue
+            if payload_column:
+                payload = mapping[payload_column]
+            else:
+                payload = json.dumps({name: mapping[name] for name in mapping if name != "retention_until"},
+                                     sort_keys=True, separators=(",", ":"), default=str)
+            candidates.append({
+                "kind": kind, "table": table, "id_column": id_column,
+                "artifact_id": mapping[id_column], "deadline": deadline_text,
+                "payload_sha256": sha256(str(payload).encode()).hexdigest(),
+            })
+
+    purged = []
+    if apply:
+        for item in candidates:
+            table = item["table"]
+            async with engine.begin() as conn:
+                await set_tenant_context(conn, tenant_id)
+                id_column = table.c[item["id_column"]]
+                current_row = (await conn.execute(
+                    select(id_column, table.c.retention_until)
+                    .where(table.c.tenant_id == tenant_id, id_column == item["artifact_id"])
+                    .with_for_update()
+                )).first()
+                if current_row is None:
+                    continue
+                current_deadline = current_row._mapping["retention_until"]
+                if current_deadline is None and retention_days is None:
+                    continue
+                if current_deadline is not None and current_deadline != item["deadline"]:
+                    continue
+                if retention_days is not None:
+                    assigned = await conn.execute(
+                        update(table).where(
+                            table.c.tenant_id == tenant_id,
+                            table.c[item["id_column"]] == item["artifact_id"],
+                            table.c.retention_until.is_(None),
+                        ).values(retention_until=item["deadline"])
+                    )
+                    if current_deadline is None and assigned.rowcount != 1:
+                        continue
+                await conn.execute(insert(product_artifact_tombstones).values(
+                    tenant_id=tenant_id, artifact_kind=item["kind"],
+                    artifact_id=item["artifact_id"], payload_sha256=item["payload_sha256"],
+                    purged_at=current.isoformat(),
+                ))
+                result = await conn.execute(
+                    delete(table).where(
+                        table.c.tenant_id == tenant_id,
+                        table.c[item["id_column"]] == item["artifact_id"],
+                        table.c.retention_until == item["deadline"],
+                    ).returning(table.c[item["id_column"]])
+                )
+                if result.scalar_one_or_none() is not None:
+                    purged.append(sha256(item["artifact_id"].encode()).hexdigest())
+    return {
+        "format": "product-artifact-retention/v1",
+        "mode": "apply" if apply else "dry_run",
+        "tenant_sha256": sha256(tenant_id.encode()).hexdigest(),
+        "candidate_count": len(candidates),
+        "purged_count": len(purged),
+        "purged_id_sha256": purged,
+        "missing_policy": missing_policy,
+        "invalid_deadline_or_created_at": invalid_created_at,
+        "candidate_kinds": {kind: sum(item["kind"] == kind for item in candidates) for kind, *_ in specs},
+    }
 
 
 def _tombstone_digest(kind: str, tenant_id: str, artifact_id: str, purged_at: str) -> str:

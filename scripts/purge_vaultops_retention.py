@@ -22,6 +22,7 @@ from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
 from packages.plane3_flywheel.retention import purge_expired_integrity_receipts
 from packages.plane3_flywheel.retention import purge_expired_forgeproof_bundles
+from packages.plane3_flywheel.retention import purge_expired_product_artifacts
 
 
 async def run_purge(
@@ -32,6 +33,7 @@ async def run_purge(
     review_event_retention_days: dict[str, int] | None = None,
     tito_turn_retention_days: dict[str, int] | None = None,
     forgeproof_retention_days: dict[str, int] | None = None,
+    product_artifact_retention_days: dict[str, int] | None = None,
 ) -> dict:
     journal = Journal(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
@@ -39,6 +41,7 @@ async def run_purge(
     review_event_retention_days = review_event_retention_days or {}
     tito_turn_retention_days = tito_turn_retention_days or {}
     forgeproof_retention_days = forgeproof_retention_days or {}
+    product_artifact_retention_days = product_artifact_retention_days or {}
     reports = []
     try:
         await journal.open()
@@ -65,6 +68,12 @@ async def run_purge(
                     journal.engine,
                     tenant_id,
                     retention_days=forgeproof_retention_days.get(tenant_id),
+                    apply=apply,
+                )
+                report["product_artifacts"] = await purge_expired_product_artifacts(
+                    journal.engine,
+                    tenant_id,
+                    retention_days=product_artifact_retention_days.get(tenant_id),
                     apply=apply,
                 )
                 retention_days = review_event_retention_days.get(tenant_id)
@@ -119,6 +128,8 @@ async def run_purge(
         or report.get("trajectory_artifacts", {}).get("status") == "review_required"
         or report.get("integrity_receipts", {}).get("status") == "review_required"
         or report.get("forgeproof_bundles", {}).get("status") == "review_required"
+        or report.get("product_artifacts", {}).get("missing_policy", 0) > 0
+        or report.get("product_artifacts", {}).get("invalid_deadline_or_created_at", 0) > 0
         or report.get("legacy_shadow_audit", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("tito_turn_payloads", {}).get("status")
@@ -133,6 +144,8 @@ async def run_purge(
             "expired trajectory integrity receipts deleted to hash-only immutable tombstones",
             "expired ForgeProof bundles deleted to hash-only immutable tombstones",
             "legacy ForgeProof deadlines assigned only from explicit tenant retention policy",
+            "expired Closed-Loop and Fast-Loop product artifacts deleted to immutable hash tombstones",
+            "legacy product artifact deadlines assigned only from explicit tenant retention policy",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
             "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
         ],
@@ -179,6 +192,12 @@ def main() -> int:
             "The payload is scrubbed while the run/turn key and completion intent remain to prevent resampling."
         ),
     )
+    parser.add_argument(
+        "--product-artifact-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help="Approved tenant retention for Closed-Loop and Fast-Loop artifacts; may be repeated.",
+    )
     args = parser.parse_args()
     raw_tenants = os.getenv("AGENT_TENANT_KEYS", "")
     database_url = os.getenv("DATABASE_URL", "")
@@ -201,6 +220,14 @@ def main() -> int:
             if tenant_id in tito_retention:
                 parser.error("--tito-turn-retention-days cannot repeat a tenant")
             tito_retention[tenant_id] = int(raw_days)
+        product_retention = {}
+        for item in args.product_artifact_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--product-artifact-retention-days must use TENANT=DAYS")
+            if tenant_id in product_retention:
+                parser.error("--product-artifact-retention-days cannot repeat a tenant")
+            product_retention[tenant_id] = int(raw_days)
         try:
             forgeproof_retention = json.loads(
                 os.getenv("FORGEPROOF_RETENTION_DAYS", "{}")
@@ -229,6 +256,7 @@ def main() -> int:
         set(audit_retention) - set(tenants)
         or set(tito_retention) - set(tenants)
         or set(forgeproof_retention) - set(tenants)
+        or set(product_retention) - set(tenants)
     ):
         parser.error(
             "retention tenant keys must exist in AGENT_TENANT_KEYS"
@@ -242,6 +270,7 @@ def main() -> int:
                 review_event_retention_days=audit_retention,
                 tito_turn_retention_days=tito_retention,
                 forgeproof_retention_days=forgeproof_retention,
+                product_artifact_retention_days=product_retention,
             )
         )
     except Exception as exc:

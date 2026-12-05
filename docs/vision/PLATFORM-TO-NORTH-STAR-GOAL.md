@@ -137,3 +137,14 @@ alert delivery and a tenant database offboarding path; approved hosted receivers
 named on-call owners, queue/import freshness measurements, external-copy deletion,
 and incident/deletion/restore rehearsals remain open. Keep the hosted gate closed
 until those controls and required account-owner evidence are proven.
+
+**Additional lifecycle slice (ADR-033):** Closed-Loop cycles and Fast-Loop patches
+now carry explicit tenant deadlines when `PRODUCT_ARTIFACT_RETENTION_DAYS` is
+configured, disappear from reads after expiry, and can be purged by the owner
+retention command to immutable digest tombstones. Database deletion guards require
+the elapsed deadline and matching tombstone; tombstones have forced PostgreSQL RLS.
+Legacy rows are eligible only when the owner supplies a tenant horizon and the
+original creation timestamp is valid. Synthetic retention tests pass. Hosted
+policies, backup/external-copy cleanup, and a PostgreSQL restore exercise remain
+open. Continue lifecycle fanout into release state, provider artifacts, and backup
+manifests.

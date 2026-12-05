@@ -98,7 +98,10 @@ def test_sqlite_upgrade_scopes_pilot_record_ids_by_tenant(tmp_path):
         )
         connection.execute(
             text(
-                "INSERT INTO closed_loop_cycles VALUES "
+                "INSERT INTO closed_loop_cycles "
+                "(cycle_id, tenant_id, charge_id, as_of, policy_doc_id, policy_sha256, "
+                "cap_cents, final_status, total_refunded_cents, kv_cache_hit_ratio, "
+                "holdout_mcc, payload_json, created_at) VALUES "
                 "('cycle-shared', 'tenant-a', 'charge', '2026-01-01', 'policy', "
                 ":digest, 100, 'confirmed', 100, 0.5, 0.2, '{}', 'now')"
             ),
@@ -128,9 +131,12 @@ def test_sqlite_upgrade_scopes_pilot_record_ids_by_tenant(tmp_path):
     with upgraded.begin() as connection:
         connection.execute(
             text(
-                "INSERT INTO closed_loop_cycles VALUES "
+                "INSERT INTO closed_loop_cycles "
+                "(cycle_id, tenant_id, charge_id, as_of, policy_doc_id, policy_sha256, "
+                "cap_cents, final_status, total_refunded_cents, kv_cache_hit_ratio, "
+                "holdout_mcc, payload_json, created_at, retention_until) VALUES "
                 "('cycle-shared', 'tenant-b', 'charge', '2026-01-01', 'policy', "
-                ":digest, 100, 'confirmed', 100, 0.5, 0.2, '{}', 'now')"
+                ":digest, 100, 'confirmed', 100, 0.5, 0.2, '{}', 'now', NULL)"
             ),
             {"digest": "c" * 64},
         )

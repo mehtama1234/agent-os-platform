@@ -17,6 +17,7 @@ from typing import Any
 from uuid import uuid4
 
 from packages.core.database import PilotDatabase
+from packages.plane3_flywheel.retention import product_artifact_retention_deadline
 from packages.plane2_verification.tito_gateway import TitoGateway
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
 from packages.products.citedesk.corpus import VersionedCorpus
@@ -110,10 +111,14 @@ class ClosedLoopOrchestrator:
                     holdout_mcc REAL NOT NULL,
                     payload_json TEXT NOT NULL,
                     created_at TEXT NOT NULL,
+                    retention_until TEXT,
                     PRIMARY KEY (tenant_id, cycle_id)
                 )
                 """
             )
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(closed_loop_cycles)").fetchall()}
+            if "retention_until" not in columns:
+                conn.execute("ALTER TABLE closed_loop_cycles ADD COLUMN retention_until TEXT")
 
     def run_closed_loop_case(
         self,
@@ -242,8 +247,8 @@ class ClosedLoopOrchestrator:
                 INSERT INTO closed_loop_cycles (
                     cycle_id, tenant_id, charge_id, as_of, policy_doc_id, policy_sha256,
                     cap_cents, final_status, total_refunded_cents, kv_cache_hit_ratio,
-                    holdout_mcc, payload_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    holdout_mcc, payload_json, created_at, retention_until
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     cycle_id,
@@ -259,6 +264,7 @@ class ClosedLoopOrchestrator:
                     eval_report["holdout_mcc"],
                     json.dumps(result),
                     datetime.now(timezone.utc).isoformat(),
+                    product_artifact_retention_deadline(tenant_id),
                 ),
             )
         return result
@@ -266,7 +272,8 @@ class ClosedLoopOrchestrator:
     def list_tenant_cycles(self, tenant_id: str) -> list[dict[str, Any]]:
         with self._connect(tenant_id) as conn:
             rows = conn.execute(
-                "SELECT payload_json FROM closed_loop_cycles WHERE tenant_id = ? ORDER BY created_at DESC",
-                (tenant_id,),
+                "SELECT payload_json FROM closed_loop_cycles WHERE tenant_id = ? "
+                "AND (retention_until IS NULL OR retention_until > ?) ORDER BY created_at DESC",
+                (tenant_id, datetime.now(timezone.utc).isoformat()),
             ).fetchall()
         return [json.loads(r["payload_json"]) for r in rows]

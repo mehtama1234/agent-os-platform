@@ -47,7 +47,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "74a1f0b9d2ce"
+SCHEMA_REVISION = "86cbf14a23d9"
 
 metadata = MetaData()
 records = Table(
@@ -75,6 +75,7 @@ closed_loop_cycles = Table(
     Column("holdout_mcc", Float, nullable=False),
     Column("payload_json", Text, nullable=False),
     Column("created_at", String, nullable=False),
+    Column("retention_until", String(40)),
     PrimaryKeyConstraint("tenant_id", "cycle_id"),
 )
 
@@ -182,6 +183,18 @@ fast_loop_patches = Table(
     Column("last_marginal_lift", Float),
     Column("created_at", String, nullable=False),
     Column("updated_at", String, nullable=False),
+    Column("retention_until", String(40)),
+)
+
+product_artifact_tombstones = Table(
+    "product_artifact_tombstones",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("artifact_kind", String(32), nullable=False),
+    Column("artifact_id", String, nullable=False),
+    Column("payload_sha256", String(64), nullable=False),
+    Column("purged_at", String(40), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "artifact_kind", "artifact_id"),
 )
 
 vaultops_intents = Table(
