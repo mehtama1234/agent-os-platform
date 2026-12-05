@@ -1,7 +1,10 @@
 import asyncio
 import json
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -14,7 +17,14 @@ from packages.products.vaultops.read_only_connectors import (
     export_shadow_input,
     opaque_id,
 )
-from scripts.connect_vaultops_sources import _write_private_bundle
+from packages.products.vaultops.shadow import Billing, Refund, ShadowInput, Ticket, Tickets
+from scripts.connect_vaultops_sources import (
+    _bundle_digest,
+    _connector_provenance,
+    _write_private_bundle,
+    verify_connected_bundle,
+)
+from scripts.import_vaultops_exports import import_manifest
 from packages.products.vaultops import read_only_connectors
 
 
@@ -233,3 +243,131 @@ def test_connected_import_bundle_is_private_exclusive_and_outside_repository(tmp
     repo_output = Path(__file__).resolve().parents[2] / "should-never-create-customer-data-here.json"
     with pytest.raises(ConnectorError, match="outside the repository"):
         _write_private_bundle(repo_output, {"snapshot": {"synthetic": True}})
+
+
+def test_connector_provenance_binds_windows_mapping_and_completion_without_secrets():
+    tickets = SimpleNamespace(
+        tenant_id=TENANT,
+        source="zendesk-cursor:merchant_opaque:123",
+        exported_at=BASE_TIME,
+        records=[object(), object()],
+    )
+    billing = SimpleNamespace(
+        tenant_id=TENANT,
+        source="stripe-refunds:merchant_opaque:123:456",
+        exported_at=BASE_TIME,
+        records=[object()],
+    )
+    snapshot = SimpleNamespace(tickets=tickets, billing=billing)
+    args = SimpleNamespace(
+        ticket_start=BASE_TIME - timedelta(days=3),
+        refund_start=BASE_TIME - timedelta(days=3),
+        refund_end=BASE_TIME,
+        charge_field_id=11,
+        claim_field_id=12,
+        promise_field_id=13,
+        amount_field_id=14,
+        currency_field_id=15,
+        default_currency="usd",
+        claim_metadata_key="claim_id",
+    )
+    provenance = _connector_provenance(snapshot, args)
+    manifest = {
+        "tenant_id": TENANT,
+        "snapshot_sha256": "a" * 64,
+        "source_exports": [{"kind": "tickets"}, {"kind": "billing"}],
+        "connector_provenance": provenance,
+    }
+    digest = _bundle_digest(manifest, provenance)
+
+    assert [entry["completion"] for entry in provenance["extractions"]] == [
+        "end_of_stream",
+        "has_more_false",
+    ]
+    assert [entry["records"] for entry in provenance["extractions"]] == [2, 1]
+    assert provenance["extractions"][0]["field_map"]["charge_id"] == 11
+    assert "synthetic-zendesk-token" not in json.dumps(provenance)
+    assert MERCHANT_KEY not in json.dumps(provenance)
+    manifest["connector_provenance"]["extractions"][0]["records"] = 3
+    assert _bundle_digest(manifest, provenance) != digest
+
+
+def test_connected_bundle_verification_binds_snapshot_and_extraction_metadata(tmp_path):
+    snapshot = ShadowInput(
+        tickets=Tickets(
+            tenant_id=TENANT,
+            source=f"zendesk-cursor:merchant_opaque:{int((BASE_TIME - timedelta(days=3)).timestamp())}",
+            exported_at=BASE_TIME,
+            records=[Ticket(
+                ticket_id="ticket_opaque",
+                merchant_id="merchant_opaque",
+                charge_id="charge_opaque",
+                updated_at=BASE_TIME - timedelta(minutes=1),
+                status="closed",
+                promise="refund",
+                amount_minor=2500,
+                currency="USD",
+            )],
+        ),
+        billing=Billing(
+            tenant_id=TENANT,
+            source=(
+                f"stripe-refunds:merchant_opaque:{int((BASE_TIME - timedelta(days=3)).timestamp())}"
+                f":{int(BASE_TIME.timestamp())}"
+            ),
+            exported_at=BASE_TIME,
+            records=[Refund(
+                refund_id="refund_opaque",
+                merchant_id="merchant_opaque",
+                charge_id="charge_opaque",
+                updated_at=BASE_TIME - timedelta(minutes=1),
+                status="succeeded",
+                amount_minor=2500,
+                currency="USD",
+            )],
+        ),
+    )
+    args = SimpleNamespace(
+        ticket_start=BASE_TIME - timedelta(days=3),
+        refund_start=BASE_TIME - timedelta(days=3),
+        refund_end=BASE_TIME,
+        charge_field_id=11,
+        claim_field_id=None,
+        promise_field_id=13,
+        amount_field_id=14,
+        currency_field_id=15,
+        default_currency="USD",
+        claim_metadata_key=None,
+    )
+    payload = snapshot.model_dump(mode="json")
+    manifest = import_manifest(payload)
+    provenance = _connector_provenance(snapshot, args)
+    manifest["connector_provenance"] = provenance
+    manifest["bundle_sha256"] = _bundle_digest(manifest, provenance)
+    bundle = {
+        "format": "vaultops-connected-source-bundle/v1",
+        "snapshot": payload,
+        "manifest": manifest,
+    }
+
+    report = verify_connected_bundle(bundle)
+    assert report["valid"] is True
+    assert report["ticket_count"] == report["refund_count"] == 1
+    assert report["snapshot_sha256"] == manifest["snapshot_sha256"]
+
+    bundle_path = tmp_path / "connected-source-bundle.json"
+    _write_private_bundle(bundle_path, bundle)
+    cli = subprocess.run(
+        [sys.executable, "-m", "scripts.verify_vaultops_source_bundle", str(bundle_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    cli_report = json.loads(cli.stdout)
+    assert cli_report["bundle_sha256"] == report["bundle_sha256"]
+    assert "ticket_opaque" not in cli.stdout
+    assert TENANT not in cli.stdout
+
+    bundle["snapshot"]["tickets"]["records"][0]["promise"] = "unclear"
+    with pytest.raises(ConnectorError, match="integrity validation"):
+        verify_connected_bundle(bundle)

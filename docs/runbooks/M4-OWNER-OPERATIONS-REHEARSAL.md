@@ -64,9 +64,15 @@ real-data trial if any credential was exposed.
 For each connected source, record the account owner, source system, approved
 GET scopes, pagination ceiling, fields imported, tenant mapping, source export
 time, and retention deadline. Run the normalized synthetic fixture through
-the connector contract and import validator. Verify free-text support content
-and unapproved identifiers are omitted from the normalized import and that
-the manifest binds the source digests to the API fingerprint.
+the connector contract and import validator. The private connected bundle
+records the extraction window, selected support field IDs, normalized record
+counts, provider pagination completion marker, source digests, and a digest
+binding those values to the snapshot. Verify it with
+`python3 -m scripts.verify_vaultops_source_bundle /secure/path/bundle.json`.
+Verify free-text support content and unapproved identifiers are omitted from
+the normalized import. Record the bundle digest in the protected operations
+record; it detects inconsistent edits but is not a provider signature or proof
+of complete source coverage.
 
 Expected result: no write method is called; pagination stays bounded; missing,
 duplicate, malformed, or stale source exports fail closed. The account owner

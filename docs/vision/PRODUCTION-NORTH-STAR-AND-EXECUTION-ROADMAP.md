@@ -161,6 +161,8 @@ TITO provider-dispatch and retention increments (ADR-053/ADR-054/ADR-055): prepa
 
 Deliver repeatable provisioning and import/consent contracts, SLO and kill telemetry, incident and deletion runbooks, and exact account-owner steps for the first three partner studies. This milestone prepares a safe field process; it does not claim that partners have signed, data is authorized, or studies have run. Begin with one study and use its evidence to decide whether to advance the other two.
 
+Repo-only connector increment: the read-only Zendesk/Stripe import bundle now records tenant-scoped source digests, extraction windows, selected support field IDs, normalized row counts, and explicit pagination completion markers. `scripts.verify_vaultops_source_bundle` checks the normalized snapshot against the manifest, validates the adapter contract metadata, and emits only counts and digests. Its bundle digest detects inconsistent edits but is not a provider signature or evidence of complete source coverage. Provider scopes, account identity, consecutive-cohort completeness, and actual source authority remain account-owner gates.
+
 ### M5 — First externally verified delegation
 
 **Visionary bend:** move from a pilot kit that is safe to operate to one bounded workflow whose value and limits an outside operator can verify. The durable advantage is not more autonomous behavior. It is the ability to grant narrow authority, connect each decision to source evidence, confirm the real outcome, expose disagreement, and withdraw the grant without losing control.
