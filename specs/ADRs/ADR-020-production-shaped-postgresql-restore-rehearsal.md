@@ -17,26 +17,27 @@ Extend the repository's backup verification into a production-shaped, read-only 
 3. For each explicitly selected tenant, canonical row counts and digests match across the restored tenant-owned tables, without printing row contents.
 4. The restricted application role connects to the restored database, passes the same schema/readiness checks as startup, sees the selected tenant's records, and cannot read or write another tenant's rows.
 5. Representative state from the journal, closed-loop, ForgeProof, Fast Loop, VaultOps, TITO, purpose ledger, trajectory/split, and recovery-control stores is intact. Recovery/idempotency records remain evidence only; the rehearsal never dispatches provider or sandbox work.
-6. The scratch database is dropped on every success or failure path. A cleanup failure is a hard failure and reports the scratch identifier for operator cleanup.
+6. Runtime `CONNECT` is revoked from both `PUBLIC` and the application role before restore, source ACLs are not restored, and the role remains blocked while grants, trajectory revocations, invalidation events, release state, and legacy unbound checkpoints are checked. Any ineligible derived job fails closed before runtime access is granted.
+7. The restricted role receives only the schema/table/sequence privileges provisioned by `db_migrate.py` after the lifecycle scan passes. The scratch database is dropped on every success or failure path. A cleanup failure is a hard failure and reports the scratch identifier for operator cleanup.
 
 The repository CI fixture is synthetic and disposable. It provisions two tenant identities, migrates the shared schema, writes representative records, runs the archive/restore rehearsal, and verifies both tenants with the restricted role. The general operator command accepts explicit tenant IDs and emits only table names, row counts, digests, schema revision, archive checksum/size, and timings. It never copies data into a report.
 
 ## Limits
 
-This proves a logical dump/restore and application-role/RLS behavior on the selected PostgreSQL version. It does not prove point-in-time recovery, hosted-provider backup retention, encrypted offsite archive custody, disaster recovery across regions, recovery time/objectives, external provider state, or deletion of copies held outside PostgreSQL. Those remain separate operational and provider qualifications. Never use customer data in the CI rehearsal.
+This proves a logical dump/restore, a fail-closed lifecycle gate before runtime access, and application-role/RLS behavior on the selected PostgreSQL version. If the scan finds an ineligible training job, the rehearsal aborts and drops the scratch database instead of purging it; an operator must keep a real restored service stopped and run the approved tenant lifecycle purge before retrying. It does not prove point-in-time recovery, hosted-provider backup retention, encrypted offsite archive custody, disaster recovery across regions, recovery time/objectives, external provider state, or deletion of copies held outside PostgreSQL. Those remain separate operational and provider qualifications. Never use customer data in the CI rehearsal.
 
 ## Consequences
 
 - Backup validation becomes an executable application recovery contract rather than a `pg_restore` smoke test.
 - Operator runs require a source URL with read access to the selected tenants, a restricted runtime URL, and same-cluster database-creation rights for the admin URL.
 - The rehearsal exports a repeatable source snapshot and holds access-share locks so row writes continue while DDL cannot invalidate the schema view.
-- ACLs required by the runtime role must be preserved in the restored database; `--no-owner` remains in place so restore ownership does not depend on the source role.
+- Source ACLs are not copied into the scratch database. The restricted runtime grants are applied only after the lifecycle gate passes; `--no-owner` remains in place so restore ownership does not depend on the source role.
 
 ## Acceptance gates
 
 1. A green disposable PostgreSQL rehearsal preserves representative records from the shared application stores and reports matching per-tenant digests.
 2. The restored schema is at the code migration head, every tenant-owned table has forced RLS, and the restricted runtime role is not owner, superuser, or `BYPASSRLS`.
 3. Cross-tenant read/write attempts fail after restore, while correct-tenant reads and readiness checks pass.
-4. Test coverage proves successful scratch cleanup and cleanup attempts after dump, create, restore, and verification failures.
+4. Test coverage proves runtime access stays quarantined until lifecycle verification passes, rejects legacy checkpoint payloads, and proves successful scratch cleanup plus cleanup attempts after dump, create, restore, and verification failures.
 5. Full offline acceptance/integration tests, dry-run smoke, frontend build, and E2E remain green.
 6. Documentation states the operator procedure and recovery limits without claiming hosted/PITR readiness.

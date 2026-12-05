@@ -24,6 +24,20 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
         "_verify_recovery_invariants",
         lambda *_: {"intent_count": 2, "recovery_attempt_count": 1},
     )
+    quarantine_events = []
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_quarantine_scratch_access",
+        lambda _url, _db, _role, *, release: quarantine_events.append(
+            "release" if release else "close"
+        ),
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_verify_restored_training_lifecycle",
+        lambda *_: {"jobs_checked": 3, "jobs_blocked": 0},
+    )
+    monkeypatch.setattr(verify_postgres_backup, "_test_quarantine_events", quarantine_events, raising=False)
 
     def fingerprint(url, tenants, tables, snapshot_id=None):
         digest = "a" if not fingerprint_mismatch or "/restore_verify_" not in url else "b"
@@ -86,6 +100,88 @@ def test_backup_connection_environment_does_not_reuse_ambient_password(monkeypat
     assert "PGPASSWORD" not in env
 
 
+def test_restore_quarantine_rejects_legacy_checkpoint_payload(monkeypatch):
+    class Result:
+        def __init__(self, rows=(), row=None):
+            self.rows = rows
+            self.row = row
+
+        def fetchall(self):
+            return self.rows
+
+        def fetchone(self):
+            return self.row
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, statement, *_args):
+            statement = str(statement)
+            if "FROM run_journal" in statement and "LIKE 'job-%'" in statement:
+                return Result([("tenant-a", "job-old", {"job_id": "old", "checkpoint": {"checkpoint_id": "remote"}})])
+            if "vaultops-routing-state" in statement:
+                return Result(row=None)
+            return Result()
+
+    monkeypatch.setattr(verify_postgres_backup, "_connect_pg", lambda *_args: Connection())
+
+    with pytest.raises(RuntimeError, match="restore quarantine blocked 1"):
+        verify_postgres_backup._verify_restored_training_lifecycle(
+            "postgresql://admin@db.example/source", "restored"
+        )
+
+
+def test_restore_quarantine_rejects_expired_exact_source_grant(monkeypatch):
+    class Result:
+        def __init__(self, rows=(), row=None):
+            self.rows = rows
+            self.row = row
+
+        def fetchall(self):
+            return self.rows
+
+        def fetchone(self):
+            return self.row
+
+    job = {
+        "job_id": "job-expired",
+        "checkpoint": {"checkpoint_id": "remote"},
+        "source_manifest": [{
+            "run_id": "source-a",
+            "source_sha256": "a" * 64,
+            "training_grant_id": "g" * 32,
+        }],
+    }
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, statement, *_args):
+            statement = str(statement)
+            if "FROM purpose_consent_grants" in statement:
+                return Result([("tenant-a", "g" * 32, "training", "source-a", "a" * 64, "2000-01-01T00:00:00+00:00", False)])
+            if "FROM run_journal" in statement and "LIKE 'job-%'" in statement:
+                return Result([("tenant-a", "job-job-expired", job)])
+            if "vaultops-routing-state" in statement:
+                return Result(row=None)
+            return Result()
+
+    monkeypatch.setattr(verify_postgres_backup, "_connect_pg", lambda *_args: Connection())
+
+    with pytest.raises(RuntimeError, match="restore quarantine blocked 1"):
+        verify_postgres_backup._verify_restored_training_lifecycle(
+            "postgresql://admin@db.example/source", "restored"
+        )
+
+
 def test_backup_script_restores_and_requires_scratch_database_cleanup(
     monkeypatch, tmp_path
 ):
@@ -120,8 +216,9 @@ def test_backup_script_restores_and_requires_scratch_database_cleanup(
     ]
     assert calls[-1][2] is True
     assert calls[-1][1][1] == "--if-exists"
-    assert "--no-acl" not in calls[0][1] and "--no-acl" not in calls[2][1]
+    assert "--no-acl" not in calls[0][1] and "--no-acl" in calls[2][1]
     assert "--snapshot" in calls[0][1] and "snapshot-test" in calls[0][1]
+    assert verify_postgres_backup._test_quarantine_events == ["close", "close", "release"]
     assert archive.stat().st_mode & 0o777 == 0o600
     assert archive.read_bytes() == b"PGDMP"
 
