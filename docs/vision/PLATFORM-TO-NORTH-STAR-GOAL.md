@@ -440,6 +440,11 @@ restore stage passed 55 tests. The mode-0600 receipt is
 `f57b4554aa0a54c3f166501e01fb7a30f310620895c900c2e495d5b653321d5b`. Hosted
 PostgreSQL restore, source authority/coverage, alert receiver/on-call, and partner
 study remain `not_run`.
+After adding write-race tombstoning and withdrawal-aware reads, the five-stage
+M4 rehearsal passed again on `72de88a`; its mode-0600 receipt is
+`/workspace/M4-synthetic-rehearsal-72de88a.json`, digest
+`98745c4705d054d56638284585381612b784b78e8a78c4aa51fd7266340c64c0`. Those four
+external gates remain `not_run`.
 
 At commit `38b99c7`, ADR-069 releases exactly one hosted product-data read:
 `GET /v1/citedesk/pilot/corpus`, which returns the checked-in synthetic corpus
