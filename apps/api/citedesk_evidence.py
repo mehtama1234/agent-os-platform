@@ -317,6 +317,28 @@ class CiteDeskEvidenceStore:
                 purged_at=None,
                 purged_reason=None,
             ))
+        # Close the withdrawal window between the pre-write authorization and
+        # artifact commit. A concurrent withdrawal either observes and purges
+        # this row after its commit, or this recheck tombstones it before return.
+        for grant_id, purpose in (
+            (evaluation_grant_id, "evaluation"),
+            (retention_grant_id, "retention"),
+        ):
+            if self._active_grant(
+                self.purpose_consents,
+                tenant_id,
+                grant_id,
+                purpose,
+                source_ref,
+                expected_authorization_digest,
+            ) is None:
+                current_grant = self.purpose_consents.get(tenant_id, grant_id)
+                reason = self._grant_inactive_reason(current_grant, purpose)
+                self.purge(tenant_id, evidence_id, reason)
+                raise PermissionError("purpose grant was withdrawn or expired during evidence storage")
+        if expires <= datetime.now(timezone.utc):
+            self.purge(tenant_id, evidence_id, "retention_expired")
+            raise PermissionError("evidence retention expired during evidence storage")
         return {
             "evidence_id": evidence_id,
             "schema_version": CITEDESK_EVIDENCE_VERSION,
@@ -378,6 +400,19 @@ class CiteDeskEvidenceStore:
             payload = json.loads(self._cipher.decrypt(encrypted[:12], encrypted[12:], aad))
         except Exception:
             record["unavailable_reason"] = "artifact_decryption_failed"
+            return record
+        with self._transaction(tenant_id) as connection:
+            withdrawn_family = connection.execute(
+                select(source_family_withdrawals.c.withdrawal_sha256).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == record["source_family_id"],
+                )
+            ).scalar_one_or_none()
+        if withdrawn_family is not None:
+            self.purge(tenant_id, evidence_id, "source_family_withdrawn")
+            record["payload_ciphertext"] = None
+            record["purged_reason"] = "source_family_withdrawn"
+            record["unavailable_reason"] = "source_family_withdrawn"
             return record
         record["payload"] = payload
         return record

@@ -283,6 +283,35 @@ async def test_unbound_legacy_citedesk_artifact_is_purged_on_read(tmp_path):
 
 
 @pytest.mark.anyio
+async def test_withdrawal_during_evidence_insert_tombstones_before_return(tmp_path, monkeypatch):
+    journal, consents, store, grant_ids = await _store(tmp_path)
+    original = store._active_grant
+    calls = 0
+
+    def revoke_between_authorization_and_commit(ledger, tenant, grant_id, purpose, source_ref, digest):
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            consents.withdraw(
+                tenant, "synthetic-operator", grant_id,
+                "synthetic concurrent-withdrawal race",
+            )
+        return original(ledger, tenant, grant_id, purpose, source_ref, digest)
+
+    monkeypatch.setattr(store, "_active_grant", revoke_between_authorization_and_commit)
+    with pytest.raises(PermissionError, match="withdrawn or expired during evidence storage"):
+        _put(store, grant_ids)
+    with store._transaction("tenant-a") as connection:
+        row = connection.execute(select(citedesk_evidence).where(
+            citedesk_evidence.c.tenant_id == "tenant-a",
+            citedesk_evidence.c.evaluation_grant_id == grant_ids[0],
+        )).mappings().one()
+    assert row["payload_ciphertext"] is None
+    assert row["purged_reason"] == "consent_withdrawn"
+    await journal.engine.dispose()
+
+
+@pytest.mark.anyio
 async def test_source_family_withdrawal_purges_citedesk_and_blocks_new_payloads(tmp_path):
     journal, consents, store, grant_ids = await _store(tmp_path)
     digest = source_snapshot_digest(DOCS)
@@ -311,7 +340,6 @@ async def test_source_family_withdrawal_purges_citedesk_and_blocks_new_payloads(
         reason="synthetic source family withdrawal",
     )
     assert withdrawal["status"] == "withdrawn"
-    assert store.purge_for_source_family("tenant-a", "source-family-7") == 1
     loaded = store.load("tenant-a", receipt["evidence_id"])
     assert loaded["payload_ciphertext"] is None
     assert loaded["purged_reason"] == "source_family_withdrawn"

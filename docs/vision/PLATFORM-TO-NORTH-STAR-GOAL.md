@@ -548,9 +548,11 @@ for source-family lineage. Both purpose grants produce minimized use receipts;
 reads and the four-product verifier recheck the bound digest. Evidence schema v2
 was added through migration `c91e8a4b2d73`; unbound v1 ciphertext fails closed
 and is purged to an explicit tombstone. Focused CiteDesk, trajectory, VaultOps,
-and OpenAPI checks pass (118 tests). The hosted persistence routes remain held.
-Account-owner-approved source scope and retention, external deletion, and partner
-study evidence remain unprovided and are not credited as complete.
+and OpenAPI checks pass (119 tests). Persistence rechecks grants after insert
+and tombstones before returning if withdrawal races the write. Reads also check
+source-family withdrawal before serving ciphertext. The hosted persistence routes
+remain held. Account-owner-approved source scope and retention, external deletion,
+and partner-study evidence remain unprovided and are not credited as complete.
 The five-stage M4 synthetic rehearsal passed on `926cd9a`; its mode-0600
 receipt is `/workspace/M4-synthetic-rehearsal-926cd9a.json`, with digest
 `d2373a01c1091f8bedc6d693cfebd330bb7b424e011449d1708acaf0a6064b59`. Hosted

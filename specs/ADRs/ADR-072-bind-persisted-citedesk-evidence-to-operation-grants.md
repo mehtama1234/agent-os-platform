@@ -31,6 +31,12 @@ purges them to `legacy_snapshot_unbound` tombstones. The migration adds the
 nullable digest field to preserve those tombstones and updates immutability
 guards so the digest cannot be rewritten during purge.
 
+After inserting a new artifact, the store rechecks both grants and tombstones
+the artifact before returning if a grant was withdrawn or expired during the
+write. Evidence reads also check source-family withdrawal state and purge the
+ciphertext before returning it, covering the interval between the registry's
+withdrawal commit and its fanout cleanup.
+
 The hosted `/evidence` and `/evidence/prepare` routes remain held. This ADR
 establishes exact local authorization and audit semantics; it does not qualify
 source authority, account retention decisions, customer data, external-copy
