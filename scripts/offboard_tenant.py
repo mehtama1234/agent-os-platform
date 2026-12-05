@@ -110,6 +110,10 @@ def run_tenant_database_offboarding(
                     ("purpose_consent_grants", "purpose_consent_grants_immutable"),
                     ("training_invalidations", "training_invalidations_immutable"),
                     ("trajectory_integrity_receipts", "trajectory_integrity_receipts_immutable"),
+                    (
+                        "trajectory_integrity_receipt_tombstones",
+                        "trajectory_integrity_receipt_tombstones_immutable_delete",
+                    ),
                     ("citedesk_evidence", "citedesk_evidence_immutable"),
                 )
                 for table, trigger in immutable_delete_guards:

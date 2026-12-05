@@ -1,4 +1,4 @@
-"""Owner-run, tenant-scoped purge for expired study, trajectory, and audit records.
+"""Owner-run, tenant-scoped purge for expired study and derived evidence.
 
 The default mode is a dry run. Pass --apply only from the approved operations
 job after reviewing its output. This command does not delete backups or copies
@@ -20,6 +20,7 @@ from apps.api.vaultops_studies import purge_expired_studies
 from packages.core.database import Journal
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
+from packages.plane3_flywheel.retention import purge_expired_integrity_receipts
 
 
 async def run_purge(
@@ -48,6 +49,11 @@ async def run_purge(
                     apply=apply,
                 )
                 report["trajectory_artifacts"] = await purge_expired_trajectory_artifacts(
+                    journal.engine,
+                    tenant_id,
+                    apply=apply,
+                )
+                report["integrity_receipts"] = await purge_expired_integrity_receipts(
                     journal.engine,
                     tenant_id,
                     apply=apply,
@@ -102,6 +108,7 @@ async def run_purge(
         or report.get("consent_check_errors", 0)
         or report.get("changed_during_purge", 0)
         or report.get("trajectory_artifacts", {}).get("status") == "review_required"
+        or report.get("integrity_receipts", {}).get("status") == "review_required"
         or report.get("legacy_shadow_audit", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("tito_turn_payloads", {}).get("status")
@@ -113,6 +120,7 @@ async def run_purge(
         "scope": [
             "tenant run_journal keys with prefix blind-study-",
             "expired trajectory manifests and dependent split payloads, scrubbed to no-reuse tombstones",
+            "expired trajectory integrity receipts deleted to hash-only immutable tombstones",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
             "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
         ],
@@ -139,7 +147,7 @@ def main() -> int:
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="Scrub expired study/trajectory payloads and delete configured expired audit events. Without this flag, only report candidates.",
+        help="Scrub expired study/trajectory payloads and delete expired receipts plus configured audit events. Without this flag, only report candidates.",
     )
     parser.add_argument(
         "--review-event-retention-days",

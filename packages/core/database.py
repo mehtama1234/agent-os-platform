@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     Float,
     ForeignKeyConstraint,
+    Index,
     Table,
     UniqueConstraint,
     delete,
@@ -46,7 +47,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "c7e1a0b3f942"
+SCHEMA_REVISION = "df3a6b2e8c41"
 
 metadata = MetaData()
 records = Table(
@@ -130,8 +131,24 @@ trajectory_integrity_receipts = Table(
     Column("schema_version", String(64), nullable=False),
     Column("verifier_version", String(128), nullable=False),
     Column("checked_at", String, nullable=False),
+    Column("retention_until", String(40)),
     Column("receipt_json", JSON, nullable=False),
     PrimaryKeyConstraint("tenant_id", "trajectory_id", "receipt_id"),
+)
+Index(
+    "ix_trajectory_integrity_receipts_retention",
+    trajectory_integrity_receipts.c.tenant_id,
+    trajectory_integrity_receipts.c.retention_until,
+)
+
+trajectory_integrity_receipt_tombstones = Table(
+    "trajectory_integrity_receipt_tombstones",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("receipt_id", String(32), nullable=False),
+    Column("receipt_sha256", String(64), nullable=False),
+    Column("purged_at", String(40), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "receipt_id"),
 )
 
 fast_loop_patches = Table(

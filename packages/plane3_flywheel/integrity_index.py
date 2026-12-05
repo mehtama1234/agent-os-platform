@@ -91,6 +91,8 @@ class TrajectoryIntegrityIndex:
     async def record(self, tenant_id: str, manifest, report: dict) -> dict:
         if manifest.tenant_id != tenant_id:
             raise PermissionError("integrity receipt tenant must match authenticated tenant")
+        if manifest.retention_until.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+            raise ValueError("expired trajectories cannot receive integrity receipts")
         checks = report.get("record_integrity_checks", [])
         if (
             len(checks) != 4
@@ -119,6 +121,7 @@ class TrajectoryIntegrityIndex:
                     schema_version=SCHEMA_VERSION,
                     verifier_version=VERIFIER_VERSION,
                     checked_at=checked_at,
+                    retention_until=manifest.retention_until.astimezone(timezone.utc).isoformat(),
                     receipt_json=payload,
                 )
             )
@@ -137,6 +140,14 @@ class TrajectoryIntegrityIndex:
                 )
             ).mappings().one_or_none()
         if row is None:
+            return None
+        try:
+            retention_until = datetime.fromisoformat(row["retention_until"])
+            if retention_until.tzinfo is None or retention_until.utcoffset() is None:
+                return None
+        except (TypeError, ValueError):
+            return None
+        if retention_until.astimezone(timezone.utc) <= datetime.now(timezone.utc):
             return None
         payload = row["receipt_json"]
         actual_digest = canonical_digest(payload)

@@ -6,9 +6,13 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
-from packages.core.database import set_tenant_context
+from packages.core.database import (
+    set_tenant_context,
+    trajectory_integrity_receipts,
+    trajectory_integrity_receipt_tombstones,
+)
 from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
 
@@ -20,6 +24,96 @@ def _tombstone_digest(kind: str, tenant_id: str, artifact_id: str, purged_at: st
         separators=(",", ":"),
     )
     return sha256(content.encode()).hexdigest()
+
+
+async def purge_expired_integrity_receipts(
+    engine, tenant_id: str, *, now: datetime | None = None, apply: bool = False
+) -> dict:
+    """Delete only expired immutable receipts; the DB trigger records hash tombstones."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    current = current.astimezone(timezone.utc)
+    async with engine.connect() as conn:
+        await set_tenant_context(conn, tenant_id)
+        rows = (
+            await conn.execute(
+                select(
+                    trajectory_integrity_receipts.c.receipt_id,
+                    trajectory_integrity_receipts.c.receipt_sha256,
+                    trajectory_integrity_receipts.c.retention_until,
+                ).where(trajectory_integrity_receipts.c.tenant_id == tenant_id)
+            )
+        ).all()
+
+    candidates = []
+    invalid_deadline = 0
+    for row in rows:
+        try:
+            deadline = datetime.fromisoformat(row.retention_until)
+            if deadline.tzinfo is None or deadline.utcoffset() is None:
+                raise ValueError("receipt deadline lacks timezone")
+        except (TypeError, ValueError):
+            invalid_deadline += 1
+            continue
+        if deadline.astimezone(timezone.utc) <= current:
+            candidates.append(row)
+
+    purged_ids = []
+    changed = 0
+    if apply:
+        for row in candidates:
+            async with engine.begin() as conn:
+                await set_tenant_context(conn, tenant_id)
+                deleted = await conn.execute(
+                    delete(trajectory_integrity_receipts)
+                    .where(
+                        trajectory_integrity_receipts.c.tenant_id == tenant_id,
+                        trajectory_integrity_receipts.c.receipt_id == row.receipt_id,
+                        trajectory_integrity_receipts.c.receipt_sha256
+                        == row.receipt_sha256,
+                        trajectory_integrity_receipts.c.retention_until
+                        == row.retention_until,
+                    )
+                    .returning(trajectory_integrity_receipts.c.receipt_id)
+                )
+                receipt_id = deleted.scalar_one_or_none()
+                if receipt_id is None:
+                    changed += 1
+                else:
+                    purged_ids.append(receipt_id)
+
+    async with engine.connect() as conn:
+        await set_tenant_context(conn, tenant_id)
+        tombstones = (
+            await conn.execute(
+                select(trajectory_integrity_receipt_tombstones.c.receipt_id).where(
+                    trajectory_integrity_receipt_tombstones.c.tenant_id == tenant_id,
+                    trajectory_integrity_receipt_tombstones.c.receipt_id.in_(purged_ids),
+                )
+            )
+        ).scalars().all() if purged_ids else []
+
+    missing_tombstones = len(set(purged_ids) - set(tombstones))
+    return {
+        "status": "review_required"
+        if invalid_deadline or changed or missing_tombstones
+        else "complete",
+        "tenant_id": tenant_id,
+        "mode": "apply" if apply else "dry_run",
+        "scanned": len(rows),
+        "expired_candidates": len(candidates),
+        "purged": len(purged_ids),
+        "candidate_receipt_ids_sha256": sha256(
+            json.dumps(sorted(row.receipt_id for row in candidates)).encode()
+        ).hexdigest(),
+        "purged_receipt_ids_sha256": sha256(
+            json.dumps(sorted(purged_ids)).encode()
+        ).hexdigest(),
+        "invalid_or_missing_deadline": invalid_deadline,
+        "changed_during_purge": changed,
+        "missing_tombstones": missing_tombstones,
+    }
 
 
 async def purge_expired_trajectory_artifacts(

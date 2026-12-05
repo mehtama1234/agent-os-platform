@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (repo-only implementation)
 - **Date:** 2026-12-05
-- **Related:** ADR-018, ADR-019, ADR-020, ADR-021, ADR-022
+- **Related:** ADR-018, ADR-019, ADR-020, ADR-021, ADR-022, ADR-031
 
 ## Context
 
@@ -28,13 +28,16 @@ Retrieval validates the stored receipt digest and reruns current checks. It repo
 product record, or a changed verifier result. The historical receipt remains an
 immutable snapshot; it is not refreshed or silently upgraded. PostgreSQL forced RLS
 and SQLite tenant filters enforce tenant isolation. Database triggers prevent
-receipt update and deletion.
+receipt updates and pre-expiry deletion. ADR-031 defines manifest-bound expiry;
+after expiry, the supported owner purge deletes the receipt and appends a minimal
+immutable tombstone containing only the random receipt ID, receipt digest, and
+purge time.
 
 Only safe metadata and verifier result codes are stored. Raw source/document text,
 claims, prompt data, and provider payloads remain outside this index. Receipt
-retention follows the underlying trajectory evidence lifecycle; this increment does
-not add a purge path that would weaken receipt immutability. A future retention
-policy must specify archival or cryptographic erasure before enabling broader use.
+retention follows the underlying trajectory evidence lifecycle. Expired receipts
+are not returned even before the scheduled purge; rows with missing or malformed
+deadlines remain unavailable and require owner review.
 
 ## Consequences and limits
 

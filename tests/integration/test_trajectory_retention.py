@@ -6,10 +6,19 @@ import pytest
 from sqlalchemy import insert, select
 
 from apps.api.main import create_app
-from packages.core.database import Conflict, set_tenant_context
-from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
+from packages.core.database import (
+    Conflict,
+    set_tenant_context,
+    trajectory_integrity_receipts,
+    trajectory_integrity_receipt_tombstones,
+)
+from packages.plane3_flywheel.retention import (
+    purge_expired_integrity_receipts,
+    purge_expired_trajectory_artifacts,
+)
 from packages.plane3_flywheel.split_registry import GroupedSplit
 from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
+from packages.plane3_flywheel.integrity_index import TrajectoryIntegrityIndex
 from packages.plane3_flywheel.trajectory_store import (
     TrajectoryStore,
     trajectory_manifests,
@@ -143,3 +152,78 @@ def test_trajectory_purge_flags_malformed_deadline_without_scrubbing(tmp_path):
         assert asyncio.run(TrajectoryStore(app.state.journal.engine).get("demo", "malformed-source")) == {
             "retention_until": "not-a-date"
         }
+
+
+def test_expired_integrity_receipts_are_hidden_and_purged_to_immutable_tombstones(tmp_path):
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "receipt-retention.db").as_posix()
+    app = create_app(db_url, {"demo": "coord", "beta": "beta"})
+    expired_at = "2000-01-01T00:00:00+00:00"
+    active_at = "2999-01-01T00:00:00+00:00"
+    with TestClient(app):
+        async def seed():
+            async with app.state.journal.engine.begin() as conn:
+                await set_tenant_context(conn, "demo")
+                for receipt_id, deadline in (("a" * 32, expired_at), ("b" * 32, active_at)):
+                    await conn.execute(
+                        insert(trajectory_integrity_receipts).values(
+                            tenant_id="demo",
+                            trajectory_id="trajectory-" + receipt_id[0],
+                            receipt_id=receipt_id,
+                            manifest_sha256="c" * 64,
+                            receipt_sha256=receipt_id[0] * 64,
+                            schema_version="trajectory-integrity-receipt.v1",
+                            verifier_version="trajectory-evidence-verifier.v1",
+                            checked_at="2000-01-01T00:00:00+00:00",
+                            retention_until=deadline,
+                            receipt_json={"synthetic": True},
+                        )
+                    )
+
+        asyncio.run(seed())
+        index = TrajectoryIntegrityIndex(app.state.journal.engine)
+        assert asyncio.run(index.get("demo", "trajectory-a", "a" * 32)) is None
+        assert asyncio.run(index.get("demo", "trajectory-b", "b" * 32)) is not None
+        preview = asyncio.run(
+            purge_expired_integrity_receipts(app.state.journal.engine, "demo")
+        )
+        assert preview["status"] == "complete"
+        assert preview["expired_candidates"] == 1 and preview["purged"] == 0
+        result = asyncio.run(
+            purge_expired_integrity_receipts(
+                app.state.journal.engine, "demo", apply=True
+            )
+        )
+        assert result["status"] == "complete"
+        assert result["purged"] == 1 and result["missing_tombstones"] == 0
+
+        async def verify_rows():
+            async with app.state.journal.engine.connect() as conn:
+                await set_tenant_context(conn, "demo")
+                remaining = await conn.scalar(
+                    select(trajectory_integrity_receipts.c.receipt_id).where(
+                        trajectory_integrity_receipts.c.tenant_id == "demo",
+                        trajectory_integrity_receipts.c.receipt_id == "a" * 32,
+                    )
+                )
+                tombstone = (
+                    await conn.execute(
+                        select(trajectory_integrity_receipt_tombstones).where(
+                            trajectory_integrity_receipt_tombstones.c.tenant_id == "demo",
+                            trajectory_integrity_receipt_tombstones.c.receipt_id == "a" * 32,
+                        )
+                    )
+                ).mappings().one()
+                return remaining, tombstone["receipt_sha256"]
+
+        assert asyncio.run(verify_rows()) == (None, "a" * 64)
+        with pytest.raises(Exception, match="immutable"):
+            async def delete_tombstone():
+                async with app.state.journal.engine.begin() as conn:
+                    await set_tenant_context(conn, "demo")
+                    await conn.execute(
+                        trajectory_integrity_receipt_tombstones.delete().where(
+                            trajectory_integrity_receipt_tombstones.c.receipt_id == "a" * 32
+                        )
+                    )
+
+            asyncio.run(delete_tombstone())

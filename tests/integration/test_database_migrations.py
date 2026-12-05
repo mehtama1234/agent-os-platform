@@ -1,8 +1,11 @@
 """Upgrade coverage for the previous global VaultOps idempotency constraints."""
 
+import json
+
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
+import pytest
 
 from packages.core.database import sync_database_url
 
@@ -140,4 +143,78 @@ def test_sqlite_upgrade_scopes_pilot_record_ids_by_tenant(tmp_path):
         )
         assert connection.execute(text("SELECT count(*) FROM closed_loop_cycles")).scalar_one() == 2
         assert connection.execute(text("SELECT count(*) FROM forgeproof_bundles")).scalar_one() == 2
+    upgraded.dispose()
+
+
+def test_sqlite_integrity_receipt_upgrade_backfills_retention_and_purges_expired(tmp_path):
+    database = tmp_path / "legacy-integrity-receipts.sqlite3"
+    url = "sqlite:///" + database.as_posix()
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", sync_database_url(url).replace("%", "%%"))
+    command.upgrade(config, "c7e1a0b3f942")
+
+    legacy = create_engine(url)
+    with legacy.begin() as connection:
+        for trajectory_id, receipt_id, deadline in (
+            ("active", "a" * 32, "2999-01-01T00:00:00+00:00"),
+            ("expired", "b" * 32, "2000-01-01T00:00:00+00:00"),
+        ):
+            connection.execute(
+                text(
+                    "INSERT INTO trajectory_manifests "
+                    "(tenant_id, trajectory_id, manifest_sha256, manifest_json, created_at, purged_at) "
+                    "VALUES ('tenant-a', :trajectory, :digest, :manifest, 'now', NULL)"
+                ),
+                {
+                    "trajectory": trajectory_id,
+                    "digest": "c" * 64,
+                    "manifest": json.dumps({"retention_until": deadline}),
+                },
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO trajectory_integrity_receipts "
+                    "(tenant_id, trajectory_id, receipt_id, manifest_sha256, receipt_sha256, "
+                    "schema_version, verifier_version, checked_at, receipt_json) "
+                    "VALUES ('tenant-a', :trajectory, :receipt, :manifest_digest, :receipt_digest, "
+                    "'trajectory-integrity-receipt.v1', 'verifier.v1', 'now', '{}')"
+                ),
+                {
+                    "trajectory": trajectory_id,
+                    "receipt": receipt_id,
+                    "manifest_digest": "c" * 64,
+                    "receipt_digest": "d" * 64,
+                },
+            )
+    legacy.dispose()
+
+    command.upgrade(config, "head")
+    upgraded = create_engine(url)
+    with upgraded.begin() as connection:
+        deadlines = dict(
+            connection.execute(
+                text("SELECT receipt_id, retention_until FROM trajectory_integrity_receipts")
+            ).all()
+        )
+        assert deadlines["a" * 32] == "2999-01-01T00:00:00+00:00"
+        assert deadlines["b" * 32] == "2000-01-01T00:00:00+00:00"
+    with pytest.raises(Exception, match="not retention-eligible"):
+        with upgraded.begin() as connection:
+            connection.execute(
+                text("DELETE FROM trajectory_integrity_receipts WHERE receipt_id = :receipt"),
+                {"receipt": "a" * 32},
+            )
+    with upgraded.begin() as connection:
+        connection.execute(
+            text("DELETE FROM trajectory_integrity_receipts WHERE receipt_id = :receipt"),
+            {"receipt": "b" * 32},
+        )
+        tombstone = connection.execute(
+            text(
+                "SELECT receipt_sha256 FROM trajectory_integrity_receipt_tombstones "
+                "WHERE tenant_id = 'tenant-a' AND receipt_id = :receipt"
+            ),
+            {"receipt": "b" * 32},
+        ).scalar_one()
+        assert tombstone == "d" * 64
     upgraded.dispose()
