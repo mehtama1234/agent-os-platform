@@ -68,6 +68,7 @@ def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
         )
         assert dry_run["status"] == "complete"
         assert dry_run["scanned_expired_candidates"] == 1
+        assert dry_run["provider_calls_candidate_count"] == 1
         assert dry_run["purged_payloads"] == 0
         assert dry_run["provider_payloads_scrubbed"] == 0
         assert len(await store.list_turns(journal.engine, "tenant-a")) == 1
@@ -77,6 +78,7 @@ def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
         )
         assert applied["status"] == "complete"
         assert applied["purged_payloads"] == 1
+        assert applied["provider_calls_candidate_count"] == 1
         assert applied["provider_payloads_scrubbed"] == 1
         assert applied["candidate_keys_sha256"] == applied["purged_keys_sha256"]
         assert await store.list_turns(journal.engine, "tenant-a") == []
@@ -164,6 +166,7 @@ def test_tito_purge_does_not_delete_records_with_invalid_timestamp(tmp_path):
         assert report["status"] == "review_required"
         assert report["invalid_or_timezone_missing_timestamps"] == 1
         assert report["purged_payloads"] == 0
+        assert report["provider_calls_candidate_count"] == 0
         assert (await TitoTurnStore().list_turns(journal.engine, "tenant-a"))[0]["text"] == "leave for review"
         await journal.engine.dispose()
 

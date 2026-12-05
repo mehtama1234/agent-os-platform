@@ -20,12 +20,15 @@ explicit request-ID relationship; it does not infer linkage from equal run IDs
 across unrelated product stores. Ambiguous and failed provider-call states are
 preserved because they contain no successfully committed response body.
 
-Dry-run remains read-only. Apply reports how many linked provider payloads were
-scrubbed. No claim is made about upstream provider, backup, or log deletion.
+Dry-run remains read-only and reports the number of linked successful provider
+calls selected for expiry. Apply reports the same candidate count plus how many
+provider calls were updated. No claim is made about upstream provider, backup,
+or log deletion.
 
 ## Verification
 
-Synthetic SQLite tests verify dry-run leaves the provider response intact,
-apply scrubs it and marks the provider call expired, the completion intent
+Synthetic SQLite tests verify dry-run leaves the provider response intact and
+reports its candidate count, apply scrubs it and marks the provider call expired,
+the completion intent
 preserves its no-resample identity, malformed timestamps are retained for
 review, and tenant isolation remains intact.

@@ -204,9 +204,10 @@ Cross-store atomicity and external-copy deletion remain open.
 
 **Additional M3 TITO retention slice (ADR-047):** expiring a durable TITO turn
 now scrubs its linked successful provider response by the completion intent's
-exact upstream request ID in the same transaction. Dry-run remains read-only;
-the apply report counts provider response payloads scrubbed. Provider-side,
-backup, and log deletion remain unverified.
+exact upstream request ID in the same transaction. Dry-run remains read-only
+and reports the number of linked provider calls selected; apply reports both
+selected and scrubbed counts. Provider-side, backup, and log deletion remain
+unverified.
 
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps

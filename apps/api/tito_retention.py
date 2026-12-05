@@ -63,6 +63,24 @@ async def purge_expired_tito_turns(
             rows.append(row)
 
     candidate_keys = sorted((row.run_id, row.turn_index) for row in rows)
+    provider_calls_candidate_count = 0
+    if rows:
+        async with engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            for row in rows:
+                upstream_request_ids = select(tito_requests.c.upstream_request_id).where(
+                    tito_requests.c.tenant_id == tenant_id,
+                    tito_requests.c.run_id == row.run_id,
+                    tito_requests.c.turn_index == row.turn_index,
+                )
+                linked_calls = await connection.execute(
+                    select(tito_provider_calls.c.request_id).where(
+                        tito_provider_calls.c.tenant_id == tenant_id,
+                        tito_provider_calls.c.request_id.in_(upstream_request_ids),
+                        tito_provider_calls.c.status == "succeeded",
+                    )
+                )
+                provider_calls_candidate_count += len(linked_calls.all())
     changed = 0
     purged = 0
     provider_payloads_scrubbed = 0
@@ -125,6 +143,7 @@ async def purge_expired_tito_turns(
         "retention_days": retention_days,
         "cutoff": cutoff,
         "scanned_expired_candidates": len(rows),
+        "provider_calls_candidate_count": provider_calls_candidate_count,
         "candidate_keys_sha256": sha256(
             json.dumps(candidate_keys, separators=(",", ":")).encode()
         ).hexdigest(),
