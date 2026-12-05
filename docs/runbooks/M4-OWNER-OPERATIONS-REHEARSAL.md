@@ -233,6 +233,12 @@ family withdrawal remain unresolved and make the aggregate purge status
 review remains open. Restore quarantine blocks release for malformed,
 unregistered, or unbound cycle lineage and reports a digest of the cycle IDs
 requiring review.
+Source-family withdrawal returns `withdrawal_cleanup_status` and the minimized
+`withdrawal_cleanup_failed_components` list. A `review_required` result means
+the family is already withdrawn and linked reads must remain unavailable; retry
+the same withdrawal to rerun idempotent cleanup for all products. Do not infer
+completion from a successful HTTP response unless the cleanup status is
+`complete` and lineage review is clear.
 Also inspect `tito_inactive_grant_payloads`: apply only after reviewing its
 candidate key digest, provider-response count, and lineage-review counts. The
 report must flag unbound TITO payloads rather than infer their source grants.

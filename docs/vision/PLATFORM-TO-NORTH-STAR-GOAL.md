@@ -631,3 +631,12 @@ and retention inventory document these operator review fields. Static Python
 compilation and `git diff --check` pass; tests were not run. Hosted execution
 and restore evidence remain unverified; external authority, provider deletion,
 and the M5 partner study remain open.
+
+**M3 source-family withdrawal recovery increment:** the withdrawal route now
+continues independent product cleanup after a component failure and returns
+`withdrawal_cleanup_status` with a minimized failed-component list. Retrying the
+same request reruns idempotent cleanup; the runbook requires linked reads to
+remain unavailable until the withdrawal is complete and lineage review is
+clear. Static Python compilation and `git diff --check` pass; tests were not
+run. This improves repository-owned recovery visibility, not hosted authority,
+external-copy deletion, or partner-study evidence.

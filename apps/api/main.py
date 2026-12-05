@@ -1073,45 +1073,100 @@ def create_app(url=None, access=None):
             raise HTTPException(404, "Source family unavailable")
         citedesk_purged = 0
         forgeproof_purged = 0
+        cleanup_failures = []
+
+        if registration["status"] == "withdrawn" and citedesk_evidence_store is None:
+            cleanup_failures.append("citedesk")
+
+        async def attempt_cleanup(component, operation, fallback):
+            try:
+                result = operation()
+                if hasattr(result, "__await__"):
+                    result = await result
+                return result
+            except Exception:
+                logger.error(
+                    "Source-family withdrawal cleanup failed for component %s",
+                    component,
+                )
+                cleanup_failures.append(component)
+                return fallback
+
         if registration["status"] == "withdrawn" and citedesk_evidence_store is not None:
-            citedesk_purged = citedesk_evidence_store.purge_for_source_family(
-                owner, source_family_id
+            citedesk_purged = await attempt_cleanup(
+                "citedesk",
+                lambda: citedesk_evidence_store.purge_for_source_family(
+                    owner, source_family_id
+                ),
+                0,
             )
         if registration["status"] == "withdrawn":
-            affected_source_ids = set(
-                await trajectories.list_source_family_ids(owner, source_family_id)
-            )
-            affected_source_ids.update(
+            member_source_ids = {
                 member["record_id"]
                 for member in registration.get("members", [])
                 if isinstance(member, dict)
                 and isinstance(member.get("record_id"), str)
+            }
+            listed_source_ids = await attempt_cleanup(
+                "trajectory_source_inventory",
+                lambda: trajectories.list_source_family_ids(owner, source_family_id),
+                [],
             )
-            training_jobs_purged = await scrub_training_jobs_for_revocation(
-                owner,
-                source_run_ids=affected_source_ids,
-                reason="source_family_withdrawn",
+            affected_source_ids = member_source_ids | set(listed_source_ids)
+            training_jobs_purged = await attempt_cleanup(
+                "training_jobs",
+                lambda: scrub_training_jobs_for_revocation(
+                    owner,
+                    source_run_ids=affected_source_ids,
+                    reason="source_family_withdrawn",
+                ),
+                0,
             )
-            forgeproof_purged = forgeproof_pilot.get_cage().purge_for_source_family(
-                owner, source_family_id
-            )
-            integrity_receipts_purged = await integrity_index.purge_source_family(
-                owner, source_family_id
-            )
-            trajectory_purge = await trajectories.purge_source_family(
-                owner, source_family_id
-            )
-            split_purge = await splits.purge_source_family(owner, source_family_id)
-            vaultops_purge = await adjudication_receipts.purge_source_family(
-                owner, source_family_id
-            )
-            scottystudio_runs_purged = (
-                await source_family_registry.purge_scottystudio_runs(
+            forgeproof_purged = await attempt_cleanup(
+                "forgeproof",
+                lambda: forgeproof_pilot.get_cage().purge_for_source_family(
                     owner, source_family_id
-                )
+                ),
+                0,
             )
-            closed_loop_purge = closed_loop.get_orchestrator().purge_for_source_family(
-                owner, source_family_id
+            integrity_receipts_purged = await attempt_cleanup(
+                "trajectory_integrity_receipts",
+                lambda: integrity_index.purge_source_family(owner, source_family_id),
+                0,
+            )
+            trajectory_purge = await attempt_cleanup(
+                "trajectory_manifests",
+                lambda: trajectories.purge_source_family(owner, source_family_id),
+                {"purged": 0, "status": "review_required", "lineage_review_candidate_count": 0},
+            )
+            split_purge = await attempt_cleanup(
+                "trajectory_splits",
+                lambda: splits.purge_source_family(owner, source_family_id),
+                {"purged": 0, "status": "review_required", "lineage_review_candidate_count": 0},
+            )
+            vaultops_purge = await attempt_cleanup(
+                "vaultops_studies_and_receipts",
+                lambda: adjudication_receipts.purge_source_family(owner, source_family_id),
+                {"studies_purged": 0, "receipts_purged": 0},
+            )
+            scottystudio_runs_purged = await attempt_cleanup(
+                "scottystudio_runs",
+                lambda: source_family_registry.purge_scottystudio_runs(
+                    owner, source_family_id
+                ),
+                0,
+            )
+            closed_loop_purge = await attempt_cleanup(
+                "closed_loop_cycles",
+                lambda: closed_loop.get_orchestrator().purge_for_source_family(
+                    owner, source_family_id
+                ),
+                {
+                    "purged_count": 0,
+                    "purged_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                    "lineage_review_candidate_count": 0,
+                    "lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                },
             )
         else:
             training_jobs_purged = 0
@@ -1166,6 +1221,18 @@ def create_app(url=None, access=None):
                 "lineage_review_candidate_ids_sha256"
             ],
         }
+        registration["withdrawal_cleanup_status"] = (
+            "review_required"
+            if cleanup_failures
+            or trajectory_purge["status"] != "complete"
+            or split_purge["status"] != "complete"
+            or closed_loop_purge["lineage_review_candidate_count"]
+            else "complete"
+        )
+        registration["withdrawal_cleanup_failed_components"] = sorted(
+            set(cleanup_failures)
+        )
+        registration["withdrawal_cleanup_retryable"] = bool(cleanup_failures)
         return registration
 
     @app.get(
