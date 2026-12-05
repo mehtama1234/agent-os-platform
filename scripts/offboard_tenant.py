@@ -39,6 +39,14 @@ IMMUTABLE_DELETE_GUARDS = (
     ("product_artifact_tombstones", "product_artifact_tombstones_immutable_delete"),
     ("forgeproof_bundle_tombstones", "forgeproof_bundle_tombstones_immutable_delete"),
     ("vaultops_adjudication_tombstones", "vaultops_adjudication_tombstones_immutable_delete"),
+    (
+        "vaultops_finance_outcome_tombstones",
+        "vaultops_finance_outcome_tombstones_immutable_delete",
+    ),
+    (
+        "vaultops_finance_outcome_receipts",
+        "vaultops_finance_outcome_receipts_tombstone_before_delete",
+    ),
     ("citedesk_evidence", "citedesk_evidence_immutable"),
     ("purpose_consent_uses", "purpose_consent_uses_expiry_guard"),
     ("purpose_consent_uses", "purpose_consent_uses_tombstone"),

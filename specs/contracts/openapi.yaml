@@ -1729,6 +1729,145 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/vaultops/studies/{study_id}/finance-evidence:
+    post:
+      tags:
+      - VaultOps blinded studies
+      summary: Finance Evidence
+      operationId: finance_evidence_v1_vaultops_studies__study_id__finance_evidence_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+          title: Study Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShadowInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceOutcomeEvidence'
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/vaultops/studies/{study_id}/finance-outcomes/{case_id}:
+    post:
+      tags:
+      - VaultOps blinded studies
+      summary: Record Finance Outcome
+      operationId: record_finance_outcome_v1_vaultops_studies__study_id__finance_outcomes__case_id__post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+          title: Study Id
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Case Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinanceOutcomeSubmission'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceOutcomeReceipt'
+        '401':
+          description: Tenant credential required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Study role or source tenant mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Study unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/vaultops/studies/{study_id}/telemetry:
     get:
       tags:
@@ -6493,6 +6632,169 @@ components:
       required:
       - expected_revision
       - reason
+    FinanceOutcomeSubmission:
+      properties:
+        evidence_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Evidence Hash
+        outcome:
+          type: string
+          enum:
+          - verified
+          - unresolved
+          - reversed
+          - not_verified
+          title: Outcome
+        authoritative_source_ref_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Authoritative Source Ref Sha256
+        authoritative_evidence_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Authoritative Evidence Sha256
+      additionalProperties: false
+      type: object
+      required:
+      - evidence_hash
+      - outcome
+      - authoritative_source_ref_sha256
+      - authoritative_evidence_sha256
+      title: FinanceOutcomeSubmission
+    FinanceOutcomeEvidenceCase:
+      properties:
+        case_id:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Case Id
+        evidence_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Evidence Hash
+        merchant_id:
+          type: string
+          title: Merchant Id
+        reference:
+          type: string
+          title: Reference
+        tickets:
+          items:
+            $ref: '#/components/schemas/Ticket'
+          type: array
+          title: Tickets
+        refunds:
+          items:
+            $ref: '#/components/schemas/Refund'
+          type: array
+          title: Refunds
+      additionalProperties: false
+      type: object
+      required:
+      - case_id
+      - evidence_hash
+      - merchant_id
+      - reference
+      - tickets
+      - refunds
+      title: FinanceOutcomeEvidenceCase
+    FinanceOutcomeEvidence:
+      properties:
+        study_id:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+          title: Study Id
+        snapshot_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Snapshot Sha256
+        cases:
+          items:
+            $ref: '#/components/schemas/FinanceOutcomeEvidenceCase'
+          type: array
+          title: Cases
+      additionalProperties: false
+      type: object
+      required:
+      - study_id
+      - snapshot_sha256
+      - cases
+      title: FinanceOutcomeEvidence
+    FinanceOutcomeReceipt:
+      properties:
+        case_id:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Case Id
+        outcome:
+          type: string
+          enum:
+          - verified
+          - unresolved
+          - reversed
+          - not_verified
+          title: Outcome
+        record_id:
+          type: string
+          title: Record Id
+        digest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Digest
+        version:
+          type: string
+          const: vaultops-finance-outcome.v1
+          title: Version
+        source_family_id:
+          type: string
+          title: Source Family Id
+        adjudicator:
+          type: string
+          title: Adjudicator
+        adjudicated_at:
+          type: string
+          format: date-time
+          title: Adjudicated At
+        authoritative_source_ref_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Authoritative Source Ref Sha256
+        authoritative_evidence_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Authoritative Evidence Sha256
+      additionalProperties: false
+      type: object
+      required:
+      - case_id
+      - outcome
+      - record_id
+      - digest
+      - version
+      - source_family_id
+      - adjudicator
+      - adjudicated_at
+      - authoritative_source_ref_sha256
+      - authoritative_evidence_sha256
+      title: FinanceOutcomeReceipt
+    FinanceOutcomeCoverage:
+      properties:
+        eligible_cases:
+          type: integer
+          title: Eligible Cases
+        adjudicated_cases:
+          type: integer
+          title: Adjudicated Cases
+        missing_cases:
+          type: integer
+          title: Missing Cases
+      additionalProperties: false
+      type: object
+      required:
+      - eligible_cases
+      - adjudicated_cases
+      - missing_cases
+      title: FinanceOutcomeCoverage
     StudyResults:
       properties:
         study_id:
@@ -6525,6 +6827,14 @@ components:
           items:
             $ref: '#/components/schemas/StudyResultCase'
           type: array
+        finance_outcomes:
+          items:
+            $ref: '#/components/schemas/FinanceOutcomeReceipt'
+          type: array
+        finance_outcome_coverage:
+          anyOf:
+          - $ref: '#/components/schemas/FinanceOutcomeCoverage'
+          - type: 'null'
       additionalProperties: false
       type: object
       required:

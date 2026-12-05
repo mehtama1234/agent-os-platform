@@ -343,6 +343,15 @@ def build_recovery_manifest(
             "vaultops_receipt_candidate_ids_sha256": quarantine_report.get(
                 "vaultops_receipt_candidate_ids_sha256"
             ),
+            "vaultops_finance_outcome_receipts_purged": quarantine_report.get(
+                "vaultops_finance_outcome_receipts_purged", 0
+            ),
+            "vaultops_finance_outcome_candidates": quarantine_report.get(
+                "vaultops_finance_outcome_candidates", 0
+            ),
+            "vaultops_finance_outcome_candidate_ids_sha256": quarantine_report.get(
+                "vaultops_finance_outcome_candidate_ids_sha256"
+            ),
             "closed_loop_cycles_purged": quarantine_report.get(
                 "closed_loop_cycles_purged", 0
             ),
@@ -399,6 +408,7 @@ def _tenant_fingerprint(
     quarantined_forgeproof_ids: dict[str, set[str]] | None = None,
     quarantined_vaultops_study_keys: dict[str, set[str]] | None = None,
     quarantined_vaultops_receipt_keys: dict[str, set[tuple[str, str]]] | None = None,
+    quarantined_vaultops_outcome_keys: dict[str, set[tuple[str, str]]] | None = None,
     quarantined_purpose_use_ids: dict[str, set[str]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
@@ -497,6 +507,16 @@ def _tenant_fingerprint(
                             and len(row) > 2
                             and (row[1], row[2])
                             in (quarantined_vaultops_receipt_keys or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if (
+                            table_name in {
+                                "vaultops_finance_outcome_receipts",
+                                "vaultops_finance_outcome_tombstones",
+                            }
+                            and len(row) > 2
+                            and (row[1], row[2])
+                            in (quarantined_vaultops_outcome_keys or {}).get(tenant_id, set())
                         ):
                             continue
                         if (
@@ -1156,6 +1176,7 @@ def run_restored_training_job_purge(
             "quarantined_forgeproof_ids",
             "quarantined_vaultops_study_keys",
             "quarantined_vaultops_receipt_keys",
+            "quarantined_vaultops_outcome_keys",
         }
     }
     return {
@@ -1603,6 +1624,16 @@ def _verify_restored_source_family_split_quarantine(
         vaultops_receipt_rows = connection.execute(
             vaultops_receipt_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
+        vaultops_outcome_query = (
+            "SELECT tenant_id, study_id, case_id, receipt_sha256, receipt_json "
+            "FROM vaultops_finance_outcome_receipts"
+        )
+        if selected_tenants:
+            vaultops_outcome_query += " WHERE tenant_id = ANY(%s)"
+        vaultops_outcome_rows = connection.execute(
+            vaultops_outcome_query,
+            (selected_tenants,) if selected_tenants else None,
+        ).fetchall()
         closed_loop_query = (
             "SELECT tenant_id, cycle_id, source_family_id, payload_json, retention_until "
             "FROM closed_loop_cycles"
@@ -1622,6 +1653,7 @@ def _verify_restored_source_family_split_quarantine(
     forgeproof_lineage_review_candidates = []
     vaultops_study_candidates = []
     vaultops_receipt_candidates = []
+    vaultops_outcome_candidates = []
     closed_loop_candidates = []
     closed_loop_unbound_candidates = []
     closed_loop_lineage_review_candidates = []
@@ -1883,6 +1915,48 @@ def _verify_restored_source_family_split_quarantine(
                 )
             )
 
+    for tenant_id, study_id, case_id, receipt_digest, payload in vaultops_outcome_rows:
+        if (
+            not isinstance(payload, dict)
+            or payload.get("tenant_id") != tenant_id
+            or payload.get("study_id") != study_id
+            or payload.get("case_id") != case_id
+            or hashlib.sha256(
+                json.dumps(
+                    payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                ).encode("utf-8")
+            ).hexdigest() != receipt_digest
+        ):
+            review_candidates.append(
+                (tenant_id, "vaultops_finance_outcome", study_id + "/" + case_id)
+            )
+            continue
+        payload_family = payload.get("source_family_id")
+        study_family = withdrawn_studies.get((tenant_id, study_id))
+        if (
+            study_family
+            and isinstance(payload_family, str)
+            and payload_family
+            and payload_family != study_family
+        ):
+            review_candidates.append(
+                (tenant_id, "vaultops_finance_outcome", study_id + "/" + case_id)
+            )
+            continue
+        if study_family or (tenant_id, payload_family) in withdrawn:
+            vaultops_outcome_candidates.append(
+                (
+                    tenant_id,
+                    study_id,
+                    case_id,
+                    receipt_digest,
+                    payload_family if isinstance(payload_family, str) else "",
+                    payload.get("receipt_version", "")
+                    if isinstance(payload.get("receipt_version", ""), str)
+                    else "",
+                )
+            )
+
     for tenant_id, cycle_id, family_id, payload_json, retention_until in closed_loop_rows:
         if not isinstance(family_id, str) or not family_id.strip():
             closed_loop_unbound_candidates.append((tenant_id, cycle_id))
@@ -1932,6 +2006,7 @@ def _verify_restored_source_family_split_quarantine(
     quarantined_forgeproof_ids: dict[str, set[str]] = {}
     quarantined_vaultops_study_keys: dict[str, set[str]] = {}
     quarantined_vaultops_receipt_keys: dict[str, set[tuple[str, str]]] = {}
+    quarantined_vaultops_outcome_keys: dict[str, set[tuple[str, str]]] = {}
     quarantined_closed_loop_ids: dict[str, set[str]] = {}
     if apply:
         from packages.plane3_flywheel.artifact_tombstones import tombstone_digest
@@ -2088,6 +2163,50 @@ def _verify_restored_source_family_split_quarantine(
                     "source_family_withdrawn",
                 ):
                     raise RuntimeError("restore quarantine left missing VaultOps receipt tombstones")
+            for tenant_id, study_id, case_id, receipt_digest, family_id, version in vaultops_outcome_candidates:
+                connection.execute(
+                    "INSERT INTO vaultops_finance_outcome_tombstones "
+                    "(tenant_id, study_id, case_id, receipt_sha256, source_family_id, "
+                    "receipt_version, purge_reason, purged_at) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, 'source_family_withdrawn', %s) "
+                    "ON CONFLICT (tenant_id, study_id, case_id) DO NOTHING",
+                    (
+                        tenant_id,
+                        study_id,
+                        case_id,
+                        receipt_digest,
+                        family_id,
+                        version,
+                        purged_at,
+                    ),
+                )
+                deleted = connection.execute(
+                    "DELETE FROM vaultops_finance_outcome_receipts WHERE tenant_id = %s "
+                    "AND study_id = %s AND case_id = %s AND receipt_sha256 = %s",
+                    (tenant_id, study_id, case_id, receipt_digest),
+                )
+                if deleted.rowcount != 1:
+                    raise RuntimeError("restore quarantine lost a VaultOps finance outcome race")
+                quarantined_vaultops_outcome_keys.setdefault(tenant_id, set()).add(
+                    (study_id, case_id)
+                )
+            for candidate in vaultops_outcome_candidates:
+                tenant_id, study_id, case_id, receipt_digest, family_id, version = candidate
+                tombstone = connection.execute(
+                    "SELECT receipt_sha256, source_family_id, receipt_version, purge_reason "
+                    "FROM vaultops_finance_outcome_tombstones WHERE tenant_id = %s "
+                    "AND study_id = %s AND case_id = %s",
+                    (tenant_id, study_id, case_id),
+                ).fetchone()
+                if tombstone != (
+                    receipt_digest,
+                    family_id,
+                    version,
+                    "source_family_withdrawn",
+                ):
+                    raise RuntimeError(
+                        "restore quarantine left missing VaultOps finance outcome tombstones"
+                    )
             for tenant_id, key, revision, study_id, _family_id in vaultops_study_candidates:
                 deleted = connection.execute(
                     "DELETE FROM run_journal WHERE tenant = %s AND id = %s "
@@ -2225,6 +2344,19 @@ def _verify_restored_source_family_split_quarantine(
                 separators=(",", ":"),
             ).encode()
         ).hexdigest(),
+        "vaultops_finance_outcome_receipts_purged": sum(
+            map(len, quarantined_vaultops_outcome_keys.values())
+        ),
+        "vaultops_finance_outcome_candidates": len(vaultops_outcome_candidates),
+        "vaultops_finance_outcome_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted(
+                    (tenant, study_id, case_id)
+                    for tenant, study_id, case_id, *_ in vaultops_outcome_candidates
+                ),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
         "closed_loop_cycles_purged": sum(map(len, quarantined_closed_loop_ids.values())),
         "closed_loop_cycle_candidates": len(closed_loop_candidates),
         "closed_loop_cycle_candidate_ids_sha256": hashlib.sha256(
@@ -2261,6 +2393,7 @@ def _verify_restored_source_family_split_quarantine(
                 + len(quarantined_forgeproof_ids)
                 + len(quarantined_vaultops_study_keys)
                 + len(quarantined_vaultops_receipt_keys)
+                + len(quarantined_vaultops_outcome_keys)
                 + len(quarantined_closed_loop_ids)
             ) > 0
             else "clean"
@@ -2275,6 +2408,7 @@ def _verify_restored_source_family_split_quarantine(
         "quarantined_forgeproof_ids": quarantined_forgeproof_ids,
         "quarantined_vaultops_study_keys": quarantined_vaultops_study_keys,
         "quarantined_vaultops_receipt_keys": quarantined_vaultops_receipt_keys,
+        "quarantined_vaultops_outcome_keys": quarantined_vaultops_outcome_keys,
     }
 
 
@@ -2471,6 +2605,9 @@ def main() -> int:
                 quarantined_vaultops_receipt_keys=quarantine_report.get(
                     "quarantined_vaultops_receipt_keys", {}
                 ),
+                quarantined_vaultops_outcome_keys=quarantine_report.get(
+                    "quarantined_vaultops_outcome_keys", {}
+                ),
                 quarantined_purpose_use_ids=quarantine_report.get(
                     "quarantined_purpose_use_ids", {}
                 ),
@@ -2509,6 +2646,9 @@ def main() -> int:
                 ),
                 quarantined_vaultops_receipt_keys=quarantine_report.get(
                     "quarantined_vaultops_receipt_keys", {}
+                ),
+                quarantined_vaultops_outcome_keys=quarantine_report.get(
+                    "quarantined_vaultops_outcome_keys", {}
                 ),
                 quarantined_purpose_use_ids=quarantine_report.get(
                     "quarantined_purpose_use_ids", {}

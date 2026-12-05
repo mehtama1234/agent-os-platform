@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted for implementation
+Implementation in progress; local API and persistence path added, verification pending
 
 ## Context
 
@@ -36,6 +36,16 @@ financial outcome would conflate a product prediction with its ground truth.
   those receipts.
 - Keep all hosted study routes fail-closed until exact-purpose, owner,
   retention, provider, and external deletion evidence is complete.
+
+## Implementation status
+
+The repository now has separate finance adjudicator configuration and API
+routes, a digest-bound PostgreSQL/SQLite receipt store, retention and
+withdrawal tombstones, tenant offboarding integration, and restored-backup
+quarantine handling. Python compilation and whitespace checks pass. The
+OpenAPI contract, migration/restore lifecycle verification, and independent
+review remain outstanding; this is not evidence that the path is ready for a
+partner study. Hosted routes remain fail-closed.
 
 ## Consequences
 

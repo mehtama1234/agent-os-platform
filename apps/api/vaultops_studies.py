@@ -25,7 +25,10 @@ from packages.products.vaultops.shadow import (
     source_export_sha256,
 )
 from packages.products.vaultops.study import results
-from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore, receipt_digest
+from packages.plane3_flywheel.vaultops_receipts import (
+    VaultOpsReceiptStore,
+    receipt_digest,
+)
 from .shadow_contract import (
     FamilyScore,
     Fingerprint,
@@ -91,6 +94,47 @@ class Judgment(Source):
 class Seal(Source):
     expected_revision: int = Field(ge=0, strict=True)
     reason: Note
+
+
+class FinanceOutcomeSubmission(Source):
+    evidence_hash: Fingerprint
+    outcome: Literal["verified", "unresolved", "reversed", "not_verified"]
+    authoritative_source_ref_sha256: Fingerprint
+    authoritative_evidence_sha256: Fingerprint
+
+
+class FinanceOutcomeEvidenceCase(Source):
+    case_id: Fingerprint
+    evidence_hash: Fingerprint
+    merchant_id: str
+    reference: str
+    tickets: list[Ticket]
+    refunds: list[Refund]
+
+
+class FinanceOutcomeEvidence(Source):
+    study_id: StudyId
+    snapshot_sha256: Fingerprint
+    cases: list[FinanceOutcomeEvidenceCase]
+
+
+class FinanceOutcomeReceipt(Source):
+    case_id: Fingerprint
+    outcome: Literal["verified", "unresolved", "reversed", "not_verified"]
+    record_id: str
+    digest: Fingerprint
+    version: Literal["vaultops-finance-outcome.v1"]
+    source_family_id: str
+    adjudicator: str
+    adjudicated_at: JournalTimestamp
+    authoritative_source_ref_sha256: Fingerprint
+    authoritative_evidence_sha256: Fingerprint
+
+
+class FinanceOutcomeCoverage(Source):
+    eligible_cases: int
+    adjudicated_cases: int
+    missing_cases: int
 
 
 class StudyListItem(Source):
@@ -213,6 +257,8 @@ class StudyResults(Source):
     overall: StudyStats
     merchants: dict[str, StudyStats]
     cases: list[StudyResultCase]
+    finance_outcomes: list[FinanceOutcomeReceipt] = Field(default_factory=list)
+    finance_outcome_coverage: FinanceOutcomeCoverage | None = None
 
 
 class StudyExport(StudyResults):
@@ -522,6 +568,7 @@ def study_routes(
     runtime,
     purpose_consents=None,
     receipt_store: VaultOpsReceiptStore | None = None,
+    finance_adjudicators=None,
 ):
     router = APIRouter(
         prefix="/v1/vaultops/studies",
@@ -562,6 +609,24 @@ def study_routes(
         if actor not in reviewer_grants.get(owner, []):
             raise HTTPException(403, "Independent reviewer credential required")
         return auth
+
+    def finance_adjudicator(
+        request: Request,
+        response: Response,
+        owner=Depends(identify),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        actor = getattr(request.state, "operator", None)
+        if (
+            not actor
+            or actor not in (finance_adjudicators or {}).get(owner, [])
+            or actor in reviewer_grants.get(owner, [])
+        ):
+            raise HTTPException(
+                403,
+                "A separately configured finance adjudicator credential is required",
+            )
+        return owner, actor
 
     consent_enforced = runtime.environment in {"staging", "production"}
 
@@ -644,6 +709,21 @@ def study_routes(
         if actor == study["enrolled_by"] or prior is not None:
             raise HTTPException(
                 403, "Select a reviewer independent of the enrolled cases"
+            )
+        return revision, study
+
+    async def independent_finance_study(owner, actor, study_id):
+        revision, study = await load(owner, study_id)
+        if study.get("status") != "sealed":
+            raise HTTPException(409, "Finance outcomes require a sealed study")
+        if actor in {study.get("enrolled_by"), study.get("sealed_by")} or any(
+            entry.get("actor") == actor
+            for case in study.get("cases", {}).values()
+            for entry in case.get("history", [])
+        ):
+            raise HTTPException(
+                403,
+                "Finance adjudicator must be independent of enrollment, sealing, and routing review",
             )
         return revision, study
 
@@ -766,6 +846,91 @@ def study_routes(
             cases=rows,
         )
 
+    @router.post(
+        "/{study_id}/finance-evidence",
+        response_model=FinanceOutcomeEvidence,
+    )
+    async def finance_evidence(
+        study_id: StudyId,
+        body: ShadowInput,
+        auth=Depends(finance_adjudicator),
+    ):
+        owner, actor = auth
+        _, study = await independent_finance_study(owner, actor, study_id)
+        if body.tickets.tenant_id != owner or body.billing.tenant_id != owner:
+            raise HTTPException(403, "Both source exports must belong to the adjudicator tenant")
+        if snapshot_digest(body) != study["snapshot_sha256"]:
+            raise HTTPException(409, "Finance adjudicator must inspect the enrolled snapshot")
+        tickets = {(ticket.merchant_id, ticket.ticket_id): ticket for ticket in body.tickets.records}
+        refunds = {(refund.merchant_id, refund.refund_id): refund for refund in body.billing.records}
+        cases = []
+        for case_id, case in sorted(study["cases"].items()):
+            merchant = case["merchant_id"]
+            cases.append(
+                {
+                    "case_id": case_id,
+                    "evidence_hash": case["evidence_hash"],
+                    "merchant_id": merchant,
+                    "reference": case["reference"],
+                    "tickets": [tickets[(merchant, ticket_id)] for ticket_id in case["ticket_ids"]],
+                    "refunds": [refunds[(merchant, refund_id)] for refund_id in case["refund_ids"]],
+                }
+            )
+        return {
+            "study_id": study_id,
+            "snapshot_sha256": study["snapshot_sha256"],
+            "cases": cases,
+        }
+
+    @router.post(
+        "/{study_id}/finance-outcomes/{case_id}",
+        response_model=FinanceOutcomeReceipt,
+        status_code=201,
+    )
+    async def record_finance_outcome(
+        study_id: StudyId,
+        case_id: Fingerprint,
+        body: FinanceOutcomeSubmission,
+        auth=Depends(finance_adjudicator),
+    ):
+        owner, actor = auth
+        _, study = await independent_finance_study(owner, actor, study_id)
+        case = study["cases"].get(case_id)
+        if case is None or case.get("evidence_hash") != body.evidence_hash:
+            raise HTTPException(409, "Outcome does not match an enrolled case")
+        if receipt_store is None:
+            raise HTTPException(503, "Finance outcome receipt storage is unavailable")
+        bindings = study.get("source_bindings")
+        grants = receipt_grant_bindings(purpose_consents, owner, bindings)
+        if grants is None:
+            raise HTTPException(403, "Active exact evaluation and retention grants are required")
+        payload = {
+            "receipt_version": "vaultops-finance-outcome.v1",
+            "tenant_id": owner,
+            "study_id": study_id,
+            "study_revision": study.get("sealed_revision"),
+            "snapshot_sha256": study["snapshot_sha256"],
+            "source_family_id": study["protocol"]["cohort_ref"],
+            "case_id": case_id,
+            "case_evidence_sha256": case["evidence_hash"],
+            "outcome": body.outcome,
+            "adjudicator": actor,
+            "adjudicated_at": stamp(),
+            "authoritative_source_ref_sha256": body.authoritative_source_ref_sha256,
+            "authoritative_evidence_sha256": body.authoritative_evidence_sha256,
+            "retention_until": study["retention_until"],
+            "grant_bindings": grants,
+        }
+        try:
+            issued = await receipt_store.issue_finance_outcome(
+                owner, study_id, case_id, payload
+            )
+        except PermissionError as exc:
+            raise HTTPException(410, "Study source family has been withdrawn") from exc
+        except Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {"case_id": case_id, **issued}
+
     @router.post("/{study_id}/judgments", response_model=StudyEntry)
     async def judge(study_id: StudyId, body: Judgment, auth=Depends(reviewer)):
         owner, actor = auth
@@ -821,6 +986,7 @@ def study_routes(
             status="sealed",
             sealed_by=actor,
             sealed_at=stamp(),
+            sealed_revision=revision + 1,
             seal_intent=seal_intent,
             seal_reason=body.reason,
         )
@@ -846,7 +1012,25 @@ def study_routes(
                 "Seal the cohort before comparing either workflow with the judgments",
             )
         receipts = await receipt_store.list_for_study(owner, study_id) if receipt_store else {}
-        return dict(**results(study, receipts), seal_reason=study["seal_reason"])
+        outcomes = (
+            await receipt_store.list_finance_outcomes_for_study(owner, study_id)
+            if receipt_store
+            else {}
+        )
+        outcome_rows = [
+            {"case_id": case_id, **outcome}
+            for case_id, outcome in sorted(outcomes.items())
+        ]
+        return dict(
+            **results(study, receipts),
+            seal_reason=study["seal_reason"],
+            finance_outcomes=outcome_rows,
+            finance_outcome_coverage={
+                "eligible_cases": len(study["cases"]),
+                "adjudicated_cases": len(outcomes),
+                "missing_cases": max(0, len(study["cases"]) - len(outcomes)),
+            },
+        )
 
     @router.get("/{study_id}/export", response_model=StudyExport)
     async def export(study_id: StudyId, auth=Depends(coordinator)):
@@ -857,7 +1041,24 @@ def study_routes(
                 409, "Seal the cohort before exporting its derived report"
             )
         receipts = await receipt_store.list_for_study(owner, study_id) if receipt_store else {}
-        report = dict(**results(study, receipts), seal_reason=study["seal_reason"])
+        outcomes = (
+            await receipt_store.list_finance_outcomes_for_study(owner, study_id)
+            if receipt_store
+            else {}
+        )
+        report = dict(
+            **results(study, receipts),
+            seal_reason=study["seal_reason"],
+            finance_outcomes=[
+                {"case_id": case_id, **outcome}
+                for case_id, outcome in sorted(outcomes.items())
+            ],
+            finance_outcome_coverage={
+                "eligible_cases": len(study["cases"]),
+                "adjudicated_cases": len(outcomes),
+                "missing_cases": max(0, len(study["cases"]) - len(outcomes)),
+            },
+        )
         digest_value = digest(report)
         await telemetry.increment("export", owner, study_id)
         return dict(

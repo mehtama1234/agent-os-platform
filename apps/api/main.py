@@ -477,6 +477,16 @@ def create_app(url=None, access=None):
         os.getenv("VAULTOPS_STUDY_REVIEWERS", "{}"), "VAULTOPS_STUDY_REVIEWERS"
     )
     validate_reviewer_config(tokens, blind_reviewers)
+    finance_adjudicators = parse_json_mapping(
+        os.getenv("VAULTOPS_FINANCE_ADJUDICATORS", "{}"),
+        "VAULTOPS_FINANCE_ADJUDICATORS",
+    )
+    validate_reviewer_config(tokens, finance_adjudicators)
+    for owner, adjudicators in finance_adjudicators.items():
+        if set(adjudicators) & set(blind_reviewers.get(owner, [])):
+            raise ValueError(
+                "Finance adjudicators must use separate identities from routing reviewers"
+            )
     source_family_registry = SourceFamilyRegistry(journal.engine)
     evidence_verifier = TrajectoryEvidenceVerifier(
         journal.engine,
@@ -526,6 +536,7 @@ def create_app(url=None, access=None):
     app.state.training_invalidations = training_invalidations
     app.state.provider_deletion_evidence = provider_deletion_evidence
     app.state.vaultops_adjudication_receipts = adjudication_receipts
+    app.state.vaultops_finance_adjudicators = finance_adjudicators
     app.state.auth_enforced = bool(tokens)
 
     async def scrub_revoked_training_job(
@@ -1618,6 +1629,7 @@ def create_app(url=None, access=None):
             runtime,
             purpose_consents,
             adjudication_receipts,
+            finance_adjudicators,
         )
     )
 

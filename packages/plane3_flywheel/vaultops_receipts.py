@@ -61,6 +61,39 @@ vaultops_adjudication_tombstones = Table(
     PrimaryKeyConstraint("tenant_id", "study_id", "case_id"),
 )
 
+# Finance truth is separate from the routing judgment receipts above.
+vaultops_finance_outcome_receipts = Table(
+    "vaultops_finance_outcome_receipts",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("study_id", String(32), nullable=False),
+    Column("case_id", String(64), nullable=False),
+    Column("study_key", String, nullable=False),
+    Column("receipt_sha256", String(64), nullable=False),
+    Column("receipt_json", JSON, nullable=False),
+    Column("created_at", String, nullable=False),
+    ForeignKeyConstraint(
+        ["tenant_id", "study_key"],
+        [records.c.tenant, records.c.id],
+        ondelete="CASCADE",
+    ),
+    PrimaryKeyConstraint("tenant_id", "study_id", "case_id"),
+)
+
+vaultops_finance_outcome_tombstones = Table(
+    "vaultops_finance_outcome_tombstones",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("study_id", String(32), nullable=False),
+    Column("case_id", String(64), nullable=False),
+    Column("receipt_sha256", String(64), nullable=False),
+    Column("source_family_id", String(256), nullable=False),
+    Column("receipt_version", String(128), nullable=False),
+    Column("purge_reason", String(32), nullable=False),
+    Column("purged_at", String, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "study_id", "case_id"),
+)
+
 
 def canonical_json(value: dict) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -68,6 +101,42 @@ def canonical_json(value: dict) -> str:
 
 def receipt_digest(value: dict) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+
+
+async def _purge_finance_outcome_receipts(connection, tenant_id, study_id, reason):
+    rows = (
+        await connection.execute(
+            select(
+                vaultops_finance_outcome_receipts.c.case_id,
+                vaultops_finance_outcome_receipts.c.receipt_sha256,
+                vaultops_finance_outcome_receipts.c.receipt_json,
+            ).where(
+                vaultops_finance_outcome_receipts.c.tenant_id == tenant_id,
+                vaultops_finance_outcome_receipts.c.study_id == study_id,
+            )
+        )
+    ).mappings().all()
+    for row in rows:
+        payload = row["receipt_json"]
+        await connection.execute(
+            insert(vaultops_finance_outcome_tombstones).values(
+                tenant_id=tenant_id,
+                study_id=study_id,
+                case_id=row["case_id"],
+                receipt_sha256=row["receipt_sha256"],
+                source_family_id=payload.get("source_family_id", ""),
+                receipt_version=payload.get("receipt_version", ""),
+                purge_reason=reason,
+                purged_at=datetime.now(timezone.utc).isoformat(),
+            )
+        )
+    result = await connection.execute(
+        delete(vaultops_finance_outcome_receipts).where(
+            vaultops_finance_outcome_receipts.c.tenant_id == tenant_id,
+            vaultops_finance_outcome_receipts.c.study_id == study_id,
+        )
+    )
+    return result.rowcount
 
 
 class VaultOpsReceiptStore:
@@ -196,6 +265,173 @@ class VaultOpsReceiptStore:
                 for row in rows
             }
 
+    async def issue_finance_outcome(
+        self, tenant_id: str, study_id: str, case_id: str, payload: dict
+    ) -> dict:
+        """Persist one immutable, digest-bound independent finance outcome."""
+        if (
+            payload.get("tenant_id") != tenant_id
+            or payload.get("study_id") != study_id
+            or payload.get("case_id") != case_id
+            or payload.get("receipt_version") != "vaultops-finance-outcome.v1"
+        ):
+            raise PermissionError("finance outcome identity must match its study and case")
+        if payload.get("outcome") not in {
+            "verified", "unresolved", "reversed", "not_verified"
+        }:
+            raise ValueError("finance outcome is unsupported")
+        for digest_field in (
+            "snapshot_sha256",
+            "case_evidence_sha256",
+            "authoritative_source_ref_sha256",
+            "authoritative_evidence_sha256",
+        ):
+            digest_value = payload.get(digest_field)
+            if (
+                not isinstance(digest_value, str)
+                or len(digest_value) != 64
+                or any(char not in "0123456789abcdef" for char in digest_value)
+            ):
+                raise ValueError(f"{digest_field} must be a lowercase SHA-256 digest")
+        if not isinstance(payload.get("grant_bindings"), list) or not payload["grant_bindings"]:
+            raise PermissionError("finance outcome requires exact purpose grant bindings")
+        checksum = receipt_digest(payload)
+        values = {
+            "tenant_id": tenant_id,
+            "study_id": study_id,
+            "case_id": case_id,
+            "study_key": f"blind-study-{study_id}",
+            "receipt_sha256": checksum,
+            "receipt_json": payload,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        async with self.engine.begin() as connection:
+            await set_tenant_context(connection, tenant_id)
+            source_family_id = payload.get("source_family_id")
+            registration = await connection.scalar(
+                select(source_family_registrations.c.registration_sha256)
+                .where(
+                    source_family_registrations.c.tenant_id == tenant_id,
+                    source_family_registrations.c.source_family_id == source_family_id,
+                )
+                .with_for_update()
+            )
+            if registration is None:
+                raise PermissionError("finance outcome source family is not registered")
+            withdrawn = await connection.execute(
+                select(source_family_withdrawals.c.withdrawal_sha256).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == source_family_id,
+                )
+            )
+            if withdrawn.first() is not None:
+                raise PermissionError("study source family has been withdrawn")
+            study = await connection.execute(
+                select(records.c.revision, records.c.document)
+                .where(
+                    records.c.tenant == tenant_id,
+                    records.c.id == values["study_key"],
+                )
+                .with_for_update()
+            )
+            study_row = study.mappings().one_or_none()
+            document = study_row["document"] if study_row else None
+            case = (
+                document.get("cases", {}).get(case_id)
+                if isinstance(document, dict)
+                else None
+            )
+            if (
+                study_row is None
+                or not isinstance(document, dict)
+                or document.get("status") != "sealed"
+                or study_row["revision"] != payload.get("study_revision")
+                or document.get("sealed_revision") != payload.get("study_revision")
+                or document.get("snapshot_sha256") != payload.get("snapshot_sha256")
+                or document.get("protocol", {}).get("cohort_ref") != source_family_id
+                or not isinstance(case, dict)
+                or case.get("evidence_hash") != payload.get("case_evidence_sha256")
+            ):
+                raise Conflict("finance outcome study binding is no longer current")
+            existing = (
+                await connection.execute(
+                    select(
+                        vaultops_finance_outcome_receipts.c.receipt_sha256,
+                        vaultops_finance_outcome_receipts.c.receipt_json,
+                    ).where(
+                        vaultops_finance_outcome_receipts.c.tenant_id == tenant_id,
+                        vaultops_finance_outcome_receipts.c.study_id == study_id,
+                        vaultops_finance_outcome_receipts.c.case_id == case_id,
+                    )
+                )
+            ).mappings().one_or_none()
+            tombstone = await connection.execute(
+                select(vaultops_finance_outcome_tombstones.c.study_id).where(
+                    vaultops_finance_outcome_tombstones.c.tenant_id == tenant_id,
+                    vaultops_finance_outcome_tombstones.c.study_id == study_id,
+                    vaultops_finance_outcome_tombstones.c.case_id == case_id,
+                )
+            )
+            if tombstone.first() is not None:
+                raise Conflict("a purged finance outcome cannot be reissued")
+            if existing is not None:
+                prior = existing["receipt_json"]
+                comparable_prior = {k: v for k, v in prior.items() if k != "adjudicated_at"}
+                comparable_new = {k: v for k, v in payload.items() if k != "adjudicated_at"}
+                if comparable_prior != comparable_new:
+                    raise Conflict("finance outcome receipt is immutable")
+                checksum = existing["receipt_sha256"]
+                payload = prior
+            else:
+                await connection.execute(
+                    insert(vaultops_finance_outcome_receipts).values(**values)
+                )
+        return {
+            "record_id": f"{study_id}/{case_id}",
+            "digest": checksum,
+            "version": payload["receipt_version"],
+            "source_family_id": payload["source_family_id"],
+            "outcome": payload["outcome"],
+            "adjudicated_at": payload["adjudicated_at"],
+            "adjudicator": payload["adjudicator"],
+        }
+
+    async def list_finance_outcomes_for_study(
+        self, tenant_id: str, study_id: str
+    ) -> dict[str, dict]:
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            rows = await connection.execute(
+                select(
+                    vaultops_finance_outcome_receipts.c.case_id,
+                    vaultops_finance_outcome_receipts.c.receipt_sha256,
+                    vaultops_finance_outcome_receipts.c.receipt_json,
+                ).where(
+                    vaultops_finance_outcome_receipts.c.tenant_id == tenant_id,
+                    vaultops_finance_outcome_receipts.c.study_id == study_id,
+                ).order_by(vaultops_finance_outcome_receipts.c.case_id)
+            )
+            result = {}
+            for row in rows.mappings():
+                payload = row["receipt_json"]
+                if receipt_digest(payload) != row["receipt_sha256"]:
+                    raise Conflict("stored finance outcome receipt failed digest verification")
+                result[row["case_id"]] = {
+                    "record_id": f"{study_id}/{row['case_id']}",
+                    "digest": row["receipt_sha256"],
+                    "version": payload.get("receipt_version"),
+                    "outcome": payload.get("outcome"),
+                    "adjudicator": payload.get("adjudicator"),
+                    "adjudicated_at": payload.get("adjudicated_at"),
+                    "authoritative_source_ref_sha256": payload.get(
+                        "authoritative_source_ref_sha256"
+                    ),
+                    "authoritative_evidence_sha256": payload.get(
+                        "authoritative_evidence_sha256"
+                    ),
+                }
+            return result
+
     async def purge_study(
         self, tenant_id: str, study_id: str, *, reason: str = "study_deleted"
     ) -> int:
@@ -239,7 +475,10 @@ class VaultOpsReceiptStore:
                     vaultops_adjudication_receipts.c.study_id == study_id,
                 )
             )
-            return result.rowcount
+            outcomes_deleted = await _purge_finance_outcome_receipts(
+                connection, tenant_id, study_id, reason
+            )
+            return result.rowcount + outcomes_deleted
 
     async def purge_study_and_delete(
         self, tenant_id: str, study_id: str, revision: int, *, reason: str
@@ -289,6 +528,9 @@ class VaultOpsReceiptStore:
                         purged_at=datetime.now(timezone.utc).isoformat(),
                     )
                 )
+            await _purge_finance_outcome_receipts(
+                connection, tenant_id, study_id, reason
+            )
             deleted = await connection.execute(
                 delete(records).where(
                     records.c.tenant == tenant_id,
@@ -345,7 +587,19 @@ class VaultOpsReceiptStore:
                 if isinstance(receipt, dict) and receipt.get("source_family_id") == source_family_id:
                     receipt_counts[row["study_id"]] = receipt_counts.get(row["study_id"], 0) + 1
 
-        study_ids = set(study_revisions) | set(receipt_counts)
+            outcome_rows = await connection.execute(
+                select(
+                    vaultops_finance_outcome_receipts.c.study_id,
+                    vaultops_finance_outcome_receipts.c.receipt_json,
+                ).where(vaultops_finance_outcome_receipts.c.tenant_id == tenant_id)
+            )
+            outcome_counts = {}
+            for row in outcome_rows.mappings():
+                payload = row["receipt_json"]
+                if isinstance(payload, dict) and payload.get("source_family_id") == source_family_id:
+                    outcome_counts[row["study_id"]] = outcome_counts.get(row["study_id"], 0) + 1
+
+        study_ids = set(study_revisions) | set(receipt_counts) | set(outcome_counts)
         deleted_studies = 0
         purged_receipts = 0
         for study_id in sorted(study_ids):
@@ -360,6 +614,7 @@ class VaultOpsReceiptStore:
             ):
                 deleted_studies += 1
                 purged_receipts += receipt_counts.get(study_id, 0)
+                purged_receipts += outcome_counts.get(study_id, 0)
         return {
             "studies_purged": deleted_studies,
             "receipts_purged": purged_receipts,

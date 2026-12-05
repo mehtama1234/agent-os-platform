@@ -54,10 +54,10 @@ Describe the deterministic rules, including how missing, conflicting, late, or a
 
 The current VaultOps `vaultops-adjudication.v1` receipt proves lineage for a
 reviewer's routing judgment only. It is not a finance outcome receipt and must
-not be used to populate this section's authoritative outcome labels. Until the
-separate finance-outcome path in ADR-076 is implemented and independently
-verified against source evidence, record those outcomes as `not_run` and keep
-the M5 result inconclusive.
+not be used to populate this section's authoritative outcome labels. ADR-076's
+separate finance-outcome API and persistence path are under implementation
+review. Until that path is independently verified against source evidence,
+record those outcomes as `not_run` and keep the M5 result inconclusive.
 
 - Source-of-truth event(s) used by finance:
 - Adjudication protocol reference / digest:
