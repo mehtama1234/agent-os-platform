@@ -1,0 +1,192 @@
+[
+  {
+    "lecture_num": 1,
+    "title": "L01 Introduction - What Are Agentic Systems?",
+    "url": "https://youtu.be/DGI4vucR71w",
+    "video_id": "DGI4vucR71w",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 2,
+    "title": "L02 LLMs for Builders",
+    "url": "https://youtu.be/Vr1NzH8bT44",
+    "video_id": "Vr1NzH8bT44",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 3,
+    "title": "L03 Retrieval-Augmented Generation (RAG)",
+    "url": "https://youtu.be/psLc-46GqY0",
+    "video_id": "psLc-46GqY0",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 4,
+    "title": "L04 Tool Use & Function Calling",
+    "url": "https://youtu.be/s0S38lz6O7M",
+    "video_id": "s0S38lz6O7M",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 5,
+    "title": "L05 Frameworks & Orchestration",
+    "url": "https://youtu.be/q0Q-Hy8TTps",
+    "video_id": "q0Q-Hy8TTps",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 6,
+    "title": "L06 Agent Design Patterns & Scaffolds",
+    "url": "https://youtu.be/JC_pLC5EX_w",
+    "video_id": "JC_pLC5EX_w",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 7,
+    "title": "L07 Agent Memory Architectures",
+    "url": "https://youtu.be/qh5tP6PBZ6U",
+    "video_id": "qh5tP6PBZ6U",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 8,
+    "title": "L08 Multi-Agent Systems",
+    "url": "https://youtu.be/TlX_ft_PQIM",
+    "video_id": "TlX_ft_PQIM",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 9,
+    "title": "L09 Optimization",
+    "url": "https://youtu.be/e_m99aR7_3Q",
+    "video_id": "e_m99aR7_3Q",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 10,
+    "title": "L10 Guest Lecture: Terminal-Bench (Ryan Marten, Alex Shaw)",
+    "url": "https://youtu.be/7GW-9ug2nvw",
+    "video_id": "7GW-9ug2nvw",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 11,
+    "title": "L11 What Data Do Agents Need?",
+    "url": "https://youtu.be/HbgZFwWj4vY",
+    "video_id": "HbgZFwWj4vY",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 12,
+    "title": "L12 Data Selection & Quality",
+    "url": "https://youtu.be/y2cwbmOy12U",
+    "video_id": "y2cwbmOy12U",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 13,
+    "title": "L13 Evaluation Fundamentals & Benchmark Design",
+    "url": "https://youtu.be/_iVIugwpiUI",
+    "video_id": "_iVIugwpiUI",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 14,
+    "title": "L14 Fireside Chat with Andrew Ng",
+    "url": "https://youtu.be/aDHf1r6ZZRA",
+    "video_id": "aDHf1r6ZZRA",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 15,
+    "title": "L15 LLM-as-Judge & Evaluation Infrastructure",
+    "url": "https://youtu.be/J61-q-mk9y0",
+    "video_id": "J61-q-mk9y0",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 16,
+    "title": "L16 Guest Lecture: SWE-bench (Carlos Jimenez, Alexander Wettig)",
+    "url": "https://youtu.be/heiGKFgvJvk",
+    "video_id": "heiGKFgvJvk",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 17,
+    "title": "L17 Agent Safety & Guardrails",
+    "url": "https://youtu.be/svGRZtwuUs4",
+    "video_id": "svGRZtwuUs4",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 18,
+    "title": "L18 Coding & Software Agents",
+    "url": "https://youtu.be/kx6314HoVPI",
+    "video_id": "kx6314HoVPI",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  },
+  {
+    "lecture_num": 19,
+    "title": "L19 Proactive Agents",
+    "url": "https://youtu.be/qGPH0rxoBwE",
+    "video_id": "qGPH0rxoBwE",
+    "transcript_path": null,
+    "transcript_sha256": null,
+    "transcript_chars": 0,
+    "transcript_error": "RequestBlocked"
+  }
+]

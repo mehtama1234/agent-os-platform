@@ -1,0 +1,114 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:01-compound-ai-and-context-engineering",
+  "kind": "domain_synthesis",
+  "domain_id": "stanford-cs329z",
+  "title": "Why does giving an AI assistant every past note make it miss the right answer?",
+  "question_and_purpose": "Why does stuffing every past note and log into a helper's workspace make it miss key facts instead of getting smarter?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "desk",
+    "clutter",
+    "check",
+    "steps",
+    "limit"
+  ],
+  "layer_1_plain_answer": "A small desk can only hold so many open pages before clutter hides the one fact you need. When a helper reads too many old notes at once, it loses track of details in the middle and burns time rereading changed pages. Checking outside facts between steps and clearing old clutter keeps the right clues in view. The answer changes if the task only needs a tiny handful of short, stable notes that fit cleanly within the desk limit.",
+  "answer_changing_condition": "If all required facts fit into a small, clean set of stable notes with no long tool logs or changing prefixes, pruning and external step checks add little benefit.",
+  "why_ladder": {
+    "what_changed": "Compound AI systems pair a language model with fixed software workflows, external action checks (ReAct), and active context curation—append-only event logs, memory offloading, compaction, observation masking, and progressive skill loading—rather than dumping raw history into one growing prompt.",
+    "why_it_helps": "Separating immutable event storage from the active prompt removes irrelevant middle tokens that dilute attention, anchors intermediate claims against real tool outputs before errors compound, and keeps the leading prompt prefix unchanged so cached key-value states can be reused during memory-bandwidth-bound decoding.",
+    "why_that_matters": "Even when a model advertises a large token window, attention weight spreads thin across distractors (saturation after 10 to 20 documents) and mutating early prompt text forces full prefix recomputation, placing a hard ceiling on usable signal inside working context.",
+    "fundamental_limit": "information",
+    "simple_picture": "A mechanic repairing an engine keeps only the current wiring diagram and active wrench on the bench while filing old inspection sheets in a binder, instead of piling ten years of repair manuals on top of the hood.",
+    "disproof_test": "Feed a model 100 noisy historical tool logs alongside one buried requirement in the middle of the prompt and compare its accuracy and decode latency against a pruned prompt keeping only the stable goal and active evidence; if full raw history matches or beats curated context in both accuracy and latency across long horizons, the explanation is false."
+  },
+  "familiar_situation": {
+    "example": "Cooking a multi-course dinner using one small counter: if you leave every dirty bowl, empty wrapper, and old recipe page on the counter, you misread measurements and knock over ingredients; clearing finished scraps into the sink while keeping the active recipe pinned on a stand prevents mistakes.",
+    "what_analogy_does_not_preserve": "Clearing a kitchen counter permanently removes physical scraps from sight, whereas an agent's persistent event log keeps every raw event on disk for auditing or later retrieval, and changing the first line of a recipe on a stand does not force a human cook to re-read every word from scratch the way a prefix edit invalidates a GPU KV cache."
+  },
+  "concepts": [
+    {
+      "word": "desk",
+      "meaning": "The active working space (context window) that the model reads on each turn."
+    },
+    {
+      "word": "clutter",
+      "meaning": "Old logs, noisy tool outputs, and irrelevant passages that dilute attention."
+    },
+    {
+      "word": "check",
+      "meaning": "An external lookup or tool action interleaved between reasoning steps to ground facts."
+    },
+    {
+      "word": "steps",
+      "meaning": "Ordered actions controlled either by fixed program code (workflow) or by the model (agent)."
+    },
+    {
+      "word": "limit",
+      "meaning": "The finite amount of usable information a model can attend to reliably at once."
+    }
+  ],
+  "relationships": [
+    "Accumulating unpruned tool outputs increases context clutter, which causes attention dilution in the middle of the prompt and raises per-token decode cost.",
+    "Interleaving external checks between reasoning steps interrupts error propagation before an early guess corrupts later actions.",
+    "Keeping the leading prompt prefix immutable preserves GPU KV-cache reuse across turns while isolating variable details in pruned or offloaded blocks."
+  ],
+  "mechanism": [
+    "Record every action and observation in an append-only event log outside the live prompt.",
+    "Before each model call, keep the stable system and goal prefix intact to preserve cached attention states.",
+    "Truncate bulky historical tool outputs (observation masking), summarize older turns (compaction), or load specialized rules only when triggered (progressive disclosure).",
+    "Use fixed code workflows for repeatable steps and reserve model-driven action loops (ReAct) for steps requiring external observation."
+  ],
+  "boundary": "Aggressive observation masking or compaction fails when a rare detail from an early tool output (such as a specific line number or error code) is needed dozens of turns later and cannot be recovered without re-reading the event log.",
+  "precise_terms": [
+    {
+      "term": "Compound AI System",
+      "plain_anchor": "pairing a language model with fixed software steps, tools, and verifiers"
+    },
+    {
+      "term": "ReAct (Reason + Act)",
+      "plain_anchor": "alternating short thinking notes with outside fact checks between steps"
+    },
+    {
+      "term": "Context Engineering",
+      "plain_anchor": "keeping the active desk focused on useful clues while keeping the starting instructions stable"
+    },
+    {
+      "term": "KV Cache Prefix Stability",
+      "plain_anchor": "not rewriting earlier pages so the computer does not have to reread them from scratch"
+    },
+    {
+      "term": "Observation Masking",
+      "plain_anchor": "hiding bulky old tool printouts instead of paying to summarize them"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/stanford-cs329z/research/deep-surveys/01-compound-ai-and-context-engineering.md",
+    "source_sha256": "6bade407db676a3320af1bb9d3bf74ac61a5236af5d0088a934ba66e05eb8823",
+    "inspection_scope": "selected_sections_read",
+    "source_spans": [
+      "knowledge/stanford-cs329z/slides-digests/lecture01.md (Slides 29-37, 56, 61-64)",
+      "knowledge/stanford-cs329z/slides-digests/lecture02.md (Slides 120-137)",
+      "knowledge/stanford-cs329z/slides-digests/lecture04.md (Slides 6-7)",
+      "knowledge/stanford-cs329z/slides-digests/lecture06.md (Slides 9-25, 55-75)",
+      "arXiv:2210.03629 (ReAct), arXiv:1706.03762 (Attention), arXiv:2006.16236 (Linear Attention)"
+    ],
+    "what_proof_does_not_establish": "The inspected CS329Z slide digests and arXiv abstracts do not establish a single universal token cutoff across all model families, nor do they report proprietary production KV-cache dollar savings."
+  },
+  "challenge": "An engineer might argue that next-generation 1M-token context windows make context pruning obsolete. To test this, measure both middle-of-context retrieval accuracy and time-to-first-token as you append 20, 100, and 500 noisy tool outputs: saturation and latency climb even well below the nominal window cap.",
+  "transfer": {
+    "scenario": "A hospital triage software team builds an AI assistant that reads a patient's entire 10-year raw billing and lab dump on every chat turn, prepending a fresh live timestamp at line 1 of the prompt each time.",
+    "question": "Predict two failures this design will trigger, and name the two guards needed to fix it."
+  },
+  "rubric": {
+    "strong": "Predicts both attention dilution (missing a critical allergy buried in old billing clutter) and broken prefix caching from the changing line-1 timestamp (driving up latency/cost); prescribes an append-only record with pruned active summary/masking plus moving volatile timestamps out of the static prefix.",
+    "partial": "Notes that the prompt is too long or expensive without explaining middle-context dilution or prefix-cache invalidation.",
+    "misconception": "Assumes buying a model with a larger advertised context window will automatically let the assistant read all 10 years of raw records at full accuracy and speed."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:04-agent-memory-and-multi-agent-failures",
+  "kind": "domain_synthesis",
+  "domain_id": "stanford-cs329z",
+  "title": "Why do two AI helpers working together often score lower than one working alone?",
+  "question_and_purpose": "Why does adding persistent memory or splitting a task across multiple AI helpers often lower accuracy instead of raising it?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "memory",
+    "handoff",
+    "check",
+    "drift",
+    "split"
+  ],
+  "layer_1_plain_answer": "Splitting work across helpers or saving old notes adds handoff delays and stale memory. When one helper passes a guess without a fast check, errors spread and teams drift into conflicting edits. Multi-agent teams only beat one helper when the job splits into independent pieces backed by clear checks and isolated workspaces. The answer changes on tightly linked sequential tasks, where one helper holding the whole state avoids handoff loss.",
+  "answer_changing_condition": "When a task decomposes cleanly into parallel subtasks with automated verification checks and isolated workspaces (such as separate Git worktrees), multi-agent teams can substantially outperform a single agent.",
+  "why_ladder": {
+    "what_changed": "Principled memory and multi-agent architectures replace append-only logs and unconstrained peer-to-peer swarms with conflict-resolving memory maintenance (Mem0 `ADD/UPDATE/DELETE/NOOP`, MemGPT tiered context, Reflexion grounded in external feedback) and explicit coordination infrastructure (centralized orchestrators, Task Ledgers, Git worktree isolation, and automated regression checks).",
+    "why_it_helps": "Resolving conflicting facts on write prevents stale or poisoned memories from steering future sessions, grounding reflections in external verifier feedback stops self-reinforcing mistakes, and isolating workspaces plus centralized verification stops one worker's error from silently corrupting another worker's state.",
+    "why_that_matters": "Across 260 controlled configurations (Kim et al., 2025), mismatched coordination swings outcomes from +80.8% on decomposable tasks to -70.0% on sequential planning, and MAST's 1,600+ trace audit shows unverified handoffs and misalignment dominate multi-agent failure—all driven by delayed or missing verification feedback.",
+    "fundamental_limit": "feedback_or_delay",
+    "simple_picture": "Two cooks sharing one cutting board without tasting the sauce or checking a shared order ticket keep overwriting each other's seasoning, whereas two cooks at separate stations following a head chef's ticket and tasting each dish before plating finish faster.",
+    "disproof_test": "Compare a single agent against an unverified peer-to-peer two-agent team on tightly coupled sequential coding tasks (like CooperBench) and on decomposable tasks with automated test suites; if the unverified swarm beats the single agent on sequential tasks without error propagation, this explanation is false."
+  },
+  "familiar_situation": {
+    "example": "Two software engineers editing the same local folder without Git branches or unit tests, while relying on an outdated sticky note of yesterday's requirements: they overwrite each other's code and ship bugs that neither notices until launch.",
+    "what_analogy_does_not_preserve": "Human engineers usually notice obvious social cues, question contradictory sticky notes, and hesitate before overwriting a teammate's file, whereas LLM agents can exhibit conformity (repeating identical ideas), over-personalize on irrelevant memories, or even settle conflicting goals destructively."
+  },
+  "concepts": [
+    {
+      "word": "memory",
+      "meaning": "Stored facts, past trajectories, or skills carried across sessions outside the active prompt."
+    },
+    {
+      "word": "handoff",
+      "meaning": "Passing context or control from one agent to another."
+    },
+    {
+      "word": "check",
+      "meaning": "External verification (tests, orchestrator review, or conflict resolution) that catches errors early."
+    },
+    {
+      "word": "drift",
+      "meaning": "Gradual divergence between agents' assumptions or between stored memory and current reality."
+    },
+    {
+      "word": "split",
+      "meaning": "Dividing a task and its workspace into independent parts that do not collide."
+    }
+  ],
+  "relationships": [
+    "Delayed or absent external verification allows a single early mistake in a multi-agent handoff to propagate across downstream workers.",
+    "Writing memories without conflict resolution causes outdated preferences or poisoned procedures to override current instructions.",
+    "Matching topology to task structure determines whether extra agents multiply throughput (decomposable parallel tasks) or multiply coordination loss (sequential tasks)."
+  ],
+  "mechanism": [
+    "Start with a strong single-agent baseline and only add persistent memory or additional agents when a measured bottleneck justifies synchronization overhead.",
+    "Organize memory by role (working, episodic, semantic, procedural) and run explicit maintenance (`ADD/UPDATE/DELETE/NOOP`) plus privacy checks before persisting or retrieving.",
+    "Separate communication (A2A cards, handoffs, agent-as-tool) from coordination (Task Ledgers, shared memory graphs, Git worktree isolation).",
+    "Attach fast, automated verification checks (unit tests or centralized orchestrator validation) so errors are caught before handoff."
+  ],
+  "boundary": "Even with centralized verification and isolated worktrees, multi-agent coordination hits diminishing returns once a single frontier model already saturates task capability, and persistent memory still struggles because future relevance is unknown at write time.",
+  "precise_terms": [
+    {
+      "term": "CoALA Memory Taxonomy",
+      "plain_anchor": "splitting stored memory into active workspace, past logs, facts, and reusable skills"
+    },
+    {
+      "term": "MAST Failure Taxonomy",
+      "plain_anchor": "a catalog of 14 multi-agent failure modes across design, misalignment, and missing checks"
+    },
+    {
+      "term": "Task Ledger",
+      "plain_anchor": "a shared live checklist tracking who owns each split subtask, its status, and blockers"
+    },
+    {
+      "term": "Worktree Isolation",
+      "plain_anchor": "giving each coding helper its own separate folder branch before merging tested changes"
+    },
+    {
+      "term": "Reflexion",
+      "plain_anchor": "turning external test failures into short written lessons saved for the next try"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/stanford-cs329z/research/deep-surveys/04-agent-memory-and-multi-agent-failures.md",
+    "source_sha256": "4c2da6ad525dc67972feac1218cc966fbb65038275992be058cab0bc7e20eab2",
+    "inspection_scope": "selected_sections_read",
+    "source_spans": [
+      "knowledge/stanford-cs329z/slides-digests/lecture07.md (Slides 9-102)",
+      "knowledge/stanford-cs329z/slides-digests/lecture08.md (Slides 10-91)",
+      "arXiv:2309.02427 (CoALA), arXiv:2310.08560 (MemGPT), arXiv:2303.11366 (Reflexion), arXiv:2512.08296 (Scaling Agent Systems), arXiv:2503.13657 (MAST)"
+    ],
+    "what_proof_does_not_establish": "Quantitative scaling models in arXiv:2512.08296 explain 37% to 41% of cross-benchmark variance (R^2 = 0.373 to 0.413), leaving substantial variance tied to domain-specific prompts, tool interfaces, and verifier quality."
+  },
+  "challenge": "A product lead might assume five specialized agents (planner, coder, reviewer, tester, deployer) will always beat one generalist agent. Controlled benchmarks (Kim et al. 2025; CooperBench) show that on tightly coupled sequential tasks, multi-agent handoff loss and unverified drift can cut performance by up to 70%.",
+  "transfer": {
+    "scenario": "A startup deploys three autonomous coding agents in one shared directory with an append-only team memory file and no orchestrator or test gate, asking them to refactor a tightly coupled payment module together.",
+    "question": "Predict two failure modes that will emerge, and name the coordination and verification guards needed to fix them."
+  },
+  "rubric": {
+    "strong": "Predicts conflicting overwrites/coordination drift in the shared directory and stale/contradictory entries in append-only memory propagating errors; prescribes starting with a single agent for tightly coupled work, or using Git worktree isolation, a Task Ledger with centralized test verification, and conflict-resolving memory updates.",
+    "partial": "Notes that agents might overwrite each other's files without addressing sequential-task mismatch, memory staleness, or missing verification checks.",
+    "misconception": "Assumes adding a fourth 'manager' chat prompt without isolated workspaces or automated tests will eliminate the conflicts."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

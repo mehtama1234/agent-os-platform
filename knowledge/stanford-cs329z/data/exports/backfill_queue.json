@@ -1,0 +1,199 @@
+{
+  "generated_at": "2026-12-05T02:50:50+00:00",
+  "domain_id": "stanford-cs329z",
+  "source_type": "repo",
+  "drive_subfolder": "stanford-cs329z",
+  "files_scanned": 44,
+  "new_files": 44,
+  "changed_files": 0,
+  "unchanged_files": 0,
+  "existing_mml_packets": 8,
+  "cluster_count": 8,
+  "wave_size": 4,
+  "waves": [
+    {
+      "wave": 1,
+      "clusters": [
+        "slides-digests",
+        "reference-code",
+        "research-deep-surveys",
+        "frontier-sources"
+      ]
+    },
+    {
+      "wave": 2,
+      "clusters": [
+        "analysis",
+        "papers",
+        "readme",
+        "videos"
+      ]
+    }
+  ],
+  "clusters": [
+    {
+      "cluster": "slides-digests",
+      "file_count": 17,
+      "new_or_changed": 17,
+      "total_kb": 340.4,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "slides-digests/lecture01.md",
+        "slides-digests/lecture02.md",
+        "slides-digests/lecture03.md",
+        "slides-digests/lecture04.md",
+        "slides-digests/lecture05.md"
+      ],
+      "all_files": [
+        "slides-digests/lecture01.md",
+        "slides-digests/lecture02.md",
+        "slides-digests/lecture03.md",
+        "slides-digests/lecture04.md",
+        "slides-digests/lecture05.md",
+        "slides-digests/lecture06.md",
+        "slides-digests/lecture07.md",
+        "slides-digests/lecture08.md",
+        "slides-digests/lecture09.md",
+        "slides-digests/lecture10.md",
+        "slides-digests/lecture11.md",
+        "slides-digests/lecture12.md",
+        "slides-digests/lecture13.md",
+        "slides-digests/lecture15.md",
+        "slides-digests/lecture17.md",
+        "slides-digests/lecture18.md",
+        "slides-digests/lecture19.md"
+      ]
+    },
+    {
+      "cluster": "reference-code",
+      "file_count": 9,
+      "new_or_changed": 9,
+      "total_kb": 35.7,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "reference-code/assignment1-harness/CHANGELOG.md",
+        "reference-code/assignment1-harness/README.md",
+        "reference-code/assignment1-harness/cs329z_hw1/simulation/README.md",
+        "reference-code/assignment2-harness/CHANGELOG.md",
+        "reference-code/assignment2-harness/README.md"
+      ],
+      "all_files": [
+        "reference-code/assignment1-harness/CHANGELOG.md",
+        "reference-code/assignment1-harness/README.md",
+        "reference-code/assignment1-harness/cs329z_hw1/simulation/README.md",
+        "reference-code/assignment2-harness/CHANGELOG.md",
+        "reference-code/assignment2-harness/README.md",
+        "reference-code/assignment2-harness/tasks/humaneval-0/instruction.md",
+        "reference-code/assignment2-harness/writeup/2_basics/responses.md",
+        "reference-code/assignment2-harness/writeup/3_run_example_tasks/responses.md",
+        "reference-code/lecture5-frameworks/README.md"
+      ]
+    },
+    {
+      "cluster": "research-deep-surveys",
+      "file_count": 8,
+      "new_or_changed": 8,
+      "total_kb": 81.9,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "research/deep-surveys/01-compound-ai-and-context-engineering.md",
+        "research/deep-surveys/02-hybrid-rag-and-mcp-tool-interfaces.md",
+        "research/deep-surveys/03-frameworks-scaffolds-and-harness-tax.md",
+        "research/deep-surveys/04-agent-memory-and-multi-agent-failures.md",
+        "research/deep-surveys/05-prompt-vs-weight-optimization-and-gepa.md"
+      ],
+      "all_files": [
+        "research/deep-surveys/01-compound-ai-and-context-engineering.md",
+        "research/deep-surveys/02-hybrid-rag-and-mcp-tool-interfaces.md",
+        "research/deep-surveys/03-frameworks-scaffolds-and-harness-tax.md",
+        "research/deep-surveys/04-agent-memory-and-multi-agent-failures.md",
+        "research/deep-surveys/05-prompt-vs-weight-optimization-and-gepa.md",
+        "research/deep-surveys/06-data-flywheels-and-swe-smith-selection.md",
+        "research/deep-surveys/07-four-tuple-evals-pass-k-and-autometrics.md",
+        "research/deep-surveys/08-contextual-privacy-coding-and-proactive-agents.md"
+      ]
+    },
+    {
+      "cluster": "frontier-sources",
+      "file_count": 6,
+      "new_or_changed": 6,
+      "total_kb": 30.3,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "frontier-sources/01-compound-ai-react-and-context-limits.md",
+        "frontier-sources/02-hybrid-rag-colbert-and-mcp-tools.md",
+        "frontier-sources/03-agent-harnesses-codeact-and-dspy.md",
+        "frontier-sources/04-memory-coala-memgpt-and-mas-scaling.md",
+        "frontier-sources/05-reflective-evolution-gepa-rlvr-and-data.md"
+      ],
+      "all_files": [
+        "frontier-sources/01-compound-ai-react-and-context-limits.md",
+        "frontier-sources/02-hybrid-rag-colbert-and-mcp-tools.md",
+        "frontier-sources/03-agent-harnesses-codeact-and-dspy.md",
+        "frontier-sources/04-memory-coala-memgpt-and-mas-scaling.md",
+        "frontier-sources/05-reflective-evolution-gepa-rlvr-and-data.md",
+        "frontier-sources/06-rigorous-evals-privacy-and-proactive-agents.md"
+      ]
+    },
+    {
+      "cluster": "analysis",
+      "file_count": 1,
+      "new_or_changed": 1,
+      "total_kb": 17.7,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "analysis/survey/themes-and-3-lens-survey.md"
+      ],
+      "all_files": [
+        "analysis/survey/themes-and-3-lens-survey.md"
+      ]
+    },
+    {
+      "cluster": "papers",
+      "file_count": 1,
+      "new_or_changed": 1,
+      "total_kb": 7.2,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "papers/cs329z-38-paper-matrix.md"
+      ],
+      "all_files": [
+        "papers/cs329z-38-paper-matrix.md"
+      ]
+    },
+    {
+      "cluster": "readme",
+      "file_count": 1,
+      "new_or_changed": 1,
+      "total_kb": 7.2,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "README.md"
+      ],
+      "all_files": [
+        "README.md"
+      ]
+    },
+    {
+      "cluster": "videos",
+      "file_count": 1,
+      "new_or_changed": 1,
+      "total_kb": 2.5,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "videos/lecture-videos.md"
+      ],
+      "all_files": [
+        "videos/lecture-videos.md"
+      ]
+    }
+  ]
+}
