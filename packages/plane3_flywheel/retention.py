@@ -19,6 +19,7 @@ from packages.core.database import (
     fast_loop_patches,
     product_artifact_tombstones,
 )
+from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION
 from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
 
@@ -221,6 +222,7 @@ async def purge_expired_forgeproof_bundles(
                     forgeproof_bundles.c.proof_sha256,
                     forgeproof_bundles.c.created_at,
                     forgeproof_bundles.c.retention_until,
+                    forgeproof_bundles.c.payload_json,
                 ).where(forgeproof_bundles.c.tenant_id == tenant_id)
             )
         ).all()
@@ -229,7 +231,49 @@ async def purge_expired_forgeproof_bundles(
     invalid_deadline = 0
     missing_policy = 0
     deadline_assignments = {}
+    lineage_review_candidates = []
     for row in rows:
+        try:
+            payload = json.loads(row.payload_json)
+        except (TypeError, json.JSONDecodeError):
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        source_family_id = payload.get("source_family_id")
+        source_ref = payload.get("source_ref")
+        source_sha256 = payload.get("source_sha256")
+        bindings = payload.get("purpose_grant_bindings")
+        binding_shape_valid = (
+            isinstance(source_ref, str)
+            and bool(source_ref)
+            and isinstance(source_sha256, str)
+            and len(source_sha256) == 64
+            and all(char in "0123456789abcdef" for char in source_sha256)
+            and isinstance(bindings, list)
+            and len(bindings) == 2
+            and {binding.get("purpose") for binding in bindings if isinstance(binding, dict)}
+            == {"evaluation", "retention"}
+            and all(
+                isinstance(binding, dict)
+                and binding.get("source_ref") == source_ref
+                and binding.get("source_sha256") == source_sha256
+                and isinstance(binding.get("grant_id"), str)
+                and bool(binding["grant_id"])
+                for binding in bindings
+            )
+        )
+        if isinstance(source_family_id, str) and source_family_id and (
+            payload.get("proof_schema_version") != PROOF_SCHEMA_VERSION
+            or not binding_shape_valid
+        ):
+            lineage_review_candidates.append({
+                "bundle_id": row.bundle_id,
+                "proof_sha256": row.proof_sha256,
+                "proof_schema_version": payload.get("proof_schema_version"),
+                "created_at": row.created_at,
+                "source_family_id_sha256": sha256(source_family_id.encode()).hexdigest(),
+                "review_reason": "exact_source_grant_binding_missing_or_unsupported",
+            })
         if row.retention_until is None:
             if retention_days is None:
                 missing_policy += 1
@@ -316,7 +360,7 @@ async def purge_expired_forgeproof_bundles(
     missing_tombstones = len(set(purged_ids) - set(tombstones))
     return {
         "status": "review_required"
-        if invalid_deadline or missing_policy or changed or missing_tombstones
+        if invalid_deadline or missing_policy or changed or missing_tombstones or lineage_review_candidates
         else "complete",
         "tenant_id": tenant_id,
         "mode": "apply" if apply else "dry_run",
@@ -337,6 +381,14 @@ async def purge_expired_forgeproof_bundles(
             json.dumps(sorted(purged_ids)).encode()
         ).hexdigest(),
         "invalid_or_missing_deadline": invalid_deadline + missing_policy,
+        "lineage_review": {
+            "status": "review_required" if lineage_review_candidates else "clear",
+            "candidate_count": len(lineage_review_candidates),
+            "candidate_bundle_ids_sha256": sha256(
+                json.dumps(sorted(item["bundle_id"] for item in lineage_review_candidates)).encode()
+            ).hexdigest(),
+            "candidates": lineage_review_candidates,
+        },
         "changed_during_purge": changed,
         "missing_tombstones": missing_tombstones,
     }

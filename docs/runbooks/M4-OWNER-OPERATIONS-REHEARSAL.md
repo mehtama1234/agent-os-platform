@@ -145,8 +145,15 @@ evidenced.
 ### 8. Retention, tenant offboarding, and final review
 
 Run `python3 -m scripts.purge_vaultops_retention` and each applicable owner
-purge in dry-run mode first, review candidate counts and digest
-bindings, then apply only against the explicitly approved tenant and target.
+purge in dry-run mode first. Review candidate counts and digest bindings. For
+ForgeProof, inspect `forgeproof_bundles.lineage_review.candidates` and record
+each opaque bundle ID, proof digest, schema version, and source-family digest
+in the protected operations record. Reconcile v1/unbound bundles with the
+account owner; do not infer a grant from their family ID. Apply only against
+the explicitly approved tenant and target after the owner has confirmed the
+retention horizon and review disposition. Expired bundles are deleted to
+hash-only tombstones; unexpired legacy bundles remain unavailable for governed
+use and retain their existing deadline.
 Verify remaining tenant rows, revoked credentials, and restored immutability
 guards. Require a second operator to check evidence digests and scope. Record
 the outcome for every stage, including failures and unresolved external owners.

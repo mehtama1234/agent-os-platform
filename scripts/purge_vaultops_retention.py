@@ -138,6 +138,8 @@ async def run_purge(
         or report.get("trajectory_artifacts", {}).get("status") == "review_required"
         or report.get("integrity_receipts", {}).get("status") == "review_required"
         or report.get("forgeproof_bundles", {}).get("status") == "review_required"
+        or report.get("forgeproof_bundles", {}).get("lineage_review", {}).get("status")
+        == "review_required"
         or report.get("product_artifacts", {}).get("missing_policy", 0) > 0
         or report.get("product_artifacts", {}).get("invalid_deadline_or_created_at", 0) > 0
         or report.get("legacy_study_telemetry", {}).get("status")
@@ -156,6 +158,7 @@ async def run_purge(
             "expired trajectory integrity receipts deleted to hash-only immutable tombstones",
             "expired ForgeProof bundles deleted to hash-only immutable tombstones",
             "legacy ForgeProof deadlines assigned only from explicit tenant retention policy",
+            "source-family-linked ForgeProof bundles without exact v2 grant bindings listed for protected owner review",
             "expired Closed-Loop and Fast-Loop product artifacts deleted to immutable hash tombstones",
             "legacy product artifact deadlines assigned only from explicit tenant retention policy",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",

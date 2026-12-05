@@ -46,6 +46,12 @@ fanout. Hosted routes remain fail-closed.
   and fail closed as unsupported evidence; no data migration is required.
 - Legacy v1 bundles have no exact grant IDs, so a withdrawal cannot associate
   them to a specific grant; they require owner review under the retention path.
+- The owner retention command lists linked legacy or unsupported bundles in a
+  minimized `lineage_review` report with bundle ID, proof digest, schema version,
+  creation time, and a digest of the source-family ID. This report is an inventory
+  for protected owner review only: it does not infer grant IDs, validate historical
+  authority, or make a bundle eligible. Apply mode does not silently bind legacy
+  bundles to grants.
 - The `VerifyPatchRequest` OpenAPI contract documents the linked-run fields.
 - Overall trajectory eligibility, hosted operation, and deletion completion
   remain disabled.
