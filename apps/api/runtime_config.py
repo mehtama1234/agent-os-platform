@@ -4,6 +4,7 @@ import json
 import math
 import os
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,38 @@ def validate_slo_thresholds(thresholds, tenant_ids):
                 or value > high
             ):
                 raise ValueError(f"PILOT_SLO_THRESHOLDS.{name} has an invalid value")
+
+
+def validate_slo_alert_webhooks(webhooks, tenant_ids, threshold_tenants=None):
+    """Validate tenant-owned HTTPS destinations and signing keys."""
+    if not isinstance(webhooks, dict):
+        raise ValueError("PILOT_SLO_ALERT_WEBHOOKS must map tenant IDs to destinations")
+    if set(webhooks) - set(tenant_ids):
+        raise ValueError("PILOT_SLO_ALERT_WEBHOOKS contains an unknown tenant")
+    if threshold_tenants is not None and set(webhooks) - set(threshold_tenants):
+        raise ValueError("PILOT_SLO_ALERT_WEBHOOKS requires configured SLO thresholds")
+    for tenant, config in webhooks.items():
+        if not isinstance(config, dict) or set(config) != {"url", "secret"}:
+            raise ValueError(f"PILOT_SLO_ALERT_WEBHOOKS for {tenant} has invalid fields")
+        if (
+            not isinstance(config["secret"], str)
+            or len(config["secret"]) < 32
+            or len(config["secret"]) > 512
+        ):
+            raise ValueError("PILOT_SLO_ALERT_WEBHOOKS secrets must be 32-512 characters")
+        if not isinstance(config["url"], str):
+            raise ValueError("PILOT_SLO_ALERT_WEBHOOKS URLs must use HTTPS")
+        parsed = urlsplit(config["url"])
+        if (
+            parsed.scheme != "https"
+            or len(config["url"]) > 2048
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("PILOT_SLO_ALERT_WEBHOOKS URLs must be clean HTTPS URLs")
 
 
 def validate_reviewer_config(tokens, reviewers):

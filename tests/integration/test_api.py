@@ -402,6 +402,13 @@ def test_slo_endpoint_applies_configured_thresholds_only_to_their_tenant(tmp_pat
     with TestClient(app) as client:
         first = client.get("/v1/platform/slo", headers=ALPHA).json()
         assert first["alert_evaluation"]["state"] == "firing"
+        assert first["alert_delivery"] == {
+            "configured": False,
+            "state": "unknown",
+            "pending_events": 0,
+            "last_delivery": "none",
+            "last_error_code": None,
+        }
         second = client.get("/v1/platform/slo", headers=ALPHA).json()
         assert second["alert_evaluation"]["state"] == "ok"
         beta = client.get("/v1/platform/slo", headers=BETA).json()

@@ -24,6 +24,7 @@ from packages.core.database import (
 )
 from apps.api.telemetry import PilotTelemetry, study_telemetry
 from apps.api.service_telemetry import ServiceTelemetry, service_request_telemetry
+from apps.api.service_slo_alerts import slo_alert_outbox, slo_alert_state
 from apps.api.vaultops_studies import purge_expired_studies
 from apps.api.shadow_reviews import events, purge_review_events
 from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
@@ -489,6 +490,27 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                             error_count=0,
                             duration_ms_total=1,
                             duration_ms_max=1,
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(slo_alert_state).values(
+                            tenant_id="tenant-a", state="firing", updated_at="now"
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(slo_alert_outbox).values(
+                            event_id=uuid4().hex,
+                            tenant_id="tenant-a",
+                            state="firing",
+                            payload={"schema": "service-slo-alert/v1"},
+                            created_at="now",
+                            next_attempt_at="now",
                         )
                     )
             from tests.unit.test_trajectory_manifest import make_manifest

@@ -2736,7 +2736,7 @@ paths:
       tags:
       - platform
       summary: Read Tenant Service SLO Metrics
-      description: Read durable tenant-scoped request counts, server errors, latency aggregates, and optional tenant-configured alert evaluation for a bounded recent window.
+      description: Read durable tenant-scoped request counts, server errors, latency aggregates, optional tenant-configured alert evaluation, and signed webhook delivery status for a bounded recent window.
       operationId: read_service_slo_v1_platform_slo_get
       parameters:
       - name: window_minutes

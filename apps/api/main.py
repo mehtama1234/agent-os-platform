@@ -84,9 +84,11 @@ from .runtime_config import (
     validate_reviewer_config,
     validate_tenant_keys,
     validate_slo_thresholds,
+    validate_slo_alert_webhooks,
 )
 from .telemetry import PilotTelemetry
 from .service_telemetry import ServiceTelemetry, evaluate_slo
+from .service_slo_alerts import ServiceSloAlertDispatcher
 from .vaultops_controls import VaultOpsWriteControls
 from .learning_controls import LearningControls
 from .purpose_consent import (
@@ -201,6 +203,13 @@ def create_app(url=None, access=None):
         os.getenv("PILOT_SLO_THRESHOLDS", "{}"), "PILOT_SLO_THRESHOLDS"
     )
     validate_slo_thresholds(slo_thresholds, tokens.keys())
+    slo_alert_webhooks = parse_json_mapping(
+        os.getenv("PILOT_SLO_ALERT_WEBHOOKS", "{}"),
+        "PILOT_SLO_ALERT_WEBHOOKS",
+    )
+    validate_slo_alert_webhooks(
+        slo_alert_webhooks, tokens.keys(), threshold_tenants=slo_thresholds
+    )
     policy = get_policy()
 
     @asynccontextmanager
@@ -232,6 +241,7 @@ def create_app(url=None, access=None):
         app.state.tito_proxy = tito_proxy
         recovery_worker = None
         telemetry_retention_worker = None
+        slo_alert_worker = None
         if (
             runtime.environment in {"staging", "production"}
             and tokens
@@ -244,6 +254,10 @@ def create_app(url=None, access=None):
             telemetry_retention_worker = asyncio.create_task(
                 service_telemetry.run_retention_worker(list(tokens.keys()))
             )
+        if runtime.environment in {"staging", "production"} and (
+            set(slo_thresholds) & set(slo_alert_webhooks)
+        ):
+            slo_alert_worker = asyncio.create_task(slo_alert_dispatcher.run_worker())
         try:
             yield
         finally:
@@ -257,6 +271,9 @@ def create_app(url=None, access=None):
                 await asyncio.gather(
                     telemetry_retention_worker, return_exceptions=True
                 )
+            if slo_alert_worker is not None:
+                slo_alert_worker.cancel()
+                await asyncio.gather(slo_alert_worker, return_exceptions=True)
             await journal.engine.dispose()
 
     app = FastAPI(title="Agent OS", lifespan=lifespan)
@@ -312,9 +329,13 @@ def create_app(url=None, access=None):
             )
     telemetry = PilotTelemetry(journal.engine)
     service_telemetry = ServiceTelemetry(journal.engine)
+    slo_alert_dispatcher = ServiceSloAlertDispatcher(
+        journal.engine, service_telemetry, slo_thresholds, slo_alert_webhooks
+    )
     app.state.runtime = runtime
     app.state.telemetry = telemetry
     app.state.service_telemetry = service_telemetry
+    app.state.service_slo_alerts = slo_alert_dispatcher
     app.state.vaultops_write_controls = write_controls
     app.state.learning_controls = learning_controls
     app.state.purpose_consents = purpose_consents
@@ -709,6 +730,7 @@ def create_app(url=None, access=None):
         snapshot["alert_evaluation"] = evaluate_slo(
             snapshot, slo_thresholds.get(owner, {})
         )
+        snapshot["alert_delivery"] = await slo_alert_dispatcher.delivery_status(owner)
         return snapshot
 
     async def load(owner, key, *, run=True):
