@@ -92,7 +92,7 @@ consent, adjudication, external deletion, or measured business value.
 | Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
 | M5 partner study | No partner-authorized cohort or outcome evidence is recorded | Named partner owner and finance adjudicator, signed purpose/retention terms, authorized consecutive records, frozen protocol, held-out report and deletion evidence |
 
-**Hosted route matrix (ADRs-069, -071, -072, -073):** the fail-closed
+**Hosted route matrix (ADRs-069, -071, -072, -073, -074):** the fail-closed
 staging/production classifier enumerates every registered route under sensitive
 product/data namespaces. Held routes require tenant auth, return `503` with
 `Cache-Control: no-store`, and have positive and negative matrix coverage.
@@ -581,3 +581,17 @@ The five-stage M4 rehearsal passed on `046f79f`; its mode-0600 receipt is
 `3e898474bd5f858c660639deca42b33f47fc71ada45e730d80797a394672037b`. Hosted
 PostgreSQL restore, source authority/coverage, alert receiver/on-call, and partner
 study remain `not_run`.
+
+**M3 lineage and retention increment (ADR-074 / commit `0ec2d9a` / commit
+`15bbd03`):** Closed-Loop cycles now bind to declared source families; family
+withdrawal purges matching cycles to immutable product-artifact tombstones, and
+restore quarantine blocks unresolved legacy lineage. The owner retention report
+now lists missing, malformed, or mismatched family bindings with minimized
+identifiers and digests, and propagates the condition as `review_required`.
+The M4 runbook and retention inventory specify authoritative owner review and
+keep hosted Closed-Loop held while review is open. Syntax compilation and
+`git diff --check` passed; tests were not run in this increment. This closes a
+repository-owned visibility gap only. Next, continue the M3 exact-purpose route
+and lineage matrix plus remaining restore/deletion reconciliation; hosted
+authority, external-copy deletion, qualified providers, and the M5 partner
+study remain unverified.
