@@ -185,6 +185,17 @@ def test_withdrawal_immediately_invalidates_dependent_checkpoint(client):
     assert stored_evaluation["payload_purged"] is True
     assert "decisions" not in stored_evaluation
     assert stored_evaluation["external_checkpoint_deletion"] == "not_verified"
+    worklist = client.app.state.training_invalidations.provider_checkpoint_deletion_worklist(
+        "tenant-a"
+    )
+    assert worklist["external_deletion_verified"] is False
+    assert worklist["unresolved_checkpoint_job_count"] == 0
+    assert len(worklist["entries"]) == 1
+    worklist_entry = worklist["entries"][0]
+    assert worklist_entry["checkpoint_id"] == job["checkpoint"]["checkpoint_id"]
+    assert worklist_entry["affected_job_ids"] == [job["job_id"]]
+    assert worklist_entry["external_deletion_status"] == "not_verified"
+    assert run_id not in json.dumps(worklist)
     assert train(client, run_id).status_code == 409
     with pytest.raises(Exception, match="training invalidation records are immutable"):
         with client.app.state.training_invalidations.database.connect("tenant-a") as connection:

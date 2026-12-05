@@ -104,3 +104,42 @@ class TrainingInvalidationStore:
                 (tenant_id, job_id),
             ).fetchall()
         return [dict(row._mapping) for row in rows]
+
+    def provider_checkpoint_deletion_worklist(self, tenant_id: str) -> dict:
+        """Build a minimized, owner-only worklist from immutable invalidations."""
+        from collections import defaultdict
+
+        rows_by_checkpoint = defaultdict(lambda: {"jobs": set(), "reasons": set()})
+        unresolved_jobs = set()
+        with self.database.connect(tenant_id) as connection:
+            rows = connection.execute(
+                "SELECT job_id, checkpoint_id, reason FROM training_invalidations "
+                "WHERE tenant_id = ? ORDER BY checkpoint_id, job_id",
+                (tenant_id,),
+            ).fetchall()
+        for row in rows:
+            job_id, checkpoint_id, reason = row
+            if not checkpoint_id:
+                unresolved_jobs.add(job_id)
+                continue
+            entry = rows_by_checkpoint[checkpoint_id]
+            entry["jobs"].add(job_id)
+            entry["reasons"].add(reason)
+        return {
+            "format": "provider-checkpoint-deletion-worklist/v1",
+            "tenant_id": tenant_id,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "entries": [
+                {
+                    "artifact_type": "training_checkpoint",
+                    "provider": "owner_identifies",
+                    "checkpoint_id": checkpoint_id,
+                    "affected_job_ids": sorted(entry["jobs"]),
+                    "invalidation_reasons": sorted(entry["reasons"]),
+                    "external_deletion_status": "not_verified",
+                }
+                for checkpoint_id, entry in sorted(rows_by_checkpoint.items())
+            ],
+            "unresolved_checkpoint_job_count": len(unresolved_jobs),
+            "external_deletion_verified": False,
+        }
