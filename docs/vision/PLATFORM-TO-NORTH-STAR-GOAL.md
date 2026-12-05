@@ -334,3 +334,22 @@ backend invariants, container build, and browser E2E. This is synthetic evidence
 Tenant-approved hosted policies, backup/external-copy cleanup, and a hosted restore
 exercise remain open. Continue with provider deletion receipt intake/review and
 owner adoption, retention, and custody checks for generated recovery manifests.
+
+**M3 VaultOps review-event revocation slice (commit `5ba2f13`):** new shadow
+decision events bind to the exact source references used for the decision. When
+an evaluation or retention grant is withdrawn, matching event payloads are
+compare-and-swap replaced with digest-only tombstones; audit history exposes
+those tombstones, age-based purge skips them, and current review reports do not
+resurrect a purged decision. Unbound historical events are counted for review
+and never inferred to have a grant. The public response strips internal source
+bindings, and the legacy hosted shadow routes remain held at 503. Focused shadow
+decision, purpose grant, and hosted route checks passed (19 tests); the integrated
+clean-checkout M4 synthetic rehearsal at this commit passed all five stages,
+including 106 tests across its four pytest stages and pilot dry-run smoke. Its
+mode-0600 receipt is `/workspace/M4-synthetic-rehearsal-5ba2f13.json`, with
+evidence digest
+`aa2d0c000fe6b99dbfc9de3e95c0b689c3954759ea7123d697680b097237a117`.
+Hosted PostgreSQL restore, account-approved source authority/coverage, alert
+receiver/on-call, and partner study remain `not_run`. Continue the M3 exact-purpose
+route matrix and repository-owned restore/deletion reconciliation; do not treat
+synthetic rehearsal as hosted or partner evidence.
