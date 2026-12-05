@@ -439,3 +439,17 @@ restore stage passed 55 tests. The mode-0600 receipt is
 `f57b4554aa0a54c3f166501e01fb7a30f310620895c900c2e495d5b653321d5b`. Hosted
 PostgreSQL restore, source authority/coverage, alert receiver/on-call, and partner
 study remain `not_run`.
+
+At commit `38b99c7`, ADR-069 releases exactly one hosted product-data read:
+`GET /v1/citedesk/pilot/corpus`, which returns the checked-in synthetic corpus
+under tenant authentication with `Cache-Control: no-store`. OpenAPI no longer
+claims that this exact operation returns the purpose-hold 503. All other
+CiteDesk operations, including any custom questions, claims, or documents,
+remain held; the operation matrix and staging/production tenant-scope tests
+pass. The consent/OpenAPI/route/CiteDesk focused checks passed (20 tests). The
+clean-checkout M4 synthetic rehearsal also passed all five stages, with 55
+withdrawal/restore tests. Its mode-0600 receipt is
+`/workspace/M4-synthetic-rehearsal-38b99c7.json`, evidence digest
+`e64b4d54c5f64f1d918feb2eeb58269faa9eb4ec68ad410d81cde8c539cf37d7`. Hosted
+PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
+partner study remain `not_run`.
