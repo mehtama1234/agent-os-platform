@@ -551,3 +551,8 @@ and is purged to an explicit tombstone. Focused CiteDesk, trajectory, VaultOps,
 and OpenAPI checks pass (118 tests). The hosted persistence routes remain held.
 Account-owner-approved source scope and retention, external deletion, and partner
 study evidence remain unprovided and are not credited as complete.
+The five-stage M4 synthetic rehearsal passed on `926cd9a`; its mode-0600
+receipt is `/workspace/M4-synthetic-rehearsal-926cd9a.json`, with digest
+`d2373a01c1091f8bedc6d693cfebd330bb7b424e011449d1708acaf0a6064b59`. Hosted
+PostgreSQL restore, source authority/coverage, alert receiver/on-call, and partner
+study remain `not_run`.
