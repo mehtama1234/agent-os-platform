@@ -1082,10 +1082,11 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 "--tenant", "tenant-b",
                 "--output", str(archive),
             ],
-            check=True,
+            check=False,
             capture_output=True,
             text=True,
         )
+        assert recovery_result.returncode == 0, recovery_result.stderr
         assert "1 ineligible job payloads scrubbed" in recovery_result.stdout
         assert archive.stat().st_size > 0
     finally:
