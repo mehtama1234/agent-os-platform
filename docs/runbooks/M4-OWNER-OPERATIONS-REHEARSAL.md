@@ -162,6 +162,13 @@ ambiguous or was abandoned; reconcile it with the named provider operator and
 repeat withdrawal after recording the resolution. If both counts are zero but
 status remains `review_required`, reconcile the reported lineage findings with
 the owner. Do not infer that zero counts prove provider-side deletion.
+For protected local reconciliation, export the exact request IDs and provider
+call states to approved custody with
+`python3 -m scripts.export_tito_withdrawal_worklist --tenant TENANT --grant-id GRANT_ID --out /secure/path/tito-withdrawal.json`.
+The command requires `APP_DATABASE_URL`, creates a mode-0600 file without
+overwriting, and prints only counts and digests. Keep the file out of Git and
+share it only with the named authorized operator; it does not authorize replay
+or prove external deletion.
 The durable capture transaction rechecks and locks all three exact grants;
 grant withdrawal takes the same grant-row lock. If a completion returns after
 revocation, the turn is not persisted, the local provider response is cleared,

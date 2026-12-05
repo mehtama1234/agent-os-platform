@@ -40,6 +40,9 @@ payload purge.
   `dispatching` or absent, leave it pending. `ambiguous` or operator-abandoned
   calls are tombstoned locally but remain an explicit provider-outcome review
   item.
+- Provide an owner-run mode-0600 worklist export for pending run, turn, request,
+  and provider-call states. Keep exact identifiers out of withdrawal responses;
+  the API returns only counts and candidate-key digests.
 - Preserve unbound historical and synthetic local rows for retention review;
   this does not make them available to governed hosted reads.
 - Keep hosted TITO routes held pending owner authority, approved retention,

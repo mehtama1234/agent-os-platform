@@ -656,7 +656,8 @@ returns a separate review count for ambiguous or abandoned provider outcomes.
 Settled contract-invalid results are tombstoned and scrubbed, while transport
 errors remain pending. The TITO router now advertises `no-store` for successful
 and common error responses, with runtime middleware covering all route
-responses.
+responses. An owner-only mode-0600 export now maps pending run/turn/request IDs
+to local provider-call states without exposing them in the API response.
 Static Python compilation and `git diff --check` pass; tests were not run.
 Provider operations already in flight still need settlement and local-cache
 reconciliation, so this change does not claim hosted revocation readiness or
