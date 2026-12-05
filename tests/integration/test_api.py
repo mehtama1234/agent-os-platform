@@ -217,6 +217,8 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         ("post", "/v1/trajectories"),
         ("get", "/v1/trajectories/{trajectory_id}"),
         ("get", "/v1/trajectories/{trajectory_id}/integrity"),
+        ("post", "/v1/trajectories/{trajectory_id}/integrity/receipts"),
+        ("get", "/v1/trajectories/{trajectory_id}/integrity/receipts/{receipt_id}"),
         ("post", "/v1/trajectory-splits"),
         ("get", "/v1/trajectory-splits/{split_id}"),
     ]
@@ -590,6 +592,11 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     assert payload["evaluation_eligible"] is False
     assert payload["training_eligible"] is False
     assert "Create a persisted fixture run" not in report.text
+    rejected_receipt = api.post(
+        f"/v1/trajectories/{trajectory['trajectory_id']}/integrity/receipts"
+    )
+    assert rejected_receipt.status_code == 409
+    assert "four-product" in rejected_receipt.json()["detail"]
 
     different_family = {
         **trajectory,

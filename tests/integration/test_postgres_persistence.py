@@ -20,6 +20,7 @@ from packages.core.database import (
     tito_provider_calls,
     tito_requests,
     tito_turns,
+    trajectory_integrity_receipts,
 )
 from apps.api.telemetry import PilotTelemetry, study_telemetry
 from apps.api.service_telemetry import ServiceTelemetry, service_request_telemetry
@@ -499,6 +500,39 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             await trajectory_store.put("tenant-a", trajectory)
             assert await trajectory_store.get("tenant-a", trajectory.trajectory_id)
             assert await trajectory_store.get("tenant-b", trajectory.trajectory_id) is None
+            receipt_id = uuid4().hex
+            async with journal.engine.begin() as connection:
+                await set_tenant_context(connection, "tenant-a")
+                await connection.execute(
+                    insert(trajectory_integrity_receipts).values(
+                        tenant_id="tenant-a",
+                        trajectory_id=trajectory.trajectory_id,
+                        receipt_id=receipt_id,
+                        manifest_sha256="a" * 64,
+                        receipt_sha256="b" * 64,
+                        schema_version="trajectory-integrity-receipt.v1",
+                        verifier_version="trajectory-evidence-verifier.v1",
+                        checked_at="now",
+                        receipt_json={"synthetic": True},
+                    )
+                )
+            async with journal.engine.connect() as connection:
+                await set_tenant_context(connection, "tenant-b")
+                hidden = await connection.execute(
+                    select(trajectory_integrity_receipts.c.receipt_id).where(
+                        trajectory_integrity_receipts.c.trajectory_id
+                        == trajectory.trajectory_id
+                    )
+                )
+                assert hidden.scalar_one_or_none() is None
+            with pytest.raises(Exception, match="immutable"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-a")
+                    await connection.execute(
+                        trajectory_integrity_receipts.update()
+                        .where(trajectory_integrity_receipts.c.receipt_id == receipt_id)
+                        .values(receipt_sha256="c" * 64)
+                    )
             with pytest.raises(Exception, match="row-level security"):
                 async with journal.engine.begin() as connection:
                     await set_tenant_context(connection, "tenant-b")

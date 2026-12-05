@@ -103,6 +103,81 @@ paths:
           description: Record integrity results; unsupported references are unavailable
         '404':
           description: Trajectory unavailable
+  /v1/trajectories/{trajectory_id}/integrity/receipts:
+    post:
+      summary: Record Trajectory Integrity Receipt
+      description: Persist a receipt only after the server verifies all current evidence.
+      operationId: record_trajectory_integrity_receipt_v1_trajectories__trajectory_id__integrity_receipts_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Trajectory Id
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '409':
+          description: Current four-product evidence verification failed
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/trajectories/{trajectory_id}/integrity/receipts/{receipt_id}:
+    get:
+      summary: Get Trajectory Integrity Receipt
+      operationId: get_trajectory_integrity_receipt_v1_trajectories__trajectory_id__integrity_receipts__receipt_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Trajectory Id
+      - name: receipt_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Receipt Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '404':
+          description: Integrity receipt unavailable
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/trajectories/{trajectory_id}/revoke:
     post:
       summary: Revoke a trajectory proposal and invalidate dependent splits

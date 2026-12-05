@@ -46,7 +46,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "d9b73a0c4e21"
+SCHEMA_REVISION = "f3c8a1d90247"
 
 metadata = MetaData()
 records = Table(
@@ -116,6 +116,22 @@ citedesk_evidence = Table(
         ["purpose_consent_grants.tenant_id", "purpose_consent_grants.grant_id"],
     ),
     PrimaryKeyConstraint("tenant_id", "evidence_id"),
+)
+
+# Immutable snapshots produced by the server-side four-product verifier.
+trajectory_integrity_receipts = Table(
+    "trajectory_integrity_receipts",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("trajectory_id", String, nullable=False),
+    Column("receipt_id", String(32), nullable=False),
+    Column("manifest_sha256", String(64), nullable=False),
+    Column("receipt_sha256", String(64), nullable=False),
+    Column("schema_version", String(64), nullable=False),
+    Column("verifier_version", String(128), nullable=False),
+    Column("checked_at", String, nullable=False),
+    Column("receipt_json", JSON, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "trajectory_id", "receipt_id"),
 )
 
 fast_loop_patches = Table(

@@ -41,6 +41,11 @@ from packages.plane3_flywheel.lineage import episode_origin
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.trajectory_manifest import TrajectoryManifest
 from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
+from packages.plane3_flywheel.integrity_index import (
+    TrajectoryIntegrityIndex,
+    manifest_digest,
+    receipt_payload,
+)
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.training_consent import (
     TrainingInvalidationStore,
@@ -282,6 +287,7 @@ def create_app(url=None, access=None):
         blind_reviewers,
         citedesk_evidence_store,
     )
+    integrity_index = TrajectoryIntegrityIndex(journal.engine)
     purpose_grantors = parse_json_mapping(
         os.getenv("AGENT_PURPOSE_GRANTORS", "{}"), "AGENT_PURPOSE_GRANTORS"
     )
@@ -312,6 +318,7 @@ def create_app(url=None, access=None):
     app.state.learning_controls = learning_controls
     app.state.purpose_consents = purpose_consents
     app.state.citedesk_evidence_store = citedesk_evidence_store
+    app.state.trajectory_integrity_index = integrity_index
     app.state.training_invalidations = training_invalidations
     app.state.vaultops_adjudication_receipts = adjudication_receipts
     app.state.auth_enforced = bool(tokens)
@@ -612,6 +619,84 @@ def create_app(url=None, access=None):
         revocation = await trajectories.get_revocation(owner, trajectory_id)
         result["revoked"] = revocation is not None
         return result
+
+    @app.post(
+        "/v1/trajectories/{trajectory_id}/integrity/receipts",
+        status_code=201,
+        responses={
+            **hosted_purpose_response,
+            409: {"description": "Current four-product evidence verification failed"},
+        },
+    )
+    async def record_trajectory_integrity_receipt(
+        trajectory_id: str, owner=Depends(tenant)
+    ):
+        """Persist a receipt only after the server verifies all current evidence."""
+        payload = await trajectories.get(owner, trajectory_id)
+        if payload is None:
+            raise HTTPException(404, "Trajectory unavailable")
+        if await trajectories.get_revocation(owner, trajectory_id):
+            raise HTTPException(409, "Revoked trajectories cannot receive integrity receipts")
+        manifest = TrajectoryManifest.model_validate(payload)
+        report = await evidence_verifier.verify(owner, manifest)
+        checks = report.get("record_integrity_checks", [])
+        if len(checks) != 4 or any(
+            check.get("record_integrity_status") != "matched" for check in checks
+        ):
+            raise HTTPException(409, "Current four-product evidence verification failed")
+        result = await integrity_index.record(owner, manifest, report)
+        return {
+            **result,
+            "receipt_integrity_valid": True,
+            "currently_verified": True,
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+        }
+
+    @app.get(
+        "/v1/trajectories/{trajectory_id}/integrity/receipts/{receipt_id}",
+        responses={
+            **hosted_purpose_response,
+            404: {"description": "Integrity receipt unavailable"},
+        },
+    )
+    async def get_trajectory_integrity_receipt(
+        trajectory_id: str, receipt_id: str, owner=Depends(tenant)
+    ):
+        stored = await integrity_index.get(owner, trajectory_id, receipt_id)
+        if stored is None:
+            raise HTTPException(404, "Integrity receipt unavailable")
+        manifest_payload = await trajectories.get(owner, trajectory_id)
+        revoked = await trajectories.get_revocation(owner, trajectory_id) is not None
+        current = False
+        current_sha256 = None
+        if manifest_payload is not None:
+            manifest = TrajectoryManifest.model_validate(manifest_payload)
+            current_sha256 = manifest_digest(manifest)
+            if not revoked:
+                report = await evidence_verifier.verify(owner, manifest)
+                latest = receipt_payload(
+                    owner, manifest, report, stored["receipt"].get("checked_at", "")
+                )
+                current = (
+                    stored["receipt_integrity_valid"]
+                    and current_sha256 == stored["receipt"]["manifest_sha256"]
+                    and latest["record_integrity_checks"]
+                    == stored["receipt"]["record_integrity_checks"]
+                    and len(latest["record_integrity_checks"]) == 4
+                    and all(
+                        item.get("record_integrity_status") == "matched"
+                        for item in latest["record_integrity_checks"]
+                    )
+                )
+        return {
+            **stored,
+            "currently_verified": current,
+            "revoked": revoked,
+            "current_manifest_sha256": current_sha256,
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+        }
 
     @app.post("/v1/trajectories/{trajectory_id}/revoke")
     async def revoke_trajectory(

@@ -1,4 +1,5 @@
 import json
+import base64
 import asyncio
 import hashlib
 from copy import deepcopy
@@ -196,6 +197,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
 ):
     monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"],"beta":["Other"]}')
     monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Coord"]}')
+    monkeypatch.setenv("CITEDESK_ARTIFACT_KEY", base64.urlsafe_b64encode(b"e" * 32).decode())
     db_url = "sqlite+aiosqlite:///" + (tmp_path / "receipts.db").as_posix()
     app = create_app(
         db_url,
@@ -295,16 +297,107 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
 
         family = receipt["source_family_id"]
 
+        # Build the remaining product records through their real local/test APIs so
+        # the cross-product receipt exercises each current verifier.
+        run_response = client.post(
+            "/v1/runs",
+            json={
+                "tenant_id": "demo",
+                "product": "scottystudio",
+                "task": "Create a synthetic persisted run",
+                "clarify_first": True,
+            },
+        )
+        assert run_response.status_code == 201, run_response.text
+        run_id = run_response.json()["run_id"]
+        database_path = app.state.journal.engine.url.database
+        import sqlite3
+        with sqlite3.connect(database_path) as connection:
+            revision, raw_document = connection.execute(
+                "SELECT revision, document FROM run_journal WHERE tenant = ? AND id = ?",
+                ("demo", run_id),
+            ).fetchone()
+        run_document = json.loads(raw_document)
+        run_digest = hashlib.sha256(
+            json.dumps(run_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+        ).hexdigest()
+
+        task = client.get("/v1/forgeproof/pilot/tasks").json()["tasks"][0]
+        proof_response = client.post(
+            "/v1/forgeproof/pilot/verify",
+            json={
+                "task_id": task["task_id"],
+                "candidate_code": task["clean_fix_code"],
+                "source_family_id": family,
+            },
+        )
+        assert proof_response.status_code == 200, proof_response.text
+        proof = proof_response.json()
+
+        docs = [{
+            "doc_id": "synthetic-policy-v1",
+            "text": "Synthetic return period is fourteen days.",
+            "effective_from": "2026-01-01T00:00:00Z",
+            "effective_until": "2027-01-01T00:00:00Z",
+        }]
+        claims = [{
+            "claim": "Returns are accepted for fourteen days.",
+            "citations": [{
+                "doc_id": docs[0]["doc_id"],
+                "sha256": hashlib.sha256(docs[0]["text"].encode()).hexdigest(),
+                "span": docs[0]["text"],
+            }],
+        }]
+        source_ref = "trajectory-synthetic-source"
+        prepared = client.post(
+            "/v1/citedesk/pilot/evidence/prepare",
+            json={"source_ref": source_ref, "documents": docs},
+        )
+        assert prepared.status_code == 200, prepared.text
+        citedesk_grants = []
+        for purpose in ("evaluation", "retention"):
+            grant_id = hashlib.sha256(f"{purpose}:{source_ref}".encode()).hexdigest()[:32]
+            grant = client.post("/v1/consents/grants", json={
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": source_ref,
+                "source_sha256": prepared.json()["source_sha256"],
+                "agreement_ref": "synthetic-only",
+                "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+            })
+            assert grant.status_code == 201, grant.text
+            citedesk_grants.append(grant_id)
+        citedesk_response = client.post("/v1/citedesk/pilot/evidence", json={
+            "source_ref": source_ref,
+            "source_family_id": family,
+            "as_of": "2026-06-01T00:00:00Z",
+            "documents": docs,
+            "claims": claims,
+            "evaluation_grant_id": citedesk_grants[0],
+            "retention_grant_id": citedesk_grants[1],
+            "retention_until": (datetime.now(timezone.utc) + timedelta(days=20)).isoformat(),
+        })
+        assert citedesk_response.status_code == 200, citedesk_response.text
+        citedesk = citedesk_response.json()
+        product_references = {
+            "scottystudio": (run_id, run_digest, f"run_journal:{revision}"),
+            "forgeproof": (proof["bundle_id"], proof["proof_sha256"], proof["proof_schema_version"]),
+            "citedesk": (citedesk["evidence_id"], citedesk["receipt_sha256"], citedesk["schema_version"]),
+            "vaultops": (receipt["record_id"], receipt["digest"], receipt["version"]),
+        }
+
         def manifest(trajectory_id, *, receipt_digest_value=None):
             refs = []
             for product in ("forgeproof", "vaultops", "citedesk", "scottystudio"):
-                is_vaultops = product == "vaultops"
+                record_id, digest, version = product_references[product]
+                if product == "vaultops" and receipt_digest_value:
+                    digest = receipt_digest_value
                 refs.append(
                     {
                         "product": product,
-                        "record_id": receipt["record_id"] if is_vaultops else f"{product}-unverified",
-                        "digest": (receipt_digest_value or receipt["digest"]) if is_vaultops else "a" * 64,
-                        "version": receipt["version"] if is_vaultops else "v1",
+                        "record_id": record_id,
+                        "digest": digest,
+                        "version": version,
                         "source_family_id": family,
                         # Caller assertions are deliberately false and are not trusted.
                         "independently_verified": False,
@@ -351,6 +444,29 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         assert verified["vaultops_adjudication_verified"] is True
         assert verified["evaluation_eligible"] is False
         assert verified["training_eligible"] is False
+
+        saved_receipt = client.post(
+            "/v1/trajectories/receipt-check/integrity/receipts"
+        )
+        assert saved_receipt.status_code == 201, saved_receipt.text
+        saved = saved_receipt.json()
+        assert saved["receipt_integrity_valid"] is True
+        assert saved["currently_verified"] is True
+        assert saved["eligible_for_evaluation"] is False
+        assert saved["eligible_for_training"] is False
+        encoded_receipt = json.dumps(saved["receipt"], sort_keys=True)
+        assert "Refund cap" not in encoded_receipt
+        assert "reason" not in encoded_receipt
+        assert len(saved["receipt"]["evidence_references"]) == 4
+        receipt_id = saved["receipt_id"]
+        assert client.get(
+            f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
+        ).json()["currently_verified"] is True
+        client.headers["Authorization"] = "Bearer beta-coord"
+        assert client.get(
+            f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
+        ).status_code == 404
+        client.headers["Authorization"] = "Bearer coord"
 
         tampered = client.post(
             "/v1/trajectories",
@@ -400,6 +516,32 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         )
         assert vaultops_revoked["record_integrity_status"] == "revoked"
         assert revoked["evaluation_eligible"] is False
+        invalidated_receipt = client.get(
+            f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
+        )
+        assert invalidated_receipt.status_code == 200
+        assert invalidated_receipt.json()["currently_verified"] is False
+        assert invalidated_receipt.json()["eligible_for_training"] is False
+        with sqlite3.connect(database_path) as connection:
+            raw_receipt = connection.execute(
+                "SELECT receipt_json FROM trajectory_integrity_receipts WHERE tenant_id = ? AND receipt_id = ?",
+                ("demo", receipt_id),
+            ).fetchone()[0]
+            tampered_payload = json.loads(raw_receipt)
+            tampered_payload["source_family_id"] = "tampered-family"
+            connection.execute(
+                "DROP TRIGGER trajectory_integrity_receipts_immutable_update"
+            )
+            connection.execute(
+                "UPDATE trajectory_integrity_receipts SET receipt_json = ? WHERE tenant_id = ? AND receipt_id = ?",
+                (json.dumps(tampered_payload), "demo", receipt_id),
+            )
+        tampered_index_receipt = client.get(
+            f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
+        )
+        assert tampered_index_receipt.status_code == 200
+        assert tampered_index_receipt.json()["receipt_integrity_valid"] is False
+        assert tampered_index_receipt.json()["currently_verified"] is False
 
         expired_revision, expired_study = asyncio.run(
             app.state.journal.load("demo", "blind-study-" + study_id)

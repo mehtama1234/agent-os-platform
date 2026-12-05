@@ -1,0 +1,153 @@
+"""Durable immutable snapshots of server-verified trajectory record identity."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from sqlalchemy import insert, select
+
+from packages.core.database import set_tenant_context, trajectory_integrity_receipts
+
+
+SCHEMA_VERSION = "trajectory-integrity-receipt.v1"
+VERIFIER_VERSION = "trajectory-evidence-verifier.v1"
+
+# The verifier report is intentionally reduced to metadata. Never persist source text,
+# claims, reviewer explanations, prompts, or provider payloads in this index.
+SAFE_CHECK_FIELDS = {
+    "product",
+    "record_id",
+    "record_integrity_status",
+    "digest_matches",
+    "version_matches",
+    "record_digest",
+    "record_version",
+    "source_snapshot_sha256",
+    "source_sha256",
+    "study_revision",
+    "claim_verification_status",
+    "sandbox_outcome_status",
+    "independent_adjudication_status",
+    "reason",
+}
+
+
+def canonical_digest(payload: dict) -> str:
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def manifest_digest(manifest) -> str:
+    return canonical_digest(manifest.model_dump(mode="json"))
+
+
+def receipt_payload(tenant_id: str, manifest, report: dict, checked_at: str) -> dict:
+    references_by_product = {ref.product: ref for ref in manifest.evidence}
+    checks = []
+    for check in report.get("record_integrity_checks", []):
+        safe_check = {key: check[key] for key in SAFE_CHECK_FIELDS if key in check}
+        reference = references_by_product.get(check.get("product"))
+        if reference is not None:
+            safe_check["observed_record_digest"] = check.get(
+                "record_digest", reference.digest
+            )
+            safe_check["observed_record_version"] = check.get(
+                "record_version", reference.version
+            )
+        checks.append(safe_check)
+    checks.sort(key=lambda item: item.get("product", ""))
+    references = [
+        {
+            "product": ref.product,
+            "record_id": ref.record_id,
+            "digest": ref.digest,
+            "version": ref.version,
+            "source_family_id": ref.source_family_id,
+        }
+        for ref in sorted(manifest.evidence, key=lambda item: item.product)
+    ]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "verifier_version": VERIFIER_VERSION,
+        "tenant_id": tenant_id,
+        "trajectory_id": manifest.trajectory_id,
+        "manifest_sha256": manifest_digest(manifest),
+        "source_family_id": manifest.source_family_id,
+        "evidence_references": references,
+        "record_integrity_checks": checks,
+        "evaluation_eligible": False,
+        "training_eligible": False,
+        "checked_at": checked_at,
+    }
+
+
+class TrajectoryIntegrityIndex:
+    def __init__(self, engine):
+        self.engine = engine
+
+    async def record(self, tenant_id: str, manifest, report: dict) -> dict:
+        if manifest.tenant_id != tenant_id:
+            raise PermissionError("integrity receipt tenant must match authenticated tenant")
+        checks = report.get("record_integrity_checks", [])
+        if (
+            len(checks) != 4
+            or {item.get("product") for item in checks}
+            != {ref.product for ref in manifest.evidence}
+            or any(
+                item.get("record_integrity_status") != "matched" for item in checks
+            )
+        ):
+            raise ValueError(
+                "integrity receipts require matched current checks for all four products"
+            )
+        receipt_id = uuid4().hex
+        checked_at = datetime.now(timezone.utc).isoformat()
+        payload = receipt_payload(tenant_id, manifest, report, checked_at)
+        digest = canonical_digest(payload)
+        async with self.engine.begin() as connection:
+            await set_tenant_context(connection, tenant_id)
+            await connection.execute(
+                insert(trajectory_integrity_receipts).values(
+                    tenant_id=tenant_id,
+                    trajectory_id=manifest.trajectory_id,
+                    receipt_id=receipt_id,
+                    manifest_sha256=payload["manifest_sha256"],
+                    receipt_sha256=digest,
+                    schema_version=SCHEMA_VERSION,
+                    verifier_version=VERIFIER_VERSION,
+                    checked_at=checked_at,
+                    receipt_json=payload,
+                )
+            )
+        return {"receipt_id": receipt_id, "receipt_sha256": digest, "receipt": payload}
+
+    async def get(self, tenant_id: str, trajectory_id: str, receipt_id: str) -> dict | None:
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            row = (
+                await connection.execute(
+                    select(trajectory_integrity_receipts).where(
+                        trajectory_integrity_receipts.c.tenant_id == tenant_id,
+                        trajectory_integrity_receipts.c.trajectory_id == trajectory_id,
+                        trajectory_integrity_receipts.c.receipt_id == receipt_id,
+                    )
+                )
+            ).mappings().one_or_none()
+        if row is None:
+            return None
+        payload = row["receipt_json"]
+        actual_digest = canonical_digest(payload)
+        return {
+            "receipt_id": receipt_id,
+            "receipt_sha256": row["receipt_sha256"],
+            "receipt": payload,
+            "receipt_integrity_valid": (
+                actual_digest == row["receipt_sha256"]
+                and row["manifest_sha256"] == payload.get("manifest_sha256")
+                and row["schema_version"] == payload.get("schema_version")
+                and row["verifier_version"] == payload.get("verifier_version")
+            ),
+        }
