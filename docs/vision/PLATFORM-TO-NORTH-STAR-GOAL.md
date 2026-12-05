@@ -530,3 +530,11 @@ contract and staging/production route matrix match the release. Focused
 CiteDesk, tenant-auth, purpose, and contract checks pass (26 tests). This is
 synthetic software evidence only; source authority, customer authorization,
 external-copy deletion, held-out outcomes, and M5 partner review remain open.
+
+The five-stage M4 synthetic rehearsal passed on commit `df61fea`; its protected
+mode-0600 receipt is `/workspace/M4-synthetic-rehearsal-df61fea.json`, with
+evidence digest
+`0a66cd6feda25149f2af106d862bedb1881f4e77ceecbff668d135b071bf7f31`. All five
+repo-only stages passed. Hosted PostgreSQL restore, source authority/coverage,
+alert receiver/on-call, and partner study remain `not_run` and retain their
+account-owner or partner actions in the receipt.
