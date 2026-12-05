@@ -860,9 +860,15 @@ def create_app(url=None, access=None):
         responses={
             **consent_authority_errors,
             404: {"model": PilotError, "description": "Purpose grant unavailable"},
+            200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}},
         },
     )
-    def get_purpose_grant(grant_id: str, auth=Depends(purpose_grantor)):
+    def get_purpose_grant(
+        grant_id: str,
+        response: Response,
+        auth=Depends(purpose_grantor),
+    ):
+        response.headers["Cache-Control"] = "no-store"
         owner, _ = auth
         grant = purpose_consents.get(owner, grant_id)
         if grant is None:

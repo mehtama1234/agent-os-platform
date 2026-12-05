@@ -13,8 +13,10 @@ from packages.products.vaultops.intents import IntentLedger, WriteMandate
 from packages.products.vaultops.reconciler import WriteReconciler
 
 
-def _make_client() -> TestClient:
-    reset_write_runtime()
+def _make_client(db_url: str) -> TestClient:
+    # Other integration suites construct apps with durable SQLite storage;
+    # give this router test an isolated database rather than inheriting it.
+    reset_write_runtime(db_url=db_url)
     app = FastAPI()
     app.include_router(router)
     return TestClient(app)
@@ -173,8 +175,8 @@ def test_out_of_order_webhook_contradiction_and_operator_resolution():
     assert provider.total_refunded_cents("ch_ooo") == 2200
 
 
-def test_fastapi_router_execute_chaos_reconcile_and_list():
-    client = _make_client()
+def test_fastapi_router_execute_chaos_reconcile_and_list(tmp_path):
+    client = _make_client(f"sqlite:///{tmp_path / 'vaultops-router.sqlite3'}")
 
     # 1. Execute a normal supervised refund
     exec_resp = client.post(

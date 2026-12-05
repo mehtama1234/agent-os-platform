@@ -52,6 +52,11 @@ def test_named_grantor_creates_idempotent_source_bound_grant(consent_client):
     assert record["status"] == "active"
     assert record["source_sha256"] == "b" * 64
     assert "raw_records" not in record
+    loaded = consent_client.get(
+        f"/v1/consents/grants/{record['grant_id']}", headers=headers
+    )
+    assert loaded.status_code == 200
+    assert loaded.headers["cache-control"] == "no-store"
     replay = consent_client.post("/v1/consents/grants", headers=headers, json=body)
     assert replay.status_code == 201
     assert replay.json() == record
