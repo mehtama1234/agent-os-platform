@@ -615,9 +615,37 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
         def fetchall(self):
             return self.rows
 
+        def fetchone(self):
+            return self.rows[0] if self.rows else None
+
     statements = []
     citedesk_purged = False
     forgeproof_purged = False
+    vaultops_receipt_deleted = False
+    vaultops_study_deleted = False
+    vaultops_receipt_family = "family-withdrawn"
+    vaultops_receipt_payload = {
+        "tenant_id": "tenant-a",
+        "study_id": "study-1",
+        "case_id": "case-1",
+        "source_family_id": "family-withdrawn",
+        "receipt_version": "v1",
+    }
+
+    def vaultops_receipt_record():
+        payload = {
+            **vaultops_receipt_payload,
+            "source_family_id": vaultops_receipt_family,
+        }
+        receipt_digest = hashlib.sha256(
+            json.dumps(
+                payload,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        return payload, receipt_digest
     split = {
         "schema_version": "grouped-split.v1",
         "tenant_id": "tenant-a",
@@ -642,6 +670,8 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
         def execute(self, statement, *_args):
             nonlocal citedesk_purged
             nonlocal forgeproof_purged
+            nonlocal vaultops_receipt_deleted, vaultops_study_deleted
+            nonlocal vaultops_receipt_family
             statement = str(statement)
             statements.append(statement)
             if "FROM forgeproof_bundles AS b" in statement:
@@ -650,6 +680,33 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
                 return Result([("tenant-a", "bundle-a", "e" * 64, "family-withdrawn")])
             if "FROM forgeproof_bundle_tombstones" in statement:
                 return Result([("bundle-a", "e" * 64, "family-withdrawn", "source_family_withdrawn")])
+            if "WHERE id LIKE 'blind-study-'" in statement:
+                if vaultops_study_deleted:
+                    return Result([])
+                return Result([
+                    ("tenant-a", "blind-study-study-1", 4,
+                     {"study_id": "study-1", "protocol": {"cohort_ref": "family-withdrawn"}})
+                ])
+            if statement.startswith("INSERT INTO vaultops_adjudication_tombstones"):
+                return Result(rowcount=1)
+            if statement.startswith("DELETE FROM vaultops_adjudication_receipts"):
+                vaultops_receipt_deleted = True
+                return Result(rowcount=1)
+            if statement.startswith("SELECT receipt_sha256, source_family_id, receipt_version"):
+                payload, receipt_digest = vaultops_receipt_record()
+                return Result([(receipt_digest, payload["source_family_id"], "v1", "source_family_withdrawn")])
+            if "FROM vaultops_adjudication_receipts" in statement:
+                if vaultops_receipt_deleted:
+                    return Result([])
+                payload, receipt_digest = vaultops_receipt_record()
+                return Result([
+                    ("tenant-a", "study-1", "case-1", receipt_digest, payload)
+                ])
+            if statement.startswith("DELETE FROM run_journal"):
+                vaultops_study_deleted = True
+                return Result(rowcount=1)
+            if statement.startswith("SELECT id FROM run_journal"):
+                return Result([])
             if statement.startswith("DELETE FROM forgeproof_bundles"):
                 forgeproof_purged = True
                 return Result(rowcount=1)
@@ -692,11 +749,28 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert dry_run["citedesk_evidence_purged"] == 0
     assert dry_run["forgeproof_bundle_candidates"] == 1
     assert dry_run["forgeproof_bundles_purged"] == 0
+    assert dry_run["vaultops_study_candidates"] == 1
+    assert dry_run["vaultops_receipt_candidates"] == 1
     assert not any(statement.startswith(("UPDATE", "DELETE")) for statement in statements)
+
+    vaultops_receipt_family = "family-other"
+    statements.clear()
+    mismatch = verify_postgres_backup._verify_restored_source_family_split_quarantine(
+        "postgresql://admin@db.example/source", "restored", apply=False
+    )
+    assert mismatch["lineage_review_candidate_count"] == 1
+    with pytest.raises(RuntimeError, match="unresolved source-family lineage"):
+        verify_postgres_backup._verify_restored_source_family_split_quarantine(
+            "postgresql://admin@db.example/source", "restored", apply=True
+        )
+    assert not any(statement.startswith(("UPDATE", "DELETE", "INSERT")) for statement in statements)
 
     statements.clear()
     citedesk_purged = False
     forgeproof_purged = False
+    vaultops_receipt_deleted = False
+    vaultops_study_deleted = False
+    vaultops_receipt_family = "family-withdrawn"
     applied = verify_postgres_backup._verify_restored_source_family_split_quarantine(
         "postgresql://admin@db.example/source", "restored", apply=True
     )
@@ -705,6 +779,8 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert applied["integrity_receipts_purged"] == 1
     assert applied["citedesk_evidence_purged"] == 1
     assert applied["forgeproof_bundles_purged"] == 1
+    assert applied["vaultops_studies_purged"] == 1
+    assert applied["vaultops_receipts_purged"] == 1
     assert applied["citedesk_evidence_candidate_ids_sha256"] == hashlib.sha256(
         json.dumps([("tenant-a", "evidence-a")], separators=(",", ":")).encode()
     ).hexdigest()
@@ -713,6 +789,12 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert applied["quarantined_integrity_receipt_ids"] == {"tenant-a": {"r" * 32}}
     assert applied["quarantined_citedesk_ids"] == {"tenant-a": {"evidence-a"}}
     assert applied["quarantined_forgeproof_ids"] == {"tenant-a": {"bundle-a"}}
+    assert applied["quarantined_vaultops_study_keys"] == {
+        "tenant-a": {"blind-study-study-1"}
+    }
+    assert applied["quarantined_vaultops_receipt_keys"] == {
+        "tenant-a": {("study-1", "case-1")}
+    }
 
 
 def test_restore_fingerprint_excludes_quarantined_product_rows(monkeypatch):
@@ -726,15 +808,26 @@ def test_restore_fingerprint_excludes_quarantined_product_rows(monkeypatch):
             ("tenant-a", "bundle-a", "proof", "family-withdrawn")
         ],
         "source_family_withdrawals": [("tenant-a", "family-withdrawn")],
+        "run_journal": [
+            ("tenant-a", "blind-study-study-1", 4, {"protocol": {"cohort_ref": "family-withdrawn"}}),
+            ("tenant-a", "blind-study-clean", 1, {"protocol": {"cohort_ref": "family-clean"}}),
+        ],
+        "vaultops_adjudication_receipts": [
+            ("tenant-a", "study-1", "case-1", "receipt-digest"),
+            ("tenant-a", "study-2", "case-2", "other-digest"),
+        ],
+        "vaultops_adjudication_tombstones": [
+            ("tenant-a", "study-1", "case-1", "receipt-digest"),
+        ],
     }
     tables = [
-        (name, "tenant_id", ["tenant_id", "record_id"], columns)
-        for name, columns in (
-            ("citedesk_evidence", ["tenant_id", "evidence_id", "payload_ciphertext"]),
-            ("forgeproof_bundles", ["tenant_id", "bundle_id", "proof_sha256", "payload_json"]),
-            ("forgeproof_bundle_tombstones", ["tenant_id", "bundle_id", "proof_sha256", "source_family_id"]),
-            ("source_family_withdrawals", ["tenant_id", "source_family_id"]),
-        )
+        ("citedesk_evidence", "tenant_id", ["tenant_id", "evidence_id"], ["tenant_id", "evidence_id", "payload_ciphertext"]),
+        ("forgeproof_bundles", "tenant_id", ["tenant_id", "bundle_id"], ["tenant_id", "bundle_id", "proof_sha256", "payload_json"]),
+        ("forgeproof_bundle_tombstones", "tenant_id", ["tenant_id", "bundle_id"], ["tenant_id", "bundle_id", "proof_sha256", "source_family_id"]),
+        ("source_family_withdrawals", "tenant_id", ["tenant_id", "source_family_id"], ["tenant_id", "source_family_id"]),
+        ("run_journal", "tenant", ["tenant", "id"], ["tenant", "id", "revision", "document"]),
+        ("vaultops_adjudication_receipts", "tenant_id", ["tenant_id", "study_id", "case_id"], ["tenant_id", "study_id", "case_id", "receipt_sha256"]),
+        ("vaultops_adjudication_tombstones", "tenant_id", ["tenant_id", "study_id", "case_id"], ["tenant_id", "study_id", "case_id", "receipt_sha256"]),
     ]
 
     class Result:
@@ -796,6 +889,8 @@ def test_restore_fingerprint_excludes_quarantined_product_rows(monkeypatch):
         tables,
         quarantined_citedesk_ids={"tenant-a": {"evidence-a"}},
         quarantined_forgeproof_ids={"tenant-a": {"bundle-a"}},
+        quarantined_vaultops_study_keys={"tenant-a": {"blind-study-study-1"}},
+        quarantined_vaultops_receipt_keys={"tenant-a": {("study-1", "case-1")}},
     )
     counts = {name: report["rows"] for name, report in result["tenant-a"].items()}
     assert counts == {
@@ -803,6 +898,9 @@ def test_restore_fingerprint_excludes_quarantined_product_rows(monkeypatch):
         "forgeproof_bundles": 0,
         "forgeproof_bundle_tombstones": 0,
         "source_family_withdrawals": 1,
+        "run_journal": 1,
+        "vaultops_adjudication_receipts": 1,
+        "vaultops_adjudication_tombstones": 0,
     }
 
 
@@ -824,6 +922,10 @@ def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
         def execute(self, statement, *_args):
             statement = str(statement)
             if "FROM forgeproof_bundles AS b" in statement:
+                return Result([])
+            if "WHERE id LIKE 'blind-study-'" in statement:
+                return Result([])
+            if "FROM vaultops_adjudication_receipts" in statement:
                 return Result([])
             if "FROM source_family_withdrawals" in statement:
                 return Result([])

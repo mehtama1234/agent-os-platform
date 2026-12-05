@@ -173,9 +173,11 @@ controls.
 
 Expected result: quarantined training/release artifacts cannot be served by a
 restored runtime. Review the `source_family_split_quarantine` report for
-`citedesk_evidence_candidates` and `forgeproof_bundle_candidates` with their
-candidate-ID digests; apply must scrub matching CiteDesk ciphertext and verify
-ForgeProof family-withdrawal tombstones before runtime access can be released.
+`citedesk_evidence_candidates`, `forgeproof_bundle_candidates`,
+`vaultops_study_candidates`, and `vaultops_receipt_candidates` with their
+candidate-ID digests; apply must scrub CiteDesk ciphertext, verify ForgeProof
+family-withdrawal tombstones, and verify VaultOps receipt tombstones and study
+deletion before runtime access can be released.
 Preserve the archive, manifest, and custody attestation under
 approved retention. The custody record is owner-attested; it does not
 independently verify remote encryption, access controls, retention enforcement,

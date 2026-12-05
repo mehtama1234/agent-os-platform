@@ -149,6 +149,28 @@ class TrajectoryStore:
                 else None
             )
 
+    async def get_withdrawal_tombstone(
+        self, tenant_id: str, trajectory_id: str
+    ) -> dict | None:
+        """Return minimized withdrawal metadata after the manifest has been scrubbed."""
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            result = await connection.execute(
+                select(trajectory_manifests.c.manifest_json).where(
+                    trajectory_manifests.c.tenant_id == tenant_id,
+                    trajectory_manifests.c.trajectory_id == trajectory_id,
+                    trajectory_manifests.c.purged_at.is_not(None),
+                )
+            )
+            document = result.scalar_one_or_none()
+            if (
+                isinstance(document, dict)
+                and document.get("format") == "trajectory-withdrawal-tombstone/v1"
+                and isinstance(document.get("source_family_id"), str)
+            ):
+                return document
+            return None
+
     async def revoke(
         self, tenant_id: str, trajectory_id: str, reason: str, revoked_by: str
     ) -> dict | None:
@@ -265,7 +287,10 @@ class TrajectoryStore:
                         trajectory_manifests.c.purged_at.is_(None),
                     )
                     .values(
-                        manifest_json={},
+                        manifest_json={
+                            "format": "trajectory-withdrawal-tombstone/v1",
+                            "source_family_id": source_family_id,
+                        },
                         manifest_sha256=tombstone_digest(
                             "trajectory", tenant_id, row["trajectory_id"], purged_at
                         ),

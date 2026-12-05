@@ -1166,6 +1166,34 @@ def create_app(url=None, access=None):
         """Check supported persisted record identity without granting eligibility."""
         payload = await trajectories.get(owner, trajectory_id)
         if payload is None:
+            tombstone = await trajectories.get_withdrawal_tombstone(owner, trajectory_id)
+            if tombstone is not None:
+                family_id = tombstone["source_family_id"]
+                family = await source_family_registry.get(owner, family_id)
+                if family is not None and family["status"] == "withdrawn":
+                    checks = [
+                        {
+                            "product": member["product"],
+                            "record_id": member["record_id"],
+                            "record_integrity_status": "revoked",
+                            "reason": f"{member['product']}_source_family_withdrawn",
+                            "digest_matches": False,
+                            "version_matches": False,
+                        }
+                        for member in family["members"]
+                    ]
+                    resolution = await source_family_registry.resolve_verified_records(
+                        owner, family_id, checks
+                    )
+                    return {
+                        "trajectory_id": trajectory_id,
+                        "record_integrity_checks": checks,
+                        "source_family_resolution": resolution,
+                        "revoked": True,
+                        "evaluation_eligible": False,
+                        "training_eligible": False,
+                        "eligibility_reasons": ["source_family_withdrawn"],
+                    }
             raise HTTPException(404, "Trajectory unavailable")
         manifest = TrajectoryManifest.model_validate(payload)
         result = await evidence_verifier.verify(owner, manifest)

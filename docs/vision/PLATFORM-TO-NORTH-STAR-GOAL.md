@@ -371,11 +371,13 @@ deletion, which remains `not_verified` until account-owner evidence is available
 
 **M3 restore deletion reconciliation slice (ADR-068):** restore-time
 source-family quarantine now reports digest-bound candidate counts for CiteDesk
-evidence and ForgeProof bundles. CiteDesk ciphertext is scrubbed only when the
+evidence, ForgeProof bundles, and VaultOps studies/adjudication receipts. CiteDesk ciphertext is scrubbed only when the
 stored source family, evidence ID, and receipt digest still match the candidate;
 ForgeProof deletion is bound to tenant, bundle ID, proof digest, and source
-family, then verified against its immutable family-withdrawal tombstone. The
-recovery manifest records counts and minimized candidate-ID digests; user record
+family, then verified against its immutable family-withdrawal tombstone. VaultOps
+study deletion uses a revision compare-and-delete, while receipts become
+immutable digest/source-family/version tombstones. The recovery manifest records
+counts and minimized candidate-ID digests; user record
 IDs are omitted from its report. Other product stores, backups, and external
 copies remain separate reconciliation work.
 The integrated clean-checkout M4 synthetic rehearsal at commit `0c66c19`
