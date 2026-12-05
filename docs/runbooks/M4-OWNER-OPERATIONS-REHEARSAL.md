@@ -226,13 +226,17 @@ controls.
 Expected result: quarantined training/release artifacts cannot be served by a
 restored runtime. Review the `source_family_split_quarantine` report for
 `citedesk_evidence_candidates`, `forgeproof_bundle_candidates`,
-`forgeproof_lineage_review_candidate_count` and its candidate-ID digest,
-`vaultops_study_candidates`, and `vaultops_receipt_candidates` with their
-candidate-ID digests; apply must tombstone unregistered/withdrawn-family
+`forgeproof_lineage_review_candidate_count` and its candidate-ID digest, and
+the candidate-ID digests for VaultOps studies and receipts. For VaultOps, inspect the
+`vaultops_study_retention_expired_candidates` and
+`vaultops_study_consent_invalid_candidates` counts as well as the study and
+receipt candidate-ID digests. Apply must tombstone unregistered/withdrawn-family
 CiteDesk ciphertext, verify ForgeProof source-family/purpose-grant withdrawal
-tombstones, and verify
-VaultOps receipt tombstones and study
-deletion before runtime access can be released. The restore quarantine also
+tombstones, and verify VaultOps receipt tombstones and study deletion for
+withdrawn families, expired retention, or unavailable exact-purpose grants
+before runtime access can be released. Malformed VaultOps study lineage or
+retention deadlines remain in the review inventory and keep restore status at
+`review_required`. The restore quarantine also
 purges expired CiteDesk query-use receipts to digest tombstones; missing or
 malformed receipt deadlines require owner review and keep the restore blocked.
 It also tombstones legacy CiteDesk ciphertext without an exact operation digest

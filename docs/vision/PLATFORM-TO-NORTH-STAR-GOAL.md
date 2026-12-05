@@ -615,6 +615,16 @@ repository-owned authorization race only; migration/restore lifecycle review,
 hosted authority, external-copy deletion, and independent partner outcomes
 remain open.
 
+**M3 VaultOps restore-retention increment (ADR-061):** the backup-restore
+quarantine now treats studies with expired retention or unavailable exact
+evaluation/retention grants as purge candidates, tombstones routing and finance
+outcome receipts with the matching reason, and deletes the study before
+runtime access. Malformed lineage and retention deadlines enter the minimized
+review inventory and propagate `review_required` to the restore result. Python
+compilation, Alembic-head, and whitespace checks pass; tests were not run for
+this increment. This is a local restore guard only; it does not prove hosted
+PostgreSQL, external-copy deletion, or partner authority.
+
 **M3 tenant-response privacy increment:** trajectory revocation, RL job
 interruption, the RL/VaultOps write kill switches, tenant session endpoints,
 and the tenant SLO/alert snapshot now receive `Cache-Control: no-store` on all

@@ -24,6 +24,13 @@ withdrawn family. Study reads check the withdrawal ledger and purge matching
 records before returning them, closing the interval before the withdrawal
 handler finishes fanout. Existing hosted VaultOps routes remain fail-closed.
 
+Restore quarantine also compares each study's two exact source bindings with
+the restored evaluation/retention grant ledger. A withdrawn or expired/missing
+grant purges the study and its receipt payloads with `consent_invalid`; expired
+study retention purges them with `retention_expired`. Malformed source lineage
+or retention deadlines enter the minimized review inventory and keep restore
+status at `review_required`.
+
 ## Consequences
 
 - Source-family withdrawal removes local VaultOps study payloads and sealed
@@ -32,6 +39,9 @@ handler finishes fanout. Existing hosted VaultOps routes remain fail-closed.
   revoked with reason `vaultops_source_family_withdrawn`.
 - The control does not prove deletion from external exports, backups, logs, or
   other provider copies.
+- Restore quarantine applies this decision before runtime access; a clean
+  source-family withdrawal scan alone is insufficient when study grants or
+  retention are no longer valid.
 
 ## Verification
 

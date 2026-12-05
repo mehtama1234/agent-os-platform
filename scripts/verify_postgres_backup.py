@@ -335,6 +335,12 @@ def build_recovery_manifest(
             ),
             "vaultops_studies_purged": quarantine_report.get("vaultops_studies_purged", 0),
             "vaultops_study_candidates": quarantine_report.get("vaultops_study_candidates", 0),
+            "vaultops_study_retention_expired_candidates": quarantine_report.get(
+                "vaultops_study_retention_expired_candidates", 0
+            ),
+            "vaultops_study_consent_invalid_candidates": quarantine_report.get(
+                "vaultops_study_consent_invalid_candidates", 0
+            ),
             "vaultops_study_candidate_ids_sha256": quarantine_report.get(
                 "vaultops_study_candidate_ids_sha256"
             ),
@@ -1185,6 +1191,7 @@ def run_restored_training_job_purge(
         "status": (
             "review_required"
             if purpose_use_quarantine["status"] == "review_required"
+            or split_quarantine.get("status") == "review_required"
             else "purged"
             if apply and (
                 purge_report["jobs_purged"]
@@ -1195,6 +1202,7 @@ def run_restored_training_job_purge(
                 or split_quarantine.get("forgeproof_bundles_purged", 0)
                 or split_quarantine.get("vaultops_studies_purged", 0)
                 or split_quarantine.get("vaultops_receipts_purged", 0)
+                or split_quarantine.get("vaultops_finance_outcome_receipts_purged", 0)
                 or purpose_use_quarantine["purged"]
             )
             else "clean"
@@ -1235,6 +1243,7 @@ def run_restored_training_job_purge(
             "CiteDesk encrypted evidence payloads linked to source-family withdrawals",
             "ForgeProof bundles linked to source-family withdrawals, tombstoned on deletion",
             "VaultOps source-family-linked adjudication receipts and study rows",
+            "VaultOps studies with expired retention or unavailable exact-purpose grants",
             "Closed-Loop source-family-linked cycles with product-artifact tombstones",
             "unbound legacy Closed-Loop cycles are owner-review candidates",
             "immutable training invalidation rows for exact source bindings",
@@ -1515,6 +1524,7 @@ def _verify_restored_source_family_split_quarantine(
     apply: bool = False,
 ) -> dict:
     """Purge withdrawn-family lineage from a restored database before access release."""
+    now = datetime.now(timezone.utc)
     selected_tenants = sorted(set(tenant_ids)) if tenant_ids is not None else None
     if selected_tenants is not None and (
         not selected_tenants or any(not value.strip() for value in selected_tenants)
@@ -1557,6 +1567,28 @@ def _verify_restored_source_family_split_quarantine(
                 grant_query, (selected_tenants,) if selected_tenants else None
             ).fetchall()
         }
+
+    def active_exact_grant(tenant_id, purpose, source_ref, source_sha256):
+        for (grant_tenant, grant_id), grant in purpose_grants.items():
+            if (
+                grant_tenant != tenant_id
+                or grant[0] != purpose
+                or grant[1] != source_ref
+                or grant[2] != source_sha256
+                or (tenant_id, grant_id) in withdrawn_purpose_grants
+            ):
+                continue
+            try:
+                expires_at = datetime.fromisoformat(grant[3])
+            except (TypeError, ValueError):
+                continue
+            if (
+                expires_at.tzinfo is not None
+                and expires_at.utcoffset() is not None
+                and expires_at.astimezone(timezone.utc) > now
+            ):
+                return True
+        return False
 
         manifest_query = (
             "SELECT tenant_id, trajectory_id, manifest_sha256, manifest_json, purged_at "
@@ -1865,14 +1897,72 @@ def _verify_restored_source_family_split_quarantine(
             continue
         protocol = document.get("protocol")
         family_id = protocol.get("cohort_ref") if isinstance(protocol, dict) else None
-        if (tenant_id, family_id) in withdrawn:
+        family_valid = (
+            isinstance(family_id, str) and bool(family_id.strip()) and len(family_id) <= 256
+        )
+        if not family_valid:
+            review_candidates.append((tenant_id, "vaultops_study_lineage", study_id))
+        purge_reason = None
+        if family_valid and (tenant_id, family_id) in withdrawn:
+            purge_reason = "source_family_withdrawn"
+        consent_invalid = False
+        source_bindings = document.get("source_bindings")
+        bindings_valid = (
+            isinstance(source_bindings, list)
+            and len(source_bindings) == 2
+            and all(
+                isinstance(binding, dict)
+                and set(binding) == {"source_ref", "source_sha256"}
+                and isinstance(binding.get("source_ref"), str)
+                and bool(binding["source_ref"])
+                and isinstance(binding.get("source_sha256"), str)
+                and len(binding["source_sha256"]) == 64
+                and all(char in "0123456789abcdef" for char in binding["source_sha256"])
+                for binding in source_bindings
+            )
+        )
+        if purge_reason is None:
+            if not bindings_valid:
+                review_candidates.append((tenant_id, "vaultops_study_lineage", study_id))
+                consent_invalid = True
+            elif any(
+                not active_exact_grant(tenant_id, purpose, binding["source_ref"], binding["source_sha256"])
+                for binding in source_bindings
+                for purpose in ("evaluation", "retention")
+            ):
+                consent_invalid = True
+            if consent_invalid and purge_reason is None:
+                purge_reason = "consent_invalid"
+        deadline = document.get("retention_until")
+        retention_expired = False
+        try:
+            expires_at = datetime.fromisoformat(deadline)
+            if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+                raise ValueError("study deadline lacks timezone")
+        except (TypeError, ValueError):
+            review_candidates.append((tenant_id, "vaultops_study_retention", study_id))
+        else:
+            if expires_at.astimezone(timezone.utc) <= now:
+                retention_expired = True
+                if purge_reason is None:
+                    purge_reason = "retention_expired"
+        if purge_reason is not None:
             vaultops_study_candidates.append(
-                (tenant_id, key, revision, study_id, family_id)
+                (
+                    tenant_id,
+                    key,
+                    revision,
+                    study_id,
+                    family_id if family_valid else "",
+                    purge_reason,
+                    retention_expired,
+                    consent_invalid,
+                )
             )
 
     withdrawn_studies = {
-        (tenant_id, study_id): family_id
-        for tenant_id, _key, _revision, study_id, family_id
+        (tenant_id, study_id): (family_id, purge_reason)
+        for tenant_id, _key, _revision, study_id, family_id, purge_reason, *_flags
         in vaultops_study_candidates
     }
     for tenant_id, study_id, case_id, receipt_digest, payload in vaultops_receipt_rows:
@@ -1893,12 +1983,15 @@ def _verify_restored_source_family_split_quarantine(
             review_candidates.append((tenant_id, "vaultops_receipt", study_id + "/" + case_id))
             continue
         payload_family = payload.get("source_family_id") if isinstance(payload, dict) else None
-        study_family = withdrawn_studies.get((tenant_id, study_id))
-        receipt_family_is_withdrawn = (tenant_id, payload_family) in withdrawn
+        study_candidate = withdrawn_studies.get((tenant_id, study_id))
+        study_family, study_reason = study_candidate if study_candidate else (None, None)
+        receipt_family_is_withdrawn = (
+            isinstance(payload_family, str) and (tenant_id, payload_family) in withdrawn
+        )
         if study_family and isinstance(payload_family, str) and payload_family and payload_family != study_family:
             review_candidates.append((tenant_id, "vaultops_receipt", study_id + "/" + case_id))
             continue
-        if study_family or receipt_family_is_withdrawn:
+        if study_candidate or receipt_family_is_withdrawn:
             vaultops_receipt_candidates.append(
                 (
                     tenant_id,
@@ -1912,6 +2005,7 @@ def _verify_restored_source_family_split_quarantine(
                         and isinstance(payload.get("receipt_version", ""), str)
                         else ""
                     ),
+                    study_reason or "source_family_withdrawn",
                 )
             )
 
@@ -1932,7 +2026,8 @@ def _verify_restored_source_family_split_quarantine(
             )
             continue
         payload_family = payload.get("source_family_id")
-        study_family = withdrawn_studies.get((tenant_id, study_id))
+        study_candidate = withdrawn_studies.get((tenant_id, study_id))
+        study_family, study_reason = study_candidate if study_candidate else (None, None)
         if (
             study_family
             and isinstance(payload_family, str)
@@ -1943,7 +2038,9 @@ def _verify_restored_source_family_split_quarantine(
                 (tenant_id, "vaultops_finance_outcome", study_id + "/" + case_id)
             )
             continue
-        if study_family or (tenant_id, payload_family) in withdrawn:
+        if study_candidate or (
+            isinstance(payload_family, str) and (tenant_id, payload_family) in withdrawn
+        ):
             vaultops_outcome_candidates.append(
                 (
                     tenant_id,
@@ -1954,6 +2051,7 @@ def _verify_restored_source_family_split_quarantine(
                     payload.get("receipt_version", "")
                     if isinstance(payload.get("receipt_version", ""), str)
                     else "",
+                    study_reason or "source_family_withdrawn",
                 )
             )
 
@@ -2121,12 +2219,12 @@ def _verify_restored_source_family_split_quarantine(
                 }
                 if set(found) != expected:
                     raise RuntimeError("restore quarantine left missing ForgeProof family tombstones")
-            for tenant_id, study_id, case_id, receipt_digest, family_id, version in vaultops_receipt_candidates:
+            for tenant_id, study_id, case_id, receipt_digest, family_id, version, purge_reason in vaultops_receipt_candidates:
                 connection.execute(
                     "INSERT INTO vaultops_adjudication_tombstones "
                     "(tenant_id, study_id, case_id, receipt_sha256, source_family_id, "
                     "receipt_version, purge_reason, purged_at) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, 'source_family_withdrawn', %s) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
                     "ON CONFLICT (tenant_id, study_id, case_id) DO NOTHING",
                     (
                         tenant_id,
@@ -2135,6 +2233,7 @@ def _verify_restored_source_family_split_quarantine(
                         receipt_digest,
                         family_id,
                         version,
+                        purge_reason,
                         purged_at,
                     ),
                 )
@@ -2149,7 +2248,7 @@ def _verify_restored_source_family_split_quarantine(
                     (study_id, case_id)
                 )
             for candidate in vaultops_receipt_candidates:
-                tenant_id, study_id, case_id, receipt_digest, family_id, version = candidate
+                tenant_id, study_id, case_id, receipt_digest, family_id, version, purge_reason = candidate
                 tombstone = connection.execute(
                     "SELECT receipt_sha256, source_family_id, receipt_version, purge_reason "
                     "FROM vaultops_adjudication_tombstones WHERE tenant_id = %s "
@@ -2160,15 +2259,15 @@ def _verify_restored_source_family_split_quarantine(
                     receipt_digest,
                     family_id,
                     version,
-                    "source_family_withdrawn",
+                    purge_reason,
                 ):
                     raise RuntimeError("restore quarantine left missing VaultOps receipt tombstones")
-            for tenant_id, study_id, case_id, receipt_digest, family_id, version in vaultops_outcome_candidates:
+            for tenant_id, study_id, case_id, receipt_digest, family_id, version, purge_reason in vaultops_outcome_candidates:
                 connection.execute(
                     "INSERT INTO vaultops_finance_outcome_tombstones "
                     "(tenant_id, study_id, case_id, receipt_sha256, source_family_id, "
                     "receipt_version, purge_reason, purged_at) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, 'source_family_withdrawn', %s) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
                     "ON CONFLICT (tenant_id, study_id, case_id) DO NOTHING",
                     (
                         tenant_id,
@@ -2177,6 +2276,7 @@ def _verify_restored_source_family_split_quarantine(
                         receipt_digest,
                         family_id,
                         version,
+                        purge_reason,
                         purged_at,
                     ),
                 )
@@ -2191,7 +2291,7 @@ def _verify_restored_source_family_split_quarantine(
                     (study_id, case_id)
                 )
             for candidate in vaultops_outcome_candidates:
-                tenant_id, study_id, case_id, receipt_digest, family_id, version = candidate
+                tenant_id, study_id, case_id, receipt_digest, family_id, version, purge_reason = candidate
                 tombstone = connection.execute(
                     "SELECT receipt_sha256, source_family_id, receipt_version, purge_reason "
                     "FROM vaultops_finance_outcome_tombstones WHERE tenant_id = %s "
@@ -2202,12 +2302,12 @@ def _verify_restored_source_family_split_quarantine(
                     receipt_digest,
                     family_id,
                     version,
-                    "source_family_withdrawn",
+                    purge_reason,
                 ):
                     raise RuntimeError(
                         "restore quarantine left missing VaultOps finance outcome tombstones"
                     )
-            for tenant_id, key, revision, study_id, _family_id in vaultops_study_candidates:
+            for tenant_id, key, revision, study_id, _family_id, _purge_reason, *_flags in vaultops_study_candidates:
                 deleted = connection.execute(
                     "DELETE FROM run_journal WHERE tenant = %s AND id = %s "
                     "AND revision = %s",
@@ -2325,9 +2425,15 @@ def _verify_restored_source_family_split_quarantine(
         ).hexdigest(),
         "vaultops_studies_purged": sum(map(len, quarantined_vaultops_study_keys.values())),
         "vaultops_study_candidates": len(vaultops_study_candidates),
+        "vaultops_study_retention_expired_candidates": sum(
+            1 for candidate in vaultops_study_candidates if candidate[6]
+        ),
+        "vaultops_study_consent_invalid_candidates": sum(
+            1 for candidate in vaultops_study_candidates if candidate[7]
+        ),
         "vaultops_study_candidate_ids_sha256": hashlib.sha256(
             json.dumps(
-                sorted((tenant, key) for tenant, key, _, _, _ in vaultops_study_candidates),
+                sorted((tenant, key) for tenant, key, *_ in vaultops_study_candidates),
                 separators=(",", ":"),
             ).encode()
         ).hexdigest(),
