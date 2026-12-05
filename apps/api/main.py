@@ -91,6 +91,52 @@ from .runtime_config import (
     validate_slo_thresholds,
     validate_slo_alert_webhooks,
 )
+
+
+def hosted_purpose_consent_required(environment: str, method: str, path: str) -> bool:
+    """Return whether a hosted route remains fail-closed pending purpose coverage.
+
+    Keep this policy independent from the HTTP middleware so the registered
+    route matrix can be audited as the API surface evolves.
+    """
+    if environment not in {"staging", "production"}:
+        return False
+    method = method.upper()
+
+    def under(prefix: str) -> bool:
+        return path == prefix or path.startswith(prefix + "/")
+
+    if under("/v1/vaultops/studies") or under("/v1/vaultops/shadow"):
+        return True
+    if under("/v1/vaultops/routing"):
+        return True
+    if under("/v1/vaultops/writes") and not under("/v1/vaultops/writes/kill-switch"):
+        return True
+    if under("/v1/trajectories"):
+        return not (method == "POST" and path.endswith("/revoke"))
+    if under("/v1/trajectory-splits"):
+        return True
+    if under("/v1/runs") or path == "/v1/proxy/execute":
+        return True
+    if path == "/v1/rl/jobs" or (
+        path.startswith("/v1/rl/jobs/") and not path.endswith("/interrupt")
+    ):
+        return True
+    if any(
+        under(prefix)
+        for prefix in (
+            "/v1/tito",
+            "/v1/platform/closed-loop",
+            "/v1/flywheel/fast-loop",
+            "/v1/forgeproof/pilot",
+            "/v1/citedesk/pilot",
+        )
+    ):
+        return True
+    return (method, path) in {
+        ("POST", "/v1/skills/ablate"),
+        ("POST", "/v1/evals/score"),
+    }
 from .telemetry import PilotTelemetry
 from .service_telemetry import ServiceTelemetry, evaluate_slo
 from .service_slo_alerts import ServiceSloAlertDispatcher
@@ -589,71 +635,9 @@ def create_app(url=None, access=None):
 
     def hosted_purpose_consent_gate(request: Request) -> bool:
         """Fail closed until each hosted data purpose has a durable grant registry."""
-        if runtime.environment not in {"staging", "production"}:
-            return False
-        path = request.url.path
-        method = request.method.upper()
-
-        def under(prefix: str) -> bool:
-            return path == prefix or path.startswith(prefix + "/")
-
-        # These reads can expose records already accepted by an older hosted build.
-        if under("/v1/vaultops/studies"):
-            return True
-        # The legacy reconcile/decision API bypasses the grant-bound study flow.
-        if under("/v1/vaultops/shadow"):
-            return True
-        # Release state, evaluations, predictions, and rollback/revocation history
-        # all expose or act on evidence derived from partner exports.
-        if under("/v1/vaultops/routing"):
-            return True
-        # Write intents expose charge/claim lineage and execute/reconcile
-        # provider operations. Keep them held until they bind to an exact source
-        # grant; preserve the tenant kill switch as an operator safety control.
-        if under("/v1/vaultops/writes") and not under(
-            "/v1/vaultops/writes/kill-switch"
-        ):
-            return True
-        # Proposed manifests and grouped splits contain unverified product and
-        # source lineage. Keep them unavailable until their source grants and
-        # retention are checked; preserve the explicit source-revocation action.
-        if under("/v1/trajectories"):
-            if method == "POST" and path.endswith("/revoke"):
-                return False
-            return True
-        if under("/v1/trajectory-splits"):
-            return True
-        # Generic runs may contain partner prompts or persisted responses.
-        if under("/v1/runs") or path == "/v1/proxy/execute":
-            return True
-        if path == "/v1/rl/jobs" or (
-            path.startswith("/v1/rl/jobs/") and not path.endswith("/interrupt")
-        ):
-            return True
-        # Every TITO operation can accept, expose, or derive from token-exact
-        # partner data. Keep capture and ingest under the same explicit hold as
-        # provider completions, run reads, and contextual evaluation.
-        if under("/v1/tito"):
-            return True
-        if under("/v1/platform/closed-loop"):
-            return True
-        if under("/v1/flywheel/fast-loop"):
-            return True
-        # These routers can return tenant evidence or accept supplied source data.
-        if under("/v1/forgeproof/pilot") or under("/v1/citedesk/pilot"):
-            return True
-        # These routes accept user or partner material, invoke a model, or persist simulated outcomes.
-        gated = {
-            ("POST", "/v1/skills/ablate"),
-            ("POST", "/v1/evals/score"),
-            ("POST", "/v1/platform/closed-loop/run"),
-            ("POST", "/v1/flywheel/fast-loop/propose"),
-            ("POST", "/v1/flywheel/fast-loop/prune"),
-            ("POST", "/v1/citedesk/pilot/query"),
-            ("POST", "/v1/citedesk/pilot/policy/resolve"),
-            ("POST", "/v1/citedesk/pilot/verify"),
-        }
-        return (method, path) in gated
+        return hosted_purpose_consent_required(
+            runtime.environment, request.method, request.url.path
+        )
 
     hosted_purpose_response = {
         503: {
