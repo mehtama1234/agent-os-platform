@@ -3016,6 +3016,12 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped encrypted evidence metadata.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -3023,6 +3029,18 @@ paths:
                 type: object
                 title: Response Persist Verified Evidence V1 Citedesk Pilot Evidence
                   Post
+        '403':
+          description: Exact evaluation and retention grants plus a registered, non-withdrawn source family are required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped authorization results.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted CiteDesk routes remain disabled pending external authority,
             retention, and deletion qualification

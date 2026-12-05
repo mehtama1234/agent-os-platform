@@ -30,6 +30,27 @@ HOSTED_PURPOSE_RESPONSE = {
         "description": "Hosted CiteDesk routes remain disabled pending external authority, retention, and deletion qualification",
     }
 }
+PERSISTED_EVIDENCE_RESPONSES = {
+    **HOSTED_PURPOSE_RESPONSE,
+    200: {
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching tenant-scoped encrypted evidence metadata.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        }
+    },
+    403: {
+        "model": PilotError,
+        "description": "Exact evaluation and retention grants plus a registered, non-withdrawn source family are required",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching tenant-scoped authorization results.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        },
+    },
+}
 
 EXACT_EVALUATION_RESPONSES = {
     200: {
@@ -593,7 +614,7 @@ def make_router(
             "purpose_grants_required": ["evaluation", "retention"],
         }
 
-    @api.post("/evidence", responses=HOSTED_PURPOSE_RESPONSE)
+    @api.post("/evidence", responses=PERSISTED_EVIDENCE_RESPONSES)
     def persist_verified_evidence(
         req: CiteDeskEvidenceRequest,
         request: Request,
