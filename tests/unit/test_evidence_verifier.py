@@ -15,6 +15,10 @@ from packages.products.forgeproof.pilot_cage import (
     PROOF_SCHEMA_VERSION,
 )
 from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
+from packages.plane3_flywheel.vaultops_receipts import (
+    vaultops_adjudication_receipts,
+    vaultops_adjudication_tombstones,
+)
 from packages.plane3_flywheel.trajectory_manifest import (
     PRODUCTS,
     ProductEvidenceReference,
@@ -25,8 +29,10 @@ from packages.plane3_flywheel.trajectory_manifest import (
 
 async def _create_evidence_tables(connection):
     await connection.run_sync(records.create)
+    await connection.run_sync(vaultops_adjudication_receipts.create)
     await connection.run_sync(forgeproof_bundles.create)
     await connection.run_sync(forgeproof_bundle_tombstones.create)
+    await connection.run_sync(vaultops_adjudication_tombstones.create)
 
 
 def _forgeproof_bundle(*, tenant_id="tenant-a", source_family_id="family-1", passed=True):
@@ -229,6 +235,63 @@ async def test_verifier_matches_versioned_forgeproof_bundle_and_keeps_eligibilit
     hidden_check = next(item for item in hidden["record_integrity_checks"] if item["product"] == "forgeproof")
     assert hidden_check["record_integrity_status"] == "unavailable"
     assert hidden_check["reason"] == "forgeproof_bundle_not_found"
+    await engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_verifier_uses_exact_vaultops_retention_tombstone_lineage(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'vaultops-tombstone.db'}")
+    study_id = "a" * 32
+    case_id = "b" * 64
+    digest = "c" * 64
+    family_id = "synthetic-cohort"
+    async with engine.begin() as connection:
+        await _create_evidence_tables(connection)
+        await connection.execute(insert(vaultops_adjudication_tombstones).values(
+            tenant_id="tenant-a",
+            study_id=study_id,
+            case_id=case_id,
+            receipt_sha256=digest,
+            source_family_id=family_id,
+            receipt_version="vaultops-adjudication.v1",
+            purge_reason="retention_expired",
+            purged_at="2026-12-05T00:00:00+00:00",
+        ))
+    manifest = _manifest()
+    refs = [
+        ref.model_copy(update={
+            "record_id": f"{study_id}/{case_id}",
+            "digest": digest,
+            "version": "vaultops-adjudication.v1",
+            "source_family_id": family_id,
+        }) if ref.product == "vaultops" else ref
+        for ref in manifest.evidence
+    ]
+    manifest = manifest.model_copy(update={"evidence": refs})
+    verifier = TrajectoryEvidenceVerifier(
+        engine, receipt_store=object(), purpose_consents=object()
+    )
+    report = await verifier.verify("tenant-a", manifest)
+    check = next(item for item in report["record_integrity_checks"] if item["product"] == "vaultops")
+    assert check["record_integrity_status"] == "expired"
+    assert check["independent_adjudication_status"] == "expired"
+    assert check["digest_matches"] is True
+    assert check["version_matches"] is True
+    mismatched = manifest.model_copy(update={
+        "evidence": [
+            ref.model_copy(update={"source_family_id": "other-family"})
+            if ref.product == "vaultops" else ref
+            for ref in manifest.evidence
+        ]
+    })
+    mismatch_report = await verifier.verify("tenant-a", mismatched)
+    mismatch = next(
+        item for item in mismatch_report["record_integrity_checks"]
+        if item["product"] == "vaultops"
+    )
+    assert mismatch["record_integrity_status"] == "mismatch"
+    assert report["evaluation_eligible"] is False
+    assert report["training_eligible"] is False
     await engine.dispose()
 
 

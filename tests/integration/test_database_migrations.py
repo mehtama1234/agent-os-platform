@@ -225,3 +225,77 @@ def test_sqlite_integrity_receipt_upgrade_backfills_retention_and_purges_expired
         ).scalar_one()
         assert tombstone == "d" * 64
     upgraded.dispose()
+
+
+def test_sqlite_vaultops_receipt_delete_creates_minimal_immutable_tombstone(tmp_path):
+    database = tmp_path / "vaultops-receipt-tombstone.sqlite3"
+    url = "sqlite:///" + database.as_posix()
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", sync_database_url(url).replace("%", "%%"))
+    command.upgrade(config, "c42e7d91a5f0")
+
+    legacy = create_engine(url)
+    study_id = "a" * 32
+    case_id = "b" * 64
+    with legacy.begin() as connection:
+        connection.execute(
+            text("INSERT INTO run_journal (tenant, id, revision, document) "
+                 "VALUES ('tenant-a', :key, 0, :document)"),
+            {"key": "blind-study-" + study_id, "document": json.dumps({"status": "sealed"})},
+        )
+        receipt = {
+            "tenant_id": "tenant-a",
+            "study_id": study_id,
+            "case_id": case_id,
+            "receipt_version": "vaultops-adjudication.v1",
+            "source_family_id": "cohort-a",
+        }
+        connection.execute(
+            text(
+                "INSERT INTO vaultops_adjudication_receipts "
+                "(tenant_id, study_id, case_id, study_key, receipt_sha256, receipt_json, created_at) "
+                "VALUES ('tenant-a', :study_id, :case_id, :study_key, :digest, :receipt, 'now')"
+            ),
+            {
+                "study_id": study_id,
+                "case_id": case_id,
+                "study_key": "blind-study-" + study_id,
+                "digest": "c" * 64,
+                "receipt": json.dumps(receipt),
+            },
+        )
+    legacy.dispose()
+
+    command.upgrade(config, "head")
+    upgraded = create_engine(url)
+    with upgraded.begin() as connection:
+        connection.execute(
+            text(
+                "DELETE FROM vaultops_adjudication_receipts "
+                "WHERE tenant_id = 'tenant-a' AND study_id = :study_id AND case_id = :case_id"
+            ),
+            {"study_id": study_id, "case_id": case_id},
+        )
+        tombstone = connection.execute(
+            text(
+                "SELECT receipt_sha256, source_family_id, receipt_version, purge_reason "
+                "FROM vaultops_adjudication_tombstones WHERE tenant_id = 'tenant-a' "
+                "AND study_id = :study_id AND case_id = :case_id"
+            ),
+            {"study_id": study_id, "case_id": case_id},
+        ).one()
+        assert tuple(tombstone) == (
+            "c" * 64,
+            "cohort-a",
+            "vaultops-adjudication.v1",
+            "study_deleted",
+        )
+        with pytest.raises(Exception, match="immutable"):
+            connection.execute(
+                text(
+                    "UPDATE vaultops_adjudication_tombstones SET purge_reason = 'tampered' "
+                    "WHERE tenant_id = 'tenant-a' AND study_id = :study_id AND case_id = :case_id"
+                ),
+                {"study_id": study_id, "case_id": case_id},
+            )
+    upgraded.dispose()

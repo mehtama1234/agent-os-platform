@@ -31,17 +31,22 @@ consent, adjudication, external deletion, or measured business value.
 
 ## Execution sequence
 
-1. **M4 field kit — active phase.** Complete and verify the partner-facing read-only
-   support/billing path: provider connectors, structured field mapping, source
-   provenance, tenant/operator provisioning, import freshness and cohort controls,
-   service-level alert delivery, and exercised retention, withdrawal, restore,
-   incident-stop, and deletion runbooks. Keep source APIs read-only and the hosted
-   data-purpose gate closed until owner controls are proven.
-2. **Data lifecycle and revocation.** Implement tenant-scoped retention and
-   withdrawal fanout over journal runs/jobs/checkpoints, evidence stores, trajectory
-   receipts/splits, TITO/provider caches, audit exports, and derived artifacts. Add
-   dry-run/apply evidence and restore-time quarantine so erased/withdrawn data is
-   not silently reintroduced. Document and rehearse external-copy boundaries.
+1. **M4 repository field kit — repository-owned slice complete.** Read-only
+   support/billing adapters, provenance and safe import, tenant/operator
+   provisioning, alert delivery, and operational rehearsal artifacts are in the
+   repository with synthetic verification. Account-owner provider scope,
+   completeness/freshness rehearsal, hosted alert delivery, and external deletion
+   evidence remain open. Keep source APIs read-only and hosted data-purpose gates
+   closed until owner controls are proven.
+2. **Data lifecycle and revocation — active phase.** Continue tenant-scoped
+   retention and withdrawal fanout over journal runs/jobs/checkpoints, evidence
+   stores, trajectory receipts/splits, TITO/provider caches, audit exports, and
+   derived artifacts. Next, preserve minimized VaultOps receipt digest, source
+   family, version, and purge disposition when retention or consent cleanup removes
+   receipt payloads; bind tombstone handling to deletion races and verifier status.
+   Then close remaining repository-owned lifecycle paths, add dry-run/apply
+   evidence, and retain restore-time quarantine so erased/withdrawn data is not
+   silently reintroduced. Document and rehearse external-copy boundaries.
 3. **Purpose gates and governed loop.** Replace broad hosted `503` holds only with
    exact route-level source/purpose checks, audit, revocation fanout, and a
    positive/negative route matrix. Close M3's remaining lineage, evidence,
@@ -167,6 +172,13 @@ tombstones retain the immutable source-family binding alongside the proof digest
 The trajectory verifier reports a matching tombstone as expired, rejects digest
 or family mismatch, and leaves legacy tombstones without source family
 unavailable. No proof payload is restored and evaluation/training remain closed.
+
+**Additional M3 lifecycle slice (ADR-043):** VaultOps receipt purge now preserves
+minimal digest, source-family, version, and purge-disposition tombstones. Consent
+and retention cleanup compare-and-delete the exact study revision and receipt
+payloads in one transaction; exact tombstones report revoked or expired, and
+generic deletion tombstones remain unavailable. Receipt identities cannot be
+reissued. External copies remain outside repository proof.
 
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps

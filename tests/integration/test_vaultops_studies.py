@@ -26,7 +26,11 @@ from apps.api.telemetry import PilotTelemetry
 from packages.core.database import Journal, records, set_tenant_context
 from packages.products.vaultops.shadow import ShadowInput
 from packages.products.vaultops.study import summarize
-from packages.plane3_flywheel.vaultops_receipts import vaultops_adjudication_receipts
+from packages.plane3_flywheel.vaultops_receipts import (
+    VaultOpsReceiptStore,
+    vaultops_adjudication_receipts,
+    vaultops_adjudication_tombstones,
+)
 from scripts.purge_vaultops_retention import run_purge
 
 
@@ -918,6 +922,66 @@ def test_retention_purge_removes_study_with_withdrawn_exact_source_grant(
         assert applied["consent_invalid_candidates"] == 1
         assert applied["deleted"] == 1
         assert asyncio.run(app.state.journal.load("demo", study_key)) is None
+
+
+def test_vaultops_study_purge_atomically_preserves_receipt_lineage(tmp_path):
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "receipt-tombstone.db").as_posix()
+    journal = Journal(db_url)
+    asyncio.run(journal.open())
+    store = VaultOpsReceiptStore(journal.engine)
+    study_id = "a" * 32
+    case_id = "b" * 64
+    study_key = "blind-study-" + study_id
+    receipt = {
+        "tenant_id": "demo",
+        "study_id": study_id,
+        "case_id": case_id,
+        "receipt_version": "vaultops-adjudication.v1",
+        "source_family_id": "cohort-synthetic",
+    }
+    asyncio.run(journal.create("demo", study_key, {"status": "sealed"}))
+    reference = asyncio.run(store.issue("demo", study_id, case_id, receipt))
+    deleted = asyncio.run(
+        store.purge_study_and_delete("demo", study_id, 0, reason="retention_expired")
+    )
+    assert deleted is True
+    assert asyncio.run(journal.load("demo", study_key)) is None
+    assert asyncio.run(store.get("demo", study_id, case_id)) is None
+
+    async def read_tombstone():
+        async with journal.engine.connect() as connection:
+            await set_tenant_context(connection, "demo")
+            return (
+                await connection.execute(
+                    select(vaultops_adjudication_tombstones).where(
+                        vaultops_adjudication_tombstones.c.tenant_id == "demo",
+                        vaultops_adjudication_tombstones.c.study_id == study_id,
+                        vaultops_adjudication_tombstones.c.case_id == case_id,
+                    )
+                )
+            ).mappings().one()
+
+    tombstone = asyncio.run(read_tombstone())
+    assert tombstone["receipt_sha256"] == reference["digest"]
+    assert tombstone["source_family_id"] == "cohort-synthetic"
+    assert tombstone["receipt_version"] == "vaultops-adjudication.v1"
+    assert tombstone["purge_reason"] == "retention_expired"
+    with pytest.raises(Exception):
+        asyncio.run(store.issue("demo", study_id, case_id, receipt))
+
+    live_study_id = "d" * 32
+    live_case_id = "e" * 64
+    asyncio.run(journal.create("demo", "blind-study-" + live_study_id, {"status": "sealed"}))
+    live_receipt = receipt | {"study_id": live_study_id, "case_id": live_case_id}
+    asyncio.run(store.issue("demo", live_study_id, live_case_id, live_receipt))
+    stale_delete = asyncio.run(
+        store.purge_study_and_delete(
+            "demo", live_study_id, 7, reason="consent_invalid"
+        )
+    )
+    assert stale_delete is False
+    assert asyncio.run(store.get("demo", live_study_id, live_case_id)) is not None
+    asyncio.run(journal.engine.dispose())
 
 
 def test_study_source_bindings_require_exact_evaluation_and_retention_grants(

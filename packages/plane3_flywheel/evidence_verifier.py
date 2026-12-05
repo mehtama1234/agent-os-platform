@@ -39,6 +39,7 @@ from .vaultops_receipts import (
     VaultOpsReceiptStore,
     receipt_digest,
     vaultops_adjudication_receipts,
+    vaultops_adjudication_tombstones,
 )
 
 
@@ -508,6 +509,47 @@ class TrajectoryEvidenceVerifier:
             )
         ).mappings().one_or_none()
         if receipt_row is None:
+            tombstone = (
+                await connection.execute(
+                    select(
+                        vaultops_adjudication_tombstones.c.receipt_sha256,
+                        vaultops_adjudication_tombstones.c.source_family_id,
+                        vaultops_adjudication_tombstones.c.receipt_version,
+                        vaultops_adjudication_tombstones.c.purge_reason,
+                    ).where(
+                        vaultops_adjudication_tombstones.c.tenant_id == tenant_id,
+                        vaultops_adjudication_tombstones.c.study_id == study_id,
+                        vaultops_adjudication_tombstones.c.case_id == case_id,
+                    )
+                )
+            ).mappings().one_or_none()
+            if tombstone is not None:
+                exact = (
+                    tombstone["receipt_sha256"] == reference.digest
+                    and tombstone["source_family_id"] == reference.source_family_id
+                    and tombstone["receipt_version"] == reference.version
+                    == "vaultops-adjudication.v1"
+                )
+                if not exact:
+                    result["record_integrity_status"] = "mismatch"
+                    result["independent_adjudication_status"] = "mismatch"
+                    result["reason"] = "vaultops_receipt_tombstone_lineage_mismatch"
+                    return result
+                result["record_digest"] = tombstone["receipt_sha256"]
+                result["record_version"] = tombstone["receipt_version"]
+                result["digest_matches"] = True
+                result["version_matches"] = True
+                if tombstone["purge_reason"] == "consent_invalid":
+                    result["record_integrity_status"] = "revoked"
+                    result["independent_adjudication_status"] = "revoked"
+                    result["reason"] = "vaultops_exact_source_grant_unavailable"
+                elif tombstone["purge_reason"] == "retention_expired":
+                    result["record_integrity_status"] = "expired"
+                    result["independent_adjudication_status"] = "expired"
+                    result["reason"] = "vaultops_receipt_retention_expired"
+                else:
+                    result["reason"] = "vaultops_receipt_payload_purged"
+                return result
             result["reason"] = "vaultops_receipt_not_found"
             return result
         receipt = receipt_row["receipt_json"]

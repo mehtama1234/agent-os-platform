@@ -330,12 +330,21 @@ async def purge_expired_studies(
     changed = 0
     deleted_keys = []
     if apply:
-        for key, (revision, _) in candidates.items():
-            if await journal.delete(owner, key, revision):
+        for key, (revision, reasons) in candidates.items():
+            reason = (
+                "consent_invalid"
+                if "consent_invalid" in reasons
+                else "retention_expired"
+            )
+            if receipt_store is not None and key.startswith(PREFIX):
+                deleted_study = await receipt_store.purge_study_and_delete(
+                    owner, key[len(PREFIX) :], revision, reason=reason
+                )
+            else:
+                deleted_study = await journal.delete(owner, key, revision)
+            if deleted_study:
                 deleted += 1
                 deleted_keys.append(key)
-                if receipt_store is not None and key.startswith(PREFIX):
-                    await receipt_store.purge_study(owner, key[len(PREFIX) :])
             else:
                 changed += 1
     return {
@@ -571,15 +580,23 @@ def study_routes(
             if not bindings or purpose_consents is None or missing_study_grants(
                 purpose_consents, owner, bindings
             ):
-                if await journal.delete(owner, key, row[0]) and receipt_store is not None:
-                    await receipt_store.purge_study(owner, study_id)
+                if receipt_store is not None:
+                    await receipt_store.purge_study_and_delete(
+                        owner, study_id, row[0], reason="consent_invalid"
+                    )
+                else:
+                    await journal.delete(owner, key, row[0])
                 await telemetry.increment("rejection", owner)
                 raise HTTPException(410, "Study consent is unavailable")
         if row[1].get("retention_until") and row[1]["retention_until"] < stamp():
             # Expired blinded-study evidence is purged from the tenant journal.
             # Revision matching prevents deleting a concurrently changed row.
-            if await journal.delete(owner, key, row[0]) and receipt_store is not None:
-                await receipt_store.purge_study(owner, study_id)
+            if receipt_store is not None:
+                await receipt_store.purge_study_and_delete(
+                    owner, study_id, row[0], reason="retention_expired"
+                )
+            else:
+                await journal.delete(owner, key, row[0])
             await telemetry.increment("rejection", owner)
             raise HTTPException(410, "Study retention window has expired")
         return row

@@ -66,7 +66,10 @@ from packages.plane3_flywheel.trajectory_store import (
 )
 from packages.plane3_flywheel.split_registry import freeze_grouped_split
 from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
-from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
+from packages.plane3_flywheel.vaultops_receipts import (
+    VaultOpsReceiptStore,
+    vaultops_adjudication_tombstones,
+)
 from packages.plane3_flywheel.training_consent import TrainingInvalidationStore
 from sqlalchemy import insert, select
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
@@ -153,8 +156,35 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             assert len(reference["digest"]) == 64
             assert await receipt_store.get("tenant-a", study_id, case_id) is not None
             assert await receipt_store.get("tenant-b", study_id, case_id) is None
-            assert await receipt_store.purge_study("tenant-a", study_id) == 1
+            assert await receipt_store.purge_study_and_delete(
+                "tenant-a", study_id, 0, reason="consent_invalid"
+            ) is True
             assert await receipt_store.get("tenant-a", study_id, case_id) is None
+            assert await journal.load("tenant-a", "blind-study-" + study_id) is None
+            async with journal.engine.connect() as connection:
+                await set_tenant_context(connection, "tenant-a")
+                expired_receipt = (
+                    await connection.execute(
+                        select(vaultops_adjudication_tombstones).where(
+                            vaultops_adjudication_tombstones.c.tenant_id == "tenant-a",
+                            vaultops_adjudication_tombstones.c.study_id == study_id,
+                            vaultops_adjudication_tombstones.c.case_id == case_id,
+                        )
+                    )
+                ).mappings().one()
+                await set_tenant_context(connection, "tenant-b")
+                hidden_tombstone = (
+                    await connection.execute(
+                        select(vaultops_adjudication_tombstones.c.case_id).where(
+                            vaultops_adjudication_tombstones.c.tenant_id == "tenant-a",
+                            vaultops_adjudication_tombstones.c.study_id == study_id,
+                        )
+                    )
+                ).scalar_one_or_none()
+            assert expired_receipt["source_family_id"] == "synthetic-cohort"
+            assert expired_receipt["receipt_version"] == "vaultops-adjudication.v1"
+            assert expired_receipt["purge_reason"] == "consent_invalid"
+            assert hidden_tombstone is None
 
             invalidations = TrainingInvalidationStore(app_url)
             job_id = uuid4().hex
