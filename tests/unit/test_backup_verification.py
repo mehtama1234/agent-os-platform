@@ -693,6 +693,7 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
             return self.rows[0] if self.rows else None
 
     statements = []
+    citedesk_purge_parameters = []
     citedesk_purged = False
     forgeproof_purged = False
     vaultops_receipt_deleted = False
@@ -748,6 +749,8 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
             nonlocal vaultops_receipt_family
             statement = str(statement)
             statements.append(statement)
+            if statement.startswith("UPDATE citedesk_evidence") and _args:
+                citedesk_purge_parameters.append(_args[0])
             if "FROM forgeproof_bundles AS b" in statement:
                 if forgeproof_purged:
                     return Result([])
@@ -804,7 +807,9 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
                     return Result([])
                 return Result([
                     ("tenant-a", "evidence-a", "family-withdrawn", "d" * 64,
-                     "encrypted-payload", None)
+                     "encrypted-payload", None, "a" * 64, "citedesk-evidence.v2"),
+                    ("tenant-a", "evidence-legacy", "family-clean", "e" * 64,
+                     "encrypted-legacy", None, None, "citedesk-evidence.v1"),
                 ])
             if "FROM trajectory_integrity_receipts" in statement:
                 return Result([("tenant-a", "trajectory-a", "r" * 32, "c" * 64, {"source_family_id": "family-withdrawn"})])
@@ -819,7 +824,11 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert dry_run["trajectory_manifest_candidates"] == 1
     assert dry_run["grouped_splits_purged"] == 0
     assert dry_run["integrity_receipt_candidates"] == 1
-    assert dry_run["citedesk_evidence_candidates"] == 1
+    assert dry_run["citedesk_evidence_candidates"] == 2
+    assert dry_run["citedesk_evidence_legacy_unbound_candidates"] == 1
+    assert dry_run["citedesk_evidence_legacy_unbound_candidate_ids_sha256"] == hashlib.sha256(
+        json.dumps([("tenant-a", "evidence-legacy")], separators=(",", ":")).encode()
+    ).hexdigest()
     assert dry_run["citedesk_evidence_purged"] == 0
     assert dry_run["forgeproof_bundle_candidates"] == 1
     assert dry_run["forgeproof_bundles_purged"] == 0
@@ -851,17 +860,25 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert applied["trajectory_manifests_purged"] == 1
     assert applied["grouped_splits_purged"] == 1
     assert applied["integrity_receipts_purged"] == 1
-    assert applied["citedesk_evidence_purged"] == 1
+    assert applied["citedesk_evidence_purged"] == 2
     assert applied["forgeproof_bundles_purged"] == 1
     assert applied["vaultops_studies_purged"] == 1
     assert applied["vaultops_receipts_purged"] == 1
     assert applied["citedesk_evidence_candidate_ids_sha256"] == hashlib.sha256(
-        json.dumps([("tenant-a", "evidence-a")], separators=(",", ":")).encode()
+        json.dumps(
+            [("tenant-a", "evidence-a"), ("tenant-a", "evidence-legacy")],
+            separators=(",", ":"),
+        ).encode()
     ).hexdigest()
     assert applied["quarantined_trajectory_ids"] == {"tenant-a": {"trajectory-a"}}
     assert applied["quarantined_split_ids"] == {"tenant-a": {"split-a"}}
     assert applied["quarantined_integrity_receipt_ids"] == {"tenant-a": {"r" * 32}}
-    assert applied["quarantined_citedesk_ids"] == {"tenant-a": {"evidence-a"}}
+    assert applied["quarantined_citedesk_ids"] == {
+        "tenant-a": {"evidence-a", "evidence-legacy"}
+    }
+    assert [params[1] for params in citedesk_purge_parameters] == [
+        "source_family_withdrawn", "legacy_snapshot_unbound"
+    ]
     assert applied["quarantined_forgeproof_ids"] == {"tenant-a": {"bundle-a"}}
     assert applied["quarantined_vaultops_study_keys"] == {
         "tenant-a": {"blind-study-study-1"}
@@ -871,6 +888,47 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     }
 
 
+def test_restore_quarantine_blocks_malformed_citedesk_operation_binding(monkeypatch):
+    class Result:
+        def __init__(self, rows=(), rowcount=0):
+            self.rows = rows
+            self.rowcount = rowcount
+
+        def fetchall(self):
+            return self.rows
+
+    statements = []
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, statement, *_args):
+            statement = str(statement)
+            statements.append(statement)
+            if "FROM citedesk_evidence" in statement:
+                return Result([(
+                    "tenant-a", "evidence-malformed", "family-clean", "d" * 64,
+                    "encrypted-payload", None, "not-a-sha256", "citedesk-evidence.v2",
+                )])
+            return Result([])
+
+    monkeypatch.setattr(verify_postgres_backup, "_connect_pg", lambda *_args: Connection())
+    dry_run = verify_postgres_backup._verify_restored_source_family_split_quarantine(
+        "postgresql://admin@db.example/source", "restored", apply=False
+    )
+    assert dry_run["status"] == "review_required"
+    assert dry_run["lineage_review_candidate_count"] == 1
+    assert dry_run["citedesk_evidence_candidates"] == 0
+    assert dry_run["citedesk_evidence_legacy_unbound_candidates"] == 0
+    with pytest.raises(RuntimeError, match="unresolved source-family lineage"):
+        verify_postgres_backup._verify_restored_source_family_split_quarantine(
+            "postgresql://admin@db.example/source", "restored", apply=True
+        )
+    assert not any(statement.startswith(("UPDATE", "DELETE", "INSERT")) for statement in statements)
 def test_restore_fingerprint_excludes_quarantined_product_rows(monkeypatch):
     rows_by_table = {
         "citedesk_evidence": [

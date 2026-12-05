@@ -189,6 +189,11 @@ family-withdrawal tombstones, and verify VaultOps receipt tombstones and study
 deletion before runtime access can be released. The restore quarantine also
 purges expired CiteDesk query-use receipts to digest tombstones; missing or
 malformed receipt deadlines require owner review and keep the restore blocked.
+It also tombstones legacy CiteDesk ciphertext without an exact operation digest
+before access release. Malformed operation bindings or schema/version conflicts
+remain in the minimized review inventory and block release. Review
+`citedesk_evidence_legacy_unbound_candidates` and its ID digest separately from
+the broader withdrawn-family candidate count.
 Preserve the archive, manifest, and custody attestation under
 approved retention. The custody record is owner-attested; it does not
 independently verify remote encryption, access controls, retention enforcement,

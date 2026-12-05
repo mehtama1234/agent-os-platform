@@ -1522,7 +1522,8 @@ def _verify_restored_source_family_split_quarantine(
         ).fetchall()
         citedesk_query = (
             "SELECT tenant_id, evidence_id, source_family_id, receipt_sha256, "
-            "payload_ciphertext, purged_at FROM citedesk_evidence"
+            "payload_ciphertext, purged_at, authorization_sha256, schema_version "
+            "FROM citedesk_evidence"
         )
         if selected_tenants:
             citedesk_query += " WHERE tenant_id = ANY(%s)"
@@ -1639,12 +1640,32 @@ def _verify_restored_source_family_split_quarantine(
         elif (tenant_id, family_id) in withdrawn:
             receipt_candidates.append((tenant_id, trajectory_id, receipt_id, receipt_digest))
 
-    for tenant_id, evidence_id, family_id, receipt_digest, ciphertext, purged_at in citedesk_rows:
+    for (
+        tenant_id, evidence_id, family_id, receipt_digest, ciphertext, purged_at,
+        authorization_digest, schema_version,
+    ) in citedesk_rows:
         if purged_at is not None and ciphertext is not None:
+            review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
+        elif ciphertext is not None and authorization_digest is None:
+            citedesk_candidates.append(
+                (
+                    tenant_id, evidence_id, family_id, receipt_digest,
+                    authorization_digest, schema_version, "legacy_snapshot_unbound",
+                )
+            )
+        elif ciphertext is not None and (
+            not isinstance(authorization_digest, str)
+            or len(authorization_digest) != 64
+            or any(char not in "0123456789abcdef" for char in authorization_digest)
+            or schema_version != "citedesk-evidence.v2"
+        ):
             review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
         elif ciphertext is not None and (tenant_id, family_id) in withdrawn:
             citedesk_candidates.append(
-                (tenant_id, evidence_id, family_id, receipt_digest)
+                (
+                    tenant_id, evidence_id, family_id, receipt_digest,
+                    authorization_digest, schema_version, "source_family_withdrawn",
+                )
             )
 
     for tenant_id, bundle_id, proof_digest, family_id in forgeproof_rows:
@@ -1771,19 +1792,27 @@ def _verify_restored_source_family_split_quarantine(
                 if result.rowcount != 1:
                     raise RuntimeError("restore quarantine lost an integrity receipt race")
                 quarantined_receipt_ids.setdefault(tenant_id, set()).add(receipt_id)
-            for tenant_id, evidence_id, family_id, receipt_digest in citedesk_candidates:
+            for (
+                tenant_id, evidence_id, family_id, receipt_digest,
+                authorization_digest, schema_version, purge_reason,
+            ) in citedesk_candidates:
                 result = connection.execute(
                     "UPDATE citedesk_evidence SET payload_ciphertext = NULL, "
-                    "purged_at = %s, purged_reason = 'source_family_withdrawn' "
+                    "purged_at = %s, purged_reason = %s "
                     "WHERE tenant_id = %s AND evidence_id = %s "
                     "AND source_family_id = %s AND receipt_sha256 = %s "
+                    "AND authorization_sha256 IS NOT DISTINCT FROM %s "
+                    "AND schema_version = %s "
                     "AND payload_ciphertext IS NOT NULL AND purged_at IS NULL",
                     (
                         purged_at,
+                        purge_reason,
                         tenant_id,
                         evidence_id,
                         family_id,
                         receipt_digest,
+                        authorization_digest,
+                        schema_version,
                     ),
                 )
                 if result.rowcount != 1:
@@ -1893,6 +1922,10 @@ def _verify_restored_source_family_split_quarantine(
     affected_digest = hashlib.sha256(
         json.dumps(sorted(affected), separators=(",", ":")).encode()
     ).hexdigest()
+    legacy_citedesk_candidates = [
+        candidate for candidate in citedesk_candidates
+        if candidate[-1] == "legacy_snapshot_unbound"
+    ]
     review_digest = hashlib.sha256(
         json.dumps(sorted(review_candidates), separators=(",", ":")).encode()
     ).hexdigest()
@@ -1910,7 +1943,14 @@ def _verify_restored_source_family_split_quarantine(
         "citedesk_evidence_candidates": len(citedesk_candidates),
         "citedesk_evidence_candidate_ids_sha256": hashlib.sha256(
             json.dumps(
-                sorted((tenant, evidence_id) for tenant, evidence_id, _, _ in citedesk_candidates),
+                sorted((tenant, evidence_id) for tenant, evidence_id, *_ in citedesk_candidates),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
+        "citedesk_evidence_legacy_unbound_candidates": len(legacy_citedesk_candidates),
+        "citedesk_evidence_legacy_unbound_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted((tenant, evidence_id) for tenant, evidence_id, *_ in legacy_citedesk_candidates),
                 separators=(",", ":"),
             ).encode()
         ).hexdigest(),
