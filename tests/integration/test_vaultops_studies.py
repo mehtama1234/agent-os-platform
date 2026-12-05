@@ -22,7 +22,7 @@ from apps.api.vaultops_studies import (
     source_bindings,
     study_routes,
 )
-from apps.api.telemetry import PilotTelemetry
+from apps.api.telemetry import PilotTelemetry, study_telemetry_legacy
 from packages.core.database import Journal, records, set_tenant_context
 from packages.products.vaultops.shadow import ShadowInput
 from packages.products.vaultops.study import summarize
@@ -869,6 +869,73 @@ def test_legacy_shadow_event_purge_uses_tenant_specific_retention_and_dry_run(
 
         assert asyncio.run(case_ids("demo")) == {"recent-case", "malformed-case"}
         assert asyncio.run(case_ids("beta")) == {"other-tenant-case"}
+
+
+def test_legacy_study_telemetry_purge_uses_migration_age_and_tenant_scope(tmp_path):
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "legacy-telemetry-purge.db").as_posix()
+    app = create_app(db_url, {"demo": "coord", "beta": "beta"})
+    now = datetime.now(timezone.utc)
+    with TestClient(app):
+        async def seed():
+            async with app.state.journal.engine.begin() as conn:
+                for tenant_id, event, migrated_at in (
+                    ("demo", "enrollment", now - timedelta(days=90)),
+                    ("demo", "export", now - timedelta(days=2)),
+                    ("demo", "seal", None),
+                    ("beta", "enrollment", now - timedelta(days=90)),
+                ):
+                    await set_tenant_context(conn, tenant_id)
+                    await conn.execute(
+                        insert(study_telemetry_legacy).values(
+                            tenant_id=tenant_id,
+                            event=event,
+                            count=3,
+                            migrated_at=(
+                                migrated_at.isoformat()
+                                if migrated_at is not None
+                                else None
+                            ),
+                        )
+                    )
+
+        asyncio.run(seed())
+        preview = asyncio.run(
+            run_purge(
+                db_url,
+                ["demo"],
+                apply=False,
+                legacy_study_telemetry_retention_days={"demo": 30},
+            )
+        )["tenants"][0]["legacy_study_telemetry"]
+        assert preview["mode"] == "dry_run"
+        assert preview["candidate_count"] == 1
+        assert preview["invalid_or_missing_migrated_at"] == 1
+        assert preview["deleted"] == 0
+        assert len(preview["candidate_event_ids_sha256"]) == 64
+
+        applied = asyncio.run(
+            run_purge(
+                db_url,
+                ["demo"],
+                apply=True,
+                legacy_study_telemetry_retention_days={"demo": 30},
+            )
+        )["tenants"][0]["legacy_study_telemetry"]
+        assert applied["deleted"] == 1
+        assert applied["status"] == "review_required"
+
+        async def stored_events(tenant_id):
+            async with app.state.journal.engine.connect() as conn:
+                await set_tenant_context(conn, tenant_id)
+                rows = await conn.execute(
+                    select(study_telemetry_legacy.c.event).where(
+                        study_telemetry_legacy.c.tenant_id == tenant_id
+                    )
+                )
+                return set(rows.scalars().all())
+
+        assert asyncio.run(stored_events("demo")) == {"export", "seal"}
+        assert asyncio.run(stored_events("beta")) == {"enrollment"}
 
 
 def test_retention_purge_removes_study_with_withdrawn_exact_source_grant(

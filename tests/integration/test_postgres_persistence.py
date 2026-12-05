@@ -29,7 +29,7 @@ from packages.core.database import (
     trajectory_integrity_receipts,
     trajectory_integrity_receipt_tombstones,
 )
-from apps.api.telemetry import PilotTelemetry, study_telemetry
+from apps.api.telemetry import PilotTelemetry, study_telemetry, study_telemetry_legacy
 from apps.api.service_telemetry import (
     ServiceTelemetry,
     service_request_telemetry,
@@ -532,6 +532,17 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                     await connection.execute(
                         insert(study_telemetry).values(
                             tenant_id="tenant-a", study_key="blind-study-forged", event="export", count=1
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(study_telemetry_legacy).values(
+                            tenant_id="tenant-a",
+                            event="migration-rls-check",
+                            count=1,
+                            migrated_at="2999-01-01T00:00:00+00:00",
                         )
                     )
             with pytest.raises(Exception, match="row-level security"):
