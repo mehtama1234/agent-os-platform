@@ -517,6 +517,20 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         )
         assert vaultops_revoked["record_integrity_status"] == "revoked"
         assert revoked["evaluation_eligible"] is False
+        citedesk_withdrawn = client.post(
+            f"/v1/consents/grants/{citedesk_grants[0]}/withdraw",
+            json={"reason": "Synthetic CiteDesk source withdrawal"},
+        )
+        assert citedesk_withdrawn.status_code == 200, citedesk_withdrawn.text
+        citedesk_revoked = client.get(
+            "/v1/trajectories/receipt-check/integrity"
+        ).json()
+        citedesk_check = next(
+            check for check in citedesk_revoked["record_integrity_checks"]
+            if check["product"] == "citedesk"
+        )
+        assert citedesk_check["record_integrity_status"] == "revoked"
+        assert citedesk_revoked["evaluation_eligible"] is False
         invalidated_receipt = client.get(
             f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
         )

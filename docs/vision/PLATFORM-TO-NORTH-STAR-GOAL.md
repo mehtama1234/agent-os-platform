@@ -155,6 +155,13 @@ OpenAPI and the checked-in contract document the hosted 503 behavior. This is a
 repo-owned safety hold, not authorization for live refunds; exact grant binding,
 partner authority, and hosted controls remain open.
 
+**Additional M3 evidence-lineage slice (ADR-041):** after a CiteDesk purpose
+grant is withdrawn, encrypted evidence is purged and any trajectory that
+references it now reports that product evidence as `revoked` when immutable
+metadata still matches the receipt digest, source family, source digest, and
+inactive exact grant. The verifier does not restore payload data, and the
+trajectory remains ineligible. External copies remain outside repository proof.
+
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
 routing artifacts along with the training job. Candidate/incumbent release

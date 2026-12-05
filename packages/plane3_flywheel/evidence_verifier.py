@@ -195,8 +195,14 @@ class TrajectoryEvidenceVerifier:
             result["reason"] = "citedesk_evidence_not_found"
             return result
         if "payload" not in record:
-            result["record_integrity_status"] = "unavailable"
-            result["reason"] = record.get("unavailable_reason", "citedesk_evidence_unavailable")
+            if self._citedesk_purge_is_revocation(tenant_id, reference, record):
+                result["record_integrity_status"] = "revoked"
+                result["reason"] = "citedesk_exact_source_grant_unavailable"
+            else:
+                result["record_integrity_status"] = "unavailable"
+                result["reason"] = record.get(
+                    "unavailable_reason", "citedesk_evidence_unavailable"
+                )
             return result
         payload = record["payload"]
         try:
@@ -247,6 +253,43 @@ class TrajectoryEvidenceVerifier:
         if not actual_verification["verified"]:
             result["reason"] = "citedesk_claim_grounding_failed"
         return result
+
+    def _citedesk_purge_is_revocation(self, tenant_id, reference, record):
+        """Recognize withdrawn exact grants from digest-bound purge metadata only."""
+        if self.purpose_consents is None:
+            return False
+        if (
+            record.get("schema_version") != reference.version
+            or reference.version != CITEDESK_EVIDENCE_VERSION
+        ):
+            return False
+        if (
+            record.get("source_family_id") != reference.source_family_id
+            or record.get("receipt_sha256") != reference.digest
+            or not isinstance(record.get("source_ref"), str)
+            or not record["source_ref"]
+            or not isinstance(record.get("source_sha256"), str)
+            or not re.fullmatch(r"[a-f0-9]{64}", record["source_sha256"])
+        ):
+            return False
+        saw_inactive = False
+        for grant_id, purpose in (
+            (record.get("evaluation_grant_id"), "evaluation"),
+            (record.get("retention_grant_id"), "retention"),
+        ):
+            grant = self.purpose_consents.get(tenant_id, grant_id or "")
+            if grant is None:
+                saw_inactive = True
+                continue
+            if (
+                grant.get("purpose") != purpose
+                or grant.get("source_ref") != record["source_ref"]
+                or grant.get("source_sha256") != record["source_sha256"]
+            ):
+                return False
+            if grant.get("status") != "active":
+                saw_inactive = True
+        return saw_inactive
 
     async def _check_forgeproof(self, connection, tenant_id, reference):
         result = {
