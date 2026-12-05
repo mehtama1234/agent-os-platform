@@ -22,6 +22,7 @@ def test_worklist_cli_writes_private_file_and_never_overwrites(monkeypatch, tmp_
         }],
         "unresolved_checkpoint_job_count": 0,
         "external_deletion_verified": False,
+        "worklist_sha256": "d" * 64,
     }
 
     class Store:
@@ -45,6 +46,8 @@ def test_worklist_cli_writes_private_file_and_never_overwrites(monkeypatch, tmp_
     summary = json.loads(capsys.readouterr().out)
     assert summary["checkpoint_count"] == 1
     assert summary["external_deletion_verified"] is False
+    assert summary["worklist_sha256"] == "d" * 64
+    assert len(summary["file_sha256"]) == 64
     assert "provider-secret-checkpoint-id" not in json.dumps(summary)
     assert "tenant-a" not in json.dumps(summary)
     assert json.loads(target.read_text()) == manifest

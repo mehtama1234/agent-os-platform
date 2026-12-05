@@ -1,6 +1,7 @@
 """Exact-source training grant enforcement and derived checkpoint invalidation."""
 
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from uuid import uuid4
 
@@ -237,11 +238,24 @@ def test_expired_training_grant_invalidates_checkpoint(client, monkeypatch):
 
 def test_provider_deletion_evidence_requires_distinct_review_and_stays_unverified(client):
     store = client.app.state.provider_deletion_evidence
+    invalidations = client.app.state.training_invalidations
+    invalidations.record(
+        "tenant-a",
+        {"job_id": uuid4().hex, "checkpoint": {"checkpoint_id": "checkpoint-for-evidence"}},
+        {"run_id": "synthetic-source", "training_grant_id": uuid4().hex,
+         "source_sha256": "d" * 64},
+        "grant_withdrawn",
+    )
+    worklist = invalidations.provider_checkpoint_deletion_worklist("tenant-a")
+    assert worklist["worklist_sha256"] == invalidations.provider_checkpoint_deletion_worklist(
+        "tenant-a"
+    )["worklist_sha256"]
     submission = uuid4().hex
     review = uuid4().hex
     evidence = store.report(
         "tenant-a", event_id=submission, actor_id="owner-1",
-        checkpoint_id_sha256="a" * 64, worklist_sha256="b" * 64,
+        checkpoint_id_sha256=hashlib.sha256(b"checkpoint-for-evidence").hexdigest(),
+        worklist_sha256=worklist["worklist_sha256"],
         provider_code="provider_alpha", outcome="deleted_reported",
         evidence_sha256="c" * 64,
     )
@@ -256,9 +270,23 @@ def test_provider_deletion_evidence_requires_distinct_review_and_stays_unverifie
     with pytest.raises(ValueError, match="lowercase SHA-256"):
         store.report(
             "tenant-a", event_id=uuid4().hex, actor_id="owner-1",
-            checkpoint_id_sha256="not-a-digest", worklist_sha256="b" * 64,
+            checkpoint_id_sha256="not-a-digest", worklist_sha256=worklist["worklist_sha256"],
             provider_code="provider_alpha", outcome="deleted_reported",
             evidence_sha256="c" * 64,
+        )
+    with pytest.raises(ValueError, match="current tenant invalidation worklist"):
+        store.report(
+            "tenant-a", event_id=uuid4().hex, actor_id="owner-1",
+            checkpoint_id_sha256=hashlib.sha256(b"checkpoint-for-evidence").hexdigest(),
+            worklist_sha256="e" * 64, provider_code="provider_alpha",
+            outcome="deleted_reported", evidence_sha256="c" * 64,
+        )
+    with pytest.raises(ValueError, match="not present in the current tenant worklist"):
+        store.report(
+            "tenant-a", event_id=uuid4().hex, actor_id="owner-1",
+            checkpoint_id_sha256=hashlib.sha256(b"unrelated-checkpoint").hexdigest(),
+            worklist_sha256=worklist["worklist_sha256"], provider_code="provider_alpha",
+            outcome="deleted_reported", evidence_sha256="c" * 64,
         )
     result = store.review(
         "tenant-a", event_id=review, submission_id=submission,
@@ -293,15 +321,25 @@ def test_provider_deletion_evidence_operator_routes_enforce_distinct_review(tmp_
     )
     owner_headers = {"Authorization": "Bearer " + owner_token}
     reviewer_headers = {"Authorization": "Bearer " + reviewer_token}
-    payload = {
-        "checkpoint_id_sha256": "a" * 64,
-        "worklist_sha256": "b" * 64,
-        "provider_code": "provider_alpha",
-        "outcome": "deleted_reported",
-        "evidence_sha256": "c" * 64,
-        "reason_code": "owner_attestation",
-    }
     with TestClient(app) as api:
+        app.state.training_invalidations.record(
+            "tenant-a",
+            {"job_id": uuid4().hex, "checkpoint": {"checkpoint_id": "api-checkpoint"}},
+            {"run_id": "api-source", "training_grant_id": uuid4().hex,
+             "source_sha256": "d" * 64},
+            "grant_withdrawn",
+        )
+        current_worklist = app.state.training_invalidations.provider_checkpoint_deletion_worklist(
+            "tenant-a"
+        )
+        payload = {
+            "checkpoint_id_sha256": hashlib.sha256(b"api-checkpoint").hexdigest(),
+            "worklist_sha256": current_worklist["worklist_sha256"],
+            "provider_code": "provider_alpha",
+            "outcome": "deleted_reported",
+            "evidence_sha256": "c" * 64,
+            "reason_code": "owner_attestation",
+        }
         report = api.post(
             "/v1/operator/provider-deletion-evidence",
             headers=owner_headers,
@@ -310,10 +348,15 @@ def test_provider_deletion_evidence_operator_routes_enforce_distinct_review(tmp_
         assert report.status_code == 201, report.text
         submission_id = report.json()["event_id"]
         assert report.json()["external_deletion_status"] == "not_verified"
-        assert api.get(
+        assert app.state.provider_deletion_evidence.get_submission(
+            "tenant-a", submission_id
+        ) is not None
+        inspected = api.get(
             f"/v1/operator/provider-deletion-evidence/{submission_id}",
             headers=reviewer_headers,
-        ).json()["evidence_sha256"] == "c" * 64
+        )
+        assert inspected.status_code == 200, inspected.text
+        assert inspected.json()["evidence_sha256"] == "c" * 64
         review_path = f"/v1/operator/provider-deletion-evidence/{submission_id}/review"
         owner_review = api.post(
             review_path, headers=owner_headers,

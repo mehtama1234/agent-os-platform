@@ -108,6 +108,8 @@ Confirm API reads fail closed, derived application payloads and routing
 references are scrubbed or revoked, and immutable invalidation events remain.
 Export the protected provider checkpoint worklist with
 `python3 -m scripts.export_provider_checkpoint_worklist --tenant TENANT --out /secure/path/worklist.json`.
+Use the stable `worklist_sha256` printed by that command (it excludes the
+generation timestamp and is rechecked against current tenant invalidations).
 An authenticated tenant operator submits the worklist/checkpoint/evidence
 digests to `POST /v1/operator/provider-deletion-evidence`; inspect the minimized
 record with `GET /v1/operator/provider-deletion-evidence/{submission_id}`. A

@@ -1,6 +1,8 @@
 """Canonical source identity and grant checks for learning jobs."""
 
 from datetime import datetime, timezone
+import hashlib
+import json
 
 import re
 
@@ -56,6 +58,7 @@ class ProviderDeletionEvidenceStore:
 
     def __init__(self, url: str):
         self.database = PilotDatabase(url)
+        self.training_invalidations = TrainingInvalidationStore(url)
 
     def report(self, tenant_id: str, *, event_id: str, actor_id: str,
                checkpoint_id_sha256: str, worklist_sha256: str,
@@ -66,6 +69,15 @@ class ProviderDeletionEvidenceStore:
             raise ValueError("checkpoint, worklist, and evidence digests must be lowercase SHA-256")
         if outcome not in {"deleted_reported", "absence_reported", "retained_by_policy", "unable_to_delete"}:
             raise ValueError("unsupported provider deletion outcome")
+        worklist = self.training_invalidations.provider_checkpoint_deletion_worklist(tenant_id)
+        if worklist_sha256 != worklist["worklist_sha256"]:
+            raise ValueError("worklist digest does not match the current tenant invalidation worklist")
+        known_checkpoint_digests = {
+            hashlib.sha256(entry["checkpoint_id"].encode("utf-8")).hexdigest()
+            for entry in worklist["entries"]
+        }
+        if checkpoint_id_sha256 not in known_checkpoint_digests:
+            raise ValueError("checkpoint digest is not present in the current tenant worklist")
         self._append({
             "tenant_id": tenant_id, "event_id": event_id, "event_type": "reported",
             "submission_id": None, "checkpoint_id_sha256": checkpoint_id_sha256,
@@ -245,7 +257,7 @@ class TrainingInvalidationStore:
             entry = rows_by_checkpoint[checkpoint_id]
             entry["jobs"].add(job_id)
             entry["reasons"].add(reason)
-        return {
+        manifest = {
             "format": "provider-checkpoint-deletion-worklist/v1",
             "tenant_id": tenant_id,
             "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -263,3 +275,15 @@ class TrainingInvalidationStore:
             "unresolved_checkpoint_job_count": len(unresolved_jobs),
             "external_deletion_verified": False,
         }
+        digest_payload = {
+            key: manifest[key]
+            for key in (
+                "format", "tenant_id", "entries", "unresolved_checkpoint_job_count",
+                "external_deletion_verified",
+            )
+        }
+        canonical = json.dumps(
+            digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        manifest["worklist_sha256"] = hashlib.sha256(canonical).hexdigest()
+        return manifest

@@ -201,9 +201,18 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
 
             provider_evidence = ProviderDeletionEvidenceStore(app_url)
             submission_id, review_id = uuid4().hex, uuid4().hex
+            provider_worklist = invalidations.provider_checkpoint_deletion_worklist("tenant-a")
+            with pytest.raises(ValueError, match="current tenant invalidation worklist"):
+                provider_evidence.report(
+                    "tenant-a", event_id=uuid4().hex, actor_id="owner-a",
+                    checkpoint_id_sha256=hashlib.sha256(b"sha256:test").hexdigest(),
+                    worklist_sha256="e" * 64, provider_code="provider_alpha",
+                    outcome="deleted_reported", evidence_sha256="f" * 64,
+                )
             provider_evidence.report(
                 "tenant-a", event_id=submission_id, actor_id="owner-a",
-                checkpoint_id_sha256="d" * 64, worklist_sha256="e" * 64,
+                checkpoint_id_sha256=hashlib.sha256(b"sha256:test").hexdigest(),
+                worklist_sha256=provider_worklist["worklist_sha256"],
                 provider_code="provider_alpha", outcome="deleted_reported",
                 evidence_sha256="f" * 64,
             )

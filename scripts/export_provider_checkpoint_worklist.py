@@ -54,7 +54,8 @@ def main() -> int:
         "checkpoint_count": len(manifest["entries"]),
         "unresolved_checkpoint_job_count": manifest["unresolved_checkpoint_job_count"],
         "external_deletion_verified": False,
-        "worklist_sha256": hashlib.sha256(encoded).hexdigest(),
+        "worklist_sha256": manifest["worklist_sha256"],
+        "file_sha256": hashlib.sha256(encoded).hexdigest(),
         "output_mode": "0600",
     }, sort_keys=True, separators=(",", ":")))
     return 0
