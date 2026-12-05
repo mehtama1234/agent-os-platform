@@ -1069,6 +1069,18 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 await fixture_journal.engine.dispose()
 
         asyncio.run(persist_expired_job_fixture())
+        from scripts.verify_postgres_backup import run_restored_training_job_purge
+
+        owner_dry_run = run_restored_training_job_purge(
+            admin_dsn,
+            make_url(admin_dsn).database,
+            ["tenant-a"],
+            apply=False,
+        )
+        assert owner_dry_run["mode"] == "dry_run"
+        assert owner_dry_run["candidate_jobs"] == 1
+        assert owner_dry_run["purged_jobs"] == 0
+        assert owner_dry_run["runtime_connect_revoked"] is False
 
         archive = tmp_path / "application-recovery.dump"
         recovery_result = subprocess.run(

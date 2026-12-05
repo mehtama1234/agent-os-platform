@@ -381,7 +381,9 @@ def _verify_recovery_invariants(runtime_url: str, tenant_ids: list[str]) -> dict
     return report
 
 
-def _quarantine_scratch_access(admin_url: str, database: str, role: str, *, release: bool) -> None:
+def _quarantine_scratch_access(
+    admin_url: str, database: str, role: str, *, release: bool
+) -> int:
     """Keep a restored scratch database closed until lifecycle checks pass."""
     from psycopg import sql
 
@@ -417,19 +419,41 @@ def _quarantine_scratch_access(admin_url: str, database: str, role: str, *, rele
                 )
             )
             connection.commit()
+        return 0
     else:
         with _connect_pg(admin_url, "postgres") as connection:
-            connection.execute(
-                sql.SQL("REVOKE CONNECT ON DATABASE {} FROM {}").format(
-                    sql.Identifier(database), sql.Identifier(role)
+            owner_row = connection.execute(
+                "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = %s",
+                (database,),
+            ).fetchone()
+            if owner_row is None:
+                raise RuntimeError("restore target database is unavailable")
+            keep_roles = {connection.execute("SELECT current_user").fetchone()[0], owner_row[0]}
+            role_rows = connection.execute(
+                "SELECT rolname FROM pg_roles"
+            ).fetchall()
+            for (database_role,) in role_rows:
+                if database_role in keep_roles:
+                    continue
+                connection.execute(
+                    sql.SQL("REVOKE CONNECT ON DATABASE {} FROM {}").format(
+                        sql.Identifier(database), sql.Identifier(database_role)
+                    )
                 )
-            )
             connection.execute(
                 sql.SQL("REVOKE CONNECT ON DATABASE {} FROM PUBLIC").format(
                     sql.Identifier(database)
                 )
             )
+            sessions = connection.execute(
+                "SELECT pid FROM pg_stat_activity WHERE datname = %s "
+                "AND pid <> pg_backend_pid()",
+                (database,),
+            ).fetchall()
+            for (pid,) in sessions:
+                connection.execute("SELECT pg_terminate_backend(%s)", (pid,))
             connection.commit()
+        return len(sessions)
 
 
 def _restored_job_ineligibility(tenant, key, job, grants, revoked, invalidated, release_state, now):
@@ -475,21 +499,38 @@ def _restored_job_ineligibility(tenant, key, job, grants, revoked, invalidated, 
     return None, sources
 
 
-def _purge_restored_training_jobs(admin_url: str, database: str) -> dict:
-    """Scrub ineligible job payloads in the isolated restore before runtime access."""
+def _purge_restored_training_jobs(
+    admin_url: str,
+    database: str,
+    *,
+    tenant_ids: list[str] | None = None,
+    apply: bool = True,
+) -> dict:
+    """Plan or scrub ineligible derived job payloads in a quarantined database."""
     now = datetime.now(timezone.utc)
     purged_at = now.isoformat()
+    selected_tenants = sorted(set(tenant_ids)) if tenant_ids is not None else None
+    if selected_tenants is not None and (
+        not selected_tenants or any(not value.strip() for value in selected_tenants)
+    ):
+        raise ValueError("at least one non-empty tenant ID is required")
     purged_job_ids: dict[str, set[str]] = {}
     purged_invalidation_keys: dict[str, set[tuple[str, str]]] = {}
-    report = {"jobs_checked": 0, "jobs_purged": 0}
+    candidates = []
+    report = {"jobs_checked": 0, "jobs_purged": 0, "jobs_candidate": 0}
     with _connect_pg(admin_url, database) as connection:
         grants = {}
-        for row in connection.execute(
+        grants_query = (
             "SELECT g.tenant_id, g.grant_id, g.purpose, g.source_ref, "
             "g.source_sha256, g.expires_at, w.grant_id IS NOT NULL "
             "FROM purpose_consent_grants AS g LEFT JOIN purpose_consent_withdrawals AS w "
             "ON w.tenant_id = g.tenant_id AND w.grant_id = g.grant_id"
-        ).fetchall():
+        )
+        grants_query += " WHERE g.tenant_id = ANY(%s)" if selected_tenants else ""
+        grant_rows = connection.execute(
+            grants_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
+        for row in grant_rows:
             tenant, grant_id, purpose, source_ref, source_sha, expires_at, withdrawn = row
             grants[(tenant, grant_id)] = {
                 "purpose": purpose,
@@ -499,15 +540,26 @@ def _purge_restored_training_jobs(admin_url: str, database: str) -> dict:
                 "withdrawn": withdrawn,
             }
         revoked = {}
+        revoked_query = "SELECT tenant_id, trajectory_id FROM trajectory_revocations"
+        revoked_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
         for tenant, source_id in connection.execute(
-            "SELECT tenant_id, trajectory_id FROM trajectory_revocations"
+            revoked_query, (selected_tenants,) if selected_tenants else None
         ).fetchall():
             revoked.setdefault(tenant, set()).add(source_id)
-        invalidated = set(connection.execute(
+        invalidation_query = (
             "SELECT tenant_id, job_id, source_run_id FROM training_invalidations"
-        ).fetchall())
+        )
+        invalidation_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
+        invalidated = set(
+            connection.execute(
+                invalidation_query,
+                (selected_tenants,) if selected_tenants else None,
+            ).fetchall()
+        )
+        jobs_query = "SELECT tenant, id, revision, document FROM run_journal WHERE id LIKE 'job-%'"
+        jobs_query += " AND tenant = ANY(%s)" if selected_tenants else ""
         rows = connection.execute(
-            "SELECT tenant, id, revision, document FROM run_journal WHERE id LIKE 'job-%'"
+            jobs_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
         release_states = {}
         findings = []
@@ -528,7 +580,15 @@ def _purge_restored_training_jobs(admin_url: str, database: str) -> dict:
             if reason:
                 findings.append((tenant, key, revision, job, reason, sources))
 
+        candidates = [
+            (tenant, key, job.get("job_id", key.removeprefix("job-")))
+            for tenant, key, _, job, _, _ in findings
+        ]
+        report["jobs_candidate"] = len(candidates)
+
         for tenant, key, revision, job, reason, sources in findings:
+            if not apply:
+                continue
             job_id = job.get("job_id", key.removeprefix("job-"))
             checkpoint = job.get("checkpoint") or {}
             checkpoint_ref = checkpoint.get("checkpoint_id") or checkpoint.get("path")
@@ -592,23 +652,117 @@ def _purge_restored_training_jobs(admin_url: str, database: str) -> dict:
                 raise RuntimeError("restore quarantine lost a job revision race")
             purged_job_ids.setdefault(tenant, set()).add(key)
             report["jobs_purged"] += 1
-        connection.commit()
+        if apply:
+            connection.commit()
     report["quarantined_job_ids"] = purged_job_ids
     report["quarantined_invalidation_keys"] = purged_invalidation_keys
+    report["candidate_job_ids_sha256"] = hashlib.sha256(
+        json.dumps(sorted((tenant, key) for tenant, key, _ in candidates), separators=(",", ":")).encode()
+    ).hexdigest()
+    report["mode"] = "apply" if apply else "dry_run"
+    report["tenant_scope"] = selected_tenants
     return report
 
 
-def _verify_restored_training_lifecycle(admin_url: str, database: str) -> dict:
+def run_restored_training_job_purge(
+    admin_url: str,
+    database: str,
+    tenant_ids: list[str],
+    *,
+    apply: bool,
+    runtime_role: str | None = None,
+) -> dict:
+    """Owner operation for restored targets; apply leaves runtime access revoked."""
+    tenants = sorted(set(tenant_ids))
+    if not tenants or any(not tenant.strip() for tenant in tenants):
+        raise ValueError("at least one non-empty tenant ID is required")
+    terminated_sessions = 0
+    if apply:
+        if not runtime_role or not runtime_role.strip():
+            raise ValueError("runtime role is required when applying a restore purge")
+        terminated_sessions = _quarantine_scratch_access(
+            admin_url, database, runtime_role, release=False
+        )
+    target_revision = _verify_restore_purge_target(
+        admin_url, database, runtime_role=runtime_role
+    )
+    purge_report = _purge_restored_training_jobs(
+        admin_url,
+        database,
+        tenant_ids=tenants,
+        apply=apply,
+    )
+    if apply:
+        lifecycle = _verify_restored_training_lifecycle(
+            admin_url, database, tenant_ids=tenants
+        )
+        if lifecycle["jobs_blocked"]:
+            raise RuntimeError("restore purge left ineligible training jobs")
+    else:
+        lifecycle = {"jobs_checked": purge_report["jobs_checked"]}
+    return {
+        "format": "restored-training-job-purge/v1",
+        "mode": "apply" if apply else "dry_run",
+        "status": (
+            "purged"
+            if apply and purge_report["jobs_purged"]
+            else "clean"
+            if apply
+            else "dry_run_complete"
+        ),
+        "database": database,
+        "schema_revision": target_revision,
+        "tenant_scope": tenants,
+        "jobs_checked": lifecycle["jobs_checked"],
+        "candidate_jobs": purge_report["jobs_candidate"],
+        "purged_jobs": purge_report["jobs_purged"],
+        "candidate_job_ids_sha256": purge_report["candidate_job_ids_sha256"],
+        "terminated_database_sessions": terminated_sessions,
+        "runtime_connect_revoked": bool(apply),
+        "runtime_access_released": False,
+        "scope": [
+            "run_journal training jobs with expired, withdrawn, or mismatched grants",
+            "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
+            "immutable training invalidation rows for exact source bindings",
+        ],
+        "excluded_scope": [
+            "tenants not listed in --tenant",
+            "remote checkpoints, product stores, backups, logs, and exports",
+        ],
+    }
+
+
+def _verify_restore_purge_target(
+    admin_url: str, database: str, *, runtime_role: str | None
+) -> str:
+    with _connect_pg(admin_url, database) as connection:
+        revision = _verify_schema(connection, _migration_heads())
+        if runtime_role:
+            runtime_url = make_url(admin_url).set(username=runtime_role).render_as_string(
+                hide_password=False
+            )
+            _verify_runtime_role(connection, runtime_url, _tenant_tables())
+        return revision
+
+
+def _verify_restored_training_lifecycle(
+    admin_url: str, database: str, *, tenant_ids: list[str] | None = None
+) -> dict:
     """Fail closed if a restored job still carries known revoked training payloads."""
     report = {"jobs_checked": 0, "jobs_blocked": 0}
     now = datetime.now(timezone.utc)
+    selected_tenants = sorted(set(tenant_ids)) if tenant_ids is not None else None
     with _connect_pg(admin_url, database) as connection:
-        grants = {}
-        for row in connection.execute(
+        grants_query = (
             "SELECT g.tenant_id, g.grant_id, g.purpose, g.source_ref, "
             "g.source_sha256, g.expires_at, w.grant_id IS NOT NULL "
             "FROM purpose_consent_grants AS g LEFT JOIN purpose_consent_withdrawals AS w "
             "ON w.tenant_id = g.tenant_id AND w.grant_id = g.grant_id"
+        )
+        grants_query += " WHERE g.tenant_id = ANY(%s)" if selected_tenants else ""
+        grants = {}
+        for row in connection.execute(
+            grants_query, (selected_tenants,) if selected_tenants else None
         ).fetchall():
             tenant, grant_id, purpose, source_ref, source_sha, expires_at, withdrawn = row
             try:
@@ -622,16 +776,26 @@ def _verify_restored_training_lifecycle(admin_url: str, database: str) -> dict:
                 "source_sha256": source_sha,
             }
         revoked = {}
+        revoked_query = "SELECT tenant_id, trajectory_id FROM trajectory_revocations"
+        revoked_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
         for tenant, source_id in connection.execute(
-            "SELECT tenant_id, trajectory_id FROM trajectory_revocations"
+            revoked_query, (selected_tenants,) if selected_tenants else None
         ).fetchall():
             revoked.setdefault(tenant, set()).add(source_id)
-        invalidated = set(connection.execute(
+        invalidation_query = (
             "SELECT tenant_id, job_id, source_run_id FROM training_invalidations"
-        ).fetchall())
+        )
+        invalidation_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
+        invalidated = set(
+            connection.execute(
+                invalidation_query,
+                (selected_tenants,) if selected_tenants else None,
+            ).fetchall()
+        )
+        jobs_query = "SELECT tenant, id, document FROM run_journal WHERE id LIKE 'job-%'"
+        jobs_query += " AND tenant = ANY(%s)" if selected_tenants else ""
         rows = connection.execute(
-            "SELECT tenant, id, document FROM run_journal "
-            "WHERE id LIKE 'job-%'"
+            jobs_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
         for tenant, key, job in rows:
             if not isinstance(job, dict) or job.get("payload_purged"):

@@ -121,14 +121,17 @@ training jobs against exact grants/expiries/withdrawals, trajectory revocations,
 invalidation events, release state, and legacy checkpoint bindings, then scrubs
 ineligible job payloads to tombstones before granting runtime access. It verifies
 the sanitized restore against the source while excluding only those intentionally
-purged job rows. This applies to the disposable rehearsal database; a real restored
-service still needs an owner-run purge path before it is enabled. ADR-026 records
-the boundary.
+purged job rows. ADR-027 adds an owner-operated, tenant-scoped dry-run/apply command
+for isolated restored targets. Apply terminates existing sessions, verifies schema
+and runtime-role controls, scrubs eligible training rows, and leaves runtime access
+revoked for a separate controlled release. This covers training jobs and their
+invalidation rows only; remote checkpoints, other stores, backups, logs, and
+exports remain open lifecycle work.
 
 **Next repo-owned M4 work:** extend lifecycle/revocation fanout across the remaining
 identified persistent stores, especially receipt, product, release-state, provider
-and backup artifacts, with dry-run/apply evidence and cross-tenant tests. Turn the
-disposable restore purge into an owner-operated path for actual restore targets
-before any runtime access is released. In parallel, close alert delivery, on-call, queue
+and backup artifacts, with dry-run/apply evidence and cross-tenant tests. Exercise
+the owner-operated restore purge against a controlled restored target and record
+the release handoff. In parallel, close alert delivery, on-call, queue
 freshness, and incident/deletion/restore rehearsal artifacts. Keep the hosted gate
 closed until those controls and the required external account evidence are proven.

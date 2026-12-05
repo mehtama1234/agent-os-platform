@@ -44,6 +44,11 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
     )
     monkeypatch.setattr(
         verify_postgres_backup,
+        "_verify_restore_purge_target",
+        lambda *_args, **_kwargs: "test-head",
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
         "_verify_restored_training_lifecycle",
         lambda *_: {"jobs_checked": 3, "jobs_blocked": 0},
     )
@@ -244,8 +249,27 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
 
     monkeypatch.setattr(verify_postgres_backup, "_connect_pg", lambda *_args: Connection())
 
+    dry_report = verify_postgres_backup._purge_restored_training_jobs(
+        "postgresql://admin@db.example/source",
+        "restored",
+        tenant_ids=["tenant-a"],
+        apply=False,
+    )
+    assert dry_report["jobs_checked"] == 1
+    assert dry_report["jobs_candidate"] == 1
+    assert dry_report["jobs_purged"] == 0
+    assert not any(
+        statement.startswith(("INSERT INTO", "UPDATE run_journal"))
+        for statement, _ in statements
+    )
+    assert any("tenant = ANY(%s)" in statement for statement, _ in statements)
+    statements.clear()
+
     report = verify_postgres_backup._purge_restored_training_jobs(
-        "postgresql://admin@db.example/source", "restored"
+        "postgresql://admin@db.example/source",
+        "restored",
+        tenant_ids=["tenant-a"],
+        apply=True,
     )
 
     assert report["jobs_checked"] == 1
@@ -261,6 +285,52 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
     assert "source_manifest" not in tombstone and "rollouts" not in tombstone
     assert any("INSERT INTO training_invalidations" in statement for statement, _ in statements)
     assert "derived content" not in json.dumps(tombstone)
+
+
+def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
+    steps = []
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_verify_restore_purge_target",
+        lambda *_args, **_kwargs: "test-head",
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_quarantine_scratch_access",
+        lambda *_args, **_kwargs: steps.append("closed") or 2,
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_purge_restored_training_jobs",
+        lambda *_args, **_kwargs: steps.append("purged") or {
+            "jobs_checked": 2,
+            "jobs_candidate": 1,
+            "jobs_purged": 1,
+            "candidate_job_ids_sha256": "a" * 64,
+        },
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_verify_restored_training_lifecycle",
+        lambda *_args, **_kwargs: steps.append("verified") or {
+            "jobs_checked": 2,
+            "jobs_blocked": 0,
+        },
+    )
+
+    report = verify_postgres_backup.run_restored_training_job_purge(
+        "postgresql://admin@db.example/source",
+        "restored",
+        ["tenant-a"],
+        apply=True,
+        runtime_role="agent_app",
+    )
+
+    assert steps == ["closed", "purged", "verified"]
+    assert report["purged_jobs"] == 1
+    assert report["terminated_database_sessions"] == 2
+    assert report["runtime_connect_revoked"] is True
+    assert report["runtime_access_released"] is False
 
 
 def test_backup_script_restores_and_requires_scratch_database_cleanup(
