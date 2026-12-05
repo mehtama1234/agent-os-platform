@@ -353,6 +353,104 @@ class VaultOpsReceiptStore:
                 or case.get("evidence_hash") != payload.get("case_evidence_sha256")
             ):
                 raise Conflict("finance outcome study binding is no longer current")
+            # Revalidate and lock every exact-purpose grant in this same
+            # transaction. The API performs a friendly preflight, but only
+            # this check serializes receipt creation against grant withdrawal.
+            from apps.api.purpose_consent import (
+                purpose_consent_grants,
+                purpose_consent_withdrawals,
+            )
+
+            source_bindings = document.get("source_bindings")
+            if (
+                not isinstance(source_bindings, list)
+                or len(source_bindings) != 2
+                or any(
+                    not isinstance(binding, dict)
+                    or set(binding) != {"source_ref", "source_sha256"}
+                    or not isinstance(binding["source_ref"], str)
+                    or not binding["source_ref"]
+                    or not isinstance(binding["source_sha256"], str)
+                    or len(binding["source_sha256"]) != 64
+                    or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+                    for binding in source_bindings
+                )
+            ):
+                raise PermissionError("finance outcome study source bindings are malformed")
+            expected_bindings = {
+                (purpose, binding["source_ref"], binding["source_sha256"])
+                for purpose in ("evaluation", "retention")
+                for binding in source_bindings
+            }
+            grant_bindings = payload["grant_bindings"]
+            grant_ids_by_binding = {}
+            grant_ids = []
+            for binding in grant_bindings:
+                if (
+                    not isinstance(binding, dict)
+                    or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
+                    or binding.get("purpose") not in {"evaluation", "retention"}
+                    or not isinstance(binding.get("source_ref"), str)
+                    or not isinstance(binding.get("source_sha256"), str)
+                    or not isinstance(binding.get("grant_ids"), list)
+                    or not binding["grant_ids"]
+                    or any(not isinstance(grant_id, str) for grant_id in binding["grant_ids"])
+                    or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
+                ):
+                    raise PermissionError("finance outcome grant binding is malformed")
+                binding_key = (
+                    binding["purpose"],
+                    binding["source_ref"],
+                    binding["source_sha256"],
+                )
+                if binding_key in grant_ids_by_binding:
+                    raise PermissionError("finance outcome grant binding is duplicated")
+                grant_ids_by_binding[binding_key] = set(binding["grant_ids"])
+                grant_ids.extend(binding["grant_ids"])
+            if set(grant_ids_by_binding) != expected_bindings or len(grant_ids) != len(set(grant_ids)):
+                raise PermissionError("finance outcome grants do not cover exact study sources")
+            now = datetime.now(timezone.utc)
+            for grant_id in sorted(grant_ids):
+                grant = (
+                    await connection.execute(
+                        select(
+                            purpose_consent_grants.c.purpose,
+                            purpose_consent_grants.c.source_ref,
+                            purpose_consent_grants.c.source_sha256,
+                            purpose_consent_grants.c.expires_at,
+                        )
+                        .where(
+                            purpose_consent_grants.c.tenant_id == tenant_id,
+                            purpose_consent_grants.c.grant_id == grant_id,
+                        )
+                        .with_for_update()
+                    )
+                ).mappings().one_or_none()
+                withdrawal = await connection.scalar(
+                    select(purpose_consent_withdrawals.c.grant_id).where(
+                        purpose_consent_withdrawals.c.tenant_id == tenant_id,
+                        purpose_consent_withdrawals.c.grant_id == grant_id,
+                    )
+                )
+                if grant is None or withdrawal is not None:
+                    raise PermissionError("finance outcome purpose grant is unavailable")
+                try:
+                    expires_at = datetime.fromisoformat(grant["expires_at"])
+                except (TypeError, ValueError) as exc:
+                    raise PermissionError("finance outcome purpose grant expiry is invalid") from exc
+                if (
+                    expires_at.tzinfo is None
+                    or expires_at.utcoffset() is None
+                    or expires_at.astimezone(timezone.utc) <= now
+                ):
+                    raise PermissionError("finance outcome purpose grant is not active")
+                grant_key = (
+                    grant["purpose"],
+                    grant["source_ref"],
+                    grant["source_sha256"],
+                )
+                if grant_id not in grant_ids_by_binding.get(grant_key, set()):
+                    raise PermissionError("finance outcome grant does not match its exact source")
             existing = (
                 await connection.execute(
                     select(

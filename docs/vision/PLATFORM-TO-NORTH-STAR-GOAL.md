@@ -603,6 +603,18 @@ and lineage matrix plus remaining restore/deletion reconciliation; hosted
 authority, external-copy deletion, qualified providers, and the M5 partner
 study remain unverified.
 
+**M3 finance-receipt grant-race increment (ADR-076):** finance outcome receipt
+issuance now checks that grant bindings exactly cover the sealed study's
+source digests, then locks and revalidates each evaluation and retention grant
+inside the receipt transaction. This serializes issuance against the existing
+grant-withdrawal row lock and rejects expired or withdrawn grants before the
+immutable receipt is written. The hosted route matrix classifies both new
+finance endpoints under the existing VaultOps study hold. Static compilation,
+Alembic-head, and whitespace checks pass; tests were not run. This closes a
+repository-owned authorization race only; migration/restore lifecycle review,
+hosted authority, external-copy deletion, and independent partner outcomes
+remain open.
+
 **M3 tenant-response privacy increment:** trajectory revocation, RL job
 interruption, the RL/VaultOps write kill switches, tenant session endpoints,
 and the tenant SLO/alert snapshot now receive `Cache-Control: no-store` on all

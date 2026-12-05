@@ -42,10 +42,12 @@ financial outcome would conflate a product prediction with its ground truth.
 The repository now has separate finance adjudicator configuration and API
 routes, a digest-bound PostgreSQL/SQLite receipt store, retention and
 withdrawal tombstones, tenant offboarding integration, and restored-backup
-quarantine handling. Python compilation and whitespace checks pass. The
-OpenAPI contract, migration/restore lifecycle verification, and independent
-review remain outstanding; this is not evidence that the path is ready for a
-partner study. Hosted routes remain fail-closed.
+quarantine handling. The OpenAPI contract is synchronized. Receipt issuance
+locks and revalidates the exact evaluation and retention grant rows in the
+receipt transaction, so a concurrent grant withdrawal serializes with
+issuance. Migration/restore lifecycle verification and independent review
+remain outstanding; this is not evidence that the path is ready for a partner
+study. Hosted routes remain fail-closed.
 
 ## Consequences
 

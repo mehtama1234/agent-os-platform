@@ -926,7 +926,10 @@ def study_routes(
                 owner, study_id, case_id, payload
             )
         except PermissionError as exc:
-            raise HTTPException(410, "Study source family has been withdrawn") from exc
+            raise HTTPException(
+                410,
+                "Study source family or exact-purpose grant is no longer active",
+            ) from exc
         except Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"case_id": case_id, **issued}
