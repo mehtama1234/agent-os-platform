@@ -426,7 +426,9 @@ class FastLoopHarnessOptimizer:
                         pruned_on_model = NULL,
                         last_marginal_lift = excluded.last_marginal_lift,
                         updated_at = excluded.updated_at,
-                        retention_until = excluded.retention_until
+                        retention_until = COALESCE(
+                            excluded.retention_until, fast_loop_patches.retention_until
+                        )
                     """,
                     (
                         tenant_id,

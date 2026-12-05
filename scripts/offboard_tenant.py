@@ -116,6 +116,10 @@ def run_tenant_database_offboarding(
                     ),
                     ("forgeproof_bundles", "forgeproof_bundles_retention_delete"),
                     (
+                        "product_artifact_tombstones",
+                        "product_artifact_tombstones_immutable_delete",
+                    ),
+                    (
                         "forgeproof_bundle_tombstones",
                         "forgeproof_bundle_tombstones_immutable_delete",
                     ),
