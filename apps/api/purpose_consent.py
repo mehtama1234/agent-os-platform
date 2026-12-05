@@ -403,13 +403,33 @@ class PurposeConsentLedger:
                     )
                     if result.rowcount == 1:
                         deleted.append(row["use_id"])
-            tombstones = conn.execute(
-                "SELECT use_id FROM purpose_consent_use_tombstones WHERE tenant_id = ?",
-                (tenant,),
-            ).fetchall()
-        tombstone_ids = {row["use_id"] for row in tombstones}
-        missing = len(set(deleted) - tombstone_ids)
-        digest = lambda ids: sha256(json.dumps(sorted(ids)).encode()).hexdigest()
+            tombstones = []
+            for offset in range(0, len(deleted), 500):
+                chunk = deleted[offset : offset + 500]
+                tombstones.extend(
+                    conn.execute(
+                        "SELECT use_id, snapshot_sha256 FROM purpose_consent_use_tombstones "
+                        "WHERE tenant_id = ? AND use_id IN ("
+                        + ",".join("?" for _ in chunk)
+                        + ")",
+                        (tenant, *chunk),
+                    ).fetchall()
+                )
+        tombstone_hashes = {
+            row["use_id"]: row["snapshot_sha256"] for row in tombstones
+        }
+        expected_hashes = {
+            row["use_id"]: row["snapshot_sha256"]
+            for row in candidates
+            if row["use_id"] in deleted
+        }
+        missing = sum(
+            tombstone_hashes.get(use_id) != snapshot_sha256
+            for use_id, snapshot_sha256 in expected_hashes.items()
+        )
+        def digest(ids):
+            return sha256(json.dumps(sorted(ids)).encode()).hexdigest()
+
         return {
             "status": "review_required" if invalid or missing else "complete",
             "tenant_id": tenant,
