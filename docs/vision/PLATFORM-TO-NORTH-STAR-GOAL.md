@@ -149,8 +149,14 @@ read-only source boundaries, alert fire/recovery/retry, incident stop, withdrawa
 restore quarantine, retention, and offboarding. ADR-038 records digest-only
 provider evidence with a distinct reviewer; ADR-039 records owner-attested,
 archive-bound custody. This completes the repository-owned M4 field kit, not the
-hosted rehearsal: account-owner scopes, approved alert receiver, named on-call,
-hosted restore, provider cleanup, and external-copy deletion remain open.
+hosted rehearsal. Runner commit `ca8099d` provides one clean-checkout synthetic
+run; its receipt, produced after the isolation and consent-read fix in `a03ccef`,
+records 101 passing tests across five stages, one Alembic head, and
+the pilot dry-run result. The protected mode-0600 receipt is
+`/workspace/M4-synthetic-rehearsal-a03ccef.json` with digest
+`9641d9d9c4d019e92256a37d69612ce0976d6affc82eeeab8b67206bdecbe893`. Account-owner
+scopes, approved alert receiver, named on-call, hosted restore, provider cleanup,
+and external-copy deletion remain open and are marked `not_run` in that receipt.
 
 **Next repo-owned platform work:** continue the M3 exact-purpose route matrix,
 restore reconciliation, and revocation fanout for other derived artifacts. ADR-059
