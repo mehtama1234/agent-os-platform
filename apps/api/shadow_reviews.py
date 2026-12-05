@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from packages.core.database import metadata, set_tenant_context
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.products.vaultops.shadow import reconcile
+from .service_telemetry import ServiceTelemetry
 
 events = Table(
     "vaultops_review_events",
@@ -152,6 +153,7 @@ class ReviewStore:
     def __init__(self, engine, page_size=100):
         self.engine = engine
         self.page_size = page_size
+        self.service_telemetry = ServiceTelemetry(engine)
 
     async def report(self, owner, snapshots):
         report = identified_report(owner, snapshots)
@@ -186,6 +188,9 @@ class ReviewStore:
             c["queue_state"] == "review" for c in report["cases"]
         )
         report["scorecard"] = score_cases(report["cases"])
+        await self.service_telemetry.record_import_queue_snapshot(
+            owner, snapshots, report["cases"]
+        )
         return report
 
     async def record(self, owner, case_id, body, *, authenticated):

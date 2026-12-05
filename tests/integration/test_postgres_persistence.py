@@ -23,7 +23,11 @@ from packages.core.database import (
     trajectory_integrity_receipts,
 )
 from apps.api.telemetry import PilotTelemetry, study_telemetry
-from apps.api.service_telemetry import ServiceTelemetry, service_request_telemetry
+from apps.api.service_telemetry import (
+    ServiceTelemetry,
+    service_request_telemetry,
+    vaultops_operational_health,
+)
 from apps.api.service_slo_alerts import slo_alert_outbox, slo_alert_state
 from apps.api.vaultops_studies import purge_expired_studies
 from apps.api.shadow_reviews import events, purge_review_events
@@ -318,6 +322,21 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             assert metrics_after["request_count"] == metrics_before["request_count"] + 2
             assert metrics_after["server_error_count"] == metrics_before["server_error_count"] + 1
             assert (await service_metrics.snapshot("tenant-b"))["request_count"] == 0
+            now = datetime.now(timezone.utc)
+            import_snapshot = type("Snapshot", (), {
+                "tickets": type("Source", (), {"exported_at": now})(),
+                "billing": type("Source", (), {"exported_at": now})(),
+            })()
+            import_case = {
+                "queue_state": "review",
+                "tickets": [type("Record", (), {"updated_at": now})()],
+                "refunds": [],
+            }
+            await service_metrics.record_import_queue_snapshot(
+                "tenant-a", import_snapshot, [import_case]
+            )
+            assert (await service_metrics.snapshot("tenant-a"))["review_queue_depth"] == 1
+            assert (await service_metrics.snapshot("tenant-b"))["review_queue_depth"] is None
             current_minute = int(datetime.now(timezone.utc).timestamp() // 60)
             async with journal.engine.begin() as connection:
                 await set_tenant_context(connection, "tenant-a")
@@ -476,6 +495,19 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                             created_at="now",
                             actor="tenant-b",
                             reason="forged",
+                        )
+                    )
+            with pytest.raises(Exception, match="row-level security"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-b")
+                    await connection.execute(
+                        insert(vaultops_operational_health).values(
+                            tenant_id="tenant-a",
+                            tickets_exported_at="now",
+                            billing_exported_at="now",
+                            pending_review_count=0,
+                            oldest_review_updated_at=None,
+                            recorded_at="now",
                         )
                     )
             with pytest.raises(Exception, match="row-level security"):

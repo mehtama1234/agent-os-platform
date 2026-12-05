@@ -82,6 +82,9 @@ def validate_slo_thresholds(thresholds, tenant_ids):
         "max_server_error_rate": (0, 1, True),
         "max_mean_duration_ms": (0, 86_400_000, False),
         "max_metric_age_minutes": (0, 1440, False),
+        "max_import_age_seconds": (0, 31_536_000, False),
+        "max_review_queue_depth": (0, 10_000_000, True),
+        "max_oldest_review_age_seconds": (0, 31_536_000, False),
     }
     for tenant, values in thresholds.items():
         if not isinstance(values, dict) or not values or set(values) - set(allowed):

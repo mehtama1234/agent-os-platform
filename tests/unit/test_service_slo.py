@@ -2,6 +2,8 @@ import asyncio
 import hashlib
 import hmac
 import json
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -20,6 +22,7 @@ from apps.api.service_telemetry import (
     ServiceTelemetry,
     evaluate_slo,
     service_request_telemetry,
+    vaultops_operational_health,
 )
 
 
@@ -48,13 +51,78 @@ def test_slo_threshold_evaluation_reports_only_configured_violations():
 
 def test_slo_threshold_configuration_is_tenant_bound_and_validated():
     validate_slo_thresholds(
-        {"alpha": {"max_server_error_rate": 0.02}}, {"alpha", "beta"}
+        {
+            "alpha": {
+                "max_server_error_rate": 0.02,
+                "max_import_age_seconds": 3600,
+                "max_review_queue_depth": 20,
+                "max_oldest_review_age_seconds": 86400,
+            }
+        },
+        {"alpha", "beta"},
     )
     validate_slo_thresholds({"alpha": {"max_server_error_rate": 0}}, {"alpha"})
     with pytest.raises(ValueError, match="unknown tenant"):
         validate_slo_thresholds({"other": {"max_server_error_rate": 0.02}}, {"alpha"})
     with pytest.raises(ValueError, match="invalid value"):
         validate_slo_thresholds({"alpha": {"max_server_error_rate": 2}}, {"alpha"})
+
+
+def test_import_and_review_queue_freshness_are_persisted_and_alertable(tmp_path):
+    async def scenario():
+        engine = create_async_engine("sqlite+aiosqlite:///" + str(tmp_path / "freshness.db"))
+        async with engine.begin() as connection:
+            await connection.run_sync(service_request_telemetry.create)
+            await connection.run_sync(vaultops_operational_health.create)
+        telemetry = ServiceTelemetry(engine)
+        now = datetime.now(timezone.utc)
+        snapshots = SimpleNamespace(
+            tickets=SimpleNamespace(exported_at=now - timedelta(minutes=5)),
+            billing=SimpleNamespace(exported_at=now - timedelta(minutes=8)),
+        )
+        cases = [
+            {
+                "queue_state": "review",
+                "tickets": [SimpleNamespace(updated_at=now - timedelta(hours=2))],
+                "refunds": [],
+            },
+            {"queue_state": "reviewed", "tickets": [], "refunds": []},
+        ]
+        try:
+            recorded = await telemetry.record_import_queue_snapshot("alpha", snapshots, cases)
+            assert recorded["review_queue_depth"] == 1
+            assert 470 <= recorded["import_age_seconds"] <= 490
+            snapshot = await telemetry.snapshot("alpha")
+            assert 470 <= snapshot["import_age_seconds"] <= 490
+            assert 7100 <= snapshot["oldest_review_age_seconds"] <= 7300
+            assert snapshot["review_queue_depth"] == 1
+            evaluation = evaluate_slo(
+                snapshot,
+                {
+                    "max_import_age_seconds": 300,
+                    "max_review_queue_depth": 0,
+                    "max_oldest_review_age_seconds": 3600,
+                },
+            )
+            assert evaluation["state"] == "firing"
+            assert {item["metric"] for item in evaluation["violations"]} == {
+                "import_age_seconds",
+                "review_queue_depth",
+                "oldest_review_age_seconds",
+            }
+            async with engine.begin() as connection:
+                await connection.execute(
+                    vaultops_operational_health.update()
+                    .where(vaultops_operational_health.c.tenant_id == "alpha")
+                    .values(recorded_at=(now - timedelta(days=31)).isoformat())
+                )
+            assert await telemetry.purge_expired("alpha") == 1
+            assert (await telemetry.operational_snapshot("alpha"))["import_age_seconds"] is None
+            assert (await telemetry.operational_snapshot("beta"))["import_age_seconds"] is None
+        finally:
+            await engine.dispose()
+
+    asyncio.run(scenario())
 
 
 def test_slo_webhook_configuration_requires_tenant_bound_https_and_strong_secret():
@@ -87,6 +155,7 @@ def test_slo_alert_worker_delivers_transitions_once_and_retries_with_signature(t
         engine = create_async_engine("sqlite+aiosqlite:///" + str(tmp_path / "slo.db"))
         async with engine.begin() as connection:
             await connection.run_sync(service_request_telemetry.create)
+            await connection.run_sync(vaultops_operational_health.create)
             await connection.run_sync(slo_alert_state.create)
             await connection.run_sync(slo_alert_outbox.create)
 

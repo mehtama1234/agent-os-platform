@@ -50,6 +50,17 @@ def evaluate_slo(snapshot: dict, thresholds: dict) -> dict:
                     "threshold": max_age,
                 }
             )
+    for metric, threshold_key in (
+        ("import_age_seconds", "max_import_age_seconds"),
+        ("review_queue_depth", "max_review_queue_depth"),
+        ("oldest_review_age_seconds", "max_oldest_review_age_seconds"),
+    ):
+        threshold = thresholds.get(threshold_key)
+        observed = snapshot.get(metric)
+        if threshold is not None and (observed is None or observed > threshold):
+            violations.append(
+                {"metric": metric, "observed": observed, "threshold": threshold}
+            )
     return {"state": "firing" if violations else "ok", "violations": violations}
 
 
@@ -65,12 +76,58 @@ service_request_telemetry = Table(
     Column("duration_ms_max", Integer, nullable=False, default=0),
 )
 
+vaultops_operational_health = Table(
+    "vaultops_operational_health",
+    metadata,
+    Column("tenant_id", String, primary_key=True),
+    Column("tickets_exported_at", String(40), nullable=False),
+    Column("billing_exported_at", String(40), nullable=False),
+    Column("pending_review_count", Integer, nullable=False),
+    Column("oldest_review_updated_at", String(40), nullable=True),
+    Column("recorded_at", String(40), nullable=False),
+)
+
 
 class ServiceTelemetry:
     """Aggregate bounded route metrics without storing request or response data."""
 
     def __init__(self, engine):
         self.engine = engine
+
+    async def record_import_queue_snapshot(
+        self, tenant: str, snapshots, cases: list[dict]
+    ) -> dict:
+        """Persist low-cardinality freshness and review-queue signals for one import."""
+        now = datetime.now(timezone.utc)
+        pending = [case for case in cases if case.get("queue_state") == "review"]
+        opened = [
+            row.updated_at
+            for case in pending
+            for row in [*case.get("tickets", []), *case.get("refunds", [])]
+        ]
+        oldest = min(opened).astimezone(timezone.utc) if opened else None
+        tickets_at = snapshots.tickets.exported_at.astimezone(timezone.utc)
+        billing_at = snapshots.billing.exported_at.astimezone(timezone.utc)
+        payload = {
+            "tenant_id": tenant,
+            "tickets_exported_at": tickets_at.isoformat(),
+            "billing_exported_at": billing_at.isoformat(),
+            "pending_review_count": len(pending),
+            "oldest_review_updated_at": oldest.isoformat() if oldest else None,
+            "recorded_at": now.isoformat(),
+        }
+        dialect = self.engine.dialect.name
+        constructor = postgres_insert if dialect == "postgresql" else sqlite_insert
+        async with self.engine.begin() as connection:
+            await set_tenant_context(connection, tenant)
+            statement = constructor(vaultops_operational_health).values(**payload)
+            await connection.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[vaultops_operational_health.c.tenant_id],
+                    set_={key: value for key, value in payload.items() if key != "tenant_id"},
+                )
+            )
+        return _operational_metrics(payload, now)
 
     async def record(self, tenant: str, route: str, status_code: int, duration_ms: int):
         route = route[:256] or "/unmatched"
@@ -122,6 +179,9 @@ class ServiceTelemetry:
         if now_minute is None:
             now_minute = int(datetime.now(timezone.utc).timestamp() // 60)
         cutoff = now_minute - 30 * 1440
+        cutoff_time = (
+            datetime.fromtimestamp(cutoff * 60, timezone.utc).isoformat()
+        )
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant)
             result = await connection.execute(
@@ -130,7 +190,13 @@ class ServiceTelemetry:
                     service_request_telemetry.c.minute_bucket < cutoff,
                 )
             )
-        return result.rowcount or 0
+            operational = await connection.execute(
+                delete(vaultops_operational_health).where(
+                    vaultops_operational_health.c.tenant_id == tenant,
+                    vaultops_operational_health.c.recorded_at < cutoff_time,
+                )
+            )
+        return (result.rowcount or 0) + (operational.rowcount or 0)
 
     async def run_retention_worker(self, tenants: list[str]):
         while True:
@@ -170,4 +236,47 @@ class ServiceTelemetry:
             "mean_duration_ms": float(duration_total / requests) if requests else 0.0,
             "max_duration_ms": int(duration_max),
             "last_observed_minute": int(last_minute) if last_minute is not None else None,
+            **await self.operational_snapshot(tenant),
         }
+
+    async def operational_snapshot(self, tenant: str) -> dict:
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant)
+            row = (
+                await connection.execute(
+                    select(vaultops_operational_health).where(
+                        vaultops_operational_health.c.tenant_id == tenant
+                    )
+                )
+            ).mappings().first()
+        if row is None:
+            return {
+                "tickets_import_age_seconds": None,
+                "billing_import_age_seconds": None,
+                "import_age_seconds": None,
+                "review_queue_depth": None,
+                "oldest_review_age_seconds": None,
+                "operational_snapshot_at": None,
+            }
+        return _operational_metrics(row, datetime.now(timezone.utc))
+
+
+def _operational_metrics(payload, now: datetime) -> dict:
+    tickets_at = datetime.fromisoformat(payload["tickets_exported_at"])
+    billing_at = datetime.fromisoformat(payload["billing_exported_at"])
+    tickets_age = max(0, int((now - tickets_at).total_seconds()))
+    billing_age = max(0, int((now - billing_at).total_seconds()))
+    oldest = payload["oldest_review_updated_at"]
+    oldest_age = (
+        max(0, int((now - datetime.fromisoformat(oldest)).total_seconds()))
+        if oldest
+        else 0
+    )
+    return {
+        "tickets_import_age_seconds": tickets_age,
+        "billing_import_age_seconds": billing_age,
+        "import_age_seconds": max(tickets_age, billing_age),
+        "review_queue_depth": int(payload["pending_review_count"]),
+        "oldest_review_age_seconds": oldest_age,
+        "operational_snapshot_at": payload["recorded_at"],
+    }
