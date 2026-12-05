@@ -1058,7 +1058,17 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             }],
             "rollouts": [{"private_synthetic_rollout": True}],
         }
-        asyncio.run(journal.save("tenant-a", "job-restorejob", 0, expired_job))
+        async def persist_expired_job_fixture():
+            fixture_journal = Journal(app_url)
+            try:
+                await fixture_journal.open()
+                await fixture_journal.save(
+                    "tenant-a", "job-restorejob", 0, expired_job
+                )
+            finally:
+                await fixture_journal.engine.dispose()
+
+        asyncio.run(persist_expired_job_fixture())
 
         archive = tmp_path / "application-recovery.dump"
         recovery_result = subprocess.run(
