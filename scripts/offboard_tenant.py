@@ -85,7 +85,12 @@ def run_tenant_database_offboarding(
             unaccounted_tenant_tables = actual_tenant_tables - inventoried_tenant_tables
             missing_tenant_tables = inventoried_tenant_tables - actual_tables
             if unmanaged or missing or unaccounted_tenant_tables or missing_tenant_tables:
-                raise RuntimeError("database table inventory differs from current application schema")
+                raise RuntimeError(
+                    "database table inventory differs from current application schema: "
+                    f"unmanaged={sorted(unmanaged)}, missing_models={sorted(missing)}, "
+                    f"unaccounted_tenant={sorted(unaccounted_tenant_tables)}, "
+                    f"missing_tenant={sorted(missing_tenant_tables)}"
+                )
 
             for table, tenant_column, _primary_key, _columns in tenant_tables:
                 count = connection.execute(
