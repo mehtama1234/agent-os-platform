@@ -3465,7 +3465,7 @@ paths:
   /v1/source-families/{source_family_id}:
     post:
       summary: Register Source Family
-      description: Record a named-owner family claim; product resolution remains unavailable.
+      description: Record an immutable named-owner family claim; the trajectory verifier resolves it against persisted product records.
       operationId: register_source_family_v1_source_families__source_family_id__post
       parameters:
       - name: source_family_id

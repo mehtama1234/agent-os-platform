@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-05
-- **Related:** ADR-018, ADR-023, ADR-031, ADR-038, ADR-039, ADR-049
+- **Related:** ADR-018, ADR-023, ADR-031, ADR-038, ADR-039, ADR-049, ADR-057, ADR-058
 
 ## Context
 
@@ -56,34 +56,26 @@ ineligible and are reported for owner review.
   persisted records, rather than relying on matching caller-declared strings.
 - Family membership and authority references become tenant-scoped governed
   records with retention, revocation, restore, and tombstone requirements.
-- The initial implementation adds tenant-isolated registration, member, and
-  withdrawal persistence plus append-only guards and idempotent owner-claim
-  storage. It explicitly reports member records as unresolved. The registry is
-  not yet consumed by the trajectory verifier and cannot affect eligibility.
-- The owner API now provides authenticated registration, read, and withdrawal
-  operations using the configured purpose-grantor authority. These operations
-  persist owner claims; they do not yet resolve product records. Registration
-  read responses are marked unresolved and are not cacheable. The trajectory
-  verifier now compares the claim against all four server-verified record
-  identities and reports `verified_records_match` only when every product,
-  record ID, digest, version, and available exact source identity matches. This
-  is record identity evidence only; it does not establish outside authority or
-  affect evaluation/training eligibility.
+- The implementation provides tenant-isolated registration, member, and
+  withdrawal persistence with append-only guards and authenticated owner
+  operations. The trajectory verifier resolves the claim against all four
+  server-loaded product record identities and reports `verified_records_match`
+  only when every product, record ID, digest, version, and available exact
+  source identity matches. This proves persisted record identity only; it does
+  not establish outside authority or affect evaluation/training eligibility.
 - ADR-057 makes concurrent exact retries of immutable registration and
   withdrawal intents idempotent after a uniqueness race; conflicting claims and
   duplicate cross-family member assignments still fail.
 - ADR-058 locks the family registration during integrity-receipt persistence and
   during withdrawal, rejecting stale verifier reports if withdrawal commits
   first. Later withdrawal still makes current receipt reads invalid.
-- The remaining implementation must resolve each member against the exact
-  tenant product record and digest before persistent integrity-receipt
-  creation; receipts now bind the registration hash and current-state reads
-  recheck the same resolution. Withdrawal makes those receipts fail current
-  verification, invalidates affected grouped splits on read, and prevents new
-  splits from including the withdrawn family. The PostgreSQL restore rehearsal
-  now validates active split records against the restored withdrawal ledger
-  before releasing the runtime role, and reports affected split counts plus a
-  digest of their IDs. The positive/negative route matrix remains open.
+- Integrity receipts bind the verified registration hash and reject insertion
+  if the family was withdrawn before receipt commit. Current-state reads
+  recheck the resolution; withdrawal invalidates receipts, marks affected
+  grouped splits, and prevents new splits from including the withdrawn family.
+  The PostgreSQL restore rehearsal validates active split records against the
+  restored withdrawal ledger before releasing the runtime role. The broader
+  exact-purpose and revocation route matrix remains open.
 - Repository tests prove software behavior only. Account-owner authority,
   external provenance, partner approval, and M5 outcomes remain external gates.
 

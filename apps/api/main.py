@@ -921,7 +921,7 @@ def create_app(url=None, access=None):
         body: SourceFamilyRegistrationInput,
         auth=Depends(purpose_grantor),
     ):
-        """Record a named-owner family claim; product resolution remains unavailable."""
+        """Record an immutable named-owner family claim for verifier resolution."""
         owner, actor = auth
         try:
             return await source_family_registry.register(
