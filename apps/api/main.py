@@ -93,6 +93,7 @@ from .purpose_consent import (
     PurposeGrantRecord,
     PurposeGrantWithdrawal,
 )
+from .citedesk_evidence import CiteDeskEvidenceStore
 from .release_cohorts import reserve
 from .vaultops_releases import KEY as RELEASE_STATE_KEY, release_routes
 from .proxy import execute_preview
@@ -142,6 +143,12 @@ def create_app(url=None, access=None):
     write_controls = VaultOpsWriteControls(database_url)
     learning_controls = LearningControls(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
+    citedesk_artifact_key = os.getenv("CITEDESK_ARTIFACT_KEY")
+    citedesk_evidence_store = (
+        CiteDeskEvidenceStore(database_url, citedesk_artifact_key, purpose_consents)
+        if citedesk_artifact_key
+        else None
+    )
     training_invalidations = TrainingInvalidationStore(database_url)
 
     async def training_source_invalidation_reason(owner, source):
@@ -269,7 +276,11 @@ def create_app(url=None, access=None):
     )
     validate_reviewer_config(tokens, blind_reviewers)
     evidence_verifier = TrajectoryEvidenceVerifier(
-        journal.engine, adjudication_receipts, purpose_consents, blind_reviewers
+        journal.engine,
+        adjudication_receipts,
+        purpose_consents,
+        blind_reviewers,
+        citedesk_evidence_store,
     )
     purpose_grantors = parse_json_mapping(
         os.getenv("AGENT_PURPOSE_GRANTORS", "{}"), "AGENT_PURPOSE_GRANTORS"
@@ -300,6 +311,7 @@ def create_app(url=None, access=None):
     app.state.vaultops_write_controls = write_controls
     app.state.learning_controls = learning_controls
     app.state.purpose_consents = purpose_consents
+    app.state.citedesk_evidence_store = citedesk_evidence_store
     app.state.training_invalidations = training_invalidations
     app.state.vaultops_adjudication_receipts = adjudication_receipts
     app.state.auth_enforced = bool(tokens)
@@ -534,6 +546,8 @@ def create_app(url=None, access=None):
         grant = purpose_consents.withdraw(owner, actor, grant_id, body.reason)
         if grant is None:
             raise HTTPException(404, "Purpose grant unavailable")
+        if citedesk_evidence_store is not None:
+            citedesk_evidence_store.purge_for_grant(owner, grant_id)
         return grant
 
     @app.get("/v1/platform/slo")
@@ -1576,7 +1590,9 @@ def create_app(url=None, access=None):
 
     app.include_router(vaultops_writes.make_router(tenant, write_controls, managers))
     app.include_router(tito_gateway.make_router(tenant))
-    app.include_router(citedesk_pilot.make_router(tenant))
+    app.include_router(citedesk_pilot.make_router(
+        tenant, citedesk_evidence_store, purpose_consents
+    ))
     app.include_router(closed_loop.make_router(tenant))
     app.include_router(forgeproof_pilot.make_router(tenant))
     app.include_router(fast_loop.make_router(tenant))

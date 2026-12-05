@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
     Float,
+    ForeignKeyConstraint,
     Table,
     UniqueConstraint,
     delete,
@@ -45,7 +46,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "c87a2fbd401e"
+SCHEMA_REVISION = "d9b73a0c4e21"
 
 metadata = MetaData()
 records = Table(
@@ -87,6 +88,34 @@ forgeproof_bundles = Table(
     Column("created_at", String, nullable=False),
     Column("payload_json", Text, nullable=False),
     PrimaryKeyConstraint("tenant_id", "bundle_id"),
+)
+
+citedesk_evidence = Table(
+    "citedesk_evidence",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("evidence_id", String(32), nullable=False),
+    Column("schema_version", String(64), nullable=False),
+    Column("source_ref", String(256), nullable=False),
+    Column("source_family_id", String(256), nullable=False),
+    Column("source_sha256", String(64), nullable=False),
+    Column("receipt_sha256", String(64), nullable=False),
+    Column("evaluation_grant_id", String(32), nullable=False),
+    Column("retention_grant_id", String(32), nullable=False),
+    Column("payload_ciphertext", Text),
+    Column("created_at", String, nullable=False),
+    Column("retention_until", String, nullable=False),
+    Column("purged_at", String),
+    Column("purged_reason", String(64)),
+    ForeignKeyConstraint(
+        ["tenant_id", "evaluation_grant_id"],
+        ["purpose_consent_grants.tenant_id", "purpose_consent_grants.grant_id"],
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "retention_grant_id"],
+        ["purpose_consent_grants.tenant_id", "purpose_consent_grants.grant_id"],
+    ),
+    PrimaryKeyConstraint("tenant_id", "evidence_id"),
 )
 
 fast_loop_patches = Table(

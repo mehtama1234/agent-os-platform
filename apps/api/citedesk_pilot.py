@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from packages.products.citedesk.corpus import VersionedCorpus
@@ -15,11 +15,17 @@ from packages.products.citedesk.provenance import (
     verify_claim_grounding,
 )
 from .shadow_contract import PilotError
+from .citedesk_evidence import (
+    CITEDESK_EVIDENCE_VERSION,
+    CiteDeskEvidenceStore,
+    normalize_source_documents,
+    source_snapshot_digest,
+)
 
 HOSTED_PURPOSE_RESPONSE = {
     503: {
         "model": PilotError,
-        "description": "Hosted supplied-document analysis is disabled until purpose-specific consent is enforced",
+        "description": "Hosted CiteDesk routes remain disabled pending external authority, retention, and deletion qualification",
     }
 }
 
@@ -100,7 +106,29 @@ class VerifyGroundingRequest(BaseModel):
     documents: list[dict[str, Any]] | dict[str, Any] | None = None
 
 
-def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
+class CiteDeskEvidenceRequest(BaseModel):
+    tenant_id: str | None = None
+    source_ref: str = Field(..., min_length=1, max_length=256)
+    source_family_id: str = Field(..., min_length=1, max_length=256)
+    as_of: str = Field(..., min_length=1)
+    documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
+    claims: list[dict[str, Any]] = Field(..., max_length=1000)
+    evaluation_grant_id: str = Field(..., min_length=32, max_length=32)
+    retention_grant_id: str = Field(..., min_length=32, max_length=32)
+    retention_until: str = Field(..., min_length=1)
+
+
+class CiteDeskEvidencePrepareRequest(BaseModel):
+    tenant_id: str | None = None
+    source_ref: str = Field(..., min_length=1, max_length=256)
+    documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
+
+
+def make_router(
+    tenant_dep: Callable[..., Any] | None = None,
+    evidence_store: CiteDeskEvidenceStore | None = None,
+    purpose_consents=None,
+) -> APIRouter:
     """Create the CiteDesk Pilot router wired with an optional tenant auth dependency."""
     api = APIRouter(
         prefix="/v1/citedesk/pilot",
@@ -190,6 +218,124 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         if _is_auth_enforced(request):
             result["tenant_id"] = owner
         return result
+
+    @api.post("/evidence/prepare", responses=HOSTED_PURPOSE_RESPONSE)
+    def prepare_persisted_evidence(
+        req: CiteDeskEvidencePrepareRequest,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        """Return the exact snapshot digest needed to create purpose grants."""
+        if req.tenant_id is not None:
+            _require_tenant_match(request, req.tenant_id, owner)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            documents = normalize_source_documents(req.documents)
+            digest = source_snapshot_digest(documents)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else req.tenant_id,
+            "source_ref": req.source_ref,
+            "source_sha256": digest,
+            "document_count": len(documents),
+            "schema_version": CITEDESK_EVIDENCE_VERSION,
+            "purpose_grants_required": ["evaluation", "retention"],
+        }
+
+    @api.post("/evidence", responses=HOSTED_PURPOSE_RESPONSE)
+    def persist_verified_evidence(
+        req: CiteDeskEvidenceRequest,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        if req.tenant_id is not None:
+            _require_tenant_match(request, req.tenant_id, owner)
+        response.headers["Cache-Control"] = "no-store"
+        if evidence_store is None or purpose_consents is None:
+            raise HTTPException(status_code=503, detail="CiteDesk evidence storage is not configured")
+        try:
+            result = evidence_store.put(
+                owner,
+                source_ref=req.source_ref,
+                source_family_id=req.source_family_id,
+                documents=req.documents,
+                claims=req.claims,
+                as_of=req.as_of,
+                evaluation_grant_id=req.evaluation_grant_id,
+                retention_grant_id=req.retention_grant_id,
+                retention_until=req.retention_until,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result["tenant_id"] = owner if _is_auth_enforced(request) else req.tenant_id
+        return result
+
+    @api.get("/evidence/{evidence_id}", responses=HOSTED_PURPOSE_RESPONSE)
+    def get_persisted_evidence(
+        evidence_id: str,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if evidence_store is None:
+            raise HTTPException(status_code=503, detail="CiteDesk evidence storage is not configured")
+        record = evidence_store.load(owner, evidence_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="CiteDesk evidence not found")
+        if "payload" not in record:
+            raise HTTPException(status_code=410, detail=record.get("unavailable_reason", "evidence unavailable"))
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else None,
+            "evidence_id": evidence_id,
+            "schema_version": record["schema_version"],
+            "source_ref": record["source_ref"],
+            "source_family_id": record["source_family_id"],
+            "source_sha256": record["source_sha256"],
+            "receipt_sha256": record["receipt_sha256"],
+            "retention_until": record["retention_until"],
+            "documents": record["payload"]["documents"],
+            "claims": record["payload"]["claims"],
+            "verification": record["payload"]["verification"],
+        }
+
+    @api.delete("/evidence/{evidence_id}", responses=HOSTED_PURPOSE_RESPONSE)
+    def purge_persisted_evidence(
+        evidence_id: str,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if evidence_store is None:
+            raise HTTPException(status_code=503, detail="CiteDesk evidence storage is not configured")
+        purged = evidence_store.purge(owner, evidence_id)
+        if not purged:
+            raise HTTPException(status_code=404, detail="CiteDesk evidence not found or already purged")
+        return {"tenant_id": owner if _is_auth_enforced(request) else None,
+                "evidence_id": evidence_id, "purged": True}
+
+    @api.post("/evidence/retention/purge", responses=HOSTED_PURPOSE_RESPONSE)
+    def purge_expired_persisted_evidence(
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if evidence_store is None:
+            raise HTTPException(status_code=503, detail="CiteDesk evidence storage is not configured")
+        expiry = evidence_store.purge_expired(owner)
+        inactive = evidence_store.purge_inactive_grants(owner)
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else None,
+            "expired_artifacts_purged": expiry["purged_count"],
+            "inactive_grant_artifacts_purged": inactive["purged_count"],
+        }
 
     return api
 

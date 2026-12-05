@@ -37,6 +37,8 @@ services:
         sync: false
       - key: AGENT_PURPOSE_GRANTORS
         value: "{}"
+      - key: CITEDESK_ARTIFACT_KEY
+        sync: false
       - key: TITO_UPSTREAM_URL
         sync: false
       - key: TITO_UPSTREAM_API_KEY

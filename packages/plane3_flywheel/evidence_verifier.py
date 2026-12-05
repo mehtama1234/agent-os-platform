@@ -16,7 +16,18 @@ from typing import Any
 
 from sqlalchemy import select
 
-from packages.core.database import forgeproof_bundles, records, set_tenant_context
+from packages.core.database import (
+    citedesk_evidence,
+    forgeproof_bundles,
+    records,
+    set_tenant_context,
+)
+from apps.api.citedesk_evidence import (
+    CITEDESK_EVIDENCE_VERSION,
+    CiteDeskEvidenceStore,
+    source_snapshot_digest,
+    verify_temporal_claim_grounding,
+)
 from packages.products.forgeproof.pilot_cage import (
     CURATED_TASKS,
     ForgeProofPilotCage,
@@ -43,11 +54,13 @@ class TrajectoryEvidenceVerifier:
         receipt_store: VaultOpsReceiptStore | None = None,
         purpose_consents=None,
         reviewers=None,
+        citedesk_store: CiteDeskEvidenceStore | None = None,
     ):
         self.engine = engine
         self.receipt_store = receipt_store
         self.purpose_consents = purpose_consents
         self.reviewers = reviewers or {}
+        self.citedesk_store = citedesk_store
 
     async def verify(self, tenant_id: str, manifest: TrajectoryManifest) -> dict[str, Any]:
         checks = []
@@ -77,11 +90,19 @@ class TrajectoryEvidenceVerifier:
             and check["version_matches"]
             for check in checks
         )
+        citedesk_evidence_integrity_verified = any(
+            check["product"] == "citedesk"
+            and check["record_integrity_status"] == "matched"
+            and check["digest_matches"]
+            and check["version_matches"]
+            for check in checks
+        )
         return {
             "trajectory_id": manifest.trajectory_id,
             "record_integrity_checks": checks,
             "vaultops_adjudication_verified": vaultops_verified,
             "forgeproof_bundle_integrity_verified": forgeproof_bundle_integrity_verified,
+            "citedesk_evidence_integrity_verified": citedesk_evidence_integrity_verified,
             # A single verified product record cannot admit a four-product trajectory.
             "independently_verified": False,
             "evaluation_eligible": False,
@@ -101,6 +122,8 @@ class TrajectoryEvidenceVerifier:
         }
         if reference.product == "forgeproof":
             return await self._check_forgeproof(connection, tenant_id, reference)
+        if reference.product == "citedesk":
+            return await self._check_citedesk(connection, tenant_id, reference)
         if reference.product != "scottystudio":
             result["reason"] = "product_verifier_unavailable"
             return result
@@ -139,6 +162,90 @@ class TrajectoryEvidenceVerifier:
         )
         if result["record_integrity_status"] == "mismatch":
             result["reason"] = "digest_or_version_mismatch"
+        return result
+
+    async def _check_citedesk(self, connection, tenant_id, reference):
+        result = {
+            "product": "citedesk",
+            "record_id": reference.record_id,
+            "record_integrity_status": "unavailable",
+            "digest_matches": False,
+            "version_matches": False,
+            "claim_verification_status": "unavailable",
+        }
+        if self.citedesk_store is None:
+            result["reason"] = "citedesk_artifact_store_unavailable"
+            return result
+        if not re.fullmatch(r"[a-f0-9]{32}", reference.record_id):
+            result["reason"] = "invalid_citedesk_evidence_reference"
+            return result
+        row = (
+            await connection.execute(
+                select(citedesk_evidence.c.tenant_id).where(
+                    citedesk_evidence.c.tenant_id == tenant_id,
+                    citedesk_evidence.c.evidence_id == reference.record_id,
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            result["reason"] = "citedesk_evidence_not_found"
+            return result
+        record = self.citedesk_store.load(tenant_id, reference.record_id)
+        if record is None:
+            result["reason"] = "citedesk_evidence_not_found"
+            return result
+        if "payload" not in record:
+            result["record_integrity_status"] = "unavailable"
+            result["reason"] = record.get("unavailable_reason", "citedesk_evidence_unavailable")
+            return result
+        payload = record["payload"]
+        try:
+            version_matches = (
+                reference.version == CITEDESK_EVIDENCE_VERSION
+                and record["schema_version"] == CITEDESK_EVIDENCE_VERSION
+                and payload["schema_version"] == CITEDESK_EVIDENCE_VERSION
+            )
+            result["version_matches"] = version_matches
+            if not version_matches:
+                result["record_integrity_status"] = "mismatch"
+                result["reason"] = "citedesk_evidence_version_unsupported"
+                return result
+            actual_source_digest = source_snapshot_digest(payload["documents"])
+            actual_verification = verify_temporal_claim_grounding(
+                payload["claims"], payload["documents"], payload["as_of"]
+            )
+            actual_receipt = hashlib.sha256(
+                json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+            ).hexdigest()
+        except (KeyError, TypeError, ValueError):
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "citedesk_evidence_payload_invalid"
+            return result
+        expected_fields_match = (
+            payload.get("tenant_id") == tenant_id
+            and payload.get("evidence_id") == reference.record_id
+            and payload.get("source_ref") == record["source_ref"]
+            and payload.get("source_family_id") == record["source_family_id"] == reference.source_family_id
+            and payload.get("source_sha256") == record["source_sha256"] == actual_source_digest
+            and payload.get("evaluation_grant_id") == record["evaluation_grant_id"]
+            and payload.get("retention_grant_id") == record["retention_grant_id"]
+            and payload.get("verification") == actual_verification
+            and record["receipt_sha256"] == reference.digest == actual_receipt
+        )
+        if not expected_fields_match:
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "citedesk_evidence_digest_or_metadata_mismatch"
+            return result
+        result["record_integrity_status"] = "matched"
+        result["digest_matches"] = True
+        result["record_digest"] = actual_receipt
+        result["record_version"] = CITEDESK_EVIDENCE_VERSION
+        result["source_sha256"] = actual_source_digest
+        result["claim_verification_status"] = (
+            "verified" if actual_verification["verified"] else "failed"
+        )
+        if not actual_verification["verified"]:
+            result["reason"] = "citedesk_claim_grounding_failed"
         return result
 
     async def _check_forgeproof(self, connection, tenant_id, reference):

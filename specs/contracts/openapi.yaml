@@ -2361,7 +2361,7 @@ paths:
                 title: Response Query Multihop Provenance V1 Citedesk Pilot Query
                   Post
         '503':
-          description: Hosted supplied-document analysis is disabled until purpose-specific consent is enforced
+          description: Hosted CiteDesk routes remain disabled pending external authority, retention, and deletion qualification
           content:
             application/json:
               schema:
@@ -2397,7 +2397,7 @@ paths:
                 title: Response Resolve Governing Policy V1 Citedesk Pilot Policy
                   Resolve Post
         '503':
-          description: Hosted supplied-document analysis is disabled until purpose-specific consent is enforced
+          description: Hosted CiteDesk routes remain disabled pending external authority, retention, and deletion qualification
           content:
             application/json:
               schema:
@@ -2432,7 +2432,7 @@ paths:
                 type: object
                 title: Response Verify Grounding V1 Citedesk Pilot Verify Post
         '503':
-          description: Hosted supplied-document analysis is disabled until purpose-specific consent is enforced
+          description: Hosted CiteDesk routes remain disabled pending external authority, retention, and deletion qualification
           content:
             application/json:
               schema:
@@ -2443,6 +2443,186 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/citedesk/pilot/evidence/prepare:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Prepare Persisted Evidence
+      description: Return the exact snapshot digest needed to create purpose grants.
+      operationId: prepare_persisted_evidence_v1_citedesk_pilot_evidence_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiteDeskEvidencePrepareRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Prepare Persisted Evidence V1 Citedesk Pilot Evidence
+                  Prepare Post
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/citedesk/pilot/evidence:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Persist Verified Evidence
+      operationId: persist_verified_evidence_v1_citedesk_pilot_evidence_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiteDeskEvidenceRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Persist Verified Evidence V1 Citedesk Pilot Evidence
+                  Post
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/citedesk/pilot/evidence/{evidence_id}:
+    get:
+      tags:
+      - citedesk-pilot
+      summary: Get Persisted Evidence
+      operationId: get_persisted_evidence_v1_citedesk_pilot_evidence__evidence_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: evidence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Evidence Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Persisted Evidence V1 Citedesk Pilot Evidence  Evidence
+                  Id  Get
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - citedesk-pilot
+      summary: Purge Persisted Evidence
+      operationId: purge_persisted_evidence_v1_citedesk_pilot_evidence__evidence_id__delete
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: evidence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Evidence Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Purge Persisted Evidence V1 Citedesk Pilot Evidence  Evidence
+                  Id  Delete
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/citedesk/pilot/evidence/retention/purge:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Purge Expired Persisted Evidence
+      operationId: purge_expired_persisted_evidence_v1_citedesk_pilot_evidence_retention_purge_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Purge Expired Persisted Evidence V1 Citedesk Pilot Evidence
+                  Retention Purge Post
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
   /v1/platform/closed-loop/run:
     post:
       tags:
@@ -2922,6 +3102,92 @@ components:
       in: cookie
       name: agent_session
   schemas:
+    CiteDeskEvidencePrepareRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+        documents:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Documents
+      type: object
+      required:
+      - source_ref
+      - documents
+      title: CiteDeskEvidencePrepareRequest
+    CiteDeskEvidenceRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+        source_family_id:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Family Id
+        as_of:
+          type: string
+          minLength: 1
+          title: As Of
+        documents:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Documents
+        claims:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 1000
+          title: Claims
+        evaluation_grant_id:
+          type: string
+          maxLength: 32
+          minLength: 32
+          title: Evaluation Grant Id
+        retention_grant_id:
+          type: string
+          maxLength: 32
+          minLength: 32
+          title: Retention Grant Id
+        retention_until:
+          type: string
+          minLength: 1
+          title: Retention Until
+      type: object
+      required:
+      - source_ref
+      - source_family_id
+      - as_of
+      - documents
+      - claims
+      - evaluation_grant_id
+      - retention_grant_id
+      - retention_until
+      title: CiteDeskEvidenceRequest
     PurposeGrantInput:
       properties:
         grant_id:

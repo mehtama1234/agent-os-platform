@@ -1,6 +1,7 @@
 """PostgreSQL tenant isolation and migration smoke (enabled by TEST_POSTGRES_ADMIN_URL)."""
 import os
 import asyncio
+import base64
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -874,6 +875,93 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             bundle.get("bundle_id") != proof["bundle_id"]
             for bundle in cage.list_bundles("tenant-b")
         )
+
+        from apps.api.citedesk_evidence import CiteDeskEvidenceStore
+        from packages.products.citedesk.corpus import compute_sha256
+        from apps.api.citedesk_evidence import source_snapshot_digest
+
+        citedesk_docs = [{
+            "doc_id": "pg-policy-v1",
+            "text": "Synthetic policy states a $40 cap.",
+            "effective_from": "2026-01-01T00:00:00Z",
+            "effective_until": "2027-01-01T00:00:00Z",
+        }]
+        citedesk_source_digest = source_snapshot_digest(citedesk_docs)
+        citedesk_ledger = PurposeConsentLedger(app_url)
+        citedesk_grants = []
+        for purpose in ("evaluation", "retention"):
+            citedesk_grant_id = uuid4().hex
+            citedesk_ledger.create("tenant-a", "operator-a", {
+                "grant_id": citedesk_grant_id,
+                "purpose": purpose,
+                "source_ref": "pg-citedesk-source",
+                "source_sha256": citedesk_source_digest,
+                "agreement_ref": "synthetic-postgres-fixture",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+            })
+            citedesk_grants.append(citedesk_grant_id)
+        citedesk_store = CiteDeskEvidenceStore(
+            app_url, base64.urlsafe_b64encode(b"p" * 32).decode(), citedesk_ledger
+        )
+        citedesk_receipt = citedesk_store.put(
+            "tenant-a",
+            source_ref="pg-citedesk-source",
+            source_family_id="family-a",
+            documents=citedesk_docs,
+            claims=[{
+                "claim": "Synthetic policy states a $40 cap.",
+                "citations": [{
+                    "doc_id": "pg-policy-v1",
+                    "sha256": compute_sha256(citedesk_docs[0]["text"]),
+                    "span": citedesk_docs[0]["text"],
+                }],
+            }],
+            as_of="2026-06-01T00:00:00Z",
+            evaluation_grant_id=citedesk_grants[0],
+            retention_grant_id=citedesk_grants[1],
+            retention_until=(datetime.now(timezone.utc) + timedelta(days=10)).isoformat(),
+        )
+        assert citedesk_store.load("tenant-a", citedesk_receipt["evidence_id"])["payload"]["verification"]["verified"]
+        assert citedesk_store.load("tenant-b", citedesk_receipt["evidence_id"]) is None
+        with pilot.connect("tenant-b") as connection:
+            visible = connection.execute(
+                "SELECT count(*) AS record_count FROM citedesk_evidence WHERE evidence_id = ?",
+                (citedesk_receipt["evidence_id"],),
+            ).fetchone()
+            assert visible["record_count"] == 0
+        citedesk_manifest = proof_manifest.model_copy(update={
+            "evidence": [
+                reference.model_copy(update={
+                    "record_id": citedesk_receipt["evidence_id"],
+                    "digest": citedesk_receipt["receipt_sha256"],
+                    "version": citedesk_receipt["schema_version"],
+                    "source_family_id": "family-a",
+                }) if reference.product == "citedesk" else reference
+                for reference in proof_manifest.evidence
+            ]
+        })
+
+        async def verify_citedesk_evidence():
+            verifier_journal = Journal(app_url)
+            try:
+                from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
+                return await TrajectoryEvidenceVerifier(
+                    verifier_journal.engine,
+                    purpose_consents=citedesk_ledger,
+                    citedesk_store=citedesk_store,
+                ).verify("tenant-a", citedesk_manifest)
+            finally:
+                await verifier_journal.engine.dispose()
+
+        citedesk_report = asyncio.run(verify_citedesk_evidence())
+        citedesk_check = next(
+            item for item in citedesk_report["record_integrity_checks"]
+            if item["product"] == "citedesk"
+        )
+        assert citedesk_check["record_integrity_status"] == "matched"
+        assert citedesk_check["claim_verification_status"] == "verified"
+        assert citedesk_report["evaluation_eligible"] is False
+        assert citedesk_report["training_eligible"] is False
         shared_bundle_id = "fpb_shared-" + uuid4().hex
         shared_bundle = {
             "bundle_id": shared_bundle_id,

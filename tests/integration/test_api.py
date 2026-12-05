@@ -1,4 +1,5 @@
 import json
+import hashlib
 import math
 import re
 from pathlib import Path
@@ -23,6 +24,10 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_POLICY", "mock")
     monkeypatch.setenv("AGENT_SANDBOX", "fixture")
     monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv(
+        "CITEDESK_ARTIFACT_KEY",
+        "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=",
+    )
     app = create_app(
         "sqlite+aiosqlite:///" + (tmp_path / "test.sqlite3").as_posix(),
         {"alpha": "alpha-key", "beta": "beta-key"},
@@ -128,6 +133,11 @@ def test_hosted_training_and_checkpoint_scoring_fail_closed_without_purpose_cons
         ("post", "/v1/citedesk/pilot/query"),
         ("post", "/v1/citedesk/pilot/policy/resolve"),
         ("post", "/v1/citedesk/pilot/verify"),
+        ("post", "/v1/citedesk/pilot/evidence/prepare"),
+        ("post", "/v1/citedesk/pilot/evidence"),
+        ("get", "/v1/citedesk/pilot/evidence/{evidence_id}"),
+        ("delete", "/v1/citedesk/pilot/evidence/{evidence_id}"),
+        ("post", "/v1/citedesk/pilot/evidence/retention/purge"),
     ],
 )
 def test_hosted_customer_data_purposes_fail_closed_without_scoped_consent(
@@ -461,6 +471,52 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     )
     assert proof.status_code == 200, proof.text
     proof_bundle = proof.json()
+    citedesk_docs = [{
+        "doc_id": "synthetic-policy-v1",
+        "text": "Refund cap is $25 for late delivery.",
+        "effective_from": "2026-01-01T00:00:00Z",
+        "effective_until": "2027-01-01T00:00:00Z",
+    }]
+    citedesk_claims = [{
+        "claim": "Refund cap is $25.",
+        "citations": [{
+            "doc_id": citedesk_docs[0]["doc_id"],
+            "sha256": hashlib.sha256(citedesk_docs[0]["text"].encode()).hexdigest(),
+            "span": citedesk_docs[0]["text"],
+        }],
+    }]
+    citedesk_prepared = api.post(
+        "/v1/citedesk/pilot/evidence/prepare",
+        json={"source_ref": "trajectory-source", "documents": citedesk_docs},
+    )
+    assert citedesk_prepared.status_code == 200, citedesk_prepared.text
+    citedesk_digest = citedesk_prepared.json()["source_sha256"]
+    from datetime import datetime, timedelta, timezone
+    from uuid import uuid4
+    citedesk_grants = []
+    for purpose in ("evaluation", "retention"):
+        grant_id = uuid4().hex
+        api.app.state.purpose_consents.create("alpha", "synthetic-operator", {
+            "grant_id": grant_id,
+            "purpose": purpose,
+            "source_ref": "trajectory-source",
+            "source_sha256": citedesk_digest,
+            "agreement_ref": "synthetic-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+        })
+        citedesk_grants.append(grant_id)
+    citedesk_receipt = api.post("/v1/citedesk/pilot/evidence", json={
+        "source_ref": "trajectory-source",
+        "source_family_id": source_family_id,
+        "as_of": "2026-06-01T00:00:00Z",
+        "documents": citedesk_docs,
+        "claims": citedesk_claims,
+        "evaluation_grant_id": citedesk_grants[0],
+        "retention_grant_id": citedesk_grants[1],
+        "retention_until": (datetime.now(timezone.utc) + timedelta(days=20)).isoformat(),
+    })
+    assert citedesk_receipt.status_code == 200, citedesk_receipt.text
+    citedesk_record = citedesk_receipt.json()
     trajectory = {
         "tenant_id": "alpha",
         "trajectory_id": "trajectory-integrity-1",
@@ -472,16 +528,19 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
                 "record_id": (
                     run_id if product == "scottystudio"
                     else proof_bundle["bundle_id"] if product == "forgeproof"
+                    else citedesk_record["evidence_id"] if product == "citedesk"
                     else f"{product}-record"
                 ),
                 "digest": (
                     run_digest if product == "scottystudio"
                     else proof_bundle["proof_sha256"] if product == "forgeproof"
+                    else citedesk_record["receipt_sha256"] if product == "citedesk"
                     else "a" * 64
                 ),
                 "version": (
                     f"run_journal:{revision}" if product == "scottystudio"
                     else proof_bundle["proof_schema_version"] if product == "forgeproof"
+                    else citedesk_record["schema_version"] if product == "citedesk"
                     else "v1"
                 ),
                 "source_family_id": source_family_id,
@@ -524,7 +583,9 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     assert checks["forgeproof"]["sandbox_outcome_status"] == "verified"
     assert payload["forgeproof_bundle_integrity_verified"] is True
     assert checks["vaultops"]["record_integrity_status"] == "unavailable"
-    assert checks["citedesk"]["record_integrity_status"] == "unavailable"
+    assert checks["citedesk"]["record_integrity_status"] == "matched"
+    assert checks["citedesk"]["claim_verification_status"] == "verified"
+    assert payload["citedesk_evidence_integrity_verified"] is True
     assert payload["independently_verified"] is False
     assert payload["evaluation_eligible"] is False
     assert payload["training_eligible"] is False

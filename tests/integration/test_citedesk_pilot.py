@@ -257,3 +257,90 @@ def test_standalone_fastapi_router_endpoints():
     )
     assert accept_res.status_code == 200
     assert accept_res.json()["verified"] is True
+
+
+def test_authenticated_citedesk_encrypted_evidence_lifecycle(tmp_path, monkeypatch):
+    import base64
+    from datetime import datetime, timedelta, timezone
+    from uuid import uuid4
+
+    from fastapi.testclient import TestClient
+    from apps.api.main import create_app
+
+    monkeypatch.setenv("CITEDESK_ARTIFACT_KEY", base64.urlsafe_b64encode(b"e" * 32).decode())
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"tenant-a":["Grantor"]}')
+    token = "tenant-a-token-with-sufficient-length"
+    token_b = "tenant-b-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "citedesk-api.sqlite3").as_posix(),
+        {"tenant-a": {"Grantor": token}, "tenant-b": token_b},
+    )
+    documents = [{
+        "doc_id": "synthetic-policy-v1",
+        "text": "Refund cap is $25 for late delivery.",
+        "effective_from": "2026-01-01T00:00:00Z",
+        "effective_until": "2027-01-01T00:00:00Z",
+    }]
+    claims = [{
+        "claim": "Refund cap is $25.",
+        "citations": [{
+            "doc_id": documents[0]["doc_id"],
+            "sha256": hashlib.sha256(documents[0]["text"].encode()).hexdigest(),
+            "span": documents[0]["text"],
+        }],
+    }]
+    headers = {"Authorization": "Bearer " + token}
+    with TestClient(app) as client:
+        prepared = client.post(
+            "/v1/citedesk/pilot/evidence/prepare",
+            headers=headers,
+            json={"source_ref": "synthetic-source", "documents": documents},
+        )
+        assert prepared.status_code == 200, prepared.text
+        digest = prepared.json()["source_sha256"]
+        ledger = client.app.state.purpose_consents
+        grant_ids = []
+        for purpose in ("evaluation", "retention"):
+            grant_id = uuid4().hex
+            ledger.create("tenant-a", "fixture-operator", {
+                "grant_id": grant_id, "purpose": purpose,
+                "source_ref": "synthetic-source", "source_sha256": digest,
+                "agreement_ref": "synthetic-only",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+            })
+            grant_ids.append(grant_id)
+        body = {
+            "source_ref": "synthetic-source", "source_family_id": "synthetic-family",
+            "as_of": "2026-06-01T00:00:00Z", "documents": documents, "claims": claims,
+            "evaluation_grant_id": grant_ids[0], "retention_grant_id": grant_ids[1],
+            "retention_until": (datetime.now(timezone.utc) + timedelta(days=10)).isoformat(),
+        }
+        created = client.post("/v1/citedesk/pilot/evidence", headers=headers, json=body)
+        assert created.status_code == 200, created.text
+        assert created.json()["verified"] is True
+        evidence_id = created.json()["evidence_id"]
+        loaded = client.get(f"/v1/citedesk/pilot/evidence/{evidence_id}", headers=headers)
+        assert loaded.status_code == 200
+        assert loaded.headers["Cache-Control"] == "no-store"
+        assert loaded.json()["documents"][0]["doc_id"] == documents[0]["doc_id"]
+        assert loaded.json()["documents"][0]["sha256"] == hashlib.sha256(
+            documents[0]["text"].encode()
+        ).hexdigest()
+        purged = client.delete(f"/v1/citedesk/pilot/evidence/{evidence_id}", headers=headers)
+        assert purged.status_code == 200
+        assert client.get(f"/v1/citedesk/pilot/evidence/{evidence_id}", headers=headers).status_code == 410
+        withdrawn_receipt = client.post("/v1/citedesk/pilot/evidence", headers=headers, json=body)
+        assert withdrawn_receipt.status_code == 200, withdrawn_receipt.text
+        withdrawn_id = withdrawn_receipt.json()["evidence_id"]
+        withdrawn = client.post(
+            f"/v1/consents/grants/{grant_ids[0]}/withdraw",
+            headers=headers,
+            json={"reason": "synthetic fixture withdrawal"},
+        )
+        assert withdrawn.status_code == 200, withdrawn.text
+        assert client.get(f"/v1/citedesk/pilot/evidence/{withdrawn_id}", headers=headers).status_code == 410
+        foreign = client.get(
+            f"/v1/citedesk/pilot/evidence/{evidence_id}",
+            headers={"Authorization": "Bearer " + token_b},
+        )
+        assert foreign.status_code == 404
