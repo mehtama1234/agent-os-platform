@@ -225,6 +225,7 @@ def _build_curated_tasks() -> dict[str, dict[str, Any]]:
 
 
 CURATED_TASKS: dict[str, dict[str, Any]] = _build_curated_tasks()
+PROOF_SCHEMA_VERSION = "forgeproof-proof.v1"
 
 
 def scan_candidate_ast(candidate_code: str) -> tuple[bool, str | None]:
@@ -375,9 +376,13 @@ class ForgeProofPilotCage:
         task_id: str,
         test_sha256: str,
         diff: str,
+        diff_lines: int,
+        max_diff_lines: int,
         reproduced: bool,
         locked_tests_passed: bool,
         tamper_detected: bool,
+        source_family_id: str | None = None,
+        proof_schema_version: str = PROOF_SCHEMA_VERSION,
     ) -> str:
         canonical = json.dumps(
             {
@@ -385,16 +390,27 @@ class ForgeProofPilotCage:
                 "task_id": task_id,
                 "test_sha256": test_sha256,
                 "diff": diff,
+                "diff_lines": diff_lines,
+                "max_diff_lines": max_diff_lines,
                 "reproduced": reproduced,
                 "locked_tests_passed": locked_tests_passed,
                 "tamper_detected": tamper_detected,
+                "source_family_id": source_family_id,
+                "proof_schema_version": proof_schema_version,
             },
             sort_keys=True,
             separators=(",", ":"),
         )
         return _sha256_text(canonical)
 
-    def verify_patch(self, tenant_id: str, task_id: str, candidate_code: str) -> dict[str, Any]:
+    def verify_patch(
+        self,
+        tenant_id: str,
+        task_id: str,
+        candidate_code: str,
+        *,
+        source_family_id: str | None = None,
+    ) -> dict[str, Any]:
         """Verify candidate_code against a curated task inside an ephemeral sandbox."""
         if task_id not in self._tasks:
             raise KeyError(f"Unknown task_id: {task_id}")
@@ -456,9 +472,12 @@ class ForgeProofPilotCage:
             task_id=task_id,
             test_sha256=expected_test_sha,
             diff=diff_text,
+            diff_lines=diff_lines,
+            max_diff_lines=max_diff_lines,
             reproduced=reproduced,
             locked_tests_passed=locked_tests_passed,
             tamper_detected=tamper_detected,
+            source_family_id=source_family_id,
         )
 
         runtime_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -467,7 +486,9 @@ class ForgeProofPilotCage:
 
         bundle = {
             "bundle_id": bundle_id,
+            "proof_schema_version": PROOF_SCHEMA_VERSION,
             "tenant_id": tenant_id,
+            "source_family_id": source_family_id,
             "task_id": task_id,
             "verified": verified,
             "reproduced": reproduced,

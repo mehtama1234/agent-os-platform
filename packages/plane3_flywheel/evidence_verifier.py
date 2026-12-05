@@ -16,7 +16,12 @@ from typing import Any
 
 from sqlalchemy import select
 
-from packages.core.database import records, set_tenant_context
+from packages.core.database import forgeproof_bundles, records, set_tenant_context
+from packages.products.forgeproof.pilot_cage import (
+    CURATED_TASKS,
+    ForgeProofPilotCage,
+    PROOF_SCHEMA_VERSION,
+)
 from .trajectory_manifest import ProductEvidenceReference, TrajectoryManifest
 from .vaultops_receipts import (
     VaultOpsReceiptStore,
@@ -65,10 +70,18 @@ class TrajectoryEvidenceVerifier:
             and check.get("independent_adjudication_status") == "verified"
             for check in checks
         )
+        forgeproof_bundle_integrity_verified = any(
+            check["product"] == "forgeproof"
+            and check["record_integrity_status"] == "matched"
+            and check["digest_matches"]
+            and check["version_matches"]
+            for check in checks
+        )
         return {
             "trajectory_id": manifest.trajectory_id,
             "record_integrity_checks": checks,
             "vaultops_adjudication_verified": vaultops_verified,
+            "forgeproof_bundle_integrity_verified": forgeproof_bundle_integrity_verified,
             # A single verified product record cannot admit a four-product trajectory.
             "independently_verified": False,
             "evaluation_eligible": False,
@@ -86,6 +99,8 @@ class TrajectoryEvidenceVerifier:
             "digest_matches": False,
             "version_matches": False,
         }
+        if reference.product == "forgeproof":
+            return await self._check_forgeproof(connection, tenant_id, reference)
         if reference.product != "scottystudio":
             result["reason"] = "product_verifier_unavailable"
             return result
@@ -124,6 +139,148 @@ class TrajectoryEvidenceVerifier:
         )
         if result["record_integrity_status"] == "mismatch":
             result["reason"] = "digest_or_version_mismatch"
+        return result
+
+    async def _check_forgeproof(self, connection, tenant_id, reference):
+        result = {
+            "product": "forgeproof",
+            "record_id": reference.record_id,
+            "record_integrity_status": "unavailable",
+            "digest_matches": False,
+            "version_matches": False,
+            "sandbox_outcome_status": "unavailable",
+        }
+        row = (
+            await connection.execute(
+                select(
+                    forgeproof_bundles.c.tenant_id,
+                    forgeproof_bundles.c.bundle_id,
+                    forgeproof_bundles.c.task_id,
+                    forgeproof_bundles.c.verified,
+                    forgeproof_bundles.c.proof_sha256,
+                    forgeproof_bundles.c.payload_json,
+                ).where(
+                    forgeproof_bundles.c.tenant_id == tenant_id,
+                    forgeproof_bundles.c.bundle_id == reference.record_id,
+                )
+            )
+        ).mappings().one_or_none()
+        if row is None:
+            result["reason"] = "forgeproof_bundle_not_found"
+            return result
+
+        try:
+            bundle = json.loads(row["payload_json"])
+        except (TypeError, json.JSONDecodeError):
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_bundle_payload_invalid"
+            return result
+        if not isinstance(bundle, dict):
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_bundle_payload_invalid"
+            return result
+
+        version_matches = (
+            reference.version == PROOF_SCHEMA_VERSION
+            and bundle.get("proof_schema_version") == PROOF_SCHEMA_VERSION
+        )
+        result["version_matches"] = version_matches
+        if not version_matches:
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_proof_version_unsupported"
+            return result
+
+        task_id = bundle.get("task_id")
+        task = CURATED_TASKS.get(task_id) if isinstance(task_id, str) else None
+        if task is None:
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_task_unavailable"
+            return result
+        if bundle.get("test_sha256") != task["test_sha256"]:
+            result["record_integrity_status"] = "stale"
+            result["reason"] = "forgeproof_locked_test_changed"
+            return result
+
+        source_family_id = bundle.get("source_family_id")
+        if (
+            not isinstance(source_family_id, str)
+            or not source_family_id
+            or source_family_id != reference.source_family_id
+        ):
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_source_family_mismatch"
+            return result
+
+        required_booleans = (
+            bundle.get("verified"),
+            bundle.get("reproduced"),
+            bundle.get("locked_tests_passed"),
+            bundle.get("tamper_detected"),
+        )
+        if any(type(value) is not bool for value in required_booleans):
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_outcome_invalid"
+            return result
+        try:
+            diff = bundle["diff"]
+            diff_lines = bundle["diff_lines"]
+            max_diff_lines = bundle["max_diff_lines"]
+            if not isinstance(diff, str):
+                raise TypeError("diff must be a string")
+            if type(diff_lines) is not int or type(max_diff_lines) is not int:
+                raise TypeError("diff limits must be integers")
+            expected_digest = ForgeProofPilotCage._compute_proof_sha256(
+                tenant_id=tenant_id,
+                task_id=task_id,
+                test_sha256=bundle["test_sha256"],
+                diff=diff,
+                diff_lines=diff_lines,
+                max_diff_lines=max_diff_lines,
+                reproduced=bundle["reproduced"],
+                locked_tests_passed=bundle["locked_tests_passed"],
+                tamper_detected=bundle["tamper_detected"],
+                source_family_id=source_family_id,
+                proof_schema_version=PROOF_SCHEMA_VERSION,
+            )
+        except (KeyError, TypeError):
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_bundle_payload_invalid"
+            return result
+
+        actual_diff_lines = sum(
+            1
+            for line in diff.splitlines()[2:]
+            if (line.startswith("+") and not line.startswith("+++"))
+            or (line.startswith("-") and not line.startswith("---"))
+        )
+        derived_verified = bool(
+            bundle["reproduced"]
+            and bundle["locked_tests_passed"]
+            and not bundle["tamper_detected"]
+            and diff_lines == actual_diff_lines
+            and 0 < diff_lines <= task["max_diff_lines"]
+        )
+        expected_fields_match = (
+            row["tenant_id"] == tenant_id
+            and row["bundle_id"] == reference.record_id == bundle.get("bundle_id")
+            and row["task_id"] == task_id
+            and bool(row["verified"]) == bundle["verified"] == derived_verified
+            and max_diff_lines == task["max_diff_lines"]
+            and row["proof_sha256"] == bundle.get("proof_sha256") == expected_digest
+            and reference.digest == expected_digest
+        )
+        if not expected_fields_match:
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_bundle_digest_or_metadata_mismatch"
+            return result
+
+        result["record_integrity_status"] = "matched"
+        result["digest_matches"] = True
+        result["record_digest"] = expected_digest
+        result["record_version"] = PROOF_SCHEMA_VERSION
+        result["sandbox_outcome_status"] = "verified" if derived_verified else "failed"
+        if not derived_verified:
+            result["reason"] = "forgeproof_sandbox_did_not_verify_candidate"
         return result
 
     async def _check_vaultops(self, connection, tenant_id, reference):

@@ -3616,6 +3616,33 @@ components:
         zero_variance_groups:
           type: integer
           minimum: 0
+    VerifyPatchRequest:
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+          title: Task Id
+        candidate_code:
+          type: string
+          minLength: 1
+          title: Candidate Code
+        source_family_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Family Id
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+      type: object
+      required:
+      - task_id
+      - candidate_code
+      title: VerifyPatchRequest
     VaultOpsRoutingEvaluation:
       type: object
       required:

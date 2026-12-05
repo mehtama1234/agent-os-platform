@@ -411,6 +411,10 @@ def test_published_openapi_covers_public_operations(api):
         }
 
     assert operations(contract) == operations(generated)
+    assert (
+        contract["components"]["schemas"]["VerifyPatchRequest"]
+        == generated["components"]["schemas"]["VerifyPatchRequest"]
+    )
     assert contract["components"]["schemas"]["CompletionRequest"]["properties"][
         "prompt_token_ids"
     ]["maxItems"] == generated["components"]["schemas"]["CompletionRequest"][
@@ -444,6 +448,19 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
         json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     ).hexdigest()
     source_family_id = "family-1"
+    tasks = api.get("/v1/forgeproof/pilot/tasks")
+    assert tasks.status_code == 200
+    forgeproof_task = tasks.json()["tasks"][0]
+    proof = api.post(
+        "/v1/forgeproof/pilot/verify",
+        json={
+            "task_id": forgeproof_task["task_id"],
+            "candidate_code": forgeproof_task["clean_fix_code"],
+            "source_family_id": source_family_id,
+        },
+    )
+    assert proof.status_code == 200, proof.text
+    proof_bundle = proof.json()
     trajectory = {
         "tenant_id": "alpha",
         "trajectory_id": "trajectory-integrity-1",
@@ -452,9 +469,21 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
         "evidence": [
             {
                 "product": product,
-                "record_id": run_id if product == "scottystudio" else f"{product}-record",
-                "digest": run_digest if product == "scottystudio" else "a" * 64,
-                "version": f"run_journal:{revision}" if product == "scottystudio" else "v1",
+                "record_id": (
+                    run_id if product == "scottystudio"
+                    else proof_bundle["bundle_id"] if product == "forgeproof"
+                    else f"{product}-record"
+                ),
+                "digest": (
+                    run_digest if product == "scottystudio"
+                    else proof_bundle["proof_sha256"] if product == "forgeproof"
+                    else "a" * 64
+                ),
+                "version": (
+                    f"run_journal:{revision}" if product == "scottystudio"
+                    else proof_bundle["proof_schema_version"] if product == "forgeproof"
+                    else "v1"
+                ),
                 "source_family_id": source_family_id,
                 "independently_verified": True,
             }
@@ -489,11 +518,54 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     assert checks["scottystudio"]["record_integrity_status"] == "matched"
     assert checks["scottystudio"]["record_digest"] == run_digest
     assert checks["scottystudio"]["record_version"] == f"run_journal:{revision}"
-    assert all(checks[p]["record_integrity_status"] == "unavailable" for p in ("forgeproof", "vaultops", "citedesk"))
+    assert checks["forgeproof"]["record_integrity_status"] == "matched"
+    assert checks["forgeproof"]["record_digest"] == proof_bundle["proof_sha256"]
+    assert checks["forgeproof"]["record_version"] == proof_bundle["proof_schema_version"]
+    assert checks["forgeproof"]["sandbox_outcome_status"] == "verified"
+    assert payload["forgeproof_bundle_integrity_verified"] is True
+    assert checks["vaultops"]["record_integrity_status"] == "unavailable"
+    assert checks["citedesk"]["record_integrity_status"] == "unavailable"
     assert payload["independently_verified"] is False
     assert payload["evaluation_eligible"] is False
     assert payload["training_eligible"] is False
     assert "Create a persisted fixture run" not in report.text
+
+    different_family = {
+        **trajectory,
+        "trajectory_id": "trajectory-wrong-forgeproof-family",
+        "source_family_id": "family-2",
+        "evidence": [
+            {**reference, "source_family_id": "family-2"}
+            for reference in trajectory["evidence"]
+        ],
+    }
+    assert api.post("/v1/trajectories", json=different_family).status_code == 201
+    mismatch = api.get(
+        f"/v1/trajectories/{different_family['trajectory_id']}/integrity"
+    ).json()
+    forgeproof_mismatch = next(
+        item for item in mismatch["record_integrity_checks"]
+        if item["product"] == "forgeproof"
+    )
+    assert forgeproof_mismatch["record_integrity_status"] == "mismatch"
+    assert forgeproof_mismatch["reason"] == "forgeproof_source_family_mismatch"
+
+    tampered_bundle = {**proof_bundle, "diff": "tampered proof contents"}
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "UPDATE forgeproof_bundles SET payload_json = ? "
+            "WHERE tenant_id = ? AND bundle_id = ?",
+            (json.dumps(tampered_bundle, sort_keys=True), "alpha", proof_bundle["bundle_id"]),
+        )
+    tampered = api.get(
+        f"/v1/trajectories/{trajectory['trajectory_id']}/integrity"
+    ).json()
+    forgeproof_tampered = next(
+        item for item in tampered["record_integrity_checks"]
+        if item["product"] == "forgeproof"
+    )
+    assert forgeproof_tampered["record_integrity_status"] == "mismatch"
+    assert forgeproof_tampered["reason"] == "forgeproof_bundle_digest_or_metadata_mismatch"
     hidden = api.get(f"/v1/trajectories/{trajectory['trajectory_id']}/integrity", headers=BETA)
     assert hidden.status_code == 404
 

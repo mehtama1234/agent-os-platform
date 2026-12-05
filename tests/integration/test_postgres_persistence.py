@@ -794,8 +794,73 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
 
         cage = ForgeProofPilotCage(db_url=app_url)
         task = cage.list_tasks()[0]
-        proof = cage.verify_patch("tenant-a", task["task_id"], task["clean_fix_code"])
+        proof = cage.verify_patch(
+            "tenant-a", task["task_id"], task["clean_fix_code"],
+            source_family_id="family-a",
+        )
         assert proof["verified"] is True
+        from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
+        from packages.plane3_flywheel.trajectory_manifest import (
+            ProductEvidenceReference,
+            TrajectoryCosts,
+            TrajectoryManifest,
+        )
+
+        proof_references = [
+            ProductEvidenceReference(
+                product=product,
+                record_id=proof["bundle_id"] if product == "forgeproof" else "synthetic-" + product,
+                digest=proof["proof_sha256"] if product == "forgeproof" else "a" * 64,
+                version=proof["proof_schema_version"] if product == "forgeproof" else "v1",
+                source_family_id="family-a",
+                independently_verified=True,
+            )
+            for product in ("forgeproof", "vaultops", "citedesk", "scottystudio")
+        ]
+        proof_manifest = TrajectoryManifest(
+            tenant_id="tenant-a",
+            trajectory_id="forgeproof-evidence-" + uuid4().hex,
+            task_family="synthetic-postgres-verification",
+            source_family_id="family-a",
+            evidence=proof_references,
+            authority_grant_ref="synthetic-grant",
+            policy_ref="synthetic-policy",
+            model_checkpoint="synthetic-model",
+            tokenizer_revision="synthetic-tokenizer",
+            tito_qualified=False,
+            sandbox_image_digest="sha256:" + "b" * 64,
+            verifier_version="synthetic-verifier",
+            proposed_action_ref="synthetic-action",
+            disposition="pending",
+            independently_adjudicated=False,
+            retention_until="2030-01-01T00:00:00+00:00",
+            costs=TrajectoryCosts(
+                inference_usd=0, sandbox_usd=0, storage_usd=0,
+                connector_usd=0, human_review_usd=0,
+            ),
+        )
+        evidence_report = asyncio.run(
+            TrajectoryEvidenceVerifier(journal.engine).verify("tenant-a", proof_manifest)
+        )
+        forgeproof_check = next(
+            item for item in evidence_report["record_integrity_checks"]
+            if item["product"] == "forgeproof"
+        )
+        assert forgeproof_check["record_integrity_status"] == "matched"
+        assert forgeproof_check["sandbox_outcome_status"] == "verified"
+        assert evidence_report["forgeproof_bundle_integrity_verified"] is True
+        assert evidence_report["evaluation_eligible"] is False
+        assert evidence_report["training_eligible"] is False
+        wrong_tenant_manifest = proof_manifest.model_copy(update={"tenant_id": "tenant-b"})
+        hidden_report = asyncio.run(
+            TrajectoryEvidenceVerifier(journal.engine).verify("tenant-b", wrong_tenant_manifest)
+        )
+        hidden_check = next(
+            item for item in hidden_report["record_integrity_checks"]
+            if item["product"] == "forgeproof"
+        )
+        assert hidden_check["record_integrity_status"] == "unavailable"
+        assert hidden_check["reason"] == "forgeproof_bundle_not_found"
         assert all(
             bundle.get("bundle_id") != proof["bundle_id"]
             for bundle in cage.list_bundles("tenant-b")

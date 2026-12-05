@@ -7,7 +7,12 @@ import pytest
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from packages.core.database import records
+from packages.core.database import forgeproof_bundles, records
+from packages.products.forgeproof.pilot_cage import (
+    CURATED_TASKS,
+    ForgeProofPilotCage,
+    PROOF_SCHEMA_VERSION,
+)
 from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
 from packages.plane3_flywheel.trajectory_manifest import (
     PRODUCTS,
@@ -15,6 +20,62 @@ from packages.plane3_flywheel.trajectory_manifest import (
     TrajectoryCosts,
     TrajectoryManifest,
 )
+
+
+async def _create_evidence_tables(connection):
+    await connection.run_sync(records.create)
+    await connection.run_sync(forgeproof_bundles.create)
+
+
+def _forgeproof_bundle(*, tenant_id="tenant-a", source_family_id="family-1", passed=True):
+    task = next(iter(CURATED_TASKS.values()))
+    diff = "--- buggy.py\n+++ candidate.py\n@@ -1 +1 @@\n+return fixed\n"
+    diff_lines = 1
+    proof = {
+        "bundle_id": "fpb-synthetic-1",
+        "proof_schema_version": PROOF_SCHEMA_VERSION,
+        "tenant_id": tenant_id,
+        "source_family_id": source_family_id,
+        "task_id": task["task_id"],
+        "verified": passed,
+        "reproduced": passed,
+        "locked_tests_passed": passed,
+        "tamper_detected": not passed,
+        "diff_lines": diff_lines,
+        "max_diff_lines": task["max_diff_lines"],
+        "diff": diff,
+        "test_sha256": task["test_sha256"],
+    }
+    proof["proof_sha256"] = ForgeProofPilotCage._compute_proof_sha256(
+        tenant_id=tenant_id,
+        task_id=task["task_id"],
+        test_sha256=task["test_sha256"],
+        diff=diff,
+        diff_lines=diff_lines,
+        max_diff_lines=task["max_diff_lines"],
+        reproduced=passed,
+        locked_tests_passed=passed,
+        tamper_detected=not passed,
+        source_family_id=source_family_id,
+        proof_schema_version=PROOF_SCHEMA_VERSION,
+    )
+    return proof
+
+
+def _manifest_with_forgeproof(bundle, **reference_changes):
+    manifest = _manifest()
+    references = [
+        reference.model_copy(update={
+            "record_id": bundle["bundle_id"],
+            "digest": bundle["proof_sha256"],
+            "version": bundle["proof_schema_version"],
+            "source_family_id": bundle["source_family_id"],
+            **reference_changes,
+        })
+        if reference.product == "forgeproof" else reference
+        for reference in manifest.evidence
+    ]
+    return manifest.model_copy(update={"evidence": references})
 
 
 def _manifest(*, tenant_id="tenant-a", record_id="run-1", digest=None, version="run_journal:3"):
@@ -62,7 +123,7 @@ async def test_verifier_checks_only_scottystudio_persisted_record_identity(tmp_p
     }
     digest = hashlib.sha256(json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     async with engine.begin() as connection:
-        await connection.run_sync(records.create)
+        await _create_evidence_tables(connection)
         await connection.execute(insert(records).values(
             tenant="tenant-a", id="run-1", revision=3, document=document,
         ))
@@ -96,7 +157,7 @@ async def test_verifier_reports_digest_or_revision_mismatch(tmp_path, reference_
     document = {"run": {"product": "scottystudio", "run_id": "run-1"}}
     digest = hashlib.sha256(json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     async with engine.begin() as connection:
-        await connection.run_sync(records.create)
+        await _create_evidence_tables(connection)
         await connection.execute(insert(records).values(
             tenant="tenant-a", id="run-1", revision=3, document=document,
         ))
@@ -114,7 +175,7 @@ async def test_verifier_tenant_filters_missing_and_wrong_product_records(tmp_pat
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'isolation.db'}")
     document = {"run": {"product": "forgeproof", "run_id": "run-1"}}
     async with engine.begin() as connection:
-        await connection.run_sync(records.create)
+        await _create_evidence_tables(connection)
         await connection.execute(insert(records).values(
             tenant="tenant-a", id="run-1", revision=3, document=document,
         ))
@@ -127,4 +188,107 @@ async def test_verifier_tenant_filters_missing_and_wrong_product_records(tmp_pat
     wrong_scotty = next(item for item in wrong_type["record_integrity_checks"] if item["product"] == "scottystudio")
     assert wrong_scotty["record_integrity_status"] == "unavailable"
     assert wrong_scotty["reason"] == "record_type_mismatch"
+    await engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_verifier_matches_versioned_forgeproof_bundle_and_keeps_eligibility_closed(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'forgeproof.db'}")
+    bundle = _forgeproof_bundle()
+    async with engine.begin() as connection:
+        await _create_evidence_tables(connection)
+        await connection.execute(insert(forgeproof_bundles).values(
+            bundle_id=bundle["bundle_id"],
+            tenant_id=bundle["tenant_id"],
+            task_id=bundle["task_id"],
+            verified=1,
+            proof_sha256=bundle["proof_sha256"],
+            created_at="2026-12-05T00:00:00+00:00",
+            payload_json=json.dumps(bundle, sort_keys=True),
+        ))
+
+    verifier = TrajectoryEvidenceVerifier(engine)
+    report = await verifier.verify("tenant-a", _manifest_with_forgeproof(bundle))
+    check = next(item for item in report["record_integrity_checks"] if item["product"] == "forgeproof")
+    assert check["record_integrity_status"] == "matched"
+    assert check["digest_matches"] is True
+    assert check["version_matches"] is True
+    assert check["sandbox_outcome_status"] == "verified"
+    assert report["forgeproof_bundle_integrity_verified"] is True
+    assert report["evaluation_eligible"] is False
+    assert report["training_eligible"] is False
+
+    hidden = await verifier.verify(
+        "tenant-b",
+        _manifest_with_forgeproof(bundle).model_copy(update={"tenant_id": "tenant-b"}),
+    )
+    hidden_check = next(item for item in hidden["record_integrity_checks"] if item["product"] == "forgeproof")
+    assert hidden_check["record_integrity_status"] == "unavailable"
+    assert hidden_check["reason"] == "forgeproof_bundle_not_found"
+    await engine.dispose()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("tamper, expected_status, expected_reason", [
+    ("diff", "mismatch", "forgeproof_bundle_digest_or_metadata_mismatch"),
+    ("locked_test", "stale", "forgeproof_locked_test_changed"),
+])
+async def test_verifier_rejects_tampered_or_stale_forgeproof_bundle(
+    tmp_path, tamper, expected_status, expected_reason
+):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / f'{tamper}.db'}")
+    bundle = _forgeproof_bundle()
+    if tamper == "diff":
+        bundle["diff"] = "tampered diff"
+    else:
+        bundle["test_sha256"] = "c" * 64
+    async with engine.begin() as connection:
+        await _create_evidence_tables(connection)
+        await connection.execute(insert(forgeproof_bundles).values(
+            bundle_id=bundle["bundle_id"],
+            tenant_id=bundle["tenant_id"],
+            task_id=bundle["task_id"],
+            verified=1,
+            proof_sha256=_forgeproof_bundle()["proof_sha256"],
+            created_at="2026-12-05T00:00:00+00:00",
+            payload_json=json.dumps(bundle, sort_keys=True),
+        ))
+
+    report = await TrajectoryEvidenceVerifier(engine).verify(
+        "tenant-a", _manifest_with_forgeproof(_forgeproof_bundle())
+    )
+    check = next(item for item in report["record_integrity_checks"] if item["product"] == "forgeproof")
+    assert check["record_integrity_status"] == expected_status
+    assert check["reason"] == expected_reason
+    assert report["forgeproof_bundle_integrity_verified"] is False
+    assert report["training_eligible"] is False
+    await engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_verifier_marks_intact_failed_forgeproof_run_as_failed(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'failed-proof.db'}")
+    bundle = _forgeproof_bundle(passed=False)
+    async with engine.begin() as connection:
+        await _create_evidence_tables(connection)
+        await connection.execute(insert(forgeproof_bundles).values(
+            bundle_id=bundle["bundle_id"],
+            tenant_id=bundle["tenant_id"],
+            task_id=bundle["task_id"],
+            verified=0,
+            proof_sha256=bundle["proof_sha256"],
+            created_at="2026-12-05T00:00:00+00:00",
+            payload_json=json.dumps(bundle, sort_keys=True),
+        ))
+
+    report = await TrajectoryEvidenceVerifier(engine).verify(
+        "tenant-a", _manifest_with_forgeproof(bundle)
+    )
+    check = next(item for item in report["record_integrity_checks"] if item["product"] == "forgeproof")
+    assert check["record_integrity_status"] == "matched"
+    assert check["sandbox_outcome_status"] == "failed"
+    assert check["reason"] == "forgeproof_sandbox_did_not_verify_candidate"
+    assert report["forgeproof_bundle_integrity_verified"] is True
+    assert report["evaluation_eligible"] is False
+    assert report["training_eligible"] is False
     await engine.dispose()

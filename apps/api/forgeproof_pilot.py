@@ -50,6 +50,7 @@ def set_cage(cage: ForgeProofPilotCage) -> None:
 class VerifyPatchRequest(BaseModel):
     task_id: str = Field(min_length=1)
     candidate_code: str = Field(min_length=1)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     tenant_id: str | None = None
 
 
@@ -92,6 +93,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 tenant_id=resolved_tenant,
                 task_id=req.task_id,
                 candidate_code=req.candidate_code,
+                source_family_id=req.source_family_id,
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
