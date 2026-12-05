@@ -47,7 +47,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "e3109a84fd62"
+SCHEMA_REVISION = "54a8bc7d1e30"
 
 metadata = MetaData()
 records = Table(
@@ -464,4 +464,12 @@ class Journal:
                     records.c.revision == revision,
                 )
             )
+            if result.rowcount == 1 and key.startswith("blind-study-"):
+                await connection.execute(
+                    text(
+                        "DELETE FROM study_telemetry "
+                        "WHERE tenant_id = :tenant AND study_key = :study_key"
+                    ),
+                    {"tenant": tenant, "study_key": key},
+                )
             return result.rowcount == 1

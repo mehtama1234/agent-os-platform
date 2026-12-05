@@ -392,12 +392,15 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                         )
                     )
             telemetry = PilotTelemetry(journal.engine)
-            enrollment_count = (await telemetry.snapshot("tenant-a"))["enrollments"]
-            await telemetry.increment("enrollment", "tenant-a")
+            await journal.create("tenant-a", "blind-study-study-a", {"retention_until": "2999-01-01T00:00:00+00:00"})
+            await journal.create("tenant-a", "blind-study-study-b", {"retention_until": "2999-01-01T00:00:00+00:00"})
+            enrollment_count = (await telemetry.snapshot("tenant-a", "study-a"))["enrollments"]
+            await telemetry.increment("enrollment", "tenant-a", "study-a")
             assert (
-                await telemetry.snapshot("tenant-a")
+                await telemetry.snapshot("tenant-a", "study-a")
             )["enrollments"] == enrollment_count + 1
-            assert (await telemetry.snapshot("tenant-b"))["enrollments"] == 0
+            assert (await telemetry.snapshot("tenant-a", "study-b"))["enrollments"] == 0
+            assert (await telemetry.snapshot("tenant-b", "study-a"))["enrollments"] == 0
             service_metrics = ServiceTelemetry(journal.engine)
             metrics_before = await service_metrics.snapshot("tenant-a")
             await service_metrics.record("tenant-a", "/v1/runs", 200, 23)
@@ -528,7 +531,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                     await set_tenant_context(connection, "tenant-b")
                     await connection.execute(
                         insert(study_telemetry).values(
-                            tenant_id="tenant-a", event="export", count=1
+                            tenant_id="tenant-a", study_key="blind-study-forged", event="export", count=1
                         )
                     )
             with pytest.raises(Exception, match="row-level security"):

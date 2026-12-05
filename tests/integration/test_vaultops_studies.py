@@ -644,12 +644,15 @@ def test_derived_export_and_telemetry_are_coordinator_only(tmp_path, monkeypatch
     app = create_app(database, access)
     snapshots = {k: sample(k) for k in ("tickets", "billing")}
     study_id = "c" * 32
+    retained_study_id = "e" * 32
     enrollment = dict(
         study_id=study_id, snapshots=snapshots, protocol=sample("study-protocol")
     )
     with TestClient(app) as c:
         c.headers["Authorization"] = "Bearer coord"
         assert c.post(ROOT, json=enrollment).is_success
+        retained_enrollment = dict(enrollment, study_id=retained_study_id)
+        assert c.post(ROOT, json=retained_enrollment).is_success
         assert c.post(
             ROOT + "/" + study_id + "/seal",
             json={
@@ -669,7 +672,7 @@ def test_derived_export_and_telemetry_are_coordinator_only(tmp_path, monkeypatch
         assert c.get(ROOT + "/" + study_id + "/export").status_code == 403
         assert c.get(ROOT + "/" + study_id + "/telemetry").status_code == 403
 
-    # Aggregate counters are database-backed and survive an API process restart.
+    # Per-study counters survive restarts and are cascade-deleted with their study.
     with TestClient(create_app(database, access)) as restarted:
         restarted.headers["Authorization"] = "Bearer coord"
         metrics = restarted.get(ROOT + "/" + study_id + "/telemetry")
@@ -682,6 +685,20 @@ def test_derived_export_and_telemetry_are_coordinator_only(tmp_path, monkeypatch
             "exports": 1,
             "rejections": 0,
         }
+        second_metrics = restarted.get(ROOT + "/" + retained_study_id + "/telemetry")
+        assert second_metrics.is_success and second_metrics.json()["enrollments"] == 1
+        purged = asyncio.run(purge_expired_studies(
+            restarted.app.state.journal,
+            "demo",
+            now=datetime.now(timezone.utc) + timedelta(days=400),
+            apply=True,
+        ))
+        assert purged["deleted"] == 2
+        assert restarted.get(ROOT + "/" + study_id + "/telemetry").status_code == 404
+        assert restarted.get(ROOT + "/" + retained_study_id + "/telemetry").status_code == 404
+        persisted_telemetry = PilotTelemetry(restarted.app.state.journal.engine)
+        assert asyncio.run(persisted_telemetry.snapshot("demo", study_id))["enrollments"] == 0
+        assert asyncio.run(persisted_telemetry.snapshot("demo", retained_study_id))["enrollments"] == 0
 
 
 def test_production_requires_explicit_tenant_credentials(monkeypatch):

@@ -586,7 +586,6 @@ def study_routes(
                     )
                 else:
                     await journal.delete(owner, key, row[0])
-                await telemetry.increment("rejection", owner)
                 raise HTTPException(410, "Study consent is unavailable")
         if row[1].get("retention_until") and row[1]["retention_until"] < stamp():
             # Expired blinded-study evidence is purged from the tenant journal.
@@ -597,7 +596,6 @@ def study_routes(
                 )
             else:
                 await journal.delete(owner, key, row[0])
-            await telemetry.increment("rejection", owner)
             raise HTTPException(410, "Study retention window has expired")
         return row
 
@@ -666,7 +664,7 @@ def study_routes(
             if study["intent"] != identity:
                 raise HTTPException(409, "Study ID is bound to a different enrollment")
             return summary(study, revision)
-        await telemetry.increment("enrollment", owner)
+        await telemetry.increment("enrollment", owner, body.study_id)
         return summary(study, 0)
 
     @router.get("/{study_id}", response_model=StudyHeader)
@@ -677,7 +675,7 @@ def study_routes(
     @router.get("/{study_id}/telemetry", response_model=StudyTelemetry)
     async def study_telemetry(study_id: StudyId, auth=Depends(coordinator)):
         await load(auth[0], study_id)
-        return await telemetry.snapshot(auth[0])
+        return await telemetry.snapshot(auth[0], study_id)
 
     @router.post("/{study_id}/evidence", response_model=StudyEvidence)
     async def evidence(study_id: StudyId, body: ShadowInput, auth=Depends(reviewer)):
@@ -708,7 +706,7 @@ def study_routes(
                     own_judgment=last if last and last["actor"] == actor else None,
                 )
             )
-        await telemetry.increment("evidence", owner)
+        await telemetry.increment("evidence", owner, study_id)
         return dict(
             **summary(study, revision),
             tickets_as_of=body.tickets.exported_at,
@@ -749,7 +747,7 @@ def study_routes(
             history.append(entry)
             try:
                 await journal.save(owner, PREFIX + study_id, revision, study)
-                await telemetry.increment("judgment", owner)
+                await telemetry.increment("judgment", owner, study_id)
                 return entry
             except Conflict:
                 continue
@@ -783,7 +781,7 @@ def study_routes(
             study,
             revision + 1,
         )
-        await telemetry.increment("seal", owner)
+        await telemetry.increment("seal", owner, study_id)
         return summary(study, revision + 1)
 
     @router.get("/{study_id}/results", response_model=StudyResults)
@@ -809,7 +807,7 @@ def study_routes(
         receipts = await receipt_store.list_for_study(owner, study_id) if receipt_store else {}
         report = dict(**results(study, receipts), seal_reason=study["seal_reason"])
         digest_value = digest(report)
-        await telemetry.increment("export", owner)
+        await telemetry.increment("export", owner, study_id)
         return dict(
             **report,
             exported_at=stamp(),

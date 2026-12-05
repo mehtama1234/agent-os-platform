@@ -46,8 +46,10 @@ consent, adjudication, external deletion, or measured business value.
    cleanup and exact verification. ADR-044 enforces permanent ID no-reuse against
    Closed-Loop and Fast-Loop artifact tombstones; ADR-045 records that Closed-Loop
    summary lineage is process-local and keeps independent shared TITO rows out of
-   cycle retention absent an explicit durable link. Continue closing remaining
-   repository-owned lifecycle paths, add
+   cycle retention absent an explicit durable link. ADR-048 binds new VaultOps
+   telemetry to the exact study, isolates it at the API, and cascades it on study
+   deletion; legacy tenant counters remain unbound pending an owner retention
+   decision. Continue closing remaining repository-owned lifecycle paths, add
    dry-run/apply evidence, and retain restore-time quarantine so erased/withdrawn
    data is not silently reintroduced. Document and rehearse external-copy
    boundaries.
