@@ -201,6 +201,11 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
             for category in COST_CATEGORIES
         },
         "reviewer_time_status": "reported" if True in review_time_presence else "not_reported",
+        "operator_attested_m5_accounting_status": (
+            "complete_with_reviewer_time"
+            if True in review_time_presence
+            else "incomplete_missing_reviewer_time"
+        ),
         "reviewer_time_seconds_by_category": (
             review_time_totals if True in review_time_presence else None
         ),
