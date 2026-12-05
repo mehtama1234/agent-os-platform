@@ -34,7 +34,7 @@ def upgrade() -> None:
         )
         for table in ("closed_loop_cycles", "fast_loop_patches"):
             op.execute(
-                f'''CREATE TRIGGER IF NOT EXISTS "{table}_tombstone_id_reuse"
+                f'''CREATE TRIGGER "{table}_tombstone_id_reuse"
                 BEFORE INSERT ON "{table}" FOR EACH ROW
                 EXECUTE FUNCTION guard_product_artifact_id_reuse()'''
             )
@@ -44,7 +44,7 @@ def upgrade() -> None:
             ("fast_loop_patches", "patch_id"),
         ):
             op.execute(
-                f'''CREATE TRIGGER "{table}_tombstone_id_reuse"
+                f'''CREATE TRIGGER IF NOT EXISTS "{table}_tombstone_id_reuse"
                 BEFORE INSERT ON "{table}"
                 WHEN EXISTS (
                     SELECT 1 FROM product_artifact_tombstones t
