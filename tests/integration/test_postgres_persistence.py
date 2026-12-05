@@ -1015,6 +1015,61 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             db_url=app_url, retention_days_by_tenant={"tenant-a": 365}
         )
         task = cage.list_tasks()[0]
+        forgeproof_consent_ledger = PurposeConsentLedger(app_url)
+        forgeproof_source_ref = "pg-forgeproof-source"
+        forgeproof_source_sha256 = "b" * 64
+        forgeproof_grants = {}
+        for purpose in ("evaluation", "retention"):
+            grant_id = uuid4().hex
+            forgeproof_consent_ledger.create("tenant-a", "operator-a", {
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": forgeproof_source_ref,
+                "source_sha256": forgeproof_source_sha256,
+                "agreement_ref": "synthetic-postgres-forgeproof",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+            })
+            forgeproof_grants[purpose] = grant_id
+        forgeproof_bindings = [
+            {
+                "grant_id": forgeproof_grants[purpose],
+                "purpose": purpose,
+                "source_ref": forgeproof_source_ref,
+                "source_sha256": forgeproof_source_sha256,
+            }
+            for purpose in ("evaluation", "retention")
+        ]
+        linked_proof = cage.verify_patch(
+            "tenant-a",
+            task["task_id"],
+            task["clean_fix_code"],
+            source_family_id="family-a",
+            source_ref=forgeproof_source_ref,
+            source_sha256=forgeproof_source_sha256,
+            purpose_grant_bindings=forgeproof_bindings,
+        )
+        forgeproof_consent_ledger.withdraw(
+            "tenant-a", "operator-a", forgeproof_grants["evaluation"],
+            "synthetic postgres forgeproof withdrawal",
+        )
+        assert cage.purge_for_grant(
+            "tenant-a", forgeproof_grants["evaluation"], forgeproof_consent_ledger
+        ) == 1
+        with pilot.connect("tenant-a") as connection:
+            forgeproof_withdrawal_tombstone = connection.execute(
+                "SELECT proof_sha256, purge_reason FROM forgeproof_bundle_tombstones "
+                "WHERE tenant_id = ? AND bundle_id = ?",
+                ("tenant-a", linked_proof["bundle_id"]),
+            ).fetchone()
+        with pilot.connect("tenant-b") as connection:
+            hidden_forgeproof_tombstone = connection.execute(
+                "SELECT bundle_id FROM forgeproof_bundle_tombstones "
+                "WHERE tenant_id = ? AND bundle_id = ?",
+                ("tenant-a", linked_proof["bundle_id"]),
+            ).fetchone()
+        assert forgeproof_withdrawal_tombstone["proof_sha256"] == linked_proof["proof_sha256"]
+        assert forgeproof_withdrawal_tombstone["purge_reason"] == "purpose_grant_withdrawn"
+        assert hidden_forgeproof_tombstone is None
         proof = cage.verify_patch(
             "tenant-a", task["task_id"], task["clean_fix_code"],
             source_family_id="family-a",
