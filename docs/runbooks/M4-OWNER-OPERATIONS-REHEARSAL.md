@@ -224,7 +224,8 @@ For Closed-Loop, inspect `product_artifacts.lineage_review.candidates` in the
 protected operations record. Reconcile each cycle only against authoritative
 source-family evidence; the report includes cycle ID, payload digest, and a
 hashed family ID, never the transaction payload. Missing, malformed, or
-mismatched bindings remain unresolved and make the aggregate purge status
+mismatched bindings, unregistered families, and cycles left behind after a
+family withdrawal remain unresolved and make the aggregate purge status
 `review_required`. Do not infer a family or release the hosted route while
 review remains open. Restore quarantine also blocks unbound cycle lineage.
 Also inspect `tito_inactive_grant_payloads`: apply only after reviewing its

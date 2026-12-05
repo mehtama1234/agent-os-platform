@@ -588,8 +588,10 @@ study remain `not_run`.
 `15bbd03`):** Closed-Loop cycles now bind to declared source families; family
 withdrawal purges matching cycles to immutable product-artifact tombstones, and
 restore quarantine blocks unresolved legacy lineage. The owner retention report
-now lists missing, malformed, or mismatched family bindings with minimized
-identifiers and digests, and propagates the condition as `review_required`.
+now validates both row/payload bindings and the tenant registry/withdrawal
+state. Missing, malformed, mismatched, unregistered, or withdrawal-stale
+families appear with minimized identifiers and digests and propagate as
+`review_required`.
 The M4 runbook and retention inventory specify authoritative owner review and
 keep hosted Closed-Loop held while review is open. Syntax compilation and
 `git diff --check` passed; tests were not run in this increment. This closes a

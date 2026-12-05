@@ -18,6 +18,8 @@ from packages.core.database import (
     closed_loop_cycles,
     fast_loop_patches,
     product_artifact_tombstones,
+    source_family_registrations,
+    source_family_withdrawals,
 )
 from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION
 from .split_store import trajectory_splits
@@ -85,6 +87,33 @@ async def purge_expired_product_artifacts(
             rows = (await conn.execute(
                 select(*columns).where(table.c.tenant_id == tenant_id)
             )).all()
+        registered_family_ids: set[str] = set()
+        withdrawn_family_ids: set[str] = set()
+        if kind == "closed_loop_cycles":
+            family_ids = {
+                row._mapping["source_family_id"]
+                for row in rows
+                if isinstance(row._mapping["source_family_id"], str)
+                and row._mapping["source_family_id"].strip()
+            }
+            if family_ids:
+                async with engine.connect() as conn:
+                    await set_tenant_context(conn, tenant_id)
+                    family_id_list = sorted(family_ids)
+                    for offset in range(0, len(family_id_list), 500):
+                        family_id_batch = family_id_list[offset:offset + 500]
+                        registered_family_ids.update((await conn.execute(
+                            select(source_family_registrations.c.source_family_id).where(
+                                source_family_registrations.c.tenant_id == tenant_id,
+                                source_family_registrations.c.source_family_id.in_(family_id_batch),
+                            )
+                        )).scalars().all())
+                        withdrawn_family_ids.update((await conn.execute(
+                            select(source_family_withdrawals.c.source_family_id).where(
+                                source_family_withdrawals.c.tenant_id == tenant_id,
+                                source_family_withdrawals.c.source_family_id.in_(family_id_batch),
+                            )
+                        )).scalars().all())
         for row in rows:
             mapping = row._mapping
             if kind == "closed_loop_cycles":
@@ -101,10 +130,25 @@ async def purge_expired_product_artifacts(
                 )
                 valid_family_binding = (
                     isinstance(family_id, str)
-                    and bool(family_id)
+                    and bool(family_id.strip())
+                    and len(family_id) <= 256
                     and payload_family_id == family_id
+                    and family_id in registered_family_ids
+                    and family_id not in withdrawn_family_ids
                 )
                 if not valid_family_binding:
+                    if cycle_payload is None:
+                        review_reason = "cycle_payload_invalid"
+                    elif not isinstance(family_id, str) or not family_id.strip():
+                        review_reason = "source_family_binding_missing_or_invalid"
+                    elif len(family_id) > 256:
+                        review_reason = "source_family_binding_invalid"
+                    elif payload_family_id != family_id:
+                        review_reason = "source_family_binding_mismatch"
+                    elif family_id not in registered_family_ids:
+                        review_reason = "source_family_not_registered"
+                    else:
+                        review_reason = "source_family_withdrawal_unreconciled"
                     lineage_review_candidates.append({
                         "cycle_id": mapping[id_column],
                         "payload_sha256": sha256(str(raw_payload).encode()).hexdigest(),
@@ -113,11 +157,7 @@ async def purge_expired_product_artifacts(
                             if isinstance(family_id, str) and family_id
                             else None
                         ),
-                        "review_reason": (
-                            "cycle_payload_invalid"
-                            if cycle_payload is None
-                            else "source_family_binding_missing_or_mismatched"
-                        ),
+                        "review_reason": review_reason,
                     })
             deadline_text = mapping["retention_until"]
             if deadline_text is None:
