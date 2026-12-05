@@ -54,6 +54,8 @@ class TitoTurnStore:
                 if row is not None:
                     if row["request_hash"] != request_hash:
                         raise IdempotencyConflict
+                    if row["purged_at"] is not None:
+                        return CompletionState(row["upstream_request_id"], "payload_expired")
                     result = None
                     if row["status"] == "succeeded":
                         stored = await connection.execute(
@@ -114,6 +116,8 @@ class TitoTurnStore:
                     or request["upstream_request_id"] != result.get("request_id")
                 ):
                     raise IdempotencyConflict
+                if request["purged_at"] is not None:
+                    raise PayloadExpired
                 if request["status"] == "succeeded":
                     stored = await connection.execute(select(tito_turns.c.payload).where(
                         tito_turns.c.tenant_id == tenant_id,
@@ -128,6 +132,7 @@ class TitoTurnStore:
                         turn_index=turn_index,
                         payload=result,
                         captured_at=now,
+                        purged_at=None,
                     )
                 )
                 await connection.execute(
@@ -156,6 +161,7 @@ class TitoTurnStore:
                         turn_index=turn["turn_index"],
                         payload=turn,
                         captured_at=datetime.now(timezone.utc).isoformat(),
+                        purged_at=None,
                     )
                 )
             except IntegrityError as exc:
@@ -164,7 +170,10 @@ class TitoTurnStore:
     async def list_turns(
         self, engine: AsyncEngine, tenant_id: str, run_id: str | None = None
     ) -> list[dict[str, Any]]:
-        query = select(tito_turns.c.payload).where(tito_turns.c.tenant_id == tenant_id)
+        query = select(tito_turns.c.payload).where(
+            tito_turns.c.tenant_id == tenant_id,
+            tito_turns.c.purged_at.is_(None),
+        )
         if run_id is not None:
             query = query.where(tito_turns.c.run_id == run_id)
         query = query.order_by(tito_turns.c.run_id, tito_turns.c.turn_index)
@@ -173,3 +182,7 @@ class TitoTurnStore:
                 await set_tenant_context(connection, tenant_id)
                 rows = (await connection.execute(query)).scalars().all()
         return [dict(row) for row in rows]
+
+
+class PayloadExpired(Exception):
+    """A retained idempotency tombstone prevents resampling erased content."""

@@ -15,6 +15,7 @@ import os
 
 from apps.api.purpose_consent import PurposeConsentLedger
 from apps.api.shadow_reviews import purge_review_events
+from apps.api.tito_retention import purge_expired_tito_turns
 from apps.api.vaultops_studies import purge_expired_studies
 from packages.core.database import Journal
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
@@ -27,11 +28,13 @@ async def run_purge(
     *,
     apply: bool,
     review_event_retention_days: dict[str, int] | None = None,
+    tito_turn_retention_days: dict[str, int] | None = None,
 ) -> dict:
     journal = Journal(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
     receipts = VaultOpsReceiptStore(journal.engine)
     review_event_retention_days = review_event_retention_days or {}
+    tito_turn_retention_days = tito_turn_retention_days or {}
     reports = []
     try:
         await journal.open()
@@ -68,6 +71,25 @@ async def run_purge(
                         before=cutoff,
                         apply=apply,
                     )
+                tito_retention = tito_turn_retention_days.get(tenant_id)
+                if tito_retention is None:
+                    report["tito_turn_payloads"] = {
+                        "status": "not_configured",
+                        "detail": "Tenant-specific token-exact payload retention is required",
+                    }
+                else:
+                    try:
+                        report["tito_turn_payloads"] = await purge_expired_tito_turns(
+                            journal.engine,
+                            tenant_id,
+                            tito_retention,
+                            apply=apply,
+                        )
+                    except ValueError:
+                        report["tito_turn_payloads"] = {
+                            "status": "review_required",
+                            "error": "invalid_retention_days",
+                        }
                 reports.append(report)
             except Exception as exc:
                 # Do not include database URLs, credentials, or row content in output.
@@ -82,6 +104,8 @@ async def run_purge(
         or report.get("trajectory_artifacts", {}).get("status") == "review_required"
         or report.get("legacy_shadow_audit", {}).get("status")
         in {"review_required", "not_configured"}
+        or report.get("tito_turn_payloads", {}).get("status")
+        in {"review_required", "not_configured"}
         for report in reports
     )
     return {
@@ -90,6 +114,7 @@ async def run_purge(
             "tenant run_journal keys with prefix blind-study-",
             "expired trajectory manifests and dependent split payloads, scrubbed to no-reuse tombstones",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
+            "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
         ],
         "excluded_scope": [
             "other run_journal keys and application tables",
@@ -125,6 +150,15 @@ def main() -> int:
             "Without a tenant value, that audit store is reported as not configured."
         ),
     )
+    parser.add_argument(
+        "--tito-turn-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help=(
+            "Approved per-tenant retention for token-exact TITO turn payloads; may be repeated. "
+            "The payload is scrubbed while the run/turn key and completion intent remain to prevent resampling."
+        ),
+    )
     args = parser.parse_args()
     raw_tenants = os.getenv("AGENT_TENANT_KEYS", "")
     database_url = os.getenv("DATABASE_URL", "")
@@ -139,6 +173,14 @@ def main() -> int:
             if tenant_id in audit_retention:
                 parser.error("--review-event-retention-days cannot repeat a tenant")
             audit_retention[tenant_id] = int(raw_days)
+        tito_retention = {}
+        for item in args.tito_turn_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--tito-turn-retention-days must use TENANT=DAYS")
+            if tenant_id in tito_retention:
+                parser.error("--tito-turn-retention-days cannot repeat a tenant")
+            tito_retention[tenant_id] = int(raw_days)
         tenants = json.loads(raw_tenants)
     except json.JSONDecodeError:
         parser.error("AGENT_TENANT_KEYS must be valid JSON")
@@ -147,9 +189,9 @@ def main() -> int:
         for tenant_id in tenants
     ):
         parser.error("AGENT_TENANT_KEYS must define at least one tenant")
-    if set(audit_retention) - set(tenants):
+    if set(audit_retention) - set(tenants) or set(tito_retention) - set(tenants):
         parser.error(
-            "--review-event-retention-days tenant keys must exist in AGENT_TENANT_KEYS"
+            "retention tenant keys must exist in AGENT_TENANT_KEYS"
         )
     try:
         report = asyncio.run(
@@ -158,6 +200,7 @@ def main() -> int:
                 list(tenants),
                 apply=args.apply,
                 review_event_retention_days=audit_retention,
+                tito_turn_retention_days=tito_retention,
             )
         )
     except Exception as exc:

@@ -193,6 +193,6 @@ Add these production invariants:
 - Which customer data may be used for tenant-specific improvement, and how do withdrawal and deletion propagate?
 - What service level can a small team support through migrations, provider outages, callbacks, and restore?
 
-See also PLATFORM-NORTH-STAR.md, FOUNDING-STRATEGY.md, CROSS-PRODUCT-OPERATING-MODEL.md, VAULTOPS-PILOT-RUNBOOK.md, [the data retention and revocation inventory](DATA-RETENTION-AND-REVOCATION-INVENTORY.md), the [Compose and Render deployment guide](../deployment/SELF-HOSTED-COMPOSE-AND-RENDER.md), and ADR-016 through ADR-023.
+See also PLATFORM-NORTH-STAR.md, FOUNDING-STRATEGY.md, CROSS-PRODUCT-OPERATING-MODEL.md, VAULTOPS-PILOT-RUNBOOK.md, [the data retention and revocation inventory](DATA-RETENTION-AND-REVOCATION-INVENTORY.md), the [Compose and Render deployment guide](../deployment/SELF-HOSTED-COMPOSE-AND-RENDER.md), and ADR-016 through ADR-024.
 
 For concrete acquisition paths for the cloud target, exact-token inference, sandbox qualification, and partner evidence, see [External Dependencies: Where to Get Them](EXTERNAL-DEPENDENCIES-AND-ACQUISITION-PLAN.md).

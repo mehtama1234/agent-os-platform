@@ -46,7 +46,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "f3c8a1d90247"
+SCHEMA_REVISION = "2d6a9f4c81b3"
 
 metadata = MetaData()
 records = Table(
@@ -205,6 +205,7 @@ tito_turns = Table(
     Column("turn_index", Integer, nullable=False),
     Column("payload", JSON, nullable=False),
     Column("captured_at", String, nullable=False),
+    Column("purged_at", String),
     PrimaryKeyConstraint("tenant_id", "run_id", "turn_index"),
 )
 
@@ -219,6 +220,7 @@ tito_requests = Table(
     Column("status", String, nullable=False),
     Column("created_at", String, nullable=False),
     Column("updated_at", String, nullable=False),
+    Column("purged_at", String),
     PrimaryKeyConstraint("tenant_id", "run_id", "turn_index"),
 )
 

@@ -17,7 +17,7 @@ from packages.plane2_verification.tito_gateway import (
 )
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
 from .tito_proxy import HttpTitoProxy
-from .tito_store import DuplicateTurn, IdempotencyConflict, TitoTurnStore
+from .tito_store import DuplicateTurn, IdempotencyConflict, PayloadExpired, TitoTurnStore
 from .shadow_contract import PilotError
 
 HOSTED_PURPOSE_RESPONSES = {
@@ -218,6 +218,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 )
             except IdempotencyConflict as exc:
                 raise HTTPException(status_code=409, detail="TITO turn request identity was reused with different input.") from exc
+            if completion_state.status == "payload_expired":
+                raise HTTPException(
+                    status_code=410,
+                    detail="This TITO turn payload expired; its request identity is retained to prevent resampling.",
+                )
             if completion_state.status == "succeeded":
                 cached_result = dict(completion_state.result or {})
                 if _is_auth_enforced(request):
@@ -245,6 +250,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                     journal.engine, owner, request_hash, result
                 )
                 _run_owners[body.run_id] = owner
+            except PayloadExpired as exc:
+                raise HTTPException(
+                    status_code=410,
+                    detail="This TITO turn payload expired; its request identity is retained to prevent resampling.",
+                ) from exc
             except (DuplicateTurn, IdempotencyConflict) as exc:
                 raise HTTPException(status_code=409, detail="TITO completion could not be committed; retry the identical request.") from exc
         else:

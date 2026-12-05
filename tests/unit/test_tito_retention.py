@@ -1,0 +1,144 @@
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import insert, select
+
+from apps.api.tito_retention import purge_expired_tito_turns
+from apps.api.tito_store import IdempotencyConflict, TitoTurnStore
+from packages.core.database import Journal, set_tenant_context, tito_requests, tito_turns
+
+
+def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
+    database_url = "sqlite+aiosqlite:///" + (tmp_path / "tito-retention.db").as_posix()
+    now = datetime(2026, 12, 5, tzinfo=timezone.utc)
+    old = now - timedelta(days=35)
+    journal = Journal(database_url)
+    store = TitoTurnStore()
+
+    async def scenario():
+        await journal.open()
+        await store.begin_completion(
+            journal.engine, "tenant-a", "run-expired", 0, "hash-a", "request-a"
+        )
+        await store.commit_completion(
+            journal.engine,
+            "tenant-a",
+            "hash-a",
+            {
+                "run_id": "run-expired",
+                "turn_index": 0,
+                "request_id": "request-a",
+                "output_token_ids": [91, 92],
+                "sampling_logprobs": [-0.2, -0.3],
+                "text": "synthetic confidential output",
+            },
+        )
+        await store.record(
+            journal.engine,
+            "tenant-b",
+            {"run_id": "run-other-tenant", "turn_index": 0, "text": "keep"},
+        )
+        async with journal.engine.begin() as connection:
+            await set_tenant_context(connection, "tenant-a")
+            await connection.execute(
+                tito_turns.update()
+                .where(
+                    tito_turns.c.tenant_id == "tenant-a",
+                    tito_turns.c.run_id == "run-expired",
+                )
+                .values(captured_at=old.isoformat())
+            )
+
+        dry_run = await purge_expired_tito_turns(
+            journal.engine, "tenant-a", 30, now=now, apply=False
+        )
+        assert dry_run["status"] == "complete"
+        assert dry_run["scanned_expired_candidates"] == 1
+        assert dry_run["purged_payloads"] == 0
+        assert len(await store.list_turns(journal.engine, "tenant-a")) == 1
+
+        applied = await purge_expired_tito_turns(
+            journal.engine, "tenant-a", 30, now=now, apply=True
+        )
+        assert applied["status"] == "complete"
+        assert applied["purged_payloads"] == 1
+        assert applied["candidate_keys_sha256"] == applied["purged_keys_sha256"]
+        assert await store.list_turns(journal.engine, "tenant-a") == []
+        assert await store.list_turns(journal.engine, "tenant-b") == [
+            {"run_id": "run-other-tenant", "turn_index": 0, "text": "keep"}
+        ]
+
+        async with journal.engine.connect() as connection:
+            await set_tenant_context(connection, "tenant-a")
+            turn = (
+                await connection.execute(
+                    select(tito_turns).where(
+                        tito_turns.c.tenant_id == "tenant-a",
+                        tito_turns.c.run_id == "run-expired",
+                    )
+                )
+            ).mappings().one()
+            request = (
+                await connection.execute(
+                    select(tito_requests).where(
+                        tito_requests.c.tenant_id == "tenant-a",
+                        tito_requests.c.run_id == "run-expired",
+                    )
+                )
+            ).mappings().one()
+        assert turn["payload"] == {}
+        assert turn["purged_at"] == now.isoformat()
+        assert request["request_hash"] == "hash-a"
+        assert request["upstream_request_id"] == "request-a"
+        assert request["purged_at"] == now.isoformat()
+        expired = await store.begin_completion(
+            journal.engine, "tenant-a", "run-expired", 0, "hash-a", "new-request-id"
+        )
+        assert expired.request_id == "request-a"
+        assert expired.status == "payload_expired"
+        with pytest.raises(IdempotencyConflict):
+            await store.begin_completion(
+                journal.engine,
+                "tenant-a",
+                "run-expired",
+                0,
+                "different-hash",
+                "new-request-id",
+            )
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_tito_purge_does_not_delete_records_with_invalid_timestamp(tmp_path):
+    database_url = "sqlite+aiosqlite:///" + (tmp_path / "tito-invalid-time.db").as_posix()
+    journal = Journal(database_url)
+
+    async def scenario():
+        await journal.open()
+        async with journal.engine.begin() as connection:
+            await set_tenant_context(connection, "tenant-a")
+            await connection.execute(
+                insert(tito_turns).values(
+                    tenant_id="tenant-a",
+                    run_id="malformed-time",
+                    turn_index=1,
+                    payload={"text": "leave for review"},
+                    captured_at="not-a-timestamp",
+                )
+            )
+        report = await purge_expired_tito_turns(
+            journal.engine,
+            "tenant-a",
+            30,
+            now=datetime(2026, 12, 5, tzinfo=timezone.utc),
+            apply=True,
+        )
+        assert report["status"] == "review_required"
+        assert report["invalid_or_timezone_missing_timestamps"] == 1
+        assert report["purged_payloads"] == 0
+        assert (await TitoTurnStore().list_turns(journal.engine, "tenant-a"))[0]["text"] == "leave for review"
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())
