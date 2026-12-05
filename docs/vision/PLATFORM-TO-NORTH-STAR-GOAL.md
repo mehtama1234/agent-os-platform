@@ -370,14 +370,14 @@ attestation and second-operator review still do not establish provider-side
 deletion, which remains `not_verified` until account-owner evidence is available.
 
 **M3 restore deletion reconciliation slice (ADR-068):** restore-time
-source-family quarantine now reports a digest-bound candidate count for
-CiteDesk evidence and scrubs encrypted payloads only when the stored source
-family, evidence ID, and receipt digest still match the dry-run candidate. Apply
-verifies the ciphertext is absent before the restore can be considered
-sanitized. The recovery manifest records counts and a minimized candidate-ID
-digest; user record IDs are omitted from its report. This extends local restore
-quarantine only; other product stores, backups, and external copies remain
-separate reconciliation work.
+source-family quarantine now reports digest-bound candidate counts for CiteDesk
+evidence and ForgeProof bundles. CiteDesk ciphertext is scrubbed only when the
+stored source family, evidence ID, and receipt digest still match the candidate;
+ForgeProof deletion is bound to tenant, bundle ID, proof digest, and source
+family, then verified against its immutable family-withdrawal tombstone. The
+recovery manifest records counts and minimized candidate-ID digests; user record
+IDs are omitted from its report. Other product stores, backups, and external
+copies remain separate reconciliation work.
 The integrated clean-checkout M4 synthetic rehearsal at commit `0c66c19`
 passed all five stages, including the restore/withdrawal group (53 passed tests)
 and four other test/smoke stages. Its mode-0600 receipt is

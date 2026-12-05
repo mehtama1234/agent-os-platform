@@ -274,6 +274,8 @@ def build_recovery_manifest(
                 "trajectory manifests and grouped splits scrubbed for family withdrawal",
                 "integrity receipts deleted for withdrawn families with hash tombstones retained",
                 "CiteDesk source evidence ciphertext scrubbed for withdrawn families",
+                "ForgeProof bundles deleted to family-withdrawal tombstones",
+                "CiteDesk and ForgeProof family-withdrawal rows excluded from source/restore comparison",
             ],
             "intent_count": invariant_report["intent_count"],
             "recovery_attempt_count": invariant_report["recovery_attempt_count"],
@@ -322,6 +324,11 @@ def build_recovery_manifest(
             "citedesk_evidence_candidate_ids_sha256": quarantine_report.get(
                 "citedesk_evidence_candidate_ids_sha256"
             ),
+            "forgeproof_bundles_purged": quarantine_report.get("forgeproof_bundles_purged", 0),
+            "forgeproof_bundle_candidates": quarantine_report.get("forgeproof_bundle_candidates", 0),
+            "forgeproof_bundle_candidate_ids_sha256": quarantine_report.get(
+                "forgeproof_bundle_candidate_ids_sha256"
+            ),
             "lineage_review_candidate_count": quarantine_report.get(
                 "lineage_review_candidate_count", 0
             ),
@@ -347,6 +354,8 @@ def _tenant_fingerprint(
     quarantined_trajectory_ids: dict[str, set[str]] | None = None,
     quarantined_split_ids: dict[str, set[str]] | None = None,
     quarantined_integrity_receipt_ids: dict[str, set[str]] | None = None,
+    quarantined_citedesk_ids: dict[str, set[str]] | None = None,
+    quarantined_forgeproof_ids: dict[str, set[str]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
     from psycopg import sql
@@ -412,6 +421,21 @@ def _tenant_fingerprint(
                             and len(row) > (2 if table_name == "trajectory_integrity_receipts" else 1)
                             and row[2 if table_name == "trajectory_integrity_receipts" else 1]
                             in (quarantined_integrity_receipt_ids or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if (
+                            table_name == "citedesk_evidence"
+                            and len(row) > 1
+                            and row[1]
+                            in (quarantined_citedesk_ids or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if (
+                            table_name
+                            in {"forgeproof_bundles", "forgeproof_bundle_tombstones"}
+                            and len(row) > 1
+                            and row[1]
+                            in (quarantined_forgeproof_ids or {}).get(tenant_id, set())
                         ):
                             continue
                         payload = json.dumps(
@@ -1057,6 +1081,7 @@ def run_restored_training_job_purge(
             "quarantined_split_ids",
             "quarantined_integrity_receipt_ids",
             "quarantined_citedesk_ids",
+            "quarantined_forgeproof_ids",
         }
     }
     return {
@@ -1070,6 +1095,7 @@ def run_restored_training_job_purge(
                 or split_quarantine.get("grouped_splits_purged", 0)
                 or split_quarantine.get("integrity_receipts_purged", 0)
                 or split_quarantine.get("citedesk_evidence_purged", 0)
+                or split_quarantine.get("forgeproof_bundles_purged", 0)
             )
             else "clean"
             if apply
@@ -1101,6 +1127,7 @@ def run_restored_training_job_purge(
             "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
             "source-family-linked training jobs and release artifacts",
             "CiteDesk encrypted evidence payloads linked to source-family withdrawals",
+            "ForgeProof bundles linked to source-family withdrawals, tombstoned on deletion",
             "immutable training invalidation rows for exact source bindings",
             "dependent VaultOps release evaluations, stack references, and sensitive history",
             "active grouped splits affected by tenant source-family withdrawals",
@@ -1350,12 +1377,24 @@ def _verify_restored_source_family_split_quarantine(
         citedesk_rows = connection.execute(
             citedesk_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
+        forgeproof_query = (
+            "SELECT b.tenant_id, b.bundle_id, b.proof_sha256, "
+            "b.payload_json::jsonb->>'source_family_id' FROM forgeproof_bundles AS b "
+            "JOIN source_family_withdrawals AS w ON w.tenant_id = b.tenant_id "
+            "AND w.source_family_id = b.payload_json::jsonb->>'source_family_id'"
+        )
+        if selected_tenants:
+            forgeproof_query += " WHERE b.tenant_id = ANY(%s)"
+        forgeproof_rows = connection.execute(
+            forgeproof_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
 
     affected = []
     manifest_candidates = []
     split_candidates = []
     receipt_candidates = []
     citedesk_candidates = []
+    forgeproof_candidates = []
     review_candidates = []
     active_split_count = 0
     active_manifest_count = 0
@@ -1436,6 +1475,14 @@ def _verify_restored_source_family_split_quarantine(
                 (tenant_id, evidence_id, family_id, receipt_digest)
             )
 
+    for tenant_id, bundle_id, proof_digest, family_id in forgeproof_rows:
+        if isinstance(family_id, str) and family_id:
+            forgeproof_candidates.append(
+                (tenant_id, bundle_id, proof_digest, family_id)
+            )
+        else:
+            review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))
+
     if apply and review_candidates:
         raise RuntimeError(
             "restore quarantine found artifacts with unresolved source-family lineage; "
@@ -1446,6 +1493,7 @@ def _verify_restored_source_family_split_quarantine(
     quarantined_split_ids: dict[str, set[str]] = {}
     quarantined_receipt_ids: dict[str, set[str]] = {}
     quarantined_citedesk_ids: dict[str, set[str]] = {}
+    quarantined_forgeproof_ids: dict[str, set[str]] = {}
     if apply:
         from packages.plane3_flywheel.artifact_tombstones import tombstone_digest
 
@@ -1526,6 +1574,31 @@ def _verify_restored_source_family_split_quarantine(
                 ).fetchall()
                 if remaining:
                     raise RuntimeError("restore quarantine left CiteDesk evidence payloads")
+            for tenant_id, bundle_id, proof_digest, family_id in forgeproof_candidates:
+                result = connection.execute(
+                    "DELETE FROM forgeproof_bundles WHERE tenant_id = %s "
+                    "AND bundle_id = %s AND proof_sha256 = %s "
+                    "AND payload_json::jsonb->>'source_family_id' = %s",
+                    (tenant_id, bundle_id, proof_digest, family_id),
+                )
+                if result.rowcount != 1:
+                    raise RuntimeError("restore quarantine lost a ForgeProof bundle race")
+                quarantined_forgeproof_ids.setdefault(tenant_id, set()).add(bundle_id)
+            for tenant_id, bundle_ids in quarantined_forgeproof_ids.items():
+                found = connection.execute(
+                    "SELECT bundle_id, proof_sha256, source_family_id, purge_reason "
+                    "FROM forgeproof_bundle_tombstones WHERE tenant_id = %s "
+                    "AND bundle_id = ANY(%s)",
+                    (tenant_id, sorted(bundle_ids)),
+                ).fetchall()
+                expected = {
+                    (bundle_id, proof_digest, family_id, "source_family_withdrawn")
+                    for candidate_tenant, bundle_id, proof_digest, family_id
+                    in forgeproof_candidates
+                    if candidate_tenant == tenant_id
+                }
+                if set(found) != expected:
+                    raise RuntimeError("restore quarantine left missing ForgeProof family tombstones")
             connection.commit()
 
     affected_digest = hashlib.sha256(
@@ -1552,6 +1625,14 @@ def _verify_restored_source_family_split_quarantine(
                 separators=(",", ":"),
             ).encode()
         ).hexdigest(),
+        "forgeproof_bundles_purged": sum(map(len, quarantined_forgeproof_ids.values())),
+        "forgeproof_bundle_candidates": len(forgeproof_candidates),
+        "forgeproof_bundle_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted((tenant, bundle_id) for tenant, bundle_id, _, _ in forgeproof_candidates),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
         "grouped_splits_purged": sum(map(len, quarantined_split_ids.values())),
         "lineage_review_candidate_count": len(review_candidates),
         "lineage_review_candidate_ids_sha256": review_digest,
@@ -1565,6 +1646,7 @@ def _verify_restored_source_family_split_quarantine(
                 + len(quarantined_split_ids)
                 + len(quarantined_receipt_ids)
                 + len(quarantined_citedesk_ids)
+                + len(quarantined_forgeproof_ids)
             ) > 0
             else "clean"
             if apply
@@ -1575,6 +1657,7 @@ def _verify_restored_source_family_split_quarantine(
         "quarantined_split_ids": quarantined_split_ids,
         "quarantined_integrity_receipt_ids": quarantined_receipt_ids,
         "quarantined_citedesk_ids": quarantined_citedesk_ids,
+        "quarantined_forgeproof_ids": quarantined_forgeproof_ids,
     }
 
 
@@ -1752,6 +1835,12 @@ def main() -> int:
                 quarantined_integrity_receipt_ids=quarantine_report.get(
                     "quarantined_integrity_receipt_ids", {}
                 ),
+                quarantined_citedesk_ids=quarantine_report.get(
+                    "quarantined_citedesk_ids", {}
+                ),
+                quarantined_forgeproof_ids=quarantine_report.get(
+                    "quarantined_forgeproof_ids", {}
+                ),
             )
             _quarantine_scratch_access(
                 args.admin_url, scratch, application.username, release=True
@@ -1775,6 +1864,12 @@ def main() -> int:
                 ),
                 quarantined_integrity_receipt_ids=quarantine_report.get(
                     "quarantined_integrity_receipt_ids", {}
+                ),
+                quarantined_citedesk_ids=quarantine_report.get(
+                    "quarantined_citedesk_ids", {}
+                ),
+                quarantined_forgeproof_ids=quarantine_report.get(
+                    "quarantined_forgeproof_ids", {}
                 ),
             )
             if restored_state != expected_state:

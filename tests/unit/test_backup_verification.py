@@ -617,6 +617,7 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
 
     statements = []
     citedesk_purged = False
+    forgeproof_purged = False
     split = {
         "schema_version": "grouped-split.v1",
         "tenant_id": "tenant-a",
@@ -640,9 +641,19 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
 
         def execute(self, statement, *_args):
             nonlocal citedesk_purged
+            nonlocal forgeproof_purged
             statement = str(statement)
             statements.append(statement)
-            if "FROM source_family_withdrawals" in statement:
+            if "FROM forgeproof_bundles AS b" in statement:
+                if forgeproof_purged:
+                    return Result([])
+                return Result([("tenant-a", "bundle-a", "e" * 64, "family-withdrawn")])
+            if "FROM forgeproof_bundle_tombstones" in statement:
+                return Result([("bundle-a", "e" * 64, "family-withdrawn", "source_family_withdrawn")])
+            if statement.startswith("DELETE FROM forgeproof_bundles"):
+                forgeproof_purged = True
+                return Result(rowcount=1)
+            if statement.startswith("SELECT tenant_id, source_family_id FROM source_family_withdrawals"):
                 return Result([("tenant-a", "family-withdrawn")])
             if "FROM trajectory_manifests" in statement:
                 return Result([("tenant-a", "trajectory-a", "a" * 64, {"source_family_id": "family-withdrawn"}, None)])
@@ -679,10 +690,13 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert dry_run["integrity_receipt_candidates"] == 1
     assert dry_run["citedesk_evidence_candidates"] == 1
     assert dry_run["citedesk_evidence_purged"] == 0
+    assert dry_run["forgeproof_bundle_candidates"] == 1
+    assert dry_run["forgeproof_bundles_purged"] == 0
     assert not any(statement.startswith(("UPDATE", "DELETE")) for statement in statements)
 
     statements.clear()
     citedesk_purged = False
+    forgeproof_purged = False
     applied = verify_postgres_backup._verify_restored_source_family_split_quarantine(
         "postgresql://admin@db.example/source", "restored", apply=True
     )
@@ -690,6 +704,7 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert applied["grouped_splits_purged"] == 1
     assert applied["integrity_receipts_purged"] == 1
     assert applied["citedesk_evidence_purged"] == 1
+    assert applied["forgeproof_bundles_purged"] == 1
     assert applied["citedesk_evidence_candidate_ids_sha256"] == hashlib.sha256(
         json.dumps([("tenant-a", "evidence-a")], separators=(",", ":")).encode()
     ).hexdigest()
@@ -697,6 +712,98 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert applied["quarantined_split_ids"] == {"tenant-a": {"split-a"}}
     assert applied["quarantined_integrity_receipt_ids"] == {"tenant-a": {"r" * 32}}
     assert applied["quarantined_citedesk_ids"] == {"tenant-a": {"evidence-a"}}
+    assert applied["quarantined_forgeproof_ids"] == {"tenant-a": {"bundle-a"}}
+
+
+def test_restore_fingerprint_excludes_quarantined_product_rows(monkeypatch):
+    rows_by_table = {
+        "citedesk_evidence": [
+            ("tenant-a", "evidence-a", "ciphertext-a"),
+            ("tenant-a", "evidence-other", "ciphertext-other"),
+        ],
+        "forgeproof_bundles": [("tenant-a", "bundle-a", "proof", "payload")],
+        "forgeproof_bundle_tombstones": [
+            ("tenant-a", "bundle-a", "proof", "family-withdrawn")
+        ],
+        "source_family_withdrawals": [("tenant-a", "family-withdrawn")],
+    }
+    tables = [
+        (name, "tenant_id", ["tenant_id", "record_id"], columns)
+        for name, columns in (
+            ("citedesk_evidence", ["tenant_id", "evidence_id", "payload_ciphertext"]),
+            ("forgeproof_bundles", ["tenant_id", "bundle_id", "proof_sha256", "payload_json"]),
+            ("forgeproof_bundle_tombstones", ["tenant_id", "bundle_id", "proof_sha256", "source_family_id"]),
+            ("source_family_withdrawals", ["tenant_id", "source_family_id"]),
+        )
+    ]
+
+    class Result:
+        def __init__(self, row=None):
+            self.row = row
+
+        def fetchone(self):
+            return self.row
+
+    class Cursor:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def execute(self, *_args):
+            return None
+
+        def __iter__(self):
+            return iter(self.rows)
+
+        def close(self):
+            return None
+
+    class Connection:
+        def __init__(self):
+            self.table_index = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def commit(self):
+            return None
+
+        def transaction(self):
+            from contextlib import nullcontext
+
+            return nullcontext(self)
+
+        def execute(self, statement, *_args):
+            if "SELECT current_user" in str(statement):
+                return Result(("app_role", "restored", 1))
+            if "SELECT count(*) FROM public.run_journal" in str(statement):
+                return Result((0,))
+            return Result()
+
+        def cursor(self, name=None):
+            table_name = tables[self.table_index][0]
+            self.table_index += 1
+            return Cursor(rows_by_table[table_name])
+
+    monkeypatch.setattr(
+        verify_postgres_backup, "_connect_pg", lambda *_args: Connection()
+    )
+    result = verify_postgres_backup._tenant_fingerprint(
+        "postgresql://app_role@db.example/restored",
+        ["tenant-a"],
+        tables,
+        quarantined_citedesk_ids={"tenant-a": {"evidence-a"}},
+        quarantined_forgeproof_ids={"tenant-a": {"bundle-a"}},
+    )
+    counts = {name: report["rows"] for name, report in result["tenant-a"].items()}
+    assert counts == {
+        "citedesk_evidence": 1,
+        "forgeproof_bundles": 0,
+        "forgeproof_bundle_tombstones": 0,
+        "source_family_withdrawals": 1,
+    }
 
 
 def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
@@ -716,6 +823,8 @@ def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
 
         def execute(self, statement, *_args):
             statement = str(statement)
+            if "FROM forgeproof_bundles AS b" in statement:
+                return Result([])
             if "FROM source_family_withdrawals" in statement:
                 return Result([])
             if "FROM trajectory_manifests" in statement or "FROM trajectory_integrity_receipts" in statement:
