@@ -14,10 +14,10 @@ payloads.
 ## Decision
 
 When a registered family is withdrawn, find VaultOps study records whose
-`protocol.cohort_ref` matches that family, tombstone their adjudication receipts
-with `source_family_withdrawn`, and compare-and-delete each study record in the
-same transaction as its receipt purge. Receipt-only orphan rows are also
-tombstoned. The API reports study and receipt purge counts.
+`protocol.cohort_ref` matches that family, tombstone their routing and finance
+outcome receipts with `source_family_withdrawn`, and compare-and-delete each
+study record in the same transaction as its receipt purge. Receipt-only orphan
+rows are also tombstoned. The API reports study and receipt purge counts.
 
 Enrollment and receipt issuance lock the registered family row and reject a
 withdrawn family. Study reads check the withdrawal ledger and purge matching
@@ -26,10 +26,11 @@ handler finishes fanout. Existing hosted VaultOps routes remain fail-closed.
 
 Restore quarantine also compares each study's two exact source bindings with
 the restored evaluation/retention grant ledger. A withdrawn or expired/missing
-grant purges the study and its receipt payloads with `consent_invalid`; expired
-study retention purges them with `retention_expired`. Malformed source lineage
-or retention deadlines enter the minimized review inventory and keep restore
-status at `review_required`.
+grant purges the study when no active replacement grant exists; receipts bound
+to an inactive grant are purged with `consent_invalid` even if the study remains
+valid under a replacement. Expired study retention purges the study with
+`retention_expired`. Malformed source lineage or retention deadlines enter the
+minimized review inventory and keep restore status at `review_required`.
 
 ## Consequences
 

@@ -616,14 +616,23 @@ hosted authority, external-copy deletion, and independent partner outcomes
 remain open.
 
 **M3 VaultOps restore-retention increment (ADR-061):** the backup-restore
-quarantine now treats studies with expired retention or unavailable exact
-evaluation/retention grants as purge candidates, tombstones routing and finance
-outcome receipts with the matching reason, and deletes the study before
-runtime access. Malformed lineage and retention deadlines enter the minimized
+quarantine now deletes studies with expired retention or no active exact
+evaluation/retention grants. It separately tombstones routing and finance
+receipts whose own bound grant expired or was withdrawn, even if another active
+grant keeps the study valid. Malformed lineage and retention deadlines enter the minimized
 review inventory and propagate `review_required` to the restore result. Python
 compilation, Alembic-head, and whitespace checks pass; tests were not run for
 this increment. This is a local restore guard only; it does not prove hosted
 PostgreSQL, external-copy deletion, or partner authority.
+
+**M3 VaultOps grant-withdrawal fanout:** withdrawing or expiring an evaluation
+or retention grant now tombstones routing and finance receipts that bind that
+exact grant, even when a replacement grant keeps the study active. Study report
+reads recheck the receipt's exact grant IDs and omit receipts whose grants
+expired or were withdrawn. Malformed receipt bindings are purged conservatively
+and surface as `202` with a minimized review count and digest of opaque
+candidate keys. Python compilation, OpenAPI response-header parity, Alembic-head,
+and whitespace checks pass; tests were not run for this increment.
 
 **M3 tenant-response privacy increment:** trajectory revocation, RL job
 interruption, the RL/VaultOps write kill switches, tenant session endpoints,

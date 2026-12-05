@@ -399,6 +399,17 @@ async def purge_expired_studies(
                 deleted_keys.append(key)
             else:
                 changed += 1
+    receipt_grant_cleanup = (
+        await receipt_store.purge_inactive_grant_receipts(owner, apply=apply)
+        if receipt_store is not None
+        else {
+            "purged": 0,
+            "candidates": 0,
+            "review_required": 0,
+            "candidate_ids_sha256": digest([]),
+            "review_candidate_ids_sha256": digest([]),
+        }
+    )
     return {
         "tenant_id": owner,
         "scanned": len(rows),
@@ -411,6 +422,17 @@ async def purge_expired_studies(
         "changed_during_purge": changed,
         "invalid_or_missing_deadline": invalid_deadline,
         "consent_check_errors": consent_check_errors,
+        "consent_bound_receipts_candidates": receipt_grant_cleanup["candidates"],
+        "consent_bound_receipts_purged": receipt_grant_cleanup["purged"],
+        "consent_bound_receipts_candidate_ids_sha256": receipt_grant_cleanup[
+            "candidate_ids_sha256"
+        ],
+        "consent_bound_receipts_review_required": receipt_grant_cleanup[
+            "review_required"
+        ],
+        "consent_bound_receipts_review_candidate_ids_sha256": receipt_grant_cleanup[
+            "review_candidate_ids_sha256"
+        ],
         "mode": "apply" if apply else "dry_run",
     }
 
@@ -496,7 +518,7 @@ async def issue_adjudication_receipts(
             )
         except PermissionError as exc:
             raise HTTPException(
-                410, "Study source family has been withdrawn"
+                410, "Study source family or exact-purpose grant is unavailable"
             ) from exc
     return receipts
 

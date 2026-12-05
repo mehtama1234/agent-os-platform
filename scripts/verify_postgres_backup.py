@@ -1590,6 +1590,74 @@ def _verify_restored_source_family_split_quarantine(
                 return True
         return False
 
+        def receipt_grant_state(tenant_id, payload, study):
+            """Check receipt grant lineage against its sealed study and grant ledger."""
+            if not isinstance(payload, dict) or not isinstance(study, dict):
+                return None
+            source_bindings = study.get("source_bindings")
+            if (
+                not isinstance(source_bindings, list)
+                or len(source_bindings) != 2
+                or any(
+                    not isinstance(binding, dict)
+                    or set(binding) != {"source_ref", "source_sha256"}
+                    or not isinstance(binding.get("source_ref"), str)
+                    or not binding["source_ref"]
+                    or not isinstance(binding.get("source_sha256"), str)
+                    or len(binding["source_sha256"]) != 64
+                    or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+                    for binding in source_bindings
+                )
+            ):
+                return None
+            expected = {
+                (purpose, source["source_ref"], source["source_sha256"])
+                for purpose in ("evaluation", "retention")
+                for source in source_bindings
+            }
+            raw_bindings = payload.get("grant_bindings")
+            if not isinstance(raw_bindings, list) or not raw_bindings:
+                return None
+            normalized = []
+            observed = set()
+            for binding in raw_bindings:
+                if (
+                    not isinstance(binding, dict)
+                    or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
+                    or binding.get("purpose") not in {"evaluation", "retention"}
+                    or not isinstance(binding.get("source_ref"), str)
+                    or not isinstance(binding.get("source_sha256"), str)
+                    or not isinstance(binding.get("grant_ids"), list)
+                    or not binding["grant_ids"]
+                    or any(not isinstance(grant_id, str) for grant_id in binding["grant_ids"])
+                    or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
+                ):
+                    return None
+                key = (binding["purpose"], binding["source_ref"], binding["source_sha256"])
+                if key in observed:
+                    return None
+                observed.add(key)
+                normalized.extend((grant_id, *key) for grant_id in binding["grant_ids"])
+            if observed != expected or len({item[0] for item in normalized}) != len(normalized):
+                return None
+            for grant_id, purpose, source_ref, source_sha256 in normalized:
+                grant = purpose_grants.get((tenant_id, grant_id))
+                if grant is None:
+                    return None
+                if (tenant_id, grant_id) in withdrawn_purpose_grants:
+                    return False
+                if grant[:3] != (purpose, source_ref, source_sha256):
+                    return None
+                try:
+                    expires_at = datetime.fromisoformat(grant[3])
+                except (TypeError, ValueError):
+                    return None
+                if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+                    return None
+                if expires_at.astimezone(timezone.utc) <= now:
+                    return False
+            return True
+
         manifest_query = (
             "SELECT tenant_id, trajectory_id, manifest_sha256, manifest_json, purged_at "
             "FROM trajectory_manifests"
@@ -1684,6 +1752,8 @@ def _verify_restored_source_family_split_quarantine(
     forgeproof_candidates = []
     forgeproof_lineage_review_candidates = []
     vaultops_study_candidates = []
+    vaultops_study_documents = {}
+    vaultops_study_revisions = {}
     vaultops_receipt_candidates = []
     vaultops_outcome_candidates = []
     closed_loop_candidates = []
@@ -1895,6 +1965,8 @@ def _verify_restored_source_family_split_quarantine(
         if not isinstance(document, dict) or document.get("study_id") != study_id:
             review_candidates.append((tenant_id, "vaultops_study", key))
             continue
+        vaultops_study_documents[(tenant_id, study_id)] = document
+        vaultops_study_revisions[(tenant_id, study_id)] = revision
         protocol = document.get("protocol")
         family_id = protocol.get("cohort_ref") if isinstance(protocol, dict) else None
         family_valid = (
@@ -1984,14 +2056,44 @@ def _verify_restored_source_family_split_quarantine(
             continue
         payload_family = payload.get("source_family_id") if isinstance(payload, dict) else None
         study_candidate = withdrawn_studies.get((tenant_id, study_id))
-        study_family, study_reason = study_candidate if study_candidate else (None, None)
+        _study_family, study_reason = study_candidate if study_candidate else (None, None)
+        study = vaultops_study_documents.get((tenant_id, study_id))
+        purge_reason = study_reason
         receipt_family_is_withdrawn = (
             isinstance(payload_family, str) and (tenant_id, payload_family) in withdrawn
         )
-        if study_family and isinstance(payload_family, str) and payload_family and payload_family != study_family:
+        if study is None:
             review_candidates.append((tenant_id, "vaultops_receipt", study_id + "/" + case_id))
-            continue
-        if study_candidate or receipt_family_is_withdrawn:
+            purge_reason = purge_reason or "consent_invalid"
+        else:
+            protocol = study.get("protocol")
+            family_id = protocol.get("cohort_ref") if isinstance(protocol, dict) else None
+            cases = study.get("cases")
+            case = cases.get(case_id) if isinstance(cases, dict) else None
+            study_row_revision = vaultops_study_revisions.get((tenant_id, study_id))
+            if (
+                not isinstance(family_id, str)
+                or (tenant_id, family_id) not in registered
+                or payload_family != family_id
+                or payload.get("receipt_version") != "vaultops-adjudication.v1"
+                or study_row_revision != study.get("sealed_revision")
+                or payload.get("study_revision") != study_row_revision
+                or payload.get("snapshot_sha256") != study.get("snapshot_sha256")
+                or payload.get("retention_until") != study.get("retention_until")
+                or not isinstance(case, dict)
+                or payload.get("evidence_hash") != case.get("evidence_hash")
+            ):
+                review_candidates.append((tenant_id, "vaultops_receipt", study_id + "/" + case_id))
+                purge_reason = purge_reason or "consent_invalid"
+            grant_state = receipt_grant_state(tenant_id, payload, study)
+            if grant_state is None:
+                review_candidates.append((tenant_id, "vaultops_receipt", study_id + "/" + case_id))
+                purge_reason = purge_reason or "consent_invalid"
+            elif not grant_state:
+                purge_reason = purge_reason or "consent_invalid"
+        if receipt_family_is_withdrawn:
+            purge_reason = "source_family_withdrawn"
+        if purge_reason is not None:
             vaultops_receipt_candidates.append(
                 (
                     tenant_id,
@@ -2005,7 +2107,7 @@ def _verify_restored_source_family_split_quarantine(
                         and isinstance(payload.get("receipt_version", ""), str)
                         else ""
                     ),
-                    study_reason or "source_family_withdrawn",
+                    purge_reason,
                 )
             )
 
@@ -2027,20 +2129,47 @@ def _verify_restored_source_family_split_quarantine(
             continue
         payload_family = payload.get("source_family_id")
         study_candidate = withdrawn_studies.get((tenant_id, study_id))
-        study_family, study_reason = study_candidate if study_candidate else (None, None)
-        if (
-            study_family
-            and isinstance(payload_family, str)
-            and payload_family
-            and payload_family != study_family
-        ):
+        _study_family, study_reason = study_candidate if study_candidate else (None, None)
+        study = vaultops_study_documents.get((tenant_id, study_id))
+        purge_reason = study_reason
+        if study is None:
             review_candidates.append(
                 (tenant_id, "vaultops_finance_outcome", study_id + "/" + case_id)
             )
-            continue
-        if study_candidate or (
-            isinstance(payload_family, str) and (tenant_id, payload_family) in withdrawn
-        ):
+            purge_reason = purge_reason or "consent_invalid"
+        else:
+            protocol = study.get("protocol")
+            family_id = protocol.get("cohort_ref") if isinstance(protocol, dict) else None
+            cases = study.get("cases")
+            case = cases.get(case_id) if isinstance(cases, dict) else None
+            study_row_revision = vaultops_study_revisions.get((tenant_id, study_id))
+            if (
+                not isinstance(family_id, str)
+                or (tenant_id, family_id) not in registered
+                or payload_family != family_id
+                or payload.get("receipt_version") != "vaultops-finance-outcome.v1"
+                or study_row_revision != study.get("sealed_revision")
+                or payload.get("study_revision") != study_row_revision
+                or payload.get("snapshot_sha256") != study.get("snapshot_sha256")
+                or payload.get("retention_until") != study.get("retention_until")
+                or not isinstance(case, dict)
+                or payload.get("case_evidence_sha256") != case.get("evidence_hash")
+            ):
+                review_candidates.append(
+                    (tenant_id, "vaultops_finance_outcome", study_id + "/" + case_id)
+                )
+                purge_reason = purge_reason or "consent_invalid"
+            grant_state = receipt_grant_state(tenant_id, payload, study)
+            if grant_state is None:
+                review_candidates.append(
+                    (tenant_id, "vaultops_finance_outcome", study_id + "/" + case_id)
+                )
+                purge_reason = purge_reason or "consent_invalid"
+            elif not grant_state:
+                purge_reason = purge_reason or "consent_invalid"
+        if isinstance(payload_family, str) and (tenant_id, payload_family) in withdrawn:
+            purge_reason = "source_family_withdrawn"
+        if purge_reason is not None:
             vaultops_outcome_candidates.append(
                 (
                     tenant_id,
@@ -2051,7 +2180,7 @@ def _verify_restored_source_family_split_quarantine(
                     payload.get("receipt_version", "")
                     if isinstance(payload.get("receipt_version", ""), str)
                     else "",
-                    study_reason or "source_family_withdrawn",
+                    purge_reason,
                 )
             )
 

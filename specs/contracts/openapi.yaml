@@ -3863,10 +3863,64 @@ paths:
             X-Review-Events-Needs-Review:
               schema:
                 type: integer
+            X-TITO-Completion-Needs-Review:
+              schema:
+                type: integer
+            X-TITO-Completion-Keys-SHA256:
+              schema:
+                type: string
+            X-TITO-Provider-Outcome-Needs-Review:
+              schema:
+                type: integer
+            X-TITO-Provider-Outcome-Keys-SHA256:
+              schema:
+                type: string
+            X-TITO-Cleanup-Status:
+              schema:
+                type: string
+            X-VaultOps-Grant-Bound-Receipts-Purged:
+              schema:
+                type: integer
+            X-VaultOps-Receipt-Lineage-Needs-Review:
+              schema:
+                type: integer
+            X-VaultOps-Receipt-Lineage-Candidates-SHA256:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PurposeGrantRecord'
+        '202':
+          description: Grant is withdrawn; dependent cleanup remains under review
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            X-TITO-Completion-Needs-Review:
+              schema:
+                type: integer
+            X-TITO-Completion-Keys-SHA256:
+              schema:
+                type: string
+            X-TITO-Provider-Outcome-Needs-Review:
+              schema:
+                type: integer
+            X-TITO-Provider-Outcome-Keys-SHA256:
+              schema:
+                type: string
+            X-TITO-Cleanup-Status:
+              schema:
+                type: string
+            X-VaultOps-Grant-Bound-Receipts-Purged:
+              schema:
+                type: integer
+            X-VaultOps-Receipt-Lineage-Needs-Review:
+              schema:
+                type: integer
+            X-VaultOps-Receipt-Lineage-Candidates-SHA256:
+              schema:
+                type: string
         '403':
           description: Configured purpose-grant authority required
           content:

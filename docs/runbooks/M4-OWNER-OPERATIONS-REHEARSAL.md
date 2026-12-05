@@ -233,8 +233,10 @@ the candidate-ID digests for VaultOps studies and receipts. For VaultOps, inspec
 receipt candidate-ID digests. Apply must tombstone unregistered/withdrawn-family
 CiteDesk ciphertext, verify ForgeProof source-family/purpose-grant withdrawal
 tombstones, and verify VaultOps receipt tombstones and study deletion for
-withdrawn families, expired retention, or unavailable exact-purpose grants
-before runtime access can be released. Malformed VaultOps study lineage or
+withdrawn families, expired retention, or inactive receipt-bound grants before
+runtime access can be released. The study itself is deleted when retention has
+expired or no active exact-source grants remain; receipt-only revocation keeps
+the study when a replacement grant remains active. Malformed VaultOps study lineage or
 retention deadlines remain in the review inventory and keep restore status at
 `review_required`. The restore quarantine also
 purges expired CiteDesk query-use receipts to digest tombstones; missing or
@@ -255,11 +257,23 @@ evidenced.
 Run `python3 -m scripts.purge_vaultops_retention`,
 `python3 -m scripts.purge_purpose_consent_uses --tenant-id TENANT`, and each
 applicable owner purge in dry-run mode first. Review candidate counts and
-digest bindings. For
+digest bindings. For VaultOps, also review
+`consent_bound_receipts_candidates` and its ID digest,
+`consent_bound_receipts_review_required`, and its review-candidate digest.
+Apply tombstones receipts bound to expired or withdrawn exact grants even when
+a replacement grant keeps the study active. For
 VaultOps shadow-event grant withdrawals, record the
 `X-Review-Events-Needs-Review` response count. A nonzero value means matching
 legacy events lack exact source digests; leave them untouched until an owner
 reviews their lineage and retention disposition. For
+VaultOps study grant withdrawals, record
+`X-VaultOps-Grant-Bound-Receipts-Purged` and
+`X-VaultOps-Receipt-Lineage-Needs-Review` with
+`X-VaultOps-Receipt-Lineage-Candidates-SHA256`. A `202` response means the
+grant is already withdrawn but malformed receipt lineage needs owner review;
+retain the response digest in the protected operations record and reconcile the
+corresponding tombstones there. Exact grants remain required on every result
+read, so receipts bound to a withdrawn grant are not returned. For
 ForgeProof, inspect `forgeproof_bundles.lineage_review.candidates` and record
 each opaque bundle ID, proof digest, schema version, and source-family digest
 in the protected operations record. The inventory also includes partial source

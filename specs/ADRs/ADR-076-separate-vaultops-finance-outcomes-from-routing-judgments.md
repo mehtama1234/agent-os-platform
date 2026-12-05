@@ -47,7 +47,12 @@ locks and revalidates the exact evaluation and retention grant rows in the
 receipt transaction, so a concurrent grant withdrawal serializes with
 issuance. Migration/restore lifecycle verification and independent review
 remain outstanding; this is not evidence that the path is ready for a partner
-study. Hosted routes remain fail-closed.
+study. Purpose-grant withdrawal and the owner retention sweep tombstone both
+receipt families that bind an inactive grant, even when another active grant
+keeps the study itself available; study reports omit receipts whose exact
+bound grants are inactive. Malformed receipt lineage is purged conservatively;
+the withdrawal response returns a review count and digest of opaque
+study/case keys. Hosted routes remain fail-closed.
 
 ## Consequences
 

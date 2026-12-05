@@ -958,10 +958,13 @@ def create_app(url=None, access=None):
                     "X-TITO-Provider-Outcome-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Provider-Outcome-Keys-SHA256": {"schema": {"type": "string"}},
                     "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
+                    "X-VaultOps-Grant-Bound-Receipts-Purged": {"schema": {"type": "integer"}},
+                    "X-VaultOps-Receipt-Lineage-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
                 }
             },
             202: {
-                "description": "Grant is withdrawn; TITO cleanup remains under review",
+                "description": "Grant is withdrawn; dependent cleanup remains under review",
                 "headers": {
                     "Cache-Control": {"schema": {"type": "string"}},
                     "X-TITO-Completion-Needs-Review": {"schema": {"type": "integer"}},
@@ -969,6 +972,9 @@ def create_app(url=None, access=None):
                     "X-TITO-Provider-Outcome-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Provider-Outcome-Keys-SHA256": {"schema": {"type": "string"}},
                     "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
+                    "X-VaultOps-Grant-Bound-Receipts-Purged": {"schema": {"type": "integer"}},
+                    "X-VaultOps-Receipt-Lineage-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
                 },
             },
         },
@@ -1030,14 +1036,27 @@ def create_app(url=None, access=None):
             forgeproof_pilot.get_cage().purge_for_grant(
                 owner, grant_id, purpose_consents
             )
-            await purge_expired_studies(
+            study_cleanup = await purge_expired_studies(
                 journal,
                 owner,
                 purpose_consents=purpose_consents,
-                # Keep digest-bound receipts as minimal revocation evidence; the
-                # verifier reports them as revoked once any exact grant is withdrawn.
+                receipt_store=adjudication_receipts,
+                # Purge studies lacking any active exact-source grant first;
+                # the targeted pass below also removes receipts bound to this
+                # grant when a replacement grant keeps the study itself valid.
                 apply=True,
             )
+            response.headers["X-VaultOps-Grant-Bound-Receipts-Purged"] = str(
+                study_cleanup["consent_bound_receipts_purged"]
+            )
+            response.headers["X-VaultOps-Receipt-Lineage-Needs-Review"] = str(
+                study_cleanup["consent_bound_receipts_review_required"]
+            )
+            response.headers["X-VaultOps-Receipt-Lineage-Candidates-SHA256"] = study_cleanup[
+                "consent_bound_receipts_review_candidate_ids_sha256"
+            ]
+            if study_cleanup["consent_bound_receipts_review_required"]:
+                response.status_code = 202
         if grant.get("purpose") == "training" and grant.get("status") == "withdrawn":
             await scrub_training_jobs_for_revocation(
                 owner,

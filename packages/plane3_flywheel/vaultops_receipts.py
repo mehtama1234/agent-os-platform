@@ -139,6 +139,195 @@ async def _purge_finance_outcome_receipts(connection, tenant_id, study_id, reaso
     return result.rowcount
 
 
+def _receipt_grant_bindings(payload):
+    """Return normalized grant bindings, or None for malformed receipt lineage."""
+    if not isinstance(payload, dict):
+        return None
+    bindings = payload.get("grant_bindings")
+    if not isinstance(bindings, list) or not bindings:
+        return None
+    normalized = []
+    for binding in bindings:
+        if (
+            not isinstance(binding, dict)
+            or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
+            or binding.get("purpose") not in {"evaluation", "retention"}
+            or not isinstance(binding.get("source_ref"), str)
+            or not binding["source_ref"]
+            or not isinstance(binding.get("source_sha256"), str)
+            or len(binding["source_sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+            or not isinstance(binding.get("grant_ids"), list)
+            or not binding["grant_ids"]
+            or any(not isinstance(value, str) for value in binding["grant_ids"])
+            or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
+        ):
+            return None
+        normalized.extend(
+            (grant_id, binding["purpose"], binding["source_ref"], binding["source_sha256"])
+            for grant_id in binding["grant_ids"]
+        )
+    if len({item[0] for item in normalized}) != len(normalized):
+        return None
+    return normalized
+
+
+async def _receipt_grants_active(connection, tenant_id, payload):
+    bindings = _receipt_grant_bindings(payload)
+    if bindings is None:
+        return None
+    from apps.api.purpose_consent import (
+        purpose_consent_grants,
+        purpose_consent_withdrawals,
+    )
+
+    grant_ids = sorted({binding[0] for binding in bindings})
+    grants = (
+        await connection.execute(
+            select(
+                purpose_consent_grants.c.grant_id,
+                purpose_consent_grants.c.purpose,
+                purpose_consent_grants.c.source_ref,
+                purpose_consent_grants.c.source_sha256,
+                purpose_consent_grants.c.expires_at,
+            ).where(
+                purpose_consent_grants.c.tenant_id == tenant_id,
+                purpose_consent_grants.c.grant_id.in_(grant_ids),
+            )
+        )
+    ).mappings().all()
+    by_id = {grant["grant_id"]: grant for grant in grants}
+    withdrawn = set(
+        (
+            await connection.execute(
+                select(purpose_consent_withdrawals.c.grant_id).where(
+                    purpose_consent_withdrawals.c.tenant_id == tenant_id,
+                    purpose_consent_withdrawals.c.grant_id.in_(grant_ids),
+                )
+            )
+        ).scalars().all()
+    )
+    now = datetime.now(timezone.utc)
+    for grant_id, purpose, source_ref, source_sha256 in bindings:
+        grant = by_id.get(grant_id)
+        if (
+            grant is None
+        ):
+            return None
+        if grant_id in withdrawn:
+            return False
+        if (
+            grant["purpose"] != purpose
+            or grant["source_ref"] != source_ref
+            or grant["source_sha256"] != source_sha256
+        ):
+            return None
+        try:
+            expires_at = datetime.fromisoformat(grant["expires_at"])
+        except (TypeError, ValueError):
+            return None
+        if (
+            expires_at.tzinfo is None
+            or expires_at.utcoffset() is None
+        ):
+            return None
+        if expires_at.astimezone(timezone.utc) <= now:
+            return False
+    return True
+
+
+async def _lock_active_receipt_grants(connection, tenant_id, payload, source_bindings):
+    """Validate and lock the exact study grants before minting a receipt."""
+    from apps.api.purpose_consent import (
+        purpose_consent_grants,
+        purpose_consent_withdrawals,
+    )
+
+    if (
+        not isinstance(source_bindings, list)
+        or len(source_bindings) != 2
+        or any(
+            not isinstance(binding, dict)
+            or set(binding) != {"source_ref", "source_sha256"}
+            or not isinstance(binding.get("source_ref"), str)
+            or not binding["source_ref"]
+            or not isinstance(binding.get("source_sha256"), str)
+            or len(binding["source_sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+            for binding in source_bindings
+        )
+    ):
+        raise PermissionError("study source bindings are malformed")
+    expected = {
+        (purpose, binding["source_ref"], binding["source_sha256"])
+        for purpose in ("evaluation", "retention")
+        for binding in source_bindings
+    }
+    grant_bindings = payload.get("grant_bindings")
+    if not isinstance(grant_bindings, list) or not grant_bindings:
+        raise PermissionError("receipt requires exact purpose grant bindings")
+    ids_by_binding = {}
+    grant_ids = []
+    for binding in grant_bindings:
+        if (
+            not isinstance(binding, dict)
+            or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
+            or binding.get("purpose") not in {"evaluation", "retention"}
+            or not isinstance(binding.get("source_ref"), str)
+            or not isinstance(binding.get("source_sha256"), str)
+            or not isinstance(binding.get("grant_ids"), list)
+            or not binding["grant_ids"]
+            or any(not isinstance(grant_id, str) for grant_id in binding["grant_ids"])
+            or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
+        ):
+            raise PermissionError("receipt grant binding is malformed")
+        key = (binding["purpose"], binding["source_ref"], binding["source_sha256"])
+        if key in ids_by_binding:
+            raise PermissionError("receipt grant binding is duplicated")
+        ids_by_binding[key] = set(binding["grant_ids"])
+        grant_ids.extend(binding["grant_ids"])
+    if set(ids_by_binding) != expected or len(grant_ids) != len(set(grant_ids)):
+        raise PermissionError("receipt grants do not cover exact study sources")
+    now = datetime.now(timezone.utc)
+    for grant_id in sorted(grant_ids):
+        grant = (
+            await connection.execute(
+                select(
+                    purpose_consent_grants.c.purpose,
+                    purpose_consent_grants.c.source_ref,
+                    purpose_consent_grants.c.source_sha256,
+                    purpose_consent_grants.c.expires_at,
+                )
+                .where(
+                    purpose_consent_grants.c.tenant_id == tenant_id,
+                    purpose_consent_grants.c.grant_id == grant_id,
+                )
+                .with_for_update()
+            )
+        ).mappings().one_or_none()
+        withdrawal = await connection.scalar(
+            select(purpose_consent_withdrawals.c.grant_id).where(
+                purpose_consent_withdrawals.c.tenant_id == tenant_id,
+                purpose_consent_withdrawals.c.grant_id == grant_id,
+            )
+        )
+        if grant is None or withdrawal is not None:
+            raise PermissionError("receipt purpose grant is unavailable")
+        try:
+            expires_at = datetime.fromisoformat(grant["expires_at"])
+        except (TypeError, ValueError) as exc:
+            raise PermissionError("receipt purpose grant expiry is invalid") from exc
+        if (
+            expires_at.tzinfo is None
+            or expires_at.utcoffset() is None
+            or expires_at.astimezone(timezone.utc) <= now
+        ):
+            raise PermissionError("receipt purpose grant is not active")
+        key = (grant["purpose"], grant["source_ref"], grant["source_sha256"])
+        if grant_id not in ids_by_binding.get(key, set()):
+            raise PermissionError("receipt purpose grant does not match its exact source")
+
+
 class VaultOpsReceiptStore:
     """Stores server-issued receipt digests and opaque adjudication metadata."""
 
@@ -168,13 +357,15 @@ class VaultOpsReceiptStore:
             async with self.engine.begin() as connection:
                 await set_tenant_context(connection, tenant_id)
                 source_family_id = payload.get("source_family_id")
-                await connection.execute(
+                registration = await connection.scalar(
                     select(source_family_registrations.c.registration_sha256)
                     .where(
                         source_family_registrations.c.tenant_id == tenant_id,
                         source_family_registrations.c.source_family_id == source_family_id,
                     ).with_for_update()
                 )
+                if registration is None:
+                    raise PermissionError("receipt source family is not registered")
                 withdrawn = await connection.execute(
                     select(source_family_withdrawals.c.withdrawal_sha256).where(
                         source_family_withdrawals.c.tenant_id == tenant_id,
@@ -183,6 +374,39 @@ class VaultOpsReceiptStore:
                 )
                 if withdrawn.first() is not None:
                     raise PermissionError("source family has been withdrawn")
+                study_result = await connection.execute(
+                    select(records.c.revision, records.c.document)
+                    .where(
+                        records.c.tenant == tenant_id,
+                        records.c.id == study_key,
+                    )
+                    .with_for_update()
+                )
+                study_row = study_result.mappings().one_or_none()
+                document = study_row["document"] if study_row else None
+                case = (
+                    document.get("cases", {}).get(case_id)
+                    if isinstance(document, dict)
+                    else None
+                )
+                if (
+                    study_row is None
+                    or not isinstance(document, dict)
+                    or document.get("status") != "sealed"
+                    or study_row["revision"] != payload.get("study_revision")
+                    or document.get("sealed_revision") != payload.get("study_revision")
+                    or document.get("snapshot_sha256") != payload.get("snapshot_sha256")
+                    or document.get("protocol", {}).get("cohort_ref") != source_family_id
+                    or not isinstance(case, dict)
+                    or case.get("evidence_hash") != payload.get("evidence_hash")
+                ):
+                    raise Conflict("adjudication receipt study binding is no longer current")
+                await _lock_active_receipt_grants(
+                    connection,
+                    tenant_id,
+                    payload,
+                    document.get("source_bindings"),
+                )
                 existing = await connection.execute(
                     select(
                         vaultops_adjudication_receipts.c.receipt_sha256,
@@ -255,15 +479,23 @@ class VaultOpsReceiptStore:
                     vaultops_adjudication_receipts.c.study_id == study_id,
                 ).order_by(vaultops_adjudication_receipts.c.case_id)
             )
-            return {
-                row.case_id: {
-                    "record_id": f"{study_id}/{row.case_id}",
-                    "digest": row.receipt_sha256,
-                    "version": row.receipt_json["receipt_version"],
-                    "source_family_id": row.receipt_json["source_family_id"],
+            result = {}
+            for row in rows.mappings():
+                payload = row["receipt_json"]
+                if (
+                    not isinstance(payload, dict)
+                    or receipt_digest(payload) != row["receipt_sha256"]
+                ):
+                    raise Conflict("stored VaultOps receipt failed digest verification")
+                if not await _receipt_grants_active(connection, tenant_id, payload):
+                    continue
+                result[row["case_id"]] = {
+                    "record_id": f"{study_id}/{row['case_id']}",
+                    "digest": row["receipt_sha256"],
+                    "version": payload.get("receipt_version"),
+                    "source_family_id": payload.get("source_family_id"),
                 }
-                for row in rows
-            }
+            return result
 
     async def issue_finance_outcome(
         self, tenant_id: str, study_id: str, case_id: str, payload: dict
@@ -353,104 +585,12 @@ class VaultOpsReceiptStore:
                 or case.get("evidence_hash") != payload.get("case_evidence_sha256")
             ):
                 raise Conflict("finance outcome study binding is no longer current")
-            # Revalidate and lock every exact-purpose grant in this same
-            # transaction. The API performs a friendly preflight, but only
-            # this check serializes receipt creation against grant withdrawal.
-            from apps.api.purpose_consent import (
-                purpose_consent_grants,
-                purpose_consent_withdrawals,
+            await _lock_active_receipt_grants(
+                connection,
+                tenant_id,
+                payload,
+                document.get("source_bindings"),
             )
-
-            source_bindings = document.get("source_bindings")
-            if (
-                not isinstance(source_bindings, list)
-                or len(source_bindings) != 2
-                or any(
-                    not isinstance(binding, dict)
-                    or set(binding) != {"source_ref", "source_sha256"}
-                    or not isinstance(binding["source_ref"], str)
-                    or not binding["source_ref"]
-                    or not isinstance(binding["source_sha256"], str)
-                    or len(binding["source_sha256"]) != 64
-                    or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
-                    for binding in source_bindings
-                )
-            ):
-                raise PermissionError("finance outcome study source bindings are malformed")
-            expected_bindings = {
-                (purpose, binding["source_ref"], binding["source_sha256"])
-                for purpose in ("evaluation", "retention")
-                for binding in source_bindings
-            }
-            grant_bindings = payload["grant_bindings"]
-            grant_ids_by_binding = {}
-            grant_ids = []
-            for binding in grant_bindings:
-                if (
-                    not isinstance(binding, dict)
-                    or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
-                    or binding.get("purpose") not in {"evaluation", "retention"}
-                    or not isinstance(binding.get("source_ref"), str)
-                    or not isinstance(binding.get("source_sha256"), str)
-                    or not isinstance(binding.get("grant_ids"), list)
-                    or not binding["grant_ids"]
-                    or any(not isinstance(grant_id, str) for grant_id in binding["grant_ids"])
-                    or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
-                ):
-                    raise PermissionError("finance outcome grant binding is malformed")
-                binding_key = (
-                    binding["purpose"],
-                    binding["source_ref"],
-                    binding["source_sha256"],
-                )
-                if binding_key in grant_ids_by_binding:
-                    raise PermissionError("finance outcome grant binding is duplicated")
-                grant_ids_by_binding[binding_key] = set(binding["grant_ids"])
-                grant_ids.extend(binding["grant_ids"])
-            if set(grant_ids_by_binding) != expected_bindings or len(grant_ids) != len(set(grant_ids)):
-                raise PermissionError("finance outcome grants do not cover exact study sources")
-            now = datetime.now(timezone.utc)
-            for grant_id in sorted(grant_ids):
-                grant = (
-                    await connection.execute(
-                        select(
-                            purpose_consent_grants.c.purpose,
-                            purpose_consent_grants.c.source_ref,
-                            purpose_consent_grants.c.source_sha256,
-                            purpose_consent_grants.c.expires_at,
-                        )
-                        .where(
-                            purpose_consent_grants.c.tenant_id == tenant_id,
-                            purpose_consent_grants.c.grant_id == grant_id,
-                        )
-                        .with_for_update()
-                    )
-                ).mappings().one_or_none()
-                withdrawal = await connection.scalar(
-                    select(purpose_consent_withdrawals.c.grant_id).where(
-                        purpose_consent_withdrawals.c.tenant_id == tenant_id,
-                        purpose_consent_withdrawals.c.grant_id == grant_id,
-                    )
-                )
-                if grant is None or withdrawal is not None:
-                    raise PermissionError("finance outcome purpose grant is unavailable")
-                try:
-                    expires_at = datetime.fromisoformat(grant["expires_at"])
-                except (TypeError, ValueError) as exc:
-                    raise PermissionError("finance outcome purpose grant expiry is invalid") from exc
-                if (
-                    expires_at.tzinfo is None
-                    or expires_at.utcoffset() is None
-                    or expires_at.astimezone(timezone.utc) <= now
-                ):
-                    raise PermissionError("finance outcome purpose grant is not active")
-                grant_key = (
-                    grant["purpose"],
-                    grant["source_ref"],
-                    grant["source_sha256"],
-                )
-                if grant_id not in grant_ids_by_binding.get(grant_key, set()):
-                    raise PermissionError("finance outcome grant does not match its exact source")
             existing = (
                 await connection.execute(
                     select(
@@ -512,8 +652,13 @@ class VaultOpsReceiptStore:
             result = {}
             for row in rows.mappings():
                 payload = row["receipt_json"]
-                if receipt_digest(payload) != row["receipt_sha256"]:
+                if (
+                    not isinstance(payload, dict)
+                    or receipt_digest(payload) != row["receipt_sha256"]
+                ):
                     raise Conflict("stored finance outcome receipt failed digest verification")
+                if not await _receipt_grants_active(connection, tenant_id, payload):
+                    continue
                 result[row["case_id"]] = {
                     "record_id": f"{study_id}/{row['case_id']}",
                     "digest": row["receipt_sha256"],
@@ -529,6 +674,118 @@ class VaultOpsReceiptStore:
                     ),
                 }
             return result
+
+    async def purge_inactive_grant_receipts(
+        self, tenant_id: str, *, apply: bool
+    ) -> dict[str, int | str]:
+        """Tombstone receipts bound to expired, withdrawn, or malformed grants."""
+        receipt_families = (
+            (
+                vaultops_adjudication_receipts,
+                vaultops_adjudication_tombstones,
+            ),
+            (
+                vaultops_finance_outcome_receipts,
+                vaultops_finance_outcome_tombstones,
+            ),
+        )
+        purged = 0
+        review_candidate_keys = set()
+        candidate_keys = set()
+        async with self.engine.begin() as connection:
+            await set_tenant_context(connection, tenant_id)
+            for receipts, tombstones in receipt_families:
+                rows = (
+                    await connection.execute(
+                        select(
+                            receipts.c.study_id,
+                            receipts.c.case_id,
+                            receipts.c.receipt_sha256,
+                            receipts.c.receipt_json,
+                        ).where(receipts.c.tenant_id == tenant_id)
+                    )
+                ).mappings().all()
+                for row in rows:
+                    payload = row["receipt_json"]
+                    grant_state = await _receipt_grants_active(connection, tenant_id, payload)
+                    if grant_state is True:
+                        continue
+                    key = (row["study_id"], row["case_id"])
+                    candidate_keys.add(key)
+                    if grant_state is None:
+                        review_candidate_keys.add(key)
+                    source_family_id = (
+                        payload.get("source_family_id", "")
+                        if isinstance(payload, dict)
+                        else ""
+                    )
+                    receipt_version = (
+                        payload.get("receipt_version", "")
+                        if isinstance(payload, dict)
+                        else ""
+                    )
+                    if not isinstance(source_family_id, str) or len(source_family_id) > 256:
+                        review_candidate_keys.add(key)
+                        source_family_id = ""
+                    if not isinstance(receipt_version, str) or len(receipt_version) > 128:
+                        review_candidate_keys.add(key)
+                        receipt_version = ""
+                    if apply:
+                        await connection.execute(
+                            insert(tombstones).values(
+                                tenant_id=tenant_id,
+                                study_id=row["study_id"],
+                                case_id=row["case_id"],
+                                receipt_sha256=row["receipt_sha256"],
+                                source_family_id=source_family_id,
+                                receipt_version=receipt_version,
+                                purge_reason="consent_invalid",
+                                purged_at=datetime.now(timezone.utc).isoformat(),
+                            )
+                        )
+                        deleted = await connection.execute(
+                            delete(receipts).where(
+                                receipts.c.tenant_id == tenant_id,
+                                receipts.c.study_id == row["study_id"],
+                                receipts.c.case_id == row["case_id"],
+                                receipts.c.receipt_sha256 == row["receipt_sha256"],
+                            )
+                        )
+                        if deleted.rowcount != 1:
+                            raise Conflict("VaultOps receipt changed during grant purge")
+                        tombstone = await connection.execute(
+                            select(
+                                tombstones.c.receipt_sha256,
+                                tombstones.c.source_family_id,
+                                tombstones.c.receipt_version,
+                                tombstones.c.purge_reason,
+                            ).where(
+                                tombstones.c.tenant_id == tenant_id,
+                                tombstones.c.study_id == row["study_id"],
+                                tombstones.c.case_id == row["case_id"],
+                            )
+                        )
+                        if tombstone.one_or_none() != (
+                            row["receipt_sha256"],
+                            source_family_id,
+                            receipt_version,
+                            "consent_invalid",
+                        ):
+                            raise Conflict("VaultOps grant tombstone was not preserved")
+                        purged += 1
+        return {
+            "purged": purged,
+            "candidates": len(candidate_keys),
+            "review_required": len(review_candidate_keys),
+            "candidate_ids_sha256": hashlib.sha256(
+                json.dumps(sorted(candidate_keys), separators=(",", ":")).encode()
+            ).hexdigest(),
+            "review_candidate_ids_sha256": hashlib.sha256(
+                json.dumps(
+                    sorted(review_candidate_keys), separators=(",", ":")
+                ).encode()
+            ).hexdigest(),
+        }
 
     async def purge_study(
         self, tenant_id: str, study_id: str, *, reason: str = "study_deleted"
