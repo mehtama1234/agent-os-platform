@@ -1,0 +1,170 @@
+# M4 owner operations rehearsal
+
+This runbook joins the field-readiness controls into one ordered rehearsal for
+the account owner and service operator. Start with synthetic tenant data only.
+Do not process partner data until the owner has approved the source scope,
+purpose, retention, alert receiver, named operators, and deployment revision.
+
+## Rehearsal boundary
+
+Record one row per step in a protected operations record, not in this repository.
+Use the code commit, schema head, opaque tenant reference, timestamps, exit
+status, evidence digest, operator, and reviewer. Never paste credentials,
+customer rows, support text, billing identifiers, raw provider receipts, or
+storage locators into GitHub or a repository file. A local pass is synthetic
+software evidence. It cannot satisfy hosted account-owner, provider, partner,
+or independent outcome gates.
+
+Every step has one of three outcomes:
+
+- `pass`: the expected positive control and its negative case both behave as
+  specified, and the protected evidence record is complete.
+- `stop`: the route or operation remains unavailable; record the owner/action
+  needed and do not proceed to customer data.
+- `not_run`: the step needs an external account, receiver, partner approval,
+  or production-like PostgreSQL target that has not been supplied.
+
+Never convert `stop` or `not_run` to `pass` based on configuration presence,
+provider documentation, or a dashboard screenshot.
+
+## Ordered rehearsal
+
+### 1. Freeze target and actors
+
+Record repository commit, image digest, Alembic head, target environment,
+tenant reference, account owner, operator, independent reviewer, and on-call
+owner. Ensure the operator and reviewer identities are distinct. Verify the
+hosted data gate is closed until this rehearsal is approved.
+
+Expected result: a reproducible target is identified; the deployment does not
+accept partner records while authority, retention, and source scope are open.
+
+### 2. Provision isolated tenant access
+
+Run the provisioning module from the operations host, writing new
+credentials into the approved secret location. Verify runtime and reviewer
+credentials are distinct and that no generated value appears in terminal
+transcripts or repository files. Exercise one authorized tenant session and
+one wrong-tenant read/write.
+
+```sh
+python3 -m scripts.provision_tenant \
+  --tenant-id "$PILOT_TENANT_ID" \
+  --operator "$PILOT_OPERATOR_ID" \
+  --release-operator "$PILOT_RELEASE_OPERATOR_ID" \
+  --output "$PILOT_CREDENTIALS_FILE"
+```
+
+Expected result: authorized access works; cross-tenant access is denied; the
+wrong-tenant probe creates no state. Revoke and replace credentials before any
+real-data trial if any credential was exposed.
+
+### 3. Confirm read-only support and billing source boundaries
+
+For each connected source, record the account owner, source system, approved
+GET scopes, pagination ceiling, fields imported, tenant mapping, source export
+time, and retention deadline. Run the normalized synthetic fixture through
+the connector contract and import validator. Verify free-text support content
+and unapproved identifiers are omitted from the normalized import and that
+the manifest binds the source digests to the API fingerprint.
+
+Expected result: no write method is called; pagination stays bounded; missing,
+duplicate, malformed, or stale source exports fail closed. The account owner
+must confirm the actual provider scopes and prove consecutive-cohort coverage
+before using partner records.
+
+### 4. Verify service alert fire, delivery, recovery, and retry
+
+Configure tenant-approved `PILOT_SLO_THRESHOLDS` and an HTTPS receiver with an
+independent secret. Cause one synthetic threshold violation, verify the HMAC
+signature and idempotency key at the receiver, resolve the violation, and
+exercise a temporary receiver failure followed by successful retry. Record
+queue age, attempts, delivery status, receiver response, and named on-call
+acknowledgment in the protected operations record.
+
+Expected result: one firing and one resolved transition reach the receiver;
+retry is at least once and deduplicable; delivery alone is not treated as a
+human acknowledgment. If a hosted receiver or on-call owner is not available,
+mark `not_run` and leave partner traffic disabled.
+
+### 5. Exercise incident stop and recovery
+
+Use synthetic VaultOps writes to exercise the tenant write kill switch and the
+training kill switch. Confirm new writes/jobs and relevant outbox retries stop,
+read-only inspection remains available where specified, and audit events name
+the operator and reason. Attempt a resume with an unauthorized operator and
+confirm it is denied; resume only with an authorized release operator after the
+incident reviewer records approval.
+
+Expected result: stop is immediate for new work; already-submitted provider
+operations are identified as in-flight and reconciled before any retry. A kill
+switch is not a substitute for consent withdrawal or provider deletion.
+
+### 6. Withdraw purpose and follow derived artifacts
+
+Create a synthetic source under an exact purpose grant, create dependent
+training/release artifacts, then withdraw the grant or mutate the source.
+Confirm API reads fail closed, derived application payloads and routing
+references are scrubbed or revoked, and immutable invalidation events remain.
+Export the protected provider checkpoint worklist with
+`python3 -m scripts.export_provider_checkpoint_worklist --tenant TENANT --out /secure/path/worklist.json`.
+An authenticated tenant operator submits the worklist/checkpoint/evidence
+digests to `POST /v1/operator/provider-deletion-evidence`; inspect the minimized
+record with `GET /v1/operator/provider-deletion-evidence/{submission_id}`. A
+second named tenant operator reviews once at
+`POST /v1/operator/provider-deletion-evidence/{submission_id}/review` with
+`{"accepted":true,"reason_code":"digest_checked"}`. Use the exact
+worklist/evidence SHA-256s and retain the original receipt in approved custody.
+
+Expected result: application artifacts are unavailable and cross-tenant access
+is denied. The report may show `evidence_reviewed`, but provider deletion stays
+`not_verified` until the account owner supplies and an independent reviewer
+checks actual provider evidence. Include provider backups, logs, snapshots, and
+exports in the owner follow-up list.
+
+### 7. Restore and quarantine
+
+Run `python3 -m scripts.verify_postgres_backup` against a controlled PostgreSQL target
+with at least two synthetic tenants, producing both the archive and protected
+restore manifest outside the repository. Confirm restricted runtime-role
+checks, forced RLS, tenant fingerprints, quarantine behavior, and scratch
+database cleanup. Run `python3 -m scripts.register_recovery_manifest_custody`
+only after
+the account owner has placed the artifacts in approved storage and reviewed its
+controls.
+
+Expected result: quarantined training/release artifacts cannot be served by a
+restored runtime. Preserve the archive, manifest, and custody attestation under
+approved retention. The custody record is owner-attested; it does not
+independently verify remote encryption, access controls, retention enforcement,
+or deletion. Keep external-copy deletion `not_verified` until separately
+evidenced.
+
+### 8. Retention, tenant offboarding, and final review
+
+Run `python3 -m scripts.purge_vaultops_retention` and each applicable owner
+purge in dry-run mode first, review candidate counts and digest
+bindings, then apply only against the explicitly approved tenant and target.
+Verify remaining tenant rows, revoked credentials, and restored immutability
+guards. Require a second operator to check evidence digests and scope. Record
+the outcome for every stage, including failures and unresolved external owners.
+
+For an offline PostgreSQL tenant database, use
+`python3 -m scripts.offboard_tenant --database DB --tenant TENANT` for a dry
+run. Apply only after the command's destructive prerequisites are true and the
+exact tenant ID is repeated for confirmation.
+
+Expected result: application-side deletion is tenant-scoped and verifiable;
+provider, backup, log, export, and hosted storage deletion remain separate
+evidence items. Offboarding is destructive and must follow the account owner's
+approved retention/legal hold decision.
+
+## Completion criteria
+
+The repo-owned synthetic rehearsal is complete only when every runnable step
+passes on the same commit/schema revision and protected evidence records its
+negative cases. A hosted M4 field-readiness decision additionally requires the
+account owner to sign off the actual read-only source scope, tenant retention,
+approved alert receiver, named on-call, PostgreSQL target, external-copy owners,
+and stop/recovery procedure. A green synthetic rehearsal does not clear M0–M5,
+provider, partner-authority, held-out evaluation, or VaultOps study gates.

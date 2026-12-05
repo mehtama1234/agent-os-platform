@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import re
 
-from sqlalchemy import Column, PrimaryKeyConstraint, String, Table
+from sqlalchemy import Column, PrimaryKeyConstraint, String, Table, UniqueConstraint
 
 from packages.core.database import PilotDatabase, metadata
 from packages.plane1_execution.tool_dispatch import digest
@@ -43,6 +43,7 @@ provider_deletion_evidence = Table(
     Column("reason_code", String(32), nullable=False),
     Column("recorded_at", String(40), nullable=False),
     PrimaryKeyConstraint("tenant_id", "event_id"),
+    UniqueConstraint("tenant_id", "submission_id", name="uq_provider_deletion_evidence_review"),
 )
 
 
@@ -86,6 +87,13 @@ class ProviderDeletionEvidenceStore:
             raise ValueError("review must reference a provider evidence submission in this tenant")
         if parent["actor_id"] == actor_id:
             raise ValueError("provider deletion evidence requires a distinct reviewer")
+        with self.database.connect(tenant_id) as connection:
+            existing = connection.execute(
+                "SELECT 1 FROM provider_deletion_evidence WHERE tenant_id = ? "
+                "AND submission_id = ?", (tenant_id, submission_id)
+            ).fetchone()
+        if existing:
+            raise ValueError("provider deletion submission has already been reviewed")
         self._append({
             "tenant_id": tenant_id, "event_id": event_id,
             "event_type": "review_accepted" if accepted else "review_rejected",
@@ -97,6 +105,29 @@ class ProviderDeletionEvidenceStore:
         return {"event_id": event_id,
                 "status": "evidence_reviewed" if accepted else "evidence_review_rejected",
                 "external_deletion_status": "not_verified"}
+
+    def get_submission(self, tenant_id: str, submission_id: str) -> dict | None:
+        with self.database.connect(tenant_id) as connection:
+            row = connection.execute(
+                "SELECT event_id, checkpoint_id_sha256, worklist_sha256, provider_code, "
+                "outcome, evidence_sha256, actor_id, reason_code, recorded_at "
+                "FROM provider_deletion_evidence WHERE tenant_id = ? AND event_id = ? "
+                "AND event_type = 'reported'",
+                (tenant_id, submission_id),
+            ).fetchone()
+            if row is None:
+                return None
+            reviews = connection.execute(
+                "SELECT event_type, actor_id, reason_code, recorded_at "
+                "FROM provider_deletion_evidence WHERE tenant_id = ? AND submission_id = ? "
+                "AND event_type IN ('review_accepted','review_rejected') ORDER BY recorded_at",
+                (tenant_id, submission_id),
+            ).fetchall()
+        return {
+            **dict(row._mapping),
+            "reviews": [dict(review._mapping) for review in reviews],
+            "external_deletion_status": "not_verified",
+        }
 
     def _append(self, event: dict) -> None:
         with self.database.connect(event["tenant_id"]) as connection:

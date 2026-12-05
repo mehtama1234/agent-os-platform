@@ -281,6 +281,76 @@ def test_provider_deletion_evidence_requires_distinct_review_and_stays_unverifie
             )
 
 
+def test_provider_deletion_evidence_operator_routes_enforce_distinct_review(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_SANDBOX", "fixture")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    owner_token = "tenant-a-owner-token-long-enough"
+    reviewer_token = "tenant-a-reviewer-token-long-enough"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "provider-evidence-api.sqlite3").as_posix(),
+        {"tenant-a": {"Owner": owner_token, "Reviewer": reviewer_token}},
+    )
+    owner_headers = {"Authorization": "Bearer " + owner_token}
+    reviewer_headers = {"Authorization": "Bearer " + reviewer_token}
+    payload = {
+        "checkpoint_id_sha256": "a" * 64,
+        "worklist_sha256": "b" * 64,
+        "provider_code": "provider_alpha",
+        "outcome": "deleted_reported",
+        "evidence_sha256": "c" * 64,
+        "reason_code": "owner_attestation",
+    }
+    with TestClient(app) as api:
+        report = api.post(
+            "/v1/operator/provider-deletion-evidence",
+            headers=owner_headers,
+            json=payload,
+        )
+        assert report.status_code == 201, report.text
+        submission_id = report.json()["event_id"]
+        assert report.json()["external_deletion_status"] == "not_verified"
+        assert api.get(
+            f"/v1/operator/provider-deletion-evidence/{submission_id}",
+            headers=reviewer_headers,
+        ).json()["evidence_sha256"] == "c" * 64
+        review_path = f"/v1/operator/provider-deletion-evidence/{submission_id}/review"
+        owner_review = api.post(
+            review_path, headers=owner_headers,
+            json={"accepted": True, "reason_code": "checked"},
+        )
+        assert owner_review.status_code == 422
+        review = api.post(
+            review_path, headers=reviewer_headers,
+            json={"accepted": True, "reason_code": "digest_checked"},
+        )
+        assert review.status_code == 200, review.text
+        assert review.json() == {
+            "event_id": review.json()["event_id"],
+            "status": "evidence_reviewed",
+            "external_deletion_status": "not_verified",
+        }
+        stored = api.get(
+            f"/v1/operator/provider-deletion-evidence/{submission_id}",
+            headers=reviewer_headers,
+        ).json()
+        assert stored["external_deletion_status"] == "not_verified"
+        assert stored["reviews"][0]["actor_id"] == "Reviewer"
+        duplicate = api.post(
+            review_path, headers=reviewer_headers,
+            json={"accepted": False, "reason_code": "changed_decision"},
+        )
+        assert duplicate.status_code == 422
+
+    unnamed_app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "provider-evidence-unnamed.sqlite3").as_posix(),
+        {"tenant-a": owner_token},
+    )
+    with TestClient(unnamed_app, headers={"Authorization": "Bearer " + owner_token}) as api:
+        denied = api.post("/v1/operator/provider-deletion-evidence", json=payload)
+        assert denied.status_code == 403
+
+
 def test_source_mutation_invalidates_bound_checkpoint(client):
     run_id, source_sha256 = source_and_digest(client)
     assert grant(client, run_id, source_sha256).status_code == 201

@@ -32,7 +32,7 @@ Example with URLs supplied by a secret manager as environment variables:
 
 ```sh
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-python3 scripts/verify_postgres_backup.py \
+python3 -m scripts.verify_postgres_backup \
   --source-url "$PILOT_MIGRATION_DATABASE_URL" \
   --admin-url "$PILOT_BACKUP_ADMIN_URL" \
   --application-url "$PILOT_DATABASE_URL" \
@@ -47,7 +47,7 @@ The verifier exports one repeatable PostgreSQL snapshot for source fingerprintin
 After the account owner stores the archive and recovery manifest, record a protected custody attestation. This command rechecks the manifest's archive SHA-256 and size, stores only a digest of the storage locator, and requires explicit owner attestations for encryption at rest, access review, and a timezone-aware retention deadline:
 
 ```sh
-python3 scripts/register_recovery_manifest_custody.py \
+python3 -m scripts.register_recovery_manifest_custody \
   --archive "/secure-backups/agent-os-$STAMP.dump" \
   --manifest "/secure-backups/agent-os-$STAMP.manifest.json" \
   --owner-id "$RECOVERY_OWNER_ID" \

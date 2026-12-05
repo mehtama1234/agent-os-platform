@@ -144,6 +144,20 @@ class TrajectoryRevocationRequest(BaseModel):
     reason: str = Field(min_length=1, max_length=512)
 
 
+class ProviderDeletionEvidenceInput(BaseModel):
+    checkpoint_id_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    worklist_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    provider_code: str = Field(pattern="^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
+    outcome: str = Field(pattern="^(deleted_reported|absence_reported|retained_by_policy|unable_to_delete)$")
+    evidence_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    reason_code: str = Field(default="owner_attestation", pattern="^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
+
+
+class ProviderDeletionEvidenceReviewInput(BaseModel):
+    accepted: bool
+    reason_code: str = Field(pattern="^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
+
+
 class Ablation(EvalRun):
     candidate: list[list[str]]
     skill_slug: str = "scoped-review"
@@ -658,12 +672,72 @@ def create_app(url=None, access=None):
             raise HTTPException(403, "Configured purpose-grant authority required")
         return owner, actor
 
+    def named_tenant_operator(request: Request, owner=Depends(tenant)):
+        actor = getattr(request.state, "operator", None)
+        if not actor:
+            raise HTTPException(403, "A named tenant operator credential is required")
+        return owner, actor
+
     consent_authority_errors = {
         403: {
             "model": PilotError,
             "description": "Configured purpose-grant authority required",
         }
     }
+
+    @app.post("/v1/operator/provider-deletion-evidence", status_code=201)
+    def report_provider_deletion_evidence(
+        body: ProviderDeletionEvidenceInput,
+        auth=Depends(named_tenant_operator),
+    ):
+        owner, actor = auth
+        event_id = uuid4().hex
+        try:
+            result = provider_deletion_evidence.report(
+                owner,
+                event_id=event_id,
+                actor_id=actor,
+                checkpoint_id_sha256=body.checkpoint_id_sha256,
+                worklist_sha256=body.worklist_sha256,
+                provider_code=body.provider_code,
+                outcome=body.outcome,
+                evidence_sha256=body.evidence_sha256,
+                reason_code=body.reason_code,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return result
+
+    @app.get("/v1/operator/provider-deletion-evidence/{submission_id}")
+    def get_provider_deletion_evidence(
+        submission_id: str, auth=Depends(named_tenant_operator)
+    ):
+        owner, _actor = auth
+        evidence = provider_deletion_evidence.get_submission(owner, submission_id)
+        if evidence is None:
+            raise HTTPException(404, "Provider deletion evidence submission not found")
+        return evidence
+
+    @app.post("/v1/operator/provider-deletion-evidence/{submission_id}/review")
+    def review_provider_deletion_evidence(
+        submission_id: str,
+        body: ProviderDeletionEvidenceReviewInput,
+        auth=Depends(named_tenant_operator),
+    ):
+        owner, actor = auth
+        try:
+            return provider_deletion_evidence.review(
+                owner,
+                event_id=uuid4().hex,
+                submission_id=submission_id,
+                actor_id=actor,
+                accepted=body.accepted,
+                reason_code=body.reason_code,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except IntegrityError as exc:
+            raise HTTPException(409, "Provider deletion submission has already been reviewed") from exc
 
     @app.post(
         "/v1/consents/grants",

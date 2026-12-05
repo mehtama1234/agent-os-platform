@@ -22,10 +22,11 @@ optional submission reference. It stores no raw receipt, source row, external
 locator, or credential. PostgreSQL enforces forced RLS and immutable rows;
 SQLite enforces the same mutation boundary for local development.
 
-Evidence submissions accept only a fixed outcome vocabulary. A review must
-refer to a submission in the same tenant and must be recorded by an actor
-different from the submitter. Both accepted and rejected reviews are retained
-as new events. The API result is `evidence_reviewed` after acceptance, while
+Evidence submissions accept only a fixed outcome vocabulary through
+tenant-authenticated operator endpoints. A review must refer to a submission
+in the same tenant, is limited to one review event, and must be recorded by an
+actor different from the submitter. Both accepted and rejected reviews are
+retained as new events. The API result is `evidence_reviewed` after acceptance, while
 `external_deletion_status` stays `not_verified`; a repository-side review is
 not provider confirmation or partner authorization.
 

@@ -72,10 +72,10 @@ consent, adjudication, external deletion, or measured business value.
 
 | Gate | State | What clears it |
 |---|---|---|
-| Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | GitHub Actions run #80 passes PostgreSQL RLS and the restore fixture, including release-state fanout from ADR-035. Hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
+| Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | GitHub Actions run #86 passes the restore fixture, tenant offboarding, ADR-038 evidence RLS, and all other CI jobs. Hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
 | M3 trajectory evidence index | Repo-only receipts exist; ADR-031 adds manifest-bound receipt expiry and hash-tombstone purge. ADR-032 adds tenant-approved ForgeProof deadlines, fail-closed verification after expiry, legacy deadline assignment, and hash-tombstone purge. Semantics, exact per-route purpose enforcement, full revocation fanout, and eligibility remain open | End-to-end positive/negative route matrix, real source lineage and independent outcomes, immediate downstream invalidation/erasure, grouped held-out evaluation and calibrated reporting |
 | M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests, full local checks, and GitHub Actions run #49. No provider account or customer data has been accessed. | Account-owner read-only scope verification and completeness/freshness/cohort rehearsal |
-| Data retention and revocation | Study, trajectory/split, review-event, TITO-turn, integrity-receipt, ForgeProof, Closed-Loop, Fast-Loop, and release evaluation/state paths now have application-side purge or revocation behavior. ADR-034 handles live revocation, ADR-035 restore-time release fanout, ADR-036 protected checkpoint worklists, and ADR-037 optional protected restore manifests. Run #79 passes live revocation; run #80 passes the PostgreSQL restore fixture. Provider receipt intake/review and external provider/backup/log/export deletion remain open. | Per-store dry-run/apply or compare-and-delete, cross-tenant proof, immediate revocation fanout for all derived artifacts, a supported purge path for actual restore targets, and named backup/provider/export deletion evidence |
+| Data retention and revocation | Application-side purge/revocation, restore quarantine, provider evidence intake/review (ADR-038), and owner custody attestation (ADR-039) are implemented through the current CI run #86. These software records do not establish provider deletion, offsite custody controls, or external-copy deletion. | Hosted owner rehearsal and independent evidence for each provider, backup, log, and export copy; complete remaining store/route fanout and compare-and-delete checks |
 | SLO alerting and incident operations | Tenant metrics and configurable thresholds now have a signed webhook outbox with retry and tenant RLS; named on-call and hosted exercises remain open | Delivery/retry tests, approved receiver, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
 | Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs/logprobs, retries, no-resample behavior, latency, cost, and retention |
 | Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
@@ -130,16 +130,22 @@ revoked for a separate controlled release. This covers training jobs and their
 invalidation rows only; remote checkpoints, other stores, backups, logs, and
 exports remain open lifecycle work.
 
-**Next repo-owned M4 work:** extend lifecycle/revocation fanout across the remaining
-identified persistent stores, especially provider-artifact reconciliation and
-backup manifests, with dry-run/apply evidence and cross-tenant tests. PostgreSQL CI
-now exercises the restore purge, product artifact purge, and tenant offboarding
-together. Record the owner runbook handoff after those controls are reviewed. The
-repo now has signed SLO
-alert delivery and a tenant database offboarding path; approved hosted receivers,
-named on-call owners, queue/import freshness measurements, external-copy deletion,
-and incident/deletion/restore rehearsals remain open. Keep the hosted gate closed
-until those controls and required account-owner evidence are proven.
+**M4 repo kit status:** synthetic CI now covers PostgreSQL restore purge, product
+artifact purge, provider evidence RLS, and tenant offboarding. ADR-038 records
+digest-only provider deletion evidence with distinct review; ADR-039 records an
+owner-attested, archive-bound custody record. Existing delivery/retry and kill
+switch tests cover application behavior. They do not replace named operators,
+approved receivers, or hosted rehearsals.
+
+**Next repo-owned M4 work:** run and improve the ordered [M4 owner operations
+rehearsal](../runbooks/M4-OWNER-OPERATIONS-REHEARSAL.md), which connects tenant
+provisioning, read-only support/billing import, SLO alert fire/recovery, incident
+stop, withdrawal fanout, restore quarantine, and offboarding. It defines commands,
+expected fail-closed outcomes, protected evidence fields, and external-copy owners.
+Account-owner connector scope, alert receiver, on-call identity, hosted restore,
+provider cleanup, and deletion evidence remain external gates. Keep hosted data
+routes closed until both software rehearsals and required account-owner evidence
+are complete.
 
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps

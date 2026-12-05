@@ -26,6 +26,9 @@ def upgrade() -> None:
         sa.Column("reason_code", sa.String(length=32), nullable=False),
         sa.Column("recorded_at", sa.String(length=40), nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "event_id"),
+        sa.UniqueConstraint(
+            "tenant_id", "submission_id", name="uq_provider_deletion_evidence_review"
+        ),
     )
     if op.get_bind().dialect.name == "postgresql":
         op.execute('ALTER TABLE "provider_deletion_evidence" ENABLE ROW LEVEL SECURITY')

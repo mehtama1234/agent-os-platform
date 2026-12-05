@@ -3004,6 +3004,89 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/operator/provider-deletion-evidence:
+    post:
+      summary: Report Provider Deletion Evidence
+      operationId: report_provider_deletion_evidence_v1_operator_provider_deletion_evidence_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderDeletionEvidenceInput'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/operator/provider-deletion-evidence/{submission_id}:
+    get:
+      summary: Get Provider Deletion Evidence
+      operationId: get_provider_deletion_evidence_v1_operator_provider_deletion_evidence__submission_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/operator/provider-deletion-evidence/{submission_id}/review:
+    post:
+      summary: Review Provider Deletion Evidence
+      operationId: review_provider_deletion_evidence_v1_operator_provider_deletion_evidence__submission_id__review_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderDeletionEvidenceReviewInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/consents/grants:
     post:
       summary: Create Purpose Grant
@@ -3274,6 +3357,55 @@ components:
       - evaluation_grant_id
       - retention_grant_id
       - retention_until
+    ProviderDeletionEvidenceInput:
+      properties:
+        checkpoint_id_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Checkpoint Id Sha256
+        worklist_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Worklist Sha256
+        provider_code:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$
+          title: Provider Code
+        outcome:
+          type: string
+          pattern: ^(deleted_reported|absence_reported|retained_by_policy|unable_to_delete)$
+          title: Outcome
+        evidence_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Evidence Sha256
+        reason_code:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$
+          title: Reason Code
+          default: owner_attestation
+      type: object
+      required:
+      - checkpoint_id_sha256
+      - worklist_sha256
+      - provider_code
+      - outcome
+      - evidence_sha256
+      title: ProviderDeletionEvidenceInput
+    ProviderDeletionEvidenceReviewInput:
+      properties:
+        accepted:
+          type: boolean
+          title: Accepted
+        reason_code:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$
+          title: Reason Code
+      type: object
+      required:
+      - accepted
+      - reason_code
+      title: ProviderDeletionEvidenceReviewInput
       title: CiteDeskEvidenceRequest
     PurposeGrantInput:
       properties:
