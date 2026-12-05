@@ -65,7 +65,7 @@ Do not clear any gate from a dashboard screenshot or provider claim alone. Attac
 - The native vLLM adapter shim and durable response cache now have contract tests and a Render service definition; live GPU service, hosted PostgreSQL deployment qualification, retention configuration, and provider evidence remain open.
 - ADR-037/ADR-039 provide a protected restore manifest and an archive-bound, mode-0600 owner custody attestation. The attestation only records owner assertions; it does not verify remote storage controls or external-copy deletion.
 - ADR-038 provider evidence submission, inspection, and independent review are now available over named-operator authenticated tenant routes; accepted review remains `not_verified` for provider deletion.
-- The [M4 owner operations rehearsal](../runbooks/M4-OWNER-OPERATIONS-REHEARSAL.md) sequences local and hosted evidence requirements. Run #86 passed all jobs; run #87 is validating the new operator endpoints and runbook increment.
+- The [M4 owner operations rehearsal](../runbooks/M4-OWNER-OPERATIONS-REHEARSAL.md) sequences local and hosted evidence requirements. Run #87 passed the authenticated operator endpoints; run #89 passed current-worklist binding under PostgreSQL RLS. The latest documentation/register update is in run #90.
 - No partner contacts, data grants, paired exports, adjudicated cohorts, or commercial outcomes are recorded in the repository. They must come from real operator introductions and partner authorization.
 
 ## Latest local validation
