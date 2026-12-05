@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation in progress; local API and persistence path added, verification pending
+Accepted
 
 ## Context
 
@@ -54,6 +54,14 @@ bound grants are inactive. Malformed receipt lineage is purged conservatively;
 the withdrawal response returns a review count and digest of opaque
 study/case keys. Hosted routes remain fail-closed.
 
+ADR-077 adds a local M5 economics handoff check. It joins every sealed export
+case to exactly one active finance receipt and requires the protected cost
+ledger's outcome and `adjudication_ref` to match that receipt. It also checks
+the API export's content digest and the ledger's study/snapshot binding. The
+handoff is local consistency evidence only; it does not authenticate the
+export, validate source authority or adjudicator independence, or establish
+complete sampling and cost evidence.
+
 ## Consequences
 
 - Routing performance and financial outcome are separately represented and can
@@ -61,5 +69,6 @@ study/case keys. Hosted routes remain fail-closed.
 - Synthetic receipt verification establishes software behavior only. It does
   not establish source authority, adjudicator independence outside configured
   identity controls, complete cohort selection, or partner outcomes.
-- The new store must participate in RLS, restore quarantine, retention purge,
-  source-family withdrawal, and tenant offboarding before it is usable.
+- The new store is included in the tenant-scoped schema, restore quarantine,
+  retention purge, source-family withdrawal, and tenant offboarding. Hosted use
+  remains blocked pending owner-operated verification and external evidence.

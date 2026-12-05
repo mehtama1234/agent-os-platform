@@ -54,10 +54,15 @@ Describe the deterministic rules, including how missing, conflicting, late, or a
 
 The current VaultOps `vaultops-adjudication.v1` receipt proves lineage for a
 reviewer's routing judgment only. It is not a finance outcome receipt and must
-not be used to populate this section's authoritative outcome labels. ADR-076's
-separate finance-outcome API and persistence path are under implementation
-review. Until that path is independently verified against source evidence,
-record those outcomes as `not_run` and keep the M5 result inconclusive.
+not be used to populate this section's authoritative outcome labels. ADR-076
+adds a separate finance-adjudicator API and immutable receipt. Before using
+operator-supplied outcomes in economics, reconcile the sealed study export and
+cost ledger with `scripts.verify_vaultops_economics_handoff`; the handoff checks
+that every eligible case has one active finance receipt and that each ledger
+outcome and `adjudication_ref` matches that receipt. The local check does not
+authenticate the export, source authority, or adjudicator independence. Until
+those facts are independently reviewed, report outcomes as operator-attested
+and keep the M5 result inconclusive.
 
 - Source-of-truth event(s) used by finance:
 - Adjudication protocol reference / digest:
@@ -101,6 +106,15 @@ Define error families before unblinding. Report counts against the eligible deno
 | Cost per independently verified resolution (USD) | | | |
 
 Attach the protected, complete per-case cost ledger and `scripts/pilot_economics.py` output by opaque reference and digest. Include costs for unresolved, reversed, failed, and not-verified eligible attempts. Separate one-time study adjudication effort from recurring production review cost. If verified resolutions are zero, report cost per resolution as undefined.
+
+For a study with finance receipts, run
+`python3 -m scripts.verify_vaultops_economics_handoff --study-export STUDY_EXPORT.json --ledger COST_LEDGER.json --output HANDOFF.json`.
+The command refuses a partial cohort or any
+case/outcome/receipt-digest mismatch. Save its mode-0600 output in the approved
+evidence store and include its digest here. It checks local consistency only;
+it does not prove that the export was issued by the deployed service or that
+its sources, adjudicator, costs, or sampling attestation are independently
+valid.
 
 The ledger's optional `reviewer_time` object is required for an M5 report. Record
 nonnegative integer seconds and an evidence reference per case for

@@ -6,6 +6,15 @@ The [production north star and execution roadmap](PRODUCTION-NORTH-STAR-AND-EXEC
 
 For the first externally verified study, complete the [M5 study report template](VAULTOPS-M5-STUDY-REPORT-TEMPLATE.md) alongside the API's blinded comparison export. The API report is not by itself the complete M5 evidence packet: it does not establish a deterministic baseline run, reversal window, error-family accounting, full eligible-attempt cost, hosted operational rehearsals, or the continue/stop decision.
 
+When finance outcomes have been adjudicated, reconcile the protected study
+export and cost ledger with
+`python3 -m scripts.verify_vaultops_economics_handoff --study-export STUDY_EXPORT.json --ledger COST_LEDGER.json --output HANDOFF.json`.
+The command requires one active finance receipt and one ledger row per eligible
+case, with matching outcomes and receipt digests. Save the report to the
+approved protected evidence store. It checks local consistency only; it does
+not establish who issued the export, source authority, adjudicator independence,
+or operator-attested cohort and cost completeness.
+
 ## Before a tenant is enabled
 
 1. Set `AGENT_ENV=production`. The service refuses to start without `AGENT_TENANT_KEYS` in this environment.

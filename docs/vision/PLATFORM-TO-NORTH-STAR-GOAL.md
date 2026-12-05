@@ -708,14 +708,14 @@ clear. Static Python compilation and `git diff --check` pass; tests were not
 run. This improves repository-owned recovery visibility, not hosted authority,
 external-copy deletion, or partner-study evidence.
 
-**M5 outcome-adjudication boundary (ADR-076):** the current VaultOps
-`vaultops-adjudication.v1` receipt records an independent routing judgment
-(`matched`, `review`, or `uncertain`). It is not the finance adjudicator's
-authoritative outcome (`verified`, `unresolved`, `reversed`, or
-`not_verified`). Keep these claims separate. The next repository implementation
-must add a distinct named finance-adjudicator path that is blind to routing
-predictions, with exact study/case/source digests and its own immutable receipt.
-That receipt store must be included in tenant RLS, grant/retention checks,
-source-family withdrawal, restore quarantine, tenant offboarding, and the M5
-economics-ledger handoff before it is usable. No current receipt or synthetic
-label satisfies the independent finance-outcome gate.
+**M5 outcome and economics handoff (ADRs-076/077):** VaultOps now has a
+separate named finance-adjudicator route and immutable receipt family. The
+store participates in exact-purpose grants, retention and withdrawal tombstones,
+restore quarantine, and tenant offboarding; hosted study routes remain held.
+`scripts.verify_vaultops_economics_handoff` checks the API export digest,
+complete case/receipt coverage, and a one-to-one match between each protected
+ledger row, finance receipt digest, and outcome before calculating economics.
+This proves local consistency only. Source authority, export authenticity,
+adjudicator independence, consecutive sampling, and operator cost evidence
+remain external or owner-attested gates. Python compilation, CLI help, and
+`git diff --check` pass; tests were not run for this increment.
