@@ -977,11 +977,17 @@ def create_app(url=None, access=None):
         if registration is None:
             raise HTTPException(404, "Source family unavailable")
         citedesk_purged = 0
+        forgeproof_purged = 0
         if registration["status"] == "withdrawn" and citedesk_evidence_store is not None:
             citedesk_purged = citedesk_evidence_store.purge_for_source_family(
                 owner, source_family_id
             )
+        if registration["status"] == "withdrawn":
+            forgeproof_purged = forgeproof_pilot.get_cage().purge_for_source_family(
+                owner, source_family_id
+            )
         registration["citedesk_evidence_payloads_purged"] = citedesk_purged
+        registration["forgeproof_bundles_purged"] = forgeproof_purged
         return registration
 
     @app.get("/v1/platform/slo")

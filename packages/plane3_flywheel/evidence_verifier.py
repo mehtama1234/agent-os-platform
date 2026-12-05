@@ -358,7 +358,9 @@ class TrajectoryEvidenceVerifier:
                     result["record_integrity_status"] = "mismatch"
                     result["reason"] = "forgeproof_tombstone_lineage_mismatch"
                     return result
-                revoked = tombstone["purge_reason"] == "purpose_grant_withdrawn"
+                revoked = tombstone["purge_reason"] in {
+                    "purpose_grant_withdrawn", "source_family_withdrawn"
+                }
                 result["record_integrity_status"] = "revoked" if revoked else "expired"
                 result["digest_matches"] = True
                 result["version_matches"] = True
@@ -367,7 +369,11 @@ class TrajectoryEvidenceVerifier:
                 result["sandbox_outcome_status"] = "revoked" if revoked else "expired"
                 result["purpose_authority_status"] = "inactive" if revoked else "unavailable"
                 result["reason"] = (
-                    "forgeproof_exact_source_grant_withdrawn"
+                    (
+                        "forgeproof_source_family_withdrawn"
+                        if tombstone["purge_reason"] == "source_family_withdrawn"
+                        else "forgeproof_exact_source_grant_withdrawn"
+                    )
                     if revoked else "forgeproof_bundle_retention_expired"
                 )
                 return result

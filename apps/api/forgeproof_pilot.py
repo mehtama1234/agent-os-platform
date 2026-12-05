@@ -213,6 +213,8 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(
                 status_code=503,

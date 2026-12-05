@@ -1484,12 +1484,14 @@ def test_purpose_grant_withdrawal_purges_forgeproof_bundle_to_tombstone(tmp_path
 
 
 def test_source_family_registry_operations_require_named_purpose_grantor(tmp_path, monkeypatch):
+    import sqlite3
     from uuid import uuid4
 
     monkeypatch.setenv("AGENT_ENV", "test")
     monkeypatch.setenv("AGENT_POLICY", "mock")
     monkeypatch.setenv("AGENT_SANDBOX", "fixture")
     monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv("FORGEPROOF_RETENTION_DAYS", '{"alpha":30}')
     monkeypatch.setenv(
         "AGENT_PURPOSE_GRANTORS", '{"alpha":["owner"],"beta":["ops"]}'
     )
@@ -1503,6 +1505,7 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
             "beta": {"viewer": "beta-viewer-key", "ops": "beta-ops-key"},
         },
     )
+    database_path = tmp_path / "source-family-api.sqlite3"
     members = [
         {
             "product": product,
@@ -1601,6 +1604,41 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
         )
         assert stored.status_code == 200, stored.text
 
+        forgeproof_source_ref = "synthetic-source-forgeproof"
+        forgeproof_source_sha256 = "5" * 64
+        forgeproof_grants = {}
+        for purpose in ("evaluation", "retention"):
+            grant_id = uuid4().hex
+            forgeproof_grants[purpose] = grant_id
+            granted = client.post(
+                "/v1/consents/grants",
+                headers=owner,
+                json={
+                    "grant_id": grant_id,
+                    "purpose": purpose,
+                    "source_ref": forgeproof_source_ref,
+                    "source_sha256": forgeproof_source_sha256,
+                    "agreement_ref": f"synthetic-forgeproof-{purpose}",
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+                },
+            )
+            assert granted.status_code == 201, granted.text
+        task = client.get("/v1/forgeproof/pilot/tasks", headers=owner).json()["tasks"][0]
+        forgeproof_request = {
+            "task_id": task["task_id"],
+            "candidate_code": task["clean_fix_code"],
+            "source_family_id": "family-synthetic",
+            "source_ref": forgeproof_source_ref,
+            "source_sha256": forgeproof_source_sha256,
+            "evaluation_grant_id": forgeproof_grants["evaluation"],
+            "retention_grant_id": forgeproof_grants["retention"],
+        }
+        verified = client.post(
+            "/v1/forgeproof/pilot/verify", headers=owner, json=forgeproof_request
+        )
+        assert verified.status_code == 200, verified.text
+        bundle_id = verified.json()["bundle_id"]
+
         withdrawn = client.post(
             path + "/withdraw",
             headers=owner,
@@ -1610,6 +1648,7 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
         assert withdrawn.headers["Cache-Control"] == "no-store"
         assert withdrawn.json()["status"] == "withdrawn"
         assert withdrawn.json()["citedesk_evidence_payloads_purged"] == 1
+        assert withdrawn.json()["forgeproof_bundles_purged"] == 1
         unavailable = client.get(
             f"/v1/citedesk/pilot/evidence/{stored.json()['evidence_id']}", headers=owner
         )
@@ -1620,9 +1659,22 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
         )
         assert blocked.status_code == 403
         assert blocked.json()["detail"] == "source family has been withdrawn"
+        forgeproof_retry = client.post(
+            "/v1/forgeproof/pilot/verify", headers=owner, json=forgeproof_request
+        )
+        assert forgeproof_retry.status_code == 403
+        assert forgeproof_retry.json()["detail"] == "source family has been withdrawn"
+        assert client.get("/v1/forgeproof/pilot/bundles", headers=owner).json()["count"] == 0
         assert client.get(
             path, headers={"Authorization": "Bearer beta-ops-key"}
         ).status_code == 404
+    with sqlite3.connect(database_path) as connection:
+        tombstone = connection.execute(
+            "SELECT purge_reason, source_family_id FROM forgeproof_bundle_tombstones "
+            "WHERE tenant_id = ? AND bundle_id = ?",
+            ("alpha", bundle_id),
+        ).fetchone()
+    assert tombstone == ("source_family_withdrawn", "family-synthetic")
 
 
 def test_request_slo_metrics_are_durable_and_tenant_scoped(api):

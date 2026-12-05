@@ -23,7 +23,12 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from packages.core.database import PilotDatabase
+from packages.core.database import (
+    PilotDatabase,
+    source_family_members,
+    source_family_registrations,
+    source_family_withdrawals,
+)
 
 
 FORBIDDEN_MODULES: frozenset[str] = frozenset(
@@ -326,6 +331,9 @@ class ForgeProofPilotCage:
 
             purpose_consent_grants.create(self.db.engine, checkfirst=True)
             purpose_consent_withdrawals.create(self.db.engine, checkfirst=True)
+            source_family_registrations.create(self.db.engine, checkfirst=True)
+            source_family_members.create(self.db.engine, checkfirst=True)
+            source_family_withdrawals.create(self.db.engine, checkfirst=True)
             self._init_db()
 
     def _connect(self, tenant_id: str | None = None):
@@ -422,6 +430,12 @@ class ForgeProofPilotCage:
                        AND withdrawal.grant_id = grant_record.grant_id
                      WHERE grant_record.purpose IN ('evaluation', 'retention')
                   )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM source_family_withdrawals AS family_withdrawal
+                      WHERE family_withdrawal.tenant_id = OLD.tenant_id
+                        AND family_withdrawal.source_family_id =
+                            json_extract(OLD.payload_json, '$.source_family_id')
+                  )
                 BEGIN SELECT RAISE(ABORT, 'ForgeProof bundle is not retention-eligible'); END'''
             )
             conn.execute(
@@ -434,6 +448,12 @@ class ForgeProofPilotCage:
                         OLD.tenant_id, OLD.bundle_id, OLD.proof_sha256,
                         json_extract(OLD.payload_json, '$.source_family_id'),
                         CASE WHEN EXISTS (
+                                  SELECT 1 FROM source_family_withdrawals AS family_withdrawal
+                                  WHERE family_withdrawal.tenant_id = OLD.tenant_id
+                                    AND family_withdrawal.source_family_id =
+                                        json_extract(OLD.payload_json, '$.source_family_id')
+                              ) THEN 'source_family_withdrawn'
+                             WHEN EXISTS (
                                   SELECT 1
                                   FROM json_each(OLD.payload_json, '$.purpose_grant_bindings') AS binding
                                   JOIN purpose_consent_grants AS grant_record
@@ -682,6 +702,22 @@ class ForgeProofPilotCage:
         }
 
         with self._connect(tenant_id) as conn:
+            registration_query = (
+                "SELECT registration_sha256 FROM source_family_registrations "
+                "WHERE tenant_id = ? AND source_family_id = ?"
+            )
+            if self.db.engine.dialect.name == "postgresql":
+                registration_query += " FOR UPDATE"
+            conn.execute(
+                registration_query, (tenant_id, source_family_id)
+            ).fetchone()
+            family_withdrawn = conn.execute(
+                "SELECT 1 FROM source_family_withdrawals "
+                "WHERE tenant_id = ? AND source_family_id = ?",
+                (tenant_id, source_family_id),
+            ).fetchone()
+            if family_withdrawn is not None:
+                raise PermissionError("source family has been withdrawn")
             conn.execute(
                 """
                 INSERT INTO forgeproof_bundles (
@@ -767,6 +803,37 @@ class ForgeProofPilotCage:
                     and binding.get("grant_id") == grant_id
                     for binding in bindings
                 ):
+                    affected.append(row["bundle_id"])
+            for bundle_id in affected:
+                conn.execute(
+                    "DELETE FROM forgeproof_bundles WHERE tenant_id = ? AND bundle_id = ?",
+                    (tenant_id, bundle_id),
+                )
+        return len(affected)
+
+    def purge_for_source_family(self, tenant_id: str, source_family_id: str) -> int:
+        """Erase linked bundles after the tenant has withdrawn their source family."""
+        if not isinstance(source_family_id, str) or not source_family_id:
+            raise ValueError("source-family ID is required")
+        with self._connect(tenant_id) as conn:
+            withdrawn = conn.execute(
+                "SELECT 1 FROM source_family_withdrawals "
+                "WHERE tenant_id = ? AND source_family_id = ?",
+                (tenant_id, source_family_id),
+            ).fetchone()
+            if withdrawn is None:
+                raise ValueError("ForgeProof family purge requires a withdrawn source family")
+            rows = conn.execute(
+                "SELECT bundle_id, payload_json FROM forgeproof_bundles WHERE tenant_id = ?",
+                (tenant_id,),
+            ).fetchall()
+            affected = []
+            for row in rows:
+                try:
+                    payload = json.loads(row["payload_json"])
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                if isinstance(payload, dict) and payload.get("source_family_id") == source_family_id:
                     affected.append(row["bundle_id"])
             for bundle_id in affected:
                 conn.execute(

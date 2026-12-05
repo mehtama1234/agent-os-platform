@@ -297,7 +297,22 @@ async def test_verifier_uses_exact_vaultops_retention_tombstone_lineage(tmp_path
 
 
 @pytest.mark.anyio
-async def test_verifier_preserves_exact_forgeproof_retention_tombstone_lineage(tmp_path):
+@pytest.mark.parametrize(
+    "purge_reason, expected_status, expected_outcome, expected_reason",
+    [
+        (
+            "retention_expired", "expired", "expired",
+            "forgeproof_bundle_retention_expired",
+        ),
+        (
+            "source_family_withdrawn", "revoked", "revoked",
+            "forgeproof_source_family_withdrawn",
+        ),
+    ],
+)
+async def test_verifier_preserves_exact_forgeproof_retention_tombstone_lineage(
+    tmp_path, purge_reason, expected_status, expected_outcome, expected_reason
+):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'forgeproof-tombstone.db'}")
     bundle = _forgeproof_bundle()
     async with engine.begin() as connection:
@@ -308,6 +323,7 @@ async def test_verifier_preserves_exact_forgeproof_retention_tombstone_lineage(t
                 bundle_id=bundle["bundle_id"],
                 proof_sha256=bundle["proof_sha256"],
                 source_family_id=bundle["source_family_id"],
+                purge_reason=purge_reason,
                 purged_at=datetime.now(timezone.utc).isoformat(),
             )
         )
@@ -320,11 +336,11 @@ async def test_verifier_preserves_exact_forgeproof_retention_tombstone_lineage(t
         item for item in report["record_integrity_checks"]
         if item["product"] == "forgeproof"
     )
-    assert check["record_integrity_status"] == "expired"
+    assert check["record_integrity_status"] == expected_status
     assert check["digest_matches"] is True
     assert check["version_matches"] is True
-    assert check["sandbox_outcome_status"] == "expired"
-    assert check["reason"] == "forgeproof_bundle_retention_expired"
+    assert check["sandbox_outcome_status"] == expected_outcome
+    assert check["reason"] == expected_reason
     assert report["evaluation_eligible"] is False
 
     wrong_family = _manifest_with_forgeproof(

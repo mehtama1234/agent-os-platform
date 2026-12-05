@@ -3541,7 +3541,7 @@ paths:
   /v1/source-families/{source_family_id}/withdraw:
     post:
       summary: Withdraw Source Family
-      description: Withdraw a source family and purge linked CiteDesk evidence payloads. The response reports the number of payloads purged.
+      description: Withdraw a source family, purge linked CiteDesk evidence payloads and ForgeProof bundles, and report both purge counts.
       operationId: withdraw_source_family_v1_source_families__source_family_id__withdraw_post
       parameters:
       - name: source_family_id
