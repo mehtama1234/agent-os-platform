@@ -12,6 +12,13 @@ Keep returning `503` in staging and production for RL jobs, VaultOps studies and
 
 The grant ledger binds separate purposes to tenant-scoped source identifiers and immutable digests, records the configured named grantor, external agreement reference, grant time and expiry, and appends immutable withdrawal events. Each route family must check the relevant grant before a source is read, data leaves the API, fitting/scoring starts, or results are published. Application checks invalidate dependent jobs and checkpoints; external providers and exported copies still need separately recorded deletion actions. A grantor entry is an operator attestation; neither it nor an agreement reference independently establishes legal validity.
 
+The production route matrix also requires every registered API operation to be
+classified. Data-bearing routes must match a held route family or explicit held
+operation; only the enumerated session, SLO, consent-ledger, provider-evidence,
+kill-switch, source-revocation, and training-interrupt operations remain
+available. Adding an API route outside those groups fails the matrix until its
+hosted disposition is reviewed.
+
 ## Consequences
 
 - The hosted partner pilot workflow is not enabled; its study/import routes are blocked along with hosted training and checkpoint scoring. This avoids accepting partner records before the service can enforce purpose-specific grants and withdrawal.
@@ -21,4 +28,4 @@ The grant ledger binds separate purposes to tenant-scoped source identifiers and
 
 ## Verification
 
-Tests verify tenant-scoped grant creation, idempotency, expiry, withdrawal, database immutability/RLS, hosted `503` responses, exact-source VaultOps enrollment/list/load checks, study deletion on next access after withdrawal, exact-digest training grants, and downstream job/checkpoint/release invalidation. This demonstrates software behavior only; it is not partner consent or deployment evidence.
+Tests verify tenant-scoped grant creation, idempotency, expiry, withdrawal, database immutability/RLS, hosted `503` responses, exact-source VaultOps enrollment/list/load checks, study deletion on next access after withdrawal, exact-digest training grants, and downstream job/checkpoint/release invalidation. The OpenAPI matrix checks every registered operation for a held or explicitly unheld classification and exercises held routes in hosted mode. This demonstrates software behavior only; it is not partner consent or deployment evidence.

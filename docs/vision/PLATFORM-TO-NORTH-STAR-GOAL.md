@@ -269,8 +269,11 @@ passes all five CI jobs, including PostgreSQL RLS for the renamed legacy table.
 namespace, including `/turns` and `/ingest`, as well as completions, run reads,
 and contextual evaluation. The dynamic OpenAPI route matrix proves all routes
 stay at 503 in staging/production, even if the separate trusted-proxy check
-changes. This keeps hosted capture closed until exact-purpose enforcement and
-provider qualification are established.
+changes. The same matrix now fails if any registered API operation lacks an
+explicit held or enumerated unheld classification, closing the audit gap where a
+new sensitive endpoint outside known prefixes could otherwise be missed. This
+keeps hosted capture closed until exact-purpose enforcement and provider
+qualification are established.
 
 **Additional lifecycle slice (ADR-033):** Closed-Loop cycles and Fast-Loop patches
 now carry explicit tenant deadlines when `PRODUCT_ARTIFACT_RETENTION_DAYS` is

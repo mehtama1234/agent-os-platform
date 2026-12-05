@@ -274,36 +274,50 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
     )
     protected_exact = {
         ("post", "/v1/proxy/execute"),
-        ("post", "/v1/tito/completions"),
-        ("post", "/v1/tito/contextual-learner/evaluate"),
         ("post", "/v1/skills/ablate"),
         ("post", "/v1/evals/score"),
     }
-    safe_controls = {
+    explicitly_unheld = {
+        ("get", "/v1/session"),
+        ("post", "/v1/session"),
+        ("get", "/v1/platform/slo"),
+        ("get", "/v1/consents/grants"),
+        ("post", "/v1/consents/grants"),
+        ("get", "/v1/consents/grants/{grant_id}"),
+        ("post", "/v1/consents/grants/{grant_id}/withdraw"),
+        ("post", "/v1/operator/provider-deletion-evidence"),
+        ("get", "/v1/operator/provider-deletion-evidence/{submission_id}"),
+        ("post", "/v1/operator/provider-deletion-evidence/{submission_id}/review"),
         ("get", "/v1/rl/kill-switch"),
         ("put", "/v1/rl/kill-switch"),
+        ("get", "/v1/vaultops/writes/kill-switch"),
+        ("put", "/v1/vaultops/writes/kill-switch"),
     }
     contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
     operations = []
+    classified = set()
     for path, path_item in app.openapi()["paths"].items():
         for method, operation in path_item.items():
             if method not in {"get", "post", "put", "patch", "delete"}:
                 continue
             key = (method, path)
+            if key in explicitly_unheld:
+                classified.add(key)
+                continue
             under_prefix = any(
                 path == prefix or path.startswith(prefix + "/")
                 for prefix in protected_prefixes
             )
             is_protected = under_prefix or key in protected_exact
             if not is_protected:
-                continue
-            if key in safe_controls:
-                continue
+                pytest.fail(f"Unclassified hosted API operation: {method.upper()} {path}")
             if path.startswith("/v1/vaultops/writes/kill-switch"):
-                continue
+                pytest.fail(f"Safety control is missing from explicitly_unheld: {method.upper()} {path}")
             if method == "post" and path.startswith("/v1/trajectories/") and path.endswith("/revoke"):
+                classified.add(key)
                 continue
             if method == "post" and path.startswith("/v1/rl/jobs/") and path.endswith("/interrupt"):
+                classified.add(key)
                 continue
 
             assert "503" in operation.get("responses", {}), (method, path, "live")
@@ -314,7 +328,14 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
             )
             concrete_path = re.sub(r"\{[^}]+\}", "matrix-id", path)
             operations.append((method, concrete_path, path))
+            classified.add(key)
 
+    assert classified == {
+        (method, path)
+        for path, path_item in app.openapi()["paths"].items()
+        for method in path_item
+        if method in {"get", "post", "put", "patch", "delete"}
+    }
     assert operations
     with TestClient(app) as client:
         for method, path, template in operations:
