@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from packages.products.forgeproof.pilot_cage import ForgeProofPilotCage
+from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION, ForgeProofPilotCage
 
 _cage: ForgeProofPilotCage | None = None
 _database_url: str | None = None
@@ -26,6 +26,62 @@ def _is_auth_enforced(request: Request) -> bool:
 def _require_tenant_match(request: Request, tenant_id: str, owner: str) -> None:
     if _is_auth_enforced(request) and tenant_id != owner:
         raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+
+
+def _bundle_has_source_linkage(bundle: dict[str, Any]) -> bool:
+    return any(
+        bundle.get(field)
+        for field in (
+            "source_family_id",
+            "source_ref",
+            "source_sha256",
+            "purpose_grant_bindings",
+        )
+    )
+
+
+def _bundle_has_active_exact_grants(
+    bundle: dict[str, Any], tenant_id: str, ledger
+) -> bool:
+    if bundle.get("proof_schema_version") != PROOF_SCHEMA_VERSION:
+        return False
+    source_ref = bundle.get("source_ref")
+    source_sha256 = bundle.get("source_sha256")
+    bindings = bundle.get("purpose_grant_bindings")
+    if (
+        not isinstance(bundle.get("source_family_id"), str)
+        or not bundle["source_family_id"]
+        or not isinstance(source_ref, str)
+        or not source_ref
+        or not isinstance(source_sha256, str)
+        or len(source_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in source_sha256)
+        or not isinstance(bindings, list)
+        or len(bindings) != 2
+        or any(not isinstance(binding, dict) for binding in bindings)
+        or {binding.get("purpose") for binding in bindings}
+        != {"evaluation", "retention"}
+    ):
+        return False
+    for binding in bindings:
+        grant_id = binding.get("grant_id")
+        if (
+            not isinstance(grant_id, str)
+            or not grant_id
+            or binding.get("source_ref") != source_ref
+            or binding.get("source_sha256") != source_sha256
+        ):
+            return False
+        grant = ledger.get(tenant_id, grant_id)
+        if (
+            grant is None
+            or grant.get("status") != "active"
+            or grant.get("purpose") != binding["purpose"]
+            or grant.get("source_ref") != source_ref
+            or grant.get("source_sha256") != source_sha256
+        ):
+            return False
+    return True
 
 
 def get_cage() -> ForgeProofPilotCage:
@@ -172,6 +228,19 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         resolved_tenant = tenant_id or owner
         _require_tenant_match(request, resolved_tenant, owner)
         bundles = get_cage().list_bundles(tenant_id=resolved_tenant)
+        linked_bundles = [bundle for bundle in bundles if _bundle_has_source_linkage(bundle)]
+        ledger = getattr(request.app.state, "purpose_consents", None)
+        if linked_bundles and ledger is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Purpose-grant verification is unavailable.",
+            )
+        bundles = [
+            bundle
+            for bundle in bundles
+            if not _bundle_has_source_linkage(bundle)
+            or _bundle_has_active_exact_grants(bundle, resolved_tenant, ledger)
+        ]
         return {"tenant_id": resolved_tenant, "count": len(bundles), "bundles": bundles}
 
     return api

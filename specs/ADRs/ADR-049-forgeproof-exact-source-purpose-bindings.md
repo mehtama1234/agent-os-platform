@@ -37,11 +37,19 @@ reference, and source digest match the bundle binding and committed tenant
 grant/withdrawal rows. Backups and exports remain a separate open deletion
 fanout. Hosted routes remain fail-closed.
 
+The bundle-list API rechecks exact evaluation and retention grants for each
+linked bundle before returning it. Unsupported, malformed, expired, withdrawn,
+or mismatched linked records are omitted; if the ledger is unavailable while
+linked records exist, the read returns 503. Unlinked local synthetic bundles
+remain readable under their tenant retention policy.
+
 ## Consequences
 
 - The trajectory verifier can distinguish stored identity integrity from
   current exact-source evaluation and retention authority, including a
   tombstone after grant withdrawal.
+- The bundle-list API does not expose linked bundle payloads after either exact
+  source-purpose grant becomes inactive, even when the bundle remains stored.
 - Existing v1 bundles remain stored under their configured retention horizon
   and fail closed as unsupported evidence; no data migration is required.
 - Legacy v1 bundles have no exact grant IDs, so a withdrawal cannot associate

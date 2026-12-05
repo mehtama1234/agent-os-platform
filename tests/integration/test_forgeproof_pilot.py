@@ -155,6 +155,92 @@ def test_verification_requires_explicit_tenant_retention_policy(tmp_path):
     assert cage.list_bundles("tenant_without_policy") == []
 
 
+def test_linked_bundle_reads_recheck_exact_active_purpose_grants(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from apps.api import forgeproof_pilot
+
+    tenant_id = "tenant-linked"
+    source_ref = "synthetic-source"
+    source_sha256 = "a" * 64
+    grants = {
+        "1" * 32: {
+            "status": "active", "purpose": "evaluation",
+            "source_ref": source_ref, "source_sha256": source_sha256,
+        },
+        "2" * 32: {
+            "status": "active", "purpose": "retention",
+            "source_ref": source_ref, "source_sha256": source_sha256,
+        },
+    }
+
+    class Ledger:
+        def get(self, tenant, grant_id):
+            assert tenant == tenant_id
+            return grants.get(grant_id)
+
+    cage = ForgeProofPilotCage(
+        db_path=tmp_path / "forgeproof-linked-list.sqlite3",
+        retention_days_by_tenant={tenant_id: 30},
+    )
+    task = cage.list_tasks()[0]
+    cage.verify_patch(
+        tenant_id,
+        task["task_id"],
+        task["clean_fix_code"],
+        source_family_id="family-synthetic",
+        source_ref=source_ref,
+        source_sha256=source_sha256,
+        purpose_grant_bindings=[
+            {
+                "grant_id": "1" * 32,
+                "purpose": "evaluation",
+                "source_ref": source_ref,
+                "source_sha256": source_sha256,
+            },
+            {
+                "grant_id": "2" * 32,
+                "purpose": "retention",
+                "source_ref": source_ref,
+                "source_sha256": source_sha256,
+            },
+        ],
+    )
+    cage.verify_patch(tenant_id, task["task_id"], task["clean_fix_code"])
+    monkeypatch.setattr(forgeproof_pilot, "get_cage", lambda: cage)
+    app = FastAPI()
+    app.state.purpose_consents = Ledger()
+    app.include_router(make_router())
+
+    with TestClient(app) as client:
+        response = client.get(
+            "/v1/forgeproof/pilot/bundles", params={"tenant_id": tenant_id}
+        )
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+
+        grants["1" * 32] = {**grants["1" * 32], "status": "withdrawn"}
+        response = client.get(
+            "/v1/forgeproof/pilot/bundles", params={"tenant_id": tenant_id}
+        )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["bundles"][0].get("source_family_id") is None
+
+        grants["1" * 32] = {**grants["1" * 32], "status": "active"}
+        grants["2" * 32] = {**grants["2" * 32], "status": "expired"}
+        response = client.get(
+            "/v1/forgeproof/pilot/bundles", params={"tenant_id": tenant_id}
+        )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+
+        del app.state.purpose_consents
+        response = client.get(
+            "/v1/forgeproof/pilot/bundles", params={"tenant_id": tenant_id}
+        )
+        assert response.status_code == 503
+
+
 def test_api_endpoints_and_adr012_auth_enforcement(tmp_path):
     tokens = {
         "tok_tenant_a": "tenant_a",
