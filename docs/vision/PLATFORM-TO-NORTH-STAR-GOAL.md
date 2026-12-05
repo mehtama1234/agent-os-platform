@@ -353,3 +353,11 @@ Hosted PostgreSQL restore, account-approved source authority/coverage, alert
 receiver/on-call, and partner study remain `not_run`. Continue the M3 exact-purpose
 route matrix and repository-owned restore/deletion reconciliation; do not treat
 synthetic rehearsal as hosted or partner evidence.
+
+**M3 consent-response privacy slice (ADR-066):** all `/v1/consents/grants`
+responses now carry `Cache-Control: no-store`, including grant creation and
+listing, which previously exposed source-bound ledger details to HTTP caching.
+The OpenAPI contract declares the success headers and remains aligned with the
+generated schema. Purpose-consent integration coverage passes (8 tests); this is
+a repo-local privacy control and does not close external authority, hosted
+rehearsal, or deletion gates.

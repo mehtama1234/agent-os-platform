@@ -48,6 +48,7 @@ def test_named_grantor_creates_idempotent_source_bound_grant(consent_client):
     body = grant_body()
     created = consent_client.post("/v1/consents/grants", headers=headers, json=body)
     assert created.status_code == 201, created.text
+    assert created.headers["cache-control"] == "no-store"
     record = created.json()
     assert record["status"] == "active"
     assert record["source_sha256"] == "b" * 64
@@ -102,6 +103,7 @@ def test_withdrawal_is_idempotent_and_blocks_active_grant(consent_client):
         params={"purpose": "evaluation", "source_ref": "source-batch-2026-12"},
     )
     assert listed.status_code == 200
+    assert listed.headers["cache-control"] == "no-store"
     assert listed.json()["grants"] == [record]
     ledger = consent_client.app.state.purpose_consents
     with pytest.raises(Exception, match="purpose consent records are immutable"):

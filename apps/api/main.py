@@ -724,7 +724,7 @@ def create_app(url=None, access=None):
                 return response
             response = await call_next(request)
             status_code = response.status_code
-            if request.url.path.startswith("/v1/source-families/"):
+            if request.url.path.startswith(("/v1/source-families/", "/v1/consents/grants")):
                 response.headers["Cache-Control"] = "no-store"
             return response
         finally:
@@ -825,6 +825,7 @@ def create_app(url=None, access=None):
         status_code=201,
         response_model=PurposeGrantRecord,
         responses={
+            201: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}},
             403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
             409: {"model": PilotError, "description": "Grant ID belongs to a different intent"},
         },
@@ -843,7 +844,10 @@ def create_app(url=None, access=None):
     @app.get(
         "/v1/consents/grants",
         response_model=PurposeGrantList,
-        responses=consent_authority_errors,
+        responses={
+            **consent_authority_errors,
+            200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}},
+        },
     )
     def list_purpose_grants(
         purpose: ConsentPurpose,
@@ -884,6 +888,7 @@ def create_app(url=None, access=None):
             404: {"model": PilotError, "description": "Purpose grant unavailable"},
             200: {
                 "headers": {
+                    "Cache-Control": {"schema": {"type": "string"}},
                     "X-Review-Events-Needs-Review": {"schema": {"type": "integer"}}
                 }
             },

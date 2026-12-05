@@ -3306,6 +3306,10 @@ paths:
       responses:
         '201':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -3358,6 +3362,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -3441,6 +3449,9 @@ paths:
         '200':
           description: Successful Response
           headers:
+            Cache-Control:
+              schema:
+                type: string
             X-Review-Events-Needs-Review:
               schema:
                 type: integer
