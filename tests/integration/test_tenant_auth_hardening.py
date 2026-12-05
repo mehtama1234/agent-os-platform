@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+import pytest
 
 from apps.api.closed_loop import set_orchestrator
 from apps.api.main import create_app
@@ -23,6 +26,23 @@ ACCESS_MAP = {
 
 def _auth_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+def _authorize_tito_capture(client, path, body, owner, headers):
+    body = {**body, "tenant_id": owner, "source_ref": "synthetic-auth-tito"}
+    prepared = client.post(path + "/prepare", headers=headers, json=body)
+    assert prepared.status_code == 200, prepared.text
+    source_sha256 = prepared.json()["source_sha256"]
+    ids = {purpose: uuid4().hex for purpose in prepared.json()["purposes_required"]}
+    for purpose, grant_id in ids.items():
+        client.app.state.purpose_consents.create(owner, "synthetic-operator", {
+            "grant_id": grant_id, "purpose": purpose, "source_ref": body["source_ref"],
+            "source_sha256": source_sha256, "agreement_ref": "synthetic-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=1),
+        })
+    return {**body, "inference_grant_id": ids["inference"],
+            "provider_processing_grant_id": ids["provider_processing"],
+            "retention_grant_id": ids["retention"]}
 
 
 def _build_hardened_app(tmp_path, monkeypatch):
@@ -266,14 +286,14 @@ def test_tito_gateway_cross_tenant_isolation(tmp_path, monkeypatch):
         turn_a = client.post(
             "/v1/tito/turns",
             headers=headers_a,
-            json={
+            json=_authorize_tito_capture(client, "/v1/tito/turns", {
                 "run_id": "run-tenant-a",
                 "turn_index": 0,
                 "policy_version": 1,
                 "prompt_token_ids": [1, 2, 3],
                 "output_token_ids": [4, 5],
                 "sampling_logprobs": [-0.1, -0.2],
-            },
+            }, "tenant_a", headers_a),
         )
         assert turn_a.status_code == 200
         assert turn_a.json()["tenant_id"] == "tenant_a"
@@ -338,6 +358,50 @@ def test_tito_gateway_cross_tenant_isolation(tmp_path, monkeypatch):
         assert ok_eval.json()["tenant_id"] == "tenant_a"
 
 
+def test_tito_turns_survive_api_restart_and_remain_tenant_scoped(tmp_path, monkeypatch):
+    app = _build_hardened_app(tmp_path, monkeypatch)
+    headers_a = _auth_header("tok_a_1234567890")
+    headers_b = _auth_header("tok_b_1234567890")
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/tito/turns",
+            headers=headers_a,
+            json=_authorize_tito_capture(client, "/v1/tito/turns", {
+                "run_id": "durable-tito-run",
+                "turn_index": 0,
+                "policy_version": 2,
+                "prompt_token_ids": [10, 20],
+                "output_token_ids": [30],
+                "sampling_logprobs": [-0.25],
+            }, "tenant_a", headers_a),
+        )
+        assert response.status_code == 200, response.text
+
+    # A fresh app and gateway emulate a process restart against the same DB.
+    app_after_restart = _build_hardened_app(tmp_path, monkeypatch)
+    with TestClient(app_after_restart) as client:
+        restored = client.get("/v1/tito/runs/durable-tito-run", headers=headers_a)
+        assert restored.status_code == 200, restored.text
+        assert restored.json()["turn_count"] == 1
+        assert restored.json()["turns"][0]["prompt_token_ids"] == [10, 20]
+        appended = client.post(
+            "/v1/tito/turns",
+            headers=headers_a,
+            json=_authorize_tito_capture(client, "/v1/tito/turns", {
+                "run_id": "durable-tito-run",
+                "turn_index": 1,
+                "policy_version": 2,
+                "prompt_token_ids": [10, 20, 30, 40],
+                "output_token_ids": [50],
+                "sampling_logprobs": [-0.1],
+            }, "tenant_a", headers_a),
+        )
+        assert appended.status_code == 200, appended.text
+        assert appended.json()["extends_prev_turn"] is True
+        assert client.get("/v1/tito/runs", headers=headers_b).json()["runs"] == []
+        assert client.get("/v1/tito/runs/durable-tito-run", headers=headers_b).status_code == 403
+
+
 def test_citedesk_pilot_and_closed_loop_cross_tenant_isolation(tmp_path, monkeypatch):
     app = _build_hardened_app(tmp_path, monkeypatch)
     headers_a = _auth_header("tok_a_1234567890")
@@ -378,8 +442,10 @@ def test_citedesk_pilot_and_closed_loop_cross_tenant_isolation(tmp_path, monkeyp
                 "as_of": "2026-05-15T12:00:00Z",
             },
         )
-        assert ok_policy.status_code == 200
-        assert ok_policy.json()["tenant_id"] == "tenant_a"
+        # Hosted policy resolution requires an exact, active operation grant.
+        # Tenant authentication alone must not authorize a policy lookup.
+        assert ok_policy.status_code == 403
+        assert ok_policy.headers["Cache-Control"] == "no-store"
 
         # Closed-loop pipeline
         run_a = client.post(
@@ -443,7 +509,6 @@ def test_unauthenticated_dev_mode_backwards_compatible(tmp_path):
     set_orchestrator(ClosedLoopOrchestrator(db_path=tmp_path / "closed_loop_dev.sqlite3"))
     app = create_app(
         url="sqlite+aiosqlite:///" + (tmp_path / "dev.sqlite3").as_posix(),
-        access={},
     )
     with TestClient(app) as client:
         assert client.get("/v1/vaultops/writes/intents").status_code == 200
@@ -453,3 +518,78 @@ def test_unauthenticated_dev_mode_backwards_compatible(tmp_path):
             client.get("/v1/platform/closed-loop/cycles", params={"tenant_id": "acme"}).status_code
             == 200
         )
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_hosted_environment_requires_tenant_credentials(monkeypatch, environment):
+    from apps.api.runtime_config import load_runtime_config
+
+    monkeypatch.setenv("AGENT_ENV", environment)
+    monkeypatch.delenv("AGENT_TENANT_KEYS", raising=False)
+    with pytest.raises(ValueError, match="AGENT_TENANT_KEYS is required"):
+        load_runtime_config()
+
+
+@pytest.mark.parametrize(
+    "access, message",
+    [
+        ({"tenant": "short"}, "at least 24 characters"),
+        (
+            {"tenant_a": "a-unique-long-tenant-secret-0001", "tenant_b": "a-unique-long-tenant-secret-0001"},
+            "must be unique",
+        ),
+        ({}, "must define tenants"),
+    ],
+)
+def test_hosted_environment_rejects_weak_or_reused_credentials(
+    tmp_path, monkeypatch, access, message
+):
+    monkeypatch.setenv("AGENT_ENV", "production")
+    monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", "{}")
+    with pytest.raises(ValueError, match=message):
+        create_app(
+            url="sqlite+aiosqlite:///" + (tmp_path / "invalid-keys.sqlite3").as_posix(),
+            access=access,
+        )
+
+
+def test_simulated_refund_provider_is_disabled_in_production(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_ENV", "production")
+    monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", "{}")
+    access = {
+        "tenant_a": {
+            "coordinator": "tenant-a-coordinator-token-unique-24chars"
+        }
+    }
+    app = create_app(
+        url="sqlite+aiosqlite:///" + (tmp_path / "production.sqlite3").as_posix(),
+        access=access,
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/vaultops/writes/execute",
+            headers=_auth_header(access["tenant_a"]["coordinator"]),
+            json={
+                "tenant_id": "tenant_a",
+                "charge_id": "ch_simulation_guard",
+                "claim_id": "claim_simulation_guard",
+                "ticket_id": "ticket_simulation_guard",
+                "amount_cents": 100,
+            },
+        )
+        tito_response = client.post(
+            "/v1/tito/turns",
+            headers=_auth_header(access["tenant_a"]["coordinator"]),
+            json={
+                "run_id": "run_unverified_provider",
+                "turn_index": 0,
+                "policy_version": 1,
+                "prompt_token_ids": [1],
+                "output_token_ids": [2],
+                "sampling_logprobs": [-0.1],
+            },
+        )
+    assert response.status_code == 503
+    assert "purpose-specific consent" in response.json()["detail"]
+    assert tito_response.status_code == 503
+    assert "purpose-specific consent" in tito_response.json()["detail"]

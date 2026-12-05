@@ -1,20 +1,25 @@
 import asyncio
+import hashlib
 import hmac
 import json
+import logging
 import os
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import APIKeyCookie, APIKeyHeader
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy import select
 
 from packages.core import AgentRun, EvalRun, RLJob
-from packages.core.database import Conflict, Journal, records
+from packages.core.database import Conflict, Journal, records, set_tenant_context
 from packages.core.policy import get_policy
 from packages.core.schemas import (
     Approval,
@@ -36,6 +41,26 @@ from packages.plane3_flywheel.harness_optimizer import ablate, apply_trigger_gat
 from packages.plane3_flywheel.heldout import evaluate, freeze_case
 from packages.plane3_flywheel.lineage import episode_origin
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
+from packages.plane3_flywheel.trajectory_manifest import TrajectoryManifest
+from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
+from packages.plane3_flywheel.integrity_index import (
+    IntegrityReceiptConflict,
+    TrajectoryIntegrityIndex,
+    manifest_digest,
+    receipt_payload,
+)
+from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
+from packages.plane3_flywheel.training_consent import (
+    TrainingInvalidationStore,
+    ProviderDeletionEvidenceStore,
+    training_source_digest,
+)
+from packages.plane3_flywheel.trajectory_store import TrajectoryStore
+from packages.plane3_flywheel.split_registry import (
+    FreezeSplitRequest,
+    freeze_grouped_split,
+)
+from packages.plane3_flywheel.split_store import SplitStore
 from packages.plane3_flywheel.tinker_adapter import (
     IncompatibleTrainingTarget,
     learner_for,
@@ -54,16 +79,134 @@ from .shadow_contract import (
     ReviewHistory,
     ShadowReport,
 )
-from .shadow_reviews import ReviewStore
-from .vaultops_studies import study_routes
+from .shadow_reviews import ReviewStore, purge_review_events_for_grant
+from .vaultops_studies import purge_expired_studies, study_routes
+from .tito_retention import purge_tito_turns_for_inactive_grants
 from .runtime_config import (
     load_runtime_config,
     parse_json_mapping,
     validate_reviewer_config,
+    validate_tenant_keys,
+    validate_forgeproof_retention_days,
+    validate_product_artifact_retention_days,
+    validate_purpose_consent_use_retention_days,
+    validate_slo_thresholds,
+    validate_slo_alert_webhooks,
 )
+
+HOSTED_SYNTHETIC_ROUTES = frozenset(
+    {("GET", "/v1/citedesk/pilot/corpus")}
+)
+HOSTED_ROUTE_EXACT_PURPOSE_CONTROLS = frozenset(
+    {
+        ("POST", "/v1/citedesk/pilot/query"),
+        ("POST", "/v1/citedesk/pilot/policy/resolve"),
+        ("POST", "/v1/citedesk/pilot/verify"),
+    }
+)
+HOSTED_ROUTE_PREPARATION_ONLY = frozenset(
+    {
+        ("POST", "/v1/citedesk/pilot/query/prepare"),
+        ("POST", "/v1/citedesk/pilot/policy/resolve/prepare"),
+        ("POST", "/v1/citedesk/pilot/verify/prepare"),
+    }
+)
+NO_STORE_ROUTE_TEMPLATES = frozenset(
+    {
+        "/v1/trajectories/{trajectory_id}/revoke",
+        "/v1/rl/jobs/{key}/interrupt",
+        "/v1/rl/kill-switch",
+        "/v1/vaultops/writes/kill-switch",
+        "/v1/session",
+        "/v1/platform/slo",
+    }
+)
+CACHE_CONTROL_NO_STORE_HEADER = {
+    "Cache-Control": {
+        "description": "Prevents caching tenant-scoped control or revocation state.",
+        "schema": {"type": "string", "example": "no-store"},
+    }
+}
+
+
+def hosted_purpose_consent_required(environment: str, method: str, path: str) -> bool:
+    """Return whether a hosted route remains fail-closed pending purpose coverage.
+
+    Keep this policy independent from the HTTP middleware so the registered
+    route matrix can be audited as the API surface evolves.
+    """
+    if environment not in {"staging", "production"}:
+        return False
+    method = method.upper()
+    if (
+        (method, path) in HOSTED_SYNTHETIC_ROUTES
+        or (method, path) in HOSTED_ROUTE_EXACT_PURPOSE_CONTROLS
+        or (method, path) in HOSTED_ROUTE_PREPARATION_ONLY
+    ):
+        return False
+
+    def under(prefix: str) -> bool:
+        return path == prefix or path.startswith(prefix + "/")
+
+    if under("/v1/vaultops/studies") or under("/v1/vaultops/shadow"):
+        return True
+    if under("/v1/vaultops/routing"):
+        return True
+    if under("/v1/vaultops/writes") and not under("/v1/vaultops/writes/kill-switch"):
+        return True
+    if under("/v1/trajectories"):
+        return not (method == "POST" and path.endswith("/revoke"))
+    if under("/v1/trajectory-splits"):
+        return True
+    if under("/v1/runs") or path == "/v1/proxy/execute":
+        return True
+    if path == "/v1/rl/jobs" or (
+        path.startswith("/v1/rl/jobs/") and not path.endswith("/interrupt")
+    ):
+        return True
+    if any(
+        under(prefix)
+        for prefix in (
+            "/v1/tito",
+            "/v1/platform/closed-loop",
+            "/v1/flywheel/fast-loop",
+            "/v1/forgeproof/pilot",
+            "/v1/citedesk/pilot",
+        )
+    ):
+        return True
+    return (method, path) in {
+        ("POST", "/v1/skills/ablate"),
+        ("POST", "/v1/evals/score"),
+    }
 from .telemetry import PilotTelemetry
+from .service_telemetry import ServiceTelemetry, evaluate_slo
+from .service_slo_alerts import ServiceSloAlertDispatcher
+from .vaultops_controls import VaultOpsWriteControls
+from .learning_controls import LearningControls
+from .purpose_consent import (
+    GrantConflict,
+    InvalidGrant,
+    PurposeConsentLedger,
+    ConsentPurpose,
+    PurposeGrantInput,
+    PurposeGrantList,
+    PurposeGrantRecord,
+    PurposeGrantWithdrawal,
+)
+from .citedesk_evidence import CiteDeskEvidenceStore
+from packages.plane3_flywheel.source_family_registry import (
+    SourceFamilyConflict,
+    SourceFamilyRegistry,
+    SourceFamilyRegistrationInput,
+    SourceFamilyWithdrawalInput,
+)
 from .release_cohorts import reserve
-from .vaultops_releases import KEY as RELEASE_STATE_KEY, release_routes
+from .vaultops_releases import (
+    KEY as RELEASE_STATE_KEY,
+    release_routes,
+    scrub_release_artifacts_for_job,
+)
 from .proxy import execute_preview
 from .runs import advance, approve, emit
 from . import (
@@ -74,8 +217,10 @@ from . import (
     tito_gateway,
     vaultops_writes,
 )
+from .tito_proxy import HttpTitoProxy
 
 TERMINAL = {"succeeded", "failed", "blocked_by_monitor"}
+logger = logging.getLogger(__name__)
 
 
 class FreshRollouts(BaseModel):
@@ -91,16 +236,115 @@ class TrainingRequest(RLJob):
     fresh_rollouts: FreshRollouts | None = None
 
 
-class Ablation(EvalRun):
+class TrajectoryRevocationRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class EvaluationRequest(EvalRun):
+    source_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=256,
+        description="Opaque source identifier bound by the evaluation grant",
+    )
+    evaluation_grant_id: str | None = Field(
+        default=None,
+        pattern=r"^[a-f0-9]{32}$",
+        description="Active evaluation grant bound to the canonical request payload digest",
+    )
+
+
+class ProviderDeletionEvidenceInput(BaseModel):
+    checkpoint_id_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    worklist_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    provider_code: str = Field(pattern="^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
+    outcome: str = Field(pattern="^(deleted_reported|absence_reported|retained_by_policy|unable_to_delete)$")
+    evidence_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    reason_code: str = Field(default="owner_attestation", pattern="^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
+
+
+class ProviderDeletionEvidenceReviewInput(BaseModel):
+    accepted: bool
+    reason_code: str = Field(pattern="^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
+
+
+class Ablation(EvaluationRequest):
     candidate: list[list[str]]
     skill_slug: str = "scoped-review"
 
 
+def authorize_evaluation_request(owner, body, response, purpose_consents):
+    """Authorize caller-supplied scoring inputs against their canonical digest."""
+    response.headers["Cache-Control"] = "no-store"
+    if not body.source_ref or not body.evaluation_grant_id:
+        raise HTTPException(
+            403,
+            "An exact evaluation grant is required for supplied evaluation data",
+        )
+    payload = body.model_dump(exclude={"source_ref", "evaluation_grant_id"})
+    source_sha256 = digest(payload)
+    grant = purpose_consents.get(owner, body.evaluation_grant_id)
+    if (
+        grant is None
+        or grant["status"] != "active"
+        or grant["purpose"] != "evaluation"
+        or grant["source_ref"] != body.source_ref
+        or grant["source_sha256"] != source_sha256
+    ):
+        raise HTTPException(
+            403,
+            "Evaluation grant does not authorize this exact evaluation payload",
+        )
+    return payload, {
+        "source_ref": body.source_ref,
+        "source_sha256": source_sha256,
+        "purpose": "evaluation",
+    }
+
+
 def create_app(url=None, access=None):
     runtime = load_runtime_config(explicit_access=access is not None)
+    database_url = url or os.getenv("DATABASE_URL", "sqlite+aiosqlite:///agent-os.sqlite3")
     journal = Journal(
-        url or os.getenv("DATABASE_URL", "sqlite+aiosqlite:///agent-os.sqlite3")
+        database_url
     )
+    write_controls = VaultOpsWriteControls(database_url)
+    learning_controls = LearningControls(database_url)
+    training_invalidations = TrainingInvalidationStore(database_url)
+    provider_deletion_evidence = ProviderDeletionEvidenceStore(database_url)
+
+    async def training_source_invalidation_reason(owner, source):
+        grant = purpose_consents.get(owner, source.get("training_grant_id", ""))
+        if grant is None:
+            return "grant_missing"
+        if (
+            grant["purpose"] != "training"
+            or grant["source_ref"] != source.get("run_id")
+            or grant["source_sha256"] != source.get("source_sha256")
+        ):
+            return "grant_mismatch"
+        if grant["status"] == "withdrawn":
+            return "grant_withdrawn"
+        if grant["status"] == "expired":
+            return "grant_expired"
+        current = await journal.load(owner, source.get("run_id", ""))
+        if current is None:
+            return "source_missing"
+        if training_source_digest(current[1]) != source.get("source_sha256"):
+            return "source_changed"
+        return None
+
+    async def training_sources_active(owner, sources, job=None):
+        for source in sources:
+            reason = await training_source_invalidation_reason(owner, source)
+            if reason:
+                if job and source.get("training_grant_id") and source.get(
+                    "source_sha256"
+                ):
+                    training_invalidations.record(owner, job, source, reason)
+                return False
+        return True
+
     tokens = (
         access
         if access is not None
@@ -108,19 +352,116 @@ def create_app(url=None, access=None):
             os.getenv("AGENT_TENANT_KEYS", "{}"), "AGENT_TENANT_KEYS"
         )
     )
+    validate_tenant_keys(tokens, runtime.environment)
+    forgeproof_retention_days = parse_json_mapping(
+        os.getenv("FORGEPROOF_RETENTION_DAYS", "{}"),
+        "FORGEPROOF_RETENTION_DAYS",
+    )
+    validate_forgeproof_retention_days(forgeproof_retention_days, tokens.keys())
+    product_artifact_retention_days = parse_json_mapping(
+        os.getenv("PRODUCT_ARTIFACT_RETENTION_DAYS", "{}"),
+        "PRODUCT_ARTIFACT_RETENTION_DAYS",
+    )
+    validate_product_artifact_retention_days(product_artifact_retention_days, tokens.keys())
+    purpose_use_retention_days = parse_json_mapping(
+        os.getenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", "{}"),
+        "PURPOSE_CONSENT_USE_RETENTION_DAYS",
+    )
+    validate_purpose_consent_use_retention_days(purpose_use_retention_days, tokens.keys())
+    purpose_consents = PurposeConsentLedger(database_url, purpose_use_retention_days)
+    citedesk_artifact_key = os.getenv("CITEDESK_ARTIFACT_KEY")
+    citedesk_evidence_store = (
+        CiteDeskEvidenceStore(database_url, citedesk_artifact_key, purpose_consents)
+        if citedesk_artifact_key
+        else None
+    )
+    slo_thresholds = parse_json_mapping(
+        os.getenv("PILOT_SLO_THRESHOLDS", "{}"), "PILOT_SLO_THRESHOLDS"
+    )
+    validate_slo_thresholds(slo_thresholds, tokens.keys())
+    slo_alert_webhooks = parse_json_mapping(
+        os.getenv("PILOT_SLO_ALERT_WEBHOOKS", "{}"),
+        "PILOT_SLO_ALERT_WEBHOOKS",
+    )
+    validate_slo_alert_webhooks(
+        slo_alert_webhooks, tokens.keys(), threshold_tenants=slo_thresholds
+    )
     policy = get_policy()
 
     @asynccontextmanager
     async def lifespan(app):
         await journal.open()
+        closed_loop.configure_database(database_url)
+        fast_loop.configure_database(database_url)
+        forgeproof_pilot.configure_database(database_url)
+        vaultops_writes.reset_write_runtime(db_url=database_url)
+        tito_proxy = None
+        tito_upstream = os.getenv("TITO_UPSTREAM_URL")
+        if tito_upstream:
+            if runtime.environment in {"staging", "production"} and not tito_upstream.startswith("https://"):
+                raise RuntimeError("TITO_UPSTREAM_URL must use HTTPS in staging and production")
+            tito_proxy = HttpTitoProxy(tito_upstream, os.getenv("TITO_UPSTREAM_API_KEY"))
+            try:
+                negotiated = await tito_proxy.negotiate()
+                tito_gateway.reset_gateway(
+                    provider=negotiated["provider"],
+                    base_checkpoint=negotiated["model"],
+                    sampling_checkpoint=negotiated["sampling_checkpoint"],
+                    tokenizer_revision=negotiated["tokenizer_revision"],
+                    capabilities=tito_proxy.capabilities,
+                )
+            except Exception:
+                await tito_proxy.close()
+                await journal.engine.dispose()
+                raise
+        app.state.tito_proxy = tito_proxy
+        recovery_worker = None
+        telemetry_retention_worker = None
+        slo_alert_worker = None
+        if (
+            runtime.environment in {"staging", "production"}
+            and tokens
+            and vaultops_writes.live_recovery_provider_ready()
+        ):
+            recovery_worker = asyncio.create_task(
+                vaultops_writes.run_outbox_worker(tokens.keys(), controls=write_controls)
+            )
+        if runtime.environment in {"staging", "production"} and tokens:
+            telemetry_retention_worker = asyncio.create_task(
+                service_telemetry.run_retention_worker(list(tokens.keys()))
+            )
+        if runtime.environment in {"staging", "production"} and (
+            set(slo_thresholds) & set(slo_alert_webhooks)
+        ):
+            slo_alert_worker = asyncio.create_task(slo_alert_dispatcher.run_worker())
         try:
             yield
         finally:
+            if tito_proxy is not None:
+                await tito_proxy.close()
+            if recovery_worker is not None:
+                recovery_worker.cancel()
+                await asyncio.gather(recovery_worker, return_exceptions=True)
+            if telemetry_retention_worker is not None:
+                telemetry_retention_worker.cancel()
+                await asyncio.gather(
+                    telemetry_retention_worker, return_exceptions=True
+                )
+            if slo_alert_worker is not None:
+                slo_alert_worker.cancel()
+                await asyncio.gather(slo_alert_worker, return_exceptions=True)
             await journal.engine.dispose()
 
     app = FastAPI(title="Agent OS", lifespan=lifespan)
     app.state.journal = journal
+    app.state.tito_proxy = None
     reviews = ReviewStore(journal.engine, runtime.audit_page_size)
+    app.state.vaultops_reviews = reviews
+    trajectories = TrajectoryStore(journal.engine)
+    adjudication_receipts = VaultOpsReceiptStore(journal.engine)
+    splits = SplitStore(journal.engine)
+    app.state.trajectories = trajectories
+    app.state.splits = splits
 
     tenant_header = APIKeyHeader(
         name="Authorization",
@@ -136,10 +477,231 @@ def create_app(url=None, access=None):
         os.getenv("VAULTOPS_STUDY_REVIEWERS", "{}"), "VAULTOPS_STUDY_REVIEWERS"
     )
     validate_reviewer_config(tokens, blind_reviewers)
-    telemetry = PilotTelemetry()
+    source_family_registry = SourceFamilyRegistry(journal.engine)
+    evidence_verifier = TrajectoryEvidenceVerifier(
+        journal.engine,
+        adjudication_receipts,
+        purpose_consents,
+        blind_reviewers,
+        citedesk_evidence_store,
+        source_family_registry,
+    )
+    integrity_index = TrajectoryIntegrityIndex(journal.engine)
+    purpose_grantors = parse_json_mapping(
+        os.getenv("AGENT_PURPOSE_GRANTORS", "{}"), "AGENT_PURPOSE_GRANTORS"
+    )
+    if not isinstance(purpose_grantors, dict) or any(
+        not isinstance(names, list)
+        or not names
+        or not all(isinstance(name, str) and name for name in names)
+        for names in purpose_grantors.values()
+    ):
+        raise ValueError("AGENT_PURPOSE_GRANTORS must map tenants to non-empty operator-name lists")
+    if set(purpose_grantors) - set(tokens):
+        raise ValueError("AGENT_PURPOSE_GRANTORS contains an unknown tenant")
+    for grantor_tenant, operators in purpose_grantors.items():
+        tenant_credentials = tokens[grantor_tenant]
+        named_credentials = (
+            tenant_credentials if isinstance(tenant_credentials, dict) else {}
+        )
+        if not set(operators).issubset(named_credentials):
+            raise ValueError(
+                "AGENT_PURPOSE_GRANTORS must name operators with tenant credentials"
+            )
+    telemetry = PilotTelemetry(journal.engine)
+    service_telemetry = ServiceTelemetry(journal.engine)
+    slo_alert_dispatcher = ServiceSloAlertDispatcher(
+        journal.engine, service_telemetry, slo_thresholds, slo_alert_webhooks
+    )
     app.state.runtime = runtime
     app.state.telemetry = telemetry
+    app.state.service_telemetry = service_telemetry
+    app.state.service_slo_alerts = slo_alert_dispatcher
+    app.state.vaultops_write_controls = write_controls
+    app.state.learning_controls = learning_controls
+    app.state.purpose_consents = purpose_consents
+    app.state.citedesk_evidence_store = citedesk_evidence_store
+    app.state.trajectory_integrity_index = integrity_index
+    app.state.source_family_registry = source_family_registry
+    app.state.training_invalidations = training_invalidations
+    app.state.provider_deletion_evidence = provider_deletion_evidence
+    app.state.vaultops_adjudication_receipts = adjudication_receipts
     app.state.auth_enforced = bool(tokens)
+
+    async def scrub_revoked_training_job(
+        owner: str,
+        job_id: str,
+        *,
+        grant_id: str | None = None,
+        source_run_id: str | None = None,
+        source_run_ids: set[str] | None = None,
+        reason: str,
+    ) -> dict | None:
+        """Tombstone application-side job payloads derived from a revoked source."""
+        key = "job-" + job_id
+        for _ in range(3):
+            loaded = await journal.load(owner, key)
+            if loaded is None:
+                return None
+            revision, job = loaded
+            if not isinstance(job, dict):
+                return None
+            if job.get("payload_purged"):
+                await scrub_release_artifacts_for_job(journal, owner, job_id, reason)
+                return job
+            source_manifest = job.get("source_manifest", [])
+            if not isinstance(source_manifest, list):
+                return None
+            all_sources = [
+                source for source in source_manifest if isinstance(source, dict)
+            ]
+            used_sources = [
+                source
+                for source in all_sources
+                if source.get("used_for_update")
+            ]
+            matched = [
+                source
+                for source in all_sources
+                if (grant_id and source.get("training_grant_id") == grant_id)
+                or (source_run_id and source.get("run_id") == source_run_id)
+                or (source_run_ids and source.get("run_id") in source_run_ids)
+            ]
+            legacy_source_values = job.get("source_run_ids", [])
+            legacy_source_match_ids = sorted(
+                source_run_ids
+                & {
+                    value
+                    for value in legacy_source_values
+                    if isinstance(value, str)
+                }
+            ) if source_run_ids and isinstance(legacy_source_values, list) else []
+            legacy_source_match = bool(
+                source_run_id
+                and isinstance(job.get("source_run_ids"), list)
+                and source_run_id in job["source_run_ids"]
+            ) or bool(legacy_source_match_ids)
+            if not matched and not legacy_source_match:
+                return None
+
+            checkpoint = job.get("checkpoint") or {}
+            checkpoint_ref = checkpoint.get("checkpoint_id") or checkpoint.get("path")
+            event_job = {**job, "job_id": job.get("job_id", job_id)}
+            binding_material = sorted(
+                (
+                    str(source.get("run_id", "")),
+                    str(source.get("source_sha256", "")),
+                    str(source.get("training_grant_id", "")),
+                )
+                for source in all_sources
+            )
+            if legacy_source_match:
+                legacy_ids = legacy_source_match_ids or [source_run_id or ""]
+                binding_material.extend((run_id, "legacy", "") for run_id in legacy_ids)
+                binding_material.sort()
+            for source in all_sources:
+                if not all(
+                    isinstance(source.get(field), str) and source.get(field)
+                    for field in ("run_id", "source_sha256", "training_grant_id")
+                ):
+                    continue
+                source_matches = source in matched
+                training_invalidations.record(
+                    owner,
+                    event_job,
+                    source,
+                    reason if source_matches else "derived_checkpoint_purged",
+                )
+
+            tombstone = {
+                "job_id": job_id,
+                "tenant_id": owner,
+                "status": "revoked",
+                "availability": "revoked",
+                "checkpoint": None,
+                "payload_purged": True,
+                "payload_purged_at": datetime.now(timezone.utc).isoformat(),
+                "purge_reason_code": reason,
+                "source_bindings_sha256": digest(binding_material),
+                "checkpoint_sha256": digest(checkpoint_ref) if checkpoint_ref else None,
+                "application_payload_erased": True,
+                "external_checkpoint_deletion": "not_verified",
+            }
+            for nested_key in ("holdout", "vaultops_evaluation"):
+                nested = job.get(nested_key)
+                candidate_ref = (
+                    nested.get("candidate_checkpoint")
+                    if isinstance(nested, dict)
+                    else None
+                )
+                if candidate_ref:
+                    tombstone[nested_key] = {
+                        "candidate_checkpoint": "sha256:" + digest(candidate_ref)
+                    }
+            try:
+                await journal.save(owner, key, revision, tombstone)
+                await scrub_release_artifacts_for_job(journal, owner, job_id, reason)
+                tombstone["invalidation_events"] = training_invalidations.list_for_job(
+                    owner, job_id
+                )
+                return tombstone
+            except Conflict:
+                continue
+        return None
+
+    async def scrub_training_jobs_for_revocation(
+        owner: str,
+        *,
+        grant_id: str | None = None,
+        source_run_id: str | None = None,
+        source_run_ids: set[str] | None = None,
+        reason: str,
+    ) -> int:
+        async with journal.engine.connect() as connection:
+            await set_tenant_context(connection, owner)
+            job_ids = (
+                await connection.execute(
+                    select(records.c.id).where(
+                        records.c.tenant == owner,
+                        records.c.id.like("job-%"),
+                    )
+                )
+            ).scalars().all()
+        scrubbed = 0
+        for key in job_ids:
+            if await scrub_revoked_training_job(
+                owner,
+                key.removeprefix("job-"),
+                grant_id=grant_id,
+                source_run_id=source_run_id,
+                source_run_ids=source_run_ids,
+                reason=reason,
+            ):
+                scrubbed += 1
+        return scrubbed
+
+    def hosted_purpose_consent_gate(request: Request) -> bool:
+        """Fail closed until each hosted data purpose has a durable grant registry."""
+        return hosted_purpose_consent_required(
+            runtime.environment, request.method, request.url.path
+        )
+
+    hosted_purpose_response = {
+        503: {
+            "model": PilotError,
+            "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+        }
+    }
+
+    def authenticated_identity(auth: str):
+        if runtime.allow_demo_auth and not tokens and not auth:
+            return "demo", None
+        for name, grant in tokens.items():
+            credentials = grant if isinstance(grant, dict) else {None: grant}
+            for operator, key in credentials.items():
+                if key and hmac.compare_digest(auth.encode(), key.encode()):
+                    return name, operator
+        return None
 
     def identify(
         request: Request,
@@ -147,18 +709,78 @@ def create_app(url=None, access=None):
         session_key=Depends(tenant_cookie),
     ):
         auth = (authorization or "").removeprefix("Bearer ") or session_key or ""
-        if not tokens and not auth:
-            return "demo"
-        for name, grant in tokens.items():
-            credentials = grant if isinstance(grant, dict) else {None: grant}
-            for operator, key in credentials.items():
-                if key and hmac.compare_digest(auth.encode(), key.encode()):
-                    request.state.operator = operator
-                    request.state.blind_reviewer = operator in blind_reviewers.get(
-                        name, []
+        identity = authenticated_identity(auth)
+        if identity is None:
+            raise HTTPException(401, "Tenant credential required")
+        owner, operator = identity
+        request.state.tenant_id = owner
+        request.state.operator = operator
+        request.state.blind_reviewer = operator in blind_reviewers.get(owner, [])
+        return owner
+
+    @app.middleware("http")
+    async def collect_service_metrics(request: Request, call_next):
+        started = time.perf_counter()
+        status_code = 500
+        try:
+            if hosted_purpose_consent_gate(request):
+                auth = (
+                    (request.headers.get("authorization") or "").removeprefix("Bearer ")
+                    or request.cookies.get("agent_session")
+                    or ""
+                )
+                identity = authenticated_identity(auth)
+                if identity is None:
+                    status_code = 401
+                    response = JSONResponse(
+                        status_code=401,
+                        content={"detail": "Tenant credential required"},
                     )
-                    return name
-        raise HTTPException(401, "Tenant credential required")
+                    response.headers["Cache-Control"] = "no-store"
+                    return response
+                owner, operator = identity
+                request.state.tenant_id = owner
+                request.state.operator = operator
+                request.state.blind_reviewer = operator in blind_reviewers.get(
+                    owner, []
+                )
+                status_code = 503
+                response = JSONResponse(
+                    status_code=503,
+                    content={
+                        "detail": "This hosted data purpose is disabled until purpose-specific consent grants with scope and revocation are enforced."
+                    },
+                )
+                response.headers["Cache-Control"] = "no-store"
+                return response
+            response = await call_next(request)
+            status_code = response.status_code
+            if request.url.path.startswith(
+                (
+                    "/v1/source-families/",
+                    "/v1/consents/grants",
+                    "/v1/operator/provider-deletion-evidence",
+                    "/v1/citedesk/pilot",
+                    "/v1/tito",
+                )
+            ):
+                response.headers["Cache-Control"] = "no-store"
+            route_path = getattr(request.scope.get("route"), "path", None)
+            if route_path in NO_STORE_ROUTE_TEMPLATES:
+                response.headers["Cache-Control"] = "no-store"
+            return response
+        finally:
+            tenant_id = getattr(request.state, "tenant_id", None)
+            if tenant_id:
+                route = getattr(request.scope.get("route"), "path", "/unmatched")
+                elapsed_ms = max(0, int((time.perf_counter() - started) * 1000))
+                try:
+                    await service_telemetry.record(
+                        tenant_id, route, status_code, elapsed_ms
+                    )
+                except Exception:
+                    # Telemetry must never turn a successful pilot request into a failure.
+                    logger.exception("Failed to persist tenant request telemetry")
 
     def tenant(request: Request, owner=Depends(identify)):
         if getattr(request.state, "blind_reviewer", False):
@@ -167,11 +789,776 @@ def create_app(url=None, access=None):
             )
         return owner
 
+    def purpose_grantor(request: Request, owner=Depends(tenant)):
+        actor = getattr(request.state, "operator", None)
+        if actor not in purpose_grantors.get(owner, []):
+            raise HTTPException(403, "Configured purpose-grant authority required")
+        return owner, actor
+
+    def named_tenant_operator(request: Request, owner=Depends(tenant)):
+        actor = getattr(request.state, "operator", None)
+        if not actor:
+            raise HTTPException(403, "A named tenant operator credential is required")
+        return owner, actor
+
+    consent_authority_errors = {
+        403: {
+            "model": PilotError,
+            "description": "Configured purpose-grant authority required",
+        }
+    }
+
+    @app.post(
+        "/v1/operator/provider-deletion-evidence",
+        status_code=201,
+        responses={201: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
+    )
+    def report_provider_deletion_evidence(
+        body: ProviderDeletionEvidenceInput,
+        auth=Depends(named_tenant_operator),
+    ):
+        owner, actor = auth
+        event_id = uuid4().hex
+        try:
+            result = provider_deletion_evidence.report(
+                owner,
+                event_id=event_id,
+                actor_id=actor,
+                checkpoint_id_sha256=body.checkpoint_id_sha256,
+                worklist_sha256=body.worklist_sha256,
+                provider_code=body.provider_code,
+                outcome=body.outcome,
+                evidence_sha256=body.evidence_sha256,
+                reason_code=body.reason_code,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return result
+
+    @app.get(
+        "/v1/operator/provider-deletion-evidence/{submission_id}",
+        responses={200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
+    )
+    def get_provider_deletion_evidence(
+        submission_id: str, auth=Depends(named_tenant_operator)
+    ):
+        owner, _actor = auth
+        evidence = provider_deletion_evidence.get_submission(owner, submission_id)
+        if evidence is None:
+            raise HTTPException(404, "Provider deletion evidence submission not found")
+        return evidence
+
+    @app.post(
+        "/v1/operator/provider-deletion-evidence/{submission_id}/review",
+        responses={200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
+    )
+    def review_provider_deletion_evidence(
+        submission_id: str,
+        body: ProviderDeletionEvidenceReviewInput,
+        auth=Depends(named_tenant_operator),
+    ):
+        owner, actor = auth
+        try:
+            return provider_deletion_evidence.review(
+                owner,
+                event_id=uuid4().hex,
+                submission_id=submission_id,
+                actor_id=actor,
+                accepted=body.accepted,
+                reason_code=body.reason_code,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except IntegrityError as exc:
+            raise HTTPException(409, "Provider deletion submission has already been reviewed") from exc
+
+    @app.post(
+        "/v1/consents/grants",
+        status_code=201,
+        response_model=PurposeGrantRecord,
+        responses={
+            201: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}},
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            409: {"model": PilotError, "description": "Grant ID belongs to a different intent"},
+        },
+    )
+    def create_purpose_grant(
+        body: PurposeGrantInput, auth=Depends(purpose_grantor)
+    ):
+        owner, actor = auth
+        try:
+            return purpose_consents.create(owner, actor, body.model_dump())
+        except InvalidGrant as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except GrantConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get(
+        "/v1/consents/grants",
+        response_model=PurposeGrantList,
+        responses={
+            **consent_authority_errors,
+            200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}},
+        },
+    )
+    def list_purpose_grants(
+        purpose: ConsentPurpose,
+        source_ref: str = Query(..., min_length=1, max_length=256),
+        auth=Depends(purpose_grantor),
+    ):
+        owner, _ = auth
+        return {
+            "grants": purpose_consents.list(owner, purpose, source_ref),
+        }
+
+    @app.get(
+        "/v1/consents/grants/{grant_id}",
+        response_model=PurposeGrantRecord,
+        responses={
+            **consent_authority_errors,
+            404: {"model": PilotError, "description": "Purpose grant unavailable"},
+            200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}},
+        },
+    )
+    def get_purpose_grant(
+        grant_id: str,
+        response: Response,
+        auth=Depends(purpose_grantor),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        owner, _ = auth
+        grant = purpose_consents.get(owner, grant_id)
+        if grant is None:
+            raise HTTPException(404, "Purpose grant unavailable")
+        return grant
+
+    @app.post(
+        "/v1/consents/grants/{grant_id}/withdraw",
+        response_model=PurposeGrantRecord,
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            404: {"model": PilotError, "description": "Purpose grant unavailable"},
+            200: {
+                "headers": {
+                    "Cache-Control": {"schema": {"type": "string"}},
+                    "X-Review-Events-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Completion-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Completion-Keys-SHA256": {"schema": {"type": "string"}},
+                    "X-TITO-Provider-Outcome-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Provider-Outcome-Keys-SHA256": {"schema": {"type": "string"}},
+                    "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
+                }
+            },
+            202: {
+                "description": "Grant is withdrawn; TITO cleanup remains under review",
+                "headers": {
+                    "Cache-Control": {"schema": {"type": "string"}},
+                    "X-TITO-Completion-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Completion-Keys-SHA256": {"schema": {"type": "string"}},
+                    "X-TITO-Provider-Outcome-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Provider-Outcome-Keys-SHA256": {"schema": {"type": "string"}},
+                    "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
+                },
+            },
+        },
+    )
+    async def withdraw_purpose_grant(
+        grant_id: str,
+        body: PurposeGrantWithdrawal,
+        response: Response,
+        auth=Depends(purpose_grantor),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        owner, actor = auth
+        grant = purpose_consents.withdraw(owner, actor, grant_id, body.reason)
+        if grant is None:
+            raise HTTPException(404, "Purpose grant unavailable")
+        if (
+            grant.get("purpose") in {"inference", "provider_processing", "retention"}
+            and grant.get("status") == "withdrawn"
+        ):
+            tito_cleanup = await purge_tito_turns_for_inactive_grants(
+                journal.engine,
+                owner,
+                purpose_consents,
+                grant_id=grant_id,
+                apply=True,
+            )
+            response.headers["X-TITO-Completion-Needs-Review"] = str(
+                tito_cleanup["pending_completion_count"]
+            )
+            response.headers["X-TITO-Completion-Keys-SHA256"] = tito_cleanup[
+                "pending_completion_keys_sha256"
+            ]
+            response.headers["X-TITO-Cleanup-Status"] = tito_cleanup["status"]
+            response.headers["X-TITO-Provider-Outcome-Needs-Review"] = str(
+                tito_cleanup["ambiguous_provider_outcome_count"]
+            )
+            response.headers["X-TITO-Provider-Outcome-Keys-SHA256"] = tito_cleanup[
+                "ambiguous_provider_outcome_keys_sha256"
+            ]
+            if tito_cleanup["status"] != "complete":
+                response.status_code = 202
+        if citedesk_evidence_store is not None:
+            citedesk_evidence_store.purge_for_grant(owner, grant_id)
+        if (
+            grant.get("purpose") in {"evaluation", "retention"}
+            and grant.get("status") == "withdrawn"
+        ):
+            review_cleanup = await purge_review_events_for_grant(
+                journal.engine,
+                owner,
+                grant_id=grant_id,
+                source_ref=grant["source_ref"],
+                source_sha256=grant["source_sha256"],
+                apply=True,
+            )
+            response.headers["X-Review-Events-Needs-Review"] = str(
+                review_cleanup["unbound_legacy_review_count"]
+            )
+            forgeproof_pilot.get_cage().purge_for_grant(
+                owner, grant_id, purpose_consents
+            )
+            await purge_expired_studies(
+                journal,
+                owner,
+                purpose_consents=purpose_consents,
+                # Keep digest-bound receipts as minimal revocation evidence; the
+                # verifier reports them as revoked once any exact grant is withdrawn.
+                apply=True,
+            )
+        if grant.get("purpose") == "training" and grant.get("status") == "withdrawn":
+            await scrub_training_jobs_for_revocation(
+                owner,
+                grant_id=grant_id,
+                reason="grant_withdrawn",
+            )
+        return grant
+
+    @app.post(
+        "/v1/source-families/{source_family_id}",
+        status_code=201,
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            409: {"model": PilotError, "description": "Source-family ID is already bound"},
+        },
+    )
+    async def register_source_family(
+        source_family_id: str,
+        body: SourceFamilyRegistrationInput,
+        auth=Depends(purpose_grantor),
+    ):
+        """Record an immutable named-owner family claim for verifier resolution."""
+        owner, actor = auth
+        try:
+            return await source_family_registry.register(
+                owner,
+                source_family_id,
+                authority_ref=body.authority_ref,
+                authority_sha256=body.authority_sha256,
+                registered_by=actor,
+                members=[member.model_dump() for member in body.members],
+            )
+        except SourceFamilyConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get(
+        "/v1/source-families/{source_family_id}",
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            404: {"model": PilotError, "description": "Source family unavailable"},
+        },
+    )
+    async def read_source_family(
+        source_family_id: str,
+        auth=Depends(purpose_grantor),
+    ):
+        owner, _ = auth
+        registration = await source_family_registry.get(owner, source_family_id)
+        if registration is None:
+            raise HTTPException(404, "Source family unavailable")
+        return registration
+
+    @app.post(
+        "/v1/source-families/{source_family_id}/withdraw",
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            404: {"model": PilotError, "description": "Source family unavailable"},
+        },
+    )
+    async def withdraw_source_family(
+        source_family_id: str,
+        body: SourceFamilyWithdrawalInput,
+        auth=Depends(purpose_grantor),
+    ):
+        """Withdraw a source family, purge linked product evidence and derived artifacts, and report minimized lineage-review counts."""
+        owner, actor = auth
+        registration = await source_family_registry.withdraw(
+            owner,
+            source_family_id,
+            withdrawn_by=actor,
+            reason=body.reason,
+        )
+        if registration is None:
+            raise HTTPException(404, "Source family unavailable")
+        citedesk_purged = 0
+        forgeproof_purged = 0
+        cleanup_failures = []
+
+        if registration["status"] == "withdrawn" and citedesk_evidence_store is None:
+            cleanup_failures.append("citedesk")
+
+        async def attempt_cleanup(component, operation, fallback):
+            try:
+                result = operation()
+                if hasattr(result, "__await__"):
+                    result = await result
+                return result
+            except Exception:
+                logger.error(
+                    "Source-family withdrawal cleanup failed for component %s",
+                    component,
+                )
+                cleanup_failures.append(component)
+                return fallback
+
+        if registration["status"] == "withdrawn" and citedesk_evidence_store is not None:
+            citedesk_purged = await attempt_cleanup(
+                "citedesk",
+                lambda: citedesk_evidence_store.purge_for_source_family(
+                    owner, source_family_id
+                ),
+                0,
+            )
+        if registration["status"] == "withdrawn":
+            member_source_ids = {
+                member["record_id"]
+                for member in registration.get("members", [])
+                if isinstance(member, dict)
+                and isinstance(member.get("record_id"), str)
+            }
+            listed_source_ids = await attempt_cleanup(
+                "trajectory_source_inventory",
+                lambda: trajectories.list_source_family_ids(owner, source_family_id),
+                [],
+            )
+            affected_source_ids = member_source_ids | set(listed_source_ids)
+            training_jobs_purged = await attempt_cleanup(
+                "training_jobs",
+                lambda: scrub_training_jobs_for_revocation(
+                    owner,
+                    source_run_ids=affected_source_ids,
+                    reason="source_family_withdrawn",
+                ),
+                0,
+            )
+            forgeproof_purged = await attempt_cleanup(
+                "forgeproof",
+                lambda: forgeproof_pilot.get_cage().purge_for_source_family(
+                    owner, source_family_id
+                ),
+                0,
+            )
+            integrity_receipts_purged = await attempt_cleanup(
+                "trajectory_integrity_receipts",
+                lambda: integrity_index.purge_source_family(owner, source_family_id),
+                0,
+            )
+            trajectory_purge = await attempt_cleanup(
+                "trajectory_manifests",
+                lambda: trajectories.purge_source_family(owner, source_family_id),
+                {"purged": 0, "status": "review_required", "lineage_review_candidate_count": 0},
+            )
+            split_purge = await attempt_cleanup(
+                "trajectory_splits",
+                lambda: splits.purge_source_family(owner, source_family_id),
+                {"purged": 0, "status": "review_required", "lineage_review_candidate_count": 0},
+            )
+            vaultops_purge = await attempt_cleanup(
+                "vaultops_studies_and_receipts",
+                lambda: adjudication_receipts.purge_source_family(owner, source_family_id),
+                {"studies_purged": 0, "receipts_purged": 0},
+            )
+            scottystudio_runs_purged = await attempt_cleanup(
+                "scottystudio_runs",
+                lambda: source_family_registry.purge_scottystudio_runs(
+                    owner, source_family_id
+                ),
+                0,
+            )
+            closed_loop_purge = await attempt_cleanup(
+                "closed_loop_cycles",
+                lambda: closed_loop.get_orchestrator().purge_for_source_family(
+                    owner, source_family_id
+                ),
+                {
+                    "purged_count": 0,
+                    "purged_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                    "lineage_review_candidate_count": 0,
+                    "lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                },
+            )
+        else:
+            training_jobs_purged = 0
+            integrity_receipts_purged = 0
+            trajectory_purge = {"purged": 0, "status": "complete", "lineage_review_candidate_count": 0}
+            split_purge = {"purged": 0, "status": "complete", "lineage_review_candidate_count": 0}
+            vaultops_purge = {"studies_purged": 0, "receipts_purged": 0}
+            scottystudio_runs_purged = 0
+            closed_loop_purge = {
+                "purged_count": 0,
+                "purged_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                "lineage_review_candidate_count": 0,
+                "lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            }
+        registration["citedesk_evidence_payloads_purged"] = citedesk_purged
+        registration["forgeproof_bundles_purged"] = forgeproof_purged
+        registration["trajectory_integrity_receipts_purged"] = integrity_receipts_purged
+        registration["trajectory_manifests_purged"] = trajectory_purge["purged"]
+        registration["trajectory_splits_purged"] = split_purge["purged"]
+        registration["training_jobs_purged"] = training_jobs_purged
+        registration["trajectory_manifest_lineage_review"] = {
+            "status": trajectory_purge["status"],
+            "candidate_count": trajectory_purge["lineage_review_candidate_count"],
+            "candidate_ids_sha256": trajectory_purge.get(
+                "lineage_review_candidate_ids_sha256"
+            ),
+            "changed_during_purge": trajectory_purge.get("changed_during_purge", 0),
+        }
+        registration["trajectory_split_lineage_review"] = {
+            "status": split_purge["status"],
+            "candidate_count": split_purge["lineage_review_candidate_count"],
+            "candidate_ids_sha256": split_purge.get(
+                "lineage_review_candidate_ids_sha256"
+            ),
+            "changed_during_purge": split_purge.get("changed_during_purge", 0),
+        }
+        registration["vaultops_studies_purged"] = vaultops_purge["studies_purged"]
+        registration["vaultops_receipts_purged"] = vaultops_purge["receipts_purged"]
+        registration["scottystudio_runs_purged"] = scottystudio_runs_purged
+        registration["closed_loop_cycles_purged"] = closed_loop_purge["purged_count"]
+        registration["closed_loop_cycle_purged_ids_sha256"] = closed_loop_purge[
+            "purged_ids_sha256"
+        ]
+        registration["closed_loop_cycle_lineage_review"] = {
+            "status": (
+                "review_required"
+                if closed_loop_purge["lineage_review_candidate_count"]
+                else "clear"
+            ),
+            "candidate_count": closed_loop_purge["lineage_review_candidate_count"],
+            "candidate_ids_sha256": closed_loop_purge[
+                "lineage_review_candidate_ids_sha256"
+            ],
+        }
+        registration["withdrawal_cleanup_status"] = (
+            "review_required"
+            if cleanup_failures
+            or trajectory_purge["status"] != "complete"
+            or split_purge["status"] != "complete"
+            or closed_loop_purge["lineage_review_candidate_count"]
+            else "complete"
+        )
+        registration["withdrawal_cleanup_failed_components"] = sorted(
+            set(cleanup_failures)
+        )
+        registration["withdrawal_cleanup_retryable"] = bool(cleanup_failures)
+        return registration
+
+    @app.get(
+        "/v1/platform/slo",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
+    async def read_service_slo(
+        window_minutes: int = Query(default=60, ge=1, le=1440),
+        owner=Depends(tenant),
+    ):
+        snapshot = await service_telemetry.snapshot(owner, window_minutes=window_minutes)
+        snapshot["alert_evaluation"] = evaluate_slo(
+            snapshot, slo_thresholds.get(owner, {})
+        )
+        snapshot["alert_delivery"] = await slo_alert_dispatcher.delivery_status(owner)
+        return snapshot
+
     async def load(owner, key, *, run=True):
         row = await journal.load(owner, key)
         if not row or (run and "run" not in row[1]):
             raise HTTPException(404, "Record unavailable")
         return row
+
+    @app.post("/v1/trajectories", status_code=201, responses=hosted_purpose_response)
+    async def submit_trajectory(manifest: TrajectoryManifest, owner=Depends(tenant)):
+        """Persist a tenant-submitted proposal without treating claims as verified."""
+        if manifest.tenant_id != owner:
+            raise HTTPException(403, "Tenant mismatch")
+        try:
+            payload = await trajectories.put(owner, manifest)
+        except Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {
+            "status": "proposed_unverified",
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+            "manifest": payload,
+            "revocation": None,
+        }
+
+    @app.get("/v1/trajectories/{trajectory_id}", responses=hosted_purpose_response)
+    async def get_trajectory(trajectory_id: str, owner=Depends(tenant)):
+        payload = await trajectories.get(owner, trajectory_id)
+        if payload is None:
+            raise HTTPException(404, "Trajectory unavailable")
+        revocation = await trajectories.get_revocation(owner, trajectory_id)
+        return {
+            "status": "revoked" if revocation else "proposed_unverified",
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+            "manifest": payload,
+            "revocation": revocation,
+        }
+
+    @app.get(
+        "/v1/trajectories/{trajectory_id}/integrity",
+        responses=hosted_purpose_response,
+    )
+    async def verify_trajectory_record_integrity(trajectory_id: str, owner=Depends(tenant)):
+        """Check supported persisted record identity without granting eligibility."""
+        payload = await trajectories.get(owner, trajectory_id)
+        if payload is None:
+            tombstone = await trajectories.get_withdrawal_tombstone(owner, trajectory_id)
+            if tombstone is not None:
+                family_id = tombstone["source_family_id"]
+                family = await source_family_registry.get(owner, family_id)
+                if family is not None and family["status"] == "withdrawn":
+                    checks = [
+                        {
+                            "product": member["product"],
+                            "record_id": member["record_id"],
+                            "record_integrity_status": "revoked",
+                            "reason": f"{member['product']}_source_family_withdrawn",
+                            "digest_matches": False,
+                            "version_matches": False,
+                        }
+                        for member in family["members"]
+                    ]
+                    resolution = await source_family_registry.resolve_verified_records(
+                        owner, family_id, checks
+                    )
+                    return {
+                        "trajectory_id": trajectory_id,
+                        "record_integrity_checks": checks,
+                        "source_family_resolution": resolution,
+                        "revoked": True,
+                        "evaluation_eligible": False,
+                        "training_eligible": False,
+                        "eligibility_reasons": ["source_family_withdrawn"],
+                    }
+            raise HTTPException(404, "Trajectory unavailable")
+        manifest = TrajectoryManifest.model_validate(payload)
+        result = await evidence_verifier.verify(owner, manifest)
+        revocation = await trajectories.get_revocation(owner, trajectory_id)
+        result["revoked"] = revocation is not None
+        return result
+
+    @app.post(
+        "/v1/trajectories/{trajectory_id}/integrity/receipts",
+        status_code=201,
+        responses={
+            **hosted_purpose_response,
+            409: {"description": "Current four-product evidence verification failed"},
+        },
+    )
+    async def record_trajectory_integrity_receipt(
+        trajectory_id: str, owner=Depends(tenant)
+    ):
+        """Persist a receipt only after the server verifies all current evidence."""
+        payload = await trajectories.get(owner, trajectory_id)
+        if payload is None:
+            raise HTTPException(404, "Trajectory unavailable")
+        if await trajectories.get_revocation(owner, trajectory_id):
+            raise HTTPException(409, "Revoked trajectories cannot receive integrity receipts")
+        manifest = TrajectoryManifest.model_validate(payload)
+        report = await evidence_verifier.verify(owner, manifest)
+        checks = report.get("record_integrity_checks", [])
+        family_resolved = (
+            report.get("source_family_resolution", {}).get("status")
+            == "verified_records_match"
+        )
+        if len(checks) != 4 or any(
+            check.get("record_integrity_status") != "matched" for check in checks
+        ) or not family_resolved:
+            raise HTTPException(
+                409,
+                "Current four-product evidence and source-family verification failed",
+            )
+        try:
+            result = await integrity_index.record(owner, manifest, report)
+        except IntegrityReceiptConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {
+            **result,
+            "receipt_integrity_valid": True,
+            "currently_verified": True,
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+        }
+
+    @app.get(
+        "/v1/trajectories/{trajectory_id}/integrity/receipts/{receipt_id}",
+        responses={
+            **hosted_purpose_response,
+            404: {"description": "Integrity receipt unavailable"},
+        },
+    )
+    async def get_trajectory_integrity_receipt(
+        trajectory_id: str, receipt_id: str, owner=Depends(tenant)
+    ):
+        stored = await integrity_index.get(owner, trajectory_id, receipt_id)
+        if stored is None:
+            raise HTTPException(404, "Integrity receipt unavailable")
+        manifest_payload = await trajectories.get(owner, trajectory_id)
+        revoked = await trajectories.get_revocation(owner, trajectory_id) is not None
+        current = False
+        current_sha256 = None
+        if manifest_payload is not None:
+            manifest = TrajectoryManifest.model_validate(manifest_payload)
+            current_sha256 = manifest_digest(manifest)
+            if not revoked:
+                report = await evidence_verifier.verify(owner, manifest)
+                latest = receipt_payload(
+                    owner, manifest, report, stored["receipt"].get("checked_at", "")
+                )
+                current = (
+                    stored["receipt_integrity_valid"]
+                    and current_sha256 == stored["receipt"]["manifest_sha256"]
+                    and latest["record_integrity_checks"]
+                    == stored["receipt"]["record_integrity_checks"]
+                    and latest["source_family_resolution"]
+                    == stored["receipt"].get("source_family_resolution")
+                    and latest["source_family_resolution"].get("status")
+                    == "verified_records_match"
+                    and len(latest["record_integrity_checks"]) == 4
+                    and all(
+                        item.get("record_integrity_status") == "matched"
+                        for item in latest["record_integrity_checks"]
+                    )
+                )
+        return {
+            **stored,
+            "currently_verified": current,
+            "revoked": revoked,
+            "current_manifest_sha256": current_sha256,
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+        }
+
+    @app.post(
+        "/v1/trajectories/{trajectory_id}/revoke",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
+    async def revoke_trajectory(
+        trajectory_id: str,
+        body: TrajectoryRevocationRequest,
+        request: Request,
+        owner=Depends(tenant),
+    ):
+        event = await trajectories.revoke(
+            owner,
+            trajectory_id,
+            body.reason,
+            getattr(request.state, "operator", None) or owner,
+        )
+        if event is None:
+            raise HTTPException(404, "Trajectory unavailable")
+        await scrub_training_jobs_for_revocation(
+            owner,
+            source_run_id=trajectory_id,
+            reason="trajectory_revoked",
+        )
+        return {
+            "status": "revoked",
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+            "revocation": event,
+        }
+
+    @app.post(
+        "/v1/trajectory-splits", status_code=201, responses=hosted_purpose_response
+    )
+    async def freeze_trajectory_split(body: FreezeSplitRequest, owner=Depends(tenant)):
+        if body.tenant_id != owner:
+            raise HTTPException(403, "Tenant mismatch")
+        manifests = []
+        for trajectory_id in body.trajectory_ids:
+            if await trajectories.get_revocation(owner, trajectory_id):
+                raise HTTPException(409, "Revoked trajectories cannot enter new splits")
+            payload = await trajectories.get(owner, trajectory_id)
+            if payload is None:
+                raise HTTPException(404, "Trajectory unavailable")
+            manifests.append(TrajectoryManifest.model_validate(payload))
+        try:
+            split = freeze_grouped_split(
+                tenant_id=owner,
+                split_id=body.split_id,
+                manifests=manifests,
+                holdout_source_families=set(body.holdout_source_families),
+            )
+            revoked_families = await source_family_registry.list_withdrawn(
+                owner,
+                set(split.train_source_families) | set(split.holdout_source_families),
+            )
+            if revoked_families:
+                raise HTTPException(
+                    409,
+                    "Withdrawn source families cannot enter a new split",
+                )
+            payload = await splits.put(owner, split)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {
+            "status": "frozen_unverified",
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+            "split": payload,
+            "revoked_trajectory_ids": [],
+            "revoked_source_family_ids": [],
+        }
+
+    @app.get(
+        "/v1/trajectory-splits/{split_id}", responses=hosted_purpose_response
+    )
+    async def get_trajectory_split(split_id: str, owner=Depends(tenant)):
+        payload = await splits.get(owner, split_id)
+        if payload is None:
+            raise HTTPException(404, "Split unavailable")
+        all_trajectory_ids = (
+            payload["train_trajectory_ids"] + payload["holdout_trajectory_ids"]
+        )
+        revoked_ids = sorted(
+            await trajectories.list_revoked(owner, all_trajectory_ids)
+        )
+        split_families = set(payload["train_source_families"]) | set(
+            payload["holdout_source_families"]
+        )
+        revoked_families = sorted(
+            await source_family_registry.list_withdrawn(owner, split_families)
+        )
+        return {
+            "status": (
+                "invalidated_by_revocation"
+                if revoked_ids or revoked_families
+                else "frozen_unverified"
+            ),
+            "eligible_for_evaluation": False,
+            "eligible_for_training": False,
+            "split": payload,
+            "revoked_trajectory_ids": revoked_ids,
+            "revoked_source_family_ids": revoked_families,
+        }
 
     managers = json.loads(os.getenv("VAULTOPS_RELEASE_OPERATORS", "{}"))
     if not isinstance(managers, dict) or any(
@@ -181,47 +1568,212 @@ def create_app(url=None, access=None):
         raise ValueError(
             "VAULTOPS_RELEASE_OPERATORS must map tenants to lists of operator names"
         )
-    app.include_router(release_routes(journal, reviews, tenant, managers))
+
+    class LearningStopRequest(BaseModel):
+        disabled: bool
+        reason: str = Field(min_length=1, max_length=512)
+
+    @app.get(
+        "/v1/rl/kill-switch",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
+    def get_learning_kill_switch(owner=Depends(tenant)):
+        return learning_controls.get(owner)
+
+    @app.put(
+        "/v1/rl/kill-switch",
+        responses={
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+            403: {"description": "Operator lacks control authority"},
+        },
+    )
+    def set_learning_kill_switch(
+        body: LearningStopRequest, request: Request, owner=Depends(tenant)
+    ):
+        actor = getattr(request.state, "operator", None)
+        if not actor:
+            raise HTTPException(403, "A named operator credential is required")
+        if not body.disabled and actor not in managers.get(owner, []):
+            raise HTTPException(403, "Only a configured release operator can re-enable learning")
+        return learning_controls.set(owner, body.disabled, actor, body.reason)
+
     app.include_router(
-        study_routes(journal, identify, tenant, blind_reviewers, telemetry, runtime)
+        release_routes(
+            journal,
+            reviews,
+            tenant,
+            managers,
+            trajectories,
+            training_grants_active=training_sources_active,
+            learning_enabled=runtime.environment not in {"staging", "production"},
+        )
+    )
+    app.include_router(
+        study_routes(
+            journal,
+            identify,
+            tenant,
+            blind_reviewers,
+            telemetry,
+            runtime,
+            purpose_consents,
+            adjudication_receipts,
+        )
     )
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz():
         return {"status": "ok", "environment": runtime.environment}
 
+    @app.get("/readyz", include_in_schema=False)
+    async def readyz():
+        try:
+            async with journal.engine.connect() as connection:
+                await connection.execute(select(1))
+        except SQLAlchemyError as exc:
+            raise HTTPException(status_code=503, detail="Database readiness check failed") from exc
+        return {"status": "ready", "environment": runtime.environment}
+
     async def release_state(owner):
         row = await journal.load(owner, RELEASE_STATE_KEY)
         return row[1] if row else {}
 
     async def published_job(owner, job):
+        if job.get("payload_purged"):
+            return {
+                **job,
+                "invalidation_events": training_invalidations.list_for_job(
+                    owner, job["job_id"]
+                ),
+            }
         state = await release_state(owner)
         if "rollouts" in job:
             job = {
                 **job,
                 "rollouts": [public_trace(trace) for trace in job["rollouts"]],
             }
+        job_sources = [
+            source
+            for source in job.get("source_manifest", [])
+            if isinstance(source, dict)
+        ]
+        used_sources = [source for source in job_sources if source.get("used_for_update")]
         selected = {
-            s["run_id"] for s in job.get("source_manifest", []) if s["used_for_update"]
+            source["run_id"]
+            for source in job_sources
+            if isinstance(source.get("run_id"), str)
         }
         if "source_manifest" not in job:
             selected.update(job.get("source_run_ids", []))
-        if selected.intersection(state.get("revoked_sources", [])) or (
+        revoked_run_ids = selected.intersection(state.get("revoked_sources", []))
+        revoked_run_ids.update(
+            selected.intersection(await trajectories.list_revoked(owner, list(selected)))
+        )
+        if revoked_run_ids or (
             job.get("checkpoint") or {}
         ).get("checkpoint_id") in state.get("revoked_checkpoints", []):
-            public = dict(job, checkpoint=None, availability="revoked")
-            for key in ("holdout", "vaultops_evaluation"):
-                evaluation = job.get(key) or {}
-                checkpoint_id = evaluation.get("candidate_checkpoint")
-                if (
-                    checkpoint_id
-                    and (job.get("checkpoint") or {}).get("path") == checkpoint_id
-                ):
-                    public[key] = dict(
-                        evaluation,
-                        candidate_checkpoint="sha256:" + digest(checkpoint_id),
-                    )
-            return public
+            affected_source = next(
+                (
+                    source
+                    for source in job_sources
+                    if source.get("run_id") in revoked_run_ids
+                ),
+                None,
+            )
+            tombstone = await scrub_revoked_training_job(
+                owner,
+                job["job_id"],
+                grant_id=(affected_source or {}).get("training_grant_id"),
+                source_run_id=(affected_source or {}).get("run_id")
+                or next(iter(revoked_run_ids), None),
+                reason="trajectory_revoked",
+            )
+            if tombstone is not None:
+                return tombstone
+            return dict(job, checkpoint=None, availability="revoked")
+        checkpoint_id = (job.get("checkpoint") or {}).get("checkpoint_id")
+        checkpoint_lineage = job.get("checkpoint_lineage") or {}
+        expected_bindings = sorted(
+            (
+                source.get("run_id") or "",
+                source.get("source_sha256") or "",
+                source.get("training_grant_id") or "",
+            )
+            for source in used_sources
+            if source.get("source_sha256") and source.get("training_grant_id")
+        )
+        recorded_bindings = sorted(
+            (
+                source.get("run_id") or "",
+                source.get("source_sha256") or "",
+                source.get("training_grant_id") or "",
+            )
+            for source in checkpoint_lineage.get("sources", [])
+        )
+        lineage_matches = (
+            bool(used_sources)
+            and checkpoint_lineage.get("checkpoint_id") == checkpoint_id
+            and expected_bindings == recorded_bindings
+        )
+        grant_bindings_active = (
+            await training_sources_active(owner, job_sources, job)
+            if job_sources
+            else False
+        )
+        if job.get("checkpoint") and not lineage_matches:
+            if used_sources and not lineage_matches:
+                for source in used_sources:
+                    if source.get("training_grant_id") and source.get("source_sha256"):
+                        training_invalidations.record(
+                            owner, job, source, "checkpoint_lineage_mismatch"
+                        )
+            tombstone = await scrub_revoked_training_job(
+                owner,
+                job["job_id"],
+                source_run_id=(used_sources[0] or {}).get("run_id") if used_sources else None,
+                reason="checkpoint_lineage_mismatch",
+            )
+            if tombstone is not None:
+                return tombstone
+            return dict(job, checkpoint=None, availability="revoked")
+        if job_sources and not grant_bindings_active:
+            # Missing, expired, withdrawn or changed exact-source grants invalidate
+            # the whole derived job, not only its visible checkpoint field.
+            reasons = [
+                await training_source_invalidation_reason(owner, source)
+                for source in job_sources
+            ]
+            reason = next((item for item in reasons if item), "source_invalidated")
+            tombstone = await scrub_revoked_training_job(
+                owner,
+                job["job_id"],
+                grant_id=next(
+                    (
+                        source.get("training_grant_id")
+                        for source, invalid_reason in zip(job_sources, reasons)
+                        if invalid_reason
+                    ),
+                    None,
+                ),
+                source_run_id=next(
+                    (
+                        source.get("run_id")
+                        for source, invalid_reason in zip(job_sources, reasons)
+                        if invalid_reason
+                    ),
+                    None,
+                ),
+                reason=reason,
+            )
+            if tombstone is not None:
+                return tombstone
+        if job.get("availability") == "revoked":
+            job = {
+                **job,
+                "invalidation_events": training_invalidations.list_for_job(
+                    owner, job["job_id"]
+                ),
+            }
         return job
 
     @app.exception_handler(Conflict)
@@ -230,7 +1782,10 @@ def create_app(url=None, access=None):
             {"detail": "Run changed. Refresh before retrying."}, status_code=409
         )
 
-    @app.get("/v1/session")
+    @app.get(
+        "/v1/session",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     async def session(request: Request, response: Response, owner=Depends(identify)):
         response.headers["Cache-Control"] = "no-store"
         result = {"tenant_id": owner, "model_id": policy.model_id}
@@ -265,6 +1820,10 @@ def create_app(url=None, access=None):
             }
         },
         401: {"model": PilotError, "description": "Tenant credential required."},
+        503: {
+            "model": PilotError,
+            "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+        },
     }
     snapshot_responses = {
         **pilot_responses,
@@ -338,8 +1897,12 @@ def create_app(url=None, access=None):
         response.headers["Cache-Control"] = "no-store"
         return await reviews.history(owner, case_id, before)
 
-    @app.post("/v1/session")
+    @app.post(
+        "/v1/session",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     def login(response: Response, request: Request, owner=Depends(identify)):
+        response.headers["Cache-Control"] = "no-store"
         credential = request.headers.get("authorization", "").removeprefix("Bearer ")
         response.set_cookie(
             "agent_session",
@@ -350,10 +1913,20 @@ def create_app(url=None, access=None):
         )
         return {"tenant_id": owner}
 
-    @app.post("/v1/runs", status_code=201, response_model=AgentRun)
+    @app.post(
+        "/v1/runs",
+        status_code=201,
+        response_model=AgentRun,
+        responses=hosted_purpose_response,
+    )
     async def launch(body: RunRequest, owner=Depends(tenant)):
         if owner != body.tenant_id:
             raise HTTPException(403, "Tenant mismatch")
+        if body.product == "forgeproof" and runtime.environment in {"staging", "production"}:
+            raise HTTPException(
+                503,
+                "ForgeProof execution is disabled until the hosted sandbox passes qualification.",
+            )
         if body.model_id != policy.model_id or body.risk_policy_id not in (
             None,
             "fixture",
@@ -410,6 +1983,11 @@ def create_app(url=None, access=None):
         return doc["run"]
 
     async def execute(doc, owner, revision):
+        if doc["run"]["product"] == "forgeproof" and runtime.environment in {"staging", "production"}:
+            raise HTTPException(
+                503,
+                "ForgeProof execution is disabled until the hosted sandbox passes qualification.",
+            )
         async def persist():
             nonlocal revision
             doc["lease_until"] = time.time() + 90
@@ -432,16 +2010,17 @@ def create_app(url=None, access=None):
         doc["lease_until"] = 0
         await journal.save(owner, doc["run"]["run_id"], revision, doc)
 
-    @app.get("/v1/runs/{key}")
+    @app.get("/v1/runs/{key}", responses=hosted_purpose_response)
     async def read_run(key: str, owner=Depends(tenant)):
         _, doc = await load(owner, key)
         return {
             "run": doc["run"],
             "proof": doc.get("proof"),
             "draft_rule": doc.get("draft_rule"),
+            "training_source_sha256": training_source_digest(doc),
         }
 
-    @app.post("/v1/runs/{key}/clarify")
+    @app.post("/v1/runs/{key}/clarify", responses=hosted_purpose_response)
     async def clarify(key: str, body: Clarification, owner=Depends(tenant)):
         revision, doc = await load(owner, key)
         recovering = (
@@ -459,7 +2038,7 @@ def create_app(url=None, access=None):
         await execute(doc, owner, revision)
         return doc["run"]
 
-    @app.post("/v1/runs/{key}/approve")
+    @app.post("/v1/runs/{key}/approve", responses=hosted_purpose_response)
     async def review(key: str, body: Approval, owner=Depends(tenant)):
         revision, doc = await load(owner, key)
         if doc.get("artifacts", {}).get("review") == body.model_dump():
@@ -471,7 +2050,7 @@ def create_app(url=None, access=None):
         await journal.save(owner, key, revision, doc)
         return doc["run"]
 
-    @app.get("/v1/runs/{key}/stream")
+    @app.get("/v1/runs/{key}/stream", responses=hosted_purpose_response)
     async def stream(
         key: str,
         request: Request,
@@ -497,22 +2076,38 @@ def create_app(url=None, access=None):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    @app.post("/v1/proxy/execute")
+    @app.post("/v1/proxy/execute", responses=hosted_purpose_response)
     async def proxy(
         body: ProxyCall, x_run_token: str = Header(), x_tenant_id: str = Header()
     ):
         _, doc = await load(x_tenant_id, body.run_id)
         return execute_preview(doc, x_run_token, body)
 
-    @app.post("/v1/evals/score")
-    def score(body: EvalRun, owner=Depends(tenant)):
+    @app.post("/v1/evals/score", responses=hosted_purpose_response)
+    def score(body: EvaluationRequest, response: Response, owner=Depends(tenant)):
+        payload, binding = authorize_evaluation_request(
+            owner, body, response, purpose_consents
+        )
         try:
-            return score_macro_mcc(**body.model_dump())
+            report = score_macro_mcc(**payload)
+            report.update(binding)
+            return report
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/v1/skills/ablate")
-    async def ablation(body: Ablation | None = None, owner=Depends(tenant)):
+    @app.post("/v1/skills/ablate", responses=hosted_purpose_response)
+    async def ablation(
+        response: Response,
+        body: Ablation | None = None,
+        owner=Depends(tenant),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        binding = None
+        if body is not None:
+            payload, binding = authorize_evaluation_request(
+                owner, body, response, purpose_consents
+            )
+            body = Ablation.model_validate(payload)
         if body is None:
             fx = PRODUCTS["scottystudio"][0].fixture()
             baseline = fx["rubber_stamp_predictions"]
@@ -535,15 +2130,34 @@ def create_app(url=None, access=None):
                 body.predictions,
                 body.candidate,
             )
-            return apply_trigger_gate(report, skill)
+            result = apply_trigger_gate(report, skill)
+            if binding is not None:
+                result.update(binding)
+            return result
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/v1/rl/jobs", status_code=201)
+    @app.post(
+        "/v1/rl/jobs",
+        status_code=201,
+        responses={
+            **hosted_purpose_response,
+            409: {
+                "description": "Training requires an active purpose grant for each exact source digest"
+            },
+        },
+    )
     async def train(body: TrainingRequest, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
         if body.tenant_id != owner:
             raise HTTPException(403, "Tenant mismatch")
+        if runtime.environment in {"staging", "production"}:
+            raise HTTPException(
+                503,
+                "Model training and checkpoint scoring are disabled until purpose-specific consent is enforced",
+            )
+        if learning_controls.is_disabled(owner):
+            raise HTTPException(423, "Model and learning work is disabled by tenant control")
         if body.algorithm == "async_grpo" and not body.importance_weights:
             raise HTTPException(422, "Behavior probabilities are required")
         state = await release_state(owner)
@@ -571,7 +2185,10 @@ def create_app(url=None, access=None):
                     422,
                     "Fresh sampling needs GRPO with importance weights and at least one group per selected source",
                 )
-        if set(body.source_run_ids).intersection(state.get("revoked_sources", [])):
+        source_and_holdout_ids = body.source_run_ids + body.holdout_run_ids
+        if set(source_and_holdout_ids).intersection(state.get("revoked_sources", [])):
+            raise HTTPException(409, "A selected training source has been revoked")
+        if await trajectories.list_revoked(owner, source_and_holdout_ids):
             raise HTTPException(409, "A selected training source has been revoked")
         groups = {}
         origin = None
@@ -591,6 +2208,17 @@ def create_app(url=None, access=None):
                 )
             training_products.add(doc["run"]["product"])
             reward = float(doc["proof"]["verified"])
+            if body.algorithm == "sft_masked" and reward == 0:
+                continue
+            source_sha256 = training_source_digest(doc)
+            training_grant = purpose_consents.active_grant(
+                owner, "training", source, source_sha256
+            )
+            if training_grant is None:
+                raise HTTPException(
+                    409,
+                    "Training requires an active purpose grant for the exact source digest",
+                )
             if fresh:
                 if not reward or doc["run"]["status"] not in TERMINAL:
                     raise HTTPException(
@@ -598,8 +2226,6 @@ def create_app(url=None, access=None):
                         "Fresh sampling requires a completed source with a verified product artifact",
                     )
                 rollout_docs.append(doc)
-            if body.algorithm == "sft_masked" and reward == 0:
-                continue
             try:
                 turns = [TITOTurn.model_validate(t) for t in doc["turns"]]
                 lineage, version = episode_origin(turns)
@@ -630,6 +2256,8 @@ def create_app(url=None, access=None):
                     policy_version=version,
                     turns_sha256=digest(doc["turns"]),
                     proof_sha256=digest(doc["proof"]),
+                    source_sha256=source_sha256,
+                    training_grant_id=training_grant["grant_id"],
                     skill_revisions=doc.get("skill_revisions"),
                     used_for_update=False,
                 )
@@ -735,7 +2363,10 @@ def create_app(url=None, access=None):
                     revision += 1
 
                 async def check_active():
+                    if learning_controls.is_disabled(owner):
+                        raise HTTPException(423, "Model and learning work was stopped by tenant control")
                     async with journal.engine.connect() as conn:
+                        await set_tenant_context(conn, owner)
                         status = await conn.scalar(
                             select(records.c.document["status"].as_string()).where(
                                 records.c.tenant == owner,
@@ -749,6 +2380,10 @@ def create_app(url=None, access=None):
                         current_state.get("revoked_sources", [])
                     ):
                         raise ValueError("Training source withdrawn")
+                    if await trajectories.list_revoked(owner, source_and_holdout_ids):
+                        raise ValueError("Training source withdrawn")
+                    if not await training_sources_active(owner, source_manifest, job):
+                        raise ValueError("Training purpose grant expired or was withdrawn")
 
                 async def save_outcome():
                     try:
@@ -781,12 +2416,19 @@ def create_app(url=None, access=None):
                     )
                 except Exception as exc:
                     if fresh:
+                        if isinstance(exc, HTTPException) and exc.status_code == 423:
+                            job.update(status="interrupted", error=str(exc.detail), checkpoint=None)
+                            return await save_outcome()
                         reason = (
                             str(exc)
                             if isinstance(exc, IncompatibleTrainingTarget)
                             else "Sampling or training failed before a checkpoint was published."
                         )
                         job.update(status="failed", error=reason, checkpoint=None)
+                        if isinstance(exc, ValueError) and str(exc).startswith(
+                            "Training purpose grant"
+                        ):
+                            job["availability"] = "revoked"
                         return await save_outcome()
                     if isinstance(exc, IncompatibleTrainingTarget):
                         raise HTTPException(422, str(exc)) from exc
@@ -797,6 +2439,29 @@ def create_app(url=None, access=None):
                 job["checkpoint_version"] = trainer.version
                 for entry in source_manifest:
                     entry["used_for_update"] = entry["run_id"] in trainer.used_sources
+                if job["checkpoint"]:
+                    used_sources = [
+                        entry
+                        for entry in source_manifest
+                        if entry["used_for_update"]
+                    ]
+                    job["checkpoint_lineage"] = {
+                        "checkpoint_id": job["checkpoint"]["checkpoint_id"],
+                        "sources": [
+                            {
+                                "run_id": entry["run_id"],
+                                "source_sha256": entry["source_sha256"],
+                                "training_grant_id": entry["training_grant_id"],
+                            }
+                            for entry in used_sources
+                        ],
+                    }
+                if job["checkpoint"] and not await training_sources_active(
+                    owner, used_sources, job,
+                ):
+                    job["checkpoint"] = None
+                    job["availability"] = "revoked"
+                    job["error"] = "Training authorization became inactive before publication."
                 if holdouts and job["checkpoint"]:
                     report = job["holdout"]
                     report["baseline_checkpoint"] = learner.reference_baseline_id
@@ -826,19 +2491,32 @@ def create_app(url=None, access=None):
                 job.update(
                     zero_variance_groups=0, dropped_groups=0, checkpoint_version=0
                 )
+        if learning_controls.is_disabled(owner):
+            if fresh:
+                job.update(
+                    status="interrupted",
+                    checkpoint=None,
+                    error="Model and learning work was stopped by tenant control.",
+                )
+            else:
+                raise HTTPException(
+                    423, "Model and learning work was stopped by tenant control"
+                )
         if fresh:
             return await save_outcome()
         await journal.create(owner, "job-" + job_id, job)
         return await published_job(owner, job)
 
-    @app.get("/v1/rl/jobs/{key}")
+    @app.get("/v1/rl/jobs/{key}", responses=hosted_purpose_response)
     async def get_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
-        return await published_job(
-            owner, (await load(owner, "job-" + key, run=False))[1]
-        )
+        job = (await load(owner, "job-" + key, run=False))[1]
+        return await published_job(owner, job | {"job_id": job.get("job_id", key)})
 
-    @app.post("/v1/rl/jobs/{key}/interrupt")
+    @app.post(
+        "/v1/rl/jobs/{key}/interrupt",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     async def interrupt_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
         revision, job = await load(owner, "job-" + key, run=False)
@@ -856,12 +2534,17 @@ def create_app(url=None, access=None):
         await journal.save(owner, "job-" + key, revision, job)
         return await published_job(owner, job)
 
-    app.include_router(vaultops_writes.make_router(tenant))
+    app.include_router(vaultops_writes.make_router(tenant, write_controls, managers))
     app.include_router(tito_gateway.make_router(tenant))
-    app.include_router(citedesk_pilot.make_router(tenant))
+    app.include_router(citedesk_pilot.make_router(
+        tenant, citedesk_evidence_store, purpose_consents
+    ))
     app.include_router(closed_loop.make_router(tenant))
     app.include_router(forgeproof_pilot.make_router(tenant))
     app.include_router(fast_loop.make_router(tenant))
+    frontend_dist = Path(__file__).resolve().parents[1] / "web" / "dist"
+    if frontend_dist.is_dir():
+        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="web-console")
     return app
 
 

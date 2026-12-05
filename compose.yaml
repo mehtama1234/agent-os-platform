@@ -1,0 +1,75 @@
+name: agent-os-pilot
+
+services:
+  db:
+    image: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agent_os
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      APP_DATABASE_ROLE: ${APP_DATABASE_ROLE:?Set APP_DATABASE_ROLE in .env}
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}
+    volumes:
+      - agent-os-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d agent_os"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+
+  migrate:
+    profiles: ["tools"]
+    image: agent-os-platform:pilot
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL in .env}
+      APP_DATABASE_ROLE: ${APP_DATABASE_ROLE:?Set APP_DATABASE_ROLE in .env}
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}
+    command: ["python", "-m", "scripts.db_migrate"]
+    restart: "no"
+
+  api:
+    image: agent-os-platform:pilot
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      AGENT_ENV: ${AGENT_ENV:-staging}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to the restricted app-role URL}
+      AGENT_TENANT_KEYS: ${AGENT_TENANT_KEYS:?Set AGENT_TENANT_KEYS in .env}
+      VAULTOPS_STUDY_REVIEWERS: ${VAULTOPS_STUDY_REVIEWERS:-{}}
+      VAULTOPS_RELEASE_OPERATORS: ${VAULTOPS_RELEASE_OPERATORS:-{}}
+      AGENT_PURPOSE_GRANTORS: ${AGENT_PURPOSE_GRANTORS:-{}}
+      TITO_UPSTREAM_URL: ${TITO_UPSTREAM_URL:-}
+      TITO_UPSTREAM_API_KEY: ${TITO_UPSTREAM_API_KEY:-}
+    ports:
+      - "127.0.0.1:${AGENT_API_PORT:-8787}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      interval: 20s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+
+volumes:
+  agent-os-postgres:

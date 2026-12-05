@@ -78,6 +78,12 @@ type Result = {
     vaultops: string;
     judgment: string | null;
     observation_reference: string | null;
+    adjudication_receipt: {
+      record_id: string;
+      digest: string;
+      version: "vaultops-adjudication.v1";
+      source_family_id: string;
+    } | null;
     history: Judgment[];
   }[];
 };
@@ -536,6 +542,12 @@ export function BlindStudy({ reviewer }: { reviewer: boolean }) {
               </p>
               {c.observation_reference && (
                 <p>Observation {c.observation_reference}</p>
+              )}
+              {c.adjudication_receipt && (
+                <p>
+                  Independently reviewed receipt: {c.adjudication_receipt.record_id} ·{" "}
+                  {c.adjudication_receipt.digest}
+                </p>
               )}
               {c.history.map((j) => (
                 <p key={j.revision}>

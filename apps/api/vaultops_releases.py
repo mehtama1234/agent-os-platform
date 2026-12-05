@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import Conflict, records
+from packages.core.database import Conflict, records, set_tenant_context
 from packages.plane1_execution.tool_dispatch import digest
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 from packages.plane3_flywheel.tinker_adapter import open_checkpoint
@@ -53,6 +53,7 @@ class ReleaseEvent(Change):
     at: str
     intent: str
     active: Id | None
+    target_redacted: bool = False
 
 
 class ReleaseState(BaseModel):
@@ -61,6 +62,7 @@ class ReleaseState(BaseModel):
     revoked_checkpoints: list[str]
     revoked_sources: list[str]
     history: list[ReleaseEvent]
+    invalidations: list[dict] = Field(default_factory=list)
 
 
 class DecisionTrace(BaseModel):
@@ -124,8 +126,115 @@ def clock():
 
 def empty_state():
     return dict(
-        revision=0, stack=[], revoked_checkpoints=[], revoked_sources=[], history=[]
+        revision=0, stack=[], revoked_checkpoints=[], revoked_sources=[], history=[],
+        invalidations=[],
     )
+
+
+async def scrub_release_artifacts_for_job(journal, tenant_id: str, job_id: str, reason: str) -> None:
+    """Remove revoked job references from routing state and tombstone its evaluations."""
+    from packages.core.database import Conflict, records, set_tenant_context
+
+    now = clock()
+    async with journal.engine.connect() as connection:
+        await set_tenant_context(connection, tenant_id)
+        rows = (await connection.execute(
+            select(records.c.id, records.c.revision, records.c.document)
+            .where(records.c.tenant == tenant_id, records.c.id.like("release-%"))
+        )).all()
+
+    invalidated_evaluations: dict[str, str] = {}
+    private_identifiers = {job_id}
+    for row in rows:
+        document = row.document
+        if not isinstance(document, dict):
+            continue
+        refs = [document.get(name) for name in ("reference", "incumbent")]
+        matches = [ref for ref in refs if isinstance(ref, dict) and ref.get("job_id") == job_id]
+        if not matches:
+            continue
+        evaluation_id = document.get("evaluation_id")
+        if isinstance(evaluation_id, str):
+            invalidated_evaluations[evaluation_id] = row.id
+            private_identifiers.add(evaluation_id)
+        for ref in matches:
+            sources = ref.get("sources")
+            if not isinstance(sources, list):
+                sources = []
+            for identifier in [ref.get("checkpoint_id"), *sources]:
+                if isinstance(identifier, str):
+                    private_identifiers.add(identifier)
+        tombstone = {
+            "evaluation_id": evaluation_id,
+            "tenant_id": tenant_id,
+            "status": "revoked",
+            "payload_purged": True,
+            "payload_purged_at": now,
+            "purge_reason_code": reason,
+            "release_payload_sha256": digest(document),
+            "job_id_sha256": digest(job_id),
+            "external_checkpoint_deletion": "not_verified",
+        }
+        try:
+            await journal.save(tenant_id, row.id, row.revision, tombstone)
+        except Conflict:
+            current = await journal.load(tenant_id, row.id)
+            if current and current[1].get("payload_purged"):
+                continue
+            raise
+
+    state_key = KEY
+    for _ in range(3):
+        loaded = await journal.load(tenant_id, state_key)
+        if loaded is None:
+            break
+        revision, state = loaded
+        if not isinstance(state, dict):
+            break
+        stack = state.get("stack", [])
+        matching = [ref for ref in stack if isinstance(ref, dict) and ref.get("job_id") == job_id]
+        if not matching and not invalidated_evaluations:
+            break
+        for ref in matching:
+            evaluation_id = ref.get("evaluation_id")
+            if isinstance(evaluation_id, str):
+                invalidated_evaluations.setdefault(evaluation_id, "")
+                private_identifiers.add(evaluation_id)
+            sources = ref.get("sources")
+            if not isinstance(sources, list):
+                sources = []
+            private_identifiers.update(
+                identifier for identifier in [ref.get("checkpoint_id"), *sources]
+                if isinstance(identifier, str)
+            )
+        state_changed = bool(matching)
+        state["stack"] = [ref for ref in stack if ref not in matching]
+        state.setdefault("invalidations", [])
+        existing = {item.get("evaluation_id") for item in state["invalidations"] if isinstance(item, dict)}
+        for evaluation_id in sorted(invalidated_evaluations):
+            if evaluation_id in existing:
+                continue
+            state["invalidations"].append({
+                "evaluation_id": evaluation_id,
+                "reference_sha256": digest(next((ref for ref in matching if ref.get("evaluation_id") == evaluation_id), evaluation_id)),
+                "reason_code": reason,
+                "invalidated_at": now,
+            })
+            state_changed = True
+        for event in state.get("history", []):
+            if isinstance(event, dict) and event.get("target_id") in private_identifiers:
+                event["target_id"] = "sha256:" + digest(event["target_id"])
+                event["target_redacted"] = True
+                event["reason"] = "revoked_source_invalidated"
+                state_changed = True
+        if not state_changed:
+            break
+        state["revision"] = int(state.get("revision", 0)) + 1
+        try:
+            await journal.save(tenant_id, state_key, revision, state)
+            break
+        except Conflict:
+            continue
 
 
 def eligible_release(ref, state):
@@ -155,14 +264,24 @@ async def reviews_match(conn, owner, manifest):
 
 async def latest_reviews(engine, owner, manifest):
     async with engine.connect() as conn:
+        await set_tenant_context(conn, owner)
         return await reviews_match(conn, owner, manifest)
 
 
-def release_routes(journal, reviews, tenant, managers):
+def release_routes(
+    journal,
+    reviews,
+    tenant,
+    managers,
+    trajectories=None,
+    *,
+    training_grants_active=None,
+    learning_enabled=True,
+):
     router = APIRouter(
         prefix="/v1/vaultops/routing",
         responses={
-            401: {"model": PilotError, "description": "Tenant credential required"}
+            401: {"model": PilotError, "description": "Tenant credential required"},
         },
     )
     manager_errors = {
@@ -178,6 +297,10 @@ def release_routes(journal, reviews, tenant, managers):
             "model": PilotError,
             "description": "Cohort, revision, grant or request identity conflict",
         },
+        503: {
+            "model": PilotError,
+            "description": "Checkpoint promotion is disabled until purpose-specific consent is enforced",
+        },
     }
 
     async def operator(request: Request, owner=Depends(tenant)):
@@ -185,6 +308,24 @@ def release_routes(journal, reviews, tenant, managers):
         if name is None or name not in managers.get(owner, []):
             raise HTTPException(403, "A named release operator is required")
         return owner, name
+
+    async def eligible_for_release(owner, ref, state):
+        if not eligible_release(ref, state):
+            return False
+        if training_grants_active is not None:
+            job_row = await journal.load(owner, "job-" + ref["job_id"])
+            if job_row is None:
+                return False
+            used = [
+                source
+                for source in job_row[1].get("source_manifest", [])
+                if source.get("used_for_update")
+            ]
+            if not used or not await training_grants_active(owner, used, job_row[1]):
+                return False
+        if trajectories is not None:
+            return not await trajectories.list_revoked(owner, ref["sources"])
+        return True
 
     async def record(owner, key):
         row = await journal.load(owner, key)
@@ -194,17 +335,40 @@ def release_routes(journal, reviews, tenant, managers):
 
     async def state_for(owner):
         row = await journal.load(owner, KEY)
-        return row[1] if row else empty_state()
+        state = row[1] if row else empty_state()
+        state["stack"] = [
+            ref
+            for ref in state["stack"]
+            if await eligible_for_release(owner, ref, state)
+        ]
+        return state
 
     async def run_candidate(owner, job_id, prompts):
         _, job = await record(owner, "job-" + job_id)
+        if training_grants_active is not None:
+            used = [
+                source
+                for source in job.get("source_manifest", [])
+                if source.get("used_for_update")
+            ]
+            if not used or not await training_grants_active(owner, used, job):
+                raise ValueError("Checkpoint training authorization is inactive")
         encode, scorer = await open_checkpoint(job)
         return {
             key: await routing_choice(encode, scorer, prompt)
             for key, prompt in prompts.items()
         }
 
-    @router.get("/state", response_model=ReleaseState)
+    @router.get(
+        "/state",
+        response_model=ReleaseState,
+        responses={
+            503: {
+                "model": PilotError,
+                "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+            }
+        },
+    )
     async def state(response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
         return await state_for(owner)
@@ -213,9 +377,10 @@ def release_routes(journal, reviews, tenant, managers):
         "/evaluations",
         responses={
             **change_errors,
+            410: {"model": PilotError, "description": "Release evaluation was purged after source revocation"},
             503: {
                 "model": PilotError,
-                "description": "Sampler unavailable. Retry this evaluation ID.",
+                "description": "Sampler unavailable or hosted scoring is disabled until purpose-specific consent is enforced.",
             },
         },
         response_model=ReleaseEvaluation,
@@ -223,12 +388,19 @@ def release_routes(journal, reviews, tenant, managers):
     )
     async def evaluate(body: Evaluation, response: Response, auth=Depends(operator)):
         response.headers["Cache-Control"] = "no-store"
+        if not learning_enabled:
+            raise HTTPException(
+                503,
+                "Checkpoint scoring is disabled until purpose-specific consent is enforced",
+            )
         owner, actor = auth
         identity = digest([actor, body.model_dump(mode="json")])
         key = "release-" + body.request_id
         existing = await journal.load(owner, key)
         if existing is None:
             _, job = await record(owner, "job-" + body.job_id)
+            if job.get("payload_purged") or job.get("availability") == "revoked":
+                raise HTTPException(409, "Checkpoint or training source revoked")
             sources = job.get("source_manifest") or []
             if (
                 not job.get("checkpoint")
@@ -247,7 +419,7 @@ def release_routes(journal, reviews, tenant, managers):
                 sources=[s["run_id"] for s in sources if s["used_for_update"]],
                 evaluation_id=body.request_id,
             )
-            if not eligible_release(ref, state):
+            if not await eligible_for_release(owner, ref, state):
                 raise HTTPException(409, "Checkpoint or training source revoked")
             pilot = await reviews.report(owner, body.snapshots)
             try:
@@ -282,6 +454,8 @@ def release_routes(journal, reviews, tenant, managers):
                 pass  # A retry raced the same immutable request ID.
             existing = await record(owner, key)
         version, attempt = existing
+        if attempt.get("payload_purged"):
+            raise HTTPException(410, "Release evaluation payload was purged after source revocation")
         if attempt["intent"] != identity:
             raise HTTPException(409, "Evaluation ID belongs to another request")
         if attempt["status"] != "pending":
@@ -291,6 +465,8 @@ def release_routes(journal, reviews, tenant, managers):
             raise HTTPException(
                 409, "Release state changed since the cohort was reserved"
             )
+        if not await eligible_for_release(owner, attempt["reference"], state):
+            raise HTTPException(409, "Checkpoint training authorization is inactive")
         prompts = attempt["prompts"]
         try:
             chosen = await run_candidate(owner, body.job_id, prompts)
@@ -304,6 +480,10 @@ def release_routes(journal, reviews, tenant, managers):
             raise HTTPException(
                 503, "Sampler unavailable. Retry the same evaluation ID."
             ) from exc
+        if not await eligible_for_release(
+            owner, attempt["reference"], await state_for(owner)
+        ):
+            raise HTTPException(409, "Checkpoint training authorization is inactive")
         manifest = attempt["suite"]["manifest"]
         labels = [e["expected"] for e in manifest]
         rules = grade(labels, [e["incumbent"] for e in manifest])
@@ -342,7 +522,14 @@ def release_routes(journal, reviews, tenant, managers):
 
     @router.get(
         "/evaluations/{evaluation_id}",
-        responses=manager_errors,
+        responses={
+            **manager_errors,
+            410: {"model": PilotError, "description": "Release evaluation was purged after source revocation"},
+            503: {
+                "model": PilotError,
+                "description": "Hosted evaluation access is disabled until purpose-specific consent is enforced",
+            },
+        },
         response_model=ReleaseEvaluation,
         response_model_exclude_unset=True,
     )
@@ -350,12 +537,20 @@ def release_routes(journal, reviews, tenant, managers):
         evaluation_id: Id, response: Response, auth=Depends(operator)
     ):
         response.headers["Cache-Control"] = "no-store"
-        return (await record(auth[0], "release-" + evaluation_id))[1]
+        evaluation = (await record(auth[0], "release-" + evaluation_id))[1]
+        if evaluation.get("payload_purged"):
+            raise HTTPException(410, "Release evaluation payload was purged after source revocation")
+        return evaluation
 
     @router.post("/changes", response_model=ReleaseState, responses=change_errors)
     async def change(body: Change, response: Response, auth=Depends(operator)):
         response.headers["Cache-Control"] = "no-store"
         owner, actor = auth
+        if body.action == "promote" and not learning_enabled:
+            raise HTTPException(
+                503,
+                "Checkpoint promotion is disabled until purpose-specific consent is enforced",
+            )
         state = await state_for(owner)
         intent = digest([actor, body.model_dump()])
         for event in state["history"]:
@@ -373,7 +568,7 @@ def release_routes(journal, reviews, tenant, managers):
             if (
                 evaluation["status"] != "eligible"
                 or evaluation["revision"] != revision
-                or not eligible_release(ref, state)
+                or not await eligible_for_release(owner, ref, state)
                 or not await latest_reviews(
                     journal.engine, owner, evaluation["suite"]["manifest"]
                 )
@@ -386,18 +581,27 @@ def release_routes(journal, reviews, tenant, managers):
             stack.pop()
         elif body.action == "revoke_checkpoint":
             _, job = await record(owner, "job-" + body.target_id)
-            if not job.get("checkpoint"):
+            if job.get("payload_purged"):
+                # A purged job is already ineligible; retain the release-state
+                # action without requiring the erased checkpoint reference.
+                pass
+            elif not job.get("checkpoint"):
                 raise HTTPException(422, "Job has no checkpoint")
-            ident = job["checkpoint"]["checkpoint_id"]
-            if ident not in state["revoked_checkpoints"]:
-                state["revoked_checkpoints"].append(ident)
+            else:
+                ident = job["checkpoint"]["checkpoint_id"]
+                if ident not in state["revoked_checkpoints"]:
+                    state["revoked_checkpoints"].append(ident)
         else:
             _, source = await record(owner, body.target_id)
             if source.get("run", {}).get("run_id") != body.target_id:
                 raise HTTPException(422, "Expected a training run")
             if body.target_id not in state["revoked_sources"]:
                 state["revoked_sources"].append(body.target_id)
-        state["stack"] = [ref for ref in stack if eligible_release(ref, state)]
+        eligible_stack = []
+        for ref in stack:
+            if await eligible_for_release(owner, ref, state):
+                eligible_stack.append(ref)
+        state["stack"] = eligible_stack
         while state["stack"] and body.action != "promote":
             previous = state["stack"][-1]
             _, evaluation = await record(owner, "release-" + previous["evaluation_id"])
@@ -428,6 +632,10 @@ def release_routes(journal, reviews, tenant, managers):
     @router.post(
         "/predict",
         responses={
+            503: {
+                "model": PilotError,
+                "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+            },
             403: {
                 "model": PilotError,
                 "description": "Exports must belong to the authenticated tenant",
@@ -441,8 +649,16 @@ def release_routes(journal, reviews, tenant, managers):
         pilot = identified_report(owner, body)
         state = await state_for(owner)
         active = state["stack"][-1] if state["stack"] else None
+        if active and not await eligible_for_release(owner, active, state):
+            active = None
         fallback = {c["case_id"]: c["disposition"] for c in pilot["cases"]}
         if active:
+            if not learning_enabled:
+                return dict(
+                    source="rules",
+                    reason="hosted_model_scoring_disabled_until_purpose_consent",
+                    decisions=fallback,
+                )
             if len(fallback) > 128:
                 raise HTTPException(
                     422, "Checkpoint inference accepts at most 128 cases"
@@ -464,6 +680,7 @@ def release_routes(journal, reviews, tenant, managers):
                     source="rules", reason="sampler_unavailable", decisions=fallback
                 )
             async with journal.engine.begin() as conn:
+                await set_tenant_context(conn, owner)
                 # Serialize issuing a prediction receipt with rollback and revocation.
                 lock = await conn.execute(
                     update(records)
@@ -484,6 +701,12 @@ def release_routes(journal, reviews, tenant, managers):
                     return dict(
                         source="rules",
                         reason="release_reviews_changed",
+                        decisions=fallback,
+                    )
+                if not await eligible_for_release(owner, active, state):
+                    return dict(
+                        source="rules",
+                        reason="checkpoint_training_authorization_inactive",
                         decisions=fallback,
                     )
                 receipt = dict(

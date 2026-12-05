@@ -10,8 +10,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
+from .shadow_contract import PilotError
+
+HOSTED_PURPOSE_RESPONSES = {
+    503: {
+        "model": PilotError,
+        "description": "Hosted closed-loop records are disabled until purpose-specific consent is enforced",
+    }
+}
 
 _orchestrator: ClosedLoopOrchestrator | None = None
+_database_url: str | None = None
 
 
 def _default_tenant() -> str:
@@ -31,8 +40,14 @@ def get_orchestrator() -> ClosedLoopOrchestrator:
     global _orchestrator
     if _orchestrator is None:
         db_path = Path(os.getenv("CLOSED_LOOP_DB", "agent-os-closed-loop.sqlite3"))
-        _orchestrator = ClosedLoopOrchestrator(db_path=db_path)
+        _orchestrator = ClosedLoopOrchestrator(db_path=db_path, db_url=_database_url)
     return _orchestrator
+
+
+def configure_database(db_url: str | None) -> None:
+    global _database_url, _orchestrator
+    _database_url = db_url
+    _orchestrator = None
 
 
 def set_orchestrator(orch: ClosedLoopOrchestrator) -> None:
@@ -42,6 +57,7 @@ def set_orchestrator(orch: ClosedLoopOrchestrator) -> None:
 
 class ClosedLoopRequest(BaseModel):
     tenant_id: str = Field(min_length=1)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     merchant_id: str = Field(default="m_1")
     charge_id: str = Field(min_length=1)
     claim_id: str = Field(min_length=1)
@@ -55,7 +71,11 @@ class ClosedLoopRequest(BaseModel):
 
 def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     """Create the Closed-Loop Pipeline router wired with an optional tenant auth dependency."""
-    api = APIRouter(prefix="/v1/platform/closed-loop", tags=["closed-loop"])
+    api = APIRouter(
+        prefix="/v1/platform/closed-loop",
+        tags=["closed-loop"],
+        responses=HOSTED_PURPOSE_RESPONSES,
+    )
     dep = tenant_dep or _default_tenant
 
     @api.post("/run")
@@ -73,6 +93,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             ticket_id=req.ticket_id,
             amount_cents=req.amount_cents,
             as_of=req.as_of,
+            source_family_id=req.source_family_id,
             approver=req.approver,
             fault_mode=req.fault_mode,
             simulate_duplicate_ticket=req.simulate_duplicate_ticket,

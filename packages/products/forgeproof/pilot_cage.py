@@ -5,7 +5,7 @@ Provides:
   - AST static anti-reward-hacking scanner blocking forbidden modules/calls/attributes
   - Ephemeral subprocess-isolated sandbox execution with zero host secrets and 5s timeout
   - Post-execution locked-test SHA-256 tamper verification and diff budget enforcement
-  - Deterministic proof_sha256 and tenant-isolated SQLite bundle persistence
+  - Deterministic proof_sha256 and tenant-isolated shared-database bundle persistence
 """
 from __future__ import annotations
 
@@ -14,15 +14,21 @@ import difflib
 import hashlib
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
+
+from packages.core.database import (
+    PilotDatabase,
+    source_family_members,
+    source_family_registrations,
+    source_family_withdrawals,
+)
 
 
 FORBIDDEN_MODULES: frozenset[str] = frozenset(
@@ -224,6 +230,27 @@ def _build_curated_tasks() -> dict[str, dict[str, Any]]:
 
 
 CURATED_TASKS: dict[str, dict[str, Any]] = _build_curated_tasks()
+PROOF_SCHEMA_VERSION = "forgeproof-proof.v2"
+
+
+def _validate_retention_days(value: dict[str, int]) -> dict[str, int]:
+    if not isinstance(value, dict) or any(
+        not isinstance(tenant, str)
+        or not tenant.strip()
+        or type(days) is not int
+        or not 1 <= days <= 36500
+        for tenant, days in value.items()
+    ):
+        raise ValueError("FORGEPROOF_RETENTION_DAYS must map tenants to 1..36500 days")
+    return dict(value)
+
+
+def _parse_retention_days(raw: str) -> dict[str, int]:
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("FORGEPROOF_RETENTION_DAYS must be valid JSON") from exc
+    return _validate_retention_days(parsed)
 
 
 def scan_candidate_ast(candidate_code: str) -> tuple[bool, str | None]:
@@ -270,42 +297,188 @@ def scan_candidate_ast(candidate_code: str) -> tuple[bool, str | None]:
 
 
 class ForgeProofPilotCage:
-    """Subprocess-isolated verification cage with AST tamper scanning and SQLite persistence."""
+    """Subprocess-isolated verification cage with shared tenant-scoped persistence."""
 
-    def __init__(self, db_path: Path | str | None = None) -> None:
-        if db_path is None:
-            db_path = Path(os.getenv("FORGEPROOF_DB", "agent-os-forgeproof.sqlite3"))
-        self.db_path = Path(db_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(
+        self,
+        db_path: Path | str | None = None,
+        *,
+        db_url: str | None = None,
+        retention_days_by_tenant: dict[str, int] | None = None,
+    ) -> None:
+        configured_url = db_url or os.getenv("DATABASE_URL")
+        if configured_url:
+            self.db = PilotDatabase(configured_url)
+            self.db_path = None
+        else:
+            path = Path(db_path or os.getenv("FORGEPROOF_DB", "agent-os-forgeproof.sqlite3"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.db_path = path
+            self.db = PilotDatabase(path)
         self._tasks = CURATED_TASKS
-        self._init_db()
+        self.retention_days_by_tenant = (
+            _parse_retention_days(os.getenv("FORGEPROOF_RETENTION_DAYS", "{}"))
+            if retention_days_by_tenant is None
+            else _validate_retention_days(retention_days_by_tenant)
+        )
+        if self.db.engine.dialect.name == "sqlite":
+            # Standalone synthetic ForgeProof databases need the same exact-grant
+            # withdrawal rows referenced by the deletion guard as the shared API DB.
+            from apps.api.purpose_consent import (
+                purpose_consent_grants,
+                purpose_consent_withdrawals,
+            )
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
-        return conn
+            purpose_consent_grants.create(self.db.engine, checkfirst=True)
+            purpose_consent_withdrawals.create(self.db.engine, checkfirst=True)
+            source_family_registrations.create(self.db.engine, checkfirst=True)
+            source_family_members.create(self.db.engine, checkfirst=True)
+            source_family_withdrawals.create(self.db.engine, checkfirst=True)
+            self._init_db()
+
+    def _connect(self, tenant_id: str | None = None):
+        return self.db.connect(tenant_id)
 
     def _init_db(self) -> None:
         with self._connect() as conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS forgeproof_bundles (
-                    bundle_id TEXT PRIMARY KEY,
+                    bundle_id TEXT NOT NULL,
                     tenant_id TEXT NOT NULL,
                     task_id TEXT NOT NULL,
                     verified INTEGER NOT NULL,
                     proof_sha256 TEXT NOT NULL,
                     created_at TEXT NOT NULL,
-                    payload_json TEXT NOT NULL
+                    retention_until TEXT,
+                    payload_json TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, bundle_id)
                 )
                 """
             )
+            columns = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(forgeproof_bundles)").fetchall()
+            }
+            if "retention_until" not in columns:
+                conn.execute("ALTER TABLE forgeproof_bundles ADD COLUMN retention_until TEXT")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS forgeproof_bundle_tombstones (
+                    tenant_id TEXT NOT NULL,
+                    bundle_id TEXT NOT NULL,
+                    proof_sha256 TEXT NOT NULL,
+                    source_family_id TEXT,
+                    purge_reason TEXT NOT NULL DEFAULT 'retention_expired',
+                    purged_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, bundle_id)
+                )
+                """
+            )
+            tombstone_columns = {
+                row["name"]
+                for row in conn.execute(
+                    "PRAGMA table_info(forgeproof_bundle_tombstones)"
+                ).fetchall()
+            }
+            if "source_family_id" not in tombstone_columns:
+                conn.execute(
+                    "ALTER TABLE forgeproof_bundle_tombstones "
+                    "ADD COLUMN source_family_id TEXT"
+                )
+            if "purge_reason" not in tombstone_columns:
+                conn.execute(
+                    "ALTER TABLE forgeproof_bundle_tombstones "
+                    "ADD COLUMN purge_reason TEXT NOT NULL DEFAULT 'retention_expired'"
+                )
             conn.execute(
                 """
                 CREATE INDEX IF NOT EXISTS idx_forgeproof_bundles_tenant
                 ON forgeproof_bundles (tenant_id, created_at DESC)
                 """
             )
+            conn.execute('DROP TRIGGER IF EXISTS "forgeproof_bundles_immutable_update"')
+            conn.execute('DROP TRIGGER IF EXISTS "forgeproof_bundles_retention_delete"')
+            conn.execute('DROP TRIGGER IF EXISTS "forgeproof_bundles_tombstone_after_delete"')
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundles_immutable_update"
+                BEFORE UPDATE ON "forgeproof_bundles"
+                WHEN OLD.retention_until IS NOT NULL OR NEW.retention_until IS NULL OR
+                     NEW.tenant_id != OLD.tenant_id OR NEW.bundle_id != OLD.bundle_id OR
+                     NEW.task_id != OLD.task_id OR NEW.verified != OLD.verified OR
+                     NEW.proof_sha256 != OLD.proof_sha256 OR NEW.created_at != OLD.created_at OR
+                     NEW.payload_json != OLD.payload_json
+                BEGIN SELECT RAISE(ABORT, 'ForgeProof bundles are immutable'); END'''
+            )
+            conn.execute(
+                '''CREATE TRIGGER "forgeproof_bundles_retention_delete"
+                BEFORE DELETE ON "forgeproof_bundles"
+                WHEN (OLD.retention_until IS NULL OR
+                      julianday(OLD.retention_until) IS NULL OR
+                      julianday(OLD.retention_until) > julianday('now'))
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM json_each(OLD.payload_json, '$.purpose_grant_bindings') AS binding
+                      JOIN purpose_consent_grants AS grant_record
+                        ON grant_record.tenant_id = OLD.tenant_id
+                       AND grant_record.grant_id = json_extract(binding.value, '$.grant_id')
+                       AND grant_record.purpose = json_extract(binding.value, '$.purpose')
+                       AND grant_record.source_ref = json_extract(binding.value, '$.source_ref')
+                       AND grant_record.source_sha256 = json_extract(binding.value, '$.source_sha256')
+                      JOIN purpose_consent_withdrawals AS withdrawal
+                        ON withdrawal.tenant_id = OLD.tenant_id
+                       AND withdrawal.grant_id = grant_record.grant_id
+                     WHERE grant_record.purpose IN ('evaluation', 'retention')
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM source_family_withdrawals AS family_withdrawal
+                      WHERE family_withdrawal.tenant_id = OLD.tenant_id
+                        AND family_withdrawal.source_family_id =
+                            json_extract(OLD.payload_json, '$.source_family_id')
+                  )
+                BEGIN SELECT RAISE(ABORT, 'ForgeProof bundle is not retention-eligible'); END'''
+            )
+            conn.execute(
+                '''CREATE TRIGGER "forgeproof_bundles_tombstone_after_delete"
+                AFTER DELETE ON "forgeproof_bundles"
+                BEGIN
+                    INSERT OR IGNORE INTO forgeproof_bundle_tombstones
+                        (tenant_id, bundle_id, proof_sha256, source_family_id, purge_reason, purged_at)
+                    VALUES (
+                        OLD.tenant_id, OLD.bundle_id, OLD.proof_sha256,
+                        json_extract(OLD.payload_json, '$.source_family_id'),
+                        CASE WHEN EXISTS (
+                                  SELECT 1 FROM source_family_withdrawals AS family_withdrawal
+                                  WHERE family_withdrawal.tenant_id = OLD.tenant_id
+                                    AND family_withdrawal.source_family_id =
+                                        json_extract(OLD.payload_json, '$.source_family_id')
+                              ) THEN 'source_family_withdrawn'
+                             WHEN EXISTS (
+                                  SELECT 1
+                                  FROM json_each(OLD.payload_json, '$.purpose_grant_bindings') AS binding
+                                  JOIN purpose_consent_grants AS grant_record
+                                    ON grant_record.tenant_id = OLD.tenant_id
+                                   AND grant_record.grant_id = json_extract(binding.value, '$.grant_id')
+                                   AND grant_record.purpose = json_extract(binding.value, '$.purpose')
+                                   AND grant_record.source_ref = json_extract(binding.value, '$.source_ref')
+                                   AND grant_record.source_sha256 = json_extract(binding.value, '$.source_sha256')
+                                  JOIN purpose_consent_withdrawals AS withdrawal
+                                    ON withdrawal.tenant_id = OLD.tenant_id
+                                   AND withdrawal.grant_id = grant_record.grant_id
+                                  WHERE grant_record.purpose IN ('evaluation', 'retention')
+                              ) THEN 'purpose_grant_withdrawn'
+                             WHEN OLD.retention_until IS NOT NULL
+                                  AND julianday(OLD.retention_until) <= julianday('now')
+                             THEN 'retention_expired' ELSE 'purpose_grant_withdrawn' END,
+                        strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now'));
+                END'''
+            )
+            for action in ("update", "delete"):
+                conn.execute(
+                    f'''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundle_tombstones_immutable_{action}"
+                    BEFORE {action.upper()} ON "forgeproof_bundle_tombstones"
+                    BEGIN SELECT RAISE(ABORT, 'ForgeProof bundle tombstones are immutable'); END'''
+                )
 
     def list_tasks(self) -> list[dict[str, Any]]:
         """Return public metadata for all curated verification tasks (locked tests stay server-side)."""
@@ -364,9 +537,14 @@ class ForgeProofPilotCage:
         task_id: str,
         test_sha256: str,
         diff: str,
+        diff_lines: int,
+        max_diff_lines: int,
         reproduced: bool,
         locked_tests_passed: bool,
         tamper_detected: bool,
+        source_family_id: str | None = None,
+        purpose_grant_bindings: list[dict[str, str]] | None = None,
+        proof_schema_version: str = PROOF_SCHEMA_VERSION,
     ) -> str:
         canonical = json.dumps(
             {
@@ -374,19 +552,81 @@ class ForgeProofPilotCage:
                 "task_id": task_id,
                 "test_sha256": test_sha256,
                 "diff": diff,
+                "diff_lines": diff_lines,
+                "max_diff_lines": max_diff_lines,
                 "reproduced": reproduced,
                 "locked_tests_passed": locked_tests_passed,
                 "tamper_detected": tamper_detected,
+                "source_family_id": source_family_id,
+                "purpose_grant_bindings": purpose_grant_bindings or [],
+                "proof_schema_version": proof_schema_version,
             },
             sort_keys=True,
             separators=(",", ":"),
         )
         return _sha256_text(canonical)
 
-    def verify_patch(self, tenant_id: str, task_id: str, candidate_code: str) -> dict[str, Any]:
+    def verify_patch(
+        self,
+        tenant_id: str,
+        task_id: str,
+        candidate_code: str,
+        *,
+        source_family_id: str | None = None,
+        source_ref: str | None = None,
+        source_sha256: str | None = None,
+        purpose_grant_bindings: list[dict[str, str]] | None = None,
+    ) -> dict[str, Any]:
         """Verify candidate_code against a curated task inside an ephemeral sandbox."""
         if task_id not in self._tasks:
             raise KeyError(f"Unknown task_id: {task_id}")
+        retention_days = self.retention_days_by_tenant.get(tenant_id)
+        if retention_days is None:
+            raise ValueError("No approved ForgeProof retention policy is configured for this tenant")
+        purpose_grant_bindings = purpose_grant_bindings or []
+        if source_ref is not None:
+            if (
+                source_family_id is None
+                or not isinstance(source_sha256, str)
+                or len(source_sha256) != 64
+                or any(char not in "0123456789abcdef" for char in source_sha256)
+                or len(purpose_grant_bindings) != 2
+                or any(not isinstance(binding, dict) for binding in purpose_grant_bindings)
+                or {binding.get("purpose") for binding in purpose_grant_bindings}
+                != {"evaluation", "retention"}
+                or any(
+                    binding.get("source_ref") != source_ref
+                    or binding.get("source_sha256") != source_sha256
+                    or not binding.get("grant_id")
+                    for binding in purpose_grant_bindings
+                )
+            ):
+                raise ValueError("Linked ForgeProof runs require exact evaluation and retention grant bindings")
+        elif source_sha256 is not None or purpose_grant_bindings:
+            raise ValueError("ForgeProof source-grant bindings require a source family")
+
+        if source_family_id is not None:
+            if (
+                not isinstance(source_family_id, str)
+                or not source_family_id.strip()
+                or len(source_family_id) > 256
+            ):
+                raise ValueError("ForgeProof source_family_id must be a valid opaque ID")
+            with self._connect(tenant_id) as conn:
+                registration = conn.execute(
+                    "SELECT registration_sha256 FROM source_family_registrations "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, source_family_id),
+                ).fetchone()
+                family_withdrawn = conn.execute(
+                    "SELECT 1 FROM source_family_withdrawals "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, source_family_id),
+                ).fetchone()
+            if registration is None:
+                raise PermissionError("source family must be registered before ForgeProof execution")
+            if family_withdrawn is not None:
+                raise PermissionError("source family has been withdrawn")
 
         t0 = time.perf_counter()
         task = self._tasks[task_id]
@@ -445,18 +685,30 @@ class ForgeProofPilotCage:
             task_id=task_id,
             test_sha256=expected_test_sha,
             diff=diff_text,
+            diff_lines=diff_lines,
+            max_diff_lines=max_diff_lines,
             reproduced=reproduced,
             locked_tests_passed=locked_tests_passed,
             tamper_detected=tamper_detected,
+            source_family_id=source_family_id,
+            purpose_grant_bindings=purpose_grant_bindings,
         )
 
         runtime_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         bundle_id = f"fpb_{uuid4().hex[:12]}"
         created_at = datetime.now(timezone.utc).isoformat()
+        retention_until = (
+            datetime.now(timezone.utc) + timedelta(days=retention_days)
+        ).isoformat()
 
         bundle = {
             "bundle_id": bundle_id,
+            "proof_schema_version": PROOF_SCHEMA_VERSION,
             "tenant_id": tenant_id,
+            "source_family_id": source_family_id,
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+            "purpose_grant_bindings": purpose_grant_bindings,
             "task_id": task_id,
             "verified": verified,
             "reproduced": reproduced,
@@ -469,14 +721,72 @@ class ForgeProofPilotCage:
             "test_sha256": expected_test_sha,
             "proof_sha256": proof_sha256,
             "runtime_ms": runtime_ms,
+            "retention_until": retention_until,
         }
 
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
+            if source_family_id is not None:
+                registration_query = (
+                    "SELECT registration_sha256 FROM source_family_registrations "
+                    "WHERE tenant_id = ? AND source_family_id = ?"
+                )
+                if self.db.engine.dialect.name == "postgresql":
+                    registration_query += " FOR UPDATE"
+                registration = conn.execute(
+                    registration_query, (tenant_id, source_family_id)
+                ).fetchone()
+                if registration is None:
+                    raise PermissionError(
+                        "source family became unavailable before ForgeProof persistence"
+                    )
+                family_withdrawn = conn.execute(
+                    "SELECT 1 FROM source_family_withdrawals "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, source_family_id),
+                ).fetchone()
+                if family_withdrawn is not None:
+                    raise PermissionError("source family has been withdrawn")
+                for binding in purpose_grant_bindings:
+                    grant = conn.execute(
+                        "SELECT purpose, source_ref, source_sha256, expires_at "
+                        "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
+                        (tenant_id, binding["grant_id"]),
+                    ).fetchone()
+                    withdrawal = conn.execute(
+                        "SELECT 1 FROM purpose_consent_withdrawals "
+                        "WHERE tenant_id = ? AND grant_id = ?",
+                        (tenant_id, binding["grant_id"]),
+                    ).fetchone()
+                    if (
+                        grant is None
+                        or grant["purpose"] != binding["purpose"]
+                        or grant["source_ref"] != binding["source_ref"]
+                        or grant["source_sha256"] != binding["source_sha256"]
+                        or withdrawal is not None
+                    ):
+                        raise PermissionError(
+                            "exact ForgeProof grants became unavailable before persistence"
+                        )
+                    try:
+                        grant_expiry = datetime.fromisoformat(grant["expires_at"])
+                    except (TypeError, ValueError) as exc:
+                        raise PermissionError(
+                            "exact ForgeProof grant expiry became invalid before persistence"
+                        ) from exc
+                    if (
+                        grant_expiry.tzinfo is None
+                        or grant_expiry.utcoffset() is None
+                        or grant_expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc)
+                    ):
+                        raise PermissionError(
+                            "exact ForgeProof grants expired before persistence"
+                        )
             conn.execute(
                 """
                 INSERT INTO forgeproof_bundles (
-                    bundle_id, tenant_id, task_id, verified, proof_sha256, created_at, payload_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    bundle_id, tenant_id, task_id, verified, proof_sha256, created_at,
+                    payload_json, retention_until
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     bundle_id,
@@ -486,6 +796,7 @@ class ForgeProofPilotCage:
                     proof_sha256,
                     created_at,
                     json.dumps(bundle, sort_keys=True),
+                    retention_until,
                 ),
             )
 
@@ -493,14 +804,145 @@ class ForgeProofPilotCage:
 
     def list_bundles(self, tenant_id: str) -> list[dict[str, Any]]:
         """Return persisted proof bundles strictly scoped to tenant_id (newest first)."""
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             rows = conn.execute(
                 """
-                SELECT payload_json
+                SELECT payload_json, retention_until
                 FROM forgeproof_bundles
                 WHERE tenant_id = ?
-                ORDER BY rowid DESC
+                ORDER BY created_at DESC, bundle_id DESC
                 """,
                 (tenant_id,),
             ).fetchall()
-        return [json.loads(row["payload_json"]) for row in rows]
+        referenced_families = set()
+        for row in rows:
+            try:
+                bundle = json.loads(row["payload_json"])
+            except (TypeError, json.JSONDecodeError):
+                continue
+            if isinstance(bundle, dict):
+                family_id = bundle.get("source_family_id")
+                if isinstance(family_id, str) and family_id.strip():
+                    referenced_families.add(family_id)
+        active_families = set()
+        if referenced_families:
+            family_id_list = sorted(referenced_families)
+            with self._connect(tenant_id) as conn:
+                for offset in range(0, len(family_id_list), 500):
+                    family_batch = family_id_list[offset:offset + 500]
+                    placeholders = ", ".join("?" for _ in family_batch)
+                    params = (tenant_id, *family_batch)
+                    registered = {
+                        row[0]
+                        for row in conn.execute(
+                            "SELECT source_family_id FROM source_family_registrations "
+                            f"WHERE tenant_id = ? AND source_family_id IN ({placeholders})",
+                            params,
+                        ).fetchall()
+                    }
+                    withdrawn = {
+                        row[0]
+                        for row in conn.execute(
+                            "SELECT source_family_id FROM source_family_withdrawals "
+                            f"WHERE tenant_id = ? AND source_family_id IN ({placeholders})",
+                            params,
+                        ).fetchall()
+                    }
+                    active_families.update(registered - withdrawn)
+        now = datetime.now(timezone.utc)
+        bundles = []
+        for row in rows:
+            try:
+                bundle = json.loads(row["payload_json"])
+            except (TypeError, json.JSONDecodeError):
+                # A corrupt legacy row is unavailable for product reads. The
+                # owner retention inventory reports it for protected review.
+                continue
+            if not isinstance(bundle, dict):
+                continue
+            family_id = bundle.get("source_family_id")
+            if family_id is not None and (
+                not isinstance(family_id, str)
+                or not family_id.strip()
+                or family_id not in active_families
+            ):
+                continue
+            deadline = row["retention_until"]
+            try:
+                parsed = datetime.fromisoformat(deadline)
+                if parsed.tzinfo is None or parsed.utcoffset() is None:
+                    continue
+                if parsed.astimezone(timezone.utc) <= now:
+                    continue
+            except (TypeError, ValueError):
+                continue
+            bundles.append(bundle)
+        return bundles
+
+    def purge_for_grant(self, tenant_id: str, grant_id: str, purpose_consents) -> int:
+        """Erase linked bundles after the matching tenant grant is withdrawn."""
+        grant = purpose_consents.get(tenant_id, grant_id)
+        if (
+            grant is None
+            or grant["status"] != "withdrawn"
+            or grant["purpose"] not in {"evaluation", "retention"}
+        ):
+            raise ValueError("ForgeProof grant purge requires a withdrawn evaluation or retention grant")
+        if purpose_consents.database.url != self.db.url:
+            raise ValueError("ForgeProof grant purge requires the shared tenant database")
+
+        with self._connect(tenant_id) as conn:
+            rows = conn.execute(
+                "SELECT bundle_id, payload_json FROM forgeproof_bundles WHERE tenant_id = ?",
+                (tenant_id,),
+            ).fetchall()
+            affected = []
+            for row in rows:
+                try:
+                    payload = json.loads(row["payload_json"])
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                bindings = payload.get("purpose_grant_bindings")
+                if isinstance(bindings, list) and any(
+                    isinstance(binding, dict)
+                    and binding.get("grant_id") == grant_id
+                    for binding in bindings
+                ):
+                    affected.append(row["bundle_id"])
+            for bundle_id in affected:
+                conn.execute(
+                    "DELETE FROM forgeproof_bundles WHERE tenant_id = ? AND bundle_id = ?",
+                    (tenant_id, bundle_id),
+                )
+        return len(affected)
+
+    def purge_for_source_family(self, tenant_id: str, source_family_id: str) -> int:
+        """Erase linked bundles after the tenant has withdrawn their source family."""
+        if not isinstance(source_family_id, str) or not source_family_id:
+            raise ValueError("source-family ID is required")
+        with self._connect(tenant_id) as conn:
+            withdrawn = conn.execute(
+                "SELECT 1 FROM source_family_withdrawals "
+                "WHERE tenant_id = ? AND source_family_id = ?",
+                (tenant_id, source_family_id),
+            ).fetchone()
+            if withdrawn is None:
+                raise ValueError("ForgeProof family purge requires a withdrawn source family")
+            rows = conn.execute(
+                "SELECT bundle_id, payload_json FROM forgeproof_bundles WHERE tenant_id = ?",
+                (tenant_id,),
+            ).fetchall()
+            affected = []
+            for row in rows:
+                try:
+                    payload = json.loads(row["payload_json"])
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                if isinstance(payload, dict) and payload.get("source_family_id") == source_family_id:
+                    affected.append(row["bundle_id"])
+            for bundle_id in affected:
+                conn.execute(
+                    "DELETE FROM forgeproof_bundles WHERE tenant_id = ? AND bundle_id = ?",
+                    (tenant_id, bundle_id),
+                )
+        return len(affected)

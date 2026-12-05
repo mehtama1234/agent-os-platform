@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from apps.api import vaultops_releases
 from apps.api.main import create_app
+from tests.support.training_consent import install_synthetic_training_grants
 
 ROUTING = "/v1/vaultops/routing"
 SHADOW = "/v1/vaultops/shadow"
@@ -21,6 +22,7 @@ def pilot(tmp_path, monkeypatch):
     monkeypatch.setenv(
         "VAULTOPS_RELEASE_OPERATORS", '{"demo":["Alex"],"other":["Alex"]}'
     )
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Alex"]}')
     monkeypatch.setenv("AGENT_POLICY", "mock")
     monkeypatch.setenv("AGENT_TRAINER", "offline")
     with TestClient(
@@ -30,6 +32,7 @@ def pilot(tmp_path, monkeypatch):
         )
     ) as client:
         client.headers["Authorization"] = "Bearer manager"
+        install_synthetic_training_grants(client)
         yield client
 
 
@@ -105,6 +108,60 @@ def change(action, target, revision):
         request_id=uuid4().hex,
         reason="Operator release decision",
     )
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_hosted_vaultops_model_scoring_and_promotion_fail_closed_without_consent(
+    tmp_path, monkeypatch, environment
+):
+    monkeypatch.setenv("AGENT_ENV", environment)
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv("VAULTOPS_RELEASE_OPERATORS", '{"demo":["Alex"]}')
+    manager = "m" * 40
+    reader = "r" * 40
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / f"{environment}-consent.db").as_posix(),
+        {"demo": {"Alex": manager, "Sam": reader}},
+    )
+    with TestClient(app) as client:
+        client.headers["Authorization"] = "Bearer " + manager
+        snapshots = {
+            key: json.loads((DATA / (key + ".json")).read_bytes())
+            for key in ("tickets", "billing")
+        }
+        for export in snapshots.values():
+            export["tenant_id"] = "demo"
+
+        scored = client.post(
+            ROUTING + "/evaluations",
+            json={"request_id": "a" * 32, "job_id": "b" * 32, "snapshots": snapshots},
+        )
+        promoted = client.post(
+            ROUTING + "/changes",
+            json=change("promote", "b" * 32, 0) | {"request_id": "c" * 32},
+        )
+        assert scored.status_code == 503
+        assert promoted.status_code == 503
+
+        state = vaultops_releases.empty_state()
+        state["stack"].append(
+            {
+                "job_id": "b" * 32,
+                "checkpoint_id": "checkpoint-saved-before-gate",
+                "sources": [],
+                "evaluation_id": "d" * 32,
+            }
+        )
+        client.portal.call(
+            client.app.state.journal.create,
+            "demo",
+            vaultops_releases.KEY,
+            state,
+        )
+        prediction = client.post(ROUTING + "/predict", json=snapshots)
+        assert prediction.status_code == 503
+        assert "consent grant" in prediction.json()["detail"]
 
 
 def test_release_rejects_reuse_rubber_stamp_and_unauthorized_operators(pilot):
@@ -304,6 +361,49 @@ def test_release_activation_retry_rollback_and_source_withdrawal(pilot, monkeypa
     )
 
 
+def test_trajectory_revocation_invalidates_release_candidate(pilot):
+    from tests.unit.test_trajectory_manifest import make_manifest
+
+    source_request, job = train(pilot)
+    source_id = source_request["source_run_ids"][0]
+    proposal = make_manifest(source_id, tenant_id="demo")
+    submitted = pilot.post("/v1/trajectories", json=proposal.model_dump(mode="json"))
+    assert submitted.status_code == 201
+    revoked = pilot.post(
+        f"/v1/trajectories/{source_id}/revoke",
+        json={"reason": "Partner withdrew training consent"},
+    )
+    assert revoked.status_code == 200
+    assert pilot.get(f"/v1/rl/jobs/{job['job_id']}").json()["availability"] == "revoked"
+    assert pilot.post("/v1/rl/jobs", json=source_request).status_code == 409
+
+    snapshots = reviewed(pilot, "-revoked-source")
+    assert (
+        pilot.post(
+            ROUTING + "/evaluations", json=evaluation(job, snapshots)
+        ).status_code
+        == 409
+    )
+
+
+def test_training_grant_withdrawal_invalidates_release_candidate(pilot):
+    _, job = train(pilot)
+    grant_id = job["source_manifest"][0]["training_grant_id"]
+    withdrawn = pilot.post(
+        f"/v1/consents/grants/{grant_id}/withdraw",
+        json={"reason": "Synthetic grant withdrawal"},
+    )
+    assert withdrawn.status_code == 200, withdrawn.text
+    assert pilot.get(f"/v1/rl/jobs/{job['job_id']}").json()["availability"] == "revoked"
+
+    snapshots = reviewed(pilot, "-withdrawn-training-grant")
+    response = pilot.post(
+        ROUTING + "/evaluations", json=evaluation(job, snapshots)
+    )
+    assert response.status_code == 409
+    assert "training source revoked" in response.json()["detail"].lower()
+
+
 def test_replacement_competes_with_active_weights_and_revocation_restores_predecessor(
     pilot, monkeypatch
 ):
@@ -345,8 +445,20 @@ def test_replacement_competes_with_active_weights_and_revocation_restores_predec
             json=change("promote", proof["evaluation_id"], revision),
         )
         assert changed.is_success, changed.text
+    withdrawn = pilot.post(
+        f"/v1/consents/grants/{second['source_manifest'][0]['training_grant_id']}/withdraw",
+        json={"reason": "Synthetic active-release withdrawal"},
+    )
+    assert withdrawn.status_code == 200
+    visible_state = pilot.get(ROUTING + "/state").json()
+    assert [ref["job_id"] for ref in visible_state["stack"]] == [first["job_id"]]
+    assert (
+        pilot.post(ROUTING + "/predict", json=batch).json()["release"]["job_id"]
+        == first["job_id"]
+    )
     state = pilot.post(
-        ROUTING + "/changes", json=change("revoke_checkpoint", second["job_id"], 2)
+        ROUTING + "/changes",
+        json=change("revoke_checkpoint", second["job_id"], visible_state["revision"]),
     ).json()
     assert [ref["job_id"] for ref in state["stack"]] == [first["job_id"]]
     assert (

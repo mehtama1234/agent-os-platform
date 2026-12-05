@@ -1,0 +1,235 @@
+"""Run the repo-owned synthetic M4 readiness checks and write a protected receipt.
+
+This runner deliberately excludes live database and provider credentials. Its
+result is local software evidence only; it cannot qualify hosted operations.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+from scripts.import_vaultops_exports import write_private_manifest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+STAGES = (
+    (
+        "runner_receipt_contract",
+        "tests/unit/test_m4_synthetic_rehearsal.py",
+    ),
+    (
+        "source_import_and_provisioning",
+        "tests/unit/test_vaultops_read_only_connectors.py",
+        "tests/unit/test_vaultops_export_import.py",
+        "tests/unit/test_tenant_provisioning.py",
+    ),
+    (
+        "slo_kill_and_pilot_smoke",
+        "tests/unit/test_service_slo.py",
+        "tests/integration/test_pilot_smoke.py",
+        "tests/integration/test_vaultops_writes.py",
+        "tests/integration/test_vaultops_outbox.py",
+    ),
+    (
+        "consent_withdrawal_retention_and_restore",
+        "tests/unit/test_tito_retention.py",
+        "tests/unit/test_backup_verification.py",
+        "tests/integration/test_purpose_consent.py",
+        "tests/integration/test_api.py::test_hosted_citedesk_query_requires_live_exact_snapshot_grant",
+        "tests/integration/test_api.py::test_hosted_data_route_gate_matrix_covers_every_registered_operation",
+        "tests/integration/test_api.py::test_hosted_purpose_gates_are_documented_in_openapi_and_contract",
+        "tests/integration/test_training_purpose.py",
+        "tests/integration/test_shadow_decisions.py",
+        "tests/integration/test_product_artifact_retention.py",
+        "tests/integration/test_trajectory_retention.py",
+        "tests/integration/test_forgeproof_retention.py",
+        "tests/integration/test_vaultops_releases.py",
+    ),
+)
+SUMMARY = re.compile(r"(?P<summary>(?:\d+ (?:passed|failed|error|skipped|xfailed|xpassed|warning)s?[, ]*)+)")
+
+
+def _run(args: list[str], env: dict[str, str], *, timeout: int = 900) -> tuple[int, str, str]:
+    result = subprocess.run(
+        args,
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    return result.returncode, result.stdout, result.stderr
+
+
+def _safe_test_environment() -> dict[str, str]:
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key in {"PATH", "PYTHONPATH", "VIRTUAL_ENV", "TMPDIR", "TEMP", "LANG", "LC_ALL"}
+    }
+    # Keep this rehearsal offline from customer/provider state even when the
+    # invoking shell has production credentials configured.
+    return env
+
+
+def _summary(output: str) -> str | None:
+    matches = list(SUMMARY.finditer(output))
+    return matches[-1].group("summary").strip() if matches else None
+
+
+def _sha256(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def _git_value(*args: str) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        text=True, check=True,
+    )
+    return result.stdout.strip()
+
+
+def _schema_heads() -> list[str]:
+    code, stdout, _stderr = _run([sys.executable, "-m", "alembic", "heads"], _safe_test_environment(), timeout=60)
+    if code != 0:
+        raise RuntimeError("Unable to determine Alembic schema heads")
+    return sorted(line.split()[0] for line in stdout.splitlines() if line.strip())
+
+
+def _protected_output_path(value: Path) -> Path:
+    output = value.expanduser().resolve()
+    try:
+        output.relative_to(ROOT)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("M4 rehearsal evidence must be written outside the repository")
+    if not output.parent.is_dir() or output.exists():
+        raise ValueError("Evidence parent must exist and output must not already exist")
+    return output
+
+
+def _stage_record(
+    name: str,
+    command: list[str],
+    env: dict[str, str],
+    *,
+    scope: list[str],
+) -> dict:
+    started = datetime.now(timezone.utc).isoformat()
+    try:
+        code, stdout, stderr = _run(command, env)
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        code = 124
+    except OSError as exc:
+        stdout = ""
+        stderr = type(exc).__name__
+        code = 127
+    combined = (stdout + "\n" + stderr).encode("utf-8", errors="replace")
+    return {
+        "name": name,
+        "scope": scope,
+        "command_sha256": _sha256(
+            json.dumps(command, separators=(",", ":")).encode("utf-8")
+        ),
+        "status": "pass" if code == 0 else "fail",
+        "exit_code": code,
+        "summary": _summary(stdout + "\n" + stderr),
+        "output_sha256": _sha256(combined),
+        "started_at": started,
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def build_rehearsal_report(*, commit: str, branch: str, heads: list[str], stages: list[dict]) -> dict:
+    report = {
+        "format": "agent-os-m4-synthetic-rehearsal/v1",
+        "mode": "repo_synthetic_only",
+        "repository_commit": commit,
+        "branch": branch,
+        "alembic_heads": heads,
+        "stages": stages,
+        "repo_synthetic_status": "pass" if all(stage["status"] == "pass" for stage in stages) else "fail",
+        "hosted_field_readiness": "not_assessed",
+        "external_gates": [
+            {"gate": "hosted_postgres_restore", "status": "not_run", "owner_action": "Account owner supplies an approved disposable PostgreSQL target and reviews archive custody."},
+            {"gate": "source_authority_and_coverage", "status": "not_run", "owner_action": "Account owner approves exact read-only scopes and proves consecutive-cohort completeness."},
+            {"gate": "alert_receiver_and_on_call", "status": "not_run", "owner_action": "Account owner supplies an approved receiver, secret custody, and named on-call acknowledgment."},
+            {"gate": "partner_study", "status": "not_run", "owner_action": "Partner authorizes the cohort, purpose, retention, and independent adjudicator."},
+        ],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    canonical = json.dumps(report, sort_keys=True, separators=(",", ":"))
+    report["evidence_sha256"] = _sha256(canonical.encode("utf-8"))
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True, help="New protected evidence JSON path outside the repository")
+    args = parser.parse_args()
+    try:
+        output = _protected_output_path(args.out)
+        if _git_value("status", "--porcelain"):
+            raise ValueError("M4 synthetic rehearsal requires a clean worktree")
+        commit = _git_value("rev-parse", "HEAD")
+        branch = _git_value("branch", "--show-current")
+        heads = _schema_heads()
+    except (OSError, subprocess.CalledProcessError, ValueError, RuntimeError) as exc:
+        parser.error(str(exc))
+
+    env = _safe_test_environment()
+    stage_results = []
+    for stage in STAGES:
+        stage_results.append(
+            _stage_record(
+                stage[0],
+                [sys.executable, "-m", "pytest", "-q", *stage[1:]],
+                env,
+                scope=list(stage[1:]),
+            )
+        )
+    stage_results.append(
+        _stage_record(
+            "pilot_preflight_dry_run",
+            [sys.executable, "scripts/pilot_smoke.py", "--mode", "dry-run"],
+            env,
+            scope=["scripts/pilot_smoke.py --mode dry-run"],
+        )
+    )
+    try:
+        if _git_value("rev-parse", "HEAD") != commit or _git_value("status", "--porcelain"):
+            raise RuntimeError("Repository changed during the M4 synthetic rehearsal")
+        if _schema_heads() != heads:
+            raise RuntimeError("Alembic schema heads changed during the M4 synthetic rehearsal")
+        report = build_rehearsal_report(
+            commit=commit,
+            branch=branch,
+            heads=heads,
+            stages=stage_results,
+        )
+        write_private_manifest(output, report)
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        parser.error(str(exc))
+    print(
+        f"M4 repo-synthetic status: {report['repo_synthetic_status']}; "
+        f"evidence_sha256={report['evidence_sha256']}"
+    )
+    return 0 if report["repo_synthetic_status"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

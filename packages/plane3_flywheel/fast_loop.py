@@ -16,10 +16,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import os
 from pathlib import Path
-import sqlite3
 from typing import Any
 from uuid import uuid4
 
+from packages.core.database import PilotDatabase
+from packages.plane3_flywheel.retention import product_artifact_retention_deadline
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 
 TERMINAL_FAMILY = "terminal_crash"
@@ -277,20 +278,29 @@ def _evaluate_predictions(
 
 
 class FastLoopHarnessOptimizer:
-    """SQLite-persisted, tenant-isolated Plane 3 Fast-Loop Harness Optimizer."""
+    """Shared-database, tenant-isolated Plane 3 Fast-Loop Harness Optimizer."""
 
-    def __init__(self, db_path: str | Path | None = None) -> None:
-        if db_path is not None:
-            self.db_path = Path(db_path)
-        else:
-            self.db_path = Path(os.getenv("FAST_LOOP_DB", "agent-os-fast-loop.sqlite3"))
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_db()
+    def __init__(
+        self,
+        db_path: str | Path | None = None,
+        db_url: str | None = None,
+    ) -> None:
+        database_url = (
+            db_url
+            or os.getenv("DATABASE_URL")
+            or db_path
+            or os.getenv("FAST_LOOP_DB", "agent-os-fast-loop.sqlite3")
+        )
+        if isinstance(database_url, Path):
+            database_url.parent.mkdir(parents=True, exist_ok=True)
+        elif "://" not in str(database_url):
+            Path(database_url).parent.mkdir(parents=True, exist_ok=True)
+        self.database = PilotDatabase(database_url)
+        if self.database.engine.dialect.name == "sqlite":
+            self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
-        return conn
+    def _connect(self, tenant_id: str | None = None):
+        return self.database.connect(tenant_id)
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -314,21 +324,43 @@ class FastLoopHarnessOptimizer:
                     last_marginal_lift REAL,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
+                    retention_until TEXT,
                     PRIMARY KEY (tenant_id, patch_id)
                 )
                 """
             )
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(fast_loop_patches)").fetchall()}
+            if "retention_until" not in columns:
+                conn.execute("ALTER TABLE fast_loop_patches ADD COLUMN retention_until TEXT")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS product_artifact_tombstones ("
+                "tenant_id TEXT NOT NULL, artifact_kind TEXT NOT NULL, artifact_id TEXT NOT NULL, "
+                "payload_sha256 TEXT NOT NULL, purged_at TEXT NOT NULL, "
+                "PRIMARY KEY (tenant_id, artifact_kind, artifact_id))"
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "fast_loop_patches_tombstone_id_reuse"
+                BEFORE INSERT ON "fast_loop_patches"
+                WHEN EXISTS (
+                    SELECT 1 FROM product_artifact_tombstones t
+                    WHERE t.tenant_id = NEW.tenant_id
+                      AND t.artifact_kind = 'fast_loop_patches'
+                      AND t.artifact_id = NEW.patch_id
+                )
+                BEGIN SELECT RAISE(ABORT, 'product artifact ID is tombstoned and cannot be reused'); END'''
+            )
 
-    def _get_active_patch_rows(self, tenant_id: str) -> list[sqlite3.Row]:
-        with self._connect() as conn:
+    def _get_active_patch_rows(self, tenant_id: str) -> list[Any]:
+        with self._connect(tenant_id) as conn:
             return list(
                 conn.execute(
                     """
                     SELECT * FROM fast_loop_patches
                     WHERE tenant_id = ? AND status = 'active'
+                      AND (retention_until IS NULL OR retention_until > ?)
                     ORDER BY created_at ASC, patch_id ASC
                     """,
-                    (tenant_id,),
+                    (tenant_id, _now_iso()),
                 ).fetchall()
             )
 
@@ -373,15 +405,23 @@ class FastLoopHarnessOptimizer:
                 f"macro-MCC {baseline_mcc:.4f} -> {candidate_mcc:.4f} with 0 regressions."
             )
             now = _now_iso()
-            with self._connect() as conn:
+            with self._connect(tenant_id) as conn:
+                deleted_before = conn.execute(
+                    "SELECT 1 FROM product_artifact_tombstones WHERE tenant_id = ? "
+                    "AND artifact_kind = 'fast_loop_patches' AND artifact_id = ?",
+                    (tenant_id, spec.patch_id),
+                ).fetchone()
+                if deleted_before is not None:
+                    raise ValueError("a purged Fast-Loop patch ID cannot be reused")
                 conn.execute(
                     """
                     INSERT INTO fast_loop_patches (
                         tenant_id, patch_id, proposal_id, product, failure_family,
                         base_model, skill_rule, baseline_pass_rate, candidate_pass_rate,
                         baseline_mcc, candidate_mcc, regressions, status,
-                        pruned_on_model, last_marginal_lift, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?)
+                        pruned_on_model, last_marginal_lift, created_at, updated_at,
+                        retention_until
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?, ?)
                     ON CONFLICT(tenant_id, patch_id) DO UPDATE SET
                         proposal_id = excluded.proposal_id,
                         product = excluded.product,
@@ -396,7 +436,10 @@ class FastLoopHarnessOptimizer:
                         status = 'active',
                         pruned_on_model = NULL,
                         last_marginal_lift = excluded.last_marginal_lift,
-                        updated_at = excluded.updated_at
+                        updated_at = excluded.updated_at,
+                        retention_until = COALESCE(
+                            excluded.retention_until, fast_loop_patches.retention_until
+                        )
                     """,
                     (
                         tenant_id,
@@ -414,6 +457,7 @@ class FastLoopHarnessOptimizer:
                         round(candidate_pass_rate - baseline_pass_rate, 4),
                         now,
                         now,
+                        product_artifact_retention_deadline(tenant_id),
                     ),
                 )
         elif regressions > 0:
@@ -467,7 +511,7 @@ class FastLoopHarnessOptimizer:
         ablations: list[dict[str, Any]] = []
         now = _now_iso()
 
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             for row in active_rows:
                 patch_id = row["patch_id"]
                 leave_one_out_ids = [pid for pid in active_ids if pid != patch_id]
@@ -526,17 +570,17 @@ class FastLoopHarnessOptimizer:
 
     def list_patches(self, tenant_id: str) -> dict[str, Any]:
         """List all persisted active and pruned patches scoped to `tenant_id`."""
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             rows = conn.execute(
                 """
                 SELECT * FROM fast_loop_patches
-                WHERE tenant_id = ?
+                WHERE tenant_id = ? AND (retention_until IS NULL OR retention_until > ?)
                 ORDER BY created_at ASC, patch_id ASC
                 """,
-                (tenant_id,),
+                (tenant_id, _now_iso()),
             ).fetchall()
 
-        patches = [dict(row) for row in rows]
+        patches = [dict(row._mapping) for row in rows]
         active_count = sum(1 for p in patches if p["status"] == "active")
         pruned_count = sum(1 for p in patches if p["status"] == "pruned")
         return {

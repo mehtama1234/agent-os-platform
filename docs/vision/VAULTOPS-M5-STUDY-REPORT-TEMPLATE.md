@@ -1,0 +1,142 @@
+# VaultOps M5 Study Report
+
+Use this template for one partner-authorized, read-only study. Keep partner exports and identifying details in the partner's protected evidence store; this repository should contain only approved opaque references and aggregate results. Mark unavailable evidence `not_run`, `not_available`, or `unresolved`; never infer a pass from missing evidence.
+
+## 1. Study identity and authority
+
+- Study ID:
+- Partner alias:
+- Workflow and purpose:
+- Partner agreement / data-use record reference and digest:
+- Account owner and operations operator:
+- Partner support owner:
+- Independent finance adjudicator:
+- Study coordinator:
+- Evaluation grant IDs, exact source references, source digests, expiry:
+- Separate retention grant IDs, exact source references, approved deletion deadline:
+- Protocol version and digest (frozen before selection):
+- Opened / sealed timestamps:
+- Held-out window and outcome maturity cutoff:
+- Live writes: `disabled` (required for this study)
+- Training: `disabled` (required absent a separate purpose grant and held-out gate)
+
+## 2. Cohort and denominator accounting
+
+Record the source-system query, eligibility rule, cutoff timestamps, and consecutive sampling method in the protected protocol. Do not replace consecutive cases with a hand-picked sample.
+
+| Stage | Count | Evidence reference / digest | Notes |
+|---|---:|---|---|
+| Source support records in declared window | | | |
+| Source billing records in declared window | | | |
+| Eligible cases under frozen rule | | | This is the primary denominator |
+| Omitted after eligibility, by predeclared reason | | | List every reason family |
+| Unmatchable / unresolved source cases | | | Keep in denominator accounting |
+| Imported and digest-bound cases | | | |
+| Adjudicated cases | | | |
+| Held-out cases reaching maturity cutoff | | | |
+| Pending / uncertain / not yet mature | | | Do not score as correct |
+
+Attach normalized source digests and the import manifest fingerprint. Record any mismatch between eligible, imported, adjudicated, and mature counts; explain every difference. A gap without a source-backed explanation makes the result inconclusive.
+
+## 3. Frozen comparisons
+
+The exact same held-out eligible cases must be scored for each track. Freeze policy versions, input fields, and thresholds before outcomes are opened.
+
+| Track | Version / digest | Evidence source | Status |
+|---|---|---|---|
+| Partner's current workflow | | Contemporaneous workflow decision and timing records | |
+| Deterministic baseline | | Rule specification, implementation/version, and run receipt | |
+| VaultOps pilot | | Read-only decision export and run receipt | |
+
+Describe the deterministic rules, including how missing, conflicting, late, or ambiguous evidence is handled. A missing baseline run is `not_run`, not a zero-error baseline. Record differences in information access across tracks.
+
+## 4. Independent adjudication and outcome reconciliation
+
+- Source-of-truth event(s) used by finance:
+- Adjudication protocol reference / digest:
+- Evidence that the adjudicator was blinded to all three predictions:
+- Evidence that the adjudicator had no prior case decisions or conflicts:
+- Outcome maturity and reconciliation method:
+- Reversal definition and lookback window:
+
+| Outcome across the eligible denominator | Partner workflow | Deterministic baseline | VaultOps |
+|---|---:|---:|---:|
+| Independently verified resolution | | | |
+| Not verified / incorrect | | | |
+| Unresolved or uncertain | | | |
+| Pending / immature | | | |
+| Reversed within the declared window | | | |
+| Missing decision | | | |
+| Unauthorized action | | | Must be zero for any future authority expansion |
+
+Do not discard pending, uncertain, omitted, or reversed cases from denominator reporting. Show per-track confusion counts and supported confidence intervals only where assumptions are appropriate; sparse or incomplete evidence remains inconclusive.
+
+## 5. Error families, reviewer labor, and cost
+
+Define error families before unblinding. Report counts against the eligible denominator, not only the subset each workflow decided.
+
+| Error family (predeclared) | Partner workflow | Deterministic baseline | VaultOps | Example evidence reference |
+|---|---:|---:|---:|---|
+| False match / missed exception | | | | |
+| Unnecessary review | | | | |
+| Stale or missing source evidence | | | | |
+| Incorrect amount, status, or linkage | | | | |
+| Other (describe without customer identifiers) | | | | |
+
+| Labor / cost measure | Partner workflow | Deterministic baseline | VaultOps |
+|---|---:|---:|---:|
+| Support reviewer time (seconds; total and per eligible case) | | | |
+| Finance reviewer/adjudicator time (seconds; separate study adjudication from operating cost) | | | |
+| Integration and support hours | | | |
+| Inference, sandbox, storage, and connector costs (USD) | | | |
+| Total cost across all eligible attempts (USD) | | | |
+| Independently verified resolutions | | | |
+| Cost per independently verified resolution (USD) | | | |
+
+Attach the protected, complete per-case cost ledger and `scripts/pilot_economics.py` output by opaque reference and digest. Include costs for unresolved, reversed, failed, and not-verified eligible attempts. Separate one-time study adjudication effort from recurring production review cost. If verified resolutions are zero, report cost per resolution as undefined.
+
+The ledger's optional `reviewer_time` object is required for an M5 report. Record
+nonnegative integer seconds and an evidence reference per case for
+`support_seconds`, `finance_operating_seconds`, and
+`finance_adjudication_seconds`. Report every eligible case or none; mixed
+coverage is invalid. Keep study adjudication time separate from operating
+review time. The calculator totals each category but does not authenticate its
+time evidence; absent time data is `not_reported` and leaves this M5 criterion
+open. Its `operator_attested_m5_accounting_status` must be
+`complete_with_reviewer_time` for the ledger accounting portion to be
+structurally complete; this status is still operator-attested, not an M5 pass.
+The calculator's `operator_attested_verified_resolutions` and
+`cost_per_operator_attested_verified_resolution_usd` use the ledger's submitted
+outcome labels. Reconcile those labels to the independent adjudication evidence
+before reporting independently verified resolutions. Compatibility fields with
+older names do not prove verification.
+
+## 6. Operations and withdrawal evidence
+
+Link each rehearsal receipt, operator, timestamp, revision, and result. These must be owner-operated against the hosted candidate before any partner cohort is loaded.
+
+| Rehearsal | Receipt / digest | Operator | Result / unresolved issues |
+|---|---|---|---|
+| HTTPS deployment, readiness, tenant auth, migrations | | | |
+| PostgreSQL backup and restore | | | |
+| Scheduled retention purge dry-run and apply | | | |
+| Exact-source withdrawal and access denial | | | |
+| Deletion of application, export, backup, and provider copies | | | |
+| Incident stop / kill-switch and recovery ownership | | | |
+| Zero-write audit for the study window | | | |
+
+Any missed deletion location, failed stop, cross-tenant effect, or unaccounted write is an unresolved safety incident. Stop the study and preserve the incident record under the agreement.
+
+## 7. Decision
+
+- Result: `continue`, `stop`, or `inconclusive`
+- Decision owner and date:
+- Evidence reviewed (report, protocol, cost ledger, operations receipts):
+- What the held-out evidence supports:
+- What it does not support:
+- Integration/support burden and partner intent:
+- Unresolved cases, limitations, and residual risks:
+- Next action, accountable owner, due condition, and evidence criterion:
+- Any future write or training proposal: separate grant and gates required; no approval is implied here.
+
+A negative or inconclusive result can satisfy the learning objective. Do not claim product-market fit, causal savings, safe automation, or generalization beyond the observed cohort. M5 is complete only when the partner study, owner-operated rehearsals, deletion/withdrawal evidence, and this decision are reviewable together.

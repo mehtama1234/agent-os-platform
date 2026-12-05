@@ -5,18 +5,27 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import Field, StringConstraints, model_validator
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import Conflict, records
+from packages.core.database import (
+    Conflict,
+    records,
+    set_tenant_context,
+    source_family_registrations,
+    source_family_withdrawals,
+)
 from packages.products.vaultops.shadow import (
     Identifier,
     Refund,
     ShadowInput,
     Source,
     Ticket,
+    shadow_input_sha256,
+    source_export_sha256,
 )
 from packages.products.vaultops.study import results
+from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore, receipt_digest
 from .shadow_contract import (
     FamilyScore,
     Fingerprint,
@@ -164,6 +173,13 @@ class StudyStats(Source):
     time: StudyTimeComparison | None
 
 
+class StudyAdjudicationReceipt(Source):
+    record_id: str
+    digest: Fingerprint
+    version: Literal["vaultops-adjudication.v1"]
+    source_family_id: str
+
+
 class StudyResultCase(Source):
     case_id: Fingerprint
     merchant_id: str
@@ -175,6 +191,7 @@ class StudyResultCase(Source):
     observation_reference: str | None
     incumbent_time: HandlingTime | None
     vaultops_time: HandlingTime | None
+    adjudication_receipt: StudyAdjudicationReceipt | None = None
     history: list[StudyEntry]
 
 
@@ -218,10 +235,224 @@ def stamp():
 
 
 def snapshot_digest(snapshots):
-    data = snapshots.model_dump(mode="json")
-    for key, identifier in (("tickets", "ticket_id"), ("billing", "refund_id")):
-        data[key]["records"].sort(key=lambda row: (row["merchant_id"], row[identifier]))
-    return digest(data)
+    return shadow_input_sha256(snapshots)
+
+
+def source_bindings(snapshots):
+    return [
+        {
+            "source_ref": export.source,
+            "source_sha256": source_export_sha256(export),
+        }
+        for export in (snapshots.tickets, snapshots.billing)
+    ]
+
+
+def missing_study_grants(purpose_consents, owner, bindings):
+    """List missing exact-source evaluation/retention grants without source rows."""
+    if not isinstance(bindings, list) or len(bindings) != 2 or any(
+        not isinstance(binding, dict)
+        or set(binding) != {"source_ref", "source_sha256"}
+        or not isinstance(binding.get("source_ref"), str)
+        or not binding["source_ref"]
+        or not isinstance(binding.get("source_sha256"), str)
+        or len(binding["source_sha256"]) != 64
+        or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+        for binding in bindings
+    ):
+        return [("evaluation", ""), ("retention", "")]
+    missing = []
+    for binding in bindings:
+        for purpose in ("evaluation", "retention"):
+            if not purpose_consents.has_active_grant(
+                owner,
+                purpose,
+                binding["source_ref"],
+                binding["source_sha256"],
+            ):
+                missing.append((purpose, binding["source_ref"]))
+    return missing
+
+
+async def purge_expired_studies(
+    journal, owner, *, purpose_consents=None, receipt_store=None, now=None, apply=False
+):
+    """Find expired or consent-invalid studies and optionally delete them."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    async with journal.engine.connect() as conn:
+        await set_tenant_context(conn, owner)
+        rows = (
+            await conn.execute(
+                select(records.c.id, records.c.revision, records.c.document).where(
+                    records.c.tenant == owner,
+                    records.c.id.startswith(PREFIX),
+                )
+            )
+        ).all()
+
+    candidates = {}
+    expired_count = 0
+    consent_invalid_count = 0
+    consent_check_errors = 0
+    invalid_deadline = 0
+    for row in rows:
+        if not isinstance(row.document, dict):
+            invalid_deadline += 1
+            continue
+
+        reasons = []
+        if purpose_consents is not None:
+            bindings = row.document.get("source_bindings")
+            if not isinstance(bindings, list) or len(bindings) != 2:
+                consent_invalid_count += 1
+                reasons.append("consent_invalid")
+            else:
+                try:
+                    if missing_study_grants(purpose_consents, owner, bindings):
+                        consent_invalid_count += 1
+                        reasons.append("consent_invalid")
+                except Exception:
+                    consent_check_errors += 1
+
+        deadline = row.document.get("retention_until")
+        try:
+            expires_at = datetime.fromisoformat(deadline)
+            if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+                raise ValueError("retention deadline lacks timezone")
+        except (TypeError, ValueError):
+            invalid_deadline += 1
+        else:
+            if expires_at.astimezone(timezone.utc) <= current.astimezone(timezone.utc):
+                expired_count += 1
+                reasons.append("retention_expired")
+        if reasons and row.id not in candidates:
+            candidates[row.id] = (row.revision, set(reasons))
+        elif reasons:
+            candidates[row.id][1].update(reasons)
+
+    deleted = 0
+    changed = 0
+    deleted_keys = []
+    if apply:
+        for key, (revision, reasons) in candidates.items():
+            reason = (
+                "consent_invalid"
+                if "consent_invalid" in reasons
+                else "retention_expired"
+            )
+            if receipt_store is not None and key.startswith(PREFIX):
+                deleted_study = await receipt_store.purge_study_and_delete(
+                    owner, key[len(PREFIX) :], revision, reason=reason
+                )
+            else:
+                deleted_study = await journal.delete(owner, key, revision)
+            if deleted_study:
+                deleted += 1
+                deleted_keys.append(key)
+            else:
+                changed += 1
+    return {
+        "tenant_id": owner,
+        "scanned": len(rows),
+        "expired_candidates": expired_count,
+        "consent_invalid_candidates": consent_invalid_count,
+        "candidate_count": len(candidates),
+        "candidate_study_ids_sha256": digest(sorted(candidates)),
+        "deleted": deleted,
+        "deleted_study_ids_sha256": digest(sorted(deleted_keys)),
+        "changed_during_purge": changed,
+        "invalid_or_missing_deadline": invalid_deadline,
+        "consent_check_errors": consent_check_errors,
+        "mode": "apply" if apply else "dry_run",
+    }
+
+
+def receipt_grant_bindings(purpose_consents, owner, bindings):
+    """Return exact active grant IDs for every source and required purpose."""
+    if purpose_consents is None or missing_study_grants(purpose_consents, owner, bindings):
+        return None
+    result = []
+    for purpose in ("evaluation", "retention"):
+        for binding in sorted(bindings, key=lambda item: item["source_ref"]):
+            active_ids = sorted(
+                grant["grant_id"]
+                for grant in purpose_consents.list(owner, purpose, binding["source_ref"])
+                if grant["source_sha256"] == binding["source_sha256"]
+                and grant["status"] == "active"
+            )
+            if not active_ids:
+                return None
+            result.append(
+                {
+                    "purpose": purpose,
+                    "source_ref": binding["source_ref"],
+                    "source_sha256": binding["source_sha256"],
+                    "grant_ids": active_ids,
+                }
+            )
+    return result
+
+
+async def issue_adjudication_receipts(
+    receipt_store, purpose_consents, reviewers, owner, study, study_revision
+):
+    """Mint only from a sealed study, a distinct configured reviewer, and exact grants."""
+    if receipt_store is None or study.get("status") != "sealed":
+        return {}
+    bindings = study.get("source_bindings")
+    grants = receipt_grant_bindings(purpose_consents, owner, bindings)
+    if grants is None:
+        return {}
+    reviewer_names = set(reviewers.get(owner, []))
+    receipts = {}
+    for case_id, case in study.get("cases", {}).items():
+        history = case.get("history") or []
+        if not history:
+            continue
+        judgment = history[-1]
+        reviewer = judgment.get("actor")
+        if (
+            not isinstance(reviewer, str)
+            or reviewer not in reviewer_names
+            or reviewer in {study.get("enrolled_by"), study.get("sealed_by")}
+        ):
+            continue
+        judgment_payload = {
+            "actor": reviewer,
+            "routing": judgment.get("routing"),
+            "revision": judgment.get("revision"),
+            "at": judgment.get("at"),
+            "reason_sha256": receipt_digest({"reason": judgment.get("reason", "")}),
+        }
+        payload = {
+            "receipt_version": "vaultops-adjudication.v1",
+            "tenant_id": owner,
+            "study_id": study["study_id"],
+            "study_revision": study_revision,
+            "snapshot_sha256": study["snapshot_sha256"],
+            "source_family_id": study["protocol"]["cohort_ref"],
+            "case_id": case_id,
+            "evidence_hash": case["evidence_hash"],
+            "adjudication_sha256": receipt_digest(judgment_payload),
+            "judgment": judgment_payload["routing"],
+            "reviewer": reviewer,
+            "enrolled_by": study["enrolled_by"],
+            "sealed_by": study["sealed_by"],
+            "sealed_at": study["sealed_at"],
+            "retention_until": study["retention_until"],
+            "grant_bindings": grants,
+        }
+        try:
+            receipts[case_id] = await receipt_store.issue(
+                owner, study["study_id"], case_id, payload
+            )
+        except PermissionError as exc:
+            raise HTTPException(
+                410, "Study source family has been withdrawn"
+            ) from exc
+    return receipts
 
 
 def summary(study, revision):
@@ -276,12 +507,22 @@ def new_study(owner, actor, body, fingerprint, identity):
         enrolled_at=stamp(),
         intent=identity,
         snapshot_sha256=fingerprint,
+        source_bindings=source_bindings(body.snapshots),
         protocol=body.protocol.model_dump(exclude={"observations"}),
         cases=cases,
     )
 
 
-def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime):
+def study_routes(
+    journal,
+    identify,
+    tenant,
+    reviewer_grants,
+    telemetry,
+    runtime,
+    purpose_consents=None,
+    receipt_store: VaultOpsReceiptStore | None = None,
+):
     router = APIRouter(
         prefix="/v1/vaultops/studies",
         tags=["VaultOps blinded studies"],
@@ -295,6 +536,10 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             409: {
                 "model": PilotError,
                 "description": "Cohort, evidence or revision conflict",
+            },
+            503: {
+                "model": PilotError,
+                "description": "Hosted study data handling is disabled until purpose-specific consent is enforced",
             },
         },
     )
@@ -318,18 +563,74 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             raise HTTPException(403, "Independent reviewer credential required")
         return auth
 
+    consent_enforced = runtime.environment in {"staging", "production"}
+
+    def require_study_grants(owner, bindings):
+        if not consent_enforced:
+            return
+        if purpose_consents is None or missing_study_grants(
+            purpose_consents, owner, bindings
+        ):
+            raise HTTPException(
+                403,
+                "Active evaluation and retention grants are required for each source export",
+            )
+
     async def load(owner, study_id):
-        row = await journal.load(owner, PREFIX + study_id)
+        key = PREFIX + study_id
+        row = await journal.load(owner, key)
         if row is None:
             raise HTTPException(404, "Study unavailable")
+        family_id = row[1].get("protocol", {}).get("cohort_ref")
+        async with journal.engine.connect() as connection:
+            await set_tenant_context(connection, owner)
+            family_withdrawal = await connection.scalar(
+                select(source_family_withdrawals.c.withdrawal_sha256).where(
+                    source_family_withdrawals.c.tenant_id == owner,
+                    source_family_withdrawals.c.source_family_id == family_id,
+                )
+            )
+        if family_withdrawal is not None:
+            if receipt_store is not None:
+                await receipt_store.purge_study_and_delete(
+                    owner, study_id, row[0], reason="source_family_withdrawn"
+                )
+            else:
+                await journal.delete(owner, key, row[0])
+            raise HTTPException(410, "Study source family has been withdrawn")
+        if consent_enforced:
+            document = row[1]
+            bindings = (
+                document.get("source_bindings", [])
+                if isinstance(document, dict)
+                else []
+            )
+            if not bindings or purpose_consents is None or missing_study_grants(
+                purpose_consents, owner, bindings
+            ):
+                if receipt_store is not None:
+                    await receipt_store.purge_study_and_delete(
+                        owner, study_id, row[0], reason="consent_invalid"
+                    )
+                else:
+                    await journal.delete(owner, key, row[0])
+                raise HTTPException(410, "Study consent is unavailable")
         if row[1].get("retention_until") and row[1]["retention_until"] < stamp():
-            telemetry.increment("rejection", owner)
+            # Expired blinded-study evidence is purged from the tenant journal.
+            # Revision matching prevents deleting a concurrently changed row.
+            if receipt_store is not None:
+                await receipt_store.purge_study_and_delete(
+                    owner, study_id, row[0], reason="retention_expired"
+                )
+            else:
+                await journal.delete(owner, key, row[0])
             raise HTTPException(410, "Study retention window has expired")
         return row
 
     async def independent_study(owner, actor, study_id):
         revision, study = await load(owner, study_id)
         async with journal.engine.connect() as conn:
+            await set_tenant_context(conn, owner)
             prior = await conn.scalar(
                 select(events.c.id)
                 .where(
@@ -355,15 +656,29 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
         if after:
             query = query.where(records.c.id > PREFIX + after)
         async with journal.engine.connect() as conn:
+            await set_tenant_context(conn, owner)
             rows = (await conn.execute(query.order_by(records.c.id).limit(51))).all()
         page = [dict(study_id=k[len(PREFIX) :], status=v) for k, v in rows[:50]]
+        next_after = page[-1]["study_id"] if len(rows) > 50 and page else None
+        if consent_enforced:
+            visible = []
+            for item in page:
+                try:
+                    await load(owner, item["study_id"])
+                except HTTPException as exc:
+                    if exc.status_code in {404, 410}:
+                        continue
+                    raise
+                visible.append(item)
+            page = visible
         return dict(
-            studies=page, next_after=page[-1]["study_id"] if len(rows) > 50 else None
+            studies=page, next_after=next_after
         )
 
     @router.post("", status_code=201, response_model=StudyHeader)
     async def enroll(body: Enrollment, auth=Depends(coordinator)):
         owner, actor = auth
+        require_study_grants(owner, source_bindings(body.snapshots))
         fingerprint = snapshot_digest(body.snapshots)
         identity = digest([actor, fingerprint, body.protocol.model_dump()])
         study = new_study(owner, actor, body, fingerprint, identity)
@@ -371,13 +686,37 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             datetime.now(timezone.utc) + timedelta(days=runtime.study_retention_days)
         ).isoformat()
         try:
-            await journal.create(owner, PREFIX + body.study_id, study)
+            async with journal.engine.begin() as connection:
+                await set_tenant_context(connection, owner)
+                await connection.execute(
+                    select(source_family_registrations.c.registration_sha256)
+                    .where(
+                        source_family_registrations.c.tenant_id == owner,
+                        source_family_registrations.c.source_family_id
+                        == body.protocol.cohort_ref,
+                    ).with_for_update()
+                )
+                withdrawal = await connection.scalar(
+                    select(source_family_withdrawals.c.withdrawal_sha256).where(
+                        source_family_withdrawals.c.tenant_id == owner,
+                        source_family_withdrawals.c.source_family_id
+                        == body.protocol.cohort_ref,
+                    )
+                )
+                if withdrawal is not None:
+                    raise HTTPException(410, "Study source family has been withdrawn")
+                await connection.execute(insert(records).values(
+                    tenant=owner,
+                    id=PREFIX + body.study_id,
+                    revision=0,
+                    document=study,
+                ))
         except IntegrityError:
             revision, study = await load(owner, body.study_id)
             if study["intent"] != identity:
                 raise HTTPException(409, "Study ID is bound to a different enrollment")
             return summary(study, revision)
-        telemetry.increment("enrollment", owner)
+        await telemetry.increment("enrollment", owner, body.study_id)
         return summary(study, 0)
 
     @router.get("/{study_id}", response_model=StudyHeader)
@@ -388,7 +727,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
     @router.get("/{study_id}/telemetry", response_model=StudyTelemetry)
     async def study_telemetry(study_id: StudyId, auth=Depends(coordinator)):
         await load(auth[0], study_id)
-        return telemetry.snapshot(auth[0])
+        return await telemetry.snapshot(auth[0], study_id)
 
     @router.post("/{study_id}/evidence", response_model=StudyEvidence)
     async def evidence(study_id: StudyId, body: ShadowInput, auth=Depends(reviewer)):
@@ -419,7 +758,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
                     own_judgment=last if last and last["actor"] == actor else None,
                 )
             )
-        telemetry.increment("evidence", owner)
+        await telemetry.increment("evidence", owner, study_id)
         return dict(
             **summary(study, revision),
             tickets_as_of=body.tickets.exported_at,
@@ -460,7 +799,7 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             history.append(entry)
             try:
                 await journal.save(owner, PREFIX + study_id, revision, study)
-                telemetry.increment("judgment", owner)
+                await telemetry.increment("judgment", owner, study_id)
                 return entry
             except Conflict:
                 continue
@@ -472,6 +811,9 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
         revision, study = await load(owner, study_id)
         seal_intent = digest([actor, body.model_dump()])
         if study.get("seal_intent") == seal_intent:
+            await issue_adjudication_receipts(
+                receipt_store, purpose_consents, reviewer_grants, owner, study, revision
+            )
             return summary(study, revision)
         if study["status"] != "open" or revision != body.expected_revision:
             raise HTTPException(409, "Refresh the cohort counts before sealing")
@@ -483,18 +825,28 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             seal_reason=body.reason,
         )
         await journal.save(owner, PREFIX + study_id, revision, study)
-        telemetry.increment("seal", owner)
+        await issue_adjudication_receipts(
+            receipt_store,
+            purpose_consents,
+            reviewer_grants,
+            owner,
+            study,
+            revision + 1,
+        )
+        await telemetry.increment("seal", owner, study_id)
         return summary(study, revision + 1)
 
     @router.get("/{study_id}/results", response_model=StudyResults)
     async def report(study_id: StudyId, auth=Depends(coordinator)):
-        _, study = await load(auth[0], study_id)
+        owner, _ = auth
+        _, study = await load(owner, study_id)
         if study["status"] != "sealed":
             raise HTTPException(
                 409,
                 "Seal the cohort before comparing either workflow with the judgments",
             )
-        return dict(**results(study), seal_reason=study["seal_reason"])
+        receipts = await receipt_store.list_for_study(owner, study_id) if receipt_store else {}
+        return dict(**results(study, receipts), seal_reason=study["seal_reason"])
 
     @router.get("/{study_id}/export", response_model=StudyExport)
     async def export(study_id: StudyId, auth=Depends(coordinator)):
@@ -504,9 +856,10 @@ def study_routes(journal, identify, tenant, reviewer_grants, telemetry, runtime)
             raise HTTPException(
                 409, "Seal the cohort before exporting its derived report"
             )
-        report = dict(**results(study), seal_reason=study["seal_reason"])
+        receipts = await receipt_store.list_for_study(owner, study_id) if receipt_store else {}
+        report = dict(**results(study, receipts), seal_reason=study["seal_reason"])
         digest_value = digest(report)
-        telemetry.increment("export", owner)
+        await telemetry.increment("export", owner, study_id)
         return dict(
             **report,
             exported_at=stamp(),

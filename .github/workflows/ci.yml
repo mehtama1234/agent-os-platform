@@ -6,6 +6,43 @@ on:
   pull_request:
 
 jobs:
+  postgres-tenant-persistence:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agent_os_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d agent_os_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python test dependencies
+        run: python3 -m pip install -e ".[test]"
+      - name: Install PostgreSQL 17 client tools for restore rehearsal
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc >/dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] http://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+      - name: Verify Alembic PostgreSQL migration and tenant RLS
+        env:
+          TEST_POSTGRES_ADMIN_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/agent_os_test
+        run: python3 -m pytest tests/integration/test_postgres_persistence.py -q
+
   backend-and-invariants:
     runs-on: ubuntu-latest
     steps:
@@ -20,13 +57,32 @@ jobs:
       - name: Run production dry-run pilot smoke harness (ADR-013)
         run: python3 scripts/pilot_smoke.py --mode dry-run
 
+  container-build:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_USER: agent_os_migrator
+      POSTGRES_PASSWORD: ci-only-migration-password-placeholder
+      APP_DATABASE_ROLE: agent_os_app
+      APP_DATABASE_PASSWORD: ci-only-runtime-password-placeholder
+      MIGRATION_DATABASE_URL: postgresql://agent_os_migrator:ci-only-migration-password-placeholder@db:5432/agent_os
+      DATABASE_URL: postgresql+asyncpg://agent_os_app:ci-only-runtime-password-placeholder@db:5432/agent_os
+      AGENT_TENANT_KEYS: '{"pilot":"ci-only-tenant-token-placeholder"}'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose deployment model
+        run: docker compose config -q
+      - name: Build API and console image
+        run: docker build --tag agent-os-platform:ci --file Dockerfile .
+      - name: Require non-root runtime user
+        run: test "$(docker image inspect agent-os-platform:ci --format '{{.Config.User}}')" = "10001:10001"
+
   frontend-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 11.25.0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -35,3 +91,26 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --dir apps/web build
+
+  frontend-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python test dependencies
+        run: python3 -m pip install -e ".[test]"
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm --dir apps/web exec playwright install --with-deps chromium --only-shell
+      - name: Run responsive and color-scheme E2E suite
+        run: pnpm --dir apps/web test:e2e

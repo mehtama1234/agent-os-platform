@@ -5,7 +5,14 @@ type Release = { job_id: string; evaluation_id: string; checkpoint_id: string };
 type ReleaseState = {
   revision: number;
   stack: Release[];
-  history: { action: string; actor: string; reason: string; at: string }[];
+  history: {
+    action: string;
+    actor: string;
+    reason: string;
+    at: string;
+    target_redacted?: boolean;
+  }[];
+  invalidations?: { evaluation_id: string; reason_code: string; invalidated_at: string }[];
 };
 type Evaluation = {
   evaluation_id: string;
@@ -84,6 +91,18 @@ export function RoutingRelease({
           · Revision {state.revision}
         </p>
       )}
+      {state?.invalidations?.length ? (
+        <section aria-label="Revoked release evaluations">
+          <h3>Revoked releases</h3>
+          <ul>
+            {state.invalidations.map((item) => (
+              <li key={item.evaluation_id}>
+                Evaluation {item.evaluation_id} · {item.reason_code} · {item.invalidated_at}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div className="actions">
         <button
           disabled={busy}
@@ -271,7 +290,8 @@ export function RoutingRelease({
               <ul>
                 {[...state.history].reverse().map((item) => (
                   <li key={item.at}>
-                    {item.action} · {item.actor} · {item.reason} · {item.at}
+                    {item.action} · {item.actor} · {item.reason}
+                    {item.target_redacted ? " · target removed after source revocation" : ""} · {item.at}
                   </li>
                 ))}
               </ul>

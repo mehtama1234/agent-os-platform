@@ -40,3 +40,7 @@ The initial ForgeProof verifier (`packages/products/forgeproof/verifier_cage.py`
 
 ## Verification
 - `python3 -m pytest tests/integration/test_forgeproof_pilot.py -q` verifies clean fixes on all 3 tasks, AST/diff-budget blocking of reward-hack attempts, SQLite persistence across reload, strict tenant isolation, and ADR-012 401/403 auth enforcement.
+
+## Deployment boundary
+
+This subprocess cage is for offline development and deterministic fixture verification. It is not a hostile multi-tenant isolation boundary. The staging and production HTTP APIs reject candidate execution until a hosted sandbox passes ADR-017's hostile-code, resource, egress, credential, cleanup, and artifact-integrity qualification gates.

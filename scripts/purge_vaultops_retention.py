@@ -1,0 +1,339 @@
+"""Owner-run, tenant-scoped purge for expired study and derived evidence.
+
+The default mode is a dry run. Pass --apply only from the approved operations
+job after reviewing its output. This command does not delete backups or copies
+outside the application journal.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+from datetime import datetime, timedelta, timezone
+import json
+import os
+
+from apps.api.purpose_consent import PurposeConsentLedger
+from apps.api.shadow_reviews import purge_review_events
+from apps.api.tito_retention import (
+    purge_expired_tito_turns,
+    purge_tito_turns_for_inactive_grants,
+)
+from apps.api.vaultops_studies import purge_expired_studies
+from apps.api.telemetry import purge_legacy_study_telemetry
+from packages.core.database import Journal
+from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
+from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
+from packages.plane3_flywheel.retention import purge_expired_integrity_receipts
+from packages.plane3_flywheel.retention import purge_expired_forgeproof_bundles
+from packages.plane3_flywheel.retention import purge_expired_product_artifacts
+
+
+async def run_purge(
+    database_url: str,
+    tenant_ids: list[str],
+    *,
+    apply: bool,
+    review_event_retention_days: dict[str, int] | None = None,
+    tito_turn_retention_days: dict[str, int] | None = None,
+    forgeproof_retention_days: dict[str, int] | None = None,
+    product_artifact_retention_days: dict[str, int] | None = None,
+    legacy_study_telemetry_retention_days: dict[str, int] | None = None,
+) -> dict:
+    journal = Journal(database_url)
+    purpose_consents = PurposeConsentLedger(database_url)
+    receipts = VaultOpsReceiptStore(journal.engine)
+    review_event_retention_days = review_event_retention_days or {}
+    tito_turn_retention_days = tito_turn_retention_days or {}
+    forgeproof_retention_days = forgeproof_retention_days or {}
+    product_artifact_retention_days = product_artifact_retention_days or {}
+    legacy_study_telemetry_retention_days = legacy_study_telemetry_retention_days or {}
+    reports = []
+    try:
+        await journal.open()
+        for tenant_id in sorted(set(tenant_ids)):
+            try:
+                report = await purge_expired_studies(
+                    journal,
+                    tenant_id,
+                    purpose_consents=purpose_consents,
+                    receipt_store=receipts,
+                    apply=apply,
+                )
+                report["trajectory_artifacts"] = await purge_expired_trajectory_artifacts(
+                    journal.engine,
+                    tenant_id,
+                    apply=apply,
+                )
+                report["integrity_receipts"] = await purge_expired_integrity_receipts(
+                    journal.engine,
+                    tenant_id,
+                    apply=apply,
+                )
+                report["forgeproof_bundles"] = await purge_expired_forgeproof_bundles(
+                    journal.engine,
+                    tenant_id,
+                    retention_days=forgeproof_retention_days.get(tenant_id),
+                    apply=apply,
+                )
+                report["product_artifacts"] = await purge_expired_product_artifacts(
+                    journal.engine,
+                    tenant_id,
+                    retention_days=product_artifact_retention_days.get(tenant_id),
+                    apply=apply,
+                )
+                legacy_telemetry_retention = legacy_study_telemetry_retention_days.get(tenant_id)
+                report["legacy_study_telemetry"] = await purge_legacy_study_telemetry(
+                    journal.engine,
+                    tenant_id,
+                    retention_days=legacy_telemetry_retention,
+                    apply=apply,
+                )
+                retention_days = review_event_retention_days.get(tenant_id)
+                if retention_days is None:
+                    report["legacy_shadow_audit"] = {
+                        "status": "not_configured",
+                        "detail": "Tenant-specific audit retention is required",
+                    }
+                elif type(retention_days) is not int or not 1 <= retention_days <= 36500:
+                    report["legacy_shadow_audit"] = {
+                        "status": "review_required",
+                        "error": "invalid_retention_days",
+                    }
+                else:
+                    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+                    report["legacy_shadow_audit"] = await purge_review_events(
+                        journal.engine,
+                        tenant_id,
+                        before=cutoff,
+                        apply=apply,
+                    )
+                tito_retention = tito_turn_retention_days.get(tenant_id)
+                if tito_retention is None:
+                    report["tito_turn_payloads"] = {
+                        "status": "not_configured",
+                        "detail": "Tenant-specific token-exact payload retention is required",
+                    }
+                else:
+                    try:
+                        report["tito_turn_payloads"] = await purge_expired_tito_turns(
+                            journal.engine,
+                            tenant_id,
+                            tito_retention,
+                            apply=apply,
+                        )
+                    except ValueError:
+                        report["tito_turn_payloads"] = {
+                            "status": "review_required",
+                            "error": "invalid_retention_days",
+                        }
+                report["tito_inactive_grant_payloads"] = (
+                    await purge_tito_turns_for_inactive_grants(
+                        journal.engine,
+                        tenant_id,
+                        purpose_consents,
+                        apply=apply,
+                    )
+                )
+                reports.append(report)
+            except Exception as exc:
+                # Do not include database URLs, credentials, or row content in output.
+                reports.append({"tenant_id": tenant_id, "error": type(exc).__name__})
+    finally:
+        await journal.engine.dispose()
+    failed = any("error" in report for report in reports)
+    review_required = any(
+        report.get("invalid_or_missing_deadline", 0)
+        or report.get("consent_check_errors", 0)
+        or report.get("changed_during_purge", 0)
+        or report.get("trajectory_artifacts", {}).get("status") == "review_required"
+        or report.get("integrity_receipts", {}).get("status") == "review_required"
+        or report.get("forgeproof_bundles", {}).get("status") == "review_required"
+        or report.get("forgeproof_bundles", {}).get("lineage_review", {}).get("status")
+        == "review_required"
+        or report.get("product_artifacts", {}).get("missing_policy", 0) > 0
+        or report.get("product_artifacts", {}).get("invalid_deadline_or_created_at", 0) > 0
+        or report.get("product_artifacts", {}).get("lineage_review", {}).get("status")
+        == "review_required"
+        or report.get("legacy_study_telemetry", {}).get("status")
+        in {"review_required", "not_configured"}
+        or report.get("legacy_shadow_audit", {}).get("status")
+        in {"review_required", "not_configured"}
+        or report.get("tito_turn_payloads", {}).get("status")
+        in {"review_required", "not_configured"}
+        or report.get("tito_inactive_grant_payloads", {}).get("status")
+        == "review_required"
+        for report in reports
+    )
+    return {
+        "format": "vaultops-retention-purge/v1",
+        "scope": [
+            "tenant run_journal keys with prefix blind-study-",
+            "expired trajectory manifests and dependent split payloads, scrubbed to no-reuse tombstones",
+            "expired trajectory integrity receipts deleted to hash-only immutable tombstones",
+            "expired ForgeProof bundles deleted to hash-only immutable tombstones",
+            "legacy ForgeProof deadlines assigned only from explicit tenant retention policy",
+            "ForgeProof bundles with source-linkage fields but missing exact v2 grant bindings listed for protected owner review",
+            "expired Closed-Loop and Fast-Loop product artifacts deleted to immutable hash tombstones",
+            "legacy product artifact deadlines assigned only from explicit tenant retention policy",
+            "Closed-Loop cycles with missing or malformed family bindings listed for protected owner review",
+            "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
+            "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
+            "TITO turn/provider payloads scrubbed when exact inference, provider-processing, or retention grants are withdrawn or expired",
+            "unbound or malformed TITO purpose lineage listed for review and left untouched",
+            "successful local provider-call response payloads linked to expired TITO turns by exact upstream request ID",
+            "unbound legacy VaultOps telemetry totals older than an explicit per-tenant horizon from migration time",
+        ],
+        "excluded_scope": [
+            "other run_journal keys and application tables",
+            "upstream provider systems, backups, logs, and operator exports",
+        ],
+        "status_applies_to_scope_only": True,
+        "run_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "apply" if apply else "dry_run",
+        "status": (
+            "partial_failure"
+            if failed
+            else "review_required"
+            if review_required
+            else "complete"
+        ),
+        "tenants": reports,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Scrub expired and inactive-grant study/trajectory/TITO payloads and delete expired receipts plus configured audit events. Without this flag, only report candidates.",
+    )
+    parser.add_argument(
+        "--review-event-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help=(
+            "Approved per-tenant retention for legacy shadow audit events; may be repeated. "
+            "Without a tenant value, that audit store is reported as not configured."
+        ),
+    )
+    parser.add_argument(
+        "--tito-turn-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help=(
+            "Approved per-tenant retention for token-exact TITO turn payloads; may be repeated. "
+            "The payload is scrubbed while the run/turn key and completion intent remain to prevent resampling."
+        ),
+    )
+    parser.add_argument(
+        "--product-artifact-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help="Approved tenant retention for Closed-Loop and Fast-Loop artifacts; may be repeated.",
+    )
+    parser.add_argument(
+        "--legacy-study-telemetry-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help=(
+            "Approved per-tenant horizon for unbound legacy telemetry, measured from "
+            "migration adoption time; may be repeated."
+        ),
+    )
+    args = parser.parse_args()
+    raw_tenants = os.getenv("AGENT_TENANT_KEYS", "")
+    database_url = os.getenv("DATABASE_URL", "")
+    if not database_url:
+        parser.error("DATABASE_URL is required")
+    try:
+        audit_retention = {}
+        for item in args.review_event_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--review-event-retention-days must use TENANT=DAYS")
+            if tenant_id in audit_retention:
+                parser.error("--review-event-retention-days cannot repeat a tenant")
+            audit_retention[tenant_id] = int(raw_days)
+        tito_retention = {}
+        for item in args.tito_turn_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--tito-turn-retention-days must use TENANT=DAYS")
+            if tenant_id in tito_retention:
+                parser.error("--tito-turn-retention-days cannot repeat a tenant")
+            tito_retention[tenant_id] = int(raw_days)
+        product_retention = {}
+        for item in args.product_artifact_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--product-artifact-retention-days must use TENANT=DAYS")
+            if tenant_id in product_retention:
+                parser.error("--product-artifact-retention-days cannot repeat a tenant")
+            product_retention[tenant_id] = int(raw_days)
+        legacy_telemetry_retention = {}
+        for item in args.legacy_study_telemetry_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--legacy-study-telemetry-retention-days must use TENANT=DAYS")
+            if tenant_id in legacy_telemetry_retention:
+                parser.error("--legacy-study-telemetry-retention-days cannot repeat a tenant")
+            legacy_telemetry_retention[tenant_id] = int(raw_days)
+        try:
+            forgeproof_retention = json.loads(
+                os.getenv("FORGEPROOF_RETENTION_DAYS", "{}")
+            )
+        except json.JSONDecodeError:
+            parser.error("FORGEPROOF_RETENTION_DAYS must be valid JSON")
+        if not isinstance(forgeproof_retention, dict) or any(
+            not isinstance(tenant_id, str)
+            or not tenant_id.strip()
+            or type(days) is not int
+            or not 1 <= days <= 36500
+            for tenant_id, days in forgeproof_retention.items()
+        ):
+            parser.error(
+                "FORGEPROOF_RETENTION_DAYS must map tenant IDs to integer day counts from 1 to 36500"
+            )
+        tenants = json.loads(raw_tenants)
+    except json.JSONDecodeError:
+        parser.error("AGENT_TENANT_KEYS must be valid JSON")
+    if not isinstance(tenants, dict) or not tenants or any(
+        not isinstance(tenant_id, str) or not tenant_id.strip()
+        for tenant_id in tenants
+    ):
+        parser.error("AGENT_TENANT_KEYS must define at least one tenant")
+    if (
+        set(audit_retention) - set(tenants)
+        or set(tito_retention) - set(tenants)
+        or set(forgeproof_retention) - set(tenants)
+        or set(product_retention) - set(tenants)
+        or set(legacy_telemetry_retention) - set(tenants)
+    ):
+        parser.error(
+            "retention tenant keys must exist in AGENT_TENANT_KEYS"
+        )
+    try:
+        report = asyncio.run(
+            run_purge(
+                database_url,
+                list(tenants),
+                apply=args.apply,
+                review_event_retention_days=audit_retention,
+                tito_turn_retention_days=tito_retention,
+                forgeproof_retention_days=forgeproof_retention,
+                product_artifact_retention_days=product_retention,
+                legacy_study_telemetry_retention_days=legacy_telemetry_retention,
+            )
+        )
+    except Exception as exc:
+        parser.error(
+            f"retention purge could not connect or verify schema ({type(exc).__name__})"
+        )
+    print(json.dumps(report, sort_keys=True, separators=(",", ":")))
+    return 2 if report["status"] != "complete" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

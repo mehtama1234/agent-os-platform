@@ -14,12 +14,282 @@ security:
 - TenantAuthorization: []
 - TenantSession: []
 paths:
+  /v1/trajectories:
+    post:
+      summary: Submit a tenant-scoped trajectory proposal
+      description: Submitted metadata is unverified and is never eligible for evaluation or training until a separate verification workflow accepts it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - tenant_id
+              - trajectory_id
+              - evidence
+              - consents
+              - costs
+              properties:
+                tenant_id:
+                  type: string
+                trajectory_id:
+                  type: string
+                evidence:
+                  type: array
+                  minItems: 4
+                  maxItems: 4
+                  items:
+                    type: object
+                consents:
+                  type: array
+                  items:
+                    type: object
+                costs:
+                  type: object
+      responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '201':
+          description: Persisted unverified proposal
+        '403':
+          description: Tenant mismatch
+        '409':
+          description: Trajectory ID already has different content
+        '422':
+          description: Invalid trajectory metadata
+  /v1/trajectories/{trajectory_id}:
+    get:
+      summary: Read a tenant-scoped trajectory proposal
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '200':
+          description: Unverified proposal
+        '404':
+          description: Trajectory unavailable
+  /v1/trajectories/{trajectory_id}/integrity:
+    get:
+      summary: Check persisted trajectory reference integrity
+      description: Read-only record identity check for supported products. This endpoint never establishes independent verification or evaluation/training eligibility.
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '200':
+          description: Record integrity results; unsupported references are unavailable
+        '404':
+          description: Trajectory unavailable
+  /v1/trajectories/{trajectory_id}/integrity/receipts:
+    post:
+      summary: Record Trajectory Integrity Receipt
+      description: Persist a receipt only after the server verifies all current evidence.
+      operationId: record_trajectory_integrity_receipt_v1_trajectories__trajectory_id__integrity_receipts_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Trajectory Id
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '409':
+          description: Current evidence failed or source-family authority changed before receipt persistence
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/trajectories/{trajectory_id}/integrity/receipts/{receipt_id}:
+    get:
+      summary: Get Trajectory Integrity Receipt
+      operationId: get_trajectory_integrity_receipt_v1_trajectories__trajectory_id__integrity_receipts__receipt_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Trajectory Id
+      - name: receipt_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Receipt Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '404':
+          description: Integrity receipt unavailable
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/trajectories/{trajectory_id}/revoke:
+    post:
+      summary: Revoke a trajectory proposal and invalidate dependent splits
+      description: Records a tenant-scoped revocation event. This invalidates local split eligibility but does not claim deletion from external systems.
+      parameters:
+      - name: trajectory_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  maxLength: 512
+      responses:
+        '200':
+          description: Revocation recorded
+          headers:
+            Cache-Control:
+              description: Prevents caching a tenant-scoped revocation response.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Trajectory unavailable
+  /v1/trajectory-splits:
+    post:
+      summary: Freeze a tenant's grouped trajectory split
+      description: Freezes source-family assignments for submitted proposals only. Withdrawn source families cannot enter a new split. The split is unverified and cannot make a trajectory eligible for evaluation or training.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - tenant_id
+              - split_id
+              - trajectory_ids
+              - holdout_source_families
+              properties:
+                tenant_id:
+                  type: string
+                split_id:
+                  type: string
+                trajectory_ids:
+                  type: array
+                  minItems: 2
+                  items:
+                    type: string
+                holdout_source_families:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+      responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '201':
+          description: Frozen unverified split
+        '403':
+          description: Tenant mismatch
+        '404':
+          description: Trajectory unavailable
+        '409':
+          description: Split ID already has different assignments or a source family is withdrawn
+        '422':
+          description: Invalid split request
+  /v1/trajectory-splits/{split_id}:
+    get:
+      summary: Read a tenant's frozen grouped trajectory split
+      parameters:
+      - name: split_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '200':
+          description: Frozen unverified split; family withdrawal or trajectory revocation invalidates current verification
+        '404':
+          description: Split unavailable
   /v1/session:
     get:
       summary: Read the current tenant, model and optional authenticated operator
       responses:
         '200':
           description: The local demo uses the demo tenant when credentials are unconfigured.
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant and operator session metadata.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -70,6 +340,12 @@ paths:
       responses:
         '200':
           description: Tenant session established
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant session establishment responses.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -136,6 +412,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentRun'
+        '503':
+          description: ForgeProof runs are disabled until hosted sandbox qualification passes
   /v1/runs/{run_id}:
     get:
       summary: Retrieve a supervised run and its proof
@@ -156,6 +434,7 @@ paths:
                 - run
                 - proof
                 - draft_rule
+                - training_source_sha256
                 properties:
                   run:
                     $ref: '#/components/schemas/AgentRun'
@@ -167,6 +446,9 @@ paths:
                     type:
                     - object
                     - 'null'
+                  training_source_sha256:
+                    type: string
+                    pattern: ^[a-f0-9]{64}$
         '404':
           description: Run unavailable to this tenant
   /v1/runs/{run_id}/stream:
@@ -285,12 +567,19 @@ paths:
                 params:
                   type: object
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Action executed or paused/blocked by policy engine
   /v1/evals/score:
     post:
       summary: Score multi-family validator predictions with terminal-exclusion macro-MCC
       requestBody:
+        description: source_ref and evaluation_grant_id must identify an active evaluation grant. Its source_sha256 is SHA-256 of the schema-defaulted scoring payload serialized as canonical JSON (sorted keys, compact separators, UTF-8, Unicode unescaped), omitting these two binding fields.
         required: true
         content:
           application/json:
@@ -298,7 +587,6 @@ paths:
               type: object
               required:
               - families
-              - terminal_family
               - ground_truth
               - predictions
               properties:
@@ -321,16 +609,80 @@ paths:
                     type: array
                     items:
                       type: string
+                source_ref:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                  description: Opaque source identifier bound by the evaluation grant.
+                evaluation_grant_id:
+                  type: string
+                  pattern: '^[a-f0-9]{32}$'
+                  description: Active evaluation grant bound to the canonical request payload digest.
       responses:
         '200':
           description: Per-family MCC, macro_mcc, macro_accuracy, and support flags
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/skills/ablate:
     post:
       summary: Run positive + near-miss trigger tests and held-out MCC delta for SKILL.md
         pruning
+      requestBody:
+        description: Caller-supplied evaluation arrays require source_ref and evaluation_grant_id bound to the canonical JSON request payload digest. Omitting the body selects the local synthetic fixture.
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                families:
+                  type: array
+                  items:
+                    type: string
+                terminal_family:
+                  type: string
+                  default: execution_failure
+                ground_truth:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: string
+                predictions:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: string
+                candidate:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: string
+                skill_slug:
+                  type: string
+                  default: scoped-review
+                source_ref:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                evaluation_grant_id:
+                  type: string
+                  pattern: '^[a-f0-9]{32}$'
       responses:
         '200':
           description: Skill ablation report
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/rl/jobs:
     post:
       summary: Launch Action-Masked SFT or Bounded-Staleness Async GRPO over verified
@@ -425,10 +777,57 @@ paths:
         '404':
           description: A selected source is unavailable to this tenant
         '409':
-          description: Training permission for a selected source has been withdrawn
+          description: Training requires an active purpose grant for each exact source digest
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Invalid job parameters or source evidence, incomplete sampling
             lineage, or incompatible training target
+        '423':
+          description: Model and learning work is stopped by tenant control
+  /v1/rl/kill-switch:
+    get:
+      summary: Read tenant model and learning stop control
+      responses:
+        '200':
+          description: Current state and operator audit events
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped stop-control state.
+              schema:
+                type: string
+                example: no-store
+    put:
+      summary: Stop or resume tenant model and learning work
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disabled, reason]
+              properties:
+                disabled:
+                  type: boolean
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+      responses:
+        '200':
+          description: Updated state and audit events
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped stop-control state.
+              schema:
+                type: string
+                example: no-store
+        '403':
+          description: Named operator credential required; resuming requires a configured release operator
   /v1/rl/jobs/{job_id}:
     get:
       summary: Retrieve a recorded training result
@@ -472,8 +871,20 @@ paths:
       summary: State
       operationId: state_v1_vaultops_routing_state_get
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped job-control state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -522,6 +933,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Release evaluation was purged after source revocation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, revision, grant or request identity conflict
           content:
@@ -529,7 +946,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
-          description: Sampler unavailable. Retry this evaluation ID.
+          description: Sampler unavailable or hosted scoring is disabled until purpose-specific consent is enforced.
           content:
             application/json:
               schema:
@@ -582,6 +999,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Release evaluation was purged after source revocation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted evaluation access is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -629,6 +1058,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Checkpoint promotion is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -649,6 +1084,12 @@ paths:
               $ref: '#/components/schemas/ShadowInput'
         required: true
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -693,6 +1134,12 @@ paths:
               $ref: '#/components/schemas/ShadowInput'
         required: true
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           headers:
@@ -749,6 +1196,12 @@ paths:
             schema:
               $ref: '#/components/schemas/Decision'
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -816,6 +1269,12 @@ paths:
           - type: integer
           - type: 'null'
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -888,6 +1347,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -935,6 +1400,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
           content:
             application/json:
               schema:
@@ -988,6 +1459,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
           content:
             application/json:
               schema:
@@ -1051,6 +1528,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1106,6 +1589,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
           content:
             application/json:
               schema:
@@ -1169,6 +1658,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1218,6 +1713,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
           content:
             application/json:
               schema:
@@ -1275,6 +1776,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1328,6 +1835,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1349,6 +1862,12 @@ paths:
           type: string
           title: Key
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1381,6 +1900,12 @@ paths:
             schema:
               $ref: '#/components/schemas/Clarification'
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1413,6 +1938,12 @@ paths:
             schema:
               $ref: '#/components/schemas/Approval'
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1447,6 +1978,12 @@ paths:
           default: 0
           title: Last-Event-Id
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
           content:
@@ -1478,6 +2015,12 @@ paths:
           content:
             application/json:
               schema: {}
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1542,6 +2085,78 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response List Intents V1 Vaultops Writes Intents Get
+        '503':
+          description: Hosted purpose-specific consent is required
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/vaultops/writes/kill-switch:
+    get:
+      tags:
+      - vaultops-writes
+      summary: Read VaultOps Write Kill Switch
+      description: Read the tenant-scoped dispatch state and recent operator audit events.
+      operationId: get_kill_switch_v1_vaultops_writes_kill_switch_get
+      responses:
+        '200':
+          description: Tenant-scoped write control and audit history
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped stop-control state.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '503':
+          description: Durable controls are unavailable
+    put:
+      tags:
+      - vaultops-writes
+      summary: Update VaultOps Write Kill Switch
+      description: Any named tenant operator can stop new refund dispatch. Re-enabling requires a configured VaultOps release operator. An already submitted provider request may finish.
+      operationId: set_kill_switch_v1_vaultops_writes_kill_switch_put
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - disabled
+              - reason
+              properties:
+                disabled:
+                  type: boolean
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                  pattern: \S
+      responses:
+        '200':
+          description: Updated tenant-scoped control and audit history
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped stop-control state.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '403':
+          description: Operator lacks authority to perform this control action
+        '503':
+          description: Durable controls are unavailable
         '422':
           description: Validation Error
           content:
@@ -1553,6 +2168,7 @@ paths:
       tags:
       - vaultops-writes
       summary: Get Intent
+      description: Returns the tenant's intent and persisted status-only recovery-attempt telemetry.
       operationId: get_intent_v1_vaultops_writes_intents__intent_id__get
       parameters:
       - name: intent_id
@@ -1570,6 +2186,8 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response Get Intent V1 Vaultops Writes Intents  Intent Id  Get
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -1597,6 +2215,10 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Execute Refund V1 Vaultops Writes Execute Post
+        '423':
+          description: Refund dispatch is disabled by tenant control
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -1632,6 +2254,8 @@ paths:
                 additionalProperties: true
                 title: Response Reconcile Intent V1 Vaultops Writes Intents  Intent
                   Id  Reconcile Post
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -1661,6 +2285,10 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Run Chaos Simulation V1 Vaultops Writes Chaos Post
+        '423':
+          description: Refund dispatch is disabled by tenant control
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -1682,6 +2310,8 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Reset Runtime V1 Vaultops Writes Reset Post
+        '503':
+          description: Hosted purpose-specific consent is required
   /v1/tito/turns:
     post:
       tags:
@@ -1698,18 +2328,140 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 additionalProperties: true
                 type: object
                 title: Response Record Tito Turn V1 Tito Turns Post
+        '409':
+          description: TITO run already contains this turn or the turn index is out of sequence
+        '403':
+          description: Active exact-source inference, provider-processing, and retention grants are required
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tito/turns/prepare:
+    post:
+      tags:
+      - tito-gateway
+      summary: Prepare Tito Turn Capture Grants
+      description: Compute the canonical digest for an exact turn capture without persisting tokens.
+      operationId: prepare_tito_turn_v1_tito_turns_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordTurnRequest'
+        required: true
+      responses:
+        '200':
+          description: Request source digest and required purposes
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+        '403':
+          description: Tenant does not own the requested source
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+  /v1/tito/completions/prepare:
+    post:
+      tags:
+      - tito-gateway
+      summary: Prepare Tito Completion Grants
+      description: Compute the exact trusted-provider request digest for grant creation without sending prompt tokens.
+      operationId: prepare_tito_completion_v1_tito_completions_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletionPrepareRequest'
+        required: true
+      responses:
+        '200':
+          description: Request source digest and required purposes
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        '503':
+          description: Hosted TITO data handling or provider qualification is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tito/completions:
+    post:
+      tags:
+      - tito-gateway
+      summary: Create Tito Completion
+      description: Send an exact-token request through the configured trusted provider adapter after exact inference, provider_processing, and retention grants are verified.
+      operationId: create_tito_completion_v1_tito_completions_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletionRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Provider contract validation failed
+        '502':
+          description: Provider request failed
+        '409':
+          description: TITO run already contains this turn or the turn index is out of sequence
   /v1/tito/ingest:
     post:
       tags:
@@ -1727,18 +2479,71 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 additionalProperties: true
                 type: object
                 title: Response Ingest Upstream Response V1 Tito Ingest Post
+        '409':
+          description: TITO run already contains this turn or the turn index is out of sequence
+        '403':
+          description: Active exact-source inference, provider-processing, and retention grants are required
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tito/ingest/prepare:
+    post:
+      tags:
+      - tito-gateway
+      summary: Prepare Tito Ingest Grants
+      description: Compute the canonical digest for an upstream TITO payload without persisting it.
+      operationId: prepare_tito_ingest_v1_tito_ingest_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestUpstreamRequest'
+        required: true
+      responses:
+        '200':
+          description: Request source digest and required purposes
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+        '403':
+          description: Tenant does not own the requested source
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/tito/runs:
     get:
       tags:
@@ -1749,12 +2554,22 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 additionalProperties: true
                 type: object
                 title: Response List Tito Runs V1 Tito Runs Get
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/tito/runs/{run_id}:
     get:
       tags:
@@ -1773,12 +2588,26 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 type: object
                 additionalProperties: true
                 title: Response Get Tito Run V1 Tito Runs  Run Id  Get
+        '403':
+          description: The selected TITO run belongs to another tenant or lacks active exact-source grants
+        '404':
+          description: The selected TITO run was not found for this tenant
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1794,6 +2623,7 @@ paths:
         holdout cases.
       operationId: evaluate_contextual_learner_v1_tito_contextual_learner_evaluate_post
       requestBody:
+        description: Custom train and holdout cases require source_ref and evaluation_grant_id bound to the canonical effective case-and-seed payload. The explicit fixed synthetic demo cannot be mixed with supplied cases.
         content:
           application/json:
             schema:
@@ -1809,6 +2639,12 @@ paths:
                 type: object
                 title: Response Evaluate Contextual Learner V1 Tito Contextual Learner
                   Evaluate Post
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1823,6 +2659,15 @@ paths:
       description: Return the default CiteDesk pilot corpus with SHA-256 hashes and
         effective dates.
       operationId: get_pilot_corpus_v1_citedesk_pilot_corpus_get
+      parameters:
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
       responses:
         '200':
           description: Successful Response
@@ -1832,6 +2677,27 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Get Pilot Corpus V1 Citedesk Pilot Corpus Get
+          headers:
+            Cache-Control:
+              description: Prevents caching of tenant-scoped response data.
+              schema:
+                type: string
+                example: no-store
+        '403':
+          description: Authenticated tenant mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
   /v1/citedesk/pilot/query:
     post:
       tags:
@@ -1849,6 +2715,12 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching of tenant-scoped response data.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -1856,19 +2728,70 @@ paths:
                 type: object
                 title: Response Query Multihop Provenance V1 Citedesk Pilot Query
                   Post
+        '403':
+          description: Exact active evaluation grant required for this query snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/citedesk/pilot/query/prepare:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Prepare Query Snapshot
+      description: Digest an exact query/corpus snapshot so its owner can grant evaluation.
+      operationId: prepare_query_snapshot_v1_citedesk_pilot_query_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiteDeskQueryPrepareRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching of tenant-scoped response data.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Prepare Query Snapshot V1 Citedesk Pilot Query Prepare Post
+        '403':
+          description: Authenticated tenant mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
   /v1/citedesk/pilot/policy/resolve:
     post:
       tags:
       - citedesk-pilot
       summary: Resolve Governing Policy
-      description: Resolve the governing policy revision active at a VaultOps case
-        timestamp.
+      description: Resolve the governing policy revision active at a VaultOps case timestamp.
       operationId: resolve_governing_policy_v1_citedesk_pilot_policy_resolve_post
       requestBody:
         content:
@@ -1879,19 +2802,34 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching of tenant-scoped evaluation results.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
                 additionalProperties: true
                 type: object
-                title: Response Resolve Governing Policy V1 Citedesk Pilot Policy
-                  Resolve Post
+                title: Response Resolve Governing Policy V1 Citedesk Pilot Policy Resolve
+                  Post
+        '403':
+          description: Exact active evaluation grant required for this operation snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
   /v1/citedesk/pilot/verify:
     post:
       tags:
@@ -1909,18 +2847,319 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching of tenant-scoped evaluation results.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
                 additionalProperties: true
                 type: object
                 title: Response Verify Grounding V1 Citedesk Pilot Verify Post
+        '403':
+          description: Exact active evaluation grant required for this operation snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/citedesk/pilot/policy/resolve/prepare:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Prepare Policy Resolution
+      description: Digest an exact policy resolution request for purpose-grant creation.
+      operationId: prepare_policy_resolution_v1_citedesk_pilot_policy_resolve_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyResolvePrepareRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching of tenant-scoped preparation results.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Prepare Policy Resolution V1 Citedesk Pilot Policy Resolve
+                  Prepare Post
+        '403':
+          description: Authenticated tenant mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/citedesk/pilot/verify/prepare:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Prepare Grounding Verification
+      description: Digest exact claims and corpus inputs for evaluation-grant creation.
+      operationId: prepare_grounding_verification_v1_citedesk_pilot_verify_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyGroundingPrepareRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching of tenant-scoped preparation results.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Prepare Grounding Verification V1 Citedesk Pilot Verify
+                  Prepare Post
+        '403':
+          description: Authenticated tenant mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/citedesk/pilot/evidence/prepare:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Prepare Persisted Evidence
+      description: Return the exact snapshot digest needed to create purpose grants.
+      operationId: prepare_persisted_evidence_v1_citedesk_pilot_evidence_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiteDeskEvidencePrepareRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Prepare Persisted Evidence V1 Citedesk Pilot Evidence
+                  Prepare Post
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/citedesk/pilot/evidence:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Persist Verified Evidence
+      operationId: persist_verified_evidence_v1_citedesk_pilot_evidence_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiteDeskEvidenceRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped encrypted evidence metadata.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Persist Verified Evidence V1 Citedesk Pilot Evidence
+                  Post
+        '403':
+          description: Exact evaluation and retention grants plus a registered, non-withdrawn source family are required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped authorization results.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/citedesk/pilot/evidence/{evidence_id}:
+    get:
+      tags:
+      - citedesk-pilot
+      summary: Get Persisted Evidence
+      operationId: get_persisted_evidence_v1_citedesk_pilot_evidence__evidence_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: evidence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Evidence Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Persisted Evidence V1 Citedesk Pilot Evidence  Evidence
+                  Id  Get
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - citedesk-pilot
+      summary: Purge Persisted Evidence
+      operationId: purge_persisted_evidence_v1_citedesk_pilot_evidence__evidence_id__delete
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: evidence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Evidence Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Purge Persisted Evidence V1 Citedesk Pilot Evidence  Evidence
+                  Id  Delete
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/citedesk/pilot/evidence/retention/purge:
+    post:
+      tags:
+      - citedesk-pilot
+      summary: Purge Expired Persisted Evidence
+      operationId: purge_expired_persisted_evidence_v1_citedesk_pilot_evidence_retention_purge_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Purge Expired Persisted Evidence V1 Citedesk Pilot Evidence
+                  Retention Purge Post
+        '503':
+          description: Hosted CiteDesk routes remain disabled pending external authority,
+            retention, and deletion qualification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
   /v1/platform/closed-loop/run:
     post:
       tags:
@@ -1942,6 +3181,48 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Run Closed Loop V1 Platform Closed Loop Run Post
+        '503':
+          description: Hosted closed-loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/platform/slo:
+    get:
+      tags:
+      - platform
+      summary: Read Tenant Service SLO Metrics
+      description: Read durable tenant-scoped request counts, server errors, latency aggregates, optional tenant-configured alert evaluation, and signed webhook delivery status for a bounded recent window.
+      operationId: read_service_slo_v1_platform_slo_get
+      parameters:
+      - name: window_minutes
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          default: 60
+      responses:
+        '200':
+          description: Tenant service request metrics
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped telemetry and alert state.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
         '422':
           description: Validation Error
           content:
@@ -1971,6 +3252,12 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response List Cycles V1 Platform Closed Loop Cycles Get
+        '503':
+          description: Hosted closed-loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -1992,6 +3279,8 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response List Tasks V1 Forgeproof Pilot Tasks Get
+        '503':
+          description: Hosted purpose-specific consent is required
       security:
       - TenantAuthorization: []
       - TenantSession: []
@@ -2016,8 +3305,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Verify Patch V1 Forgeproof Pilot Verify Post
+        '503':
+          description: Candidate execution is disabled until hosted sandbox qualification passes
+        '403':
+          description: An active exact-source evaluation or retention grant is required for linked runs
         '422':
-          description: Validation Error
+          description: Validation error or incomplete source-family grant binding
           content:
             application/json:
               schema:
@@ -2044,6 +3337,8 @@ paths:
           - type: 'null'
           title: Tenant Id
       responses:
+        '503':
+          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
         '200':
           description: Successful Response
           content:
@@ -2079,6 +3374,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Propose Patch V1 Flywheel Fast Loop Propose Post
+        '503':
+          description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2109,6 +3410,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Prune Patches V1 Flywheel Fast Loop Prune Post
+        '503':
+          description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2145,6 +3452,412 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response List Patches V1 Flywheel Fast Loop Patches Get
+        '503':
+          description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/operator/provider-deletion-evidence:
+    post:
+      summary: Report Provider Deletion Evidence
+      operationId: report_provider_deletion_evidence_v1_operator_provider_deletion_evidence_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderDeletionEvidenceInput'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/operator/provider-deletion-evidence/{submission_id}:
+    get:
+      summary: Get Provider Deletion Evidence
+      operationId: get_provider_deletion_evidence_v1_operator_provider_deletion_evidence__submission_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/operator/provider-deletion-evidence/{submission_id}/review:
+    post:
+      summary: Review Provider Deletion Evidence
+      operationId: review_provider_deletion_evidence_v1_operator_provider_deletion_evidence__submission_id__review_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderDeletionEvidenceReviewInput'
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/consents/grants:
+    post:
+      summary: Create Purpose Grant
+      operationId: create_purpose_grant_v1_consents_grants_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurposeGrantInput'
+      responses:
+        '201':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantRecord'
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Grant ID belongs to a different intent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      summary: List Purpose Grants
+      operationId: list_purpose_grants_v1_consents_grants_get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: purpose
+        in: query
+        required: true
+        schema:
+          enum:
+          - inference
+          - evaluation
+          - training
+          - retention
+          - provider_processing
+          type: string
+          title: Purpose
+      - name: source_ref
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+          title: Source Ref
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantList'
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/consents/grants/{grant_id}:
+    get:
+      summary: Get Purpose Grant
+      operationId: get_purpose_grant_v1_consents_grants__grant_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: grant_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Grant Id
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantRecord'
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Purpose grant unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/consents/grants/{grant_id}/withdraw:
+    post:
+      summary: Withdraw Purpose Grant
+      operationId: withdraw_purpose_grant_v1_consents_grants__grant_id__withdraw_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: grant_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Grant Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurposeGrantWithdrawal'
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            X-Review-Events-Needs-Review:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantRecord'
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Purpose grant unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/source-families/{source_family_id}:
+    post:
+      summary: Register Source Family
+      description: Record an immutable named-owner family claim; the trajectory verifier resolves it against persisted product records.
+      operationId: register_source_family_v1_source_families__source_family_id__post
+      parameters:
+      - name: source_family_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Family Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceFamilyRegistrationInput'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Source-family ID is already bound
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      summary: Read Source Family
+      operationId: read_source_family_v1_source_families__source_family_id__get
+      parameters:
+      - name: source_family_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Family Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Source family unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/source-families/{source_family_id}/withdraw:
+    post:
+      summary: Withdraw Source Family
+      description: Withdraw a source family, purge linked CiteDesk evidence, ForgeProof bundles, trajectory manifests, splits and integrity receipts, VaultOps studies/receipts, and verified ScottyStudio runs, and report purge counts plus minimized lineage-review counts.
+      operationId: withdraw_source_family_v1_source_families__source_family_id__withdraw_post
+      parameters:
+      - name: source_family_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Family Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceFamilyWithdrawalInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Source family unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -2168,6 +3881,814 @@ components:
       in: cookie
       name: agent_session
   schemas:
+    ClosedLoopRequest:
+      properties:
+        tenant_id:
+          type: string
+          minLength: 1
+        source_family_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+        merchant_id:
+          type: string
+          default: m_1
+        charge_id:
+          type: string
+          minLength: 1
+        claim_id:
+          type: string
+          minLength: 1
+        ticket_id:
+          type: string
+          minLength: 1
+        amount_cents:
+          type: integer
+          exclusiveMinimum: 0
+        as_of:
+          type: string
+          minLength: 10
+        approver:
+          type: string
+          default: Alex
+        fault_mode:
+          type: string
+          default: none
+        simulate_duplicate_ticket:
+          type: boolean
+          default: false
+      type: object
+      required:
+      - tenant_id
+      - charge_id
+      - claim_id
+      - ticket_id
+      - amount_cents
+      - as_of
+      title: ClosedLoopRequest
+    RecordTurnRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        source_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+        inference_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        provider_processing_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        retention_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        run_id:
+          type: string
+          minLength: 1
+        turn_index:
+          type: integer
+          minimum: 0
+        policy_version:
+          type: integer
+          minimum: 0
+          default: 1
+        prompt_token_ids:
+          items:
+            type: integer
+          type: array
+        output_token_ids:
+          items:
+            type: integer
+          type: array
+        sampling_logprobs:
+          items:
+            type: number
+          type: array
+        action_loss_mask:
+          anyOf:
+          - items:
+              type: integer
+            type: array
+          - type: 'null'
+        sampling_checkpoint:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - run_id
+      - turn_index
+      - prompt_token_ids
+      - output_token_ids
+      - sampling_logprobs
+      title: RecordTurnRequest
+    IngestUpstreamRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        source_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+        inference_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        provider_processing_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        retention_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        run_id:
+          type: string
+          minLength: 1
+        payload:
+          additionalProperties: true
+          type: object
+        turn_index:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        policy_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+      type: object
+      required:
+      - run_id
+      - payload
+      title: IngestUpstreamRequest
+    MultiHopQueryRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        question:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Question
+        documents:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+            maxItems: 100
+            minItems: 1
+          - type: 'null'
+          title: Documents
+        source_ref:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Ref
+        evaluation_grant_id:
+          anyOf:
+          - type: string
+            maxLength: 32
+            minLength: 32
+          - type: 'null'
+          title: Evaluation Grant Id
+        max_hops:
+          type: integer
+          maximum: 8.0
+          minimum: 1.0
+          title: Max Hops
+          default: 4
+      type: object
+      required:
+      - question
+      title: MultiHopQueryRequest
+    CiteDeskQueryPrepareRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+        question:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Question
+        documents:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+            maxItems: 100
+            minItems: 1
+          - type: 'null'
+          title: Documents
+        max_hops:
+          type: integer
+          maximum: 8.0
+          minimum: 1.0
+          title: Max Hops
+          default: 4
+      type: object
+      required:
+      - source_ref
+      - question
+      title: CiteDeskQueryPrepareRequest
+    PolicyResolveRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        topic:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Topic
+        as_of:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: As Of
+        case_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Case Id
+        documents:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+            maxItems: 100
+            minItems: 1
+          - type: 'null'
+          title: Documents
+        source_ref:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Ref
+        evaluation_grant_id:
+          anyOf:
+          - type: string
+            maxLength: 32
+            minLength: 32
+          - type: 'null'
+          title: Evaluation Grant Id
+      type: object
+      required:
+      - topic
+      - as_of
+      title: PolicyResolveRequest
+    VerifyGroundingRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        claims:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 1000
+          title: Claims
+        documents:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+            maxItems: 100
+            minItems: 1
+          - type: 'null'
+          title: Documents
+        source_ref:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Ref
+        evaluation_grant_id:
+          anyOf:
+          - type: string
+            maxLength: 32
+            minLength: 32
+          - type: 'null'
+          title: Evaluation Grant Id
+      type: object
+      required:
+      - claims
+      title: VerifyGroundingRequest
+    PolicyResolvePrepareRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+        topic:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Topic
+        as_of:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: As Of
+        case_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Case Id
+        documents:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Documents
+      type: object
+      required:
+      - source_ref
+      - topic
+      - as_of
+      - documents
+      title: PolicyResolvePrepareRequest
+    VerifyGroundingPrepareRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+        claims:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 1000
+          title: Claims
+        documents:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Documents
+      type: object
+      required:
+      - source_ref
+      - claims
+      - documents
+      title: VerifyGroundingPrepareRequest
+    CiteDeskEvidencePrepareRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+        source_family_id:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Family Id
+        as_of:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: As Of
+        documents:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Documents
+        claims:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 1000
+          title: Claims
+        retention_until:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Retention Until
+      type: object
+      required:
+      - source_ref
+      - source_family_id
+      - as_of
+      - documents
+      - claims
+      - retention_until
+      title: CiteDeskEvidencePrepareRequest
+    CiteDeskEvidenceRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+        source_family_id:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Family Id
+        as_of:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: As Of
+        documents:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Documents
+        claims:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 1000
+          title: Claims
+        evaluation_grant_id:
+          type: string
+          maxLength: 32
+          minLength: 32
+          title: Evaluation Grant Id
+        retention_grant_id:
+          type: string
+          maxLength: 32
+          minLength: 32
+          title: Retention Grant Id
+        retention_until:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Retention Until
+      type: object
+      required:
+      - source_ref
+      - source_family_id
+      - as_of
+      - documents
+      - claims
+      - evaluation_grant_id
+      - retention_grant_id
+      - retention_until
+      title: CiteDeskEvidenceRequest
+    ProviderDeletionEvidenceInput:
+      properties:
+        checkpoint_id_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Checkpoint Id Sha256
+        worklist_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Worklist Sha256
+        provider_code:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$
+          title: Provider Code
+        outcome:
+          type: string
+          pattern: ^(deleted_reported|absence_reported|retained_by_policy|unable_to_delete)$
+          title: Outcome
+        evidence_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Evidence Sha256
+        reason_code:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$
+          title: Reason Code
+          default: owner_attestation
+      type: object
+      required:
+      - checkpoint_id_sha256
+      - worklist_sha256
+      - provider_code
+      - outcome
+      - evidence_sha256
+      title: ProviderDeletionEvidenceInput
+    ProviderDeletionEvidenceReviewInput:
+      properties:
+        accepted:
+          type: boolean
+          title: Accepted
+        reason_code:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$
+          title: Reason Code
+      type: object
+      required:
+      - accepted
+      - reason_code
+      title: ProviderDeletionEvidenceReviewInput
+    ContextualEvalRequest:
+      type: object
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        seed:
+          type: integer
+          default: 42
+        train_cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabeledCase'
+          default: []
+        holdout_cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabeledCase'
+          default: []
+        use_demo_dataset:
+          type: boolean
+          default: false
+        source_ref:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Opaque source identifier bound by the evaluation grant.
+        evaluation_grant_id:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+          description: Active evaluation grant bound to the effective train/holdout data and seed digest.
+      description: Custom train and holdout cases require an active exact evaluation grant. The fixed synthetic demo dataset is grant-free and cannot be mixed with supplied cases.
+      title: ContextualEvalRequest
+    LabeledCase:
+      type: object
+      properties:
+        features:
+          type: object
+          additionalProperties: true
+        label:
+          type: string
+          minLength: 1
+      required:
+      - features
+      - label
+      title: LabeledCase
+    PurposeGrantInput:
+      properties:
+        grant_id:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+          title: Grant Id
+        purpose:
+          type: string
+          enum:
+          - inference
+          - evaluation
+          - training
+          - retention
+          - provider_processing
+          title: Purpose
+        source_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Source Ref
+          description: Opaque source identifier; do not include customer content or personal
+            data
+        source_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Source Sha256
+        agreement_ref:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Agreement Ref
+          description: External agreement locator only; never copy agreement text here
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+      type: object
+      required:
+      - grant_id
+      - purpose
+      - source_ref
+      - source_sha256
+      - agreement_ref
+      - expires_at
+      title: PurposeGrantInput
+    PurposeGrantList:
+      properties:
+        grants:
+          items:
+            $ref: '#/components/schemas/PurposeGrantRecord'
+          type: array
+          title: Grants
+      type: object
+      required:
+      - grants
+      title: PurposeGrantList
+    PurposeGrantRecord:
+      properties:
+        tenant_id:
+          type: string
+          title: Tenant Id
+        grant_id:
+          type: string
+          title: Grant Id
+        purpose:
+          type: string
+          enum:
+          - inference
+          - evaluation
+          - training
+          - retention
+          - provider_processing
+          title: Purpose
+        source_ref:
+          type: string
+          title: Source Ref
+        source_sha256:
+          type: string
+          title: Source Sha256
+        agreement_ref:
+          type: string
+          title: Agreement Ref
+        granted_by:
+          type: string
+          title: Granted By
+        granted_at:
+          type: string
+          title: Granted At
+        expires_at:
+          type: string
+          title: Expires At
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - withdrawn
+          title: Status
+        withdrawal:
+          anyOf:
+          - $ref: '#/components/schemas/PurposeGrantWithdrawalRecord'
+          - type: 'null'
+      type: object
+      required:
+      - tenant_id
+      - grant_id
+      - purpose
+      - source_ref
+      - source_sha256
+      - agreement_ref
+      - granted_by
+      - granted_at
+      - expires_at
+      - status
+      - withdrawal
+      title: PurposeGrantRecord
+    PurposeGrantWithdrawal:
+      properties:
+        reason:
+          type: string
+          maxLength: 512
+          minLength: 1
+          title: Reason
+      type: object
+      required:
+      - reason
+      title: PurposeGrantWithdrawal
+    PurposeGrantWithdrawalRecord:
+      properties:
+        withdrawn_at:
+          type: string
+          title: Withdrawn At
+        withdrawn_by:
+          type: string
+          title: Withdrawn By
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - withdrawn_at
+      - withdrawn_by
+      - reason
+      title: PurposeGrantWithdrawalRecord
+    CompletionRequest:
+      type: object
+      required:
+      - run_id
+      - turn_index
+      - source_ref
+      - prompt_token_ids
+      - inference_grant_id
+      - provider_processing_grant_id
+      - retention_grant_id
+      properties:
+        tenant_id: {type: string, nullable: true}
+        run_id: {type: string, minLength: 1}
+        turn_index: {type: integer, minimum: 0}
+        policy_version: {type: integer, minimum: 0, default: 1}
+        source_ref: {type: string, minLength: 1, maxLength: 256}
+        prompt_token_ids:
+          type: array
+          minItems: 1
+          maxItems: 131072
+          items: {type: integer, minimum: 0}
+        sampling_params: {type: object, additionalProperties: true}
+        inference_grant_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        provider_processing_grant_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        retention_grant_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+    CompletionPrepareRequest:
+      type: object
+      required: [run_id, turn_index, source_ref, prompt_token_ids]
+      properties:
+        tenant_id: {type: string, nullable: true}
+        run_id: {type: string, minLength: 1}
+        turn_index: {type: integer, minimum: 0}
+        policy_version: {type: integer, minimum: 0, default: 1}
+        source_ref: {type: string, minLength: 1, maxLength: 256}
+        prompt_token_ids:
+          type: array
+          minItems: 1
+          maxItems: 131072
+          items: {type: integer, minimum: 0}
+        sampling_params: {type: object, additionalProperties: true}
     ReleaseState:
       properties:
         revision:
@@ -2187,6 +4708,11 @@ components:
         history:
           items:
             $ref: '#/components/schemas/ReleaseEvent'
+          type: array
+        invalidations:
+          items:
+            type: object
+            additionalProperties: true
           type: array
       type: object
       required:
@@ -2250,6 +4776,9 @@ components:
           - type: string
             pattern: ^[a-f0-9]{32}$
           - type: 'null'
+        target_redacted:
+          type: boolean
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -2704,6 +5233,59 @@ components:
         zero_variance_groups:
           type: integer
           minimum: 0
+    VerifyPatchRequest:
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+          title: Task Id
+        candidate_code:
+          type: string
+          minLength: 1
+          title: Candidate Code
+        source_family_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Family Id
+          description: When set, source_ref, source_sha256, evaluation_grant_id, and retention_grant_id are also required and must identify active exact-source grants.
+        source_ref:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Ref
+        source_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{64}$
+          - type: 'null'
+          title: Source Sha256
+        evaluation_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+          title: Evaluation Grant Id
+        retention_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+          title: Retention Grant Id
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+      type: object
+      required:
+      - task_id
+      - candidate_code
+      title: VerifyPatchRequest
     VaultOpsRoutingEvaluation:
       type: object
       required:
@@ -3379,11 +5961,52 @@ components:
       - flags
       - ticket_ids
       - refund_ids
+    ReviewEventTombstone:
+      properties:
+        format:
+          type: string
+          const: vaultops-review-event-tombstone/v1
+        event_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        case_id_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        revision:
+          type: integer
+        grant_id_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        source_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        purge_reason:
+          type: string
+          const: purpose_grant_withdrawn
+        purged_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      type: object
+      required:
+      - format
+      - event_sha256
+      - case_id_sha256
+      - revision
+      - grant_id_sha256
+      - source_sha256
+      - purge_reason
+      - purged_at
     ReviewHistory:
       properties:
         entries:
           items:
             $ref: '#/components/schemas/ReviewEntry'
+          type: array
+          maxItems: 50
+        tombstones:
+          items:
+            $ref: '#/components/schemas/ReviewEventTombstone'
           type: array
           maxItems: 50
         next_before:
@@ -4066,6 +6689,25 @@ components:
       - support_seconds
       - finance_seconds
       - total_seconds
+    StudyAdjudicationReceipt:
+      properties:
+        record_id:
+          type: string
+        digest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        version:
+          type: string
+          const: vaultops-adjudication.v1
+        source_family_id:
+          type: string
+      additionalProperties: false
+      type: object
+      required:
+      - record_id
+      - digest
+      - version
+      - source_family_id
     StudyResultCase:
       properties:
         case_id:
@@ -4110,6 +6752,10 @@ components:
         vaultops_time:
           anyOf:
           - $ref: '#/components/schemas/HandlingTime'
+          - type: 'null'
+        adjudication_receipt:
+          anyOf:
+          - $ref: '#/components/schemas/StudyAdjudicationReceipt'
           - type: 'null'
         history:
           items:
@@ -4210,3 +6856,81 @@ components:
       - exported_at
       - export_sha256
       - retention_until
+    SourceFamilyMemberInput:
+      properties:
+        product:
+          type: string
+          pattern: ^(forgeproof|vaultops|citedesk|scottystudio)$
+          title: Product
+        record_id:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Record Id
+        record_digest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Record Digest
+        record_version:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Record Version
+        source_ref:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Ref
+        source_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{64}$
+          - type: 'null'
+          title: Source Sha256
+      additionalProperties: false
+      type: object
+      required:
+      - product
+      - record_id
+      - record_digest
+      - record_version
+      title: SourceFamilyMemberInput
+    SourceFamilyRegistrationInput:
+      properties:
+        authority_ref:
+          type: string
+          maxLength: 512
+          minLength: 1
+          title: Authority Ref
+        authority_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Authority Sha256
+        members:
+          items:
+            $ref: '#/components/schemas/SourceFamilyMemberInput'
+          type: array
+          maxItems: 4
+          minItems: 4
+          title: Members
+      additionalProperties: false
+      type: object
+      required:
+      - authority_ref
+      - authority_sha256
+      - members
+      title: SourceFamilyRegistrationInput
+    SourceFamilyWithdrawalInput:
+      properties:
+        reason:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - reason
+      title: SourceFamilyWithdrawalInput

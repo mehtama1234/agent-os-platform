@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import secrets
 import sys
 import tempfile
@@ -317,22 +318,44 @@ def validate_live_env(
     provider_meta["ok"] = policy_ok
     checks["policy"] = provider_meta
 
-    # 7. Optional Modal sandbox readiness
+    # 7. Optional Modal sandbox configuration (credentials are never reported)
     modal_id_set = bool(env.get("MODAL_TOKEN_ID", "").strip())
     modal_secret_set = bool(env.get("MODAL_TOKEN_SECRET", "").strip())
+    modal_environment_set = bool(env.get("MODAL_ENVIRONMENT", "").strip())
+    modal_app_set = bool(env.get("MODAL_APP", "").strip())
+    modal_image_ref = env.get("MODAL_IMAGE_REF", "").strip()
+    modal_image_pinned = bool(
+        re.fullmatch(r"[^\s@]+@sha256:[a-f0-9]{64}", modal_image_ref)
+    )
+    sandbox_backend = env.get("AGENT_SANDBOX", "fixture").strip().lower()
+    modal_backend_requested = sandbox_backend == "modal"
+    modal_values = (
+        modal_id_set,
+        modal_secret_set,
+        modal_environment_set,
+        modal_app_set,
+        bool(modal_image_ref),
+    )
     modal_ok = True
-    if modal_id_set and modal_secret_set:
-        modal_status = "configured"
-    elif not modal_id_set and not modal_secret_set:
+    if sandbox_backend not in {"fixture", "modal"}:
+        modal_status = "invalid_backend"
+        modal_ok = False
+        errors.append("AGENT_SANDBOX must be fixture or modal")
+    elif not any(modal_values) and not modal_backend_requested:
         modal_status = "not_configured"
         warnings.append(
-            "MODAL_TOKEN_ID / MODAL_TOKEN_SECRET not set; ForgeProof Modal sandbox is optional/unconfigured"
+            "Modal sandbox is optional and not configured; ForgeProof hosted execution remains disabled"
+        )
+    elif all(modal_values) and modal_image_pinned and modal_backend_requested:
+        modal_status = "configured_unqualified"
+        warnings.append(
+            "Modal settings are present, but hosted sandbox qualification is still required"
         )
     else:
-        modal_status = "partial"
+        modal_status = "partial_or_invalid"
         modal_ok = False
         errors.append(
-            "Both MODAL_TOKEN_ID and MODAL_TOKEN_SECRET must be set together for Modal sandbox readiness"
+            "Modal requires AGENT_SANDBOX=modal, MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, MODAL_ENVIRONMENT, MODAL_APP, and a SHA-256-pinned MODAL_IMAGE_REF"
         )
 
     checks["modal_sandbox"] = {
@@ -340,6 +363,11 @@ def validate_live_env(
         "status": modal_status,
         "token_id_present": modal_id_set,
         "token_secret_present": modal_secret_set,
+        "environment_set": modal_environment_set,
+        "app_set": modal_app_set,
+        "image_ref_pinned": modal_image_pinned,
+        "backend_requested": modal_backend_requested,
+        "hosted_qualification_required": modal_status == "configured_unqualified",
     }
 
     return {
@@ -601,6 +629,7 @@ async def _run_live_smoke_async(
     env: Mapping[str, str],
     bearer_token: str | None = None,
     timeout: float = 15.0,
+    transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     checks: dict[str, Any] = {}
@@ -628,7 +657,9 @@ async def _run_live_smoke_async(
 
     token = (bearer_token or env.get("PILOT_SMOKE_TOKEN", "")).strip() or None
 
-    async with httpx.AsyncClient(base_url=normalized_url, timeout=timeout) as client:
+    async with httpx.AsyncClient(
+        base_url=normalized_url, timeout=timeout, transport=transport
+    ) as client:
         # 1. GET /healthz
         try:
             r_health = await client.get("/healthz")
@@ -650,7 +681,28 @@ async def _run_live_smoke_async(
             checks["healthz"] = {"ok": False, "error": type(exc).__name__}
             errors.append(f"Live GET /healthz request failed: {type(exc).__name__}")
 
-        # 2. Unauthenticated GET /v1/session -> 401
+        # 2. GET /readyz verifies the production database dependency is available.
+        try:
+            r_ready = await client.get("/readyz")
+            ready_body = r_ready.json() if r_ready.status_code == 200 else {}
+            ready_ok = (
+                r_ready.status_code == 200
+                and ready_body.get("status") == "ready"
+                and ready_body.get("environment") == "production"
+                and set(ready_body.keys()) == {"status", "environment"}
+            )
+            checks["readyz"] = {
+                "ok": ready_ok,
+                "status_code": r_ready.status_code,
+                "environment": ready_body.get("environment"),
+            }
+            if not ready_ok:
+                errors.append("Live GET /readyz failed production readiness check")
+        except httpx.HTTPError as exc:
+            checks["readyz"] = {"ok": False, "error": type(exc).__name__}
+            errors.append(f"Live GET /readyz request failed: {type(exc).__name__}")
+
+        # 3. Unauthenticated GET /v1/session -> 401
         try:
             r_unauth = await client.get("/v1/session")
             unauth_ok = r_unauth.status_code == 401
@@ -671,7 +723,7 @@ async def _run_live_smoke_async(
                 f"Live unauthenticated GET /v1/session failed: {type(exc).__name__}"
             )
 
-        # 3. Optional authenticated GET /v1/session
+        # 4. Optional authenticated GET /v1/session
         if token is not None:
             try:
                 r_auth = await client.get(

@@ -84,8 +84,9 @@ def summarize(rows):
     )
 
 
-def results(study):
+def results(study, adjudication_receipts=None):
     rows, merchants = [], defaultdict(list)
+    adjudication_receipts = adjudication_receipts or {}
     for key, case in study["cases"].items():
         history = case["history"]
         observed = case["observation"] or {}
@@ -99,6 +100,7 @@ def results(study):
             incumbent_time=observed.get("incumbent_time"),
             vaultops_time=observed.get("vaultops_time"),
             observation_reference=observed.get("record_ref"),
+            adjudication_receipt=adjudication_receipts.get(key),
             judgment=history[-1]["routing"] if history else None,
             history=history,
         )
