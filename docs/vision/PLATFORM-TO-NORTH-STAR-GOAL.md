@@ -650,7 +650,12 @@ it returns `202` until pending cleanup clears on a repeated withdrawal check.
 Withdrawal and retention scrubs also clear grant bindings from expired request
 records while preserving no-replay identities. Settled contract-invalid
 provider responses are cleared and tombstoned; transport failures remain
-pending for explicit ambiguity reconciliation. Withdrawal retry now scrubs
+pending for explicit ambiguity reconciliation. Ambiguous calls remain attached
+to the pending intent and visible on each retry. A named operator can abandon
+the call; a distinct reviewer records an evidence digest and disposition before
+the next withdrawal retry clears local pending state. The resulting record
+explicitly leaves `external_deletion_verified` false: it is an auditable local
+review, not evidence of provider-side deletion. Withdrawal retry now scrubs
 settled successful provider responses, leaves dispatching calls pending, and
 returns a separate review count for ambiguous or abandoned provider outcomes.
 Settled contract-invalid results are tombstoned and scrubbed, while transport

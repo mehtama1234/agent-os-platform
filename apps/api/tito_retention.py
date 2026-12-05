@@ -114,8 +114,12 @@ async def _reconcile_pending_completion(
         ).mappings().one_or_none()
         if provider_call is None or provider_call["status"] == "dispatching":
             return "pending"
-        if provider_call["status"] not in {"succeeded", "expired", "abandoned", "ambiguous"}:
+        if provider_call["status"] not in {
+            "succeeded", "expired", "abandoned", "ambiguous", "reconciled"
+        }:
             return "review_required"
+        if provider_call["status"] in {"abandoned", "ambiguous"}:
+            return "ambiguous"
         if provider_call["status"] == "succeeded":
             await connection.execute(
                 update(tito_provider_calls)
@@ -142,7 +146,7 @@ async def _reconcile_pending_completion(
                 purpose_grant_bindings=None,
             )
         )
-        return "ambiguous" if provider_call["status"] in {"ambiguous", "abandoned"} else "scrubbed"
+        return "scrubbed"
 
 
 async def purge_tito_turns_for_inactive_grants(

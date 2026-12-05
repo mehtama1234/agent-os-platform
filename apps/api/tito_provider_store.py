@@ -148,10 +148,16 @@ class TitoProviderCallStore:
                     tito_provider_calls.c.resolution_operator,
                     tito_provider_calls.c.resolution_reason,
                     tito_provider_calls.c.resolved_at,
+                    tito_provider_calls.c.review_operator,
+                    tito_provider_calls.c.review_evidence_sha256,
+                    tito_provider_calls.c.review_disposition,
+                    tito_provider_calls.c.reviewed_at,
                 ).where(tito_provider_calls.c.tenant_id == tenant_id,
                         tito_provider_calls.c.request_id == request_id)
             )).mappings().one_or_none()
-        return dict(row) if row else None
+        if not row:
+            return None
+        return {**dict(row), "external_deletion_verified": False}
 
     async def abandon_call(self, engine: AsyncEngine, tenant_id: str, request_id: str,
                            operator: str, reason: str, stale_dispatch_seconds: int = 900) -> bool:
@@ -170,6 +176,67 @@ class TitoProviderCallStore:
                 .values(status="abandoned", response_payload=None,
                         resolution_operator=operator, resolution_reason=reason,
                         resolved_at=now.isoformat(), updated_at=now.isoformat())
+            )
+        return result.rowcount == 1
+
+    async def review_abandoned_call(
+        self,
+        engine: AsyncEngine,
+        tenant_id: str,
+        request_id: str,
+        operator: str,
+        evidence_sha256: str,
+        disposition: str,
+    ) -> bool:
+        """Record a distinct operator's evidence-backed review of an abandoned call."""
+        if not isinstance(operator, str) or not operator or len(operator) > 128:
+            raise ValueError("operator is invalid")
+        if (
+            not isinstance(evidence_sha256, str)
+            or len(evidence_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in evidence_sha256)
+        ):
+            raise ValueError("evidence_sha256 must be a lowercase SHA-256 digest")
+        allowed_dispositions = {"provider_not_dispatched", "provider_copy_deleted"}
+        if not isinstance(disposition, str) or disposition not in allowed_dispositions:
+            raise ValueError("disposition is unsupported")
+
+        now = datetime.now(timezone.utc).isoformat()
+        async with engine.begin() as connection:
+            await set_tenant_context(connection, tenant_id)
+            record = (
+                await connection.execute(
+                    select(tito_provider_calls)
+                    .where(
+                        tito_provider_calls.c.tenant_id == tenant_id,
+                        tito_provider_calls.c.request_id == request_id,
+                    )
+                    .with_for_update()
+                )
+            ).mappings().one_or_none()
+            if (
+                record is None
+                or record["status"] != "abandoned"
+                or record["resolution_operator"] == operator
+                or record["response_payload"] is not None
+            ):
+                return False
+            result = await connection.execute(
+                update(tito_provider_calls)
+                .where(
+                    tito_provider_calls.c.tenant_id == tenant_id,
+                    tito_provider_calls.c.request_id == request_id,
+                    tito_provider_calls.c.status == "abandoned",
+                    tito_provider_calls.c.response_payload.is_(None),
+                )
+                .values(
+                    status="reconciled",
+                    review_operator=operator,
+                    review_evidence_sha256=evidence_sha256,
+                    review_disposition=disposition,
+                    reviewed_at=now,
+                    updated_at=now,
+                )
             )
         return result.rowcount == 1
 

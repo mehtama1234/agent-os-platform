@@ -37,9 +37,18 @@ payload purge.
   reconciled.
 - On retry, if a pending completion's provider call is already `succeeded`,
   scrub the response and tombstone the request. If the provider call is
-  `dispatching` or absent, leave it pending. `ambiguous` or operator-abandoned
-  calls are tombstoned locally but remain an explicit provider-outcome review
-  item.
+  `dispatching` or absent, leave it pending. Keep `ambiguous` and
+  operator-abandoned calls bound to the pending intent and report them on every
+  retry until resolved, so the review worklist cannot disappear after one
+  withdrawal attempt.
+- Resolve an abandoned call only after one named operator records the
+  abandonment and a distinct named operator submits an evidence digest and
+  disposition (`provider_not_dispatched` or `provider_copy_deleted`). The
+  one-time review fields identify the reviewer, digest, disposition, and time.
+  This clears local pending cleanup on the next idempotent withdrawal retry;
+  the response explicitly keeps `external_deletion_verified` false. The
+  disposition and digest are operator review records, not proof that external
+  provider copies, backups, logs, or exports were deleted.
 - Provide an owner-run mode-0600 worklist export for pending run, turn, request,
   and provider-call states. Keep exact identifiers out of withdrawal responses;
   the API returns only counts and candidate-key digests.

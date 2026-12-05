@@ -169,6 +169,21 @@ The command requires `APP_DATABASE_URL`, creates a mode-0600 file without
 overwriting, and prints only counts and digests. Keep the file out of Git and
 share it only with the named authorized operator; it does not authorize replay
 or prove external deletion.
+If the worklist includes an `ambiguous` call, keep retrying withdrawal only to
+refresh its review status; it must stay `202`/`review_required` while the call
+is unresolved. A named operator first records abandonment at
+`POST /v1/operator/provider-calls/{tenant_id}/{request_id}/abandon` with a
+reason. A different named operator then records the review at
+`POST /v1/operator/provider-calls/{tenant_id}/{request_id}/review` with
+`{"evidence_sha256":"<64 lowercase hex characters>","disposition":"provider_not_dispatched"}`
+or `provider_copy_deleted`. The second operator must inspect the underlying
+evidence in approved custody before selecting a disposition. The minimized
+call record retains the reviewer, evidence digest, disposition, and review
+time; it always reports `external_deletion_verified: false`. The review lets
+the next idempotent withdrawal retry clear the local pending completion. It
+does not establish deletion from the provider, its backups, logs, or exports;
+keep hosted release blocked until the account owner supplies actual provider
+evidence and an independent reviewer checks it.
 The durable capture transaction rechecks and locks all three exact grants;
 grant withdrawal takes the same grant-row lock. If a completion returns after
 revocation, the turn is not persisted, the local provider response is cleared,

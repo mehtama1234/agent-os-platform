@@ -18,6 +18,7 @@ from urllib.parse import urljoin
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -30,6 +31,13 @@ MAX_TOKEN_COUNT = 131_072
 MAX_OUTPUT_TOKEN_COUNT = 2_048
 REQUEST_ID = re.compile(r"^tito_[A-Za-z0-9_-]{8,64}$")
 logger = logging.getLogger(__name__)
+
+
+class ProviderCallReviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    disposition: str = Field(pattern=r"^(provider_not_dispatched|provider_copy_deleted)$")
 
 
 @dataclass(frozen=True)
@@ -276,6 +284,13 @@ def create_vllm_tito_shim(
 
     app = FastAPI(title="TITO vLLM Compatibility Shim", lifespan=lifespan)
 
+    @app.middleware("http")
+    async def no_store_operator_state(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/v1/operator/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     def require_shim_key(request: Request) -> None:
         auth = request.headers.get("Authorization", "")
         if not auth.startswith("Bearer "):
@@ -317,6 +332,34 @@ def create_vllm_tito_shim(
             if await store.inspect_call(request.app.state.engine, tenant_id, request_id) is None:
                 raise HTTPException(status_code=404, detail="Provider call not found")
             raise HTTPException(status_code=409, detail="Call is not ambiguous or stale; it cannot be abandoned")
+        return await store.inspect_call(request.app.state.engine, tenant_id, request_id)
+
+    @app.post("/v1/operator/provider-calls/{tenant_id}/{request_id}/review")
+    async def review_provider_call(
+        tenant_id: str,
+        request_id: str,
+        body: ProviderCallReviewInput,
+        request: Request,
+    ):
+        operator = require_operator(request)
+        try:
+            changed = await store.review_abandoned_call(
+                request.app.state.engine,
+                tenant_id,
+                request_id,
+                operator,
+                body.evidence_sha256,
+                body.disposition,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if not changed:
+            if await store.inspect_call(request.app.state.engine, tenant_id, request_id) is None:
+                raise HTTPException(status_code=404, detail="Provider call not found")
+            raise HTTPException(
+                status_code=409,
+                detail="Call requires a distinct operator and an abandoned state before review",
+            )
         return await store.inspect_call(request.app.state.engine, tenant_id, request_id)
     @app.get("/readyz")
     async def ready(request: Request):
