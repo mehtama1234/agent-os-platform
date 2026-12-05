@@ -474,3 +474,14 @@ excluding prompts, corpus text, and query results. Withdrawal or expiry blocks
 future uses while preserving prior authorization evidence. The governed
 retention period for these audit records remains an open decision before live
 customer use.
+
+At `4fcdde6`, exact-grant CiteDesk query authorization gained a tenant-scoped,
+append-only receipt written atomically with the active-grant check. The receipt
+contains only tenant, grant ID, operation, snapshot digest, and authorization
+time. The focused CiteDesk and consent suites passed (17 tests). The complete
+M4 synthetic rehearsal passed with receipt
+`/workspace/M4-synthetic-rehearsal-4fcdde6.json` (mode 0600, evidence digest
+`937dcfe35d19df1ae68be21854364560e9eff077a50bce8381b6496ae47c8fae`). Hosted
+PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
+partner study remain `not_run`. A tenant-governed disposal period and purge
+path for use receipts remain a repository-owned requirement before live use.
