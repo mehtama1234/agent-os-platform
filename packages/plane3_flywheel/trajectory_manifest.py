@@ -130,11 +130,16 @@ class TrajectoryEligibility(BaseModel):
 def evaluate_trajectory(
     manifest: TrajectoryManifest, *, now: datetime | None = None
 ) -> TrajectoryEligibility:
-    """Return conservative eligibility; incomplete evidence never enters training."""
+    """Validate proposal metadata without treating client claims as verification.
+
+    This module has no access to product ledgers, source authority, adjudication,
+    or hosted verifier receipts. Therefore a manifest alone can never establish
+    evaluation or training eligibility, regardless of its declared flags.
+    """
     now = now or datetime.now(timezone.utc)
     if now.utcoffset() is None:
         raise ValueError("evaluation time must include a timezone")
-    reasons: list[str] = []
+    reasons: list[str] = ["server_verification_context_unavailable"]
     if manifest.revoked_at is not None:
         reasons.append("trajectory_revoked")
     if manifest.retention_until <= now:
@@ -157,30 +162,10 @@ def evaluate_trajectory(
         elif consent.expires_at is not None and consent.expires_at <= now:
             reasons.append(f"{purpose}_consent_expired")
 
-    base_eligible = not any(
-        reason in {"trajectory_revoked", "retention_expired"}
-        or reason.endswith("_evidence_stale")
-        or reason.endswith("_evidence_revoked")
-        or reason.endswith("_evidence_missing")
-        or reason.endswith("_evidence_unverified")
-        or reason == "evaluation_consent_missing"
-        or reason == "evaluation_consent_withdrawn"
-        or reason == "evaluation_consent_expired"
-        or reason == "evaluation_consent_not_yet_active"
-        for reason in reasons
-    )
-    verified_resolution = bool(
-        base_eligible
-        and manifest.disposition == "resolved"
-        and manifest.independently_adjudicated
-    )
-    training_eligible = bool(
-        verified_resolution
-        and manifest.tito_qualified
-        and not manifest.unauthorized_action
-        and manifest.disposition != "reversed"
-        and not any(reason.startswith("training_consent_") or reason == "training_consent_missing" for reason in reasons)
-    )
+    # These checks explain proposal issues, but cannot establish eligibility.
+    base_eligible = False
+    verified_resolution = False
+    training_eligible = False
     if manifest.disposition == "reversed":
         reasons.append("resolution_reversed")
     elif manifest.disposition != "resolved" or not manifest.independently_adjudicated:
@@ -202,15 +187,19 @@ def evaluate_trajectory(
 def cost_accounting_report(
     manifests: list[TrajectoryManifest], *, now: datetime | None = None
 ) -> dict:
-    """Aggregate consented cases, retaining failed-attempt spend in the numerator."""
+    """Report proposal costs without claiming any proposal is eligible.
+
+    Submitted costs remain visible for engineering accounting, but the eligible
+    denominator stays empty until a server-side verification context is wired in.
+    """
     ids = [manifest.trajectory_id for manifest in manifests]
     if len(ids) != len(set(ids)):
         raise ValueError("trajectory IDs must be unique within an accounting report")
     results = [(manifest, evaluate_trajectory(manifest, now=now)) for manifest in manifests]
-    included = [(manifest, result) for manifest, result in results if result.evaluation_eligible]
-    verified_count = sum(result.verified_resolution for _, result in included)
+    eligible = [(manifest, result) for manifest, result in results if result.evaluation_eligible]
+    verified_count = sum(result.verified_resolution for _, result in eligible)
     components = {
-        name: sum(getattr(manifest.costs, name) for manifest, _ in included)
+        name: sum(getattr(manifest.costs, name) for manifest, _ in results)
         for name in (
             "inference_usd",
             "sandbox_usd",
@@ -221,15 +210,15 @@ def cost_accounting_report(
     }
     total_cost = sum(components.values())
     return {
-        "basis": "evaluation-consented linked trajectories; all attempt costs included",
-        "eligible_case_count": len(included),
-        "excluded_case_count": len(manifests) - len(included),
+        "basis": "unverified submitted proposals; eligibility requires server verification",
+        "eligible_case_count": len(eligible),
+        "excluded_case_count": len(manifests) - len(eligible),
         "verified_resolution_denominator": verified_count,
-        "reversal_count": sum(manifest.disposition == "reversed" for manifest, _ in included),
-        "unauthorized_action_count": sum(manifest.unauthorized_action for manifest, _ in included),
+        "reversal_count": sum(manifest.disposition == "reversed" for manifest, _ in results),
+        "unauthorized_action_count": sum(manifest.unauthorized_action for manifest, _ in results),
         "cost_by_component_usd": components,
         "total_cost_usd": total_cost,
         "cost_per_verified_resolution_usd": total_cost / verified_count if verified_count else None,
-        "training_eligible_count": sum(result.training_eligible for _, result in included),
+        "training_eligible_count": sum(result.training_eligible for _, result in eligible),
         "eligibility": [result.model_dump() for _, result in results],
     }

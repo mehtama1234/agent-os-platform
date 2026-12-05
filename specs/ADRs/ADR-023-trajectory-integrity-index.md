@@ -43,6 +43,10 @@ deadlines remain unavailable and require owner review.
 
 - The index is software evidence of record identity at a check time. It is not proof
   of external authority, semantic cross-product causality, legal consent, or truth.
+- A submitted trajectory manifest is a proposal only. Client-declared consent
+  timestamps and `independently_verified` flags cannot establish eligibility;
+  local accounting reports keep the verified denominator at zero until a
+  server-side verification context is implemented.
 - Evaluation eligibility, training eligibility, model scoring, and hosted
   staging/production data routes remain disabled.
 - The index is local/test only and uses synthetic fixtures. External evidence and

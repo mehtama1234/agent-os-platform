@@ -107,14 +107,15 @@ def test_manifest_requires_exactly_one_reference_for_each_product():
         TrajectoryManifest.model_validate(manifest.model_dump() | {"evidence": duplicate})
 
 
-def test_training_requires_both_purpose_consent_and_complete_current_evidence():
+def test_manifest_claims_never_establish_server_verified_eligibility():
     eligible = evaluate_trajectory(make_manifest(), now=NOW)
-    assert eligible.evaluation_eligible is True
-    assert eligible.training_eligible is True
-    assert eligible.verified_resolution is True
+    assert eligible.evaluation_eligible is False
+    assert eligible.training_eligible is False
+    assert eligible.verified_resolution is False
+    assert "server_verification_context_unavailable" in eligible.reasons
 
     eval_only = evaluate_trajectory(make_manifest(training_consent=False), now=NOW)
-    assert eval_only.evaluation_eligible is True
+    assert eval_only.evaluation_eligible is False
     assert eval_only.training_eligible is False
     assert "training_consent_missing" in eval_only.reasons
 
@@ -146,23 +147,23 @@ def test_training_requires_both_purpose_consent_and_complete_current_evidence():
     assert trajectory_revoked.evaluation_eligible is False
 
     unsafe = evaluate_trajectory(make_manifest(unauthorized_action=True), now=NOW)
-    assert unsafe.evaluation_eligible is True
+    assert unsafe.evaluation_eligible is False
     assert unsafe.training_eligible is False
     assert "unauthorized_action" in unsafe.reasons
 
 
-def test_cost_report_counts_all_eligible_attempt_costs_and_verified_denominator():
+def test_cost_report_keeps_attempt_spend_but_has_no_unverified_denominator():
     manifests = [
         make_manifest("resolved", disposition="resolved", cost=1.25),
         make_manifest("unresolved", disposition="unresolved", cost=0.75, unauthorized_action=True),
         make_manifest("withdrawn", evaluation_withdrawn=True, cost=100),
     ]
     report = cost_accounting_report(manifests, now=NOW)
-    assert report["eligible_case_count"] == 2
-    assert report["excluded_case_count"] == 1
-    assert report["verified_resolution_denominator"] == 1
-    assert report["total_cost_usd"] == pytest.approx(2.0)
-    assert report["cost_per_verified_resolution_usd"] == pytest.approx(2.0)
+    assert report["eligible_case_count"] == 0
+    assert report["excluded_case_count"] == 3
+    assert report["verified_resolution_denominator"] == 0
+    assert report["total_cost_usd"] == pytest.approx(102.0)
+    assert report["cost_per_verified_resolution_usd"] is None
     assert report["unauthorized_action_count"] == 1
 
 
