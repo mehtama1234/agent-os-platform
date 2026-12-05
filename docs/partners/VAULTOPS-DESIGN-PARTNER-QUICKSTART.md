@@ -22,7 +22,24 @@ Use a clean shared PostgreSQL database, named operator credentials, an explicitl
 
 ## 4. Normalize and compare read-only exports
 
-The current partner interface is a manual CSV mapping step; there is no Zendesk, Intercom, or Stripe API connector. Follow the [CSV import contract](VAULTOPS-READ-ONLY-CSV-IMPORT.md), validate the output in protected storage, then use **VaultOps → Pilot comparison** to enroll the cohort. The importer validates structure and timing; it cannot prove the exports are authentic or complete.
+Choose one of the supported read-only input paths. For connected sources, the
+operator can run the bounded Zendesk ticket and Stripe refund GET-only adapters
+described in [VaultOps read-only connectors](VAULTOPS-READ-ONLY-CONNECTORS.md).
+Run `python3 -m scripts.verify_vaultops_source_bundle` against the resulting
+protected bundle, then prepare its normalized `snapshot.tickets` and
+`snapshot.billing` objects as the two JSON files expected by the study UI. Keep
+the bundle and both files outside the repository. The command records bounded
+extraction windows and pagination completion, but does not verify provider
+permissions, source completeness, or partner authority.
+
+If the partner provides exports instead, follow the [CSV import
+contract](VAULTOPS-READ-ONLY-CSV-IMPORT.md) to normalize the files and create
+the purpose-grant manifest. This is a manual mapping path, not an API
+connector. There is no Intercom connector. For either path, use **VaultOps →
+Pilot comparison** only with authorized data in an approved environment; the
+hosted `503` gate remains closed until the account owner clears the deployment,
+purpose, retention, revocation, and deletion evidence gates. Neither connector
+verification nor a valid bundle authorizes importing partner data.
 
 Have the independent reviewer inspect each enrolled case and record a judgment and reason without seeing either workflow's prediction. The coordinator checks coverage and pending cases, reconciles corrections, then seals the comparison. Sealing is final. Follow the [VaultOps pilot runbook](../vision/VAULTOPS-PILOT-RUNBOOK.md#coordinator-procedure).
 
