@@ -239,7 +239,7 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
             statements.append((statement, params))
             if "FROM purpose_consent_grants" in statement:
                 return Result([("tenant-a", "g" * 32, "training", "source-a", "a" * 64, "2000-01-01T00:00:00+00:00", False)])
-            if "FROM run_journal WHERE id LIKE 'job-%'" in statement:
+            if "FROM run_journal" in statement and "chr(37)" in statement:
                 return Result([("tenant-a", "job-expired-job", 4, job)])
             if "vaultops-routing-state" in statement:
                 return Result(row=None)

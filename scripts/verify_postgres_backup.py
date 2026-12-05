@@ -556,7 +556,10 @@ def _purge_restored_training_jobs(
                 (selected_tenants,) if selected_tenants else None,
             ).fetchall()
         )
-        jobs_query = "SELECT tenant, id, revision, document FROM run_journal WHERE id LIKE 'job-%'"
+        jobs_query = (
+            "SELECT tenant, id, revision, document FROM run_journal "
+            "WHERE id LIKE 'job-' || chr(37)"
+        )
         jobs_query += " AND tenant = ANY(%s)" if selected_tenants else ""
         rows = connection.execute(
             jobs_query, (selected_tenants,) if selected_tenants else None
