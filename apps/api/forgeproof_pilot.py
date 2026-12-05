@@ -50,7 +50,15 @@ def set_cage(cage: ForgeProofPilotCage) -> None:
 class VerifyPatchRequest(BaseModel):
     task_id: str = Field(min_length=1)
     candidate_code: str = Field(min_length=1)
-    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
+    source_family_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=256,
+        description=(
+            "When set, source_ref, source_sha256, evaluation_grant_id, and "
+            "retention_grant_id are also required and must identify active exact-source grants."
+        ),
+    )
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
     source_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     evaluation_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")

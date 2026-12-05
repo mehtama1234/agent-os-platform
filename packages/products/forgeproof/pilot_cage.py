@@ -317,6 +317,15 @@ class ForgeProofPilotCage:
             else _validate_retention_days(retention_days_by_tenant)
         )
         if self.db.engine.dialect.name == "sqlite":
+            # Standalone synthetic ForgeProof databases need the same exact-grant
+            # withdrawal rows referenced by the deletion guard as the shared API DB.
+            from apps.api.purpose_consent import (
+                purpose_consent_grants,
+                purpose_consent_withdrawals,
+            )
+
+            purpose_consent_grants.create(self.db.engine, checkfirst=True)
+            purpose_consent_withdrawals.create(self.db.engine, checkfirst=True)
             self._init_db()
 
     def _connect(self, tenant_id: str | None = None):
@@ -352,6 +361,7 @@ class ForgeProofPilotCage:
                     bundle_id TEXT NOT NULL,
                     proof_sha256 TEXT NOT NULL,
                     source_family_id TEXT,
+                    purge_reason TEXT NOT NULL DEFAULT 'retention_expired',
                     purged_at TEXT NOT NULL,
                     PRIMARY KEY (tenant_id, bundle_id)
                 )
@@ -368,6 +378,11 @@ class ForgeProofPilotCage:
                     "ALTER TABLE forgeproof_bundle_tombstones "
                     "ADD COLUMN source_family_id TEXT"
                 )
+            if "purge_reason" not in tombstone_columns:
+                conn.execute(
+                    "ALTER TABLE forgeproof_bundle_tombstones "
+                    "ADD COLUMN purge_reason TEXT NOT NULL DEFAULT 'retention_expired'"
+                )
             conn.execute(
                 """
                 CREATE INDEX IF NOT EXISTS idx_forgeproof_bundles_tenant
@@ -375,6 +390,8 @@ class ForgeProofPilotCage:
                 """
             )
             conn.execute('DROP TRIGGER IF EXISTS "forgeproof_bundles_immutable_update"')
+            conn.execute('DROP TRIGGER IF EXISTS "forgeproof_bundles_retention_delete"')
+            conn.execute('DROP TRIGGER IF EXISTS "forgeproof_bundles_tombstone_after_delete"')
             conn.execute(
                 '''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundles_immutable_update"
                 BEFORE UPDATE ON "forgeproof_bundles"
@@ -386,21 +403,53 @@ class ForgeProofPilotCage:
                 BEGIN SELECT RAISE(ABORT, 'ForgeProof bundles are immutable'); END'''
             )
             conn.execute(
-                '''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundles_retention_delete"
+                '''CREATE TRIGGER "forgeproof_bundles_retention_delete"
                 BEFORE DELETE ON "forgeproof_bundles"
-                WHEN OLD.retention_until IS NULL OR
-                     julianday(OLD.retention_until) IS NULL OR
-                     julianday(OLD.retention_until) > julianday('now')
+                WHEN (OLD.retention_until IS NULL OR
+                      julianday(OLD.retention_until) IS NULL OR
+                      julianday(OLD.retention_until) > julianday('now'))
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM json_each(OLD.payload_json, '$.purpose_grant_bindings') AS binding
+                      JOIN purpose_consent_grants AS grant_record
+                        ON grant_record.tenant_id = OLD.tenant_id
+                       AND grant_record.grant_id = json_extract(binding.value, '$.grant_id')
+                       AND grant_record.purpose = json_extract(binding.value, '$.purpose')
+                       AND grant_record.source_ref = json_extract(binding.value, '$.source_ref')
+                       AND grant_record.source_sha256 = json_extract(binding.value, '$.source_sha256')
+                      JOIN purpose_consent_withdrawals AS withdrawal
+                        ON withdrawal.tenant_id = OLD.tenant_id
+                       AND withdrawal.grant_id = grant_record.grant_id
+                     WHERE grant_record.purpose IN ('evaluation', 'retention')
+                  )
                 BEGIN SELECT RAISE(ABORT, 'ForgeProof bundle is not retention-eligible'); END'''
             )
             conn.execute(
-                '''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundles_tombstone_after_delete"
+                '''CREATE TRIGGER "forgeproof_bundles_tombstone_after_delete"
                 AFTER DELETE ON "forgeproof_bundles"
                 BEGIN
                     INSERT OR IGNORE INTO forgeproof_bundle_tombstones
-                        (tenant_id, bundle_id, proof_sha256, source_family_id, purged_at)
-                    VALUES (OLD.tenant_id, OLD.bundle_id, OLD.proof_sha256,
+                        (tenant_id, bundle_id, proof_sha256, source_family_id, purge_reason, purged_at)
+                    VALUES (
+                        OLD.tenant_id, OLD.bundle_id, OLD.proof_sha256,
                         json_extract(OLD.payload_json, '$.source_family_id'),
+                        CASE WHEN EXISTS (
+                                  SELECT 1
+                                  FROM json_each(OLD.payload_json, '$.purpose_grant_bindings') AS binding
+                                  JOIN purpose_consent_grants AS grant_record
+                                    ON grant_record.tenant_id = OLD.tenant_id
+                                   AND grant_record.grant_id = json_extract(binding.value, '$.grant_id')
+                                   AND grant_record.purpose = json_extract(binding.value, '$.purpose')
+                                   AND grant_record.source_ref = json_extract(binding.value, '$.source_ref')
+                                   AND grant_record.source_sha256 = json_extract(binding.value, '$.source_sha256')
+                                  JOIN purpose_consent_withdrawals AS withdrawal
+                                    ON withdrawal.tenant_id = OLD.tenant_id
+                                   AND withdrawal.grant_id = grant_record.grant_id
+                                  WHERE grant_record.purpose IN ('evaluation', 'retention')
+                              ) THEN 'purpose_grant_withdrawn'
+                             WHEN OLD.retention_until IS NOT NULL
+                                  AND julianday(OLD.retention_until) <= julianday('now')
+                             THEN 'retention_expired' ELSE 'purpose_grant_withdrawn' END,
                         strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now'));
                 END'''
             )
@@ -681,3 +730,40 @@ class ForgeProofPilotCage:
                 continue
             bundles.append(bundle)
         return bundles
+
+    def purge_for_grant(self, tenant_id: str, grant_id: str, purpose_consents) -> int:
+        """Erase linked bundles after the matching tenant grant is withdrawn."""
+        grant = purpose_consents.get(tenant_id, grant_id)
+        if (
+            grant is None
+            or grant["status"] != "withdrawn"
+            or grant["purpose"] not in {"evaluation", "retention"}
+        ):
+            raise ValueError("ForgeProof grant purge requires a withdrawn evaluation or retention grant")
+        if purpose_consents.database.url != self.db.url:
+            raise ValueError("ForgeProof grant purge requires the shared tenant database")
+
+        with self._connect(tenant_id) as conn:
+            rows = conn.execute(
+                "SELECT bundle_id, payload_json FROM forgeproof_bundles WHERE tenant_id = ?",
+                (tenant_id,),
+            ).fetchall()
+            affected = []
+            for row in rows:
+                try:
+                    payload = json.loads(row["payload_json"])
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                bindings = payload.get("purpose_grant_bindings")
+                if isinstance(bindings, list) and any(
+                    isinstance(binding, dict)
+                    and binding.get("grant_id") == grant_id
+                    for binding in bindings
+                ):
+                    affected.append(row["bundle_id"])
+            for bundle_id in affected:
+                conn.execute(
+                    "DELETE FROM forgeproof_bundles WHERE tenant_id = ? AND bundle_id = ?",
+                    (tenant_id, bundle_id),
+                )
+        return len(affected)

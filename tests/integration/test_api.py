@@ -797,18 +797,6 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     assert payload["evaluation_eligible"] is False
     assert payload["training_eligible"] is False
     assert "Create a persisted fixture run" not in report.text
-    api.app.state.purpose_consents.withdraw(
-        "alpha", "synthetic-owner", grant_ids["evaluation"], "synthetic withdrawal"
-    )
-    withdrawn_report = api.get(
-        f"/v1/trajectories/{trajectory['trajectory_id']}/integrity"
-    ).json()
-    withdrawn_forgeproof = next(
-        item for item in withdrawn_report["record_integrity_checks"]
-        if item["product"] == "forgeproof"
-    )
-    assert withdrawn_forgeproof["record_integrity_status"] == "revoked"
-    assert withdrawn_forgeproof["purpose_authority_status"] == "inactive"
     rejected_receipt = api.post(
         f"/v1/trajectories/{trajectory['trajectory_id']}/integrity/receipts"
     )
@@ -856,6 +844,97 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     assert forgeproof_tampered["reason"] == "forgeproof_bundle_digest_or_metadata_mismatch"
     hidden = api.get(f"/v1/trajectories/{trajectory['trajectory_id']}/integrity", headers=BETA)
     assert hidden.status_code == 404
+
+    api.app.state.purpose_consents.withdraw(
+        "alpha", "synthetic-owner", grant_ids["evaluation"], "synthetic withdrawal"
+    )
+    from apps.api.forgeproof_pilot import get_cage
+
+    assert get_cage().purge_for_grant(
+        "alpha", grant_ids["evaluation"], api.app.state.purpose_consents
+    ) == 1
+    assert api.get("/v1/forgeproof/pilot/bundles").json()["count"] == 0
+    withdrawn_report = api.get(
+        f"/v1/trajectories/{trajectory['trajectory_id']}/integrity"
+    ).json()
+    withdrawn_forgeproof = next(
+        item for item in withdrawn_report["record_integrity_checks"]
+        if item["product"] == "forgeproof"
+    )
+    assert withdrawn_forgeproof["record_integrity_status"] == "revoked"
+    assert withdrawn_forgeproof["purpose_authority_status"] == "inactive"
+    assert withdrawn_forgeproof["reason"] == "forgeproof_exact_source_grant_withdrawn"
+
+
+def test_purpose_grant_withdrawal_purges_forgeproof_bundle_to_tombstone(tmp_path, monkeypatch):
+    import sqlite3
+    from uuid import uuid4
+
+    monkeypatch.setenv("AGENT_ENV", "test")
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_SANDBOX", "fixture")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"alpha":["owner"]}')
+    monkeypatch.setenv("FORGEPROOF_RETENTION_DAYS", '{"alpha":30}')
+    database_url = "sqlite+aiosqlite:///" + (tmp_path / "forgeproof-withdrawal.sqlite3").as_posix()
+    app = create_app(database_url, {"alpha": {"owner": "alpha-key"}})
+    with TestClient(app) as client:
+        client.headers.update(ALPHA)
+        grant_ids = {purpose: uuid4().hex for purpose in ("evaluation", "retention")}
+        source_ref = "support-export-withdrawal"
+        source_sha256 = "c" * 64
+        for purpose, grant_id in grant_ids.items():
+            created = client.post(
+                "/v1/consents/grants",
+                json={
+                    "grant_id": grant_id,
+                    "purpose": purpose,
+                    "source_ref": source_ref,
+                    "source_sha256": source_sha256,
+                    "agreement_ref": f"synthetic-{purpose}",
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+                },
+            )
+            assert created.status_code == 201, created.text
+
+        task = client.get("/v1/forgeproof/pilot/tasks").json()["tasks"][0]
+        proof = client.post(
+            "/v1/forgeproof/pilot/verify",
+            json={
+                "task_id": task["task_id"],
+                "candidate_code": task["clean_fix_code"],
+                "source_family_id": "family-withdrawal",
+                "source_ref": source_ref,
+                "source_sha256": source_sha256,
+                "evaluation_grant_id": grant_ids["evaluation"],
+                "retention_grant_id": grant_ids["retention"],
+            },
+        )
+        assert proof.status_code == 200, proof.text
+        bundle_id = proof.json()["bundle_id"]
+        proof_sha256 = proof.json()["proof_sha256"]
+
+        withdrawn = client.post(
+            f"/v1/consents/grants/{grant_ids['evaluation']}/withdraw",
+            json={"reason": "synthetic withdrawal rehearsal"},
+        )
+        assert withdrawn.status_code == 200, withdrawn.text
+        assert client.get("/v1/forgeproof/pilot/bundles").json()["count"] == 0
+
+    with sqlite3.connect(tmp_path / "forgeproof-withdrawal.sqlite3") as connection:
+        remaining = connection.execute(
+            "SELECT COUNT(*) FROM forgeproof_bundles WHERE tenant_id = ? AND bundle_id = ?",
+            ("alpha", bundle_id),
+        ).fetchone()[0]
+        tombstone = connection.execute(
+            "SELECT proof_sha256, purge_reason FROM forgeproof_bundle_tombstones "
+            "WHERE tenant_id = ? AND bundle_id = ?",
+            ("alpha", bundle_id),
+        ).fetchone()
+    assert remaining == 0
+    assert tombstone[1] == "purpose_grant_withdrawn"
+    assert tombstone[0] == proof_sha256
+    assert re.fullmatch(r"[a-f0-9]{64}", tombstone[0])
 
 
 def test_request_slo_metrics_are_durable_and_tenant_scoped(api):

@@ -29,17 +29,23 @@ inactive or mismatched grant marks the bundle revoked. No client-declared
 family ID or grant ID is treated as proof by itself.
 
 The family mapping is still caller-declared and does not establish semantic
-cross-product causality or external source authenticity. Withdrawal currently
-invalidates verifier results, but immediate physical erasure from ForgeProof
-storage, backups, and exports remains a separate open fanout requirement.
-Hosted routes remain fail-closed.
+cross-product causality or external source authenticity. Withdrawing either
+bound grant deletes the linked application bundle in the same tenant database
+and writes an immutable hash tombstone tagged `purpose_grant_withdrawn`. The
+database guard permits early deletion only when grant ID, purpose, source
+reference, and source digest match the bundle binding and committed tenant
+grant/withdrawal rows. Backups and exports remain a separate open deletion
+fanout. Hosted routes remain fail-closed.
 
 ## Consequences
 
 - The trajectory verifier can distinguish stored identity integrity from
-  current exact-source evaluation and retention authority.
+  current exact-source evaluation and retention authority, including a
+  tombstone after grant withdrawal.
 - Existing v1 bundles remain stored under their configured retention horizon
   and fail closed as unsupported evidence; no data migration is required.
+- Legacy v1 bundles have no exact grant IDs, so a withdrawal cannot associate
+  them to a specific grant; they require owner review under the retention path.
 - The `VerifyPatchRequest` OpenAPI contract documents the linked-run fields.
 - Overall trajectory eligibility, hosted operation, and deletion completion
   remain disabled.

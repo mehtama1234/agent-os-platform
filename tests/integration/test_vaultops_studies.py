@@ -328,12 +328,17 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         ).hexdigest()
 
         task = client.get("/v1/forgeproof/pilot/tasks").json()["tasks"][0]
+        proof_source = bindings[0]
         proof_response = client.post(
             "/v1/forgeproof/pilot/verify",
             json={
                 "task_id": task["task_id"],
                 "candidate_code": task["clean_fix_code"],
                 "source_family_id": family,
+                "source_ref": proof_source["source_ref"],
+                "source_sha256": proof_source["source_sha256"],
+                "evaluation_grant_id": grant_ids[("evaluation", proof_source["source_ref"])],
+                "retention_grant_id": grant_ids[("retention", proof_source["source_ref"])],
             },
         )
         assert proof_response.status_code == 200, proof_response.text

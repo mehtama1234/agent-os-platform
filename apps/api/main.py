@@ -820,6 +820,9 @@ def create_app(url=None, access=None):
             grant.get("purpose") in {"evaluation", "retention"}
             and grant.get("status") == "withdrawn"
         ):
+            forgeproof_pilot.get_cage().purge_for_grant(
+                owner, grant_id, purpose_consents
+            )
             await purge_expired_studies(
                 journal,
                 owner,

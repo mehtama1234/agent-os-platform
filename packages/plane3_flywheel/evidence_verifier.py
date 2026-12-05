@@ -325,6 +325,7 @@ class TrajectoryEvidenceVerifier:
                     select(
                         forgeproof_bundle_tombstones.c.proof_sha256,
                         forgeproof_bundle_tombstones.c.source_family_id,
+                        forgeproof_bundle_tombstones.c.purge_reason,
                     ).where(
                         forgeproof_bundle_tombstones.c.tenant_id == tenant_id,
                         forgeproof_bundle_tombstones.c.bundle_id == reference.record_id,
@@ -335,21 +336,29 @@ class TrajectoryEvidenceVerifier:
                 if tombstone["source_family_id"] is None:
                     result["reason"] = "forgeproof_tombstone_lineage_unavailable"
                     return result
+                if tombstone["source_family_id"] != reference.source_family_id:
+                    result["record_integrity_status"] = "mismatch"
+                    result["reason"] = "forgeproof_source_family_mismatch"
+                    return result
                 if (
                     tombstone["proof_sha256"] != reference.digest
-                    or tombstone["source_family_id"] != reference.source_family_id
                     or reference.version != PROOF_SCHEMA_VERSION
                 ):
                     result["record_integrity_status"] = "mismatch"
                     result["reason"] = "forgeproof_tombstone_lineage_mismatch"
                     return result
-                result["record_integrity_status"] = "expired"
+                revoked = tombstone["purge_reason"] == "purpose_grant_withdrawn"
+                result["record_integrity_status"] = "revoked" if revoked else "expired"
                 result["digest_matches"] = True
                 result["version_matches"] = True
                 result["record_digest"] = tombstone["proof_sha256"]
                 result["record_version"] = PROOF_SCHEMA_VERSION
-                result["sandbox_outcome_status"] = "expired"
-                result["reason"] = "forgeproof_bundle_retention_expired"
+                result["sandbox_outcome_status"] = "revoked" if revoked else "expired"
+                result["purpose_authority_status"] = "inactive" if revoked else "unavailable"
+                result["reason"] = (
+                    "forgeproof_exact_source_grant_withdrawn"
+                    if revoked else "forgeproof_bundle_retention_expired"
+                )
                 return result
             result["reason"] = "forgeproof_bundle_not_found"
             return result
