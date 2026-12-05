@@ -2300,12 +2300,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tito/completions/prepare:
+    post:
+      tags:
+      - tito-gateway
+      summary: Prepare Tito Completion Grants
+      description: Compute the exact trusted-provider request digest for grant creation without sending prompt tokens.
+      operationId: prepare_tito_completion_v1_tito_completions_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletionPrepareRequest'
+        required: true
+      responses:
+        '200':
+          description: Request source digest and required purposes
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        '503':
+          description: Hosted TITO data handling or provider qualification is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/tito/completions:
     post:
       tags:
       - tito-gateway
       summary: Create Tito Completion
-      description: Send an exact-token request through the configured trusted provider adapter.
+      description: Send an exact-token request through the configured trusted provider adapter after exact inference, provider_processing, and retention grants are verified.
       operationId: create_tito_completion_v1_tito_completions_post
       requestBody:
         content:
@@ -2316,6 +2348,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -3786,12 +3822,38 @@ components:
       title: PurposeGrantWithdrawalRecord
     CompletionRequest:
       type: object
-      required: [run_id, turn_index, prompt_token_ids]
+      required:
+      - run_id
+      - turn_index
+      - source_ref
+      - prompt_token_ids
+      - inference_grant_id
+      - provider_processing_grant_id
+      - retention_grant_id
       properties:
         tenant_id: {type: string, nullable: true}
         run_id: {type: string, minLength: 1}
         turn_index: {type: integer, minimum: 0}
         policy_version: {type: integer, minimum: 0, default: 1}
+        source_ref: {type: string, minLength: 1, maxLength: 256}
+        prompt_token_ids:
+          type: array
+          minItems: 1
+          maxItems: 131072
+          items: {type: integer, minimum: 0}
+        sampling_params: {type: object, additionalProperties: true}
+        inference_grant_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        provider_processing_grant_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        retention_grant_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+    CompletionPrepareRequest:
+      type: object
+      required: [run_id, turn_index, source_ref, prompt_token_ids]
+      properties:
+        tenant_id: {type: string, nullable: true}
+        run_id: {type: string, minLength: 1}
+        turn_index: {type: integer, minimum: 0}
+        policy_version: {type: integer, minimum: 0, default: 1}
+        source_ref: {type: string, minLength: 1, maxLength: 256}
         prompt_token_ids:
           type: array
           minItems: 1

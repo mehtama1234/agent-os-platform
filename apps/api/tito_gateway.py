@@ -76,6 +76,37 @@ def reset_gateway(
     return _gateway
 
 
+def _completion_request_material(
+    body: CompletionPrepareRequest,
+    adapter: HttpTitoProxy,
+) -> dict[str, Any]:
+    identity = adapter.identity
+    if identity is None:
+        raise HTTPException(status_code=503, detail="Inference provider identity is not qualified")
+    return {
+        "provider": identity.provider,
+        "model": identity.model,
+        "tokenizer_revision": identity.tokenizer_revision,
+        "sampling_checkpoint": identity.sampling_checkpoint,
+        "prompt_token_ids": body.prompt_token_ids,
+        "sampling_params": body.sampling_params,
+        "policy_version": body.policy_version,
+    }
+
+
+def _completion_request_sha256(request_material: dict[str, Any]) -> str:
+    try:
+        canonical = json.dumps(
+            request_material,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode()
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="TITO request parameters must be finite JSON values") from exc
+    return hashlib.sha256(canonical).hexdigest()
+
+
 class RecordTurnRequest(BaseModel):
     tenant_id: str | None = None
     run_id: str = Field(min_length=1)
@@ -120,15 +151,22 @@ class ContextualEvalRequest(BaseModel):
     )
 
 
-class CompletionRequest(BaseModel):
+class CompletionPrepareRequest(BaseModel):
     tenant_id: str | None = None
     run_id: str = Field(min_length=1)
     turn_index: int = Field(ge=0)
     policy_version: int = Field(default=1, ge=0)
+    source_ref: str = Field(min_length=1, max_length=256)
     prompt_token_ids: list[Annotated[int, Field(ge=0)]] = Field(
         min_length=1, max_length=131072
     )
     sampling_params: dict[str, Any] = Field(default_factory=dict)
+
+
+class CompletionRequest(CompletionPrepareRequest):
+    inference_grant_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    provider_processing_grant_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    retention_grant_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
 _DEMO_TRAIN_CASES = [
@@ -185,13 +223,41 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         if turn_index != expected:
             raise HTTPException(status_code=409, detail="TITO turns must be appended in order; refresh the run before retrying.")
 
+    @api.post("/completions/prepare")
+    def prepare_tito_completion(
+        body: CompletionPrepareRequest,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        """Return the exact provider request digest for grant creation; sends no prompt."""
+        response.headers["Cache-Control"] = "no-store"
+        if body.tenant_id is not None:
+            _require_tenant_match(request, body.tenant_id, owner)
+        adapter: HttpTitoProxy | None = getattr(request.app.state, "tito_proxy", None)
+        if adapter is None or not adapter.capabilities.tito_ready:
+            raise HTTPException(status_code=503, detail="No TITO-qualified inference adapter is configured.")
+        request_material = _completion_request_material(body, adapter)
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else body.tenant_id,
+            "source_ref": body.source_ref,
+            "source_sha256": _completion_request_sha256(request_material),
+            "provider": adapter.identity.provider,
+            "model": adapter.identity.model,
+            "tokenizer_revision": adapter.identity.tokenizer_revision,
+            "sampling_checkpoint": adapter.identity.sampling_checkpoint,
+            "purposes_required": ["inference", "provider_processing", "retention"],
+        }
+
     @api.post("/completions")
     async def create_tito_completion(
         body: CompletionRequest,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Send a token-exact request to the configured trusted provider adapter."""
+        response.headers["Cache-Control"] = "no-store"
         adapter: HttpTitoProxy | None = getattr(request.app.state, "tito_proxy", None)
         if adapter is None or not adapter.capabilities.tito_ready:
             raise HTTPException(status_code=503, detail="No TITO-qualified inference adapter is configured.")
@@ -199,20 +265,37 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             _require_tenant_match(request, body.tenant_id, owner)
         if _is_auth_enforced(request) and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
             raise HTTPException(status_code=403, detail="Cross-tenant access denied")
-        stored = await _prepare_run(request, owner, body.run_id)
-        identity = adapter.identity
-        request_material = {
-            "provider": identity.provider if identity else None,
-            "model": identity.model if identity else None,
-            "tokenizer_revision": identity.tokenizer_revision if identity else None,
-            "sampling_checkpoint": identity.sampling_checkpoint if identity else None,
-            "prompt_token_ids": body.prompt_token_ids,
-            "sampling_params": body.sampling_params,
-            "policy_version": body.policy_version,
+        request_material = _completion_request_material(body, adapter)
+        request_hash = _completion_request_sha256(request_material)
+        purpose_consents = getattr(request.app.state, "purpose_consents", None)
+        if purpose_consents is None:
+            raise HTTPException(status_code=503, detail="Purpose consent ledger is unavailable")
+        grant_ids = {
+            "inference": body.inference_grant_id,
+            "provider_processing": body.provider_processing_grant_id,
+            "retention": body.retention_grant_id,
         }
-        request_hash = hashlib.sha256(
-            json.dumps(request_material, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-        ).hexdigest()
+        grant_bindings = []
+        for purpose, grant_id in grant_ids.items():
+            grant = purpose_consents.get(owner, grant_id)
+            if (
+                grant is None
+                or grant["status"] != "active"
+                or grant["purpose"] != purpose
+                or grant["source_ref"] != body.source_ref
+                or grant["source_sha256"] != request_hash
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Active exact-source inference, provider-processing, and retention grants are required",
+                )
+            grant_bindings.append({
+                "purpose": purpose,
+                "grant_id": grant_id,
+                "source_ref": body.source_ref,
+                "source_sha256": request_hash,
+            })
+        stored = await _prepare_run(request, owner, body.run_id)
         stable_request_id = "tito_" + hashlib.sha256(
             f"{owner}\0{body.run_id}\0{body.turn_index}\0{request_hash}".encode()
         ).hexdigest()[:32]
@@ -237,6 +320,9 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 )
             if completion_state.status == "succeeded":
                 cached_result = dict(completion_state.result or {})
+                cached_result["source_ref"] = body.source_ref
+                cached_result["source_sha256"] = request_hash
+                cached_result["purpose_grant_bindings"] = grant_bindings
                 if _is_auth_enforced(request):
                     cached_result["tenant_id"] = owner
                 return cached_result
@@ -256,6 +342,9 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         except Exception as exc:
             # Do not expose provider response bodies, credentials, or request payloads.
             raise HTTPException(status_code=502, detail="Trusted inference provider request failed.") from exc
+        result["source_ref"] = body.source_ref
+        result["source_sha256"] = request_hash
+        result["purpose_grant_bindings"] = grant_bindings
         if journal is not None:
             try:
                 result = await _turn_store.commit_completion(

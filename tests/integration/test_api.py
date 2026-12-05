@@ -203,6 +203,7 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         ("get", "/v1/vaultops/shadow/audit"),
         ("post", "/v1/evals/score"),
         ("post", "/v1/skills/ablate"),
+        ("post", "/v1/tito/completions/prepare"),
         ("post", "/v1/tito/completions"),
         ("post", "/v1/tito/turns"),
         ("post", "/v1/tito/ingest"),
@@ -832,6 +833,105 @@ def test_tito_contextual_evaluation_requires_exact_grant_for_custom_cases(api):
         "alpha", "synthetic-operator", grant_id, "synthetic test withdrawal"
     )
     assert api.post(url, json=custom_body).status_code == 403
+
+
+def test_tito_completion_requires_exact_inference_processing_and_retention_grants(api):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    identity = SimpleNamespace(
+        provider="synthetic-provider",
+        model="fixture-model-v1",
+        tokenizer_revision="fixture-tokenizer-v1",
+        sampling_checkpoint="fixture-checkpoint-v1",
+    )
+    adapter = SimpleNamespace(
+        identity=identity,
+        capabilities=SimpleNamespace(tito_ready=True),
+    )
+    provider_calls = []
+
+    async def fake_complete(**kwargs):
+        provider_calls.append(kwargs)
+        return {
+            "run_id": kwargs["run_id"],
+            "turn_index": kwargs["turn_index"],
+            "policy_version": kwargs["policy_version"],
+            "request_id": kwargs["request_id"],
+            "prompt_token_ids": kwargs["prompt_token_ids"],
+            "output_token_ids": [905],
+            "sampling_logprobs": [-0.25],
+            "action_loss_mask": [1],
+            "sampling_checkpoint": identity.sampling_checkpoint,
+            "capture_source": "synthetic-provider",
+        }
+
+    adapter.complete = fake_complete
+    api.app.state.tito_proxy = adapter
+    source_ref = "tito-provider-request-synthetic"
+    prepare_body = {
+        "run_id": "tito-grant-run-1",
+        "turn_index": 0,
+        "policy_version": 1,
+        "source_ref": source_ref,
+        "prompt_token_ids": [11, 22, 33],
+        "sampling_params": {"temperature": 0},
+    }
+    prepared = api.post("/v1/tito/completions/prepare", json=prepare_body)
+    assert prepared.status_code == 200, prepared.text
+    assert prepared.headers["cache-control"] == "no-store"
+    source_sha256 = prepared.json()["source_sha256"]
+    assert prepared.json()["purposes_required"] == [
+        "inference", "provider_processing", "retention"
+    ]
+    grant_ids = {purpose: uuid4().hex for purpose in prepared.json()["purposes_required"]}
+    for purpose, grant_id in grant_ids.items():
+        api.app.state.purpose_consents.create(
+            "alpha",
+            "synthetic-operator",
+            {
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": source_ref,
+                "source_sha256": source_sha256,
+                "agreement_ref": "synthetic-only",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+            },
+        )
+    completion_body = {
+        **prepare_body,
+        "inference_grant_id": grant_ids["inference"],
+        "provider_processing_grant_id": grant_ids["provider_processing"],
+        "retention_grant_id": grant_ids["retention"],
+    }
+    changed_request = {
+        **completion_body,
+        "prompt_token_ids": [11, 22, 34],
+    }
+    assert api.post("/v1/tito/completions", json=changed_request).status_code == 403
+    wrong_purpose_request = {
+        **completion_body,
+        "retention_grant_id": grant_ids["provider_processing"],
+    }
+    assert api.post("/v1/tito/completions", json=wrong_purpose_request).status_code == 403
+    assert provider_calls == []
+    completed = api.post("/v1/tito/completions", json=completion_body)
+    assert completed.status_code == 200, completed.text
+    assert completed.headers["cache-control"] == "no-store"
+    assert completed.json()["source_ref"] == source_ref
+    assert completed.json()["source_sha256"] == source_sha256
+    assert {binding["purpose"] for binding in completed.json()["purpose_grant_bindings"]} == set(grant_ids)
+    assert len(provider_calls) == 1
+    replayed = api.post("/v1/tito/completions", json=completion_body)
+    assert replayed.status_code == 200, replayed.text
+    assert replayed.headers["cache-control"] == "no-store"
+    assert len(provider_calls) == 1
+
+    api.app.state.purpose_consents.withdraw(
+        "alpha", "synthetic-operator", grant_ids["inference"], "synthetic test withdrawal"
+    )
+    assert api.post("/v1/tito/completions", json=completion_body).status_code == 403
+    assert len(provider_calls) == 1
 
 
 def test_trajectory_integrity_route_checks_supported_record_without_granting_eligibility(
