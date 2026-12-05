@@ -28,7 +28,9 @@ to disposition, reports mismatches, and leaves generic deletions unavailable.
 Receipt payloads and study payloads are deleted while minimized identity and
 deletion disposition remain available for auditing. Legacy receipts deleted before
 this migration cannot be reconstructed. Tombstones remain tenant-isolated and
-immutable. These records do not prove deletion from backups, provider systems,
+immutable during runtime; the existing explicit database-offboarding procedure
+temporarily disables and restores the delete guard inside its owner-controlled
+transaction. These records do not prove deletion from backups, provider systems,
 logs, or operator exports. Multi-product evaluation and training remain disabled.
 
 ## Verification
