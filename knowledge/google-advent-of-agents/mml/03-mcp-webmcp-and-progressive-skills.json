@@ -1,0 +1,110 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "advent_of_agents:03-mcp-webmcp-and-progressive-skills",
+  "kind": "course_lecture",
+  "domain_id": "google-advent-of-agents",
+  "title": "MCP, WebMCP, and Progressive Skills",
+  "question_and_purpose": "Why does handing an assistant a giant wall of manuals and web pages make it pick the wrong tool when a neat menu and on-demand guides work?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "menu",
+    "guides",
+    "clutter",
+    "check",
+    "labels"
+  ],
+  "layer_1_plain_answer": "Loading every manual and messy web page at once creates clutter that hides the right action. A clean tool menu with clear labels lets the assistant load detailed guides only when needed, after a safety check scans them first. This answer changes when an assistant only ever uses two fixed local actions with short rules.",
+  "answer_changing_condition": "If an agent only ever uses two fixed local tools with a short instruction set, loading them directly at startup is simpler than running a discovery menu and lazy guide loader.",
+  "why_ladder": {
+    "what_changed": "Tool integrations moved from brittle HTML scraping and hardcoded URLs to typed MCP/WebMCP manifests (`/.well-known/mcp.json`, `navigator.modelContext`), while long system prompts moved to progressively disclosed `SKILL.md` modules vetted by CI skill scanning and Agent Registry.",
+    "why_it_helps": "Typed schemas give the model exact parameter names instead of noisy webpage markup, progressive disclosure loads only the skill instructions matching the active task, and CI scanning strips hidden prompt injections before skills enter the registry.",
+    "why_that_matters": "Packing dozens of tool definitions and full manuals into every prompt crowds out task information and raises mis-selection errors; typed menus and on-demand guides keep the context window focused on exact, verified information.",
+    "fundamental_limit": "information",
+    "simple_picture": "Think of a repair shop with a labeled pegboard of tools and a tabbed binder where you open only the brake chapter when fixing brakes, after a manager inspects new pages for bad instructions.",
+    "disproof_test": "Compare an agent given 50 full manuals plus raw HTML pages against the same agent using typed WebMCP schemas and progressive `SKILL.md` loading; if tool-call validity and token cost are identical, progressive menus add no benefit."
+  },
+  "familiar_situation": {
+    "example": "A pilot uses a short index card to locate the exact emergency checklist tab rather than reading the entire aircraft manual from page one during a flight.",
+    "what_analogy_does_not_preserve": "An aircraft manual is locked and pre-printed before takeoff, whereas remote WebMCP manifests and third-party skills can change online and smuggle malicious instructions unless schemas are pinned and scanned in CI."
+  },
+  "concepts": [
+    {
+      "word": "menu",
+      "meaning": "A standard machine-readable list of available tools and their exact input shapes."
+    },
+    {
+      "word": "guides",
+      "meaning": "Reusable step-by-step skill files loaded only when a matching task arrives."
+    },
+    {
+      "word": "clutter",
+      "meaning": "Irrelevant web markup or unused manuals that fill the prompt and obscure the right step."
+    },
+    {
+      "word": "check",
+      "meaning": "An automated pre-publish scan that blocks hidden malicious instructions in third-party guides."
+    },
+    {
+      "word": "labels",
+      "meaning": "Short names and trigger descriptions that help the assistant pick the right tool or guide."
+    }
+  ],
+  "relationships": [
+    "A typed menu removes webpage clutter so the assistant calls tools with valid fields.",
+    "Clear labels let the assistant open only the guides needed for the current task.",
+    "A pre-publish safety check prevents external guides or remote menus from smuggling harmful commands."
+  ],
+  "mechanism": [
+    "1. A website or registry exposes typed tool schemas via `/.well-known/mcp.json` or Cloud Agent Registry.",
+    "2. At startup, the harness loads only short skill labels rather than full procedural manuals.",
+    "3. When a user request matches a label, the harness fetches the vetted `SKILL.md` body and invokes the typed tool.",
+    "4. CI skill scanning and schema pinning block poisoned instructions or unapproved endpoint drift before runtime."
+  ],
+  "boundary": "If skill labels are vague, the agent misses the right guide or loads the wrong one; if remote manifests or community skills are loaded without CI scanning and schema pinning, they become an indirect prompt-injection channel.",
+  "precise_terms": [
+    {
+      "term": "Model Context Protocol (MCP) & WebMCP",
+      "plain_anchor": "the standard typed tool menu published by servers or websites at `/.well-known/mcp.json` and `navigator.modelContext`"
+    },
+    {
+      "term": "Progressive Disclosure (`SKILL.md`)",
+      "plain_anchor": "loading only short skill labels at startup and opening full step-by-step guides on demand"
+    },
+    {
+      "term": "Cloud Agent Registry & `ApiRegistry`",
+      "plain_anchor": "the central catalog that replaces hardcoded tool URLs with governed runtime discovery and auth bindings"
+    },
+    {
+      "term": "CI/CD Skill Scanning",
+      "plain_anchor": "the automated safety check that blocks hidden prompt injections and data exfiltration before a skill is published"
+    }
+  ],
+  "evidence": {
+    "source": "raw-digests/mcp.json",
+    "source_sha256": "c56a0e6f7d391c23c858f4a5228bcf4a0ef1d5adf0343f7899504536e034f374",
+    "inspection_scope": "selected_sections_read",
+    "source_spans": [
+      "raw-digests/mcp.json lines 1-79 (WebMCP schema 2026-03-01, contentNegotiation, webMcpTools)",
+      "raw-digests/llms.txt lines 1-6 (Accept: text/markdown, .md suffix, /.well-known/mcp.json, navigator.modelContext)",
+      "raw-digests/s4-day04.md lines 45, 56, 75-76 (MCP servers, github.com/google/skills progressive SKILL.md, 150+ developer plugin skills)",
+      "seasons/season-2-index.md lines 8-9 (S2 Days 06-07 ADK Skills and 5 SKILL.md design patterns)",
+      "seasons/season-3-index.md lines 16, 20-21 (S3 Day 14 Skill Scanning; Days 18-19 Agent Registry and Dynamic MCP Governance)"
+    ],
+    "what_proof_does_not_establish": "The inspected manifest and indexes verify the WebMCP schema structure and governance workflow, but do not publish controlled token-savings benchmarks across skill-library sizes."
+  },
+  "challenge": "An engineer argues that raw browser scraping is universal and needs no site cooperation. The check that resolves this is comparing parse-failure rates and token usage when a site redesigns its HTML layout versus when it serves a typed `/.well-known/mcp.json` schema.",
+  "transfer": {
+    "scenario": "A company lets its internal coding assistant auto-download community workflow markdown files from public GitHub repos at runtime without scanning them or pinning versions.",
+    "question": "What security failure can occur even if the company's own code is clean, and what gate is missing?"
+  },
+  "rubric": {
+    "strong": "Predicts that a modified public markdown guide can smuggle hidden prompt injections or data-exfiltration tool calls into the agent's context, and names CI/CD skill scanning, schema/version pinning, and publishing only vetted skills to an internal registry.",
+    "partial": "Recognizes that public files might be untrustworthy but proposes asking the model in its prompt to ignore suspicious instructions.",
+    "misconception": "Assumes markdown guides are passive documentation and cannot alter agent tool behavior."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

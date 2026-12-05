@@ -1,0 +1,153 @@
+{
+  "generated_at": "2026-12-05T05:23:40+00:00",
+  "domain_id": "google-advent-of-agents",
+  "source_type": "repo",
+  "drive_subfolder": "google-advent-of-agents",
+  "files_scanned": 26,
+  "new_files": 26,
+  "changed_files": 0,
+  "unchanged_files": 0,
+  "existing_mml_packets": 8,
+  "cluster_count": 6,
+  "wave_size": 4,
+  "waves": [
+    {
+      "wave": 1,
+      "clusters": [
+        "research-deep-surveys",
+        "frontier-sources",
+        "raw-digests",
+        "seasons"
+      ]
+    },
+    {
+      "wave": 2,
+      "clusters": [
+        "analysis",
+        "readme"
+      ]
+    }
+  ],
+  "clusters": [
+    {
+      "cluster": "research-deep-surveys",
+      "file_count": 8,
+      "new_or_changed": 8,
+      "total_kb": 54.0,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "research/deep-surveys/01-ai-harnesses-and-four-part-loop.md",
+        "research/deep-surveys/02-session-state-and-memory-bank.md",
+        "research/deep-surveys/03-mcp-webmcp-and-progressive-skills.md",
+        "research/deep-surveys/04-adk-graph-workflows-and-retry-bounds.md",
+        "research/deep-surveys/05-a2a-mesh-and-a2ui-declarative-surfaces.md"
+      ],
+      "all_files": [
+        "research/deep-surveys/01-ai-harnesses-and-four-part-loop.md",
+        "research/deep-surveys/02-session-state-and-memory-bank.md",
+        "research/deep-surveys/03-mcp-webmcp-and-progressive-skills.md",
+        "research/deep-surveys/04-adk-graph-workflows-and-retry-bounds.md",
+        "research/deep-surveys/05-a2a-mesh-and-a2ui-declarative-surfaces.md",
+        "research/deep-surveys/06-code-enforced-sandboxes-and-obsidian-governance.md",
+        "research/deep-surveys/07-three-tier-agent-evaluation-pyramid.md",
+        "research/deep-surveys/08-software-factories-and-production-deployment.md"
+      ]
+    },
+    {
+      "cluster": "frontier-sources",
+      "file_count": 6,
+      "new_or_changed": 6,
+      "total_kb": 28.7,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "frontier-sources/01-ai-harnesses-and-production-loop.md",
+        "frontier-sources/02-context-session-state-and-memory-bank.md",
+        "frontier-sources/03-mcp-webmcp-a2a-a2ui-and-progressive-skills.md",
+        "frontier-sources/04-adk-graph-workflows-parallel-checks-and-routing.md",
+        "frontier-sources/05-sandboxing-spiffe-identity-and-runtime-guardrails.md"
+      ],
+      "all_files": [
+        "frontier-sources/01-ai-harnesses-and-production-loop.md",
+        "frontier-sources/02-context-session-state-and-memory-bank.md",
+        "frontier-sources/03-mcp-webmcp-a2a-a2ui-and-progressive-skills.md",
+        "frontier-sources/04-adk-graph-workflows-parallel-checks-and-routing.md",
+        "frontier-sources/05-sandboxing-spiffe-identity-and-runtime-guardrails.md",
+        "frontier-sources/06-three-tier-evaluation-observability-and-software-factories.md"
+      ]
+    },
+    {
+      "cluster": "raw-digests",
+      "file_count": 5,
+      "new_or_changed": 5,
+      "total_kb": 68.5,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "raw-digests/llms.txt",
+        "raw-digests/s4-day01.md",
+        "raw-digests/s4-day02.md",
+        "raw-digests/s4-day03.md",
+        "raw-digests/s4-day04.md"
+      ],
+      "all_files": [
+        "raw-digests/llms.txt",
+        "raw-digests/s4-day01.md",
+        "raw-digests/s4-day02.md",
+        "raw-digests/s4-day03.md",
+        "raw-digests/s4-day04.md"
+      ]
+    },
+    {
+      "cluster": "seasons",
+      "file_count": 4,
+      "new_or_changed": 4,
+      "total_kb": 43.0,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "seasons/season-1-index.md",
+        "seasons/season-2-index.md",
+        "seasons/season-3-index.md",
+        "seasons/season-4-index.md"
+      ],
+      "all_files": [
+        "seasons/season-1-index.md",
+        "seasons/season-2-index.md",
+        "seasons/season-3-index.md",
+        "seasons/season-4-index.md"
+      ]
+    },
+    {
+      "cluster": "analysis",
+      "file_count": 2,
+      "new_or_changed": 2,
+      "total_kb": 27.6,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "analysis/survey/themes-and-3-lens-survey.md",
+        "analysis/survey/topics-to-investigate.md"
+      ],
+      "all_files": [
+        "analysis/survey/themes-and-3-lens-survey.md",
+        "analysis/survey/topics-to-investigate.md"
+      ]
+    },
+    {
+      "cluster": "readme",
+      "file_count": 1,
+      "new_or_changed": 1,
+      "total_kb": 9.2,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "README.md"
+      ],
+      "all_files": [
+        "README.md"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "advent_of_agents:01-ai-harnesses-and-four-part-loop",
+  "kind": "course_lecture",
+  "domain_id": "google-advent-of-agents",
+  "title": "AI Harnesses and the Four-Part Production Loop",
+  "question_and_purpose": "If a smart writer can draft code on paper, why does it still fail to fix a real software bug until you wrap it in a helper program?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "helper",
+    "loop",
+    "tools",
+    "rules",
+    "tests"
+  ],
+  "layer_1_plain_answer": "A code writer alone can only suggest text and cannot read files or run checks. A helper program wraps that writer in a steady loop that hands it tools, enforces safety rules, and feeds back fresh tests. This answer changes when the task is a one-shot text draft that needs no live checks or file edits.",
+  "answer_changing_condition": "If the task needs no file edits, no live tool calls, and no test feedback—such as drafting a standalone explanation—wrapping the writer in a full execution loop adds overhead without changing the output.",
+  "why_ladder": {
+    "what_changed": "Control over reading files, invoking tools, running tests, checking permissions, and stopping or asking a human moved out of manual copy-pasting and system prompts into a four-part software harness around the model.",
+    "why_it_helps": "The harness automates the read-edit-test-feedback cycle inside an isolated sandbox, passes exact error output back to the next edit, and blocks forbidden actions in code before they reach real systems.",
+    "why_that_matters": "Each bug fix requires moving code, test logs, and approvals across multiple steps; removing manual human transfers and bounding risky movement lets the loop iterate safely without stalling or causing damage.",
+    "fundamental_limit": "waiting_or_movement",
+    "simple_picture": "Think of a chef calling out recipe tweaks from behind glass while a kitchen runner fetches ingredients, tastes the soup, checks allergy rules, and stops the burner if smoke appears.",
+    "disproof_test": "Disable the harness tool runner and test feedback loop on a multi-file bug fix; if the bare model matches the harnessed pass rate on the first shot without reading files or running tests, the harness adds no real value."
+  },
+  "familiar_situation": {
+    "example": "A hospital lab technician follows a strict checklist to draw blood, run the analyzer, verify safety labels, and hand exact lab numbers back to the doctor before the doctor adjusts a prescription.",
+    "what_analogy_does_not_preserve": "A human technician can notice weird unscripted hazards using common sense, whereas a software harness only enforces the exact sandbox, tool permissions, and stop checks written into its code."
+  },
+  "concepts": [
+    {
+      "word": "helper",
+      "meaning": "The surrounding software that connects a text generator to files, tools, and safety gates."
+    },
+    {
+      "word": "loop",
+      "meaning": "The repeated cycle of reading a file, making an edit, running a check, and feeding results back."
+    },
+    {
+      "word": "tools",
+      "meaning": "Approved actions the helper runs on the writer's behalf, such as reading logs or editing code."
+    },
+    {
+      "word": "rules",
+      "meaning": "Hard permission checks and stop limits enforced in code rather than polite requests."
+    },
+    {
+      "word": "tests",
+      "meaning": "Automated checks that show whether an edit actually fixed the bug."
+    }
+  ],
+  "relationships": [
+    "The helper drives the loop by turning each proposed edit into a real tool action and returning test output.",
+    "Code-enforced rules constrain which tools the loop can run and when it must pause for human approval.",
+    "Fresh test results replace guesswork with grounded observations on the next pass of the loop."
+  ],
+  "mechanism": [
+    "1. The helper gathers the current task context, active state, and memory before calling the model.",
+    "2. The model proposes an edit or tool call, and the helper checks software permissions and sandbox boundaries.",
+    "3. The helper runs the edit and automated tests inside an isolated environment with synthetic data.",
+    "4. The helper feeds test failures back into the next turn until checks pass, a retry cap triggers, or a human approves."
+  ],
+  "boundary": "When a task has no automated test or objective check, or when safety rules are placed only in prompt text instead of harness code, the loop cannot reliably verify progress or block unsafe actions.",
+  "precise_terms": [
+    {
+      "term": "AI Harness",
+      "plain_anchor": "the helper software wrapping a model to supply context, call tools, enforce permissions, and run the test-and-revise loop"
+    },
+    {
+      "term": "Read-Edit-Test-Feedback Loop",
+      "plain_anchor": "the repeated cycle where code changes are tested and errors are fed back into the next revision"
+    },
+    {
+      "term": "Agent Sandbox",
+      "plain_anchor": "an isolated runtime with synthetic data where edits and tests run without touching production systems"
+    },
+    {
+      "term": "Durable Execution (ADK + Restate)",
+      "plain_anchor": "saving loop progress so an agent survives crashes and can pause across long waits without losing its place"
+    }
+  ],
+  "evidence": {
+    "source": "raw-digests/s4-day04.md",
+    "source_sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502",
+    "inspection_scope": "complete_source_read",
+    "source_spans": [
+      "raw-digests/s4-day04.md lines 27-65 (AI harness loop, four parts of harness design, chapters 00:00-01:19)",
+      "raw-digests/s4-day01.md lines 43-47 (persistent cloud Agent Sandbox and governance)",
+      "seasons/season-1-index.md line 25 (S1 Day 23 Durable Execution with ADK + Restate)",
+      "seasons/season-2-index.md lines 22, 29 (S2 Day 20 Generate-Validate-Refine harness; S2 Day 27 Scion supra-harness)"
+    ],
+    "what_proof_does_not_establish": "The ingested Day 04 digest documents the four-part harness architecture and video chapters, not controlled benchmark pass-rate tables across models."
+  },
+  "challenge": "A builder argues that upgrading to a stronger reasoning model removes the need for a harness. The check that resolves this is running the stronger model without file tools, sandboxed tests, or software permission gates: it still cannot inspect live build failures or prevent unapproved external writes.",
+  "transfer": {
+    "scenario": "A warehouse team connects an AI planner to order restocking software with no inventory check loop, no spending cap, and only a prompt saying 'never over-order'.",
+    "question": "What happens when a supplier price sheet contains a typo or bad instruction, and what harness guard is missing?"
+  },
+  "rubric": {
+    "strong": "Predicts that the planner can place oversized or duplicate orders because prompt text cannot enforce limits, and names software-enforced spending caps, sandboxed dry-run verification, and a human-approval pause before live orders.",
+    "partial": "Notes that the planner might make a bad order but suggests fixing it by writing a stricter system prompt instead of moving checks into harness code.",
+    "misconception": "Assumes a smarter model will naturally verify stock levels and obey the 'never over-order' sentence without external software checks."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

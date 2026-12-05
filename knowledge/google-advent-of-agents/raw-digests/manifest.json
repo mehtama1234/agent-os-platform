@@ -1,0 +1,44 @@
+[
+  {
+    "file": "mcp.json",
+    "url": "https://adventofagents.com/.well-known/mcp.json",
+    "sha256": "c56a0e6f7d391c23c858f4a5228bcf4a0ef1d5adf0343f7899504536e034f374",
+    "bytes": 81258
+  },
+  {
+    "file": "llms.txt",
+    "url": "https://adventofagents.com/llms.txt",
+    "sha256": "e772fbce69f3457b89201a75011cac522fd3717b1e0684385837db60aa758697",
+    "bytes": 44541
+  },
+  {
+    "file": "s4-day01.md",
+    "url": "https://adventofagents.com/2026/12/01.md",
+    "sha256": "48ffea7a00a2a590a38a8cb7cda67e12d324040698fc83ce0ae07291b2d77727",
+    "bytes": 8519
+  },
+  {
+    "file": "s4-day02.md",
+    "url": "https://adventofagents.com/2026/12/02.md",
+    "sha256": "a0dd18dbac6e3fbdcd0f6d18e7fc9971cbd474cf326c9c3a49d6bc9b9abcc887",
+    "bytes": 2757
+  },
+  {
+    "file": "s4-day03.md",
+    "url": "https://adventofagents.com/2026/12/03.md",
+    "sha256": "48dd1221af7bbc8d4f83f8d8e28e21a416f24771e2827f524f621c99a3c6ce03",
+    "bytes": 4842
+  },
+  {
+    "file": "s4-day04.md",
+    "url": "https://adventofagents.com/2026/12/04.md",
+    "sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502",
+    "bytes": 9478
+  },
+  {
+    "file": "llms-full.txt (upstream bundle)",
+    "url": "https://adventofagents.com/llms-full.txt",
+    "sha256": "3dfcc8a7079e072575c18f5b792641961738ed1ff6dbd7521e346d92c3e0f7a0",
+    "bytes": 676126
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "season": 4,
+    "title": "Season 4 \u2014 December 2026 (Getting Work Done with Gemini) (`/2026/12/`)",
+    "days_published": 4,
+    "path": "knowledge/google-advent-of-agents/seasons/season-4-index.md",
+    "sha256": "05d9c7b0ab3c6109236df2d73e5d8a37ba22bf4d90240e5aae416b60da17c8e9"
+  },
+  {
+    "season": 3,
+    "title": "Season 3 \u2014 October 2026 (Autumn / Halloween Edition) (`/2026/10/`)",
+    "days_published": 31,
+    "path": "knowledge/google-advent-of-agents/seasons/season-3-index.md",
+    "sha256": "5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437"
+  },
+  {
+    "season": 2,
+    "title": "Season 2 \u2014 March 2026 (Spring Cherry Blossom Edition) (`/2026/03/`)",
+    "days_published": 31,
+    "path": "knowledge/google-advent-of-agents/seasons/season-2-index.md",
+    "sha256": "3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011"
+  },
+  {
+    "season": 1,
+    "title": "Season 1 \u2014 December 2025 (Winter Holiday Edition) (`/2025/12/`)",
+    "days_published": 25,
+    "path": "knowledge/google-advent-of-agents/seasons/season-1-index.md",
+    "sha256": "1b3a8d1c6f9cbb1673461faf8c07089cc2e3ec9779758b82887e7078cc9859aa"
+  }
+]

@@ -1,0 +1,109 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "advent_of_agents:04-adk-graph-workflows-and-retry-bounds",
+  "kind": "course_lecture",
+  "domain_id": "google-advent-of-agents",
+  "title": "ADK Graph Workflows, Parallel Checks, and Retry Bounds",
+  "question_and_purpose": "Why does telling an agent to keep fixing a bug until all tests pass lead to slow runs and runaway bills?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "tracks",
+    "lanes",
+    "limit",
+    "wait",
+    "stop"
+  ],
+  "layer_1_plain_answer": "Running checks one by one makes every fix wait too long, and an open loop without a stop rule burns budget when a problem is stuck. Putting checks on fixed tracks with parallel lanes and a hard retry limit delivers fast results and halts hopeless loops. This answer changes when a task needs only a single fast check with no retries.",
+  "answer_changing_condition": "If a task runs only one fast, deterministic check with no iterative repair loop, a simple sequential call is enough and a parallel workflow graph adds unnecessary structure.",
+  "why_ladder": {
+    "what_changed": "Execution control moved from an open-ended LLM retry prompt into an explicit ADK workflow graph that runs independent unit and browser checks in parallel, enforces strict retry counters in code, and routes model tiers with a deterministic zero-LLM `FunctionNode`.",
+    "why_it_helps": "Independent tests finish in the time of the slowest branch rather than their sum, deterministic routing avoids extra LLM calls on every request, and hard retry caps halt non-converging error loops before tokens and API calls spiral.",
+    "why_that_matters": "Closed-loop repair is constrained by how long each feedback cycle takes and whether noisy failures cause endless oscillation; parallel checks shorten feedback delay while retry caps damp runaway loops.",
+    "fundamental_limit": "feedback_or_delay",
+    "simple_picture": "Think of a car inspection station where brakes and lights are checked in two side-by-side lanes at once, and a car that fails three times is pulled off the line for a mechanic instead of circling forever.",
+    "disproof_test": "Inject a deliberately unfixable environment error (such as a revoked API key) into a coding task; if an uncapped serial loop finishes faster and spends less than a parallel graph with a retry cap of 3, the graph bounds are counterproductive."
+  },
+  "familiar_situation": {
+    "example": "A bakery runs oven temperature checks and frosting quality checks at the same time, and stops a batch after two failed tries so it does not waste a whole sack of flour.",
+    "what_analogy_does_not_preserve": "In a bakery, two inspectors checking the same cake rarely corrupt each other's workspace, whereas parallel software tests that share one mutable database or temp folder can collide and trigger false failures unless isolated."
+  },
+  "concepts": [
+    {
+      "word": "tracks",
+      "meaning": "Fixed code-defined workflow paths that decide which step runs next."
+    },
+    {
+      "word": "lanes",
+      "meaning": "Parallel branches that run independent checks at the same time."
+    },
+    {
+      "word": "limit",
+      "meaning": "A hard maximum number of repair attempts enforced by software."
+    },
+    {
+      "word": "wait",
+      "meaning": "The delay between making an edit and learning whether every check passed."
+    },
+    {
+      "word": "stop",
+      "meaning": "The automatic halt or human escalation when retries run out."
+    }
+  ],
+  "relationships": [
+    "Parallel lanes cut total wait time by running independent checks concurrently instead of end to end.",
+    "Fixed tracks keep branching and routing predictable without spending extra model turns on control flow.",
+    "A hard retry limit triggers a clean stop when repeated feedback fails to move the task forward."
+  ],
+  "mechanism": [
+    "1. A deterministic router node inspects structured task metadata and selects the right model tier with zero LLM calls.",
+    "2. After an edit, the ADK graph fans out independent unit tests and browser tests into parallel lanes.",
+    "3. State interpolation merges both test reports and increments the software retry counter.",
+    "4. If checks fail and the counter hits the hard limit, the graph stops and escalates to a human instead of looping."
+  ],
+  "boundary": "Parallel branches fail if they mutate shared state without isolation, and setting the retry limit too low (such as 1) can abort fixes that would succeed on the second pass.",
+  "precise_terms": [
+    {
+      "term": "ADK Graph Workflow",
+      "plain_anchor": "the code-defined tracks controlling sequential stages, parallel lanes, and bounded loops"
+    },
+    {
+      "term": "Parallel Fanout & State Interpolation",
+      "plain_anchor": "running independent checks in parallel lanes and merging their results into shared workflow state"
+    },
+    {
+      "term": "Retry Bound / `LoopAgent` Cap",
+      "plain_anchor": "the hard software limit that forces a stop or human handoff after repeated failures"
+    },
+    {
+      "term": "Deterministic `FunctionNode` Router",
+      "plain_anchor": "a code rule that picks the model tier from structured metadata with zero LLM router calls"
+    }
+  ],
+  "evidence": {
+    "source": "raw-digests/s4-day04.md",
+    "source_sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502",
+    "inspection_scope": "complete_source_read",
+    "source_spans": [
+      "raw-digests/s4-day04.md lines 45, 57 (ADK graph workflows running unit and browser checks in parallel with strict retry limits)",
+      "seasons/season-2-index.md lines 10-16 (S2 Days 08-14 Sequential, Coordinator, Parallel Fanout, Hierarchical, LoopAgent, Iterative, HITL)",
+      "seasons/season-3-index.md lines 30-31 (S3 Day 28 loop/instance/spend caps; S3 Day 29 zero-LLM FunctionNode model routing)",
+      "raw-digests/mcp.json lines 694-719 (Cost & Token Controls and Dynamic Model Routing metadata)"
+    ],
+    "what_proof_does_not_establish": "The ingested digests establish the ADK graph, parallel fanout, retry-cap, and zero-LLM routing architecture, but do not publish specific wall-clock speedup numbers or universal retry-cap constants."
+  },
+  "challenge": "A developer argues that letting the model decide when to stop is more flexible than a fixed retry limit. The check that resolves this is running a task where an external staging server is down: an LLM without a software counter keeps retrying variations of its edit and burns budget until externally killed.",
+  "transfer": {
+    "scenario": "A data pipeline agent must validate a nightly CSV export against schema checks, row-count checks, and downstream dashboard rendering, and automatically retries whenever any check fails with no cap.",
+    "question": "What happens when the upstream dashboard service has an outage at 2 a.m., and what two workflow changes prevent slow runs and runaway bills?"
+  },
+  "rubric": {
+    "strong": "Predicts that the agent will loop all night burning tokens against an unfixable outage, and specifies running independent schema/row-count/dashboard checks in parallel isolated lanes plus enforcing a hard software retry limit that stops and alerts an on-call human.",
+    "partial": "Suggests adding a retry limit or parallel checks, but misses either the parallel feedback speedup or the isolation/escalation guard.",
+    "misconception": "Assumes the model will recognize an external outage on its own and cleanly terminate without a code-enforced retry counter."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

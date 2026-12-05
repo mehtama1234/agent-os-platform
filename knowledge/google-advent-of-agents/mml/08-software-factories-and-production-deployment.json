@@ -1,0 +1,118 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:08-software-factories-and-production-deployment",
+  "kind": "domain_synthesis",
+  "domain_id": "google-advent-of-agents",
+  "title": "How do you stop a coding assistant from shipping one-shot junk into production?",
+  "question_and_purpose": "Why does asking an assistant to write an app in one go produce fragile junk, while a structured software factory ships reliable code?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "plan",
+    "loop",
+    "proof",
+    "checkpoint",
+    "cap",
+    "router"
+  ],
+  "layer_1_plain_answer": "A single unverified draft has almost no proof that it works in real life. A software factory starts with a clear plan, runs unit and browser checks inside a bounded retry loop, and demands reproducible proof before code merges. In production, a saved checkpoint survives crashes, a spend cap stops runaway retries, and a fast router picks the right model size. This answer changes for a throwaway personal script that never enters shared production.",
+  "answer_changing_condition": "Full factory machinery (IaC pipelines, durable checkpoints, topology checks, and tiered model routing) is unnecessary overhead for a quick one-off exploratory script that is never merged into shared production.",
+  "why_ladder": {
+    "what_changed": "Engineering shifts from single-shot code generation to a Software Factory harness: upfront planning, progressive-disclosure skills, parallel unit and browser verification with retry caps in ADK graph workflows, sandboxed exploit proofs (CodeMender), topology checks, Terraform/Cloud Build CI/CD, durable execution (Restate), batch orchestration, and zero-LLM deterministic model routing.",
+    "why_it_helps": "Each stage converts hopeful single-pass guesses into empirical execution evidence—verifying builds, browser behavior, security exploits, dependency impact, and crash recovery before and after deployment.",
+    "why_that_matters": "It overcomes scarce sample_support: one unverified generation provides only a single fragile sample of behavior, whereas parallel checks, reproducible exploit proofs, and durable state checkpoints back every shipped change with repeatable verification evidence.",
+    "fundamental_limit": "sample_support",
+    "simple_picture": "An aircraft plant does not glue a plane together in one guess and fly it; it follows blueprints, tests wings and electronics in parallel rigs, proves every safety fix under load, and logs every part before takeoff.",
+    "disproof_test": "If single-shot unverified code generation matches a harness-backed Software Factory in pre-merge defect rate, browser pass rate, security vulnerability rate, and crash recovery across production repositories, the sample-support explanation is disproved."
+  },
+  "familiar_situation": {
+    "example": "A commercial bakery using standardized recipes, oven temperature checks, batch timers, and taste tests on every lot rather than eyeballing ingredients once and shipping straight to stores.",
+    "what_analogy_does_not_preserve": "Physical bakery ingredients obey stable chemistry every day, whereas production software factories face changing upstream APIs, tool topology dependencies, and variable per-request model costs that require live topology checks and dynamic model routing."
+  },
+  "concepts": [
+    {
+      "word": "plan",
+      "meaning": "Upfront questioning and decomposition before writing code so helpers build the right thing."
+    },
+    {
+      "word": "loop",
+      "meaning": "A bounded read-edit-test cycle running unit and browser checks in parallel until tests pass or a retry limit stops it."
+    },
+    {
+      "word": "proof",
+      "meaning": "Concrete execution evidence—such as passing tests or a sandboxed exploit verification—rather than a model's confident claim."
+    },
+    {
+      "word": "checkpoint",
+      "meaning": "Durable saved progress that lets long-running workflows survive crashes or pause for days without losing state."
+    },
+    {
+      "word": "cap",
+      "meaning": "Hard limits on retries, compute instances, and token spend so a failing job cannot run away."
+    },
+    {
+      "word": "router",
+      "meaning": "A deterministic metadata rule that sends simple requests to cheap models and hard requests to larger ones with zero extra model calls."
+    }
+  ],
+  "relationships": [
+    "Running unit and browser checks in parallel with strict retry caps turns raw code drafts into verified artifacts without unbounded token burn.",
+    "Requiring sandboxed exploit proofs (CodeMender) and live dependency checks (App Topology) before merge prevents silent regressions from reaching production.",
+    "Combining durable checkpoints (Restate), Terraform/Cloud Build CI/CD, and deterministic model routing keeps deployed fleets resilient and cost-bounded at scale."
+  ],
+  "mechanism": [
+    "Plan and load only relevant progressive-disclosure SKILL.md modules, then execute parallel build, unit-test, and browser-test checks inside ADK graph workflows with strict retry limits and isolated git worktrees.",
+    "Gate merges with CodeMender sandboxed vulnerability proofs and App Topology impact checks, then deploy declaratively via Terraform and Cloud Build to Vertex AI Agent Engine or Cloud Run.",
+    "Operate at scale using Restate durable execution for crash recovery, Gemini Batch API for 10k-scale asynchronous jobs, spend caps, and zero-LLM ADK FunctionNode model routing."
+  ],
+  "boundary": "Factory harnesses and declarative deployment pipelines carry upfront setup and maintenance cost; teams building quick throwaway prototypes pay unnecessary friction if they enforce full production CI/CD before validating whether the task is worth automating.",
+  "precise_terms": [
+    {
+      "term": "Software Factory & AI Harness",
+      "plain_anchor": "the surrounding software loop that supplies context, tools, parallel test checks, retry caps, and permissions"
+    },
+    {
+      "term": "ADK Graph Workflows & Progressive-Disclosure SKILL.md",
+      "plain_anchor": "parallel unit/browser check loops with retry caps and on-demand instruction modules"
+    },
+    {
+      "term": "CodeMender & App Topology",
+      "plain_anchor": "pre-merge sandboxed exploit proof for vulnerabilities and live dependency mapping before deleting tools"
+    },
+    {
+      "term": "Durable Execution (ADK + Restate) & Terraform/Cloud Build IaC",
+      "plain_anchor": "crash-surviving workflow checkpoints paired with repeatable declarative cloud deployment"
+    },
+    {
+      "term": "Deterministic FunctionNode Model Routing & Gemini Batch API",
+      "plain_anchor": "a zero-LLM metadata router for cost control and asynchronous orchestration for 10k-scale workloads"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/google-advent-of-agents/research/deep-surveys/08-software-factories-and-production-deployment.md",
+    "source_sha256": "63948c23846450ab6ee56d833408dbac9ccfc11d170ee26f7902040126ffcf5c",
+    "inspection_scope": "selected_sections_read",
+    "source_spans": [
+      "raw-digests/s4-day04.md (sha256: bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502) — Chapters 00:49–04:23 & Software Factory / 27m roadmap references",
+      "raw-digests/s4-day02.md (sha256: a0dd18dbac6e3fbdcd0f6d18e7fc9971cbd474cf326c9c3a49d6bc9b9abcc887) — /grill-me planning & parallel /swarm builds",
+      "seasons/season-1-index.md (sha256: 1b3a8d1c6f9cbb1673461faf8c07089cc2e3ec9779758b82887e7078cc9859aa) — Days 04, 05, 06, 23",
+      "seasons/season-2-index.md (sha256: 3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011) — Days 06, 07, 13, 16, 24, 25, 27",
+      "seasons/season-3-index.md (sha256: 5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437) — Days 01, 17, 23, 25, 28, 29, 31"
+    ],
+    "what_proof_does_not_establish": "Does not establish measured defect-reduction percentages for CodeMender or Software Factory pipelines or exact dollar savings from FunctionNode routing, because those benchmark figures are not published in the inspected digests."
+  },
+  "challenge": "If frontier models keep getting smarter, won't one-shot prompting eventually replace Software Factories? Even a stronger model cannot see live build logs, run browser tests, verify live MCP server topology, or recover from a server crash without an external harness, verification loop, and durable runtime.",
+  "transfer": {
+    "scenario": "A startup uses an AI coding assistant to generate 20 pull requests a day directly into production without retry caps, browser tests, security exploit checks, or durable workflow state, while sending every trivial and complex request to its largest model.",
+    "question": "Which production failures will compound first, and which Software Factory stages stop them?"
+  },
+  "rubric": {
+    "strong": "Identifies thin sample support (unverified single-shot code causing silent UI/security regressions), unbounded retry cost, crash fragility, and wasted model spend; prescribes parallel unit/browser checks with retry caps, sandboxed security proofs (CodeMender), durable execution checkpoints, and deterministic zero-LLM model routing.",
+    "partial": "Recommends adding automated tests and a cheaper model for easy tasks, but omits retry caps, crash-resilient checkpoints, or pre-merge topology and security proofs.",
+    "misconception": "Assumes upgrading to a bigger foundation model alone will eliminate broken pull requests, server crash losses, and runaway token bills without harness engineering."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}
