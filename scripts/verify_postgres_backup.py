@@ -368,10 +368,12 @@ def _quarantine_scratch_access(admin_url: str, database: str, role: str, *, rele
 
     with _connect_pg(admin_url, "postgres") as connection:
         action = sql.SQL("GRANT CONNECT") if release else sql.SQL("REVOKE CONNECT")
+        direction = sql.SQL("TO") if release else sql.SQL("FROM")
         connection.execute(
-            sql.SQL("{} ON DATABASE {} FROM {}").format(
+            sql.SQL("{} ON DATABASE {} {} {}").format(
                 action,
                 sql.Identifier(database),
+                direction,
                 sql.Identifier(role),
             )
         )
