@@ -89,6 +89,8 @@ class MultiHopQueryRequest(BaseModel):
     tenant_id: str | None = None
     question: str = Field(..., min_length=1)
     documents: list[dict[str, Any]] | None = None
+    source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
     max_hops: int = Field(default=4, ge=1, le=8)
 
 
@@ -98,12 +100,16 @@ class PolicyResolveRequest(BaseModel):
     as_of: str = Field(..., min_length=1)
     case_id: str | None = None
     documents: list[dict[str, Any]] | None = None
+    source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
 
 
 class VerifyGroundingRequest(BaseModel):
     tenant_id: str | None = None
     claims: list[dict[str, Any]]
     documents: list[dict[str, Any]] | dict[str, Any] | None = None
+    source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
 
 
 class CiteDeskEvidenceRequest(BaseModel):
@@ -137,6 +143,32 @@ def make_router(
     )
     dep = tenant_dep or _default_tenant
 
+    def authorized_documents(req, owner: str) -> tuple[list[dict[str, Any]] | None, str | None]:
+        """Bind caller-supplied source documents to an active exact evaluation grant."""
+        if req.documents is None:
+            return None, None
+        if purpose_consents is None:
+            raise HTTPException(status_code=503, detail="CiteDesk purpose consent is not configured")
+        if not req.source_ref or not req.evaluation_grant_id:
+            raise HTTPException(status_code=403, detail="An exact evaluation grant is required for supplied documents")
+        try:
+            if not isinstance(req.documents, list):
+                raise ValueError("supplied documents must be a list of source documents")
+            documents = normalize_source_documents(req.documents)
+            digest = source_snapshot_digest(documents)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        grant = purpose_consents.get(owner, req.evaluation_grant_id)
+        if (
+            grant is None
+            or grant["status"] != "active"
+            or grant["purpose"] != "evaluation"
+            or grant["source_ref"] != req.source_ref
+            or grant["source_sha256"] != digest
+        ):
+            raise HTTPException(status_code=403, detail="Evaluation grant does not authorize this exact source snapshot")
+        return documents, digest
+
     @api.get("/corpus")
     def get_pilot_corpus(
         request: Request,
@@ -166,28 +198,38 @@ def make_router(
     def query_multihop_provenance(
         req: MultiHopQueryRequest,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Run multi-hop cross-reference resolution and return SHA-256 pinned citations."""
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
-        corpus = _corpus_from_override(req.documents)
+        if req.documents is not None:
+            response.headers["Cache-Control"] = "no-store"
+        documents, digest = authorized_documents(req, owner)
+        corpus = _corpus_from_override(documents)
         engine = MultiHopProvenanceEngine(corpus=corpus)
         result = engine.answer_with_citations(question=req.question, max_hops=req.max_hops)
         if _is_auth_enforced(request):
             result["tenant_id"] = owner
+        if digest is not None:
+            result.update(source_ref=req.source_ref, source_sha256=digest, purpose="evaluation")
         return result
 
     @api.post("/policy/resolve", responses=HOSTED_PURPOSE_RESPONSE)
     def resolve_governing_policy(
         req: PolicyResolveRequest,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Resolve the governing policy revision active at a VaultOps case timestamp."""
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
-        corpus = _corpus_from_override(req.documents)
+        if req.documents is not None:
+            response.headers["Cache-Control"] = "no-store"
+        documents, digest = authorized_documents(req, owner)
+        corpus = _corpus_from_override(documents)
         engine = MultiHopProvenanceEngine(corpus=corpus)
         try:
             resolved = engine.resolve_governing_policy(topic=req.topic, as_of=req.as_of)
@@ -200,23 +242,29 @@ def make_router(
             resolved["vaultops_case_id"] = req.case_id
         if _is_auth_enforced(request):
             resolved["tenant_id"] = owner
+        if digest is not None:
+            resolved.update(source_ref=req.source_ref, source_sha256=digest, purpose="evaluation")
         return resolved
 
     @api.post("/verify", responses=HOSTED_PURPOSE_RESPONSE)
     def verify_grounding(
         req: VerifyGroundingRequest,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Verify claim-to-span grounding and reject any ungrounded numeric or factual claim."""
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
-        corpus_docs: Any = (
-            req.documents if req.documents is not None else load_default_pilot_corpus()
-        )
+        if req.documents is not None:
+            response.headers["Cache-Control"] = "no-store"
+        documents, digest = authorized_documents(req, owner)
+        corpus_docs: Any = documents if documents is not None else load_default_pilot_corpus()
         result = verify_claim_grounding(claims=req.claims, corpus_docs=corpus_docs)
         if _is_auth_enforced(request):
             result["tenant_id"] = owner
+        if digest is not None:
+            result.update(source_ref=req.source_ref, source_sha256=digest, purpose="evaluation")
         return result
 
     @api.post("/evidence/prepare", responses=HOSTED_PURPOSE_RESPONSE)

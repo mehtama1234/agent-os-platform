@@ -588,6 +588,66 @@ def test_published_openapi_covers_public_operations(api):
     ]["prompt_token_ids"]["maxItems"] == 131072
 
 
+def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
+    from uuid import uuid4
+
+    docs = [{
+        "doc_id": "policy-v1",
+        "text": "Refund cap is $25 for late delivery.",
+        "topic": "refund_cap",
+        "effective_from": "2026-01-01T00:00:00Z",
+        "effective_until": "2027-01-01T00:00:00Z",
+    }]
+    source_ref = "citedesk-exact-grant-test"
+    prepared = api.post("/v1/citedesk/pilot/evidence/prepare", json={
+        "source_ref": source_ref, "documents": docs,
+    })
+    assert prepared.status_code == 200, prepared.text
+    digest = prepared.json()["source_sha256"]
+    grant_id = uuid4().hex
+    common = {"documents": docs, "source_ref": source_ref, "evaluation_grant_id": grant_id}
+    query = {**common, "question": "What is the refund cap?"}
+    policy = {**common, "topic": "refund_cap", "as_of": "2026-06-01T00:00:00Z"}
+    verify = {**common, "claims": [{
+        "claim": "Refund cap is $25.",
+        "citations": [{
+            "doc_id": "policy-v1",
+            "sha256": hashlib.sha256(docs[0]["text"].encode()).hexdigest(),
+            "span": docs[0]["text"],
+        }],
+    }]}
+    requests = (
+        ("/v1/citedesk/pilot/query", query),
+        ("/v1/citedesk/pilot/policy/resolve", policy),
+        ("/v1/citedesk/pilot/verify", verify),
+    )
+    for path, payload in requests:
+        without_grant = {key: value for key, value in payload.items() if key != "evaluation_grant_id"}
+        assert api.post(path, json=without_grant).status_code == 403
+
+    api.app.state.purpose_consents.create("alpha", "synthetic-operator", {
+        "grant_id": grant_id,
+        "purpose": "evaluation",
+        "source_ref": source_ref,
+        "source_sha256": digest,
+        "agreement_ref": "synthetic-only",
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+    })
+    for path, payload in requests:
+        authorized = api.post(path, json=payload)
+        assert authorized.status_code == 200, authorized.text
+        assert authorized.headers["cache-control"] == "no-store"
+        assert authorized.json()["source_sha256"] == digest
+        assert authorized.json()["purpose"] == "evaluation"
+
+    changed = {**query, "documents": [{"doc_id": "policy-v1", "text": "Changed source."}]}
+    assert api.post("/v1/citedesk/pilot/query", json=changed).status_code == 403
+    api.app.state.purpose_consents.withdraw(
+        "alpha", "synthetic-operator", grant_id, "synthetic test withdrawal"
+    )
+    assert api.post("/v1/citedesk/pilot/query", json=query).status_code == 403
+
+
 def test_trajectory_integrity_route_checks_supported_record_without_granting_eligibility(
     api, monkeypatch
 ):

@@ -12,6 +12,8 @@ Keep returning `503` in staging and production for RL jobs, VaultOps studies and
 
 The grant ledger binds separate purposes to tenant-scoped source identifiers and immutable digests, records the configured named grantor, external agreement reference, grant time and expiry, and appends immutable withdrawal events. Each route family must check the relevant grant before a source is read, data leaves the API, fitting/scoring starts, or results are published. Application checks invalidate dependent jobs and checkpoints; external providers and exported copies still need separately recorded deletion actions. A grantor entry is an operator attestation; neither it nor an agreement reference independently establishes legal validity.
 
+In local/test CiteDesk workflows, caller-supplied documents on `/query`, `/policy/resolve`, and `/verify` require an active `evaluation` grant bound to the tenant, exact source reference, and canonical server-normalized source digest. Responses identify that binding and are marked `no-store`. Built-in synthetic default-corpus requests remain available without a grant. This request-time software check does not qualify external consent, provide retention authorization, or remove CiteDesk from the hosted `503` hold.
+
 The production route matrix also requires every registered API operation to be
 classified. Data-bearing routes must match a held route family or explicit held
 operation; only the enumerated session, SLO, consent-ledger, provider-evidence,
@@ -28,4 +30,4 @@ hosted disposition is reviewed.
 
 ## Verification
 
-Tests verify tenant-scoped grant creation, idempotency, expiry, withdrawal, database immutability/RLS, hosted `503` responses, exact-source VaultOps enrollment/list/load checks, study deletion on next access after withdrawal, exact-digest training grants, and downstream job/checkpoint/release invalidation. The OpenAPI matrix checks every registered operation for a held or explicitly unheld classification and exercises held routes in hosted mode. This demonstrates software behavior only; it is not partner consent or deployment evidence.
+Tests verify tenant-scoped grant creation, idempotency, expiry, withdrawal, database immutability/RLS, hosted `503` responses, exact-source VaultOps enrollment/list/load checks, study deletion on next access after withdrawal, exact-digest training grants, CiteDesk supplied-document query/resolve/verify binding and no-store responses, and downstream job/checkpoint/release invalidation. The OpenAPI matrix checks every registered operation for a held or explicitly unheld classification and exercises held routes in hosted mode. This demonstrates software behavior only; it is not partner consent or deployment evidence.
