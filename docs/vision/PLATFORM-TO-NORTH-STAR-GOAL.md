@@ -395,3 +395,15 @@ mode-0600 receipt is `/workspace/M4-synthetic-rehearsal-6e19806.json`, evidence
 digest `2226cde88713505eca84a49fe4339b360ad1c0894431aa6d7a53865fbaaa3a7e`.
 Hosted PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
 partner study remain `not_run`.
+
+At commit `34e4b7d`, ADR-068's restore quarantine covers CiteDesk, ForgeProof,
+and VaultOps study/receipt rows. Live withdrawal now leaves only a versioned,
+source-family-linked trajectory tombstone so an authenticated tenant can still
+receive a minimized revoked integrity report after the original manifest and
+integrity receipt are purged. The VaultOps study integration suite passed (16
+tests), restore verification passed (17 tests), and the end-to-end M4 synthetic
+rehearsal passed all five stages, including 54 withdrawal/restore tests. Its
+mode-0600 receipt is `/workspace/M4-synthetic-rehearsal-34e4b7d.json`, evidence
+digest `10a2386b33db1f02ed178e0779ad0eee3438fa86c338aa868bf5adefbf0e6b52`.
+Hosted PostgreSQL restore, source authority/coverage, alert receiver/on-call,
+and partner study remain `not_run`.
