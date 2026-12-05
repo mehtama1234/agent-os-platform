@@ -241,7 +241,6 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
         "rollouts": [{"private": "derived content"}],
     }
     statements = []
-
     class Connection:
         def __enter__(self):
             return self
@@ -617,6 +616,7 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
             return self.rows
 
     statements = []
+    citedesk_purged = False
     split = {
         "schema_version": "grouped-split.v1",
         "tenant_id": "tenant-a",
@@ -639,6 +639,7 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
             return None
 
         def execute(self, statement, *_args):
+            nonlocal citedesk_purged
             statement = str(statement)
             statements.append(statement)
             if "FROM source_family_withdrawals" in statement:
@@ -653,6 +654,16 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
                 return Result(rowcount=1)
             if statement.startswith("DELETE FROM trajectory_integrity_receipts"):
                 return Result(rowcount=1)
+            if statement.startswith("UPDATE citedesk_evidence"):
+                citedesk_purged = True
+                return Result(rowcount=1)
+            if "FROM citedesk_evidence" in statement:
+                if "ANY(%s)" in statement and citedesk_purged:
+                    return Result([])
+                return Result([
+                    ("tenant-a", "evidence-a", "family-withdrawn", "d" * 64,
+                     "encrypted-payload", None)
+                ])
             if "FROM trajectory_integrity_receipts" in statement:
                 return Result([("tenant-a", "trajectory-a", "r" * 32, "c" * 64, {"source_family_id": "family-withdrawn"})])
             if "FROM trajectory_integrity_receipt_tombstones" in statement:
@@ -666,18 +677,26 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     assert dry_run["trajectory_manifest_candidates"] == 1
     assert dry_run["grouped_splits_purged"] == 0
     assert dry_run["integrity_receipt_candidates"] == 1
+    assert dry_run["citedesk_evidence_candidates"] == 1
+    assert dry_run["citedesk_evidence_purged"] == 0
     assert not any(statement.startswith(("UPDATE", "DELETE")) for statement in statements)
 
     statements.clear()
+    citedesk_purged = False
     applied = verify_postgres_backup._verify_restored_source_family_split_quarantine(
         "postgresql://admin@db.example/source", "restored", apply=True
     )
     assert applied["trajectory_manifests_purged"] == 1
     assert applied["grouped_splits_purged"] == 1
     assert applied["integrity_receipts_purged"] == 1
+    assert applied["citedesk_evidence_purged"] == 1
+    assert applied["citedesk_evidence_candidate_ids_sha256"] == hashlib.sha256(
+        json.dumps([("tenant-a", "evidence-a")], separators=(",", ":")).encode()
+    ).hexdigest()
     assert applied["quarantined_trajectory_ids"] == {"tenant-a": {"trajectory-a"}}
     assert applied["quarantined_split_ids"] == {"tenant-a": {"split-a"}}
     assert applied["quarantined_integrity_receipt_ids"] == {"tenant-a": {"r" * 32}}
+    assert applied["quarantined_citedesk_ids"] == {"tenant-a": {"evidence-a"}}
 
 
 def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
@@ -700,6 +719,8 @@ def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
             if "FROM source_family_withdrawals" in statement:
                 return Result([])
             if "FROM trajectory_manifests" in statement or "FROM trajectory_integrity_receipts" in statement:
+                return Result([])
+            if "FROM citedesk_evidence" in statement:
                 return Result([])
             return Result([("tenant-a", "split-bad", "a" * 64, {}, None)])
 

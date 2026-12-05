@@ -368,3 +368,13 @@ no-store`; success response headers are declared in the checked-in OpenAPI
 contract. Integration assertions cover the runtime headers and contract. Owner
 attestation and second-operator review still do not establish provider-side
 deletion, which remains `not_verified` until account-owner evidence is available.
+
+**M3 restore deletion reconciliation slice (ADR-068):** restore-time
+source-family quarantine now reports a digest-bound candidate count for
+CiteDesk evidence and scrubs encrypted payloads only when the stored source
+family, evidence ID, and receipt digest still match the dry-run candidate. Apply
+verifies the ciphertext is absent before the restore can be considered
+sanitized. The recovery manifest records counts and a minimized candidate-ID
+digest; user record IDs are omitted from its report. This extends local restore
+quarantine only; other product stores, backups, and external copies remain
+separate reconciliation work.

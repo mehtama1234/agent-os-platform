@@ -273,6 +273,7 @@ def build_recovery_manifest(
                 "training invalidation rows added by restore quarantine",
                 "trajectory manifests and grouped splits scrubbed for family withdrawal",
                 "integrity receipts deleted for withdrawn families with hash tombstones retained",
+                "CiteDesk source evidence ciphertext scrubbed for withdrawn families",
             ],
             "intent_count": invariant_report["intent_count"],
             "recovery_attempt_count": invariant_report["recovery_attempt_count"],
@@ -311,6 +312,15 @@ def build_recovery_manifest(
             "grouped_splits_purged": quarantine_report.get("grouped_splits_purged", 0),
             "integrity_receipts_purged": quarantine_report.get(
                 "integrity_receipts_purged", 0
+            ),
+            "citedesk_evidence_purged": quarantine_report.get(
+                "citedesk_evidence_purged", 0
+            ),
+            "citedesk_evidence_candidates": quarantine_report.get(
+                "citedesk_evidence_candidates", 0
+            ),
+            "citedesk_evidence_candidate_ids_sha256": quarantine_report.get(
+                "citedesk_evidence_candidate_ids_sha256"
             ),
             "lineage_review_candidate_count": quarantine_report.get(
                 "lineage_review_candidate_count", 0
@@ -1046,6 +1056,7 @@ def run_restored_training_job_purge(
             "quarantined_trajectory_ids",
             "quarantined_split_ids",
             "quarantined_integrity_receipt_ids",
+            "quarantined_citedesk_ids",
         }
     }
     return {
@@ -1058,6 +1069,7 @@ def run_restored_training_job_purge(
                 or split_quarantine.get("trajectory_manifests_purged", 0)
                 or split_quarantine.get("grouped_splits_purged", 0)
                 or split_quarantine.get("integrity_receipts_purged", 0)
+                or split_quarantine.get("citedesk_evidence_purged", 0)
             )
             else "clean"
             if apply
@@ -1088,13 +1100,14 @@ def run_restored_training_job_purge(
             "run_journal training jobs with expired, withdrawn, or mismatched grants",
             "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
             "source-family-linked training jobs and release artifacts",
+            "CiteDesk encrypted evidence payloads linked to source-family withdrawals",
             "immutable training invalidation rows for exact source bindings",
             "dependent VaultOps release evaluations, stack references, and sensitive history",
             "active grouped splits affected by tenant source-family withdrawals",
         ],
         "excluded_scope": [
             "tenants not listed in --tenant",
-            "remote checkpoints, product stores, backups, logs, and exports",
+            "remote checkpoints, other product stores, backups, logs, and exports",
         ],
     }
 
@@ -1328,11 +1341,21 @@ def _verify_restored_source_family_split_quarantine(
         receipts = connection.execute(
             receipt_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
+        citedesk_query = (
+            "SELECT tenant_id, evidence_id, source_family_id, receipt_sha256, "
+            "payload_ciphertext, purged_at FROM citedesk_evidence"
+        )
+        if selected_tenants:
+            citedesk_query += " WHERE tenant_id = ANY(%s)"
+        citedesk_rows = connection.execute(
+            citedesk_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
 
     affected = []
     manifest_candidates = []
     split_candidates = []
     receipt_candidates = []
+    citedesk_candidates = []
     review_candidates = []
     active_split_count = 0
     active_manifest_count = 0
@@ -1405,6 +1428,14 @@ def _verify_restored_source_family_split_quarantine(
         elif (tenant_id, family_id) in withdrawn:
             receipt_candidates.append((tenant_id, trajectory_id, receipt_id, receipt_digest))
 
+    for tenant_id, evidence_id, family_id, receipt_digest, ciphertext, purged_at in citedesk_rows:
+        if purged_at is not None and ciphertext is not None:
+            review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
+        elif ciphertext is not None and (tenant_id, family_id) in withdrawn:
+            citedesk_candidates.append(
+                (tenant_id, evidence_id, family_id, receipt_digest)
+            )
+
     if apply and review_candidates:
         raise RuntimeError(
             "restore quarantine found artifacts with unresolved source-family lineage; "
@@ -1414,6 +1445,7 @@ def _verify_restored_source_family_split_quarantine(
     quarantined_trajectory_ids: dict[str, set[str]] = {}
     quarantined_split_ids: dict[str, set[str]] = {}
     quarantined_receipt_ids: dict[str, set[str]] = {}
+    quarantined_citedesk_ids: dict[str, set[str]] = {}
     if apply:
         from packages.plane3_flywheel.artifact_tombstones import tombstone_digest
 
@@ -1460,6 +1492,24 @@ def _verify_restored_source_family_split_quarantine(
                 if result.rowcount != 1:
                     raise RuntimeError("restore quarantine lost an integrity receipt race")
                 quarantined_receipt_ids.setdefault(tenant_id, set()).add(receipt_id)
+            for tenant_id, evidence_id, family_id, receipt_digest in citedesk_candidates:
+                result = connection.execute(
+                    "UPDATE citedesk_evidence SET payload_ciphertext = NULL, "
+                    "purged_at = %s, purged_reason = 'source_family_withdrawn' "
+                    "WHERE tenant_id = %s AND evidence_id = %s "
+                    "AND source_family_id = %s AND receipt_sha256 = %s "
+                    "AND payload_ciphertext IS NOT NULL AND purged_at IS NULL",
+                    (
+                        purged_at,
+                        tenant_id,
+                        evidence_id,
+                        family_id,
+                        receipt_digest,
+                    ),
+                )
+                if result.rowcount != 1:
+                    raise RuntimeError("restore quarantine lost a CiteDesk evidence race")
+                quarantined_citedesk_ids.setdefault(tenant_id, set()).add(evidence_id)
             for tenant_id, receipt_ids in quarantined_receipt_ids.items():
                 found = connection.execute(
                     "SELECT receipt_id FROM trajectory_integrity_receipt_tombstones "
@@ -1468,6 +1518,14 @@ def _verify_restored_source_family_split_quarantine(
                 ).fetchall()
                 if {row[0] for row in found} != receipt_ids:
                     raise RuntimeError("restore quarantine left missing integrity receipt tombstones")
+            for tenant_id, evidence_ids in quarantined_citedesk_ids.items():
+                remaining = connection.execute(
+                    "SELECT evidence_id FROM citedesk_evidence WHERE tenant_id = %s "
+                    "AND evidence_id = ANY(%s) AND payload_ciphertext IS NOT NULL",
+                    (tenant_id, sorted(evidence_ids)),
+                ).fetchall()
+                if remaining:
+                    raise RuntimeError("restore quarantine left CiteDesk evidence payloads")
             connection.commit()
 
     affected_digest = hashlib.sha256(
@@ -1486,6 +1544,14 @@ def _verify_restored_source_family_split_quarantine(
         "trajectory_manifest_candidates": len(manifest_candidates),
         "integrity_receipts_purged": sum(map(len, quarantined_receipt_ids.values())),
         "integrity_receipt_candidates": len(receipt_candidates),
+        "citedesk_evidence_purged": sum(map(len, quarantined_citedesk_ids.values())),
+        "citedesk_evidence_candidates": len(citedesk_candidates),
+        "citedesk_evidence_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted((tenant, evidence_id) for tenant, evidence_id, _, _ in citedesk_candidates),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
         "grouped_splits_purged": sum(map(len, quarantined_split_ids.values())),
         "lineage_review_candidate_count": len(review_candidates),
         "lineage_review_candidate_ids_sha256": review_digest,
@@ -1494,7 +1560,12 @@ def _verify_restored_source_family_split_quarantine(
             if review_candidates
             else "purged"
             if apply
-            and (len(quarantined_trajectory_ids) + len(quarantined_split_ids) + len(quarantined_receipt_ids)) > 0
+            and (
+                len(quarantined_trajectory_ids)
+                + len(quarantined_split_ids)
+                + len(quarantined_receipt_ids)
+                + len(quarantined_citedesk_ids)
+            ) > 0
             else "clean"
             if apply
             else "dry_run_complete"
@@ -1503,6 +1574,7 @@ def _verify_restored_source_family_split_quarantine(
         "quarantined_trajectory_ids": quarantined_trajectory_ids,
         "quarantined_split_ids": quarantined_split_ids,
         "quarantined_integrity_receipt_ids": quarantined_receipt_ids,
+        "quarantined_citedesk_ids": quarantined_citedesk_ids,
     }
 
 

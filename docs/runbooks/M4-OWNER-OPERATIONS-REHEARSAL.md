@@ -172,7 +172,10 @@ the account owner has placed the artifacts in approved storage and reviewed its
 controls.
 
 Expected result: quarantined training/release artifacts cannot be served by a
-restored runtime. Preserve the archive, manifest, and custody attestation under
+restored runtime. Review the `source_family_split_quarantine` report for
+`citedesk_evidence_candidates` and its candidate-ID digest; apply must scrub
+matching encrypted evidence payloads and verify no ciphertext remains before
+runtime access can be released. Preserve the archive, manifest, and custody attestation under
 approved retention. The custody record is owner-attested; it does not
 independently verify remote encryption, access controls, retention enforcement,
 or deletion. Keep external-copy deletion `not_verified` until separately
