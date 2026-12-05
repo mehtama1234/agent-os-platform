@@ -139,7 +139,6 @@ def make_router(
     api = APIRouter(
         prefix="/v1/citedesk/pilot",
         tags=["citedesk-pilot"],
-        responses=HOSTED_PURPOSE_RESPONSE,
     )
     dep = tenant_dep or _default_tenant
 
@@ -169,13 +168,27 @@ def make_router(
             raise HTTPException(status_code=403, detail="Evaluation grant does not authorize this exact source snapshot")
         return documents, digest
 
-    @api.get("/corpus")
+    @api.get(
+        "/corpus",
+        responses={
+            200: {
+                "headers": {
+                    "Cache-Control": {
+                        "description": "Prevents caching of tenant-scoped response data.",
+                        "schema": {"type": "string", "example": "no-store"},
+                    }
+                }
+            }
+        },
+    )
     def get_pilot_corpus(
         request: Request,
+        response: Response,
         tenant_id: str | None = Query(default=None),
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Return the default CiteDesk pilot corpus with SHA-256 hashes and effective dates."""
+        response.headers["Cache-Control"] = "no-store"
         if tenant_id is not None:
             _require_tenant_match(request, tenant_id, owner)
         corpus = load_default_pilot_corpus()

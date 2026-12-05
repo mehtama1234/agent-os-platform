@@ -92,6 +92,10 @@ from .runtime_config import (
     validate_slo_alert_webhooks,
 )
 
+HOSTED_SYNTHETIC_ROUTES = frozenset(
+    {("GET", "/v1/citedesk/pilot/corpus")}
+)
+
 
 def hosted_purpose_consent_required(environment: str, method: str, path: str) -> bool:
     """Return whether a hosted route remains fail-closed pending purpose coverage.
@@ -102,6 +106,8 @@ def hosted_purpose_consent_required(environment: str, method: str, path: str) ->
     if environment not in {"staging", "production"}:
         return False
     method = method.upper()
+    if (method, path) in HOSTED_SYNTHETIC_ROUTES:
+        return False
 
     def under(prefix: str) -> bool:
         return path == prefix or path.startswith(prefix + "/")

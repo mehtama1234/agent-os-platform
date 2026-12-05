@@ -2612,8 +2612,6 @@ paths:
         effective dates.
       operationId: get_pilot_corpus_v1_citedesk_pilot_corpus_get
       responses:
-        '503':
-          description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
         '200':
           description: Successful Response
           content:
@@ -2622,6 +2620,12 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Get Pilot Corpus V1 Citedesk Pilot Corpus Get
+          headers:
+            Cache-Control:
+              description: Prevents caching of tenant-scoped response data.
+              schema:
+                type: string
+                example: no-store
   /v1/citedesk/pilot/query:
     post:
       tags:

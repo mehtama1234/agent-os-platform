@@ -133,7 +133,6 @@ def test_hosted_training_and_checkpoint_scoring_fail_closed_without_purpose_cons
         ("post", "/v1/vaultops/writes/chaos"),
         ("post", "/v1/vaultops/writes/reset"),
         ("get", "/v1/forgeproof/pilot/bundles?tenant_id=tenant-a"),
-        ("get", "/v1/citedesk/pilot/corpus"),
         ("post", "/v1/runs"),
         ("get", "/v1/runs/untrusted-run-id"),
         ("post", "/v1/proxy/execute"),
@@ -227,7 +226,6 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         ("post", "/v1/vaultops/routing/changes"),
         ("get", "/v1/forgeproof/pilot/bundles"),
         ("post", "/v1/forgeproof/pilot/verify"),
-        ("get", "/v1/citedesk/pilot/corpus"),
         ("post", "/v1/runs"),
         ("get", "/v1/runs/{key}"),
         ("post", "/v1/runs/{key}/clarify"),
@@ -250,6 +248,11 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
             path,
             "contract",
         )
+    corpus_path = "/v1/citedesk/pilot/corpus"
+    for schema, label in ((live, "live"), (contract["paths"], "contract")):
+        corpus_response = schema[corpus_path]["get"]["responses"]
+        assert "503" not in corpus_response, label
+        assert "Cache-Control" in corpus_response["200"].get("headers", {}), label
 
 
 @pytest.mark.parametrize("environment", ["staging", "production"])
@@ -302,6 +305,7 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
         ("put", "/v1/rl/kill-switch"),
         ("get", "/v1/vaultops/writes/kill-switch"),
         ("put", "/v1/vaultops/writes/kill-switch"),
+        ("get", "/v1/citedesk/pilot/corpus"),
     }
     contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
     operations = []
@@ -375,6 +379,38 @@ def test_hosted_source_revocation_remains_available_during_data_hold(
             json={"reason": "Source grant withdrawn"},
         )
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_hosted_citedesk_corpus_serves_only_checked_in_synthetic_fixture(
+    tmp_path, monkeypatch, environment
+):
+    monkeypatch.setenv("AGENT_ENV", environment)
+    token = "tenant-a-synthetic-corpus-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///"
+        + (tmp_path / f"synthetic-corpus-{environment}.sqlite3").as_posix(),
+        {"tenant-a": token},
+    )
+    with TestClient(app) as client:
+        response = client.get(
+            "/v1/citedesk/pilot/corpus?tenant_id=tenant-a",
+            headers={"Authorization": "Bearer " + token},
+        )
+        cross_tenant = client.get(
+            "/v1/citedesk/pilot/corpus?tenant_id=tenant-b",
+            headers={"Authorization": "Bearer " + token},
+        )
+    assert response.status_code == 200, response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.json()["tenant_id"] == "tenant-a"
+    assert {doc["doc_id"] for doc in response.json()["documents"]} >= {
+        "10k_main_note4",
+        "exhibit_21_4_helios",
+        "refund_policy_v1",
+        "refund_policy_v2",
+    }
+    assert cross_tenant.status_code == 403
 
 
 @pytest.mark.parametrize("environment", ["staging", "production"])

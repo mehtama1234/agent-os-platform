@@ -2,11 +2,9 @@
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-import re
 
 import pytest
 from fastapi.testclient import TestClient
-from fastapi.routing import APIRoute
 
 import apps.api.main as api_main
 from apps.api.main import create_app, hosted_purpose_consent_required
@@ -252,65 +250,10 @@ def test_purpose_consent_openapi_contract_matches_generated_schema(tmp_path):
         )
 
 
-def test_hosted_purpose_gate_covers_registered_sensitive_route_matrix(consent_client):
-    """Every registered route in data-bearing surfaces remains fail-closed."""
-    prefixes = (
-        "/v1/vaultops/studies",
-        "/v1/vaultops/shadow",
-        "/v1/vaultops/routing",
-        "/v1/vaultops/writes",
-        "/v1/trajectories",
-        "/v1/trajectory-splits",
-        "/v1/runs",
-        "/v1/rl/jobs",
-        "/v1/tito",
-        "/v1/platform/closed-loop",
-        "/v1/flywheel/fast-loop",
-        "/v1/forgeproof/pilot",
-        "/v1/citedesk/pilot",
-    )
-    route_pairs = {
-        (method, route.path)
-        for route in consent_client.app.routes
-        if isinstance(route, APIRoute)
-        for method in (route.methods or set())
-        if route.path == "/v1/proxy/execute"
-        or route.path in {"/v1/skills/ablate", "/v1/evals/score"}
-        or any(
-            route.path == prefix or route.path.startswith(prefix + "/")
-            for prefix in prefixes
-        )
-    }
-    assert route_pairs
-    headers = {"Authorization": "Bearer tenant-a-owner-token-long-enough"}
-    for method, path in route_pairs:
-        # The deliberate exceptions are write-safe controls: revoke, kill
-        # switch, and interrupt. All other matching routes stay held in hosted
-        # environments and are not blocked in local development.
-        expected = hosted_purpose_consent_required("staging", method, path)
-        safe_control = (
-            (method == "POST" and path.endswith("/revoke"))
-            or path == "/v1/vaultops/writes/kill-switch"
-            or path.endswith("/interrupt")
-        )
-        assert expected is (not safe_control), f"Unexpected gate for {method} {path}"
-        assert expected == hosted_purpose_consent_required("production", method, path)
-        assert not hosted_purpose_consent_required("development", method, path)
-        concrete_path = re.sub(r"\{[^}]+\}", "synthetic-route-id", path)
-        response = consent_client.request(method, concrete_path, headers=headers)
-        if expected:
-            assert response.status_code == 503, f"Expected held {method} {path}: {response.text}"
-            assert response.headers["cache-control"] == "no-store"
-        else:
-            assert response.status_code != 503, f"Safe control unexpectedly held: {method} {path}"
-
-    assert ("POST", "/v1/trajectories/{trajectory_id}/revoke") in route_pairs
-    assert not hosted_purpose_consent_required(
-        "staging", "POST", "/v1/trajectories/{trajectory_id}/revoke"
-    )
-    assert not hosted_purpose_consent_required(
-        "production", "POST", "/v1/vaultops/writes/kill-switch"
-    )
-    assert not hosted_purpose_consent_required(
-        "production", "POST", "/v1/rl/jobs/{job_id}/interrupt"
-    )
+def test_hosted_purpose_policy_has_one_exact_synthetic_corpus_exception():
+    route = "/v1/citedesk/pilot/corpus"
+    assert not hosted_purpose_consent_required("staging", "GET", route)
+    assert not hosted_purpose_consent_required("production", "GET", route)
+    assert not hosted_purpose_consent_required("development", "GET", "/v1/runs")
+    assert hosted_purpose_consent_required("staging", "POST", route)
+    assert hosted_purpose_consent_required("staging", "GET", route + "/extra")

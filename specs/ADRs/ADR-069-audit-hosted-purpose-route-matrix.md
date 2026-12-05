@@ -18,17 +18,21 @@ matrix test or documented safe-control exception.
 Keep the hosted path policy in a pure, testable route classifier used by the
 middleware. Build the route matrix from the actual registered FastAPI routes and
 exercise each method/path pair in staging with tenant authentication. Protected
-operations must return 503 with `Cache-Control: no-store`; the only explicit
-write-safe exceptions are trajectory revocation, the tenant VaultOps kill
-switch, and RL-job interruption. The same routes remain usable by local
-development policy, while staging and production stay equivalent and fail
-closed.
+operations must return 503 with `Cache-Control: no-store`. Exact exceptions are
+the fixed, checked-in CiteDesk synthetic corpus read, trajectory revocation, the
+tenant VaultOps kill switch, and RL-job interruption. The synthetic corpus
+endpoint is tenant-authenticated and marked `no-store`; all endpoints that
+accept supplied documents or claims remain held unless their exact-source grant
+checks are reached. The same policy is available in local development, while
+staging and production stay equivalent and fail closed for every other route.
 
 ## Consequences
 
 - Adding a route to a protected namespace automatically adds it to the matrix.
 - A route or method policy change requires updating the exception or coverage
   expectation alongside its exact-purpose controls.
+- The static CiteDesk corpus is synthetic fixture content; this exception does
+  not apply to requests containing user-supplied questions, claims, or documents.
 - This proves application policy coverage only. It does not qualify live
   consent, hosted operations, partner authority, or external deletion.
 - No hosted gate is relaxed by this decision.

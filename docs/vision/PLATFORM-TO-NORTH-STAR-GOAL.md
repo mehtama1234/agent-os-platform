@@ -96,12 +96,14 @@ consent, adjudication, external deletion, or measured business value.
 classifier is now independently testable, and integration coverage enumerates
 every registered route under the sensitive product/data namespaces. Each held
 route is exercised with tenant auth and must return `503` plus `Cache-Control:
-no-store`; trajectory revoke, VaultOps kill switch, and RL interrupt remain the
-only explicit write-safe exceptions. Staging and production policy are asserted
+no-store`; only the checked-in synthetic CiteDesk corpus GET is released for
+hosted reads, alongside the write-safe trajectory revoke, VaultOps kill switch,
+and RL interrupt controls. Staging and production policy are asserted
 equivalent, with local development remaining unblocked. This checks gate
-coverage, not exact-grant authorization or hosted evidence; all held operations
-remain closed until their exact-purpose controls and route-level tests are
-implemented.
+coverage, not exact-grant authorization or hosted evidence. The only hosted
+product-data exception is the authenticated, no-store GET of the checked-in
+synthetic CiteDesk corpus; user-supplied questions, claims, and documents remain
+held until their exact-purpose controls and route-level tests are implemented.
 
 These gates are not reasons to stop the goal. They divide engineering work from
 evidence only an account owner, provider, partner, adjudicator, or buyer can supply.
@@ -421,12 +423,14 @@ and partner study remain `not_run`.
 
 The subsequent ADR-069 route-matrix slice extracts the hosted purpose classifier
 and checks the actual FastAPI route inventory for sensitive namespaces. The
-consent and tenant-auth integration suites pass (22 tests), including an HTTP
-request against each registered method/path, `503`/`no-store` assertions for
-held operations, and the three explicit safety-control exceptions. This
-confirms route coverage only: staging/production grants are not enabled, all
-hosted operations remain held, and hosted PostgreSQL, source authority,
-on-call/receiver, and partner-study gates remain `not_run`.
+consent, tenant-auth, and CiteDesk integration suites pass (28 tests), including
+an HTTP request against each registered method/path, `503`/`no-store`
+assertions for held operations, three safety-control exceptions, and the
+checked-in synthetic CiteDesk corpus read. This confirms route coverage only:
+staging/production grants are not enabled. The only released product-data
+endpoint is the tenant-authenticated, no-store synthetic corpus GET; supplied
+inputs and all operational routes remain held. Hosted PostgreSQL, source
+authority, on-call/receiver, and partner-study gates remain `not_run`.
 
 The clean-checkout M4 synthetic rehearsal at commit `e8f06cb` passed all five
 stages after adding the ADR-069 route matrix; its consent/withdrawal/retention/
