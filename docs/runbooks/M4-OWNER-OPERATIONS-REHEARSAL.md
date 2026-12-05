@@ -220,6 +220,13 @@ the explicitly approved tenant and target after the owner has confirmed the
 retention horizon and review disposition. Expired bundles are deleted to
 hash-only tombstones; unexpired legacy bundles remain unavailable for governed
 use and retain their existing deadline.
+For Closed-Loop, inspect `product_artifacts.lineage_review.candidates` in the
+protected operations record. Reconcile each cycle only against authoritative
+source-family evidence; the report includes cycle ID, payload digest, and a
+hashed family ID, never the transaction payload. Missing, malformed, or
+mismatched bindings remain unresolved and make the aggregate purge status
+`review_required`. Do not infer a family or release the hosted route while
+review remains open. Restore quarantine also blocks unbound cycle lineage.
 Also inspect `tito_inactive_grant_payloads`: apply only after reviewing its
 candidate key digest, provider-response count, and lineage-review counts. The
 report must flag unbound TITO payloads rather than infer their source grants.

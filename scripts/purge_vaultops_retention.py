@@ -153,6 +153,8 @@ async def run_purge(
         == "review_required"
         or report.get("product_artifacts", {}).get("missing_policy", 0) > 0
         or report.get("product_artifacts", {}).get("invalid_deadline_or_created_at", 0) > 0
+        or report.get("product_artifacts", {}).get("lineage_review", {}).get("status")
+        == "review_required"
         or report.get("legacy_study_telemetry", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("legacy_shadow_audit", {}).get("status")
@@ -174,6 +176,7 @@ async def run_purge(
             "ForgeProof bundles with source-linkage fields but missing exact v2 grant bindings listed for protected owner review",
             "expired Closed-Loop and Fast-Loop product artifacts deleted to immutable hash tombstones",
             "legacy product artifact deadlines assigned only from explicit tenant retention policy",
+            "Closed-Loop cycles with missing or malformed family bindings listed for protected owner review",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
             "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
             "TITO turn/provider payloads scrubbed when exact inference, provider-processing, or retention grants are withdrawn or expired",

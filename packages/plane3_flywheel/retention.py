@@ -66,11 +66,14 @@ async def purge_expired_product_artifacts(
         ("fast_loop_patches", fast_loop_patches, "patch_id", None),
     )
     candidates: list[dict] = []
+    lineage_review_candidates: list[dict] = []
     missing_policy = invalid_created_at = 0
     for kind, table, id_column, payload_column in specs:
         columns = [table.c[id_column], table.c.created_at, table.c.retention_until]
         if payload_column:
             columns.append(table.c[payload_column])
+            if kind == "closed_loop_cycles":
+                columns.append(table.c.source_family_id)
         else:
             columns.extend(table.c[name] for name in (
                 "proposal_id", "product", "failure_family", "base_model", "skill_rule",
@@ -84,6 +87,38 @@ async def purge_expired_product_artifacts(
             )).all()
         for row in rows:
             mapping = row._mapping
+            if kind == "closed_loop_cycles":
+                family_id = mapping["source_family_id"]
+                raw_payload = mapping[payload_column]
+                try:
+                    cycle_payload = json.loads(raw_payload)
+                except (TypeError, json.JSONDecodeError):
+                    cycle_payload = None
+                payload_family_id = (
+                    cycle_payload.get("source_family_id")
+                    if isinstance(cycle_payload, dict)
+                    else None
+                )
+                valid_family_binding = (
+                    isinstance(family_id, str)
+                    and bool(family_id)
+                    and payload_family_id == family_id
+                )
+                if not valid_family_binding:
+                    lineage_review_candidates.append({
+                        "cycle_id": mapping[id_column],
+                        "payload_sha256": sha256(str(raw_payload).encode()).hexdigest(),
+                        "source_family_id_sha256": (
+                            sha256(family_id.encode()).hexdigest()
+                            if isinstance(family_id, str) and family_id
+                            else None
+                        ),
+                        "review_reason": (
+                            "cycle_payload_invalid"
+                            if cycle_payload is None
+                            else "source_family_binding_missing_or_mismatched"
+                        ),
+                    })
             deadline_text = mapping["retention_until"]
             if deadline_text is None:
                 if retention_days is None:
@@ -123,6 +158,7 @@ async def purge_expired_product_artifacts(
             })
 
     purged = []
+    purged_artifact_ids = set()
     if apply:
         for item in candidates:
             table = item["table"]
@@ -177,6 +213,12 @@ async def purge_expired_product_artifacts(
                 )
                 if result.scalar_one_or_none() is not None:
                     purged.append(sha256(item["artifact_id"].encode()).hexdigest())
+                    purged_artifact_ids.add(item["artifact_id"])
+    remaining_lineage_review = [
+        item
+        for item in lineage_review_candidates
+        if not apply or item["cycle_id"] not in purged_artifact_ids
+    ]
     return {
         "format": "product-artifact-retention/v1",
         "mode": "apply" if apply else "dry_run",
@@ -186,6 +228,17 @@ async def purge_expired_product_artifacts(
         "purged_id_sha256": purged,
         "missing_policy": missing_policy,
         "invalid_deadline_or_created_at": invalid_created_at,
+        "lineage_review": {
+            "status": "review_required" if remaining_lineage_review else "clear",
+            "candidate_count": len(remaining_lineage_review),
+            "candidate_cycle_ids_sha256": sha256(
+                json.dumps(
+                    sorted(item["cycle_id"] for item in remaining_lineage_review),
+                    separators=(",", ":"),
+                ).encode()
+            ).hexdigest(),
+            "candidates": remaining_lineage_review,
+        },
         "candidate_kinds": {kind: sum(item["kind"] == kind for item in candidates) for kind, *_ in specs},
     }
 
