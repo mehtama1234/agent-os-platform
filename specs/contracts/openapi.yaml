@@ -3293,6 +3293,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:

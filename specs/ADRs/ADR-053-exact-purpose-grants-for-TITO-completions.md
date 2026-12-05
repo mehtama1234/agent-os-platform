@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-05
-- **Related:** ADR-017, ADR-019, ADR-047
+- **Related:** ADR-017, ADR-019, ADR-047, ADR-054
 
 ## Context
 
@@ -37,9 +37,10 @@ production.
   grants.
 - The grant ledger's source hash binds the token request and target provider,
   not the external agreement's legal validity.
-- This request-time gate does not yet prove purge of already captured turn
-  payloads after grant withdrawal or expiry. TITO retention and revocation
-  fanout remain separate repository work; hosted access stays disabled.
+- ADR-054 adds local purge of exact grant-bound turn/provider payloads on
+  withdrawal and through the owner expiry sweep. Unbound capture/ingest rows and
+  external provider copies, backups, logs, and exports remain outside that
+  purge; hosted access stays disabled.
 
 ## Verification
 

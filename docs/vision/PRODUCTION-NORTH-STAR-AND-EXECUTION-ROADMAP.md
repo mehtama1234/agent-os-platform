@@ -155,7 +155,7 @@ Scoring exact-purpose increment (ADR-051): `/v1/evals/score` and supplied-body `
 
 TITO contextual-evaluation increment (ADR-052): custom train and holdout cases now require an active tenant evaluation grant bound to both normalized case sets and the learner seed. Dataset mixing with the fixed demo fixtures is rejected. The explicit synthetic demo path remains local and grant-free; every hosted TITO route remains at 503. This does not qualify an inference provider or authorize training.
 
-TITO provider-dispatch increment (ADR-053): a prepare route returns the digest of the exact prompt-token request and qualified provider identity without sending the prompt. Completion dispatch requires active exact-source grants for inference, provider processing, and retention before loading prior turns or calling the provider. Results bind the grant identities and use `no-store`; the hosted route matrix still returns 503. Immediate purge of already stored TITO turns after grant withdrawal remains open.
+TITO provider-dispatch and retention increments (ADR-053/ADR-054): a prepare route returns the digest of the exact prompt-token request and qualified provider identity without sending the prompt. Completion dispatch requires active exact-source grants for inference, provider processing, and retention before loading prior turns or calling the provider. Grant withdrawal purges bound local turn/provider payloads immediately; owner retention dry-run/apply handles expired grants and preserves no-resample tombstones. Unbound caller-asserted turn/ingest payloads are reported for review and remain untouched. External copies and the exact-purpose gates for those caller-asserted routes remain open; the hosted route matrix stays at 503.
 
 ### M4 — Field readiness
 

@@ -934,6 +934,117 @@ def test_tito_completion_requires_exact_inference_processing_and_retention_grant
     assert len(provider_calls) == 1
 
 
+def test_withdrawing_tito_grant_scrubs_bound_turn_and_provider_payload(tmp_path, monkeypatch):
+    import sqlite3
+    from uuid import uuid4
+
+    for key, value in {
+        "AGENT_ENV": "test",
+        "AGENT_POLICY": "mock",
+        "AGENT_SANDBOX": "fixture",
+        "AGENT_TRAINER": "offline",
+        "AGENT_PURPOSE_GRANTORS": '{"alpha":["owner"]}',
+    }.items():
+        monkeypatch.setenv(key, value)
+    database_path = tmp_path / "tito-withdrawal.sqlite3"
+    app = create_app(
+        "sqlite+aiosqlite:///" + database_path.as_posix(),
+        {"alpha": {"owner": "alpha-owner-key"}},
+    )
+    source_ref = "tito-withdrawal-source"
+    source_sha256 = "d" * 64
+    grant_ids = {
+        purpose: uuid4().hex
+        for purpose in ("inference", "provider_processing", "retention")
+    }
+    bindings = [
+        {
+            "purpose": purpose,
+            "grant_id": grant_id,
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+        }
+        for purpose, grant_id in grant_ids.items()
+    ]
+    payload = {
+        "run_id": "withdrawal-run",
+        "turn_index": 0,
+        "request_id": "tito_withdrawal_request",
+        "prompt_token_ids": [101, 102],
+        "output_token_ids": [103],
+        "sampling_logprobs": [-0.1],
+        "purpose_grant_bindings": bindings,
+    }
+    now = datetime.now(timezone.utc).isoformat()
+    headers = {"Authorization": "Bearer alpha-owner-key"}
+    with TestClient(app) as client:
+        for purpose, grant_id in grant_ids.items():
+            app.state.purpose_consents.create(
+                "alpha",
+                "owner",
+                {
+                    "grant_id": grant_id,
+                    "purpose": purpose,
+                    "source_ref": source_ref,
+                    "source_sha256": source_sha256,
+                    "agreement_ref": "synthetic-only",
+                    "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+                },
+            )
+        with sqlite3.connect(database_path) as connection:
+            connection.execute(
+                "INSERT INTO tito_turns (tenant_id, run_id, turn_index, payload, captured_at, purged_at) "
+                "VALUES (?, ?, ?, ?, ?, NULL)",
+                ("alpha", "withdrawal-run", 0, json.dumps(payload), now),
+            )
+            connection.execute(
+                "INSERT INTO tito_completion_requests "
+                "(tenant_id, run_id, turn_index, request_hash, upstream_request_id, status, created_at, updated_at, purged_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+                ("alpha", "withdrawal-run", 0, "e" * 64, payload["request_id"], "succeeded", now, now),
+            )
+            connection.execute(
+                "INSERT INTO tito_provider_calls "
+                "(tenant_id, request_id, input_hash, status, response_payload, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    "alpha",
+                    payload["request_id"],
+                    "f" * 64,
+                    "succeeded",
+                    json.dumps({"output_token_ids": [103]}),
+                    now,
+                    now,
+                ),
+            )
+        withdrawn = client.post(
+            f"/v1/consents/grants/{grant_ids['inference']}/withdraw",
+            headers=headers,
+            json={"reason": "synthetic TITO withdrawal"},
+        )
+        assert withdrawn.status_code == 200, withdrawn.text
+        assert withdrawn.headers["cache-control"] == "no-store"
+
+    with sqlite3.connect(database_path) as connection:
+        turn = connection.execute(
+            "SELECT payload, purged_at FROM tito_turns WHERE tenant_id = ? AND run_id = ?",
+            ("alpha", "withdrawal-run"),
+        ).fetchone()
+        request = connection.execute(
+            "SELECT purged_at FROM tito_completion_requests WHERE tenant_id = ? AND run_id = ?",
+            ("alpha", "withdrawal-run"),
+        ).fetchone()
+        provider = connection.execute(
+            "SELECT status, response_payload FROM tito_provider_calls WHERE tenant_id = ? AND request_id = ?",
+            ("alpha", payload["request_id"]),
+        ).fetchone()
+    assert json.loads(turn[0]) == {}
+    assert turn[1] is not None
+    assert request[0] is not None
+    assert provider[0] == "expired"
+    assert provider[1] in (None, "null")
+
+
 def test_trajectory_integrity_route_checks_supported_record_without_granting_eligibility(
     api, monkeypatch
 ):

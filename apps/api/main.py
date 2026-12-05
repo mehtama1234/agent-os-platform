@@ -79,6 +79,7 @@ from .shadow_contract import (
 )
 from .shadow_reviews import ReviewStore
 from .vaultops_studies import purge_expired_studies, study_routes
+from .tito_retention import purge_tito_turns_for_inactive_grants
 from .runtime_config import (
     load_runtime_config,
     parse_json_mapping,
@@ -862,12 +863,25 @@ def create_app(url=None, access=None):
     async def withdraw_purpose_grant(
         grant_id: str,
         body: PurposeGrantWithdrawal,
+        response: Response,
         auth=Depends(purpose_grantor),
     ):
+        response.headers["Cache-Control"] = "no-store"
         owner, actor = auth
         grant = purpose_consents.withdraw(owner, actor, grant_id, body.reason)
         if grant is None:
             raise HTTPException(404, "Purpose grant unavailable")
+        if (
+            grant.get("purpose") in {"inference", "provider_processing", "retention"}
+            and grant.get("status") == "withdrawn"
+        ):
+            await purge_tito_turns_for_inactive_grants(
+                journal.engine,
+                owner,
+                purpose_consents,
+                grant_id=grant_id,
+                apply=True,
+            )
         if citedesk_evidence_store is not None:
             citedesk_evidence_store.purge_for_grant(owner, grant_id)
         if (

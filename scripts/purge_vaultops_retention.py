@@ -15,7 +15,10 @@ import os
 
 from apps.api.purpose_consent import PurposeConsentLedger
 from apps.api.shadow_reviews import purge_review_events
-from apps.api.tito_retention import purge_expired_tito_turns
+from apps.api.tito_retention import (
+    purge_expired_tito_turns,
+    purge_tito_turns_for_inactive_grants,
+)
 from apps.api.vaultops_studies import purge_expired_studies
 from apps.api.telemetry import purge_legacy_study_telemetry
 from packages.core.database import Journal
@@ -124,6 +127,14 @@ async def run_purge(
                             "status": "review_required",
                             "error": "invalid_retention_days",
                         }
+                report["tito_inactive_grant_payloads"] = (
+                    await purge_tito_turns_for_inactive_grants(
+                        journal.engine,
+                        tenant_id,
+                        purpose_consents,
+                        apply=apply,
+                    )
+                )
                 reports.append(report)
             except Exception as exc:
                 # Do not include database URLs, credentials, or row content in output.
@@ -148,6 +159,8 @@ async def run_purge(
         in {"review_required", "not_configured"}
         or report.get("tito_turn_payloads", {}).get("status")
         in {"review_required", "not_configured"}
+        or report.get("tito_inactive_grant_payloads", {}).get("status")
+        == "review_required"
         for report in reports
     )
     return {
@@ -163,6 +176,8 @@ async def run_purge(
             "legacy product artifact deadlines assigned only from explicit tenant retention policy",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
             "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
+            "TITO turn/provider payloads scrubbed when exact inference, provider-processing, or retention grants are withdrawn or expired",
+            "unbound or malformed TITO purpose lineage listed for review and left untouched",
             "successful local provider-call response payloads linked to expired TITO turns by exact upstream request ID",
             "unbound legacy VaultOps telemetry totals older than an explicit per-tenant horizon from migration time",
         ],
@@ -189,7 +204,7 @@ def main() -> int:
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="Scrub expired study/trajectory payloads and delete expired receipts plus configured audit events. Without this flag, only report candidates.",
+        help="Scrub expired and inactive-grant study/trajectory/TITO payloads and delete expired receipts plus configured audit events. Without this flag, only report candidates.",
     )
     parser.add_argument(
         "--review-event-retention-days",

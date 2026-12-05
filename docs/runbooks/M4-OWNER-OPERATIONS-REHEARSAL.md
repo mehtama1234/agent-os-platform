@@ -106,6 +106,12 @@ Create a synthetic source under an exact purpose grant, create dependent
 training/release artifacts, then withdraw the grant or mutate the source.
 Confirm API reads fail closed, derived application payloads and routing
 references are scrubbed or revoked, and immutable invalidation events remain.
+For a TITO completion, withdraw each of its exact inference,
+provider-processing, or retention grants and verify the bound turn and linked
+local provider response are scrubbed to no-resample tombstones before the
+withdrawal returns. Caller-asserted turn/ingest rows without exact grant
+bindings must appear in retention review and remain unavailable for governed
+hosted use.
 Export the protected provider checkpoint worklist with
 `python3 -m scripts.export_provider_checkpoint_worklist --tenant TENANT --out /secure/path/worklist.json`.
 Use the stable `worklist_sha256` printed by that command (it excludes the
@@ -156,6 +162,9 @@ the explicitly approved tenant and target after the owner has confirmed the
 retention horizon and review disposition. Expired bundles are deleted to
 hash-only tombstones; unexpired legacy bundles remain unavailable for governed
 use and retain their existing deadline.
+Also inspect `tito_inactive_grant_payloads`: apply only after reviewing its
+candidate key digest, provider-response count, and lineage-review counts. The
+report must flag unbound TITO payloads rather than infer their source grants.
 Verify remaining tenant rows, revoked credentials, and restored immutability
 guards. Require a second operator to check evidence digests and scope. Record
 the outcome for every stage, including failures and unresolved external owners.

@@ -4,7 +4,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import insert, select
 
-from apps.api.tito_retention import purge_expired_tito_turns
+from apps.api.purpose_consent import PurposeConsentLedger
+from apps.api.tito_retention import (
+    purge_expired_tito_turns,
+    purge_tito_turns_for_inactive_grants,
+)
 from apps.api.tito_store import IdempotencyConflict, TitoTurnStore
 from packages.core.database import (
     Journal,
@@ -174,6 +178,103 @@ def test_tito_purge_does_not_delete_records_with_invalid_timestamp(tmp_path):
     asyncio.run(scenario())
 
 
+def test_tito_purpose_withdrawal_purges_payload_and_preserves_no_resample_tombstone(tmp_path):
+    database_url = "sqlite+aiosqlite:///" + (tmp_path / "tito-grant-purge.db").as_posix()
+    journal = Journal(database_url)
+    consents = PurposeConsentLedger(database_url)
+    source_ref = "tito-source-family"
+    source_sha256 = "a" * 64
+    grant_ids = {
+        "inference": "1" * 32,
+        "provider_processing": "2" * 32,
+        "retention": "3" * 32,
+    }
+    bindings = [
+        {
+            "purpose": purpose,
+            "grant_id": grant_id,
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+        }
+        for purpose, grant_id in grant_ids.items()
+    ]
+    async def scenario():
+        await journal.open()
+        for purpose, grant_id in grant_ids.items():
+            consents.create("tenant-a", "owner", {
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": source_ref,
+                "source_sha256": source_sha256,
+                "agreement_ref": "synthetic-only",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+            })
+        store = TitoTurnStore()
+        await store.begin_completion(
+            journal.engine, "tenant-a", "run-grant-bound", 0, "b" * 64, "request-grant-bound"
+        )
+        await store.commit_completion(
+            journal.engine,
+            "tenant-a",
+            "b" * 64,
+            {
+                "run_id": "run-grant-bound",
+                "turn_index": 0,
+                "request_id": "request-grant-bound",
+                "prompt_token_ids": [11, 22],
+                "output_token_ids": [33],
+                "sampling_logprobs": [-0.2],
+                "source_ref": source_ref,
+                "source_sha256": source_sha256,
+                "purpose_grant_bindings": bindings,
+            },
+        )
+        async with journal.engine.begin() as connection:
+            await set_tenant_context(connection, "tenant-a")
+            await connection.execute(insert(tito_provider_calls).values(
+                tenant_id="tenant-a",
+                request_id="request-grant-bound",
+                input_hash="c" * 64,
+                status="succeeded",
+                response_payload={"output_token_ids": [33]},
+                created_at=datetime.now(timezone.utc).isoformat(),
+                updated_at=datetime.now(timezone.utc).isoformat(),
+            ))
+
+        consents.withdraw(
+            "tenant-a", "owner", grant_ids["inference"], "synthetic withdrawal"
+        )
+        dry_run = await purge_tito_turns_for_inactive_grants(
+            journal.engine, "tenant-a", consents, apply=False
+        )
+        assert dry_run["status"] == "complete"
+        assert dry_run["candidate_payloads"] == 1
+        assert dry_run["provider_calls_candidate_count"] == 1
+        assert dry_run["purged_payloads"] == 0
+
+        applied = await purge_tito_turns_for_inactive_grants(
+            journal.engine, "tenant-a", consents, apply=True
+        )
+        assert applied["status"] == "complete"
+        assert applied["purged_payloads"] == 1
+        assert applied["provider_payloads_scrubbed"] == 1
+        assert applied["candidate_keys_sha256"] == applied["purged_keys_sha256"]
+        assert await store.list_turns(journal.engine, "tenant-a") == []
+        replay = await store.begin_completion(
+            journal.engine,
+            "tenant-a",
+            "run-grant-bound",
+            0,
+            "b" * 64,
+            "different-request-id",
+        )
+        assert replay.status == "payload_expired"
+        assert replay.request_id == "request-grant-bound"
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())
+
+
 def test_owner_retention_report_includes_exact_provider_response_scope(tmp_path):
     database_url = "sqlite+aiosqlite:///" + (tmp_path / "tito-retention-report.db").as_posix()
     journal = Journal(database_url)
@@ -208,9 +309,10 @@ def test_owner_retention_report_includes_exact_provider_response_scope(tmp_path)
             review_event_retention_days={"tenant-a": 30},
             tito_turn_retention_days={"tenant-a": 30},
         )
-        assert report["status"] == "complete"
+        assert report["status"] == "review_required"
         tenant_report = report["tenants"][0]
         assert tenant_report["tito_turn_payloads"]["provider_calls_candidate_count"] == 1
+        assert tenant_report["tito_inactive_grant_payloads"]["unbound_payloads"] == 1
         assert any(
             "local provider-call response payloads" in scope
             for scope in report["scope"]

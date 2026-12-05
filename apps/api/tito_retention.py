@@ -16,6 +16,229 @@ from packages.core.database import (
 )
 
 
+_TITO_PURPOSES = {"inference", "provider_processing", "retention"}
+
+
+async def purge_tito_turns_for_inactive_grants(
+    engine,
+    tenant_id: str,
+    purpose_consents,
+    *,
+    grant_id: str | None = None,
+    now: datetime | None = None,
+    apply: bool = False,
+) -> dict:
+    """Scrub exact-grant-bound TITO payloads while retaining no-resample tombstones."""
+    if grant_id is not None and (not isinstance(grant_id, str) or not grant_id):
+        raise ValueError("grant_id must be a non-empty string")
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    current = current.astimezone(timezone.utc)
+    purged_at = current.isoformat()
+
+    async with engine.connect() as connection:
+        async with connection.begin():
+            await set_tenant_context(connection, tenant_id)
+            rows = (
+                await connection.execute(
+                    select(
+                        tito_turns.c.run_id,
+                        tito_turns.c.turn_index,
+                        tito_turns.c.payload,
+                        tito_turns.c.captured_at,
+                    ).where(
+                        tito_turns.c.tenant_id == tenant_id,
+                        tito_turns.c.purged_at.is_(None),
+                    )
+                )
+            ).all()
+
+    candidates = []
+    unbound = 0
+    lineage_review = 0
+    grant_check_errors = 0
+    for row in rows:
+        payload = row.payload
+        bindings = payload.get("purpose_grant_bindings") if isinstance(payload, dict) else None
+        if not isinstance(bindings, list):
+            if grant_id is None:
+                unbound += 1
+            continue
+        if grant_id is not None and not any(
+            isinstance(item, dict) and item.get("grant_id") == grant_id
+            for item in bindings
+        ):
+            continue
+        if len(bindings) != len(_TITO_PURPOSES) or any(
+            not isinstance(item, dict)
+            or set(item) != {"purpose", "grant_id", "source_ref", "source_sha256"}
+            or item.get("purpose") not in _TITO_PURPOSES
+            or not isinstance(item.get("grant_id"), str)
+            or not isinstance(item.get("source_ref"), str)
+            or not isinstance(item.get("source_sha256"), str)
+            or len(item.get("source_sha256", "")) != 64
+            for item in bindings
+        ):
+            lineage_review += 1
+            continue
+        purposes = [item["purpose"] for item in bindings]
+        grant_ids = [item["grant_id"] for item in bindings]
+        source_refs = {item["source_ref"] for item in bindings}
+        source_digests = {item["source_sha256"] for item in bindings}
+        if (
+            set(purposes) != _TITO_PURPOSES
+            or len(set(grant_ids)) != len(_TITO_PURPOSES)
+            or len(source_refs) != 1
+            or len(source_digests) != 1
+        ):
+            lineage_review += 1
+            continue
+
+        records = []
+        malformed = False
+        for item in bindings:
+            try:
+                record = purpose_consents.get(tenant_id, item["grant_id"])
+            except Exception:
+                grant_check_errors += 1
+                malformed = True
+                break
+            if (
+                record is None
+                or record["purpose"] != item["purpose"]
+                or record["source_ref"] != item["source_ref"]
+                or record["source_sha256"] != item["source_sha256"]
+            ):
+                malformed = True
+                break
+            records.append(record)
+        if malformed:
+            lineage_review += 1
+            continue
+        if grant_id is not None and grant_id not in grant_ids:
+            continue
+        if any(record["status"] in {"withdrawn", "expired"} for record in records):
+            candidates.append(row)
+
+    candidate_keys = sorted((row.run_id, row.turn_index) for row in candidates)
+    provider_candidate_count = 0
+    if candidates:
+        async with engine.connect() as connection:
+            async with connection.begin():
+                await set_tenant_context(connection, tenant_id)
+                for row in candidates:
+                    upstream_ids = select(tito_requests.c.upstream_request_id).where(
+                        tito_requests.c.tenant_id == tenant_id,
+                        tito_requests.c.run_id == row.run_id,
+                        tito_requests.c.turn_index == row.turn_index,
+                    )
+                    provider_rows = await connection.execute(
+                        select(tito_provider_calls.c.request_id).where(
+                            tito_provider_calls.c.tenant_id == tenant_id,
+                            tito_provider_calls.c.request_id.in_(upstream_ids),
+                            tito_provider_calls.c.status == "succeeded",
+                        )
+                    )
+                    provider_candidate_count += len(provider_rows.all())
+
+    purged_keys = []
+    changed = 0
+    provider_payloads_scrubbed = 0
+    if apply:
+        for row in candidates:
+            async with engine.begin() as connection:
+                await set_tenant_context(connection, tenant_id)
+                current_row = (
+                    await connection.execute(
+                        select(tito_turns)
+                        .where(
+                            tito_turns.c.tenant_id == tenant_id,
+                            tito_turns.c.run_id == row.run_id,
+                            tito_turns.c.turn_index == row.turn_index,
+                            tito_turns.c.purged_at.is_(None),
+                        )
+                        .with_for_update()
+                    )
+                ).mappings().one_or_none()
+                if (
+                    current_row is None
+                    or current_row["captured_at"] != row.captured_at
+                    or current_row["payload"] != row.payload
+                ):
+                    changed += 1
+                    continue
+                scrubbed = await connection.execute(
+                    update(tito_turns)
+                    .where(
+                        tito_turns.c.tenant_id == tenant_id,
+                        tito_turns.c.run_id == row.run_id,
+                        tito_turns.c.turn_index == row.turn_index,
+                        tito_turns.c.captured_at == row.captured_at,
+                        tito_turns.c.purged_at.is_(None),
+                    )
+                    .values(payload={}, purged_at=purged_at)
+                )
+                if scrubbed.rowcount != 1:
+                    changed += 1
+                    continue
+                upstream_ids = select(tito_requests.c.upstream_request_id).where(
+                    tito_requests.c.tenant_id == tenant_id,
+                    tito_requests.c.run_id == row.run_id,
+                    tito_requests.c.turn_index == row.turn_index,
+                )
+                provider_result = await connection.execute(
+                    update(tito_provider_calls)
+                    .where(
+                        tito_provider_calls.c.tenant_id == tenant_id,
+                        tito_provider_calls.c.request_id.in_(upstream_ids),
+                        tito_provider_calls.c.status == "succeeded",
+                    )
+                    .values(status="expired", response_payload=None, updated_at=purged_at)
+                )
+                provider_payloads_scrubbed += provider_result.rowcount or 0
+                await connection.execute(
+                    update(tito_requests)
+                    .where(
+                        tito_requests.c.tenant_id == tenant_id,
+                        tito_requests.c.run_id == row.run_id,
+                        tito_requests.c.turn_index == row.turn_index,
+                        tito_requests.c.purged_at.is_(None),
+                    )
+                    .values(purged_at=purged_at, updated_at=purged_at)
+                )
+                purged_keys.append((row.run_id, row.turn_index))
+
+    review_required = bool(unbound or lineage_review or grant_check_errors or changed)
+    return {
+        "status": "review_required" if review_required else "complete",
+        "tenant_id": tenant_id,
+        "grant_id_sha256": (
+            sha256(grant_id.encode()).hexdigest() if grant_id is not None else None
+        ),
+        "candidate_payloads": len(candidates),
+        "candidate_keys_sha256": sha256(
+            json.dumps(candidate_keys, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "provider_calls_candidate_count": provider_candidate_count,
+        "purged_payloads": len(purged_keys),
+        "purged_keys_sha256": sha256(
+            json.dumps(sorted(purged_keys), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "provider_payloads_scrubbed": provider_payloads_scrubbed,
+        "unbound_payloads": unbound,
+        "lineage_review": lineage_review,
+        "grant_check_errors": grant_check_errors,
+        "changed_during_purge": changed,
+        "mode": "apply" if apply else "dry_run",
+        "preserved": [
+            "tenant/run/turn primary keys",
+            "completion request hash and upstream request identity",
+            "provider no-resample metadata",
+        ],
+    }
+
+
 async def purge_expired_tito_turns(
     engine,
     tenant_id: str,
