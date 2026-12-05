@@ -88,6 +88,7 @@ from .runtime_config import (
     validate_tenant_keys,
     validate_forgeproof_retention_days,
     validate_product_artifact_retention_days,
+    validate_purpose_consent_use_retention_days,
     validate_slo_thresholds,
     validate_slo_alert_webhooks,
 )
@@ -286,13 +287,6 @@ def create_app(url=None, access=None):
     )
     write_controls = VaultOpsWriteControls(database_url)
     learning_controls = LearningControls(database_url)
-    purpose_consents = PurposeConsentLedger(database_url)
-    citedesk_artifact_key = os.getenv("CITEDESK_ARTIFACT_KEY")
-    citedesk_evidence_store = (
-        CiteDeskEvidenceStore(database_url, citedesk_artifact_key, purpose_consents)
-        if citedesk_artifact_key
-        else None
-    )
     training_invalidations = TrainingInvalidationStore(database_url)
     provider_deletion_evidence = ProviderDeletionEvidenceStore(database_url)
 
@@ -346,6 +340,18 @@ def create_app(url=None, access=None):
         "PRODUCT_ARTIFACT_RETENTION_DAYS",
     )
     validate_product_artifact_retention_days(product_artifact_retention_days, tokens.keys())
+    purpose_use_retention_days = parse_json_mapping(
+        os.getenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", "{}"),
+        "PURPOSE_CONSENT_USE_RETENTION_DAYS",
+    )
+    validate_purpose_consent_use_retention_days(purpose_use_retention_days, tokens.keys())
+    purpose_consents = PurposeConsentLedger(database_url, purpose_use_retention_days)
+    citedesk_artifact_key = os.getenv("CITEDESK_ARTIFACT_KEY")
+    citedesk_evidence_store = (
+        CiteDeskEvidenceStore(database_url, citedesk_artifact_key, purpose_consents)
+        if citedesk_artifact_key
+        else None
+    )
     slo_thresholds = parse_json_mapping(
         os.getenv("PILOT_SLO_THRESHOLDS", "{}"), "PILOT_SLO_THRESHOLDS"
     )

@@ -17,6 +17,10 @@ def consent_client(tmp_path, monkeypatch):
         "AGENT_PURPOSE_GRANTORS",
         '{"tenant-a":["Owner"],"tenant-b":["OwnerB"]}',
     )
+    monkeypatch.setenv(
+        "PURPOSE_CONSENT_USE_RETENTION_DAYS",
+        '{"tenant-a":365,"tenant-b":365}',
+    )
     access = {
         "tenant-a": {"Owner": "tenant-a-owner-token-long-enough"},
         "tenant-b": {
@@ -129,6 +133,13 @@ def test_query_use_receipts_are_minimized_tenant_scoped_and_immutable(consent_cl
     )
     assert created.status_code == 201, created.text
     ledger = consent_client.app.state.purpose_consents
+    configured_days = ledger.retention_days.pop("tenant-a")
+    assert not ledger.authorize_and_record_use(
+        "tenant-a", grant_id, purpose="evaluation",
+        source_ref="source-batch-2026-12", source_sha256="b" * 64,
+        operation="citedesk.query", snapshot_sha256="c" * 64,
+    )
+    ledger.retention_days["tenant-a"] = configured_days
     assert ledger.authorize_and_record_use(
         "tenant-a", grant_id, purpose="evaluation",
         source_ref="source-batch-2026-12", source_sha256="b" * 64,
@@ -145,12 +156,42 @@ def test_query_use_receipts_are_minimized_tenant_scoped_and_immutable(consent_cl
                 "WHERE tenant_id = ? AND use_id = ?",
                 ("rewritten", "tenant-a", uses[0]["use_id"]),
             )
-    with pytest.raises(Exception, match="purpose consent records are immutable"):
+    with pytest.raises(Exception, match="not retention-eligible"):
         with ledger.database.connect("tenant-a") as connection:
             connection.execute(
                 "DELETE FROM purpose_consent_uses WHERE tenant_id = ? AND use_id = ?",
                 ("tenant-a", uses[0]["use_id"]),
             )
+
+    expired_id = "e" * 32
+    expired_deadline = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    with ledger.database.connect("tenant-a") as connection:
+        connection.execute(
+            "INSERT INTO purpose_consent_uses "
+            "(tenant_id,use_id,grant_id,operation,snapshot_sha256,authorized_at,retention_until) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (
+                "tenant-a", expired_id, grant_id, "citedesk.query", "d" * 64,
+                datetime.now(timezone.utc).isoformat(), expired_deadline,
+            ),
+        )
+    preview = ledger.purge_expired_uses("tenant-a")
+    assert preview["mode"] == "dry_run"
+    assert preview["expired_candidates"] == 1
+    assert preview["purged"] == 0
+    purged = ledger.purge_expired_uses("tenant-a", apply=True)
+    assert purged["status"] == "complete"
+    assert purged["purged"] == 1
+    assert len(ledger.list_uses("tenant-a", grant_id)) == 1
+    with ledger.database.connect("tenant-a") as connection:
+        tombstone = connection.execute(
+            "SELECT snapshot_sha256 FROM purpose_consent_use_tombstones "
+            "WHERE tenant_id = ? AND use_id = ?",
+            ("tenant-a", expired_id),
+        ).fetchone()
+    assert tombstone["snapshot_sha256"] == "d" * 64
+
+
 def test_evaluation_withdrawal_immediately_purges_studies(consent_client, monkeypatch):
     headers = {"Authorization": "Bearer tenant-a-owner-token-long-enough"}
     body = grant_body("d" * 32, purpose="evaluation")

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from typing import Literal
@@ -120,6 +120,7 @@ purpose_consent_uses = Table(
     Column("operation", String(64), nullable=False),
     Column("snapshot_sha256", String(64), nullable=False),
     Column("authorized_at", String, nullable=False),
+    Column("retention_until", String(40), nullable=False),
     ForeignKeyConstraint(
         ["tenant_id", "grant_id"],
         ["purpose_consent_grants.tenant_id", "purpose_consent_grants.grant_id"],
@@ -130,6 +131,15 @@ Index(
     "ix_purpose_consent_uses_grant",
     purpose_consent_uses.c.tenant_id,
     purpose_consent_uses.c.grant_id,
+)
+purpose_consent_use_tombstones = Table(
+    "purpose_consent_use_tombstones",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("use_id", String(32), nullable=False),
+    Column("snapshot_sha256", String(64), nullable=False),
+    Column("purged_at", String(40), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "use_id"),
 )
 
 
@@ -144,8 +154,9 @@ def utc_stamp(value: datetime) -> str:
 class PurposeConsentLedger:
     """Stores grant attestations without storing agreement text or source records."""
 
-    def __init__(self, url: str):
+    def __init__(self, url: str, retention_days: dict[str, int] | None = None):
         self.database = PilotDatabase(url)
+        self.retention_days = dict(retention_days or {})
 
     @staticmethod
     def _record(row, withdrawal=None) -> dict:
@@ -303,6 +314,10 @@ class PurposeConsentLedger:
         """Atomically authorize and durably record a minimized grant use."""
         from uuid import uuid4
 
+        days = self.retention_days.get(tenant)
+        if type(days) is not int or not 1 <= days <= 36500:
+            return False
+        now = utc_now()
         with self.database.connect(tenant) as conn:
             lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
             grant = conn.execute(
@@ -325,15 +340,16 @@ class PurposeConsentLedger:
                 return False
             conn.execute(
                 "INSERT INTO purpose_consent_uses "
-                "(tenant_id, use_id, grant_id, operation, snapshot_sha256, authorized_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
+                "(tenant_id, use_id, grant_id, operation, snapshot_sha256, authorized_at, retention_until) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     tenant,
                     uuid4().hex,
                     grant_id,
                     operation,
                     snapshot_sha256,
-                    utc_stamp(utc_now()),
+                    utc_stamp(now),
+                    utc_stamp(now + timedelta(days=days)),
                 ),
             )
         return True
@@ -342,12 +358,70 @@ class PurposeConsentLedger:
         """Return minimized authorization receipts for audit and retention review."""
         with self.database.connect(tenant) as conn:
             rows = conn.execute(
-                "SELECT use_id, grant_id, operation, snapshot_sha256, authorized_at "
+                "SELECT use_id, grant_id, operation, snapshot_sha256, authorized_at, retention_until "
                 "FROM purpose_consent_uses WHERE tenant_id = ? AND grant_id = ? "
                 "ORDER BY authorized_at, use_id",
                 (tenant, grant_id),
             ).fetchall()
         return [dict(row._mapping) for row in rows]
+
+    def purge_expired_uses(self, tenant: str, *, now: datetime | None = None, apply: bool = False) -> dict:
+        """Dry-run or purge expired use receipts; DB triggers preserve digest tombstones."""
+        from hashlib import sha256
+        import json
+
+        current = now or utc_now()
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("purge time must include a timezone")
+        current = current.astimezone(timezone.utc)
+        cutoff = utc_stamp(current)
+        with self.database.connect(tenant) as conn:
+            rows = conn.execute(
+                "SELECT use_id, snapshot_sha256, retention_until FROM purpose_consent_uses "
+                "WHERE tenant_id = ? ORDER BY use_id",
+                (tenant,),
+            ).fetchall()
+            candidates = []
+            invalid = 0
+            for row in rows:
+                try:
+                    deadline = datetime.fromisoformat(row["retention_until"])
+                    if deadline.tzinfo is None or deadline.utcoffset() is None:
+                        raise ValueError("retention deadline lacks timezone")
+                except (TypeError, ValueError):
+                    invalid += 1
+                    continue
+                if deadline.astimezone(timezone.utc) <= current:
+                    candidates.append(row)
+            deleted = []
+            if apply:
+                for row in candidates:
+                    result = conn.execute(
+                        "DELETE FROM purpose_consent_uses WHERE tenant_id = ? AND use_id = ? "
+                        "AND snapshot_sha256 = ? AND retention_until = ? AND retention_until <= ?",
+                        (tenant, row["use_id"], row["snapshot_sha256"], row["retention_until"], cutoff),
+                    )
+                    if result.rowcount == 1:
+                        deleted.append(row["use_id"])
+            tombstones = conn.execute(
+                "SELECT use_id FROM purpose_consent_use_tombstones WHERE tenant_id = ?",
+                (tenant,),
+            ).fetchall()
+        tombstone_ids = {row["use_id"] for row in tombstones}
+        missing = len(set(deleted) - tombstone_ids)
+        digest = lambda ids: sha256(json.dumps(sorted(ids)).encode()).hexdigest()
+        return {
+            "status": "review_required" if invalid or missing else "complete",
+            "tenant_id": tenant,
+            "mode": "apply" if apply else "dry_run",
+            "scanned": len(rows),
+            "expired_candidates": len(candidates),
+            "purged": len(deleted),
+            "candidate_use_ids_sha256": digest([row["use_id"] for row in candidates]),
+            "purged_use_ids_sha256": digest(deleted),
+            "invalid_or_missing_deadline": invalid,
+            "missing_tombstones": missing,
+        }
 
     def withdraw(self, tenant: str, actor: str, grant_id: str, reason: str) -> dict | None:
         with self.database.connect(tenant) as conn:

@@ -102,6 +102,21 @@ def validate_product_artifact_retention_days(policy, tenant_ids) -> None:
             )
 
 
+def validate_purpose_consent_use_retention_days(policy, tenant_ids) -> None:
+    """Validate explicit per-tenant authorization receipt retention."""
+    if not isinstance(policy, dict):
+        raise ValueError("PURPOSE_CONSENT_USE_RETENTION_DAYS must map tenant IDs to day counts")
+    if set(policy) - set(tenant_ids):
+        raise ValueError("PURPOSE_CONSENT_USE_RETENTION_DAYS contains an unknown tenant")
+    for tenant, days in policy.items():
+        if not isinstance(tenant, str) or not tenant.strip():
+            raise ValueError("PURPOSE_CONSENT_USE_RETENTION_DAYS contains an invalid tenant")
+        if type(days) is not int or not 1 <= days <= 36500:
+            raise ValueError(
+                "PURPOSE_CONSENT_USE_RETENTION_DAYS values must be integer days from 1 to 36500"
+            )
+
+
 def validate_slo_thresholds(thresholds, tenant_ids):
     """Validate optional tenant-specific alert thresholds from deployment config."""
     if not isinstance(thresholds, dict):

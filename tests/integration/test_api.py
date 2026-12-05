@@ -25,6 +25,7 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_POLICY", "mock")
     monkeypatch.setenv("AGENT_SANDBOX", "fixture")
     monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", '{"alpha":365,"beta":365}')
     monkeypatch.setenv(
         "CITEDESK_ARTIFACT_KEY",
         "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=",
@@ -734,6 +735,10 @@ def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
     assert uses[0]["snapshot_sha256"] == query_digest
     assert "What is the refund cap?" not in str(uses[0])
     assert "Refund cap is $25" not in str(uses[0])
+    configured_days = api.app.state.purpose_consents.retention_days.pop("alpha")
+    assert api.post("/v1/citedesk/pilot/query", json=query).status_code == 403
+    api.app.state.purpose_consents.retention_days["alpha"] = configured_days
+    assert len(api.app.state.purpose_consents.list_uses("alpha", query_grant_id)) == 1
 
     changed = {**query, "documents": [{"doc_id": "policy-v1", "text": "Changed source."}]}
     assert api.post("/v1/citedesk/pilot/query", json=changed).status_code == 403
@@ -749,6 +754,7 @@ def test_hosted_citedesk_query_requires_live_exact_snapshot_grant(tmp_path, monk
     from uuid import uuid4
 
     monkeypatch.setenv("AGENT_ENV", "staging")
+    monkeypatch.setenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", '{"tenant-a":365}')
     monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"tenant-a":["Grantor"]}')
     token = "tenant-a-query-token-with-sufficient-length"
     app = create_app(
@@ -2299,7 +2305,11 @@ def test_source_family_withdrawal_purges_trajectory_and_split_payloads(tmp_path,
             "WHERE tenant_id = ? AND split_id = ?",
             ("alpha", "legacy-split-review"),
         ).fetchone()
-    assert manifest[0] == "{}" and manifest[1] is not None
+    assert json.loads(manifest[0]) == {
+        "format": "trajectory-withdrawal-tombstone/v1",
+        "source_family_id": "family-withdrawn",
+    }
+    assert manifest[1] is not None
     assert split_row[0] == "{}" and split_row[1] is not None
     assert legacy_manifest == ("{}", None)
     assert legacy_split == ("{}", None)

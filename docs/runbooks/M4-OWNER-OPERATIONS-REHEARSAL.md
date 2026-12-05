@@ -47,6 +47,15 @@ only that this selected synthetic check set passed. Hosted restore, live alert
 delivery, provider authorization, consecutive-cohort completeness, and partner
 adjudication remain `not_run` until their actual evidence exists.
 
+The account owner must approve per-tenant authorization-receipt retention and
+configure `PURPOSE_CONSENT_USE_RETENTION_DAYS` before hosted CiteDesk queries
+are enabled. The query gate denies receipt creation when a tenant has no
+configured policy. Review purge candidates with
+`python3 -m scripts.purge_purpose_consent_uses --tenant-id TENANT` in dry-run
+mode first. Apply only after the approved operations review; each deletion
+leaves an immutable digest tombstone. Reconcile backups, logs, exports, and
+other external copies separately.
+
 ## Ordered rehearsal
 
 ### 1. Freeze target and actors

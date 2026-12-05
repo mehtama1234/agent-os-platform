@@ -40,11 +40,14 @@ hosted purpose gate.
   source retention.
 - The query matrix covers missing, wrong-purpose, wrong-source, changed-prompt,
   and withdrawn grants, plus the fixed synthetic demo path.
-- Per-use receipts are tenant-isolated and immutable. They remain as minimized
-  authorization evidence after grant withdrawal; normal grant expiry/withdrawal
-  does not erase the audit trail. A separate governed retention policy must
-  define any later disposal period before live customer use.
+- Per-use receipts are tenant-isolated and immutable, with a deadline derived
+  from explicit per-tenant `PURPOSE_CONSENT_USE_RETENTION_DAYS` configuration.
+  Missing policy fails query authorization closed. The owner purge command is
+  dry-run by default, deletes only expired rows, and writes an immutable digest
+  tombstone. Grant withdrawal does not erase receipts early.
 - This does not establish partner authority, hosted service qualification,
   customer-data readiness, or external deletion.
 - Receipts prove authorization dispatch only, not successful query completion,
   correctness, source authority, or external provider behavior.
+- Database purge does not delete external backups, logs, exports, or copies; the
+  owner must reconcile those stores under the same retention decision.

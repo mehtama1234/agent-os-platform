@@ -485,3 +485,14 @@ M4 synthetic rehearsal passed with receipt
 PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
 partner study remain `not_run`. A tenant-governed disposal period and purge
 path for use receipts remain a repository-owned requirement before live use.
+
+The follow-on retention slice adds per-tenant `PURPOSE_CONSENT_USE_RETENTION_DAYS`
+configuration (1–36,500 days), denies new query authorization when a tenant
+has no policy, and records each receipt's immutable deadline. The owner-run
+`scripts.purge_purpose_consent_uses` command defaults to dry-run and only deletes
+expired receipts; database triggers record digest-only immutable tombstones.
+The retention inventory and M4 rehearsal now document the required account-owner
+decision and external-copy reconciliation. Focused query, consent, and withdrawal
+checks passed (13 tests); the complete M4 rehearsal remains to be rerun after
+this change. Hosted PostgreSQL restore, source authority/coverage, alert
+receiver/on-call, and partner study remain `not_run`.
