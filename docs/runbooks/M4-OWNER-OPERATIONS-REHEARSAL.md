@@ -151,6 +151,11 @@ grants for them. For an expired grant before its cleanup sweep, confirm an
 individual run read returns `403` and the run is omitted from the list with only
 the unavailable-run count incremented. All TITO hosted routes remain held
 pending external authority and provider deletion evidence.
+Record `X-TITO-Completion-Needs-Review` and its candidate-key digest from grant
+withdrawal. A nonzero pending count means a provider operation crossed the
+withdrawal boundary; keep cleanup `review_required` until it settles and its
+local response cache is reconciled. Do not infer that a zero count proves
+provider-side deletion.
 The durable capture transaction rechecks and locks all three exact grants;
 grant withdrawal takes the same grant-row lock. If a completion returns after
 revocation, the turn is not persisted, the local provider response is cleared,

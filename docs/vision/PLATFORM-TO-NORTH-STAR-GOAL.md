@@ -632,14 +632,17 @@ compilation and `git diff --check` pass; tests were not run. Hosted execution
 and restore evidence remain unverified; external authority, provider deletion,
 and the M5 partner study remain open.
 
-**M3 TITO exact-grant persistence increment:** durable TITO capture and provider
+**M3 TITO exact-grant persistence increment (ADR-075):** durable TITO capture and provider
 completion now check the three exact, unexpired purpose grants before creating
 its durable completion intent and rechecks them before persistence, locking
 their rows at both points; grant withdrawal uses the same lock. A late
 completion whose grants are inactive cannot persist the turn, clears its local
-provider response, and marks the request identity as non-replayable. Static
-Python compilation and `git diff --check` pass; tests were not run. Provider
-operations already in flight still need settlement and local-cache
+provider response, and marks the request identity as non-replayable. The
+completion intent now stores the exact grant set, preventing retries from
+reusing a prior result under a different grant set. Grant withdrawal reports
+pending completion counts and hashed candidate keys for in-flight reconciliation.
+Static Python compilation and `git diff --check` pass; tests were not run.
+Provider operations already in flight still need settlement and local-cache
 reconciliation, so this change does not claim hosted revocation readiness or
 provider-side deletion.
 

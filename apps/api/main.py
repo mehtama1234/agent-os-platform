@@ -940,7 +940,9 @@ def create_app(url=None, access=None):
             200: {
                 "headers": {
                     "Cache-Control": {"schema": {"type": "string"}},
-                    "X-Review-Events-Needs-Review": {"schema": {"type": "integer"}}
+                    "X-Review-Events-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Completion-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Completion-Keys-SHA256": {"schema": {"type": "string"}},
                 }
             },
         },
@@ -960,13 +962,19 @@ def create_app(url=None, access=None):
             grant.get("purpose") in {"inference", "provider_processing", "retention"}
             and grant.get("status") == "withdrawn"
         ):
-            await purge_tito_turns_for_inactive_grants(
+            tito_cleanup = await purge_tito_turns_for_inactive_grants(
                 journal.engine,
                 owner,
                 purpose_consents,
                 grant_id=grant_id,
                 apply=True,
             )
+            response.headers["X-TITO-Completion-Needs-Review"] = str(
+                tito_cleanup["pending_completion_count"]
+            )
+            response.headers["X-TITO-Completion-Keys-SHA256"] = tito_cleanup[
+                "pending_completion_keys_sha256"
+            ]
         if citedesk_evidence_store is not None:
             citedesk_evidence_store.purge_for_grant(owner, grant_id)
         if (

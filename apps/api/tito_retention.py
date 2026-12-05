@@ -53,6 +53,19 @@ async def purge_tito_turns_for_inactive_grants(
                     )
                 )
             ).all()
+            pending_requests = (
+                await connection.execute(
+                    select(
+                        tito_requests.c.run_id,
+                        tito_requests.c.turn_index,
+                        tito_requests.c.purpose_grant_bindings,
+                    ).where(
+                        tito_requests.c.tenant_id == tenant_id,
+                        tito_requests.c.status == "pending",
+                        tito_requests.c.purged_at.is_(None),
+                    )
+                )
+            ).all()
 
     candidates = []
     unbound = 0
@@ -120,6 +133,71 @@ async def purge_tito_turns_for_inactive_grants(
             continue
         if any(record["status"] in {"withdrawn", "expired"} for record in records):
             candidates.append(row)
+
+    pending_completion_keys = []
+    for request in pending_requests:
+        bindings = request.purpose_grant_bindings
+        if not isinstance(bindings, list):
+            lineage_review += 1
+            pending_completion_keys.append((request.run_id, request.turn_index))
+            continue
+        if len(bindings) != len(_TITO_PURPOSES):
+            lineage_review += 1
+            pending_completion_keys.append((request.run_id, request.turn_index))
+            continue
+        if any(
+            not isinstance(binding, dict)
+            or set(binding) != {"purpose", "grant_id", "source_ref", "source_sha256"}
+            or not isinstance(binding.get("grant_id"), str)
+            or not isinstance(binding.get("purpose"), str)
+            or not isinstance(binding.get("source_ref"), str)
+            or not binding.get("source_ref")
+            or not isinstance(binding.get("source_sha256"), str)
+            or len(binding.get("source_sha256", "")) != 64
+            or any(char not in "0123456789abcdef" for char in binding.get("source_sha256", ""))
+            or not binding.get("grant_id")
+            for binding in bindings
+        ):
+            lineage_review += 1
+            pending_completion_keys.append((request.run_id, request.turn_index))
+            continue
+        if (
+            {binding["purpose"] for binding in bindings} != _TITO_PURPOSES
+            or len({binding["grant_id"] for binding in bindings}) != len(_TITO_PURPOSES)
+            or len({binding["source_ref"] for binding in bindings}) != 1
+            or len({binding["source_sha256"] for binding in bindings}) != 1
+        ):
+            lineage_review += 1
+            pending_completion_keys.append((request.run_id, request.turn_index))
+            continue
+        if grant_id is not None:
+            if any(binding["grant_id"] == grant_id for binding in bindings):
+                pending_completion_keys.append((request.run_id, request.turn_index))
+            continue
+        inactive = False
+        malformed = False
+        for binding in bindings:
+            try:
+                record = purpose_consents.get(tenant_id, binding["grant_id"])
+            except Exception:
+                grant_check_errors += 1
+                malformed = True
+                break
+            if (
+                record is None
+                or record["purpose"] != binding["purpose"]
+                or record["source_ref"] != binding["source_ref"]
+                or record["source_sha256"] != binding["source_sha256"]
+            ):
+                malformed = True
+                break
+            if record["status"] in {"withdrawn", "expired"}:
+                inactive = True
+        if malformed:
+            lineage_review += 1
+            pending_completion_keys.append((request.run_id, request.turn_index))
+        elif inactive:
+            pending_completion_keys.append((request.run_id, request.turn_index))
 
     candidate_keys = sorted((row.run_id, row.turn_index) for row in candidates)
     provider_candidate_count = 0
@@ -209,7 +287,10 @@ async def purge_tito_turns_for_inactive_grants(
                 )
                 purged_keys.append((row.run_id, row.turn_index))
 
-    review_required = bool(unbound or lineage_review or grant_check_errors or changed)
+    pending_completion_keys = sorted(pending_completion_keys)
+    review_required = bool(
+        unbound or lineage_review or grant_check_errors or changed or pending_completion_keys
+    )
     return {
         "status": "review_required" if review_required else "complete",
         "tenant_id": tenant_id,
@@ -230,6 +311,10 @@ async def purge_tito_turns_for_inactive_grants(
         "lineage_review": lineage_review,
         "grant_check_errors": grant_check_errors,
         "changed_during_purge": changed,
+        "pending_completion_count": len(pending_completion_keys),
+        "pending_completion_keys_sha256": sha256(
+            json.dumps(pending_completion_keys, separators=(",", ":")).encode()
+        ).hexdigest(),
         "mode": "apply" if apply else "dry_run",
         "preserved": [
             "tenant/run/turn primary keys",

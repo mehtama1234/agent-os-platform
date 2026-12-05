@@ -162,6 +162,11 @@ class TitoTurnStore:
                 if row is not None:
                     if row["request_hash"] != request_hash:
                         raise IdempotencyConflict
+                    if (
+                        purpose_grant_bindings is not None
+                        and row["purpose_grant_bindings"] != purpose_grant_bindings
+                    ):
+                        raise IdempotencyConflict
                     if row["purged_at"] is not None:
                         return CompletionState(row["upstream_request_id"], "payload_expired")
                     result = None
@@ -185,6 +190,7 @@ class TitoTurnStore:
                         turn_index=turn_index,
                         request_hash=request_hash,
                         upstream_request_id=request_id,
+                        purpose_grant_bindings=purpose_grant_bindings,
                         status="pending",
                         created_at=now,
                         updated_at=now,
@@ -231,6 +237,8 @@ class TitoTurnStore:
                     request is None
                     or request["request_hash"] != request_hash
                     or request["upstream_request_id"] != result.get("request_id")
+                    or request["purpose_grant_bindings"]
+                    != result.get("purpose_grant_bindings")
                 ):
                     raise IdempotencyConflict
                 if request["purged_at"] is not None:

@@ -346,11 +346,18 @@ tito_requests = Table(
     Column("turn_index", Integer, nullable=False),
     Column("request_hash", String(64), nullable=False),
     Column("upstream_request_id", String(40), nullable=False),
+    Column("purpose_grant_bindings", JSON),
     Column("status", String, nullable=False),
     Column("created_at", String, nullable=False),
     Column("updated_at", String, nullable=False),
     Column("purged_at", String),
     PrimaryKeyConstraint("tenant_id", "run_id", "turn_index"),
+)
+Index(
+    "ix_tito_completion_pending",
+    tito_requests.c.tenant_id,
+    tito_requests.c.status,
+    tito_requests.c.purged_at,
 )
 
 tito_provider_calls = Table(
