@@ -203,6 +203,12 @@ paths:
       responses:
         '200':
           description: Revocation recorded
+          headers:
+            Cache-Control:
+              description: Prevents caching a tenant-scoped revocation response.
+              schema:
+                type: string
+                example: no-store
         '404':
           description: Trajectory unavailable
   /v1/trajectory-splits:
@@ -777,6 +783,12 @@ paths:
       responses:
         '200':
           description: Current state and operator audit events
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped stop-control state.
+              schema:
+                type: string
+                example: no-store
     put:
       summary: Stop or resume tenant model and learning work
       requestBody:
@@ -796,6 +808,12 @@ paths:
       responses:
         '200':
           description: Updated state and audit events
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped stop-control state.
+              schema:
+                type: string
+                example: no-store
         '403':
           description: Named operator credential required; resuming requires a configured release operator
   /v1/rl/jobs/{job_id}:
@@ -849,6 +867,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped job-control state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -2067,6 +2091,12 @@ paths:
       responses:
         '200':
           description: Tenant-scoped write control and audit history
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped stop-control state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -2100,6 +2130,12 @@ paths:
       responses:
         '200':
           description: Updated tenant-scoped control and audit history
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped stop-control state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:

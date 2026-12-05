@@ -111,6 +111,20 @@ HOSTED_ROUTE_PREPARATION_ONLY = frozenset(
         ("POST", "/v1/citedesk/pilot/verify/prepare"),
     }
 )
+HOSTED_NO_STORE_CONTROL_ROUTES = frozenset(
+    {
+        "/v1/trajectories/{trajectory_id}/revoke",
+        "/v1/rl/jobs/{key}/interrupt",
+        "/v1/rl/kill-switch",
+        "/v1/vaultops/writes/kill-switch",
+    }
+)
+CACHE_CONTROL_NO_STORE_HEADER = {
+    "Cache-Control": {
+        "description": "Prevents caching tenant-scoped control or revocation state.",
+        "schema": {"type": "string", "example": "no-store"},
+    }
+}
 
 
 def hosted_purpose_consent_required(environment: str, method: str, path: str) -> bool:
@@ -748,6 +762,9 @@ def create_app(url=None, access=None):
                 )
             ):
                 response.headers["Cache-Control"] = "no-store"
+            route_path = getattr(request.scope.get("route"), "path", None)
+            if route_path in HOSTED_NO_STORE_CONTROL_ROUTES:
+                response.headers["Cache-Control"] = "no-store"
             return response
         finally:
             tenant_id = getattr(request.state, "tenant_id", None)
@@ -1333,7 +1350,10 @@ def create_app(url=None, access=None):
             "eligible_for_training": False,
         }
 
-    @app.post("/v1/trajectories/{trajectory_id}/revoke")
+    @app.post(
+        "/v1/trajectories/{trajectory_id}/revoke",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     async def revoke_trajectory(
         trajectory_id: str,
         body: TrajectoryRevocationRequest,
@@ -1449,11 +1469,20 @@ def create_app(url=None, access=None):
         disabled: bool
         reason: str = Field(min_length=1, max_length=512)
 
-    @app.get("/v1/rl/kill-switch")
+    @app.get(
+        "/v1/rl/kill-switch",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     def get_learning_kill_switch(owner=Depends(tenant)):
         return learning_controls.get(owner)
 
-    @app.put("/v1/rl/kill-switch", responses={403: {"description": "Operator lacks control authority"}})
+    @app.put(
+        "/v1/rl/kill-switch",
+        responses={
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+            403: {"description": "Operator lacks control authority"},
+        },
+    )
     def set_learning_kill_switch(
         body: LearningStopRequest, request: Request, owner=Depends(tenant)
     ):
@@ -2373,7 +2402,10 @@ def create_app(url=None, access=None):
         job = (await load(owner, "job-" + key, run=False))[1]
         return await published_job(owner, job | {"job_id": job.get("job_id", key)})
 
-    @app.post("/v1/rl/jobs/{key}/interrupt")
+    @app.post(
+        "/v1/rl/jobs/{key}/interrupt",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     async def interrupt_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
         revision, job = await load(owner, "job-" + key, run=False)

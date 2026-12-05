@@ -15,6 +15,15 @@ from packages.products.vaultops.chaos_provider import ChaosRefundProvider, VALID
 from packages.products.vaultops.intents import IntentLedger, WriteMandate
 from packages.products.vaultops.reconciler import WriteReconciler
 
+NO_STORE_CONTROL_RESPONSE = {
+    "headers": {
+        "Cache-Control": {
+            "description": "Prevents caching tenant-scoped write-control state.",
+            "schema": {"type": "string", "example": "no-store"},
+        }
+    }
+}
+
 
 def _default_tenant() -> str:
     return "demo"
@@ -251,7 +260,11 @@ def make_router(
         }
 
     @api.get(
-        "/kill-switch", responses={503: {"description": "Durable controls unavailable"}}
+        "/kill-switch",
+        responses={
+            200: NO_STORE_CONTROL_RESPONSE,
+            503: {"description": "Durable controls unavailable"},
+        },
     )
     def get_kill_switch(owner: str = Depends(dep)) -> dict[str, Any]:
         if controls is None:
@@ -261,6 +274,7 @@ def make_router(
     @api.put(
         "/kill-switch",
         responses={
+            200: NO_STORE_CONTROL_RESPONSE,
             403: {"description": "Operator lacks control authority"},
             503: {"description": "Durable controls unavailable"},
         },
