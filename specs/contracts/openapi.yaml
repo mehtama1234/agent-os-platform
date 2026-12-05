@@ -3541,7 +3541,7 @@ paths:
   /v1/source-families/{source_family_id}/withdraw:
     post:
       summary: Withdraw Source Family
-      description: Withdraw a source family, purge linked CiteDesk evidence, ForgeProof bundles, trajectory integrity receipts, VaultOps studies/receipts, and verified ScottyStudio runs, and report the purge counts.
+      description: Withdraw a source family, purge linked CiteDesk evidence, ForgeProof bundles, trajectory manifests, splits and integrity receipts, VaultOps studies/receipts, and verified ScottyStudio runs, and report purge counts plus minimized lineage-review counts.
       operationId: withdraw_source_family_v1_source_families__source_family_id__withdraw_post
       parameters:
       - name: source_family_id

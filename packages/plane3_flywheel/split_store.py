@@ -1,11 +1,19 @@
 """Tenant-scoped persistence for frozen, explicitly unverified split artifacts."""
 
 from datetime import datetime, timezone
+from hashlib import sha256
+import json
 
-from sqlalchemy import JSON, Column, MetaData, String, Table, insert, select
+from sqlalchemy import JSON, Column, MetaData, String, Table, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import Conflict, set_tenant_context
+from packages.core.database import (
+    Conflict,
+    set_tenant_context,
+    source_family_registrations,
+    source_family_withdrawals,
+)
+from .artifact_tombstones import tombstone_digest
 from .split_registry import GroupedSplit
 
 
@@ -32,6 +40,27 @@ class SplitStore:
         payload = split.model_dump(mode="json")
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
+            families = sorted(
+                set(split.train_source_families) | set(split.holdout_source_families)
+            )
+            for family_id in families:
+                registration = await connection.execute(
+                    select(source_family_registrations.c.registration_sha256)
+                    .where(
+                        source_family_registrations.c.tenant_id == tenant_id,
+                        source_family_registrations.c.source_family_id == family_id,
+                    )
+                    .with_for_update()
+                )
+                registration.scalar_one_or_none()
+            withdrawn = await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id.in_(families),
+                )
+            )
+            if withdrawn.first() is not None:
+                raise Conflict("withdrawn source families cannot enter a split")
             result = await connection.execute(
                 select(
                     trajectory_splits.c.manifest_sha256,
@@ -80,3 +109,79 @@ class SplitStore:
             return (
                 row.split_json if row is not None and row.purged_at is None else None
             )
+
+    async def purge_source_family(self, tenant_id: str, source_family_id: str) -> dict:
+        """Scrub frozen split payloads that contain a withdrawn family."""
+        purged_at = datetime.now(timezone.utc).isoformat()
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            withdrawn = await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == source_family_id,
+                )
+            )
+            if withdrawn.scalar_one_or_none() is None:
+                raise ValueError("split purge requires a withdrawn source family")
+            rows = (
+                await connection.execute(
+                    select(
+                        trajectory_splits.c.split_id,
+                        trajectory_splits.c.manifest_sha256,
+                        trajectory_splits.c.split_json,
+                        trajectory_splits.c.purged_at,
+                    ).where(trajectory_splits.c.tenant_id == tenant_id)
+                )
+            ).mappings().all()
+        candidates = []
+        review_ids = []
+        for row in rows:
+            document = row["split_json"]
+            if row["purged_at"] is not None:
+                if document != {}:
+                    review_ids.append(row["split_id"])
+                continue
+            if not isinstance(document, dict):
+                review_ids.append(row["split_id"])
+                continue
+            train_families = document.get("train_source_families")
+            holdout_families = document.get("holdout_source_families")
+            if not isinstance(train_families, list) or not isinstance(holdout_families, list):
+                review_ids.append(row["split_id"])
+            elif source_family_id in train_families or source_family_id in holdout_families:
+                candidates.append(row)
+        purged_ids = []
+        changed = 0
+        for row in candidates:
+            async with self.engine.begin() as connection:
+                await set_tenant_context(connection, tenant_id)
+                result = await connection.execute(
+                    update(trajectory_splits)
+                    .where(
+                        trajectory_splits.c.tenant_id == tenant_id,
+                        trajectory_splits.c.split_id == row["split_id"],
+                        trajectory_splits.c.manifest_sha256 == row["manifest_sha256"],
+                        trajectory_splits.c.purged_at.is_(None),
+                    )
+                    .values(
+                        split_json={},
+                        manifest_sha256=tombstone_digest(
+                            "split", tenant_id, row["split_id"], purged_at
+                        ),
+                        purged_at=purged_at,
+                    )
+                    .returning(trajectory_splits.c.split_id)
+                )
+                if result.scalar_one_or_none() is not None:
+                    purged_ids.append(row["split_id"])
+                else:
+                    changed += 1
+        return {
+            "status": "review_required" if review_ids or changed else "complete",
+            "purged": len(purged_ids),
+            "lineage_review_candidate_count": len(review_ids),
+            "lineage_review_candidate_ids_sha256": sha256(
+                json.dumps(sorted(review_ids), separators=(",", ":")).encode()
+            ).hexdigest(),
+            "changed_during_purge": changed,
+        }

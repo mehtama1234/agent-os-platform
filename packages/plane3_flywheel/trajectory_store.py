@@ -5,11 +5,29 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
+from hashlib import sha256
+import json
 
-from sqlalchemy import JSON, Column, ForeignKeyConstraint, MetaData, String, Table, insert, select
+from sqlalchemy import (
+    JSON,
+    Column,
+    ForeignKeyConstraint,
+    MetaData,
+    String,
+    Table,
+    insert,
+    select,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import set_tenant_context, Conflict
+from packages.core.database import (
+    Conflict,
+    set_tenant_context,
+    source_family_registrations,
+    source_family_withdrawals,
+)
+from .artifact_tombstones import tombstone_digest
 from .trajectory_manifest import TrajectoryManifest
 
 
@@ -53,6 +71,25 @@ class TrajectoryStore:
         checksum = hashlib.sha256(canonical.encode()).hexdigest()
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
+            registration = await connection.execute(
+                select(source_family_registrations.c.registration_sha256)
+                .where(
+                    source_family_registrations.c.tenant_id == tenant_id,
+                    source_family_registrations.c.source_family_id
+                    == manifest.source_family_id,
+                )
+                .with_for_update()
+            )
+            registration.scalar_one_or_none()
+            withdrawn_family = await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id
+                    == manifest.source_family_id,
+                )
+            )
+            if withdrawn_family.scalar_one_or_none() is not None:
+                raise Conflict("trajectory source family has been withdrawn")
             revoked = await connection.execute(
                 select(trajectory_revocations.c.trajectory_id).where(
                     trajectory_revocations.c.tenant_id == tenant_id,
@@ -176,3 +213,76 @@ class TrajectoryStore:
                 )
             )
             return set(result.scalars().all())
+
+    async def purge_source_family(self, tenant_id: str, source_family_id: str) -> dict:
+        """Scrub manifests for a withdrawn family while preserving no-reuse markers."""
+        purged_at = datetime.now(timezone.utc).isoformat()
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            withdrawn = await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == source_family_id,
+                )
+            )
+            if withdrawn.scalar_one_or_none() is None:
+                raise ValueError("trajectory purge requires a withdrawn source family")
+            rows = (
+                await connection.execute(
+                    select(
+                        trajectory_manifests.c.trajectory_id,
+                        trajectory_manifests.c.manifest_sha256,
+                        trajectory_manifests.c.manifest_json,
+                        trajectory_manifests.c.purged_at,
+                    ).where(trajectory_manifests.c.tenant_id == tenant_id)
+                )
+            ).mappings().all()
+        candidates = []
+        review_ids = []
+        for row in rows:
+            document = row["manifest_json"]
+            if row["purged_at"] is not None:
+                if document != {}:
+                    review_ids.append(row["trajectory_id"])
+                continue
+            if not isinstance(document, dict) or not isinstance(
+                document.get("source_family_id"), str
+            ):
+                review_ids.append(row["trajectory_id"])
+            elif document["source_family_id"] == source_family_id:
+                candidates.append(row)
+        purged_ids = []
+        changed = 0
+        for row in candidates:
+            async with self.engine.begin() as connection:
+                await set_tenant_context(connection, tenant_id)
+                result = await connection.execute(
+                    update(trajectory_manifests)
+                    .where(
+                        trajectory_manifests.c.tenant_id == tenant_id,
+                        trajectory_manifests.c.trajectory_id == row["trajectory_id"],
+                        trajectory_manifests.c.manifest_sha256 == row["manifest_sha256"],
+                        trajectory_manifests.c.purged_at.is_(None),
+                    )
+                    .values(
+                        manifest_json={},
+                        manifest_sha256=tombstone_digest(
+                            "trajectory", tenant_id, row["trajectory_id"], purged_at
+                        ),
+                        purged_at=purged_at,
+                    )
+                    .returning(trajectory_manifests.c.trajectory_id)
+                )
+                if result.scalar_one_or_none() is not None:
+                    purged_ids.append(row["trajectory_id"])
+                else:
+                    changed += 1
+        return {
+            "status": "review_required" if review_ids or changed else "complete",
+            "purged": len(purged_ids),
+            "lineage_review_candidate_count": len(review_ids),
+            "lineage_review_candidate_ids_sha256": sha256(
+                json.dumps(sorted(review_ids), separators=(",", ":")).encode()
+            ).hexdigest(),
+            "changed_during_purge": changed,
+        }

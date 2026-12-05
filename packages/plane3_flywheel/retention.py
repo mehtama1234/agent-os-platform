@@ -22,6 +22,7 @@ from packages.core.database import (
 from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION
 from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
+from .artifact_tombstones import tombstone_digest
 
 
 def product_artifact_retention_deadline(tenant_id: str, *, now: datetime | None = None) -> str | None:
@@ -190,12 +191,7 @@ async def purge_expired_product_artifacts(
 
 
 def _tombstone_digest(kind: str, tenant_id: str, artifact_id: str, purged_at: str) -> str:
-    content = json.dumps(
-        {"kind": kind, "tenant_id": tenant_id, "artifact_id": artifact_id, "purged_at": purged_at},
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    return sha256(content.encode()).hexdigest()
+    return tombstone_digest(kind, tenant_id, artifact_id, purged_at)
 
 
 async def purge_expired_forgeproof_bundles(

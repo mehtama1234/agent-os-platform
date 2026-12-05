@@ -1903,6 +1903,158 @@ def test_grouped_split_registry_freezes_source_families_but_keeps_proposals_inel
     ).status_code == 409
 
 
+def test_source_family_withdrawal_purges_trajectory_and_split_payloads(tmp_path, monkeypatch):
+    import asyncio
+    import sqlite3
+
+    monkeypatch.setenv("AGENT_ENV", "test")
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_SANDBOX", "fixture")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"alpha":["owner"]}')
+    db_path = tmp_path / "trajectory-family-withdrawal.sqlite3"
+    app = create_app(
+        "sqlite+aiosqlite:///" + db_path.as_posix(),
+        {"alpha": {"owner": "alpha-owner-token"}},
+    )
+    from tests.unit.test_trajectory_manifest import make_manifest
+    from packages.plane3_flywheel.split_registry import GroupedSplit
+    from packages.core.database import Conflict
+
+    owner = {"Authorization": "Bearer alpha-owner-token"}
+    products = ("forgeproof", "vaultops", "citedesk", "scottystudio")
+    with TestClient(app) as client:
+        for family in ("family-train", "family-withdrawn"):
+            members = [
+                {
+                    "product": product,
+                    "record_id": f"{family}-{product}",
+                    "record_digest": "a" * 64,
+                    "record_version": "synthetic-v1",
+                }
+                for product in products
+            ]
+            registered = client.post(
+                f"/v1/source-families/{family}",
+                headers=owner,
+                json={
+                    "authority_ref": f"synthetic-authority-{family}",
+                    "authority_sha256": "b" * 64,
+                    "members": members,
+                },
+            )
+            assert registered.status_code == 201, registered.text
+
+        train = make_manifest(
+            "family-train-trajectory", tenant_id="alpha", source_family="family-train"
+        )
+        holdout = make_manifest(
+            "family-withdrawn-trajectory", tenant_id="alpha", source_family="family-withdrawn"
+        )
+        assert client.post(
+            "/v1/trajectories", headers=owner, json=train.model_dump(mode="json")
+        ).status_code == 201
+        assert client.post(
+            "/v1/trajectories", headers=owner, json=holdout.model_dump(mode="json")
+        ).status_code == 201
+        split = client.post(
+            "/v1/trajectory-splits",
+            headers=owner,
+            json={
+                "tenant_id": "alpha",
+                "split_id": "family-withdrawal-split",
+                "trajectory_ids": [train.trajectory_id, holdout.trajectory_id],
+                "holdout_source_families": ["family-withdrawn"],
+            },
+        )
+        assert split.status_code == 201, split.text
+        split_payload = split.json()["split"]
+
+        with sqlite3.connect(db_path) as connection:
+            connection.execute(
+                "INSERT INTO trajectory_manifests "
+                "(tenant_id, trajectory_id, manifest_sha256, manifest_json, created_at, purged_at) "
+                "VALUES (?, ?, ?, ?, ?, NULL)",
+                ("alpha", "legacy-lineage-review", "c" * 64, "{}", datetime.now(timezone.utc).isoformat()),
+            )
+            connection.execute(
+                "INSERT INTO trajectory_splits "
+                "(tenant_id, split_id, manifest_sha256, split_json, created_at, purged_at) "
+                "VALUES (?, ?, ?, ?, ?, NULL)",
+                ("alpha", "legacy-split-review", "d" * 64, "{}", datetime.now(timezone.utc).isoformat()),
+            )
+
+        withdrawn = client.post(
+            "/v1/source-families/family-withdrawn/withdraw",
+            headers=owner,
+            json={"reason": "synthetic trajectory lineage withdrawal"},
+        )
+        assert withdrawn.status_code == 200, withdrawn.text
+        result = withdrawn.json()
+        assert result["trajectory_manifests_purged"] == 1
+        assert result["trajectory_splits_purged"] == 1
+        assert result["trajectory_manifest_lineage_review"]["status"] == "review_required"
+        assert result["trajectory_manifest_lineage_review"]["candidate_count"] == 1
+        assert result["trajectory_split_lineage_review"]["status"] == "review_required"
+        assert result["trajectory_split_lineage_review"]["candidate_count"] == 1
+        assert re.fullmatch(
+            r"[a-f0-9]{64}",
+            result["trajectory_manifest_lineage_review"]["candidate_ids_sha256"],
+        )
+        assert re.fullmatch(
+            r"[a-f0-9]{64}",
+            result["trajectory_split_lineage_review"]["candidate_ids_sha256"],
+        )
+        assert client.get(
+            "/v1/trajectories/family-withdrawn-trajectory", headers=owner
+        ).status_code == 404
+        assert client.get(
+            "/v1/trajectory-splits/family-withdrawal-split", headers=owner
+        ).status_code == 404
+        assert client.get("/v1/trajectories/family-train-trajectory", headers=owner).status_code == 200
+        assert client.post(
+            "/v1/trajectories", headers=owner, json=holdout.model_dump(mode="json")
+        ).status_code == 409
+        replacement = make_manifest(
+            "replacement-for-withdrawn-family",
+            tenant_id="alpha",
+            source_family="family-withdrawn",
+        )
+        assert client.post(
+            "/v1/trajectories", headers=owner, json=replacement.model_dump(mode="json")
+        ).status_code == 409
+        with pytest.raises(Conflict, match="withdrawn source families"):
+            asyncio.run(
+                app.state.splits.put("alpha", GroupedSplit.model_validate(split_payload))
+            )
+
+    with sqlite3.connect(db_path) as connection:
+        manifest = connection.execute(
+            "SELECT manifest_json, purged_at FROM trajectory_manifests "
+            "WHERE tenant_id = ? AND trajectory_id = ?",
+            ("alpha", holdout.trajectory_id),
+        ).fetchone()
+        split_row = connection.execute(
+            "SELECT split_json, purged_at FROM trajectory_splits "
+            "WHERE tenant_id = ? AND split_id = ?",
+            ("alpha", "family-withdrawal-split"),
+        ).fetchone()
+        legacy_manifest = connection.execute(
+            "SELECT manifest_json, purged_at FROM trajectory_manifests "
+            "WHERE tenant_id = ? AND trajectory_id = ?",
+            ("alpha", "legacy-lineage-review"),
+        ).fetchone()
+        legacy_split = connection.execute(
+            "SELECT split_json, purged_at FROM trajectory_splits "
+            "WHERE tenant_id = ? AND split_id = ?",
+            ("alpha", "legacy-split-review"),
+        ).fetchone()
+    assert manifest[0] == "{}" and manifest[1] is not None
+    assert split_row[0] == "{}" and split_row[1] is not None
+    assert legacy_manifest == ("{}", None)
+    assert legacy_split == ("{}", None)
+
+
 def test_trajectory_revocation_blocks_future_training_and_revokes_published_job(api):
     from tests.unit.test_trajectory_manifest import make_manifest
 

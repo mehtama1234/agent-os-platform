@@ -366,6 +366,8 @@ def create_app(url=None, access=None):
     trajectories = TrajectoryStore(journal.engine)
     adjudication_receipts = VaultOpsReceiptStore(journal.engine)
     splits = SplitStore(journal.engine)
+    app.state.trajectories = trajectories
+    app.state.splits = splits
 
     tenant_header = APIKeyHeader(
         name="Authorization",
@@ -966,7 +968,7 @@ def create_app(url=None, access=None):
         body: SourceFamilyWithdrawalInput,
         auth=Depends(purpose_grantor),
     ):
-        """Withdraw a source family, purge linked CiteDesk evidence, ForgeProof bundles, trajectory integrity receipts, VaultOps studies/receipts, and verified ScottyStudio runs, and report the purge counts."""
+        """Withdraw a source family, purge linked CiteDesk evidence, ForgeProof bundles, trajectory manifests, splits and integrity receipts, VaultOps studies/receipts, and verified ScottyStudio runs, and report purge counts plus minimized lineage-review counts."""
         owner, actor = auth
         registration = await source_family_registry.withdraw(
             owner,
@@ -989,6 +991,10 @@ def create_app(url=None, access=None):
             integrity_receipts_purged = await integrity_index.purge_source_family(
                 owner, source_family_id
             )
+            trajectory_purge = await trajectories.purge_source_family(
+                owner, source_family_id
+            )
+            split_purge = await splits.purge_source_family(owner, source_family_id)
             vaultops_purge = await adjudication_receipts.purge_source_family(
                 owner, source_family_id
             )
@@ -999,11 +1005,31 @@ def create_app(url=None, access=None):
             )
         else:
             integrity_receipts_purged = 0
+            trajectory_purge = {"purged": 0, "status": "complete", "lineage_review_candidate_count": 0}
+            split_purge = {"purged": 0, "status": "complete", "lineage_review_candidate_count": 0}
             vaultops_purge = {"studies_purged": 0, "receipts_purged": 0}
             scottystudio_runs_purged = 0
         registration["citedesk_evidence_payloads_purged"] = citedesk_purged
         registration["forgeproof_bundles_purged"] = forgeproof_purged
         registration["trajectory_integrity_receipts_purged"] = integrity_receipts_purged
+        registration["trajectory_manifests_purged"] = trajectory_purge["purged"]
+        registration["trajectory_splits_purged"] = split_purge["purged"]
+        registration["trajectory_manifest_lineage_review"] = {
+            "status": trajectory_purge["status"],
+            "candidate_count": trajectory_purge["lineage_review_candidate_count"],
+            "candidate_ids_sha256": trajectory_purge.get(
+                "lineage_review_candidate_ids_sha256"
+            ),
+            "changed_during_purge": trajectory_purge.get("changed_during_purge", 0),
+        }
+        registration["trajectory_split_lineage_review"] = {
+            "status": split_purge["status"],
+            "candidate_count": split_purge["lineage_review_candidate_count"],
+            "candidate_ids_sha256": split_purge.get(
+                "lineage_review_candidate_ids_sha256"
+            ),
+            "changed_during_purge": split_purge.get("changed_during_purge", 0),
+        }
         registration["vaultops_studies_purged"] = vaultops_purge["studies_purged"]
         registration["vaultops_receipts_purged"] = vaultops_purge["receipts_purged"]
         registration["scottystudio_runs_purged"] = scottystudio_runs_purged
