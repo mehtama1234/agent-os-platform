@@ -73,8 +73,7 @@ async def purge_expired_product_artifacts(
             columns.extend(table.c[name] for name in (
                 "proposal_id", "product", "failure_family", "base_model", "skill_rule",
                 "baseline_pass_rate", "candidate_pass_rate", "baseline_mcc", "candidate_mcc",
-                "regressions", "status", "pruned_on_model", "last_marginal_lift",
-                "created_at", "updated_at",
+                "regressions", "status", "pruned_on_model", "last_marginal_lift", "updated_at",
             ))
         async with engine.connect() as conn:
             await set_tenant_context(conn, tenant_id)
@@ -106,14 +105,19 @@ async def purge_expired_product_artifacts(
             if deadline.astimezone(timezone.utc) > current:
                 continue
             if payload_column:
-                payload = mapping[payload_column]
+                payload = str(mapping[payload_column])
             else:
-                payload = json.dumps({name: mapping[name] for name in mapping if name != "retention_until"},
-                                     sort_keys=True, separators=(",", ":"), default=str)
+                payload = json.dumps(
+                    {name: mapping[name] for name in mapping if name != "retention_until"},
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    default=str,
+                )
             candidates.append({
                 "kind": kind, "table": table, "id_column": id_column,
+                "columns": columns, "payload_column": payload_column,
                 "artifact_id": mapping[id_column], "deadline": deadline_text,
-                "payload_sha256": sha256(str(payload).encode()).hexdigest(),
+                "payload_sha256": sha256(payload.encode()).hexdigest(),
             })
 
     purged = []
@@ -124,7 +128,7 @@ async def purge_expired_product_artifacts(
                 await set_tenant_context(conn, tenant_id)
                 id_column = table.c[item["id_column"]]
                 current_row = (await conn.execute(
-                    select(id_column, table.c.retention_until)
+                    select(*item["columns"])
                     .where(table.c.tenant_id == tenant_id, id_column == item["artifact_id"])
                     .with_for_update()
                 )).first()
@@ -134,6 +138,18 @@ async def purge_expired_product_artifacts(
                 if current_deadline is None and retention_days is None:
                     continue
                 if current_deadline is not None and current_deadline != item["deadline"]:
+                    continue
+                mapping = current_row._mapping
+                if item["payload_column"]:
+                    current_payload = str(mapping[item["payload_column"]])
+                else:
+                    current_payload = json.dumps(
+                        {name: mapping[name] for name in mapping if name != "retention_until"},
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        default=str,
+                    )
+                if sha256(current_payload.encode()).hexdigest() != item["payload_sha256"]:
                     continue
                 if retention_days is not None:
                     assigned = await conn.execute(

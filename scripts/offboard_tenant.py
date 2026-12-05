@@ -115,6 +115,8 @@ def run_tenant_database_offboarding(
                         "trajectory_integrity_receipt_tombstones_immutable_delete",
                     ),
                     ("forgeproof_bundles", "forgeproof_bundles_retention_delete"),
+                    ("closed_loop_cycles", "closed_loop_cycles_retention_delete"),
+                    ("fast_loop_patches", "fast_loop_patches_retention_delete"),
                     (
                         "product_artifact_tombstones",
                         "product_artifact_tombstones_immutable_delete",
