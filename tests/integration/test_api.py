@@ -246,12 +246,13 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         )
 
 
+@pytest.mark.parametrize("environment", ["staging", "production"])
 def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, environment
 ):
     import re
 
-    monkeypatch.setenv("AGENT_ENV", "production")
+    monkeypatch.setenv("AGENT_ENV", environment)
     token = "tenant-a-matrix-token-with-sufficient-length"
     app = create_app(
         "sqlite+aiosqlite:///" + (tmp_path / "route-matrix.sqlite3").as_posix(),

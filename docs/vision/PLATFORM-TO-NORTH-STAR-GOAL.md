@@ -265,7 +265,7 @@ deletion only after an owner supplies a per-tenant retention horizon. Legacy
 rows with missing or malformed timestamps remain for review. Commit `f1e8e52`
 passes all five CI jobs, including PostgreSQL RLS for the renamed legacy table.
 
-**Additional TITO hosted hold:** the production gate now covers the entire TITO
+**Additional TITO hosted hold:** the staging and production gate now covers the entire TITO
 namespace, including `/turns` and `/ingest`, as well as completions, run reads,
 and contextual evaluation. The dynamic OpenAPI route matrix proves all routes
 stay at 503 in staging/production, even if the separate trusted-proxy check
