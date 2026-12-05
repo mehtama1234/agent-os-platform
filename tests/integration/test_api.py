@@ -938,6 +938,7 @@ def test_tito_completion_requires_exact_inference_processing_and_retention_grant
 
 
 def test_tito_turn_capture_requires_exact_purpose_grants(api):
+    import sqlite3
     from uuid import uuid4
 
     body = {
@@ -977,6 +978,45 @@ def test_tito_turn_capture_requires_exact_purpose_grants(api):
     assert api.post(
         "/v1/tito/turns", json={**authorized, "output_token_ids": [74]}
     ).status_code == 403
+    api.app.state.purpose_consents.withdraw(
+        "alpha", "synthetic-operator", grant_ids["inference"], "synthetic read gate check"
+    )
+    unavailable = api.get("/v1/tito/runs/tito-capture-grant-run")
+    assert unavailable.status_code == 403
+    assert unavailable.headers["cache-control"] == "no-store"
+    database_path = api.app.state.journal.engine.url.database
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "INSERT INTO tito_turns (tenant_id, run_id, turn_index, payload, captured_at, purged_at) "
+            "VALUES (?, ?, ?, ?, ?, NULL)",
+            (
+                "alpha",
+                "legacy-unbound-run",
+                0,
+                json.dumps({"run_id": "legacy-unbound-run", "turn_index": 0, "prompt_token_ids": [1]}),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+        connection.execute(
+            "INSERT INTO tito_turns (tenant_id, run_id, turn_index, payload, captured_at, purged_at) "
+            "VALUES (?, ?, ?, ?, ?, NULL)",
+            (
+                "alpha",
+                "legacy-malformed-run",
+                0,
+                json.dumps(["malformed-shape"]),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+    unbound = api.get("/v1/tito/runs/legacy-unbound-run")
+    assert unbound.status_code == 403
+    assert unbound.headers["cache-control"] == "no-store"
+    malformed = api.get("/v1/tito/runs/legacy-malformed-run")
+    assert malformed.status_code == 403
+    run_list = api.get("/v1/tito/runs")
+    assert run_list.status_code == 200
+    assert run_list.json()["excluded_unavailable_run_count"] == 3
+    assert run_list.json()["runs"] == []
 
 
 

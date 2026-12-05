@@ -47,7 +47,11 @@ def _is_auth_enforced(request: Request) -> bool:
 
 def _require_tenant_match(request: Request, tenant_id: str, owner: str) -> None:
     if _is_auth_enforced(request) and tenant_id != owner:
-        raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+        raise HTTPException(
+            status_code=403,
+            detail="Cross-tenant access denied",
+            headers={"Cache-Control": "no-store"},
+        )
 
 
 def get_gateway() -> TitoGateway:
@@ -130,10 +134,15 @@ def _require_tito_grants(
         raise HTTPException(
             status_code=403,
             detail="Active exact-source inference, provider-processing, and retention grants are required",
+            headers={"Cache-Control": "no-store"},
         )
     ledger = getattr(request.app.state, "purpose_consents", None)
     if ledger is None:
-        raise HTTPException(status_code=503, detail="Purpose consent ledger is unavailable")
+        raise HTTPException(
+            status_code=503,
+            detail="Purpose consent ledger is unavailable",
+            headers={"Cache-Control": "no-store"},
+        )
     ids = {
         "inference": body.inference_grant_id,
         "provider_processing": body.provider_processing_grant_id,
@@ -143,6 +152,7 @@ def _require_tito_grants(
         raise HTTPException(
             status_code=403,
             detail="Active exact-source inference, provider-processing, and retention grants are required",
+            headers={"Cache-Control": "no-store"},
         )
     bindings = []
     for purpose, grant_id in ids.items():
@@ -157,6 +167,7 @@ def _require_tito_grants(
             raise HTTPException(
                 status_code=403,
                 detail="Active exact-source inference, provider-processing, and retention grants are required",
+                headers={"Cache-Control": "no-store"},
             )
         bindings.append({
             "purpose": purpose,
@@ -165,6 +176,66 @@ def _require_tito_grants(
             "source_sha256": source_sha256,
         })
     return bindings
+
+
+def _tito_turn_has_active_bindings(turn: dict[str, Any], owner: str, ledger) -> bool:
+    if not isinstance(turn, dict) or turn.get("_invalid_payload") is True:
+        return False
+    bindings = turn.get("purpose_grant_bindings")
+    source_ref = turn.get("source_ref")
+    source_sha256 = turn.get("source_sha256")
+    if (
+        not isinstance(bindings, list)
+        or len(bindings) != 3
+        or not isinstance(source_ref, str)
+        or not isinstance(source_sha256, str)
+        or len(source_sha256) != 64
+    ):
+        return False
+    required = {"inference", "provider_processing", "retention"}
+    if any(
+        not isinstance(binding, dict)
+        or set(binding) != {"purpose", "grant_id", "source_ref", "source_sha256"}
+        for binding in bindings
+    ):
+        return False
+    purposes = [binding["purpose"] for binding in bindings]
+    if any(not isinstance(purpose, str) for purpose in purposes) or set(purposes) != required:
+        return False
+    if any(
+        binding["source_ref"] != source_ref
+        or binding["source_sha256"] != source_sha256
+        or not isinstance(binding["grant_id"], str)
+        for binding in bindings
+    ):
+        return False
+    for binding in bindings:
+        try:
+            grant = ledger.get(owner, binding["grant_id"])
+        except Exception:
+            return False
+        if (
+            not isinstance(grant, dict)
+            or grant.get("status") != "active"
+            or grant.get("purpose") != binding["purpose"]
+            or grant.get("source_ref") != source_ref
+            or grant.get("source_sha256") != source_sha256
+        ):
+            return False
+    return True
+
+
+def _tito_run_has_active_bindings(turns: list[dict[str, Any]], owner: str, ledger) -> bool:
+    if not turns or not all(_tito_turn_has_active_bindings(turn, owner, ledger) for turn in turns):
+        return False
+    run_ids = [turn.get("run_id") for turn in turns]
+    turn_indexes = [turn.get("turn_index") for turn in turns]
+    return (
+        all(isinstance(run_id, str) for run_id in run_ids)
+        and len(set(run_ids)) == 1
+        and all(type(index) is int for index in turn_indexes)
+        and turn_indexes == list(range(len(turns)))
+    )
 
 
 class RecordTurnRequest(BaseModel):
@@ -268,7 +339,24 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     async def _prepare_run(request: Request, tenant: str, run_id: str) -> list[dict[str, Any]] | None:
         turns = await _stored_turns(request, tenant, run_id)
         if turns is None:
-            return None
+            try:
+                turns = get_gateway().get_run_telemetry(run_id).get("turns", [])
+            except KeyError:
+                return None
+        if turns:
+            ledger = getattr(request.app.state, "purpose_consents", None)
+            if ledger is None:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Purpose consent ledger is unavailable",
+                    headers={"Cache-Control": "no-store"},
+                )
+            if not _tito_run_has_active_bindings(turns, tenant, ledger):
+                raise HTTPException(
+                    status_code=403,
+                    detail="TITO run is unavailable without active exact-source grants",
+                    headers={"Cache-Control": "no-store"},
+                )
         get_gateway().replace_run(run_id, turns)
         if turns:
             _run_owners[run_id] = tenant
@@ -277,6 +365,15 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     async def _persist_turn(request: Request, tenant: str, result: dict[str, Any]) -> None:
         journal = getattr(request.app.state, "journal", None)
         if journal is None:
+            try:
+                turns = get_gateway().get_run_telemetry(result["run_id"])["turns"]
+            except KeyError:
+                return
+            for index, turn in enumerate(turns):
+                if turn.get("turn_index") == result.get("turn_index"):
+                    turns[index] = dict(result)
+                    break
+            get_gateway().replace_run(result["run_id"], turns)
             return
         try:
             await _turn_store.record(journal.engine, tenant, result)
@@ -332,12 +429,20 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         if body.tenant_id is not None:
             _require_tenant_match(request, body.tenant_id, owner)
         if _is_auth_enforced(request) and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
-            raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+            raise HTTPException(
+                status_code=403,
+                detail="Cross-tenant access denied",
+                headers={"Cache-Control": "no-store"},
+            )
         request_material = _completion_request_material(body, adapter)
         request_hash = _completion_request_sha256(request_material)
         purpose_consents = getattr(request.app.state, "purpose_consents", None)
         if purpose_consents is None:
-            raise HTTPException(status_code=503, detail="Purpose consent ledger is unavailable")
+            raise HTTPException(
+                status_code=503,
+                detail="Purpose consent ledger is unavailable",
+                headers={"Cache-Control": "no-store"},
+            )
         grant_ids = {
             "inference": body.inference_grant_id,
             "provider_processing": body.provider_processing_grant_id,
@@ -475,7 +580,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             _require_tenant_match(request, body.tenant_id, owner)
         enforced = _is_auth_enforced(request)
         if enforced and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
-            raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+            raise HTTPException(
+                status_code=403,
+                detail="Cross-tenant access denied",
+                headers={"Cache-Control": "no-store"},
+            )
         source_sha256 = _completion_request_sha256(_bound_capture_material(body))
         bindings = _require_tito_grants(request, owner, body, source_sha256)
         stored = await _prepare_run(request, owner, body.run_id)
@@ -536,7 +645,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             _require_tenant_match(request, body.tenant_id, owner)
         enforced = _is_auth_enforced(request)
         if enforced and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
-            raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+            raise HTTPException(
+                status_code=403,
+                detail="Cross-tenant access denied",
+                headers={"Cache-Control": "no-store"},
+            )
         source_sha256 = _completion_request_sha256(_bound_capture_material(body))
         bindings = _require_tito_grants(request, owner, body, source_sha256)
         stored = await _prepare_run(request, owner, body.run_id)
@@ -564,50 +677,107 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     @api.get("/runs")
     async def list_tito_runs(
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """List all runs tracked by the TITO gateway with KV-cache hit telemetry."""
+        response.headers["Cache-Control"] = "no-store"
         gw = get_gateway()
+        ledger = getattr(request.app.state, "purpose_consents", None)
+        if ledger is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Purpose consent ledger is unavailable",
+                headers={"Cache-Control": "no-store"},
+            )
         stored = await _stored_turns(request, owner)
+        excluded_runs = 0
         if stored is None:
-            runs = gw.list_runs()
+            summaries = gw.list_runs()
             if _is_auth_enforced(request):
-                runs = [r for r in runs if _run_owners.get(r["run_id"]) == owner]
+                summaries = [r for r in summaries if _run_owners.get(r["run_id"]) == owner]
+            runs = []
+            for summary in summaries:
+                turns = gw.get_run_telemetry(summary["run_id"]).get("turns", [])
+                if _tito_run_has_active_bindings(turns, owner, ledger):
+                    runs.append(summary)
+                else:
+                    excluded_runs += 1
         else:
             grouped: dict[str, list[dict[str, Any]]] = {}
             for turn in stored:
                 grouped.setdefault(turn["run_id"], []).append(turn)
-            runs = [gw.get_run_telemetry_for_turns(run_id, turns) for run_id, turns in grouped.items()]
+            runs = []
+            for run_id, turns in grouped.items():
+                if _tito_run_has_active_bindings(turns, owner, ledger):
+                    runs.append(gw.get_run_telemetry_for_turns(run_id, turns))
+                else:
+                    excluded_runs += 1
         return {
             "gateway": gw.capability_report()
             | {"sampling_checkpoint": gw.sampling_checkpoint},
             "runs": runs,
+            "excluded_unavailable_run_count": excluded_runs,
         }
 
     @api.get("/runs/{run_id}")
     async def get_tito_run(
         run_id: str,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Inspect token-exact KV-cache hit ratio, sequence extensions, and lineage for a run."""
+        response.headers["Cache-Control"] = "no-store"
         if _is_auth_enforced(request) and run_id in _run_owners and _run_owners[run_id] != owner:
-            raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+            raise HTTPException(
+                status_code=403,
+                detail="Cross-tenant access denied",
+                headers={"Cache-Control": "no-store"},
+            )
         stored = await _stored_turns(request, owner, run_id)
+        ledger = getattr(request.app.state, "purpose_consents", None)
+        if ledger is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Purpose consent ledger is unavailable",
+                headers={"Cache-Control": "no-store"},
+            )
         try:
             if stored is None:
                 telemetry = get_gateway().get_run_telemetry(run_id)
+                turns = telemetry.get("turns", [])
+                if not _tito_run_has_active_bindings(turns, owner, ledger):
+                    raise HTTPException(
+                        status_code=403,
+                        detail="TITO run is unavailable without active exact-source grants",
+                        headers={"Cache-Control": "no-store"},
+                    )
             elif stored:
+                if not _tito_run_has_active_bindings(stored, owner, ledger):
+                    raise HTTPException(
+                        status_code=403,
+                        detail="TITO run is unavailable without active exact-source grants",
+                        headers={"Cache-Control": "no-store"},
+                    )
                 telemetry = get_gateway().get_run_telemetry_for_turns(run_id, stored)
             else:
                 if _is_auth_enforced(request) and run_id in _run_owners and _run_owners[run_id] != owner:
-                    raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Cross-tenant access denied",
+                        headers={"Cache-Control": "no-store"},
+                    )
                 raise KeyError(run_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=f"Unknown TITO run: {run_id}") from exc
         if _is_auth_enforced(request):
             if _run_owners.get(run_id) not in (None, owner):
-                raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+                raise HTTPException(
+                    status_code=403,
+                    detail="Cross-tenant access denied",
+                    headers={"Cache-Control": "no-store"},
+                )
             telemetry["tenant_id"] = owner
         return telemetry
 
@@ -652,7 +822,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 )
             purpose_consents = getattr(request.app.state, "purpose_consents", None)
             if purpose_consents is None:
-                raise HTTPException(status_code=503, detail="Purpose consent ledger is unavailable")
+                raise HTTPException(
+                    status_code=503,
+                    detail="Purpose consent ledger is unavailable",
+                    headers={"Cache-Control": "no-store"},
+                )
             source_sha256 = digest({
                 "seed": body.seed,
                 "train_cases": train_cases,

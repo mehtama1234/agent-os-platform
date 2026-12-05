@@ -170,7 +170,11 @@ class TitoTurnStore:
     async def list_turns(
         self, engine: AsyncEngine, tenant_id: str, run_id: str | None = None
     ) -> list[dict[str, Any]]:
-        query = select(tito_turns.c.payload).where(
+        query = select(
+            tito_turns.c.run_id,
+            tito_turns.c.turn_index,
+            tito_turns.c.payload,
+        ).where(
             tito_turns.c.tenant_id == tenant_id,
             tito_turns.c.purged_at.is_(None),
         )
@@ -180,8 +184,23 @@ class TitoTurnStore:
         async with engine.connect() as connection:
             async with connection.begin():
                 await set_tenant_context(connection, tenant_id)
-                rows = (await connection.execute(query)).scalars().all()
-        return [dict(row) for row in rows]
+                rows = (await connection.execute(query)).all()
+        turns = []
+        for row in rows:
+            payload = row.payload
+            if (
+                not isinstance(payload, dict)
+                or payload.get("run_id") != row.run_id
+                or payload.get("turn_index") != row.turn_index
+            ):
+                marker = dict(payload) if isinstance(payload, dict) else {}
+                marker["run_id"] = row.run_id
+                marker["turn_index"] = row.turn_index
+                marker["_invalid_payload"] = True
+                turns.append(marker)
+            else:
+                turns.append(dict(payload))
+        return turns
 
 
 class PayloadExpired(Exception):

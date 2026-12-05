@@ -112,8 +112,10 @@ inference, provider-processing, and retention grants. Withdraw each grant and
 verify the bound turn and linked local provider response are scrubbed to
 no-resample tombstones before the withdrawal returns. Legacy turn/ingest rows
 without exact grant bindings must appear in retention review; do not invent
-grants for them. All TITO hosted routes remain held pending external authority
-and provider deletion evidence.
+grants for them. For an expired grant before its cleanup sweep, confirm an
+individual run read returns `403` and the run is omitted from the list with only
+the unavailable-run count incremented. All TITO hosted routes remain held
+pending external authority and provider deletion evidence.
 Export the protected provider checkpoint worklist with
 `python3 -m scripts.export_provider_checkpoint_worklist --tenant TENANT --out /secure/path/worklist.json`.
 Use the stable `worklist_sha256` printed by that command (it excludes the

@@ -2506,6 +2506,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -2536,6 +2540,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -2543,7 +2551,7 @@ paths:
                 additionalProperties: true
                 title: Response Get Tito Run V1 Tito Runs  Run Id  Get
         '403':
-          description: The selected TITO run belongs to another tenant
+          description: The selected TITO run belongs to another tenant or lacks active exact-source grants
         '404':
           description: The selected TITO run was not found for this tenant
         '503':
