@@ -741,6 +741,99 @@ def test_supplied_evaluation_and_ablation_data_require_exact_grant(api):
     assert api.post("/v1/skills/ablate").status_code == 200
 
 
+def test_tito_contextual_evaluation_requires_exact_grant_for_custom_cases(api):
+    from uuid import uuid4
+
+    train_cases = [
+        {
+            "features": {"discrepancy_cents": 4000, "duplicate_ticket": 1},
+            "label": "needs_review",
+        },
+        {
+            "features": {"discrepancy_cents": 2500, "duplicate_ticket": 1},
+            "label": "needs_review",
+        },
+        {"features": {"discrepancy_cents": 0, "duplicate_ticket": 0}, "label": "matched"},
+        {"features": {"discrepancy_cents": 0, "duplicate_ticket": 0}, "label": "matched"},
+    ]
+    holdout_cases = [
+        {
+            "features": {"discrepancy_cents": 3000, "duplicate_ticket": 1},
+            "label": "needs_review",
+        },
+        {"features": {"discrepancy_cents": 0, "duplicate_ticket": 0}, "label": "matched"},
+        {
+            "features": {"discrepancy_cents": 1500, "duplicate_ticket": 1},
+            "label": "needs_review",
+        },
+        {"features": {"discrepancy_cents": 0, "duplicate_ticket": 0}, "label": "matched"},
+    ]
+    source_ref = "contextual-eval-synthetic-v1"
+    source_payload = {
+        "seed": 23,
+        "train_cases": train_cases,
+        "holdout_cases": holdout_cases,
+    }
+    source_sha256 = digest(source_payload)
+    grant_id = uuid4().hex
+    custom_body = {
+        **source_payload,
+        "source_ref": source_ref,
+        "evaluation_grant_id": grant_id,
+    }
+    url = "/v1/tito/contextual-learner/evaluate"
+    missing_grant = {
+        key: value for key, value in custom_body.items() if key != "evaluation_grant_id"
+    }
+    assert api.post(url, json=missing_grant).status_code == 403
+    api.app.state.purpose_consents.create(
+        "alpha",
+        "synthetic-operator",
+        {
+            "grant_id": grant_id,
+            "purpose": "evaluation",
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+            "agreement_ref": "synthetic-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+        },
+    )
+    authorized = api.post(url, json=custom_body)
+    assert authorized.status_code == 200, authorized.text
+    assert authorized.headers["cache-control"] == "no-store"
+    assert authorized.json()["source_sha256"] == source_sha256
+    assert authorized.json()["purpose"] == "evaluation"
+    assert api.post(url, json={**custom_body, "seed": 24}).status_code == 403
+    beta_grant_id = uuid4().hex
+    api.app.state.purpose_consents.create(
+        "beta",
+        "synthetic-operator",
+        {
+            "grant_id": beta_grant_id,
+            "purpose": "evaluation",
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+            "agreement_ref": "synthetic-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+        },
+    )
+    beta_request = {
+        **source_payload,
+        "source_ref": source_ref,
+        "evaluation_grant_id": beta_grant_id,
+    }
+    assert api.post(url, json=beta_request).status_code == 403
+    mixed_demo = {"use_demo_dataset": True, "train_cases": train_cases}
+    assert api.post(url, json=mixed_demo).status_code == 422
+    demo = api.post(url, json={"seed": 42, "use_demo_dataset": True})
+    assert demo.status_code == 200, demo.text
+    assert demo.headers["cache-control"] == "no-store"
+    api.app.state.purpose_consents.withdraw(
+        "alpha", "synthetic-operator", grant_id, "synthetic test withdrawal"
+    )
+    assert api.post(url, json=custom_body).status_code == 403
+
+
 def test_trajectory_integrity_route_checks_supported_record_without_granting_eligibility(
     api, monkeypatch
 ):

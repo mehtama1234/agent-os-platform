@@ -2441,6 +2441,7 @@ paths:
         holdout cases.
       operationId: evaluate_contextual_learner_v1_tito_contextual_learner_evaluate_post
       requestBody:
+        description: Custom train and holdout cases require source_ref and evaluation_grant_id bound to the canonical effective case-and-seed payload. The explicit fixed synthetic demo cannot be mixed with supplied cases.
         content:
           application/json:
             schema:
@@ -3592,6 +3593,53 @@ components:
       - reason_code
       title: ProviderDeletionEvidenceReviewInput
       title: CiteDeskEvidenceRequest
+    ContextualEvalRequest:
+      type: object
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        seed:
+          type: integer
+          default: 42
+        train_cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabeledCase'
+          default: []
+        holdout_cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabeledCase'
+          default: []
+        use_demo_dataset:
+          type: boolean
+          default: false
+        source_ref:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Opaque source identifier bound by the evaluation grant.
+        evaluation_grant_id:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+          description: Active evaluation grant bound to the effective train/holdout data and seed digest.
+      description: Custom train and holdout cases require an active exact evaluation grant. The fixed synthetic demo dataset is grant-free and cannot be mixed with supplied cases.
+      title: ContextualEvalRequest
+    LabeledCase:
+      type: object
+      properties:
+        features:
+          type: object
+          additionalProperties: true
+        label:
+          type: string
+          minLength: 1
+      required:
+      - features
+      - label
+      title: LabeledCase
     PurposeGrantInput:
       properties:
         grant_id:

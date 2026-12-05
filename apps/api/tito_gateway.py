@@ -7,7 +7,7 @@ import hashlib
 import json
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from packages.plane2_verification.tito_gateway import (
@@ -16,6 +16,7 @@ from packages.plane2_verification.tito_gateway import (
     TitoGateway,
 )
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
+from packages.plane1_execution.tool_dispatch import digest
 from .tito_proxy import HttpTitoProxy
 from .tito_store import DuplicateTurn, IdempotencyConflict, PayloadExpired, TitoTurnStore
 from .shadow_contract import PilotError
@@ -106,6 +107,17 @@ class ContextualEvalRequest(BaseModel):
     train_cases: list[LabeledCase] = Field(default_factory=list)
     holdout_cases: list[LabeledCase] = Field(default_factory=list)
     use_demo_dataset: bool = False
+    source_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=256,
+        description="Opaque source identifier bound by the evaluation grant",
+    )
+    evaluation_grant_id: str | None = Field(
+        default=None,
+        pattern=r"^[a-f0-9]{32}$",
+        description="Active evaluation grant bound to the effective cases and seed digest",
+    )
 
 
 class CompletionRequest(BaseModel):
@@ -392,26 +404,73 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     def evaluate_contextual_learner(
         body: ContextualEvalRequest,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Fit and evaluate the deterministic contextual policy learner on holdout cases."""
+        response.headers["Cache-Control"] = "no-store"
         if body.tenant_id is not None:
             _require_tenant_match(request, body.tenant_id, owner)
+        if body.use_demo_dataset and (body.train_cases or body.holdout_cases):
+            raise HTTPException(
+                status_code=422,
+                detail="The synthetic demo dataset cannot be mixed with supplied contextual cases",
+            )
         train_cases = (
             _DEMO_TRAIN_CASES
-            if body.use_demo_dataset and not body.train_cases
+            if body.use_demo_dataset
             else [case.model_dump() for case in body.train_cases]
         )
         holdout_cases = (
             _DEMO_HOLDOUT_CASES
-            if body.use_demo_dataset and not body.holdout_cases
+            if body.use_demo_dataset
             else [case.model_dump() for case in body.holdout_cases]
         )
+        binding = None
+        using_demo = body.use_demo_dataset
+        if not using_demo:
+            if not train_cases or not holdout_cases:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Custom contextual evaluation requires both train and holdout cases",
+                )
+            if not body.source_ref or not body.evaluation_grant_id:
+                raise HTTPException(
+                    status_code=403,
+                    detail="An exact evaluation grant is required for supplied contextual cases",
+                )
+            purpose_consents = getattr(request.app.state, "purpose_consents", None)
+            if purpose_consents is None:
+                raise HTTPException(status_code=503, detail="Purpose consent ledger is unavailable")
+            source_sha256 = digest({
+                "seed": body.seed,
+                "train_cases": train_cases,
+                "holdout_cases": holdout_cases,
+            })
+            grant = purpose_consents.get(owner, body.evaluation_grant_id)
+            if (
+                grant is None
+                or grant["status"] != "active"
+                or grant["purpose"] != "evaluation"
+                or grant["source_ref"] != body.source_ref
+                or grant["source_sha256"] != source_sha256
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Evaluation grant does not authorize these exact contextual cases",
+                )
+            binding = {
+                "source_ref": body.source_ref,
+                "source_sha256": source_sha256,
+                "purpose": "evaluation",
+            }
         try:
             learner = ContextualPolicyLearner(seed=body.seed)
             result = learner.fit_and_evaluate(train_cases=train_cases, holdout_cases=holdout_cases)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if binding is not None:
+            result.update(binding)
         if _is_auth_enforced(request):
             result["tenant_id"] = owner
         return result

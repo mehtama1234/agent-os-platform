@@ -153,6 +153,8 @@ CiteDesk exact-purpose increment: caller-supplied documents for query, policy re
 
 Scoring exact-purpose increment (ADR-051): `/v1/evals/score` and supplied-body `/v1/skills/ablate` now require an active tenant evaluation grant over the canonical, default-applied request payload. Responses return the source binding and `no-store`; missing, changed, expired, withdrawn, wrong-purpose, and cross-tenant grants fail closed. The no-body ablation fixture remains synthetic and local. Both routes remain at 503 in staging/production; the grant is an operator attestation and does not establish external authority or enable promotion.
 
+TITO contextual-evaluation increment (ADR-052): custom train and holdout cases now require an active tenant evaluation grant bound to both normalized case sets and the learner seed. Dataset mixing with the fixed demo fixtures is rejected. The explicit synthetic demo path remains local and grant-free; every hosted TITO route remains at 503. This does not qualify an inference provider or authorize training.
+
 ### M4 — Field readiness
 
 Deliver repeatable provisioning and import/consent contracts, SLO and kill telemetry, incident and deletion runbooks, and exact account-owner steps for the first three partner studies. This milestone prepares a safe field process; it does not claim that partners have signed, data is authorized, or studies have run. Begin with one study and use its evidence to decide whether to advance the other two.
