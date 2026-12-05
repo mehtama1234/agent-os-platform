@@ -86,7 +86,7 @@ consent, adjudication, external deletion, or measured business value.
 | Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | GitHub Actions run #89 passes the restore fixture, tenant offboarding, ADR-038 current-worklist evidence binding, and all other CI jobs. Hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
 | M3 trajectory evidence index | Repo-only receipts exist; ADR-031 adds manifest-bound receipt expiry and hash-tombstone purge. ADR-032 adds tenant-approved ForgeProof deadlines, fail-closed verification after expiry, legacy deadline assignment, and hash-tombstone purge. Semantics, exact per-route purpose enforcement, full revocation fanout, and eligibility remain open | End-to-end positive/negative route matrix, real source lineage and independent outcomes, immediate downstream invalidation/erasure, grouped held-out evaluation and calibrated reporting |
 | M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests, full local checks, and GitHub Actions run #49. No provider account or customer data has been accessed. | Account-owner read-only scope verification and completeness/freshness/cohort rehearsal |
-| Data retention and revocation | Application-side purge/revocation, restore quarantine, current-worklist-bound provider evidence intake/review (ADR-038), and owner custody attestation (ADR-039) pass synthetic CI through run #89. These software records do not establish provider deletion, offsite custody controls, or external-copy deletion. | Hosted owner rehearsal and independent evidence for each provider, backup, log, and export copy; complete remaining store/route fanout and compare-and-delete checks |
+| Data retention and revocation | Application-side purge/revocation, restore quarantine, current-worklist-bound provider evidence intake/review (ADR-038), owner custody attestation (ADR-039), study-scoped telemetry cleanup (ADR-048), and an explicit legacy-counter purge horizon pass synthetic CI through run #47529105724. These software records do not establish provider deletion, offsite custody controls, or external-copy deletion. | Hosted owner rehearsal and independent evidence for each provider, backup, log, and export copy; complete remaining store/route fanout and compare-and-delete checks |
 | SLO alerting and incident operations | Tenant metrics and configurable thresholds now have a signed webhook outbox with retry and tenant RLS; named on-call and hosted exercises remain open | Delivery/retry tests, approved receiver, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
 | Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs/logprobs, retries, no-resample behavior, latency, cost, and retention |
 | Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
@@ -257,6 +257,20 @@ outside the repository with archive/manifest digests, a hashed storage locator,
 owner, retention deadline, and explicit owner control declarations. This is an
 owner attestation only: remote controls and external-copy deletion remain
 unverified until independently evidenced.
+
+**Additional telemetry lifecycle slice (ADR-048):** new VaultOps study counters
+are bound to the exact study key and removed with study purge. Historical tenant
+totals remain unbound; their migration adoption timestamp supports dry-run/apply
+deletion only after an owner supplies a per-tenant retention horizon. Legacy
+rows with missing or malformed timestamps remain for review. Commit `f1e8e52`
+passes all five CI jobs, including PostgreSQL RLS for the renamed legacy table.
+
+**Additional TITO hosted hold:** the production gate now covers the entire TITO
+namespace, including `/turns` and `/ingest`, as well as completions, run reads,
+and contextual evaluation. The dynamic OpenAPI route matrix proves all routes
+stay at 503 in staging/production, even if the separate trusted-proxy check
+changes. This keeps hosted capture closed until exact-purpose enforcement and
+provider qualification are established.
 
 **Additional lifecycle slice (ADR-033):** Closed-Loop cycles and Fast-Loop patches
 now carry explicit tenant deadlines when `PRODUCT_ARTIFACT_RETENTION_DAYS` is

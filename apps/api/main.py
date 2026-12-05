@@ -559,7 +559,10 @@ def create_app(url=None, access=None):
             path.startswith("/v1/rl/jobs/") and not path.endswith("/interrupt")
         ):
             return True
-        if under("/v1/tito/runs"):
+        # Every TITO operation can accept, expose, or derive from token-exact
+        # partner data. Keep capture and ingest under the same explicit hold as
+        # provider completions, run reads, and contextual evaluation.
+        if under("/v1/tito"):
             return True
         if under("/v1/platform/closed-loop"):
             return True
@@ -570,8 +573,6 @@ def create_app(url=None, access=None):
             return True
         # These routes accept user or partner material, invoke a model, or persist simulated outcomes.
         gated = {
-            ("POST", "/v1/tito/completions"),
-            ("POST", "/v1/tito/contextual-learner/evaluate"),
             ("POST", "/v1/skills/ablate"),
             ("POST", "/v1/evals/score"),
             ("POST", "/v1/platform/closed-loop/run"),
