@@ -129,9 +129,11 @@ invalidation rows only; remote checkpoints, other stores, backups, logs, and
 exports remain open lifecycle work.
 
 **Next repo-owned M4 work:** extend lifecycle/revocation fanout across the remaining
-identified persistent stores, especially receipt, product, release-state, provider
-and backup artifacts, with dry-run/apply evidence and cross-tenant tests. Exercise
-the owner-operated restore purge against a controlled restored target and record
-the release handoff. In parallel, close alert delivery, on-call, queue
-freshness, and incident/deletion/restore rehearsal artifacts. Keep the hosted gate
-closed until those controls and the required external account evidence are proven.
+identified persistent stores, especially receipts, product/release state, provider
+artifacts, and backup manifests, with dry-run/apply evidence and cross-tenant tests.
+Exercise the restore purge and tenant offboarding commands against a controlled
+PostgreSQL fixture, then record the release handoff. The repo now has signed SLO
+alert delivery and a tenant database offboarding path; approved hosted receivers,
+named on-call owners, queue/import freshness measurements, external-copy deletion,
+and incident/deletion/restore rehearsals remain open. Keep the hosted gate closed
+until those controls and required account-owner evidence are proven.

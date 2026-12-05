@@ -1123,6 +1123,35 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert recovery_result.returncode == 0, recovery_result.stderr
         assert "1 ineligible job payloads scrubbed" in recovery_result.stdout
         assert archive.stat().st_size > 0
+
+        from scripts.offboard_tenant import run_tenant_database_offboarding
+
+        offboard_dry_run = run_tenant_database_offboarding(
+            admin_dsn, make_url(admin_dsn).database, "tenant-a"
+        )
+        assert offboard_dry_run["mode"] == "dry_run"
+        assert offboard_dry_run["candidate_rows"] > 0
+        assert offboard_dry_run["external_cleanup_verified"] is False
+        assert offboard_dry_run["deleted_rows"] == 0
+        offboard_apply = run_tenant_database_offboarding(
+            admin_dsn,
+            make_url(admin_dsn).database,
+            "tenant-a",
+            apply=True,
+            confirm_tenant="tenant-a",
+            writers_stopped=True,
+            recovery_backup_verified=True,
+        )
+        assert offboard_apply["deleted_rows"] == offboard_dry_run["candidate_rows"]
+        with psycopg.connect(admin_dsn) as admin_connection:
+            tenant_a_rows = admin_connection.execute(
+                "SELECT count(*) FROM run_journal WHERE tenant = %s", ("tenant-a",)
+            ).fetchone()[0]
+            tenant_b_rows = admin_connection.execute(
+                "SELECT count(*) FROM run_journal WHERE tenant = %s", ("tenant-b",)
+            ).fetchone()[0]
+        assert tenant_a_rows == 0
+        assert tenant_b_rows > 0
     finally:
         asyncio.run(journal.engine.dispose())
         pilot.engine.dispose()
