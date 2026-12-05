@@ -17,25 +17,30 @@ matrix test or documented safe-control exception.
 
 Keep the hosted path policy in a pure, testable route classifier used by the
 middleware. Build the route matrix from the actual registered FastAPI routes and
-exercise each method/path pair in staging with tenant authentication. Protected
-operations must return 503 with `Cache-Control: no-store`. Exact exceptions are
-the fixed, checked-in CiteDesk synthetic corpus read and the query-preparation
-and exact-grant-controlled query routes defined by ADR-070. Both CiteDesk
-read/query responses are tenant-authenticated and `no-store`. The write-safe
-trajectory revocation, VaultOps kill switch, and RL-job interruption remain
-available. The same route-specific rules apply in local development, while
-staging and production stay equivalent and fail closed for every other route in
-the protected data-bearing namespaces.
+exercise each method/path pair in staging and production with tenant
+authentication. Protected operations must return 503 with `Cache-Control:
+no-store`. Hosted CiteDesk
+exceptions are the fixed, checked-in synthetic corpus read, query execution
+under ADR-070's exact evaluation grant, policy resolution and grounding
+verification under ADR-071's full operation snapshots, and their non-persistent
+preparation routes. These routes remain tenant-authenticated and `no-store`.
+The write-safe trajectory revocation, VaultOps kill switch, and RL-job
+interruption remain available. Staging and production use equivalent route
+rules. Local development intentionally bypasses the hosted hold for synthetic
+fixtures; this is not a hosted qualification. Every other route in the
+protected data-bearing namespaces remains held until its own exact-purpose
+controls are reviewed and classified.
 
 ## Consequences
 
 - Adding a route to a protected namespace automatically adds it to the matrix.
 - A route or method policy change requires updating the exception or coverage
   expectation alongside its exact-purpose controls.
-- The static CiteDesk corpus is synthetic fixture content; this exception does
-  not apply to requests containing user-supplied questions, claims, or documents.
-- Query preparation and exact request-time evaluation authorization are defined
-  and tested by ADR-070.
+- The static CiteDesk corpus is synthetic fixture content. Query, policy, and
+  grounding operations require request-time exact-purpose authorization;
+  preparation routes are non-persistent and return no-store responses.
+- Policy and grounding grants bind the complete operation snapshot, as specified
+  by ADR-071. Persisted CiteDesk evidence routes remain held under ADR-072/073.
 - This proves application policy coverage only. It does not qualify live
   consent, hosted operations, partner authority, or external deletion.
 - No hosted gate is relaxed by this decision.
