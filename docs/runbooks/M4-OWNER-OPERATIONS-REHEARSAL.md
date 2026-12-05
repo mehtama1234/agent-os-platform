@@ -151,6 +151,12 @@ grants for them. For an expired grant before its cleanup sweep, confirm an
 individual run read returns `403` and the run is omitted from the list with only
 the unavailable-run count incremented. All TITO hosted routes remain held
 pending external authority and provider deletion evidence.
+The durable capture transaction rechecks and locks all three exact grants;
+grant withdrawal takes the same grant-row lock. If a completion returns after
+revocation, the turn is not persisted, the local provider response is cleared,
+and its request identity is tombstoned against resampling. This does not resolve
+provider-side work that is still in flight; keep cleanup under review until the
+provider operation settles and its local cache state is reconciled.
 Export the protected provider checkpoint worklist with
 `python3 -m scripts.export_provider_checkpoint_worklist --tenant TENANT --out /secure/path/worklist.json`.
 Use the stable `worklist_sha256` printed by that command (it excludes the

@@ -18,7 +18,13 @@ from packages.plane2_verification.tito_gateway import (
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
 from packages.plane1_execution.tool_dispatch import digest
 from .tito_proxy import HttpTitoProxy
-from .tito_store import DuplicateTurn, IdempotencyConflict, PayloadExpired, TitoTurnStore
+from .tito_store import (
+    DuplicateTurn,
+    IdempotencyConflict,
+    InactivePurposeGrant,
+    PayloadExpired,
+    TitoTurnStore,
+)
 from .shadow_contract import PilotError
 
 HOSTED_PURPOSE_RESPONSES = {
@@ -377,6 +383,12 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             return
         try:
             await _turn_store.record(journal.engine, tenant, result)
+        except InactivePurposeGrant as exc:
+            raise HTTPException(
+                status_code=403,
+                detail="TITO turn grants became unavailable before persistence",
+                headers={"Cache-Control": "no-store"},
+            ) from exc
         except DuplicateTurn as exc:
             raise HTTPException(status_code=409, detail="TITO turn already exists; refresh the run before retrying.") from exc
         _run_owners[result["run_id"]] = tenant
@@ -483,7 +495,16 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                     body.turn_index,
                     request_hash,
                     stable_request_id,
+                    source_ref=body.source_ref,
+                    source_sha256=request_hash,
+                    purpose_grant_bindings=grant_bindings,
                 )
+            except InactivePurposeGrant as exc:
+                raise HTTPException(
+                    status_code=403,
+                    detail="TITO turn grants became unavailable before provider dispatch",
+                    headers={"Cache-Control": "no-store"},
+                ) from exc
             except IdempotencyConflict as exc:
                 raise HTTPException(status_code=409, detail="TITO turn request identity was reused with different input.") from exc
             if completion_state.status == "payload_expired":
@@ -528,6 +549,12 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 raise HTTPException(
                     status_code=410,
                     detail="This TITO turn payload expired; its request identity is retained to prevent resampling.",
+                ) from exc
+            except InactivePurposeGrant as exc:
+                raise HTTPException(
+                    status_code=403,
+                    detail="TITO turn grants became unavailable before persistence",
+                    headers={"Cache-Control": "no-store"},
                 ) from exc
             except (DuplicateTurn, IdempotencyConflict) as exc:
                 raise HTTPException(status_code=409, detail="TITO completion could not be committed; retry the identical request.") from exc

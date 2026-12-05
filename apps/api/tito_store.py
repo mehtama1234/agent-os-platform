@@ -7,7 +7,13 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from packages.core.database import set_tenant_context, tito_requests, tito_turns
+from packages.core.database import (
+    set_tenant_context,
+    tito_provider_calls,
+    tito_requests,
+    tito_turns,
+)
+from .purpose_consent import purpose_consent_grants, purpose_consent_withdrawals
 
 
 class DuplicateTurn(Exception):
@@ -16,6 +22,95 @@ class DuplicateTurn(Exception):
 
 class IdempotencyConflict(Exception):
     """The same tenant/run/turn was reused with a different inference request."""
+
+
+class InactivePurposeGrant(Exception):
+    """A TITO payload's exact-purpose grants became inactive before persistence."""
+
+
+_TITO_PURPOSES = {"inference", "provider_processing", "retention"}
+
+
+async def _lock_active_tito_grants(connection, tenant_id: str, payload: dict[str, Any]) -> None:
+    source_ref = payload.get("source_ref")
+    source_sha256 = payload.get("source_sha256")
+    bindings = payload.get("purpose_grant_bindings")
+    # Preserve legacy/local synthetic rows so retention review can identify them;
+    # every API path that captures governed TITO data supplies this binding tuple.
+    if source_ref is None and source_sha256 is None and bindings is None:
+        return
+    if (
+        not isinstance(source_ref, str)
+        or not source_ref
+        or not isinstance(source_sha256, str)
+        or len(source_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in source_sha256)
+        or not isinstance(bindings, list)
+        or len(bindings) != len(_TITO_PURPOSES)
+        or any(
+            not isinstance(binding, dict)
+            or set(binding) != {"purpose", "grant_id", "source_ref", "source_sha256"}
+            for binding in bindings
+        )
+    ):
+        raise InactivePurposeGrant
+    if (
+        any(
+            not isinstance(binding["purpose"], str)
+            or not isinstance(binding["grant_id"], str)
+            or not isinstance(binding["source_ref"], str)
+            or not isinstance(binding["source_sha256"], str)
+            for binding in bindings
+        )
+        or {binding["purpose"] for binding in bindings} != _TITO_PURPOSES
+        or len({binding["grant_id"] for binding in bindings}) != len(_TITO_PURPOSES)
+        or any(
+            not binding["grant_id"]
+            or binding["source_ref"] != source_ref
+            or binding["source_sha256"] != source_sha256
+            for binding in bindings
+        )
+    ):
+        raise InactivePurposeGrant
+
+    # A stable lock order lets concurrent capture commits serialize safely.
+    for binding in sorted(bindings, key=lambda value: value["grant_id"]):
+        grant = (
+            await connection.execute(
+                select(purpose_consent_grants)
+                .where(
+                    purpose_consent_grants.c.tenant_id == tenant_id,
+                    purpose_consent_grants.c.grant_id == binding["grant_id"],
+                )
+                .with_for_update()
+            )
+        ).mappings().one_or_none()
+        withdrawal = (
+            await connection.execute(
+                select(purpose_consent_withdrawals.c.grant_id).where(
+                    purpose_consent_withdrawals.c.tenant_id == tenant_id,
+                    purpose_consent_withdrawals.c.grant_id == binding["grant_id"],
+                )
+            )
+        ).scalar_one_or_none()
+        if (
+            grant is None
+            or withdrawal is not None
+            or grant["purpose"] != binding["purpose"]
+            or grant["source_ref"] != source_ref
+            or grant["source_sha256"] != source_sha256
+        ):
+            raise InactivePurposeGrant
+        try:
+            expires_at = datetime.fromisoformat(grant["expires_at"])
+        except (TypeError, ValueError) as exc:
+            raise InactivePurposeGrant from exc
+        if (
+            expires_at.tzinfo is None
+            or expires_at.utcoffset() is None
+            or expires_at.astimezone(timezone.utc) <= datetime.now(timezone.utc)
+        ):
+            raise InactivePurposeGrant
 
 
 class CompletionPending(Exception):
@@ -39,12 +134,25 @@ class TitoTurnStore:
         request_hash: str,
         request_id: str,
         *,
+        source_ref: str | None = None,
+        source_sha256: str | None = None,
+        purpose_grant_bindings: list[dict[str, str]] | None = None,
         _retry_race: bool = True,
     ) -> CompletionState:
         now = datetime.now(timezone.utc).isoformat()
         try:
             async with engine.begin() as connection:
                 await set_tenant_context(connection, tenant_id)
+                if purpose_grant_bindings is not None:
+                    await _lock_active_tito_grants(
+                        connection,
+                        tenant_id,
+                        {
+                            "source_ref": source_ref,
+                            "source_sha256": source_sha256,
+                            "purpose_grant_bindings": purpose_grant_bindings,
+                        },
+                    )
                 query = select(tito_requests).where(
                     tito_requests.c.tenant_id == tenant_id,
                     tito_requests.c.run_id == run_id,
@@ -88,7 +196,15 @@ class TitoTurnStore:
             if not _retry_race:
                 raise
             return await self.begin_completion(
-                engine, tenant_id, run_id, turn_index, request_hash, request_id,
+                engine,
+                tenant_id,
+                run_id,
+                turn_index,
+                request_hash,
+                request_id,
+                source_ref=source_ref,
+                source_sha256=source_sha256,
+                purpose_grant_bindings=purpose_grant_bindings,
                 _retry_race=False,
             )
 
@@ -101,6 +217,7 @@ class TitoTurnStore:
     ) -> dict[str, Any]:
         now = datetime.now(timezone.utc).isoformat()
         run_id, turn_index = result["run_id"], result["turn_index"]
+        inactive_grant = False
         try:
             async with engine.begin() as connection:
                 await set_tenant_context(connection, tenant_id)
@@ -118,28 +235,55 @@ class TitoTurnStore:
                     raise IdempotencyConflict
                 if request["purged_at"] is not None:
                     raise PayloadExpired
-                if request["status"] == "succeeded":
+                try:
+                    await _lock_active_tito_grants(connection, tenant_id, result)
+                except InactivePurposeGrant:
+                    inactive_grant = True
+                    await connection.execute(
+                        update(tito_provider_calls)
+                        .where(
+                            tito_provider_calls.c.tenant_id == tenant_id,
+                            tito_provider_calls.c.request_id == request["upstream_request_id"],
+                            tito_provider_calls.c.status == "succeeded",
+                        )
+                        .values(
+                            status="expired",
+                            response_payload=None,
+                            updated_at=now,
+                        )
+                    )
+                    await connection.execute(
+                        update(tito_requests)
+                        .where(where)
+                        .values(purged_at=now, updated_at=now)
+                    )
+                if inactive_grant:
+                    pass
+                elif request["status"] == "succeeded":
                     stored = await connection.execute(select(tito_turns.c.payload).where(
                         tito_turns.c.tenant_id == tenant_id,
                         tito_turns.c.run_id == run_id,
                         tito_turns.c.turn_index == turn_index,
                     ))
                     return dict(stored.scalar_one())
-                await connection.execute(
-                    insert(tito_turns).values(
-                        tenant_id=tenant_id,
-                        run_id=run_id,
-                        turn_index=turn_index,
-                        payload=result,
-                        captured_at=now,
-                        purged_at=None,
+                else:
+                    await connection.execute(
+                        insert(tito_turns).values(
+                            tenant_id=tenant_id,
+                            run_id=run_id,
+                            turn_index=turn_index,
+                            payload=result,
+                            captured_at=now,
+                            purged_at=None,
+                        )
                     )
-                )
-                await connection.execute(
-                    update(tito_requests)
-                    .where(where)
-                    .values(status="succeeded", updated_at=now)
-                )
+                    await connection.execute(
+                        update(tito_requests)
+                        .where(where)
+                        .values(status="succeeded", updated_at=now)
+                    )
+            if inactive_grant:
+                raise InactivePurposeGrant
             return result
         except IntegrityError:
             # Concurrent retries share the upstream idempotency key; return the
@@ -153,6 +297,7 @@ class TitoTurnStore:
     async def record(self, engine: AsyncEngine, tenant_id: str, turn: dict[str, Any]) -> None:
         async with engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
+            await _lock_active_tito_grants(connection, tenant_id, turn)
             try:
                 await connection.execute(
                     insert(tito_turns).values(

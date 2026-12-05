@@ -445,8 +445,13 @@ class PurposeConsentLedger:
 
     def withdraw(self, tenant: str, actor: str, grant_id: str, reason: str) -> dict | None:
         with self.database.connect(tenant) as conn:
+            grant_query = (
+                "SELECT * FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?"
+            )
+            if self.database.engine.dialect.name == "postgresql":
+                grant_query += " FOR UPDATE"
             grant = conn.execute(
-                "SELECT * FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
+                grant_query,
                 (tenant, grant_id),
             ).fetchone()
             if grant is None:
