@@ -23,6 +23,32 @@ from scripts.verify_postgres_backup import (
 )
 
 
+IMMUTABLE_DELETE_GUARDS = (
+    ("purpose_consent_withdrawals", "purpose_consent_withdrawals_immutable"),
+    ("purpose_consent_grants", "purpose_consent_grants_immutable"),
+    ("training_invalidations", "training_invalidations_immutable"),
+    ("provider_deletion_evidence", "provider_deletion_evidence_immutable"),
+    ("trajectory_integrity_receipts", "trajectory_integrity_receipts_immutable"),
+    (
+        "trajectory_integrity_receipt_tombstones",
+        "trajectory_integrity_receipt_tombstones_immutable_delete",
+    ),
+    ("forgeproof_bundles", "forgeproof_bundles_retention_delete"),
+    ("closed_loop_cycles", "closed_loop_cycles_retention_delete"),
+    ("fast_loop_patches", "fast_loop_patches_retention_delete"),
+    ("product_artifact_tombstones", "product_artifact_tombstones_immutable_delete"),
+    ("forgeproof_bundle_tombstones", "forgeproof_bundle_tombstones_immutable_delete"),
+    ("vaultops_adjudication_tombstones", "vaultops_adjudication_tombstones_immutable_delete"),
+    ("citedesk_evidence", "citedesk_evidence_immutable"),
+    ("purpose_consent_uses", "purpose_consent_uses_expiry_guard"),
+    ("purpose_consent_uses", "purpose_consent_uses_tombstone"),
+    (
+        "purpose_consent_use_tombstones",
+        "purpose_consent_use_tombstones_immutable",
+    ),
+)
+
+
 def run_tenant_database_offboarding(
     admin_url: str,
     database: str,
@@ -105,33 +131,7 @@ def run_tenant_database_offboarding(
                 # Consent ledgers are normally immutable. The owner-approved
                 # offboarding transaction temporarily disables only their
                 # deletion guards and re-enables them before commit.
-                immutable_delete_guards = (
-                    ("purpose_consent_withdrawals", "purpose_consent_withdrawals_immutable"),
-                    ("purpose_consent_grants", "purpose_consent_grants_immutable"),
-                    ("training_invalidations", "training_invalidations_immutable"),
-                    ("provider_deletion_evidence", "provider_deletion_evidence_immutable"),
-                    ("trajectory_integrity_receipts", "trajectory_integrity_receipts_immutable"),
-                    (
-                        "trajectory_integrity_receipt_tombstones",
-                        "trajectory_integrity_receipt_tombstones_immutable_delete",
-                    ),
-                    ("forgeproof_bundles", "forgeproof_bundles_retention_delete"),
-                    ("closed_loop_cycles", "closed_loop_cycles_retention_delete"),
-                    ("fast_loop_patches", "fast_loop_patches_retention_delete"),
-                    (
-                        "product_artifact_tombstones",
-                        "product_artifact_tombstones_immutable_delete",
-                    ),
-                    (
-                        "forgeproof_bundle_tombstones",
-                        "forgeproof_bundle_tombstones_immutable_delete",
-                    ),
-                    (
-                        "vaultops_adjudication_tombstones",
-                        "vaultops_adjudication_tombstones_immutable_delete",
-                    ),
-                    ("citedesk_evidence", "citedesk_evidence_immutable"),
-                )
+                immutable_delete_guards = IMMUTABLE_DELETE_GUARDS
                 for table, trigger in immutable_delete_guards:
                     connection.execute(
                         sql.SQL("ALTER TABLE {} DISABLE TRIGGER {}").format(

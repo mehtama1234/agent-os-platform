@@ -70,6 +70,15 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
                 "invalidated_on_read": True,
             },
     )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_purge_restored_purpose_use_receipts",
+        lambda *_args, **_kwargs: {
+            "status": "clean",
+            "purged": 0,
+            "quarantined_purpose_use_ids": {},
+        },
+    )
     monkeypatch.setattr(verify_postgres_backup, "_test_quarantine_events", quarantine_events, raising=False)
 
     def fingerprint(url, tenants, tables, snapshot_id=None, **_kwargs):
@@ -516,6 +525,15 @@ def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
             "invalidated_on_read": True,
         },
     )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_purge_restored_purpose_use_receipts",
+        lambda *_args, **_kwargs: steps.append("purpose-use-verified") or {
+            "status": "clean",
+            "purged": 0,
+            "quarantined_purpose_use_ids": {},
+        },
+    )
 
     report = verify_postgres_backup.run_restored_training_job_purge(
         "postgresql://admin@db.example/source",
@@ -525,12 +543,68 @@ def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
         runtime_role="agent_app",
     )
 
-    assert steps == ["closed", "purged", "verified", "split-verified"]
+    assert steps == [
+        "closed", "purged", "verified", "split-verified", "purpose-use-verified"
+    ]
     assert report["purged_jobs"] == 1
     assert report["terminated_database_sessions"] == 2
     assert report["runtime_connect_revoked"] is True
     assert report["runtime_access_released"] is False
     assert report["source_family_split_quarantine"]["withdrawn_family_split_count"] == 1
+
+
+def test_restore_quarantines_expired_purpose_use_receipts(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import apps.api.purpose_consent as purpose_consent
+
+    use_id = "a" * 32
+    expired_at = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+
+    class Result:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def fetchall(self):
+            return self.rows
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, statement, _params):
+            if "SELECT use_id, retention_until" in statement:
+                return Result([{"use_id": use_id, "retention_until": expired_at}])
+            if "SELECT use_id FROM purpose_consent_use_tombstones" in statement:
+                return Result([{"use_id": use_id}])
+            raise AssertionError(statement)
+
+    class FakeLedger:
+        def __init__(self, _url):
+            self.database = SimpleNamespace(connect=lambda _tenant: Connection())
+
+        def purge_expired_uses(self, _tenant, *, now, apply):
+            assert apply is True
+            assert now.tzinfo is not None
+            return {
+                "status": "complete",
+                "purged": 1,
+                "invalid_or_missing_deadline": 0,
+                "missing_tombstones": 0,
+            }
+
+    monkeypatch.setattr(purpose_consent, "PurposeConsentLedger", FakeLedger)
+    report = verify_postgres_backup._purge_restored_purpose_use_receipts(
+        "postgresql://admin@db.example/source",
+        "restored",
+        tenant_ids=["tenant-a"],
+        apply=True,
+    )
+    assert report["status"] == "purged"
+    assert report["expired_candidates"] == 1
+    assert report["quarantined_purpose_use_ids"] == {"tenant-a": {use_id}}
 
 
 def test_restore_quarantine_checks_withdrawn_source_families_in_grouped_splits(monkeypatch):

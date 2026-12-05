@@ -186,7 +186,9 @@ restored runtime. Review the `source_family_split_quarantine` report for
 `vaultops_study_candidates`, and `vaultops_receipt_candidates` with their
 candidate-ID digests; apply must scrub CiteDesk ciphertext, verify ForgeProof
 family-withdrawal tombstones, and verify VaultOps receipt tombstones and study
-deletion before runtime access can be released.
+deletion before runtime access can be released. The restore quarantine also
+purges expired CiteDesk query-use receipts to digest tombstones; missing or
+malformed receipt deadlines require owner review and keep the restore blocked.
 Preserve the archive, manifest, and custody attestation under
 approved retention. The custody record is owner-attested; it does not
 independently verify remote encryption, access controls, retention enforcement,
@@ -195,8 +197,10 @@ evidenced.
 
 ### 8. Retention, tenant offboarding, and final review
 
-Run `python3 -m scripts.purge_vaultops_retention` and each applicable owner
-purge in dry-run mode first. Review candidate counts and digest bindings. For
+Run `python3 -m scripts.purge_vaultops_retention`,
+`python3 -m scripts.purge_purpose_consent_uses --tenant-id TENANT`, and each
+applicable owner purge in dry-run mode first. Review candidate counts and
+digest bindings. For
 VaultOps shadow-event grant withdrawals, record the
 `X-Review-Events-Needs-Review` response count. A nonzero value means matching
 legacy events lack exact source digests; leave them untouched until an owner
@@ -215,7 +219,9 @@ Also inspect `tito_inactive_grant_payloads`: apply only after reviewing its
 candidate key digest, provider-response count, and lineage-review counts. The
 report must flag unbound TITO payloads rather than infer their source grants.
 Verify remaining tenant rows, revoked credentials, and restored immutability
-guards. Require a second operator to check evidence digests and scope. Record
+guards. Tenant offboarding removes purpose-use receipts and their tombstones
+inside its owner-confirmed transaction; external backups and copies require
+separate deletion evidence. Require a second operator to check evidence digests and scope. Record
 the outcome for every stage, including failures and unresolved external owners.
 
 For an offline PostgreSQL tenant database, use

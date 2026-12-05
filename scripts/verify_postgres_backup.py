@@ -278,6 +278,7 @@ def build_recovery_manifest(
                 "VaultOps adjudication receipts tombstoned and withdrawn-family studies purged",
                 "VaultOps study and receipt rows excluded from source/restore comparison",
                 "CiteDesk and ForgeProof family-withdrawal rows excluded from source/restore comparison",
+                "expired CiteDesk query-use rows and generated digest tombstones",
             ],
             "intent_count": invariant_report["intent_count"],
             "recovery_attempt_count": invariant_report["recovery_attempt_count"],
@@ -341,6 +342,18 @@ def build_recovery_manifest(
             "vaultops_receipt_candidate_ids_sha256": quarantine_report.get(
                 "vaultops_receipt_candidate_ids_sha256"
             ),
+            "purpose_use_receipts_purged": quarantine_report.get(
+                "purpose_use_receipts_purged", 0
+            ),
+            "purpose_use_receipt_candidates": quarantine_report.get(
+                "expired_candidates", 0
+            ),
+            "purpose_use_receipt_candidate_ids_sha256": quarantine_report.get(
+                "candidate_use_ids_sha256"
+            ),
+            "purpose_use_receipt_purged_ids_sha256": quarantine_report.get(
+                "purged_use_ids_sha256"
+            ),
             "lineage_review_candidate_count": quarantine_report.get(
                 "lineage_review_candidate_count", 0
             ),
@@ -370,6 +383,7 @@ def _tenant_fingerprint(
     quarantined_forgeproof_ids: dict[str, set[str]] | None = None,
     quarantined_vaultops_study_keys: dict[str, set[str]] | None = None,
     quarantined_vaultops_receipt_keys: dict[str, set[tuple[str, str]]] | None = None,
+    quarantined_purpose_use_ids: dict[str, set[str]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
     from psycopg import sql
@@ -467,6 +481,14 @@ def _tenant_fingerprint(
                             and len(row) > 2
                             and (row[1], row[2])
                             in (quarantined_vaultops_receipt_keys or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if (
+                            table_name
+                            in {"purpose_consent_uses", "purpose_consent_use_tombstones"}
+                            and len(row) > 1
+                            and row[1]
+                            in (quarantined_purpose_use_ids or {}).get(tenant_id, set())
                         ):
                             continue
                         payload = json.dumps(
@@ -1104,6 +1126,9 @@ def run_restored_training_job_purge(
     split_quarantine = _verify_restored_source_family_split_quarantine(
         admin_url, database, tenant_ids=tenants, apply=apply
     )
+    purpose_use_quarantine = _purge_restored_purpose_use_receipts(
+        admin_url, database, tenant_ids=tenants, apply=apply
+    )
     safe_split_quarantine = {
         key: value
         for key, value in split_quarantine.items()
@@ -1121,7 +1146,9 @@ def run_restored_training_job_purge(
         "format": "restored-training-job-purge/v1",
         "mode": "apply" if apply else "dry_run",
         "status": (
-            "purged"
+            "review_required"
+            if purpose_use_quarantine["status"] == "review_required"
+            else "purged"
             if apply and (
                 purge_report["jobs_purged"]
                 or split_quarantine.get("trajectory_manifests_purged", 0)
@@ -1131,6 +1158,7 @@ def run_restored_training_job_purge(
                 or split_quarantine.get("forgeproof_bundles_purged", 0)
                 or split_quarantine.get("vaultops_studies_purged", 0)
                 or split_quarantine.get("vaultops_receipts_purged", 0)
+                or purpose_use_quarantine["purged"]
             )
             else "clean"
             if apply
@@ -1157,6 +1185,12 @@ def run_restored_training_job_purge(
         "runtime_connect_revoked": bool(apply),
         "runtime_access_released": False,
         "source_family_split_quarantine": safe_split_quarantine,
+        "purpose_use_receipt_quarantine": {
+            key: value
+            for key, value in purpose_use_quarantine.items()
+            if key != "quarantined_purpose_use_ids"
+        },
+        "purpose_use_receipts_purged": purpose_use_quarantine["purged"],
         "scope": [
             "run_journal training jobs with expired, withdrawn, or mismatched grants",
             "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
@@ -1167,6 +1201,7 @@ def run_restored_training_job_purge(
             "immutable training invalidation rows for exact source bindings",
             "dependent VaultOps release evaluations, stack references, and sensitive history",
             "active grouped splits affected by tenant source-family withdrawals",
+            "expired CiteDesk query authorization receipts with digest tombstones",
         ],
         "excluded_scope": [
             "tenants not listed in --tenant",
@@ -1186,6 +1221,87 @@ def _verify_restore_purge_target(
             )
             _verify_runtime_role(connection, runtime_url, _tenant_tables())
         return revision
+
+
+def _purge_restored_purpose_use_receipts(
+    admin_url: str,
+    database: str,
+    *,
+    tenant_ids: list[str],
+    apply: bool,
+) -> dict:
+    """Expire audit receipts in quarantine before a restored DB can serve traffic."""
+    from apps.api.purpose_consent import PurposeConsentLedger
+
+    now = datetime.now(timezone.utc)
+    ledger = PurposeConsentLedger(_connection_url(admin_url, database))
+    quarantined_ids: dict[str, set[str]] = {}
+    candidate_pairs = []
+    scanned = expired_candidates = purged = invalid_deadlines = missing_tombstones = 0
+    for tenant in sorted(set(tenant_ids)):
+        with ledger.database.connect(tenant) as connection:
+            rows = connection.execute(
+                "SELECT use_id, retention_until FROM purpose_consent_uses "
+                "WHERE tenant_id = ? ORDER BY use_id",
+                (tenant,),
+            ).fetchall()
+        candidates = set()
+        for row in rows:
+            try:
+                deadline = datetime.fromisoformat(row["retention_until"].replace("Z", "+00:00"))
+                if deadline.tzinfo is None or deadline.utcoffset() is None:
+                    raise ValueError("retention deadline lacks timezone")
+            except (AttributeError, TypeError, ValueError):
+                continue
+            if deadline.astimezone(timezone.utc) <= now:
+                candidates.add(row["use_id"])
+                candidate_pairs.append((tenant, row["use_id"]))
+        scanned += len(rows)
+        expired_candidates += len(candidates)
+        result = ledger.purge_expired_uses(tenant, now=now, apply=apply)
+        invalid_deadlines += result.get("invalid_or_missing_deadline", 0)
+        missing_tombstones += result.get("missing_tombstones", 0)
+        purged += result["purged"]
+        if apply and candidates:
+            with ledger.database.connect(tenant) as connection:
+                tombstones = connection.execute(
+                    "SELECT use_id FROM purpose_consent_use_tombstones WHERE tenant_id = ?",
+                    (tenant,),
+                ).fetchall()
+            deleted_ids = candidates & {row["use_id"] for row in tombstones}
+            if len(deleted_ids) != result["purged"]:
+                missing_tombstones += len(candidates - deleted_ids)
+            if deleted_ids:
+                quarantined_ids[tenant] = deleted_ids
+    if apply and purged != expired_candidates:
+        raise RuntimeError("restore quarantine could not purge all expired purpose-use receipts")
+    if apply and (invalid_deadlines or missing_tombstones):
+        raise RuntimeError("restore quarantine found purpose-use receipts requiring retention review")
+    return {
+        "status": (
+            "review_required" if invalid_deadlines or missing_tombstones
+            else "purged" if apply and purged
+            else "clean" if apply
+            else "dry_run_complete"
+        ),
+        "mode": "apply" if apply else "dry_run",
+        "tenant_count": len(set(tenant_ids)),
+        "scanned": scanned,
+        "expired_candidates": expired_candidates,
+        "purged": purged,
+        "candidate_use_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(candidate_pairs), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "purged_use_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted((tenant, use_id) for tenant, ids in quarantined_ids.items() for use_id in ids),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
+        "invalid_or_missing_deadlines": invalid_deadlines,
+        "missing_tombstones": missing_tombstones,
+        "quarantined_purpose_use_ids": quarantined_ids,
+    }
 
 
 def _verify_restored_training_lifecycle(
@@ -2010,6 +2126,13 @@ def main() -> int:
                 args.admin_url, scratch, tenant_ids=tenants, apply=True
             )
             quarantine_report.update(family_quarantine)
+            purpose_use_quarantine = _purge_restored_purpose_use_receipts(
+                args.admin_url, scratch, tenant_ids=tenants, apply=True
+            )
+            quarantine_report.update(purpose_use_quarantine)
+            quarantine_report["purpose_use_receipts_purged"] = purpose_use_quarantine[
+                "purged"
+            ]
             lifecycle_report = _verify_restored_training_lifecycle(
                 args.admin_url, scratch
             )
@@ -2044,6 +2167,9 @@ def main() -> int:
                 ),
                 quarantined_vaultops_receipt_keys=quarantine_report.get(
                     "quarantined_vaultops_receipt_keys", {}
+                ),
+                quarantined_purpose_use_ids=quarantine_report.get(
+                    "quarantined_purpose_use_ids", {}
                 ),
             )
             _quarantine_scratch_access(
@@ -2080,6 +2206,9 @@ def main() -> int:
                 ),
                 quarantined_vaultops_receipt_keys=quarantine_report.get(
                     "quarantined_vaultops_receipt_keys", {}
+                ),
+                quarantined_purpose_use_ids=quarantine_report.get(
+                    "quarantined_purpose_use_ids", {}
                 ),
             )
             if restored_state != expected_state:
@@ -2161,6 +2290,7 @@ def main() -> int:
         f"{quarantine_report['release_evaluations_purged']} release evaluations purged, "
         f"{quarantine_report['release_stack_refs_removed']} active stack references removed, "
         f"{quarantine_report['withdrawn_family_split_count']} splits invalidated by source-family withdrawal, "
+        f"{quarantine_report['purpose_use_receipts_purged']} expired query-use receipts purged, "
         "0 ineligible payloads exposed"
     )
     print(f"Archive: {args.output} ({args.output.stat().st_size} bytes, sha256 {checksum})")

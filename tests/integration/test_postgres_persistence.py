@@ -1440,6 +1440,18 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 await fixture_journal.engine.dispose()
 
         asyncio.run(persist_expired_job_fixture())
+        expired_use_id = uuid4().hex
+        expired_use_at = (datetime.now(timezone.utc) - timedelta(days=366)).isoformat()
+        with pilot.connect("tenant-a") as connection:
+            connection.execute(
+                "INSERT INTO purpose_consent_uses "
+                "(tenant_id, use_id, grant_id, operation, snapshot_sha256, "
+                "authorized_at, retention_until) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    "tenant-a", expired_use_id, expired_grant_id, "citedesk.query",
+                    "9" * 64, expired_use_at, expired_use_at,
+                ),
+            )
         from scripts.verify_postgres_backup import run_restored_training_job_purge
 
         owner_dry_run = run_restored_training_job_purge(
@@ -1454,6 +1466,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert owner_dry_run["candidate_release_evaluations"] == 1
         assert owner_dry_run["candidate_release_stack_refs"] == 1
         assert owner_dry_run["runtime_connect_revoked"] is False
+        assert owner_dry_run["purpose_use_receipt_quarantine"]["expired_candidates"] == 1
 
         archive = tmp_path / "application-recovery.dump"
         recovery_manifest = tmp_path / "application-recovery.manifest.json"
@@ -1477,6 +1490,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert "1 ineligible job payloads scrubbed" in recovery_result.stdout
         assert "1 release evaluations purged" in recovery_result.stdout
         assert "1 active stack references removed" in recovery_result.stdout
+        assert "1 expired query-use receipts purged" in recovery_result.stdout
         assert archive.stat().st_size > 0
         assert recovery_manifest.stat().st_mode & 0o777 == 0o600
         manifest = json.loads(recovery_manifest.read_text())
@@ -1485,6 +1499,10 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert manifest["verification"]["sanitized_tenant_fingerprints_matched"] is True
         assert len(manifest["verification"]["tenant_fingerprints"]) == 2
         assert manifest["restore_quarantine"]["release_evaluations_purged"] == 1
+        assert manifest["restore_quarantine"]["purpose_use_receipts_purged"] == 1
+        assert manifest["restore_quarantine"]["purpose_use_receipt_candidates"] == 1
+        assert manifest["restore_quarantine"]["purpose_use_receipt_candidate_ids_sha256"]
+        assert expired_use_id not in json.dumps(manifest)
         assert manifest["external_checkpoint_deletion"] == "not_verified"
         assert manifest["external_copies_verified"] is False
 
@@ -1555,6 +1573,16 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
 
         asyncio.run(product_artifact_scenario())
 
+        with pilot.connect("tenant-a") as connection:
+            connection.execute(
+                "INSERT INTO purpose_consent_use_tombstones "
+                "(tenant_id,use_id,snapshot_sha256,purged_at) VALUES (?,?,?,?)",
+                (
+                    "tenant-a", uuid4().hex, "8" * 64,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+
         from scripts.offboard_tenant import run_tenant_database_offboarding
 
         offboard_dry_run = run_tenant_database_offboarding(
@@ -1583,6 +1611,15 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             ).fetchone()[0]
         assert tenant_a_rows == 0
         assert tenant_b_rows > 0
+        with psycopg.connect(admin_dsn) as admin_connection:
+            assert admin_connection.execute(
+                "SELECT count(*) FROM purpose_consent_uses WHERE tenant_id = %s",
+                ("tenant-a",),
+            ).fetchone()[0] == 0
+            assert admin_connection.execute(
+                "SELECT count(*) FROM purpose_consent_use_tombstones WHERE tenant_id = %s",
+                ("tenant-a",),
+            ).fetchone()[0] == 0
     finally:
         asyncio.run(journal.engine.dispose())
         pilot.engine.dispose()

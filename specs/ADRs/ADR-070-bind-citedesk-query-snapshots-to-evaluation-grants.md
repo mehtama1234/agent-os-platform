@@ -44,7 +44,11 @@ hosted purpose gate.
   from explicit per-tenant `PURPOSE_CONSENT_USE_RETENTION_DAYS` configuration.
   Missing policy fails query authorization closed. The owner purge command is
   dry-run by default, deletes only expired rows, and writes an immutable digest
-  tombstone. Grant withdrawal does not erase receipts early.
+  tombstone. Restore quarantine applies the same expiry check before access is
+  released and blocks on missing or malformed deadlines. Tenant offboarding
+  removes receipt rows and tombstones only inside its separately authorized
+  full-tenant erasure transaction. Grant withdrawal does not erase receipts
+  early.
 - This does not establish partner authority, hosted service qualification,
   customer-data readiness, or external deletion.
 - Receipts prove authorization dispatch only, not successful query completion,

@@ -190,6 +190,13 @@ def test_query_use_receipts_are_minimized_tenant_scoped_and_immutable(consent_cl
             ("tenant-a", expired_id),
         ).fetchone()
     assert tombstone["snapshot_sha256"] == "d" * 64
+    with pytest.raises(Exception, match="purpose consent tombstones are immutable"):
+        with ledger.database.connect("tenant-a") as connection:
+            connection.execute(
+                "DELETE FROM purpose_consent_use_tombstones "
+                "WHERE tenant_id = ? AND use_id = ?",
+                ("tenant-a", expired_id),
+            )
 
 
 def test_evaluation_withdrawal_immediately_purges_studies(consent_client, monkeypatch):
