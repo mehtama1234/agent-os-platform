@@ -66,9 +66,25 @@ def run_tenant_database_offboarding(
                     "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
                 ).fetchall()
             }
-            unmanaged = actual_tables - model_tables - {"alembic_version"}
+            # Runtime-owned tables are declared by several product modules,
+            # not all of which register with the shared SQLAlchemy metadata.
+            # Require every public tenant table to be present in the explicit
+            # tenant-table inventory and reject undeclared public tables that
+            # are not tenant scoped. Keep model metadata as a completeness
+            # check for its own declared tables.
+            actual_tenant_tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT DISTINCT table_name FROM information_schema.columns "
+                    "WHERE table_schema = 'public' AND column_name IN ('tenant', 'tenant_id')"
+                ).fetchall()
+            }
+            inventoried_tenant_tables = {table for table, *_ in tenant_tables}
+            unmanaged = actual_tables - actual_tenant_tables - {"alembic_version"}
             missing = model_tables - actual_tables
-            if unmanaged or missing:
+            unaccounted_tenant_tables = actual_tenant_tables - inventoried_tenant_tables
+            missing_tenant_tables = inventoried_tenant_tables - actual_tables
+            if unmanaged or missing or unaccounted_tenant_tables or missing_tenant_tables:
                 raise RuntimeError("database table inventory differs from current application schema")
 
             for table, tenant_column, _primary_key, _columns in tenant_tables:
