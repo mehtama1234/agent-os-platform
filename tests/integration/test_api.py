@@ -1659,6 +1659,15 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
         )
         assert blocked.status_code == 403
         assert blocked.json()["detail"] == "source family has been withdrawn"
+        import apps.api.forgeproof_pilot as forgeproof_api
+
+        monkeypatch.setattr(
+            forgeproof_api.get_cage(),
+            "_run_in_subprocess",
+            lambda *args, **kwargs: pytest.fail(
+                "withdrawn-family requests must be rejected before sandbox execution"
+            ),
+        )
         forgeproof_retry = client.post(
             "/v1/forgeproof/pilot/verify", headers=owner, json=forgeproof_request
         )

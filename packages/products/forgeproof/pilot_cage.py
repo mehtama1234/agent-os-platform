@@ -605,6 +605,16 @@ class ForgeProofPilotCage:
         elif source_sha256 is not None or purpose_grant_bindings:
             raise ValueError("ForgeProof source-grant bindings require a source family")
 
+        if source_family_id is not None:
+            with self._connect(tenant_id) as conn:
+                family_withdrawn = conn.execute(
+                    "SELECT 1 FROM source_family_withdrawals "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, source_family_id),
+                ).fetchone()
+            if family_withdrawn is not None:
+                raise PermissionError("source family has been withdrawn")
+
         t0 = time.perf_counter()
         task = self._tasks[task_id]
         expected_test_sha = task["test_sha256"]
