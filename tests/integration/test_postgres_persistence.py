@@ -1412,6 +1412,29 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                         .where(product_artifact_tombstones.c.tenant_id == "tenant-a")
                     )).scalars().all()
                     assert set(rows) == {"closed_loop_cycles", "fast_loop_patches"}
+                with pytest.raises(Exception, match="cannot be reused"):
+                    async with product_journal.engine.begin() as connection:
+                        await set_tenant_context(connection, "tenant-a")
+                        await connection.execute(insert(closed_loop_cycles).values(
+                            cycle_id="pg-cycle-expired", tenant_id="tenant-a", charge_id="charge",
+                            as_of=expired_at, policy_doc_id="policy", policy_sha256="a" * 64,
+                            cap_cents=1000, final_status="reconciled", total_refunded_cents=0,
+                            kv_cache_hit_ratio=0.5, holdout_mcc=0.4,
+                            payload_json='{"synthetic":true}', created_at=expired_at,
+                            retention_until=expired_at,
+                        ))
+                with pytest.raises(Exception, match="cannot be reused"):
+                    async with product_journal.engine.begin() as connection:
+                        await set_tenant_context(connection, "tenant-a")
+                        await connection.execute(insert(fast_loop_patches).values(
+                            tenant_id="tenant-a", patch_id="pg-patch-expired", proposal_id="proposal",
+                            product="ForgeProof", failure_family="synthetic", base_model="model-v1",
+                            skill_rule="synthetic rule", baseline_pass_rate=0.5,
+                            candidate_pass_rate=0.6, baseline_mcc=0.4, candidate_mcc=0.5,
+                            regressions=0, status="active", pruned_on_model=None,
+                            last_marginal_lift=0.1, created_at=expired_at, updated_at=expired_at,
+                            retention_until=expired_at,
+                        ))
             finally:
                 await product_journal.engine.dispose()
 

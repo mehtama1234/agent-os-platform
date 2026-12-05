@@ -119,6 +119,23 @@ class ClosedLoopOrchestrator:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(closed_loop_cycles)").fetchall()}
             if "retention_until" not in columns:
                 conn.execute("ALTER TABLE closed_loop_cycles ADD COLUMN retention_until TEXT")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS product_artifact_tombstones ("
+                "tenant_id TEXT NOT NULL, artifact_kind TEXT NOT NULL, artifact_id TEXT NOT NULL, "
+                "payload_sha256 TEXT NOT NULL, purged_at TEXT NOT NULL, "
+                "PRIMARY KEY (tenant_id, artifact_kind, artifact_id))"
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "closed_loop_cycles_tombstone_id_reuse"
+                BEFORE INSERT ON "closed_loop_cycles"
+                WHEN EXISTS (
+                    SELECT 1 FROM product_artifact_tombstones t
+                    WHERE t.tenant_id = NEW.tenant_id
+                      AND t.artifact_kind = 'closed_loop_cycles'
+                      AND t.artifact_id = NEW.cycle_id
+                )
+                BEGIN SELECT RAISE(ABORT, 'product artifact ID is tombstoned and cannot be reused'); END'''
+            )
 
     def run_closed_loop_case(
         self,

@@ -59,6 +59,29 @@ def test_product_artifact_retention_is_tenant_scoped_and_tombstoned(tmp_path):
             journal.engine, "tenant-a", now=now, apply=True,
         )
         assert applied["purged_count"] == 2
+        with pytest.raises(Exception, match="cannot be reused"):
+            async with journal.engine.begin() as conn:
+                await set_tenant_context(conn, "tenant-a")
+                await conn.execute(insert(closed_loop_cycles).values(
+                    cycle_id="cycle-expired", tenant_id="tenant-a", charge_id="charge-x",
+                    as_of=created, policy_doc_id="policy", policy_sha256="a" * 64,
+                    cap_cents=5000, final_status="reconciled", total_refunded_cents=0,
+                    kv_cache_hit_ratio=0.5, holdout_mcc=0.4,
+                    payload_json='{"synthetic":true}', created_at=created,
+                    retention_until=expired,
+                ))
+        with pytest.raises(Exception, match="cannot be reused"):
+            async with journal.engine.begin() as conn:
+                await set_tenant_context(conn, "tenant-a")
+                await conn.execute(insert(fast_loop_patches).values(
+                    tenant_id="tenant-a", patch_id="patch-expired", proposal_id="proposal",
+                    product="ForgeProof", failure_family="synthetic", base_model="model-v1",
+                    skill_rule="synthetic rule", baseline_pass_rate=0.5,
+                    candidate_pass_rate=0.6, baseline_mcc=0.4, candidate_mcc=0.5,
+                    regressions=0, status="active", pruned_on_model=None,
+                    last_marginal_lift=0.1, created_at=created, updated_at=created,
+                    retention_until=expired,
+                ))
         async with journal.engine.connect() as conn:
             await set_tenant_context(conn, "tenant-a")
             assert (await conn.execute(select(product_artifact_tombstones.c.artifact_id).order_by(

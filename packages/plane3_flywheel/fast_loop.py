@@ -338,6 +338,17 @@ class FastLoopHarnessOptimizer:
                 "payload_sha256 TEXT NOT NULL, purged_at TEXT NOT NULL, "
                 "PRIMARY KEY (tenant_id, artifact_kind, artifact_id))"
             )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "fast_loop_patches_tombstone_id_reuse"
+                BEFORE INSERT ON "fast_loop_patches"
+                WHEN EXISTS (
+                    SELECT 1 FROM product_artifact_tombstones t
+                    WHERE t.tenant_id = NEW.tenant_id
+                      AND t.artifact_kind = 'fast_loop_patches'
+                      AND t.artifact_id = NEW.patch_id
+                )
+                BEGIN SELECT RAISE(ABORT, 'product artifact ID is tombstoned and cannot be reused'); END'''
+            )
 
     def _get_active_patch_rows(self, tenant_id: str) -> list[Any]:
         with self._connect(tenant_id) as conn:

@@ -41,11 +41,12 @@ consent, adjudication, external deletion, or measured business value.
 2. **Data lifecycle and revocation — active phase.** Continue tenant-scoped
    retention and withdrawal fanout over journal runs/jobs/checkpoints, evidence
    stores, trajectory receipts/splits, TITO/provider caches, audit exports, and
-   derived artifacts. Next, preserve minimized VaultOps receipt digest, source
-   family, version, and purge disposition when retention or consent cleanup removes
-   receipt payloads; bind tombstone handling to deletion races and verifier status.
-   Then close remaining repository-owned lifecycle paths, add dry-run/apply
-   evidence, and retain restore-time quarantine so erased/withdrawn data is not
+   derived artifacts. ADR-043 now preserves minimized VaultOps receipt digest,
+   source family, version, and purge disposition through atomic retention/consent
+   cleanup and exact verification. Next, enforce permanent ID no-reuse against
+   Closed-Loop and Fast-Loop artifact tombstones (ADR-044), then close remaining
+   repository-owned lifecycle paths, add dry-run/apply evidence, and retain
+   restore-time quarantine so erased/withdrawn data is not
    silently reintroduced. Document and rehearse external-copy boundaries.
 3. **Purpose gates and governed loop.** Replace broad hosted `503` holds only with
    exact route-level source/purpose checks, audit, revocation fanout, and a
@@ -179,6 +180,11 @@ and retention cleanup compare-and-delete the exact study revision and receipt
 payloads in one transaction; exact tombstones report revoked or expired, and
 generic deletion tombstones remain unavailable. Receipt identities cannot be
 reissued. External copies remain outside repository proof.
+
+**Additional M3 retention slice (ADR-044):** database insertion guards now prevent
+Closed-Loop cycle IDs and Fast-Loop patch IDs from being reused after their tenant
+retention tombstones are written. The Fast-Loop application check remains for a
+clear error, and standalone SQLite stores install the same database guard.
 
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
