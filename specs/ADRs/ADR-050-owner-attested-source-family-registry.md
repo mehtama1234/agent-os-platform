@@ -69,6 +69,9 @@ ineligible and are reported for owner review.
   record ID, digest, version, and available exact source identity matches. This
   is record identity evidence only; it does not establish outside authority or
   affect evaluation/training eligibility.
+- ADR-057 makes concurrent exact retries of immutable registration and
+  withdrawal intents idempotent after a uniqueness race; conflicting claims and
+  duplicate cross-family member assignments still fail.
 - The remaining implementation must resolve each member against the exact
   tenant product record and digest before persistent integrity-receipt
   creation; receipts now bind the registration hash and current-state reads

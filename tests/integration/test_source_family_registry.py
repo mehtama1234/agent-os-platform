@@ -162,3 +162,39 @@ def test_source_family_registration_rejects_malformed_authority_and_members(tmp_
         await journal.engine.dispose()
 
     asyncio.run(scenario())
+
+
+def test_concurrent_source_family_retries_resolve_to_one_immutable_record(tmp_path):
+    async def scenario():
+        journal = Journal("sqlite+aiosqlite:///" + (tmp_path / "family-retries.db").as_posix())
+        await journal.open()
+        registry = SourceFamilyRegistry(journal.engine)
+
+        async def register():
+            return await registry.register(
+                "tenant-a",
+                "family-retry",
+                authority_ref="owner-record-retry",
+                authority_sha256="a" * 64,
+                registered_by="named-owner",
+                members=_members(),
+            )
+
+        first, second = await asyncio.gather(register(), register())
+        assert first["registration_sha256"] == second["registration_sha256"]
+        assert first["members"] == second["members"]
+
+        async def withdraw(reason):
+            return await registry.withdraw(
+                "tenant-a",
+                "family-retry",
+                withdrawn_by="named-owner",
+                reason=reason,
+            )
+
+        results = await asyncio.gather(withdraw("first retry"), withdraw("second retry"))
+        assert all(item["status"] == "withdrawn" for item in results)
+        assert results[0]["withdrawal"]["withdrawal_sha256"] == results[1]["withdrawal"]["withdrawal_sha256"]
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())

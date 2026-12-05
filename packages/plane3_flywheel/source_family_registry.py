@@ -187,6 +187,9 @@ class SourceFamilyRegistry:
                     for member in normalized_members
                 ])
         except IntegrityError as exc:
+            raced = await self.get(tenant_id, source_family_id)
+            if raced is not None and raced["registration_sha256"] == registration_sha256:
+                return raced
             raise SourceFamilyConflict("source-family member is already registered") from exc
         return await self.get(tenant_id, source_family_id)
 
@@ -256,45 +259,52 @@ class SourceFamilyRegistry:
             raise ValueError("withdrawn_by is invalid")
         if not isinstance(reason, str) or not reason.strip() or len(reason) > 1024:
             raise ValueError("source-family withdrawal reason is invalid")
-        async with self.engine.begin() as connection:
-            await set_tenant_context(connection, tenant_id)
-            registration = (
-                await connection.execute(
-                    select(source_family_registrations.c.registration_sha256).where(
-                        source_family_registrations.c.tenant_id == tenant_id,
-                        source_family_registrations.c.source_family_id == source_family_id,
+        try:
+            async with self.engine.begin() as connection:
+                await set_tenant_context(connection, tenant_id)
+                registration = (
+                    await connection.execute(
+                        select(source_family_registrations.c.registration_sha256).where(
+                            source_family_registrations.c.tenant_id == tenant_id,
+                            source_family_registrations.c.source_family_id == source_family_id,
+                        )
                     )
-                )
-            ).scalar_one_or_none()
-            if registration is None:
-                return None
-            existing = (
-                await connection.execute(
-                    select(source_family_withdrawals).where(
-                        source_family_withdrawals.c.tenant_id == tenant_id,
-                        source_family_withdrawals.c.source_family_id == source_family_id,
+                ).scalar_one_or_none()
+                if registration is None:
+                    return None
+                existing = (
+                    await connection.execute(
+                        select(source_family_withdrawals).where(
+                            source_family_withdrawals.c.tenant_id == tenant_id,
+                            source_family_withdrawals.c.source_family_id == source_family_id,
+                        )
                     )
-                )
-            ).mappings().one_or_none()
-            if existing is None:
-                withdrawn_at = current.astimezone(timezone.utc).isoformat()
-                withdrawal = {
-                    "tenant_id": tenant_id,
-                    "source_family_id": source_family_id,
-                    "withdrawn_by": withdrawn_by,
-                    "withdrawn_at": withdrawn_at,
-                    "reason": reason.strip(),
-                    "registration_sha256": registration,
-                }
-                withdrawal_sha256 = sha256(_canonical(withdrawal).encode("utf-8")).hexdigest()
-                await connection.execute(insert(source_family_withdrawals).values(
-                    tenant_id=tenant_id,
-                    source_family_id=source_family_id,
-                    withdrawn_by=withdrawn_by,
-                    withdrawn_at=withdrawn_at,
-                    reason=reason.strip(),
-                    withdrawal_sha256=withdrawal_sha256,
-                ))
+                ).mappings().one_or_none()
+                if existing is None:
+                    withdrawn_at = current.astimezone(timezone.utc).isoformat()
+                    withdrawal = {
+                        "tenant_id": tenant_id,
+                        "source_family_id": source_family_id,
+                        "withdrawn_by": withdrawn_by,
+                        "withdrawn_at": withdrawn_at,
+                        "reason": reason.strip(),
+                        "registration_sha256": registration,
+                    }
+                    withdrawal_sha256 = sha256(_canonical(withdrawal).encode("utf-8")).hexdigest()
+                    await connection.execute(insert(source_family_withdrawals).values(
+                        tenant_id=tenant_id,
+                        source_family_id=source_family_id,
+                        withdrawn_by=withdrawn_by,
+                        withdrawn_at=withdrawn_at,
+                        reason=reason.strip(),
+                        withdrawal_sha256=withdrawal_sha256,
+                    ))
+        except IntegrityError:
+            # Concurrent owner retries can race on the immutable withdrawal key.
+            raced = await self.get(tenant_id, source_family_id)
+            if raced is None or raced["status"] != "withdrawn":
+                raise
+            return raced
         return await self.get(tenant_id, source_family_id)
 
     async def resolve(self, tenant_id: str, source_family_id: str, members: list[dict]) -> dict:
