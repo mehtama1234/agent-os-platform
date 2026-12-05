@@ -50,6 +50,7 @@ from packages.plane3_flywheel.integrity_index import (
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.training_consent import (
     TrainingInvalidationStore,
+    ProviderDeletionEvidenceStore,
     training_source_digest,
 )
 from packages.plane3_flywheel.trajectory_store import TrajectoryStore
@@ -164,6 +165,7 @@ def create_app(url=None, access=None):
         else None
     )
     training_invalidations = TrainingInvalidationStore(database_url)
+    provider_deletion_evidence = ProviderDeletionEvidenceStore(database_url)
 
     async def training_source_invalidation_reason(owner, source):
         grant = purpose_consents.get(owner, source.get("training_grant_id", ""))
@@ -358,6 +360,7 @@ def create_app(url=None, access=None):
     app.state.citedesk_evidence_store = citedesk_evidence_store
     app.state.trajectory_integrity_index = integrity_index
     app.state.training_invalidations = training_invalidations
+    app.state.provider_deletion_evidence = provider_deletion_evidence
     app.state.vaultops_adjudication_receipts = adjudication_receipts
     app.state.auth_enforced = bool(tokens)
 

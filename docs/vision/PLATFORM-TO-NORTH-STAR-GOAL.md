@@ -162,15 +162,24 @@ and account-owner restore evidence remain open.
 a minimized worklist grouped by checkpoint ID. The owner export writes a new
 mode-0600 file outside the repository, omits source identifiers, and prints only
 counts plus a digest. It leaves provider identity to the account owner and keeps
-external deletion marked `not_verified`. Next repository work: define receipt
-intake/review and backup manifests; account-owner provider access and actual
-provider evidence are still required.
+external deletion marked `not_verified`. ADR-038 adds a digest-only provider
+evidence intake and tenant-scoped immutable review events. A distinct operator
+must review the owner submission; acceptance means `evidence_reviewed` only and
+does not change external deletion from `not_verified`. Account-owner provider
+access and actual provider evidence remain required.
 
 **Restore evidence slice (ADR-037):** the backup verifier can create an optional
 mode-0600 manifest outside the repository after a successful scratch restore and
 cleanup. It binds the archive SHA-256/size to schema, sanitized tenant fingerprint
 digests, forced-RLS/runtime checks, and quarantine counts. It omits row data and
 credentials and keeps provider deletion and external backup custody unverified.
+
+**Provider evidence intake slice (ADR-038):** owner attestations bind a checkpoint
+digest, worklist digest, and external evidence digest without storing receipt
+contents or locators. A distinct same-tenant operator can accept or reject the
+submission in a second immutable event. Review acceptance leaves provider deletion
+`not_verified`; only actual provider evidence under account-owner authority can
+close that gate.
 
 **Additional lifecycle slice (ADR-033):** Closed-Loop cycles and Fast-Loop patches
 now carry explicit tenant deadlines when `PRODUCT_ARTIFACT_RETENTION_DAYS` is

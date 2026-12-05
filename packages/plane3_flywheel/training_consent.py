@@ -2,6 +2,8 @@
 
 from datetime import datetime, timezone
 
+import re
+
 from sqlalchemy import Column, PrimaryKeyConstraint, String, Table
 
 from packages.core.database import PilotDatabase, metadata
@@ -20,6 +22,93 @@ training_invalidations = Table(
     Column("reason", String(32), nullable=False),
     PrimaryKeyConstraint("tenant_id", "job_id", "source_run_id"),
 )
+
+# This ledger contains operator attestations about provider-side cleanup. It
+# deliberately stores digests and bounded labels, never receipt contents or
+# credentials. An accepted review means only that a second operator reviewed
+# the submitted evidence; provider deletion remains externally unverified.
+provider_deletion_evidence = Table(
+    "provider_deletion_evidence",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("event_id", String(32), nullable=False),
+    Column("event_type", String(24), nullable=False),
+    Column("submission_id", String(32), nullable=True),
+    Column("checkpoint_id_sha256", String(64), nullable=True),
+    Column("worklist_sha256", String(64), nullable=True),
+    Column("provider_code", String(32), nullable=True),
+    Column("outcome", String(32), nullable=True),
+    Column("evidence_sha256", String(64), nullable=True),
+    Column("actor_id", String(128), nullable=False),
+    Column("reason_code", String(32), nullable=False),
+    Column("recorded_at", String(40), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "event_id"),
+)
+
+
+def _is_sha256(value: str) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+class ProviderDeletionEvidenceStore:
+    """Append owner attestations and distinct-operator evidence reviews."""
+
+    def __init__(self, url: str):
+        self.database = PilotDatabase(url)
+
+    def report(self, tenant_id: str, *, event_id: str, actor_id: str,
+               checkpoint_id_sha256: str, worklist_sha256: str,
+               provider_code: str, outcome: str, evidence_sha256: str,
+               reason_code: str = "owner_attestation") -> dict:
+        if not all(_is_sha256(value) for value in
+                   (checkpoint_id_sha256, worklist_sha256, evidence_sha256)):
+            raise ValueError("checkpoint, worklist, and evidence digests must be lowercase SHA-256")
+        if outcome not in {"deleted_reported", "absence_reported", "retained_by_policy", "unable_to_delete"}:
+            raise ValueError("unsupported provider deletion outcome")
+        self._append({
+            "tenant_id": tenant_id, "event_id": event_id, "event_type": "reported",
+            "submission_id": None, "checkpoint_id_sha256": checkpoint_id_sha256,
+            "worklist_sha256": worklist_sha256, "provider_code": provider_code,
+            "outcome": outcome, "evidence_sha256": evidence_sha256,
+            "actor_id": actor_id, "reason_code": reason_code,
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        })
+        return {"event_id": event_id, "status": "evidence_submitted", "external_deletion_status": "not_verified"}
+
+    def review(self, tenant_id: str, *, event_id: str, submission_id: str,
+               actor_id: str, accepted: bool, reason_code: str) -> dict:
+        with self.database.connect(tenant_id) as connection:
+            parent = connection.execute(
+                "SELECT actor_id, event_type FROM provider_deletion_evidence "
+                "WHERE tenant_id = ? AND event_id = ?", (tenant_id, submission_id)
+            ).fetchone()
+        if parent is None or parent["event_type"] != "reported":
+            raise ValueError("review must reference a provider evidence submission in this tenant")
+        if parent["actor_id"] == actor_id:
+            raise ValueError("provider deletion evidence requires a distinct reviewer")
+        self._append({
+            "tenant_id": tenant_id, "event_id": event_id,
+            "event_type": "review_accepted" if accepted else "review_rejected",
+            "submission_id": submission_id, "checkpoint_id_sha256": None,
+            "worklist_sha256": None, "provider_code": None, "outcome": None,
+            "evidence_sha256": None, "actor_id": actor_id, "reason_code": reason_code,
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        })
+        return {"event_id": event_id,
+                "status": "evidence_reviewed" if accepted else "evidence_review_rejected",
+                "external_deletion_status": "not_verified"}
+
+    def _append(self, event: dict) -> None:
+        with self.database.connect(event["tenant_id"]) as connection:
+            connection.execute(
+                "INSERT INTO provider_deletion_evidence "
+                "(tenant_id,event_id,event_type,submission_id,checkpoint_id_sha256,worklist_sha256,"
+                "provider_code,outcome,evidence_sha256,actor_id,reason_code,recorded_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                tuple(event[key] for key in ("tenant_id", "event_id", "event_type", "submission_id",
+                    "checkpoint_id_sha256", "worklist_sha256", "provider_code", "outcome",
+                    "evidence_sha256", "actor_id", "reason_code", "recorded_at")),
+            )
 
 
 def training_source_material(document: dict) -> dict:

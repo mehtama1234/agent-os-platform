@@ -235,6 +235,52 @@ def test_expired_training_grant_invalidates_checkpoint(client, monkeypatch):
     assert train(client, run_id).status_code == 409
 
 
+def test_provider_deletion_evidence_requires_distinct_review_and_stays_unverified(client):
+    store = client.app.state.provider_deletion_evidence
+    submission = uuid4().hex
+    review = uuid4().hex
+    evidence = store.report(
+        "tenant-a", event_id=submission, actor_id="owner-1",
+        checkpoint_id_sha256="a" * 64, worklist_sha256="b" * 64,
+        provider_code="provider_alpha", outcome="deleted_reported",
+        evidence_sha256="c" * 64,
+    )
+    assert evidence == {
+        "event_id": submission,
+        "status": "evidence_submitted",
+        "external_deletion_status": "not_verified",
+    }
+    with pytest.raises(ValueError, match="distinct reviewer"):
+        store.review("tenant-a", event_id=review, submission_id=submission,
+                     actor_id="owner-1", accepted=True, reason_code="reviewed")
+    with pytest.raises(ValueError, match="lowercase SHA-256"):
+        store.report(
+            "tenant-a", event_id=uuid4().hex, actor_id="owner-1",
+            checkpoint_id_sha256="not-a-digest", worklist_sha256="b" * 64,
+            provider_code="provider_alpha", outcome="deleted_reported",
+            evidence_sha256="c" * 64,
+        )
+    result = store.review(
+        "tenant-a", event_id=review, submission_id=submission,
+        actor_id="reviewer-2", accepted=True, reason_code="digest_and_scope_checked",
+    )
+    assert result["status"] == "evidence_reviewed"
+    assert result["external_deletion_status"] == "not_verified"
+    with store.database.connect("tenant-a") as connection:
+        rows = connection.execute(
+            "SELECT event_type, actor_id, evidence_sha256 FROM provider_deletion_evidence "
+            "WHERE tenant_id = ? ORDER BY event_id", ("tenant-a",)
+        ).fetchall()
+    assert {row["event_type"] for row in rows} == {"reported", "review_accepted"}
+    assert "c" * 64 in {row["evidence_sha256"] for row in rows}
+    with pytest.raises(Exception, match="provider deletion evidence is immutable"):
+        with store.database.connect("tenant-a") as connection:
+            connection.execute(
+                "UPDATE provider_deletion_evidence SET reason_code = ? WHERE tenant_id = ?",
+                ("rewritten", "tenant-a"),
+            )
+
+
 def test_source_mutation_invalidates_bound_checkpoint(client):
     run_id, source_sha256 = source_and_digest(client)
     assert grant(client, run_id, source_sha256).status_code == 201

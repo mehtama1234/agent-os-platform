@@ -197,6 +197,41 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                         ("rewritten", "tenant-a", job_id),
                     )
 
+            from packages.plane3_flywheel.training_consent import ProviderDeletionEvidenceStore
+
+            provider_evidence = ProviderDeletionEvidenceStore(app_url)
+            submission_id, review_id = uuid4().hex, uuid4().hex
+            provider_evidence.report(
+                "tenant-a", event_id=submission_id, actor_id="owner-a",
+                checkpoint_id_sha256="d" * 64, worklist_sha256="e" * 64,
+                provider_code="provider_alpha", outcome="deleted_reported",
+                evidence_sha256="f" * 64,
+            )
+            assert provider_evidence.review(
+                "tenant-a", event_id=review_id, submission_id=submission_id,
+                actor_id="reviewer-a", accepted=True, reason_code="digest_checked",
+            )["external_deletion_status"] == "not_verified"
+            with pytest.raises(ValueError, match="submission in this tenant"):
+                provider_evidence.review(
+                    "tenant-b", event_id=uuid4().hex, submission_id=submission_id,
+                    actor_id="reviewer-b", accepted=True, reason_code="cross_tenant_probe",
+                )
+            with pytest.raises(Exception, match="row-level security"):
+                with provider_evidence.database.connect("tenant-b") as connection:
+                    connection.execute(
+                        "INSERT INTO provider_deletion_evidence "
+                        "(tenant_id,event_id,event_type,actor_id,reason_code,recorded_at) "
+                        "VALUES (?,?,?,?,?,?)",
+                        ("tenant-a", uuid4().hex, "reported", "forged", "probe", "now"),
+                    )
+            with pytest.raises(Exception):
+                with provider_evidence.database.connect("tenant-a") as connection:
+                    connection.execute(
+                        "UPDATE provider_deletion_evidence SET reason_code = ? "
+                        "WHERE tenant_id = ? AND event_id = ?",
+                        ("rewritten", "tenant-a", submission_id),
+                    )
+
             expired_key = "blind-study-purge-" + uuid4().hex
             expired_doc = {"retention_until": "2000-01-01T00:00:00+00:00"}
             await journal.create("tenant-a", expired_key, expired_doc)

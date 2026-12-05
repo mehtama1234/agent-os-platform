@@ -109,6 +109,7 @@ def run_tenant_database_offboarding(
                     ("purpose_consent_withdrawals", "purpose_consent_withdrawals_immutable"),
                     ("purpose_consent_grants", "purpose_consent_grants_immutable"),
                     ("training_invalidations", "training_invalidations_immutable"),
+                    ("provider_deletion_evidence", "provider_deletion_evidence_immutable"),
                     ("trajectory_integrity_receipts", "trajectory_integrity_receipts_immutable"),
                     (
                         "trajectory_integrity_receipt_tombstones",
