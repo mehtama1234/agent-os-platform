@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from packages.core.database import forgeproof_bundles, records
+from packages.core.database import forgeproof_bundle_tombstones, forgeproof_bundles, records
 from packages.products.forgeproof.pilot_cage import (
     CURATED_TASKS,
     ForgeProofPilotCage,
@@ -26,6 +26,7 @@ from packages.plane3_flywheel.trajectory_manifest import (
 async def _create_evidence_tables(connection):
     await connection.run_sync(records.create)
     await connection.run_sync(forgeproof_bundles.create)
+    await connection.run_sync(forgeproof_bundle_tombstones.create)
 
 
 def _forgeproof_bundle(*, tenant_id="tenant-a", source_family_id="family-1", passed=True):
@@ -228,6 +229,49 @@ async def test_verifier_matches_versioned_forgeproof_bundle_and_keeps_eligibilit
     hidden_check = next(item for item in hidden["record_integrity_checks"] if item["product"] == "forgeproof")
     assert hidden_check["record_integrity_status"] == "unavailable"
     assert hidden_check["reason"] == "forgeproof_bundle_not_found"
+    await engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_verifier_preserves_exact_forgeproof_retention_tombstone_lineage(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'forgeproof-tombstone.db'}")
+    bundle = _forgeproof_bundle()
+    async with engine.begin() as connection:
+        await _create_evidence_tables(connection)
+        await connection.execute(
+            insert(forgeproof_bundle_tombstones).values(
+                tenant_id=bundle["tenant_id"],
+                bundle_id=bundle["bundle_id"],
+                proof_sha256=bundle["proof_sha256"],
+                source_family_id=bundle["source_family_id"],
+                purged_at=datetime.now(timezone.utc).isoformat(),
+            )
+        )
+
+    verifier = TrajectoryEvidenceVerifier(engine)
+    report = await verifier.verify(
+        "tenant-a", _manifest_with_forgeproof(bundle)
+    )
+    check = next(
+        item for item in report["record_integrity_checks"]
+        if item["product"] == "forgeproof"
+    )
+    assert check["record_integrity_status"] == "expired"
+    assert check["digest_matches"] is True
+    assert check["version_matches"] is True
+    assert check["sandbox_outcome_status"] == "expired"
+    assert check["reason"] == "forgeproof_bundle_retention_expired"
+    assert report["evaluation_eligible"] is False
+
+    wrong_family = _manifest_with_forgeproof(
+        bundle, source_family_id="different-family"
+    )
+    mismatched = await verifier.verify("tenant-a", wrong_family)
+    mismatch = next(
+        item for item in mismatched["record_integrity_checks"]
+        if item["product"] == "forgeproof"
+    )
+    assert mismatch["record_integrity_status"] == "mismatch"
     await engine.dispose()
 
 

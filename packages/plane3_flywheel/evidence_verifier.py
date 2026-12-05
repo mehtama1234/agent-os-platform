@@ -19,6 +19,7 @@ from sqlalchemy import select
 from packages.core.database import (
     citedesk_evidence,
     forgeproof_bundles,
+    forgeproof_bundle_tombstones,
     records,
     set_tenant_context,
 )
@@ -317,6 +318,37 @@ class TrajectoryEvidenceVerifier:
             )
         ).mappings().one_or_none()
         if row is None:
+            tombstone = (
+                await connection.execute(
+                    select(
+                        forgeproof_bundle_tombstones.c.proof_sha256,
+                        forgeproof_bundle_tombstones.c.source_family_id,
+                    ).where(
+                        forgeproof_bundle_tombstones.c.tenant_id == tenant_id,
+                        forgeproof_bundle_tombstones.c.bundle_id == reference.record_id,
+                    )
+                )
+            ).mappings().one_or_none()
+            if tombstone is not None:
+                if tombstone["source_family_id"] is None:
+                    result["reason"] = "forgeproof_tombstone_lineage_unavailable"
+                    return result
+                if (
+                    tombstone["proof_sha256"] != reference.digest
+                    or tombstone["source_family_id"] != reference.source_family_id
+                    or reference.version != PROOF_SCHEMA_VERSION
+                ):
+                    result["record_integrity_status"] = "mismatch"
+                    result["reason"] = "forgeproof_tombstone_lineage_mismatch"
+                    return result
+                result["record_integrity_status"] = "expired"
+                result["digest_matches"] = True
+                result["version_matches"] = True
+                result["record_digest"] = tombstone["proof_sha256"]
+                result["record_version"] = PROOF_SCHEMA_VERSION
+                result["sandbox_outcome_status"] = "expired"
+                result["reason"] = "forgeproof_bundle_retention_expired"
+                return result
             result["reason"] = "forgeproof_bundle_not_found"
             return result
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -42,7 +43,7 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
                         proof_sha256=digest,
                         created_at=now.isoformat(),
                         retention_until=deadline,
-                        payload_json="{}",
+                        payload_json=json.dumps({"source_family_id": "family-a"}),
                     )
                 )
 
@@ -97,14 +98,19 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
             ).scalar_one()
             tombstones = (
                 await connection.execute(
-                    select(forgeproof_bundle_tombstones.c.bundle_id).where(
+                    select(
+                        forgeproof_bundle_tombstones.c.bundle_id,
+                        forgeproof_bundle_tombstones.c.source_family_id,
+                    ).where(
                         forgeproof_bundle_tombstones.c.tenant_id == "tenant-a"
                     )
                 )
-            ).scalars().all()
+            ).mappings().all()
         assert remaining_a == {"active", "legacy"}
         assert datetime.fromisoformat(legacy_deadline) > now
-        assert tombstones == ["expired"]
+        assert len(tombstones) == 1
+        assert tombstones[0]["bundle_id"] == "expired"
+        assert tombstones[0]["source_family_id"] == "family-a"
         with pytest.raises(IntegrityError):
             async with journal.engine.begin() as connection:
                 await set_tenant_context(connection, "tenant-a")

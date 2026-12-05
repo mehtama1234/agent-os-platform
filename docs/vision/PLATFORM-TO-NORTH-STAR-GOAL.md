@@ -162,6 +162,12 @@ metadata still matches the receipt digest, source family, source digest, and
 inactive exact grant. The verifier does not restore payload data, and the
 trajectory remains ineligible. External copies remain outside repository proof.
 
+**Additional M3 retention-lineage slice (ADR-042):** new ForgeProof retention
+tombstones retain the immutable source-family binding alongside the proof digest.
+The trajectory verifier reports a matching tombstone as expired, rejects digest
+or family mismatch, and leaves legacy tombstones without source family
+unavailable. No proof payload is restored and evaluation/training remain closed.
+
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
 routing artifacts along with the training job. Candidate/incumbent release

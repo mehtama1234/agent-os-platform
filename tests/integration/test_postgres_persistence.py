@@ -992,7 +992,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                         proof_sha256="f" * 64,
                         created_at=datetime.now(timezone.utc).isoformat(),
                         retention_until="2000-01-01T00:00:00+00:00",
-                        payload_json="{}",
+                        payload_json=json.dumps({"source_family_id": "family-a"}),
                     ))
                 report = await purge_expired_forgeproof_bundles(
                     fixture_journal.engine, "tenant-a", apply=True
@@ -1001,11 +1001,14 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                     await set_tenant_context(connection, "tenant-a")
                     visible_a = (
                         await connection.execute(
-                            select(forgeproof_bundle_tombstones.c.bundle_id).where(
+                            select(
+                                forgeproof_bundle_tombstones.c.bundle_id,
+                                forgeproof_bundle_tombstones.c.source_family_id,
+                            ).where(
                                 forgeproof_bundle_tombstones.c.bundle_id == expired_bundle_id
                             )
                         )
-                    ).scalar_one_or_none()
+                    ).mappings().one_or_none()
                     await set_tenant_context(connection, "tenant-b")
                     visible_b = (
                         await connection.execute(
@@ -1022,7 +1025,8 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             exercise_forgeproof_retention()
         )
         assert retention_report["purged"] == 1
-        assert visible_tombstone_a == expired_bundle_id
+        assert visible_tombstone_a["bundle_id"] == expired_bundle_id
+        assert visible_tombstone_a["source_family_id"] == "family-a"
         assert visible_tombstone_b is None
         from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
         from packages.plane3_flywheel.trajectory_manifest import (

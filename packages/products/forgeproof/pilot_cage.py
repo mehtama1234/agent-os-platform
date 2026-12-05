@@ -351,11 +351,23 @@ class ForgeProofPilotCage:
                     tenant_id TEXT NOT NULL,
                     bundle_id TEXT NOT NULL,
                     proof_sha256 TEXT NOT NULL,
+                    source_family_id TEXT,
                     purged_at TEXT NOT NULL,
                     PRIMARY KEY (tenant_id, bundle_id)
                 )
                 """
             )
+            tombstone_columns = {
+                row["name"]
+                for row in conn.execute(
+                    "PRAGMA table_info(forgeproof_bundle_tombstones)"
+                ).fetchall()
+            }
+            if "source_family_id" not in tombstone_columns:
+                conn.execute(
+                    "ALTER TABLE forgeproof_bundle_tombstones "
+                    "ADD COLUMN source_family_id TEXT"
+                )
             conn.execute(
                 """
                 CREATE INDEX IF NOT EXISTS idx_forgeproof_bundles_tenant
@@ -386,8 +398,9 @@ class ForgeProofPilotCage:
                 AFTER DELETE ON "forgeproof_bundles"
                 BEGIN
                     INSERT OR IGNORE INTO forgeproof_bundle_tombstones
-                        (tenant_id, bundle_id, proof_sha256, purged_at)
+                        (tenant_id, bundle_id, proof_sha256, source_family_id, purged_at)
                     VALUES (OLD.tenant_id, OLD.bundle_id, OLD.proof_sha256,
+                        json_extract(OLD.payload_json, '$.source_family_id'),
                         strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now'));
                 END'''
             )
