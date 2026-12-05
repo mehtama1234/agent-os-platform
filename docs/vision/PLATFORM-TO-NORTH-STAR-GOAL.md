@@ -1,0 +1,107 @@
+# Active Platform Goal: Local Feasibility to North Star
+
+## Persistent objective
+
+Carry `mehtama1234/agent-os-platform` from its current local/CI evidence to the
+end-state in [Platform North Star](PLATFORM-NORTH-STAR.md): a secure multi-tenant
+four-plane substrate and four vertical products whose bounded decisions are tied
+to authority, source evidence, independently checked outcomes, human control, and
+recoverable operations. The commercial proof is one externally verified VaultOps
+delegation, measured against the partner's current process and deterministic
+baseline.
+
+This objective spans multiple substantial milestones and remains active across
+turns. A passing repository suite, ADR, release, or synthetic study is progress; it
+does not complete the objective. Complete it only when M0–M5 acceptance evidence is
+present, including a real partner-authorized consecutive cohort, an independent
+finance adjudicator, held-out comparison, full denominator/reviewer-time/cost
+accounting, rehearsed retention/withdrawal/deletion, and a documented continue/stop
+decision. Any production claim must be tied to a deployed revision and its actual
+provider/account evidence.
+
+## Working rule for blockers
+
+Close repository-owned blockers autonomously and preserve fail-closed behavior until
+the replacement controls are evidenced. Do not count synthetic data, mocks, a
+provider's marketing claim, or a dashboard screenshot as external qualification.
+When progress requires an account owner, partner authority, live credential, or
+funding decision, record the specific owner, action, and proof required; continue
+independent repo work and keep the goal active. Never invent access, customer
+consent, adjudication, external deletion, or measured business value.
+
+## Execution sequence
+
+1. **M4 field kit — active phase.** Complete and verify the partner-facing read-only
+   support/billing path: provider connectors, structured field mapping, source
+   provenance, tenant/operator provisioning, import freshness and cohort controls,
+   service-level alert delivery, and exercised retention, withdrawal, restore,
+   incident-stop, and deletion runbooks. Keep source APIs read-only and the hosted
+   data-purpose gate closed until owner controls are proven.
+2. **Data lifecycle and revocation.** Implement tenant-scoped retention and
+   withdrawal fanout over journal runs/jobs/checkpoints, evidence stores, trajectory
+   receipts/splits, TITO/provider caches, audit exports, and derived artifacts. Add
+   dry-run/apply evidence and restore-time quarantine so erased/withdrawn data is
+   not silently reintroduced. Document and rehearse external-copy boundaries.
+3. **Purpose gates and governed loop.** Replace broad hosted `503` holds only with
+   exact route-level source/purpose checks, audit, revocation fanout, and a
+   positive/negative route matrix. Close M3's remaining lineage, evidence,
+   accounting, held-out, stop/promotion, and OpenAPI acceptance gates. Keep
+   evaluation/training disabled unless separate purpose grants, support, and
+   measured held-out benefit pass.
+4. **Qualified adapters and hosted operation.** Qualify exact-token inference only
+   for a workflow that needs TITO; qualify sandbox isolation only for hostile-code
+   execution. Provision the maintained cloud target with restricted PostgreSQL
+   roles, TLS, health/readiness, logs/alerts, backups, restore, incident response,
+   owner-run retention, and documented SLOs. Keep live writes disabled during the
+   read-only study.
+5. **M5 first externally verified delegation.** With the account owner, recruit one
+   qualified partner; obtain written, purpose-limited authority for a minimized
+   consecutive cohort; name support and independent finance owners; compare the
+   existing workflow, deterministic baseline, and VaultOps on frozen held-out
+   cases; report unresolved/omitted cases, reviewer labor, reversals, error
+   families, and cost per independently verified resolution; exercise withdrawal,
+   deletion, restore, and stop controls; write a continue/stop decision. The result
+   may be negative or inconclusive and still satisfy the experiment.
+6. **Expand only on evidence.** Use the partner result to decide whether to proceed
+   with partners two and three and which other verticals merit hosted operation.
+   The first segment must demonstrate reusable authorization/evidence/recovery and
+   lower second-workflow implementation cost; otherwise revise the thesis instead
+   of widening scope.
+
+## Current gate register
+
+| Gate | State | What clears it |
+|---|---|---|
+| Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | Repo evidence exists through commit `5d37cd7`; hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
+| M3 trajectory evidence index | Repo-only receipts exist; semantics, exact per-route purpose enforcement, global retention/deletion, and eligibility remain open | End-to-end positive/negative route matrix, real source lineage and independent outcomes, downstream invalidation/erasure, grouped held-out evaluation and calibrated reporting |
+| M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests and the full local suite. No provider account or customer data has been accessed. | CI on the resulting revision, then account-owner read-only scope verification and completeness/freshness/cohort rehearsal |
+| Data retention and revocation | Study and trajectory purge operations exist; many journal, TITO, product and derived artifacts lack scheduled full fanout | Per-store dry-run/apply or compare-and-delete, cross-tenant proof, restore quarantine, and named backup/provider/export deletion evidence |
+| SLO alerting and incident operations | Tenant metrics, configurable thresholds, and kill controls exist; alert delivery/on-call and hosted exercises remain open | Delivery tests, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
+| Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs/logprobs, retries, no-resample behavior, latency, cost, and retention |
+| Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
+| M5 partner study | No partner-authorized cohort or outcome evidence is recorded | Named partner owner and finance adjudicator, signed purpose/retention terms, authorized consecutive records, frozen protocol, held-out report and deletion evidence |
+
+These gates are not reasons to stop the goal. They divide engineering work from
+evidence only an account owner, provider, partner, adjudicator, or buyer can supply.
+The [production roadmap](PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md),
+[external dependency plan](EXTERNAL-DEPENDENCIES-AND-ACQUISITION-PLAN.md), and
+[retention inventory](DATA-RETENTION-AND-REVOCATION-INVENTORY.md) remain the
+operating records; update them as work closes each gate.
+
+## Active milestone and next work
+
+**Completed repo slice:** provider-native, read-only Zendesk + Stripe adapters emit
+the existing `ShadowInput` and digest manifest without retaining narrative or raw
+provider identifiers. They use GET-only requests, bounded pagination and response
+size, strict host validation, tenant-scoped HMAC pseudonyms, record limits,
+sanitized errors, and exclusive mode-0600 output outside the repository. Synthetic
+provider-contract coverage passes; the full backend/invariant suite, dry-run smoke,
+frontend build, and all 40 Playwright cases passed in this workspace. These are
+repository checks only. Account-owner scope verification, export
+completeness/freshness, and cohort semantics remain open.
+
+**Next repo-owned M4 work:** implement lifecycle/revocation fanout and restore-time
+quarantine across the identified persistent stores, with a dry-run/apply evidence
+contract and cross-tenant tests. In parallel, close alert delivery, on-call, queue
+freshness, and incident/deletion/restore rehearsal artifacts. Keep the hosted gate
+closed until those controls and the required external account evidence are proven.
