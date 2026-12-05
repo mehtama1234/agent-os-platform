@@ -287,6 +287,9 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
         ("post", "/v1/consents/grants"),
         ("get", "/v1/consents/grants/{grant_id}"),
         ("post", "/v1/consents/grants/{grant_id}/withdraw"),
+        ("post", "/v1/source-families/{source_family_id}"),
+        ("get", "/v1/source-families/{source_family_id}"),
+        ("post", "/v1/source-families/{source_family_id}/withdraw"),
         ("post", "/v1/operator/provider-deletion-evidence"),
         ("get", "/v1/operator/provider-deletion-evidence/{submission_id}"),
         ("post", "/v1/operator/provider-deletion-evidence/{submission_id}/review"),
@@ -935,6 +938,81 @@ def test_purpose_grant_withdrawal_purges_forgeproof_bundle_to_tombstone(tmp_path
     assert tombstone[1] == "purpose_grant_withdrawn"
     assert tombstone[0] == proof_sha256
     assert re.fullmatch(r"[a-f0-9]{64}", tombstone[0])
+
+
+def test_source_family_registry_operations_require_named_purpose_grantor(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_ENV", "test")
+    monkeypatch.setenv("AGENT_POLICY", "mock")
+    monkeypatch.setenv("AGENT_SANDBOX", "fixture")
+    monkeypatch.setenv("AGENT_TRAINER", "offline")
+    monkeypatch.setenv(
+        "AGENT_PURPOSE_GRANTORS", '{"alpha":["owner"],"beta":["ops"]}'
+    )
+    monkeypatch.setenv(
+        "CITEDESK_ARTIFACT_KEY", "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="
+    )
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "source-family-api.sqlite3").as_posix(),
+        {
+            "alpha": {"owner": "alpha-owner-key"},
+            "beta": {"viewer": "beta-viewer-key", "ops": "beta-ops-key"},
+        },
+    )
+    members = [
+        {
+            "product": product,
+            "record_id": f"synthetic-{product}",
+            "record_digest": str(index) * 64,
+            "record_version": "synthetic-v1",
+            "source_ref": f"synthetic-source-{product}",
+            "source_sha256": str(index + 4) * 64,
+        }
+        for index, product in enumerate(
+            ("forgeproof", "vaultops", "citedesk", "scottystudio"), start=1
+        )
+    ]
+    body = {
+        "authority_ref": "synthetic-owner-authority-record",
+        "authority_sha256": "a" * 64,
+        "members": members,
+    }
+    path = "/v1/source-families/family-synthetic"
+    with TestClient(app) as client:
+        assert client.get(path).status_code == 401
+        not_owner = client.post(
+            path, headers={"Authorization": "Bearer beta-viewer-key"}, json=body
+        )
+        assert not_owner.status_code == 403
+
+        owner = {"Authorization": "Bearer alpha-owner-key"}
+        created = client.post(path, headers=owner, json=body)
+        assert created.status_code == 201, created.text
+        assert created.headers["Cache-Control"] == "no-store"
+        assert created.json()["registered_by"] == "owner"
+        assert created.json()["owner_attestation_recorded"] is True
+        assert created.json()["member_records_resolved"] is False
+        assert created.json()["external_provenance_verified"] is False
+        read = client.get(path, headers=owner)
+        assert read.headers["Cache-Control"] == "no-store"
+        assert read.json()["registration_sha256"] == created.json()["registration_sha256"]
+
+        conflict = client.post(
+            path,
+            headers=owner,
+            json=body | {"authority_ref": "different-owner-reference"},
+        )
+        assert conflict.status_code == 409
+        withdrawn = client.post(
+            path + "/withdraw",
+            headers=owner,
+            json={"reason": "synthetic owner withdrawal"},
+        )
+        assert withdrawn.status_code == 200
+        assert withdrawn.headers["Cache-Control"] == "no-store"
+        assert withdrawn.json()["status"] == "withdrawn"
+        assert client.get(
+            path, headers={"Authorization": "Bearer beta-ops-key"}
+        ).status_code == 404
 
 
 def test_request_slo_metrics_are_durable_and_tenant_scoped(api):

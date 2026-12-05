@@ -152,16 +152,17 @@ archive-bound custody. This completes the repository-owned M4 field kit, not the
 hosted rehearsal: account-owner scopes, approved alert receiver, named on-call,
 hosted restore, provider cleanup, and external-copy deletion remain open.
 
-**Next repo-owned platform work:** finish ADR-050's source-family registry:
-add the named-owner registration and withdrawal API, resolve each registration
-against all four persisted product stores, recheck family membership from
-integrity receipts, and fan withdrawal into receipts and grouped splits with
-restore quarantine. The base tables, idempotent claim store, append-only guards,
-and tenant isolation are implemented; this foundation does not mark members
-resolved or enable eligibility. Then extend the route matrix to each operation's
-exact source digest, purpose, active grant, and withdrawal behavior. Keep hosted
-data routes fail-closed until the software matrix passes and external authority
-is independently verified.
+**Next repo-owned platform work:** finish ADR-050's source-family registry.
+Authenticated named-owner registration, read, and withdrawal operations now
+persist owner claims through the append-only tenant store; responses are
+`no-store`. The API deliberately reports product members unresolved, does not
+prove external authority, and does not feed the trajectory verifier or enable
+eligibility. Next, resolve each registration against all four persisted product
+stores, recheck family membership from integrity receipts, and fan withdrawal
+into receipts and grouped splits with restore quarantine. Then extend the route
+matrix to each operation's exact source digest, purpose, active grant, and
+withdrawal behavior. Keep hosted data routes fail-closed until the software
+matrix passes and external authority is independently verified.
 
 **Additional M3 route-gate slice (ADR-040):** VaultOps write-intent reads,
 execution, reconciliation, chaos simulation, and reset now fail closed in

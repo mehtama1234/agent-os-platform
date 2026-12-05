@@ -13,6 +13,7 @@ import re
 
 from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from packages.core.database import (
     set_tenant_context,
@@ -24,6 +25,45 @@ from packages.core.database import (
 
 PRODUCTS = {"forgeproof", "vaultops", "citedesk", "scottystudio"}
 HEX_DIGEST = re.compile(r"^[a-f0-9]{64}$")
+
+
+class SourceFamilyMemberInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product: str = Field(pattern=r"^(forgeproof|vaultops|citedesk|scottystudio)$")
+    record_id: str = Field(min_length=1, max_length=256)
+    record_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    record_version: str = Field(min_length=1, max_length=128)
+    source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    source_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+    @model_validator(mode="after")
+    def require_paired_source_identity(self):
+        if (self.source_ref is None) != (self.source_sha256 is None):
+            raise ValueError("source_ref and source_sha256 must be supplied together")
+        return self
+
+
+class SourceFamilyRegistrationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    authority_ref: str = Field(min_length=1, max_length=512)
+    authority_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    members: list[SourceFamilyMemberInput] = Field(min_length=4, max_length=4)
+
+    @model_validator(mode="after")
+    def require_one_member_per_product(self):
+        if {member.product for member in self.members} != PRODUCTS:
+            raise ValueError("source-family registration requires one member per product")
+        if len({(member.product, member.record_id) for member in self.members}) != len(self.members):
+            raise ValueError("source-family member record references must be unique")
+        return self
+
+
+class SourceFamilyWithdrawalInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=1024)
 
 
 class SourceFamilyConflict(ValueError):

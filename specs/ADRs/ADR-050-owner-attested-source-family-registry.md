@@ -60,16 +60,24 @@ ineligible and are reported for owner review.
   withdrawal persistence plus append-only guards and idempotent owner-claim
   storage. It explicitly reports member records as unresolved. The registry is
   not yet consumed by the trajectory verifier and cannot affect eligibility.
-- The remaining implementation must add named-owner API operations,
-  per-product member resolution, receipt rechecks, revocation fanout, and a
-  positive/negative route and restore matrix.
+- The owner API now provides authenticated registration, read, and withdrawal
+  operations using the configured purpose-grantor authority. These operations
+  persist owner claims; they do not yet resolve product records. Registration
+  and read responses are marked unresolved and cannot be consumed by the
+  trajectory verifier or affect eligibility. Responses are not cacheable.
+- The remaining implementation must resolve each member against the exact
+  tenant product record and digest, recheck membership from integrity receipts,
+  fan withdrawal into receipts and grouped splits, and add a positive/negative
+  route and restore matrix.
 - Repository tests prove software behavior only. Account-owner authority,
   external provenance, partner approval, and M5 outcomes remain external gates.
 
 ## Acceptance
 
-1. A family cannot be registered until its owner-attested authority reference
-   and all declared member records exist under the same tenant.
+1. Current slice: an authenticated configured purpose grantor can persist and
+   withdraw an owner-attested family claim; the claim is explicitly unresolved
+   and ineligible. Full acceptance requires the authority reference and all
+   declared member records to resolve under the same tenant before verification.
 2. Product, record ID, digest, version, source reference, or source digest
    mismatch fails family resolution and keeps the trajectory ineligible.
 3. Updates and deletes cannot mutate a committed registration or membership;

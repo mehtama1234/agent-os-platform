@@ -105,6 +105,12 @@ from .purpose_consent import (
     PurposeGrantWithdrawal,
 )
 from .citedesk_evidence import CiteDeskEvidenceStore
+from packages.plane3_flywheel.source_family_registry import (
+    SourceFamilyConflict,
+    SourceFamilyRegistry,
+    SourceFamilyRegistrationInput,
+    SourceFamilyWithdrawalInput,
+)
 from .release_cohorts import reserve
 from .vaultops_releases import (
     KEY as RELEASE_STATE_KEY,
@@ -338,6 +344,7 @@ def create_app(url=None, access=None):
         citedesk_evidence_store,
     )
     integrity_index = TrajectoryIntegrityIndex(journal.engine)
+    source_family_registry = SourceFamilyRegistry(journal.engine)
     purpose_grantors = parse_json_mapping(
         os.getenv("AGENT_PURPOSE_GRANTORS", "{}"), "AGENT_PURPOSE_GRANTORS"
     )
@@ -373,6 +380,7 @@ def create_app(url=None, access=None):
     app.state.purpose_consents = purpose_consents
     app.state.citedesk_evidence_store = citedesk_evidence_store
     app.state.trajectory_integrity_index = integrity_index
+    app.state.source_family_registry = source_family_registry
     app.state.training_invalidations = training_invalidations
     app.state.provider_deletion_evidence = provider_deletion_evidence
     app.state.vaultops_adjudication_receipts = adjudication_receipts
@@ -653,6 +661,8 @@ def create_app(url=None, access=None):
                 return response
             response = await call_next(request)
             status_code = response.status_code
+            if request.url.path.startswith("/v1/source-families/"):
+                response.headers["Cache-Control"] = "no-store"
             return response
         finally:
             tenant_id = getattr(request.state, "tenant_id", None)
@@ -838,6 +848,75 @@ def create_app(url=None, access=None):
                 reason="grant_withdrawn",
             )
         return grant
+
+    @app.post(
+        "/v1/source-families/{source_family_id}",
+        status_code=201,
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            409: {"model": PilotError, "description": "Source-family ID is already bound"},
+        },
+    )
+    async def register_source_family(
+        source_family_id: str,
+        body: SourceFamilyRegistrationInput,
+        auth=Depends(purpose_grantor),
+    ):
+        """Record a named-owner family claim; product resolution remains unavailable."""
+        owner, actor = auth
+        try:
+            return await source_family_registry.register(
+                owner,
+                source_family_id,
+                authority_ref=body.authority_ref,
+                authority_sha256=body.authority_sha256,
+                registered_by=actor,
+                members=[member.model_dump() for member in body.members],
+            )
+        except SourceFamilyConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get(
+        "/v1/source-families/{source_family_id}",
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            404: {"model": PilotError, "description": "Source family unavailable"},
+        },
+    )
+    async def read_source_family(
+        source_family_id: str,
+        auth=Depends(purpose_grantor),
+    ):
+        owner, _ = auth
+        registration = await source_family_registry.get(owner, source_family_id)
+        if registration is None:
+            raise HTTPException(404, "Source family unavailable")
+        return registration
+
+    @app.post(
+        "/v1/source-families/{source_family_id}/withdraw",
+        responses={
+            403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
+            404: {"model": PilotError, "description": "Source family unavailable"},
+        },
+    )
+    async def withdraw_source_family(
+        source_family_id: str,
+        body: SourceFamilyWithdrawalInput,
+        auth=Depends(purpose_grantor),
+    ):
+        owner, actor = auth
+        registration = await source_family_registry.withdraw(
+            owner,
+            source_family_id,
+            withdrawn_by=actor,
+            reason=body.reason,
+        )
+        if registration is None:
+            raise HTTPException(404, "Source family unavailable")
+        return registration
 
     @app.get("/v1/platform/slo")
     async def read_service_slo(

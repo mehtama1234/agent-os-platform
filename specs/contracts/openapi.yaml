@@ -3271,6 +3271,123 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/source-families/{source_family_id}:
+    post:
+      summary: Register Source Family
+      description: Record a named-owner family claim; product resolution remains unavailable.
+      operationId: register_source_family_v1_source_families__source_family_id__post
+      parameters:
+      - name: source_family_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Family Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceFamilyRegistrationInput'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Source-family ID is already bound
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      summary: Read Source Family
+      operationId: read_source_family_v1_source_families__source_family_id__get
+      parameters:
+      - name: source_family_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Family Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Source family unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/source-families/{source_family_id}/withdraw:
+    post:
+      summary: Withdraw Source Family
+      operationId: withdraw_source_family_v1_source_families__source_family_id__withdraw_post
+      parameters:
+      - name: source_family_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Family Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceFamilyWithdrawalInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '403':
+          description: Configured purpose-grant authority required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Source family unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   securitySchemes:
     RunCapability:
@@ -5707,3 +5824,81 @@ components:
       - exported_at
       - export_sha256
       - retention_until
+    SourceFamilyMemberInput:
+      properties:
+        product:
+          type: string
+          pattern: ^(forgeproof|vaultops|citedesk|scottystudio)$
+          title: Product
+        record_id:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Record Id
+        record_digest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Record Digest
+        record_version:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Record Version
+        source_ref:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Ref
+        source_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{64}$
+          - type: 'null'
+          title: Source Sha256
+      additionalProperties: false
+      type: object
+      required:
+      - product
+      - record_id
+      - record_digest
+      - record_version
+      title: SourceFamilyMemberInput
+    SourceFamilyRegistrationInput:
+      properties:
+        authority_ref:
+          type: string
+          maxLength: 512
+          minLength: 1
+          title: Authority Ref
+        authority_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Authority Sha256
+        members:
+          items:
+            $ref: '#/components/schemas/SourceFamilyMemberInput'
+          type: array
+          maxItems: 4
+          minItems: 4
+          title: Members
+      additionalProperties: false
+      type: object
+      required:
+      - authority_ref
+      - authority_sha256
+      - members
+      title: SourceFamilyRegistrationInput
+    SourceFamilyWithdrawalInput:
+      properties:
+        reason:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - reason
+      title: SourceFamilyWithdrawalInput
