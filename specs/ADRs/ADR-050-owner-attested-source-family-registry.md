@@ -72,9 +72,10 @@ ineligible and are reported for owner review.
 - The remaining implementation must resolve each member against the exact
   tenant product record and digest before persistent integrity-receipt
   creation; receipts now bind the registration hash and current-state reads
-  recheck the same resolution. Withdrawal currently makes those receipts fail
-  current verification but does not yet invalidate grouped splits. Restore
-  quarantine and the positive/negative route matrix remain open.
+  recheck the same resolution. Withdrawal makes those receipts fail current
+  verification, invalidates affected grouped splits on read, and prevents new
+  splits from including the withdrawn family. Restored-split quarantine and the
+  positive/negative route matrix remain open.
 - Repository tests prove software behavior only. Account-owner authority,
   external provenance, partner approval, and M5 outcomes remain external gates.
 
