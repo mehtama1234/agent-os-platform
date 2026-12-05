@@ -106,12 +106,14 @@ Create a synthetic source under an exact purpose grant, create dependent
 training/release artifacts, then withdraw the grant or mutate the source.
 Confirm API reads fail closed, derived application payloads and routing
 references are scrubbed or revoked, and immutable invalidation events remain.
-For a TITO completion, withdraw each of its exact inference,
-provider-processing, or retention grants and verify the bound turn and linked
-local provider response are scrubbed to no-resample tombstones before the
-withdrawal returns. Caller-asserted turn/ingest rows without exact grant
-bindings must appear in retention review and remain unavailable for governed
-hosted use.
+For any new TITO completion, turn capture, or upstream ingest, use the matching
+prepare route to compute its canonical digest and issue separate exact
+inference, provider-processing, and retention grants. Withdraw each grant and
+verify the bound turn and linked local provider response are scrubbed to
+no-resample tombstones before the withdrawal returns. Legacy turn/ingest rows
+without exact grant bindings must appear in retention review; do not invent
+grants for them. All TITO hosted routes remain held pending external authority
+and provider deletion evidence.
 Export the protected provider checkpoint worklist with
 `python3 -m scripts.export_provider_checkpoint_worklist --tenant TENANT --out /secure/path/worklist.json`.
 Use the stable `worklist_sha256` printed by that command (it excludes the

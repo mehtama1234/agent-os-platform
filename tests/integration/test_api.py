@@ -112,7 +112,9 @@ def test_hosted_training_and_checkpoint_scoring_fail_closed_without_purpose_cons
         ("get", "/v1/rl/jobs/prior-job"),
         ("get", "/v1/tito/runs"),
         ("post", "/v1/tito/completions"),
+        ("post", "/v1/tito/turns/prepare"),
         ("post", "/v1/tito/turns"),
+        ("post", "/v1/tito/ingest/prepare"),
         ("post", "/v1/tito/ingest"),
         ("post", "/v1/tito/contextual-learner/evaluate"),
         ("post", "/v1/skills/ablate"),
@@ -205,7 +207,9 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         ("post", "/v1/skills/ablate"),
         ("post", "/v1/tito/completions/prepare"),
         ("post", "/v1/tito/completions"),
+        ("post", "/v1/tito/turns/prepare"),
         ("post", "/v1/tito/turns"),
+        ("post", "/v1/tito/ingest/prepare"),
         ("post", "/v1/tito/ingest"),
         ("get", "/v1/tito/runs"),
         ("post", "/v1/tito/contextual-learner/evaluate"),
@@ -926,12 +930,54 @@ def test_tito_completion_requires_exact_inference_processing_and_retention_grant
     assert replayed.status_code == 200, replayed.text
     assert replayed.headers["cache-control"] == "no-store"
     assert len(provider_calls) == 1
-
     api.app.state.purpose_consents.withdraw(
         "alpha", "synthetic-operator", grant_ids["inference"], "synthetic test withdrawal"
     )
     assert api.post("/v1/tito/completions", json=completion_body).status_code == 403
     assert len(provider_calls) == 1
+
+
+def test_tito_turn_capture_requires_exact_purpose_grants(api):
+    from uuid import uuid4
+
+    body = {
+        "run_id": "tito-capture-grant-run",
+        "turn_index": 0,
+        "policy_version": 1,
+        "prompt_token_ids": [71, 72],
+        "output_token_ids": [73],
+        "sampling_logprobs": [-0.2],
+        "source_ref": "synthetic-capture-source",
+    }
+    prepared = api.post("/v1/tito/turns/prepare", json=body)
+    assert prepared.status_code == 200, prepared.text
+    assert prepared.headers["cache-control"] == "no-store"
+    source_sha256 = prepared.json()["source_sha256"]
+    grant_ids = {purpose: uuid4().hex for purpose in prepared.json()["purposes_required"]}
+    for purpose, grant_id in grant_ids.items():
+        api.app.state.purpose_consents.create("alpha", "synthetic-operator", {
+            "grant_id": grant_id,
+            "purpose": purpose,
+            "source_ref": body["source_ref"],
+            "source_sha256": source_sha256,
+            "agreement_ref": "synthetic-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+        })
+    authorized = {
+        **body,
+        "inference_grant_id": grant_ids["inference"],
+        "provider_processing_grant_id": grant_ids["provider_processing"],
+        "retention_grant_id": grant_ids["retention"],
+    }
+    captured = api.post("/v1/tito/turns", json=authorized)
+    assert captured.status_code == 200, captured.text
+    assert captured.headers["cache-control"] == "no-store"
+    assert captured.json()["source_sha256"] == source_sha256
+    assert {item["purpose"] for item in captured.json()["purpose_grant_bindings"]} == set(grant_ids)
+    assert api.post(
+        "/v1/tito/turns", json={**authorized, "output_token_ids": [74]}
+    ).status_code == 403
+
 
 
 def test_withdrawing_tito_grant_scrubs_bound_turn_and_provider_payload(tmp_path, monkeypatch):

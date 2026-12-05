@@ -107,8 +107,72 @@ def _completion_request_sha256(request_material: dict[str, Any]) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def _bound_capture_material(body: RecordTurnRequest | IngestUpstreamRequest) -> dict[str, Any]:
+    material = body.model_dump(
+        exclude={
+            "tenant_id",
+            "source_ref",
+            "inference_grant_id",
+            "provider_processing_grant_id",
+            "retention_grant_id",
+        }
+    )
+    material["operation"] = (
+        "tito_turn_capture" if isinstance(body, RecordTurnRequest) else "tito_upstream_ingest"
+    )
+    return material
+
+
+def _require_tito_grants(
+    request: Request, owner: str, body, source_sha256: str
+) -> list[dict[str, str]]:
+    if not isinstance(body.source_ref, str):
+        raise HTTPException(
+            status_code=403,
+            detail="Active exact-source inference, provider-processing, and retention grants are required",
+        )
+    ledger = getattr(request.app.state, "purpose_consents", None)
+    if ledger is None:
+        raise HTTPException(status_code=503, detail="Purpose consent ledger is unavailable")
+    ids = {
+        "inference": body.inference_grant_id,
+        "provider_processing": body.provider_processing_grant_id,
+        "retention": body.retention_grant_id,
+    }
+    if any(not isinstance(grant_id, str) for grant_id in ids.values()):
+        raise HTTPException(
+            status_code=403,
+            detail="Active exact-source inference, provider-processing, and retention grants are required",
+        )
+    bindings = []
+    for purpose, grant_id in ids.items():
+        grant = ledger.get(owner, grant_id)
+        if (
+            grant is None
+            or grant["status"] != "active"
+            or grant["purpose"] != purpose
+            or grant["source_ref"] != body.source_ref
+            or grant["source_sha256"] != source_sha256
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Active exact-source inference, provider-processing, and retention grants are required",
+            )
+        bindings.append({
+            "purpose": purpose,
+            "grant_id": grant_id,
+            "source_ref": body.source_ref,
+            "source_sha256": source_sha256,
+        })
+    return bindings
+
+
 class RecordTurnRequest(BaseModel):
     tenant_id: str | None = None
+    source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    inference_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    provider_processing_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    retention_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     run_id: str = Field(min_length=1)
     turn_index: int = Field(ge=0)
     policy_version: int = Field(default=1, ge=0)
@@ -121,6 +185,10 @@ class RecordTurnRequest(BaseModel):
 
 class IngestUpstreamRequest(BaseModel):
     tenant_id: str | None = None
+    source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    inference_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    provider_processing_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    retention_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     run_id: str = Field(min_length=1)
     payload: dict[str, Any]
     turn_index: int | None = None
@@ -373,19 +441,43 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 detail="TITO capture is disabled until a trusted provider proxy is configured.",
             )
 
+    @api.post("/turns/prepare")
+    def prepare_tito_turn(
+        body: RecordTurnRequest,
+        response: Response,
+        request: Request,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if body.tenant_id is not None:
+            _require_tenant_match(request, body.tenant_id, owner)
+        if not body.source_ref:
+            raise HTTPException(status_code=422, detail="source_ref is required to prepare TITO capture grants")
+        source_sha256 = _completion_request_sha256(_bound_capture_material(body))
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else body.tenant_id,
+            "source_ref": body.source_ref,
+            "source_sha256": source_sha256,
+            "purposes_required": ["inference", "provider_processing", "retention"],
+        }
+
     @api.post("/turns")
     async def record_tito_turn(
         body: RecordTurnRequest,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
-        """Capture an exact TITO completion turn and return its KV-cache telemetry."""
+        """Capture a grant-bound exact TITO turn and return its KV-cache telemetry."""
+        response.headers["Cache-Control"] = "no-store"
         require_trusted_provider_adapter(request)
         if body.tenant_id is not None:
             _require_tenant_match(request, body.tenant_id, owner)
         enforced = _is_auth_enforced(request)
         if enforced and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
             raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+        source_sha256 = _completion_request_sha256(_bound_capture_material(body))
+        bindings = _require_tito_grants(request, owner, body, source_sha256)
         stored = await _prepare_run(request, owner, body.run_id)
         _require_next_turn(stored, body.turn_index)
         try:
@@ -401,25 +493,52 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             )
         except TitoContractError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result["source_ref"] = body.source_ref
+        result["source_sha256"] = source_sha256
+        result["purpose_grant_bindings"] = bindings
         await _persist_turn(request, owner, result)
         if enforced:
             _run_owners[body.run_id] = owner
             result["tenant_id"] = owner
         return result
 
+    @api.post("/ingest/prepare")
+    def prepare_tito_ingest(
+        body: IngestUpstreamRequest,
+        response: Response,
+        request: Request,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if body.tenant_id is not None:
+            _require_tenant_match(request, body.tenant_id, owner)
+        if not body.source_ref:
+            raise HTTPException(status_code=422, detail="source_ref is required to prepare TITO ingest grants")
+        source_sha256 = _completion_request_sha256(_bound_capture_material(body))
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else body.tenant_id,
+            "source_ref": body.source_ref,
+            "source_sha256": source_sha256,
+            "purposes_required": ["inference", "provider_processing", "retention"],
+        }
+
     @api.post("/ingest")
     async def ingest_upstream_response(
         body: IngestUpstreamRequest,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
-        """Ingest an OpenAI/vLLM/SGLang upstream response; rejects text-only payloads."""
+        """Ingest a grant-bound OpenAI/vLLM/SGLang response; rejects text-only payloads."""
+        response.headers["Cache-Control"] = "no-store"
         require_trusted_provider_adapter(request)
         if body.tenant_id is not None:
             _require_tenant_match(request, body.tenant_id, owner)
         enforced = _is_auth_enforced(request)
         if enforced and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
             raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+        source_sha256 = _completion_request_sha256(_bound_capture_material(body))
+        bindings = _require_tito_grants(request, owner, body, source_sha256)
         stored = await _prepare_run(request, owner, body.run_id)
         if stored is not None:
             turn_index = body.turn_index if body.turn_index is not None else (stored[-1]["turn_index"] + 1 if stored else 0)
@@ -433,6 +552,9 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             )
         except TitoContractError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result["source_ref"] = body.source_ref
+        result["source_sha256"] = source_sha256
+        result["purpose_grant_bindings"] = bindings
         await _persist_turn(request, owner, result)
         if enforced:
             _run_owners[body.run_id] = owner

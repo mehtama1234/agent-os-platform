@@ -2280,6 +2280,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -2288,6 +2292,8 @@ paths:
                 title: Response Record Tito Turn V1 Tito Turns Post
         '409':
           description: TITO run already contains this turn or the turn index is out of sequence
+        '403':
+          description: Active exact-source inference, provider-processing, and retention grants are required
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
           content:
@@ -2300,6 +2306,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tito/turns/prepare:
+    post:
+      tags:
+      - tito-gateway
+      summary: Prepare Tito Turn Capture Grants
+      description: Compute the canonical digest for an exact turn capture without persisting tokens.
+      operationId: prepare_tito_turn_v1_tito_turns_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordTurnRequest'
+        required: true
+      responses:
+        '200':
+          description: Request source digest and required purposes
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+        '403':
+          description: Tenant does not own the requested source
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/tito/completions/prepare:
     post:
       tags:
@@ -2386,6 +2431,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -2394,6 +2443,8 @@ paths:
                 title: Response Ingest Upstream Response V1 Tito Ingest Post
         '409':
           description: TITO run already contains this turn or the turn index is out of sequence
+        '403':
+          description: Active exact-source inference, provider-processing, and retention grants are required
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
           content:
@@ -2406,6 +2457,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tito/ingest/prepare:
+    post:
+      tags:
+      - tito-gateway
+      summary: Prepare Tito Ingest Grants
+      description: Compute the canonical digest for an upstream TITO payload without persisting it.
+      operationId: prepare_tito_ingest_v1_tito_ingest_prepare_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestUpstreamRequest'
+        required: true
+      responses:
+        '200':
+          description: Request source digest and required purposes
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+        '403':
+          description: Tenant does not own the requested source
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/tito/runs:
     get:
       tags:
@@ -3498,6 +3588,119 @@ components:
       in: cookie
       name: agent_session
   schemas:
+    RecordTurnRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        source_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+        inference_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        provider_processing_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        retention_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        run_id:
+          type: string
+          minLength: 1
+        turn_index:
+          type: integer
+          minimum: 0
+        policy_version:
+          type: integer
+          minimum: 0
+          default: 1
+        prompt_token_ids:
+          items:
+            type: integer
+          type: array
+        output_token_ids:
+          items:
+            type: integer
+          type: array
+        sampling_logprobs:
+          items:
+            type: number
+          type: array
+        action_loss_mask:
+          anyOf:
+          - items:
+              type: integer
+            type: array
+          - type: 'null'
+        sampling_checkpoint:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - run_id
+      - turn_index
+      - prompt_token_ids
+      - output_token_ids
+      - sampling_logprobs
+      title: RecordTurnRequest
+    IngestUpstreamRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        source_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+        inference_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        provider_processing_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        retention_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+        run_id:
+          type: string
+          minLength: 1
+        payload:
+          additionalProperties: true
+          type: object
+        turn_index:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        policy_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+      type: object
+      required:
+      - run_id
+      - payload
+      title: IngestUpstreamRequest
     CiteDeskEvidencePrepareRequest:
       properties:
         tenant_id:

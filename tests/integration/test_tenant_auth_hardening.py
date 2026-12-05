@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 import pytest
 
 from apps.api.closed_loop import set_orchestrator
@@ -24,6 +26,23 @@ ACCESS_MAP = {
 
 def _auth_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+def _authorize_tito_capture(client, path, body, owner, headers):
+    body = {**body, "tenant_id": owner, "source_ref": "synthetic-auth-tito"}
+    prepared = client.post(path + "/prepare", headers=headers, json=body)
+    assert prepared.status_code == 200, prepared.text
+    source_sha256 = prepared.json()["source_sha256"]
+    ids = {purpose: uuid4().hex for purpose in prepared.json()["purposes_required"]}
+    for purpose, grant_id in ids.items():
+        client.app.state.purpose_consents.create(owner, "synthetic-operator", {
+            "grant_id": grant_id, "purpose": purpose, "source_ref": body["source_ref"],
+            "source_sha256": source_sha256, "agreement_ref": "synthetic-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=1),
+        })
+    return {**body, "inference_grant_id": ids["inference"],
+            "provider_processing_grant_id": ids["provider_processing"],
+            "retention_grant_id": ids["retention"]}
 
 
 def _build_hardened_app(tmp_path, monkeypatch):
@@ -267,14 +286,14 @@ def test_tito_gateway_cross_tenant_isolation(tmp_path, monkeypatch):
         turn_a = client.post(
             "/v1/tito/turns",
             headers=headers_a,
-            json={
+            json=_authorize_tito_capture(client, "/v1/tito/turns", {
                 "run_id": "run-tenant-a",
                 "turn_index": 0,
                 "policy_version": 1,
                 "prompt_token_ids": [1, 2, 3],
                 "output_token_ids": [4, 5],
                 "sampling_logprobs": [-0.1, -0.2],
-            },
+            }, "tenant_a", headers_a),
         )
         assert turn_a.status_code == 200
         assert turn_a.json()["tenant_id"] == "tenant_a"
@@ -347,14 +366,14 @@ def test_tito_turns_survive_api_restart_and_remain_tenant_scoped(tmp_path, monke
         response = client.post(
             "/v1/tito/turns",
             headers=headers_a,
-            json={
+            json=_authorize_tito_capture(client, "/v1/tito/turns", {
                 "run_id": "durable-tito-run",
                 "turn_index": 0,
                 "policy_version": 2,
                 "prompt_token_ids": [10, 20],
                 "output_token_ids": [30],
                 "sampling_logprobs": [-0.25],
-            },
+            }, "tenant_a", headers_a),
         )
         assert response.status_code == 200, response.text
 
@@ -368,14 +387,14 @@ def test_tito_turns_survive_api_restart_and_remain_tenant_scoped(tmp_path, monke
         appended = client.post(
             "/v1/tito/turns",
             headers=headers_a,
-            json={
+            json=_authorize_tito_capture(client, "/v1/tito/turns", {
                 "run_id": "durable-tito-run",
                 "turn_index": 1,
                 "policy_version": 2,
                 "prompt_token_ids": [10, 20, 30, 40],
                 "output_token_ids": [50],
                 "sampling_logprobs": [-0.1],
-            },
+            }, "tenant_a", headers_a),
         )
         assert appended.status_code == 200, appended.text
         assert appended.json()["extends_prev_turn"] is True

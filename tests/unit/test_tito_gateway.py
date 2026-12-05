@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
+from uuid import uuid4
 
 from apps.api.tito_gateway import reset_gateway, router
 from packages.plane2_verification.tito_gateway import (
@@ -23,7 +24,29 @@ def _make_client() -> TestClient:
     )
     app = FastAPI()
     app.include_router(router)
+    class PurposeLedger:
+        def __init__(self):
+            self.records = {}
+        def get(self, tenant, grant_id):
+            return self.records.get((tenant or "demo", grant_id))
+    app.state.purpose_consents = PurposeLedger()
     return TestClient(app)
+
+
+def _authorize_capture(client, path, body):
+    body = {**body, "source_ref": "synthetic-tito-source"}
+    prepared = client.post(path + "/prepare", json=body)
+    assert prepared.status_code == 200, prepared.text
+    digest = prepared.json()["source_sha256"]
+    ids = {purpose: uuid4().hex for purpose in prepared.json()["purposes_required"]}
+    for purpose, grant_id in ids.items():
+        client.app.state.purpose_consents.records[("demo", grant_id)] = {
+            "status": "active", "purpose": purpose, "source_ref": body["source_ref"],
+            "source_sha256": digest,
+        }
+    return {**body, "inference_grant_id": ids["inference"],
+            "provider_processing_grant_id": ids["provider_processing"],
+            "retention_grant_id": ids["retention"]}
 
 
 def test_tito_gateway_lineage_immutability_and_prefix_overlap():
@@ -236,28 +259,30 @@ def test_fastapi_tito_router_end_to_end():
 
     r0 = client.post(
         "/v1/tito/turns",
-        json={
+        json=_authorize_capture(client, "/v1/tito/turns", {
             "run_id": "run-api-1",
             "turn_index": 0,
             "policy_version": 1,
             "prompt_token_ids": [10, 20, 30, 40],
             "output_token_ids": [50, 60],
             "sampling_logprobs": [-0.2, -0.3],
-        },
+        }),
     )
     assert r0.status_code == 200
+    assert r0.headers["cache-control"] == "no-store"
+    assert len(r0.json()["purpose_grant_bindings"]) == 3
     assert r0.json()["lineage"]["tokenizer_revision"] == "tok-v1"
 
     r1 = client.post(
         "/v1/tito/turns",
-        json={
+        json=_authorize_capture(client, "/v1/tito/turns", {
             "run_id": "run-api-1",
             "turn_index": 1,
             "policy_version": 1,
             "prompt_token_ids": [10, 20, 30, 40, 50, 60, 70, 80],
             "output_token_ids": [90],
             "sampling_logprobs": [-0.1],
-        },
+        }),
     )
     assert r1.status_code == 200
     assert r1.json()["extends_prev_turn"] is True
@@ -271,15 +296,33 @@ def test_fastapi_tito_router_end_to_end():
     assert body["mean_kv_cache_hit_ratio"] == pytest.approx(0.75, rel=1e-3)
 
     # Text-only upstream ingestion must be rejected with 422.
+    bad_payload = {
+        "run_id": "run-api-bad",
+        "payload": {"choices": [{"message": {"content": "text-only"}}]},
+    }
     bad_resp = client.post(
         "/v1/tito/ingest",
-        json={
-            "run_id": "run-api-bad",
-            "payload": {"choices": [{"message": {"content": "text-only"}}]},
-        },
+        json=_authorize_capture(client, "/v1/tito/ingest", bad_payload),
     )
     assert bad_resp.status_code == 422
     assert "Text-only" in bad_resp.json()["detail"]
+
+    ingest_body = {
+        "run_id": "run-api-ingest-authorized",
+        "payload": {
+            "prompt_token_ids": [10, 20],
+            "output_token_ids": [30],
+            "sampling_logprobs": [-0.1],
+            "tokenizer_revision": "tok-v1",
+        },
+    }
+    ingest = client.post(
+        "/v1/tito/ingest",
+        json=_authorize_capture(client, "/v1/tito/ingest", ingest_body),
+    )
+    assert ingest.status_code == 200, ingest.text
+    assert ingest.headers["cache-control"] == "no-store"
+    assert len(ingest.json()["purpose_grant_bindings"]) == 3
 
     # Contextual learner endpoint returns NLL/MCC uplift.
     eval_resp = client.post(

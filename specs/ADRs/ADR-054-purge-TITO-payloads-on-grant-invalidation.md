@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-05
-- **Related:** ADR-019, ADR-047, ADR-053
+- **Related:** ADR-019, ADR-047, ADR-053, ADR-055
 
 ## Context
 
@@ -27,8 +27,9 @@ payload linked through the exact upstream request ID.
 The turn key, completion request hash, and upstream request identity remain as
 no-resample tombstones. Reports expose counts and hashes of affected keys only.
 Unbound, partial, malformed, or mismatched lineage is listed for owner review
-and left untouched. In particular, caller-asserted `/v1/tito/turns` and
-`/v1/tito/ingest` records are not treated as grant-bound completions.
+and left untouched. At this decision's adoption, caller-asserted
+`/v1/tito/turns` and `/v1/tito/ingest` records were not grant-bound; ADR-055
+closes the new-write gap. Legacy rows remain review-only.
 
 ## Consequences
 
@@ -36,8 +37,8 @@ and left untouched. In particular, caller-asserted `/v1/tito/turns` and
   before the withdrawal request returns.
 - Expired grants are covered by the owner-run retention purge; the dry run is
   read-only and apply preserves no-resample identities.
-- This does not delete upstream provider copies, backups, logs, or exports, and
-  does not automatically handle unbound capture/ingest data. Those gates remain
+- This does not delete upstream provider copies, backups, logs, or exports.
+  Legacy unbound capture/ingest rows still require owner review and remain
   closed for hosted use.
 
 ## Verification
