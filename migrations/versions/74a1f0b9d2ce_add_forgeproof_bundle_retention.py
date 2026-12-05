@@ -23,7 +23,7 @@ def upgrade() -> None:
     op.create_table(
         "forgeproof_bundle_tombstones",
         sa.Column("tenant_id", sa.String(), nullable=False),
-        sa.Column("bundle_id", sa.String(length=32), nullable=False),
+        sa.Column("bundle_id", sa.String(), nullable=False),
         sa.Column("proof_sha256", sa.String(length=64), nullable=False),
         sa.Column("purged_at", sa.String(length=40), nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "bundle_id"),

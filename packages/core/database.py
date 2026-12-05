@@ -96,7 +96,7 @@ forgeproof_bundle_tombstones = Table(
     "forgeproof_bundle_tombstones",
     metadata,
     Column("tenant_id", String, nullable=False),
-    Column("bundle_id", String(32), nullable=False),
+    Column("bundle_id", String, nullable=False),
     Column("proof_sha256", String(64), nullable=False),
     Column("purged_at", String(40), nullable=False),
     PrimaryKeyConstraint("tenant_id", "bundle_id"),
