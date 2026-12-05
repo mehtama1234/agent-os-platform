@@ -44,9 +44,10 @@ consent, adjudication, external deletion, or measured business value.
    derived artifacts. ADR-043 now preserves minimized VaultOps receipt digest,
    source family, version, and purge disposition through atomic retention/consent
    cleanup and exact verification. ADR-044 enforces permanent ID no-reuse against
-   Closed-Loop and Fast-Loop artifact tombstones; ADR-045 adds atomic TITO and
-   provider-response payload cleanup when a Closed-Loop source cycle expires.
-   Continue closing remaining repository-owned lifecycle paths, add
+   Closed-Loop and Fast-Loop artifact tombstones; ADR-045 records that Closed-Loop
+   summary lineage is process-local and keeps independent shared TITO rows out of
+   cycle retention absent an explicit durable link. Continue closing remaining
+   repository-owned lifecycle paths, add
    dry-run/apply evidence, and retain restore-time quarantine so erased/withdrawn
    data is not silently reintroduced. Document and rehearse external-copy
    boundaries.
@@ -188,11 +189,12 @@ Closed-Loop cycle IDs and Fast-Loop patch IDs from being reused after their tena
 retention tombstones are written. The Fast-Loop application check remains for a
 clear error, and standalone SQLite stores install the same database guard.
 
-**Additional M3 derived-data retention slice (ADR-045):** expiring a Closed-Loop
-cycle now scrubs its tenant-scoped TITO turn payloads and provider response body,
-and tombstones completion intents in the same transaction as the cycle tombstone
-and delete. Synthetic integration coverage checks the full local fanout. External
-provider, backup, and off-database copies remain unverified.
+**Additional M3 lineage boundary (ADR-045):** Closed-Loop persists only summary
+TITO metrics and lineage inside its cycle record; its `TitoGateway` is
+process-local. The separate shared TITO SQL store has no explicit cycle link, so
+retention no longer treats coincident cycle/run IDs as proof of derivation. A
+synthetic test verifies cycle purge leaves independent TITO rows intact. Durable
+cross-store linkage, provider deletion, backups, and external copies remain open.
 
 **Additional M3 retention recovery slice (ADR-046):** trajectory retention now
 uses preserved manifest IDs to rediscover dependent splits after a prior run

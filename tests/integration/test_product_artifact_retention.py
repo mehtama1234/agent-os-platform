@@ -80,9 +80,6 @@ def test_product_artifact_retention_is_tenant_scoped_and_tombstoned(tmp_path):
             journal.engine, "tenant-a", now=now, apply=True,
         )
         assert applied["purged_count"] == 2
-        assert applied["tito_turns_scrubbed"] == 1
-        assert applied["tito_requests_tombstoned"] == 1
-        assert applied["tito_provider_payloads_scrubbed"] == 1
         with pytest.raises(Exception, match="cannot be reused"):
             async with journal.engine.begin() as conn:
                 await set_tenant_context(conn, "tenant-a")
@@ -120,20 +117,20 @@ def test_product_artifact_retention_is_tenant_scoped_and_tombstoned(tmp_path):
                 tito_turns.c.tenant_id == "tenant-a",
                 tito_turns.c.run_id == "cycle-expired",
             ))).mappings().one()
-            assert turn["payload"] == {}
-            assert turn["purged_at"] == now.isoformat()
+            assert turn["payload"] == {"prompt_token_ids": [17, 23], "synthetic": True}
+            assert turn["purged_at"] is None
             request = (await conn.execute(select(tito_requests).where(
                 tito_requests.c.tenant_id == "tenant-a",
                 tito_requests.c.run_id == "cycle-expired",
             ))).mappings().one()
-            assert request["purged_at"] == now.isoformat()
+            assert request["purged_at"] is None
             provider_call = (await conn.execute(select(tito_provider_calls).where(
                 tito_provider_calls.c.tenant_id == "tenant-a",
                 tito_provider_calls.c.request_id == "request-expired",
             ))).mappings().one()
-            assert provider_call["status"] == "expired"
-            assert provider_call["response_payload"] is None
-            assert provider_call["updated_at"] == now.isoformat()
+            assert provider_call["status"] == "succeeded"
+            assert provider_call["response_payload"] == {"synthetic_response": "token-bearing"}
+            assert provider_call["updated_at"] == created
         with pytest.raises(Exception, match="tombstone"):
             async with journal.engine.begin() as delete_conn:
                 await set_tenant_context(delete_conn, "tenant-b")
