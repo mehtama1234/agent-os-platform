@@ -210,6 +210,7 @@ def _normalise(value):
 def _tenant_fingerprint(
     runtime_url: str, tenant_ids: list[str], tables, snapshot_id: str | None = None
 ) -> dict:
+    from psycopg.errors import InsufficientPrivilege
     from psycopg import sql
 
     fingerprints = {}
@@ -305,7 +306,7 @@ def _tenant_fingerprint(
                             "VALUES (%s, %s, 0, %s::json)",
                             (second, "restore-probe-" + uuid.uuid4().hex, '{"synthetic":true}'),
                         )
-                except psycopg.errors.InsufficientPrivilege:
+                except InsufficientPrivilege:
                     pass
                 else:
                     raise RuntimeError("restricted role wrote another tenant's row after restore")
