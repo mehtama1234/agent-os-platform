@@ -183,9 +183,11 @@ controls.
 Expected result: quarantined training/release artifacts cannot be served by a
 restored runtime. Review the `source_family_split_quarantine` report for
 `citedesk_evidence_candidates`, `forgeproof_bundle_candidates`,
+`forgeproof_lineage_review_candidate_count` and its candidate-ID digest,
 `vaultops_study_candidates`, and `vaultops_receipt_candidates` with their
 candidate-ID digests; apply must tombstone unregistered/withdrawn-family
-CiteDesk ciphertext, verify ForgeProof family-withdrawal tombstones, and verify
+CiteDesk ciphertext, verify ForgeProof source-family/purpose-grant withdrawal
+tombstones, and verify
 VaultOps receipt tombstones and study
 deletion before runtime access can be released. The restore quarantine also
 purges expired CiteDesk query-use receipts to digest tombstones; missing or
@@ -214,7 +216,7 @@ reviews their lineage and retention disposition. For
 ForgeProof, inspect `forgeproof_bundles.lineage_review.candidates` and record
 each opaque bundle ID, proof digest, schema version, and source-family digest
 in the protected operations record. The inventory also includes partial source
-bindings and malformed payloads; those rows remain unavailable for product
+bindings, unregistered families, and malformed payloads; those rows remain unavailable for product
 reads until resolved. Reconcile v1/unbound bundles with the account owner; do
 not infer a grant from their family ID. Apply only against
 the explicitly approved tenant and target after the owner has confirmed the

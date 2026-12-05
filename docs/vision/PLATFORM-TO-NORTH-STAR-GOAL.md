@@ -619,3 +619,15 @@ unregistered family before runtime access, and reports the affected IDs only
 as digests. Static Python compilation and `git diff --check` pass; tests were
 not run. Persisted CiteDesk hosted routes remain held; external source authority,
 account retention approval, and copy deletion remain open.
+
+**M3 ForgeProof lineage increment:** linked ForgeProof runs now require an
+registered, active source family before sandbox execution and recheck family
+registration plus exact, unexpired purpose grants before persistence. Bundle
+reads omit unregistered or withdrawn families. Retention review surfaces
+malformed and unresolved family bindings, and restore quarantine reconciles
+linked bundles against both family registry and exact grant state, tombstoning
+withdrawn links while blocking release for unresolved lineage. The M4 runbook
+and retention inventory document these operator review fields. Static Python
+compilation and `git diff --check` pass; tests were not run. Hosted execution
+and restore evidence remain unverified; external authority, provider deletion,
+and the M5 partner study remain open.

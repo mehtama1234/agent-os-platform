@@ -315,6 +315,36 @@ async def purge_expired_forgeproof_bundles(
                 ).where(forgeproof_bundles.c.tenant_id == tenant_id)
             )
         ).all()
+    family_ids = set()
+    for row in rows:
+        try:
+            payload = json.loads(row.payload_json)
+        except (TypeError, json.JSONDecodeError):
+            continue
+        if isinstance(payload, dict):
+            family_id = payload.get("source_family_id")
+            if isinstance(family_id, str) and family_id.strip():
+                family_ids.add(family_id)
+    registered_family_ids: set[str] = set()
+    withdrawn_family_ids: set[str] = set()
+    if family_ids:
+        family_id_list = sorted(family_ids)
+        async with engine.connect() as conn:
+            await set_tenant_context(conn, tenant_id)
+            for offset in range(0, len(family_id_list), 500):
+                family_id_batch = family_id_list[offset:offset + 500]
+                registered_family_ids.update((await conn.execute(
+                    select(source_family_registrations.c.source_family_id).where(
+                        source_family_registrations.c.tenant_id == tenant_id,
+                        source_family_registrations.c.source_family_id.in_(family_id_batch),
+                    )
+                )).scalars().all())
+                withdrawn_family_ids.update((await conn.execute(
+                    select(source_family_withdrawals.c.source_family_id).where(
+                        source_family_withdrawals.c.tenant_id == tenant_id,
+                        source_family_withdrawals.c.source_family_id.in_(family_id_batch),
+                    )
+                )).scalars().all())
 
     candidates = []
     invalid_deadline = 0
@@ -335,8 +365,8 @@ async def purge_expired_forgeproof_bundles(
         source_ref = payload.get("source_ref")
         source_sha256 = payload.get("source_sha256")
         bindings = payload.get("purpose_grant_bindings")
-        has_linkage_fields = not payload_parse_valid or any(
-            (source_family_id, source_ref, source_sha256, bindings)
+        has_linkage_fields = not payload_parse_valid or source_family_id is not None or any(
+            (source_ref, source_sha256, bindings)
         )
         binding_shape_valid = (
             isinstance(source_ref, str)
@@ -357,10 +387,30 @@ async def purge_expired_forgeproof_bundles(
                 for binding in bindings
             )
         )
+        family_binding_valid = (
+            isinstance(source_family_id, str)
+            and bool(source_family_id.strip())
+            and len(source_family_id) <= 256
+            and source_family_id in registered_family_ids
+            and source_family_id not in withdrawn_family_ids
+        )
         if has_linkage_fields and (
             payload.get("proof_schema_version") != PROOF_SCHEMA_VERSION
             or not binding_shape_valid
+            or not family_binding_valid
         ):
+            if not payload_parse_valid:
+                review_reason = "payload_invalid_or_exact_source_grant_binding_missing_or_unsupported"
+            elif not isinstance(source_family_id, str) or not source_family_id.strip():
+                review_reason = "source_family_binding_missing_or_invalid"
+            elif len(source_family_id) > 256:
+                review_reason = "source_family_binding_invalid"
+            elif source_family_id not in registered_family_ids:
+                review_reason = "source_family_unregistered"
+            elif source_family_id in withdrawn_family_ids:
+                review_reason = "source_family_withdrawal_unreconciled"
+            else:
+                review_reason = "exact_source_grant_binding_missing_or_unsupported"
             lineage_review_candidates.append({
                 "bundle_id": row.bundle_id,
                 "proof_sha256": row.proof_sha256,
@@ -371,11 +421,7 @@ async def purge_expired_forgeproof_bundles(
                     if isinstance(source_family_id, str) and source_family_id
                     else None
                 ),
-                "review_reason": (
-                    "payload_invalid_or_exact_source_grant_binding_missing_or_unsupported"
-                    if not payload_parse_valid
-                    else "exact_source_grant_binding_missing_or_unsupported"
-                ),
+                "review_reason": review_reason,
             })
         if row.retention_until is None:
             if retention_days is None:

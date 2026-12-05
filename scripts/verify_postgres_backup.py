@@ -1516,6 +1516,26 @@ def _verify_restored_source_family_split_quarantine(
         registered = set(connection.execute(
             registration_query, (selected_tenants,) if selected_tenants else None
         ).fetchall())
+        grant_withdrawal_query = (
+            "SELECT tenant_id, grant_id FROM purpose_consent_withdrawals"
+        )
+        if selected_tenants:
+            grant_withdrawal_query += " WHERE tenant_id = ANY(%s)"
+        withdrawn_purpose_grants = set(connection.execute(
+            grant_withdrawal_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall())
+        grant_query = (
+            "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at "
+            "FROM purpose_consent_grants"
+        )
+        if selected_tenants:
+            grant_query += " WHERE tenant_id = ANY(%s)"
+        purpose_grants = {
+            (row[0], row[1]): row[2:]
+            for row in connection.execute(
+                grant_query, (selected_tenants,) if selected_tenants else None
+            ).fetchall()
+        }
 
         manifest_query = (
             "SELECT tenant_id, trajectory_id, manifest_sha256, manifest_json, purged_at "
@@ -1557,13 +1577,11 @@ def _verify_restored_source_family_split_quarantine(
             citedesk_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
         forgeproof_query = (
-            "SELECT b.tenant_id, b.bundle_id, b.proof_sha256, "
-            "b.payload_json::jsonb->>'source_family_id' FROM forgeproof_bundles AS b "
-            "JOIN source_family_withdrawals AS w ON w.tenant_id = b.tenant_id "
-            "AND w.source_family_id = b.payload_json::jsonb->>'source_family_id'"
+            "SELECT tenant_id, bundle_id, proof_sha256, payload_json "
+            "FROM forgeproof_bundles"
         )
         if selected_tenants:
-            forgeproof_query += " WHERE b.tenant_id = ANY(%s)"
+            forgeproof_query += " WHERE tenant_id = ANY(%s)"
         forgeproof_rows = connection.execute(
             forgeproof_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
@@ -1601,6 +1619,7 @@ def _verify_restored_source_family_split_quarantine(
     receipt_candidates = []
     citedesk_candidates = []
     forgeproof_candidates = []
+    forgeproof_lineage_review_candidates = []
     vaultops_study_candidates = []
     vaultops_receipt_candidates = []
     closed_loop_candidates = []
@@ -1713,13 +1732,99 @@ def _verify_restored_source_family_split_quarantine(
                 )
             )
 
-    for tenant_id, bundle_id, proof_digest, family_id in forgeproof_rows:
-        if isinstance(family_id, str) and family_id:
-            forgeproof_candidates.append(
-                (tenant_id, bundle_id, proof_digest, family_id)
-            )
-        else:
+    from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION
+
+    for tenant_id, bundle_id, proof_digest, payload_json in forgeproof_rows:
+        try:
+            payload = json.loads(payload_json)
+        except (TypeError, json.JSONDecodeError):
+            forgeproof_lineage_review_candidates.append((tenant_id, bundle_id))
             review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))
+            continue
+        if not isinstance(payload, dict):
+            forgeproof_lineage_review_candidates.append((tenant_id, bundle_id))
+            review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))
+            continue
+        family_id = payload.get("source_family_id")
+        source_ref = payload.get("source_ref")
+        source_sha = payload.get("source_sha256")
+        bindings = payload.get("purpose_grant_bindings")
+        has_linkage = family_id is not None or any((source_ref, source_sha, bindings))
+        if not has_linkage:
+            continue
+        if (
+            not isinstance(family_id, str)
+            or not family_id.strip()
+            or len(family_id) > 256
+            or (tenant_id, family_id) not in registered
+        ):
+            forgeproof_lineage_review_candidates.append((tenant_id, bundle_id))
+            review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))
+            continue
+        if (tenant_id, family_id) in withdrawn:
+            forgeproof_candidates.append(
+                (tenant_id, bundle_id, proof_digest, family_id, "source_family_withdrawn")
+            )
+            continue
+        binding_shape_valid = (
+            payload.get("proof_schema_version") == PROOF_SCHEMA_VERSION
+            and isinstance(source_ref, str)
+            and bool(source_ref)
+            and isinstance(source_sha, str)
+            and len(source_sha) == 64
+            and all(char in "0123456789abcdef" for char in source_sha)
+            and isinstance(bindings, list)
+            and len(bindings) == 2
+            and all(isinstance(binding, dict) for binding in bindings)
+            and {binding.get("purpose") for binding in bindings}
+            == {"evaluation", "retention"}
+            and all(
+                binding.get("source_ref") == source_ref
+                and binding.get("source_sha256") == source_sha
+                and isinstance(binding.get("grant_id"), str)
+                and bool(binding["grant_id"])
+                for binding in bindings
+            )
+        )
+        if not binding_shape_valid:
+            forgeproof_lineage_review_candidates.append((tenant_id, bundle_id))
+            review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))
+            continue
+        active_exact_grants = True
+        withdrawn_exact_grant = False
+        for binding in bindings:
+            grant_id = binding["grant_id"]
+            grant = purpose_grants.get((tenant_id, grant_id))
+            if (
+                grant is None
+                or grant[0] != binding["purpose"]
+                or grant[1] != source_ref
+                or grant[2] != source_sha
+            ):
+                active_exact_grants = False
+                break
+            try:
+                grant_expiry = datetime.fromisoformat(grant[3])
+                if (
+                    grant_expiry.tzinfo is None
+                    or grant_expiry.utcoffset() is None
+                    or grant_expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc)
+                ):
+                    active_exact_grants = False
+                    break
+            except (TypeError, ValueError):
+                active_exact_grants = False
+                break
+            if (tenant_id, grant_id) in withdrawn_purpose_grants:
+                withdrawn_exact_grant = True
+        if not active_exact_grants:
+            forgeproof_lineage_review_candidates.append((tenant_id, bundle_id))
+            review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))
+            continue
+        if withdrawn_exact_grant:
+            forgeproof_candidates.append(
+                (tenant_id, bundle_id, proof_digest, family_id, "purpose_grant_withdrawn")
+            )
 
     for tenant_id, key, revision, document in vaultops_study_rows:
         study_id = key.removeprefix("blind-study-")
@@ -1916,7 +2021,7 @@ def _verify_restored_source_family_split_quarantine(
                 ).fetchall()
                 if remaining:
                     raise RuntimeError("restore quarantine left CiteDesk evidence payloads")
-            for tenant_id, bundle_id, proof_digest, family_id in forgeproof_candidates:
+            for tenant_id, bundle_id, proof_digest, family_id, _purge_reason in forgeproof_candidates:
                 result = connection.execute(
                     "DELETE FROM forgeproof_bundles WHERE tenant_id = %s "
                     "AND bundle_id = %s AND proof_sha256 = %s "
@@ -1934,8 +2039,8 @@ def _verify_restored_source_family_split_quarantine(
                     (tenant_id, sorted(bundle_ids)),
                 ).fetchall()
                 expected = {
-                    (bundle_id, proof_digest, family_id, "source_family_withdrawn")
-                    for candidate_tenant, bundle_id, proof_digest, family_id
+                    (bundle_id, proof_digest, family_id, purge_reason)
+                    for candidate_tenant, bundle_id, proof_digest, family_id, purge_reason
                     in forgeproof_candidates
                     if candidate_tenant == tenant_id
                 }
@@ -2087,8 +2192,16 @@ def _verify_restored_source_family_split_quarantine(
         "forgeproof_bundle_candidates": len(forgeproof_candidates),
         "forgeproof_bundle_candidate_ids_sha256": hashlib.sha256(
             json.dumps(
-                sorted((tenant, bundle_id) for tenant, bundle_id, _, _ in forgeproof_candidates),
+                sorted((tenant, bundle_id) for tenant, bundle_id, *_ in forgeproof_candidates),
                 separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
+        "forgeproof_lineage_review_candidate_count": len(
+            forgeproof_lineage_review_candidates
+        ),
+        "forgeproof_lineage_review_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted(forgeproof_lineage_review_candidates), separators=(",", ":")
             ).encode()
         ).hexdigest(),
         "vaultops_studies_purged": sum(map(len, quarantined_vaultops_study_keys.values())),

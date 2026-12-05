@@ -606,12 +606,25 @@ class ForgeProofPilotCage:
             raise ValueError("ForgeProof source-grant bindings require a source family")
 
         if source_family_id is not None:
+            if (
+                not isinstance(source_family_id, str)
+                or not source_family_id.strip()
+                or len(source_family_id) > 256
+            ):
+                raise ValueError("ForgeProof source_family_id must be a valid opaque ID")
             with self._connect(tenant_id) as conn:
+                registration = conn.execute(
+                    "SELECT registration_sha256 FROM source_family_registrations "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, source_family_id),
+                ).fetchone()
                 family_withdrawn = conn.execute(
                     "SELECT 1 FROM source_family_withdrawals "
                     "WHERE tenant_id = ? AND source_family_id = ?",
                     (tenant_id, source_family_id),
                 ).fetchone()
+            if registration is None:
+                raise PermissionError("source family must be registered before ForgeProof execution")
             if family_withdrawn is not None:
                 raise PermissionError("source family has been withdrawn")
 
@@ -712,22 +725,62 @@ class ForgeProofPilotCage:
         }
 
         with self._connect(tenant_id) as conn:
-            registration_query = (
-                "SELECT registration_sha256 FROM source_family_registrations "
-                "WHERE tenant_id = ? AND source_family_id = ?"
-            )
-            if self.db.engine.dialect.name == "postgresql":
-                registration_query += " FOR UPDATE"
-            conn.execute(
-                registration_query, (tenant_id, source_family_id)
-            ).fetchone()
-            family_withdrawn = conn.execute(
-                "SELECT 1 FROM source_family_withdrawals "
-                "WHERE tenant_id = ? AND source_family_id = ?",
-                (tenant_id, source_family_id),
-            ).fetchone()
-            if family_withdrawn is not None:
-                raise PermissionError("source family has been withdrawn")
+            if source_family_id is not None:
+                registration_query = (
+                    "SELECT registration_sha256 FROM source_family_registrations "
+                    "WHERE tenant_id = ? AND source_family_id = ?"
+                )
+                if self.db.engine.dialect.name == "postgresql":
+                    registration_query += " FOR UPDATE"
+                registration = conn.execute(
+                    registration_query, (tenant_id, source_family_id)
+                ).fetchone()
+                if registration is None:
+                    raise PermissionError(
+                        "source family became unavailable before ForgeProof persistence"
+                    )
+                family_withdrawn = conn.execute(
+                    "SELECT 1 FROM source_family_withdrawals "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, source_family_id),
+                ).fetchone()
+                if family_withdrawn is not None:
+                    raise PermissionError("source family has been withdrawn")
+                for binding in purpose_grant_bindings:
+                    grant = conn.execute(
+                        "SELECT purpose, source_ref, source_sha256, expires_at "
+                        "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
+                        (tenant_id, binding["grant_id"]),
+                    ).fetchone()
+                    withdrawal = conn.execute(
+                        "SELECT 1 FROM purpose_consent_withdrawals "
+                        "WHERE tenant_id = ? AND grant_id = ?",
+                        (tenant_id, binding["grant_id"]),
+                    ).fetchone()
+                    if (
+                        grant is None
+                        or grant["purpose"] != binding["purpose"]
+                        or grant["source_ref"] != binding["source_ref"]
+                        or grant["source_sha256"] != binding["source_sha256"]
+                        or withdrawal is not None
+                    ):
+                        raise PermissionError(
+                            "exact ForgeProof grants became unavailable before persistence"
+                        )
+                    try:
+                        grant_expiry = datetime.fromisoformat(grant["expires_at"])
+                    except (TypeError, ValueError) as exc:
+                        raise PermissionError(
+                            "exact ForgeProof grant expiry became invalid before persistence"
+                        ) from exc
+                    if (
+                        grant_expiry.tzinfo is None
+                        or grant_expiry.utcoffset() is None
+                        or grant_expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc)
+                    ):
+                        raise PermissionError(
+                            "exact ForgeProof grants expired before persistence"
+                        )
             conn.execute(
                 """
                 INSERT INTO forgeproof_bundles (
@@ -761,6 +814,41 @@ class ForgeProofPilotCage:
                 """,
                 (tenant_id,),
             ).fetchall()
+        referenced_families = set()
+        for row in rows:
+            try:
+                bundle = json.loads(row["payload_json"])
+            except (TypeError, json.JSONDecodeError):
+                continue
+            if isinstance(bundle, dict):
+                family_id = bundle.get("source_family_id")
+                if isinstance(family_id, str) and family_id.strip():
+                    referenced_families.add(family_id)
+        active_families = set()
+        if referenced_families:
+            family_id_list = sorted(referenced_families)
+            with self._connect(tenant_id) as conn:
+                for offset in range(0, len(family_id_list), 500):
+                    family_batch = family_id_list[offset:offset + 500]
+                    placeholders = ", ".join("?" for _ in family_batch)
+                    params = (tenant_id, *family_batch)
+                    registered = {
+                        row[0]
+                        for row in conn.execute(
+                            "SELECT source_family_id FROM source_family_registrations "
+                            f"WHERE tenant_id = ? AND source_family_id IN ({placeholders})",
+                            params,
+                        ).fetchall()
+                    }
+                    withdrawn = {
+                        row[0]
+                        for row in conn.execute(
+                            "SELECT source_family_id FROM source_family_withdrawals "
+                            f"WHERE tenant_id = ? AND source_family_id IN ({placeholders})",
+                            params,
+                        ).fetchall()
+                    }
+                    active_families.update(registered - withdrawn)
         now = datetime.now(timezone.utc)
         bundles = []
         for row in rows:
@@ -771,6 +859,13 @@ class ForgeProofPilotCage:
                 # owner retention inventory reports it for protected review.
                 continue
             if not isinstance(bundle, dict):
+                continue
+            family_id = bundle.get("source_family_id")
+            if family_id is not None and (
+                not isinstance(family_id, str)
+                or not family_id.strip()
+                or family_id not in active_families
+            ):
                 continue
             deadline = row["retention_until"]
             try:
