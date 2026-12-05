@@ -225,7 +225,7 @@ def _build_curated_tasks() -> dict[str, dict[str, Any]]:
 
 
 CURATED_TASKS: dict[str, dict[str, Any]] = _build_curated_tasks()
-PROOF_SCHEMA_VERSION = "forgeproof-proof.v1"
+PROOF_SCHEMA_VERSION = "forgeproof-proof.v2"
 
 
 def _validate_retention_days(value: dict[str, int]) -> dict[str, int]:
@@ -474,6 +474,7 @@ class ForgeProofPilotCage:
         locked_tests_passed: bool,
         tamper_detected: bool,
         source_family_id: str | None = None,
+        purpose_grant_bindings: list[dict[str, str]] | None = None,
         proof_schema_version: str = PROOF_SCHEMA_VERSION,
     ) -> str:
         canonical = json.dumps(
@@ -488,6 +489,7 @@ class ForgeProofPilotCage:
                 "locked_tests_passed": locked_tests_passed,
                 "tamper_detected": tamper_detected,
                 "source_family_id": source_family_id,
+                "purpose_grant_bindings": purpose_grant_bindings or [],
                 "proof_schema_version": proof_schema_version,
             },
             sort_keys=True,
@@ -502,6 +504,9 @@ class ForgeProofPilotCage:
         candidate_code: str,
         *,
         source_family_id: str | None = None,
+        source_ref: str | None = None,
+        source_sha256: str | None = None,
+        purpose_grant_bindings: list[dict[str, str]] | None = None,
     ) -> dict[str, Any]:
         """Verify candidate_code against a curated task inside an ephemeral sandbox."""
         if task_id not in self._tasks:
@@ -509,6 +514,27 @@ class ForgeProofPilotCage:
         retention_days = self.retention_days_by_tenant.get(tenant_id)
         if retention_days is None:
             raise ValueError("No approved ForgeProof retention policy is configured for this tenant")
+        purpose_grant_bindings = purpose_grant_bindings or []
+        if source_ref is not None:
+            if (
+                source_family_id is None
+                or not isinstance(source_sha256, str)
+                or len(source_sha256) != 64
+                or any(char not in "0123456789abcdef" for char in source_sha256)
+                or len(purpose_grant_bindings) != 2
+                or any(not isinstance(binding, dict) for binding in purpose_grant_bindings)
+                or {binding.get("purpose") for binding in purpose_grant_bindings}
+                != {"evaluation", "retention"}
+                or any(
+                    binding.get("source_ref") != source_ref
+                    or binding.get("source_sha256") != source_sha256
+                    or not binding.get("grant_id")
+                    for binding in purpose_grant_bindings
+                )
+            ):
+                raise ValueError("Linked ForgeProof runs require exact evaluation and retention grant bindings")
+        elif source_sha256 is not None or purpose_grant_bindings:
+            raise ValueError("ForgeProof source-grant bindings require a source family")
 
         t0 = time.perf_counter()
         task = self._tasks[task_id]
@@ -573,6 +599,7 @@ class ForgeProofPilotCage:
             locked_tests_passed=locked_tests_passed,
             tamper_detected=tamper_detected,
             source_family_id=source_family_id,
+            purpose_grant_bindings=purpose_grant_bindings,
         )
 
         runtime_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -587,6 +614,9 @@ class ForgeProofPilotCage:
             "proof_schema_version": PROOF_SCHEMA_VERSION,
             "tenant_id": tenant_id,
             "source_family_id": source_family_id,
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+            "purpose_grant_bindings": purpose_grant_bindings,
             "task_id": task_id,
             "verified": verified,
             "reproduced": reproduced,

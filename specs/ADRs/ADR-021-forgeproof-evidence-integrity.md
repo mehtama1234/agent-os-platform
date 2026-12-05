@@ -1,6 +1,6 @@
 # ADR-021: ForgeProof Evidence Integrity in M3
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-049
 - **Date:** 2026-12-05
 - **Related:** ADR-014, ADR-016, ADR-018, ADR-019, ADR-020
 
@@ -12,7 +12,7 @@ The platform's governed loop requires stable lineage and server-side evidence ch
 
 ## Decision
 
-Give new ForgeProof bundles the version `forgeproof-proof.v1`. Bind the tenant, bundle's declared source-family ID, curated task ID, current locked-test digest, canonical diff, diff accounting, reproduction and locked-test outcomes, tamper result, and schema version into the proof digest. The source-family ID is an operator/caller-declared join key; recording and comparing it proves stored consistency only, not semantic identity across products.
+This decision established the v1 identity-integrity contract. ADR-049 extends it with exact-source evaluation and retention grant bindings for API-created linked bundles. The source-family ID remains an operator/caller-declared join key; recording and comparing it proves stored consistency only, not semantic identity across products.
 
 The trajectory verifier checks the reference against the shared tenant-scoped `forgeproof_bundles` row and the current server-curated task catalog. It verifies:
 
@@ -24,7 +24,7 @@ The trajectory verifier checks the reference against the shared tenant-scoped `f
 
 The verifier reports record integrity and the recorded sandbox outcome. It does not re-execute a sandbox, establish external source authenticity, prove semantic cross-product linkage, or make a trajectory independently verified. Overall evaluation and training eligibility remain false. Staging and production purpose-consent gates remain unchanged.
 
-Legacy ForgeProof bundles without the versioned contract are not verifiable through this M3 path. No migration is required because the version and lineage fields live in the existing payload; old records remain stored subject to existing retention policy but fail closed as unsupported evidence.
+Legacy ForgeProof bundles using v1 are not verifiable through this M3 path. No migration is required because the version and lineage fields live in the existing payload; old records remain stored subject to existing retention policy but fail closed as unsupported evidence.
 
 ## Consequences
 

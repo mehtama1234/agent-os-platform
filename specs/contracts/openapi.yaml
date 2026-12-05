@@ -2863,8 +2863,10 @@ paths:
                 title: Response Verify Patch V1 Forgeproof Pilot Verify Post
         '503':
           description: Candidate execution is disabled until hosted sandbox qualification passes
+        '403':
+          description: An active exact-source evaluation or retention grant is required for linked runs
         '422':
-          description: Validation Error
+          description: Validation error or incomplete source-family grant binding
           content:
             application/json:
               schema:
@@ -4140,6 +4142,32 @@ components:
             minLength: 1
           - type: 'null'
           title: Source Family Id
+          description: When set, source_ref, source_sha256, evaluation_grant_id, and retention_grant_id are also required and must identify active exact-source grants.
+        source_ref:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Ref
+        source_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{64}$
+          - type: 'null'
+          title: Source Sha256
+        evaluation_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+          title: Evaluation Grant Id
+        retention_grant_id:
+          anyOf:
+          - type: string
+            pattern: ^[a-f0-9]{32}$
+          - type: 'null'
+          title: Retention Grant Id
         tenant_id:
           anyOf:
           - type: string

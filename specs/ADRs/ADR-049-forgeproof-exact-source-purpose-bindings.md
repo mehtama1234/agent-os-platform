@@ -1,0 +1,57 @@
+# ADR-049: ForgeProof Exact-Source Purpose Bindings
+
+- **Status:** Accepted
+- **Date:** 2026-12-05
+- **Related:** ADR-014, ADR-019, ADR-021, ADR-032, ADR-041
+
+## Context
+
+ForgeProof's v1 bundle digest bound a caller-declared `source_family_id`, but
+did not record the exact source digest or purpose grants that authorized a
+linked run. The trajectory verifier could establish payload integrity while
+having no way to check whether evaluation and retention authority remained
+active. The hosted ForgeProof route remains held until sandbox and end-to-end
+purpose controls are qualified.
+
+## Decision
+
+Linked ForgeProof API requests must provide an opaque source reference, its
+SHA-256 digest, and active evaluation and retention grant IDs. The API resolves
+each ID in the tenant's purpose-grant ledger and checks its exact purpose,
+source reference, digest, and active status before executing the candidate.
+Unlinked local synthetic runs may omit the source binding.
+
+New bundles use `forgeproof-proof.v2`. The canonical proof digest binds the
+source reference, digest, and purpose-grant bindings in addition to the v1
+identity fields. The trajectory verifier rechecks each exact grant on every
+integrity read. A missing binding leaves purpose authority unavailable; an
+inactive or mismatched grant marks the bundle revoked. No client-declared
+family ID or grant ID is treated as proof by itself.
+
+The family mapping is still caller-declared and does not establish semantic
+cross-product causality or external source authenticity. Withdrawal currently
+invalidates verifier results, but immediate physical erasure from ForgeProof
+storage, backups, and exports remains a separate open fanout requirement.
+Hosted routes remain fail-closed.
+
+## Consequences
+
+- The trajectory verifier can distinguish stored identity integrity from
+  current exact-source evaluation and retention authority.
+- Existing v1 bundles remain stored under their configured retention horizon
+  and fail closed as unsupported evidence; no data migration is required.
+- The `VerifyPatchRequest` OpenAPI contract documents the linked-run fields.
+- Overall trajectory eligibility, hosted operation, and deletion completion
+  remain disabled.
+
+## Acceptance
+
+1. A linked request without both exact active grants is rejected before sandbox
+   execution.
+2. A valid synthetic linked request records both bindings in the proof digest.
+3. The trajectory verifier reports active authority for a valid bundle and
+   revoked authority after either grant is withdrawn or no longer matches.
+4. Unlinked local fixtures remain usable, while authority remains unavailable
+   for any bundle without a grant binding.
+5. Hosted gates remain held; external authority, deletion, and sandbox
+   qualification are not claimed by synthetic evidence.

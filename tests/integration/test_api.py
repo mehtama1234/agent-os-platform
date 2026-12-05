@@ -2,6 +2,7 @@ import json
 import hashlib
 import math
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import jsonschema
@@ -614,10 +615,29 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
         json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     ).hexdigest()
     source_family_id = "family-1"
+    source_ref = "support-export-1"
+    source_sha256 = "f" * 64
+    grant_ids = {
+        purpose: ("1" if purpose == "evaluation" else "2") * 32
+        for purpose in ("evaluation", "retention")
+    }
+    for purpose, grant_id in grant_ids.items():
+        api.app.state.purpose_consents.create(
+            "alpha",
+            "synthetic-owner",
+            {
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": source_ref,
+                "source_sha256": source_sha256,
+                "agreement_ref": f"synthetic-agreement-{purpose}",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+            },
+        )
     tasks = api.get("/v1/forgeproof/pilot/tasks")
     assert tasks.status_code == 200
     forgeproof_task = tasks.json()["tasks"][0]
-    proof = api.post(
+    missing_grants = api.post(
         "/v1/forgeproof/pilot/verify",
         json={
             "task_id": forgeproof_task["task_id"],
@@ -625,8 +645,39 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
             "source_family_id": source_family_id,
         },
     )
+    assert missing_grants.status_code == 422
+    wrong_purpose_grant = api.post(
+        "/v1/forgeproof/pilot/verify",
+        json={
+            "task_id": forgeproof_task["task_id"],
+            "candidate_code": forgeproof_task["clean_fix_code"],
+            "source_family_id": source_family_id,
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+            "evaluation_grant_id": grant_ids["retention"],
+            "retention_grant_id": grant_ids["evaluation"],
+        },
+    )
+    assert wrong_purpose_grant.status_code == 403
+    proof = api.post(
+        "/v1/forgeproof/pilot/verify",
+        json={
+            "task_id": forgeproof_task["task_id"],
+            "candidate_code": forgeproof_task["clean_fix_code"],
+            "source_family_id": source_family_id,
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+            "evaluation_grant_id": grant_ids["evaluation"],
+            "retention_grant_id": grant_ids["retention"],
+        },
+    )
     assert proof.status_code == 200, proof.text
     proof_bundle = proof.json()
+    assert proof_bundle["source_ref"] == source_ref
+    assert proof_bundle["source_sha256"] == source_sha256
+    assert {binding["purpose"] for binding in proof_bundle["purpose_grant_bindings"]} == {
+        "evaluation", "retention"
+    }
     citedesk_docs = [{
         "doc_id": "synthetic-policy-v1",
         "text": "Refund cap is $25 for late delivery.",
@@ -647,7 +698,6 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     )
     assert citedesk_prepared.status_code == 200, citedesk_prepared.text
     citedesk_digest = citedesk_prepared.json()["source_sha256"]
-    from datetime import datetime, timedelta, timezone
     from uuid import uuid4
     citedesk_grants = []
     for purpose in ("evaluation", "retention"):
@@ -734,6 +784,7 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     assert checks["scottystudio"]["record_digest"] == run_digest
     assert checks["scottystudio"]["record_version"] == f"run_journal:{revision}"
     assert checks["forgeproof"]["record_integrity_status"] == "matched"
+    assert checks["forgeproof"]["purpose_authority_status"] == "active"
     assert checks["forgeproof"]["record_digest"] == proof_bundle["proof_sha256"]
     assert checks["forgeproof"]["record_version"] == proof_bundle["proof_schema_version"]
     assert checks["forgeproof"]["sandbox_outcome_status"] == "verified"
@@ -746,6 +797,18 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     assert payload["evaluation_eligible"] is False
     assert payload["training_eligible"] is False
     assert "Create a persisted fixture run" not in report.text
+    api.app.state.purpose_consents.withdraw(
+        "alpha", "synthetic-owner", grant_ids["evaluation"], "synthetic withdrawal"
+    )
+    withdrawn_report = api.get(
+        f"/v1/trajectories/{trajectory['trajectory_id']}/integrity"
+    ).json()
+    withdrawn_forgeproof = next(
+        item for item in withdrawn_report["record_integrity_checks"]
+        if item["product"] == "forgeproof"
+    )
+    assert withdrawn_forgeproof["record_integrity_status"] == "revoked"
+    assert withdrawn_forgeproof["purpose_authority_status"] == "inactive"
     rejected_receipt = api.post(
         f"/v1/trajectories/{trajectory['trajectory_id']}/integrity/receipts"
     )

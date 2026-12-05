@@ -51,6 +51,10 @@ class VerifyPatchRequest(BaseModel):
     task_id: str = Field(min_length=1)
     candidate_code: str = Field(min_length=1)
     source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
+    source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    source_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    evaluation_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    retention_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     tenant_id: str | None = None
 
 
@@ -88,12 +92,60 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 status_code=503,
                 detail="ForgeProof candidate execution is disabled until a hosted sandbox passes qualification.",
             )
+        purpose_grant_bindings = []
+        binding_fields = (
+            req.source_ref,
+            req.source_sha256,
+            req.evaluation_grant_id,
+            req.retention_grant_id,
+        )
+        if req.source_family_id is not None:
+            if any(value is None for value in binding_fields):
+                raise HTTPException(
+                    status_code=422,
+                    detail="Linked ForgeProof runs require exact evaluation and retention grants for the source digest.",
+                )
+            ledger = getattr(request.app.state, "purpose_consents", None)
+            if ledger is None:
+                raise HTTPException(status_code=503, detail="Purpose-grant verification is unavailable.")
+            for purpose, grant_id in (
+                ("evaluation", req.evaluation_grant_id),
+                ("retention", req.retention_grant_id),
+            ):
+                grant = ledger.get(resolved_tenant, grant_id)
+                if (
+                    grant is None
+                    or grant["status"] != "active"
+                    or grant["purpose"] != purpose
+                    or grant["source_ref"] != req.source_ref
+                    or grant["source_sha256"] != req.source_sha256
+                ):
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"An active exact-source {purpose} grant is required.",
+                    )
+                purpose_grant_bindings.append(
+                    {
+                        "grant_id": grant_id,
+                        "purpose": purpose,
+                        "source_ref": req.source_ref,
+                        "source_sha256": req.source_sha256,
+                    }
+                )
+        elif any(value is not None for value in binding_fields):
+            raise HTTPException(
+                status_code=422,
+                detail="Purpose-grant bindings require a source family.",
+            )
         try:
             return get_cage().verify_patch(
                 tenant_id=resolved_tenant,
                 task_id=req.task_id,
                 candidate_code=req.candidate_code,
                 source_family_id=req.source_family_id,
+                source_ref=req.source_ref,
+                source_sha256=req.source_sha256,
+                purpose_grant_bindings=purpose_grant_bindings,
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc

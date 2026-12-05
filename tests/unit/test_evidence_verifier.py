@@ -224,6 +224,7 @@ async def test_verifier_matches_versioned_forgeproof_bundle_and_keeps_eligibilit
     assert check["digest_matches"] is True
     assert check["version_matches"] is True
     assert check["sandbox_outcome_status"] == "verified"
+    assert check["purpose_authority_status"] == "unavailable"
     assert report["forgeproof_bundle_integrity_verified"] is True
     assert report["evaluation_eligible"] is False
     assert report["training_eligible"] is False

@@ -301,6 +301,7 @@ class TrajectoryEvidenceVerifier:
             "digest_matches": False,
             "version_matches": False,
             "sandbox_outcome_status": "unavailable",
+            "purpose_authority_status": "unavailable",
         }
         row = (
             await connection.execute(
@@ -406,6 +407,12 @@ class TrajectoryEvidenceVerifier:
             result["reason"] = "forgeproof_source_family_mismatch"
             return result
 
+        source_ref = bundle.get("source_ref")
+        source_sha256 = bundle.get("source_sha256")
+        grant_bindings = bundle.get("purpose_grant_bindings")
+        if not isinstance(grant_bindings, list):
+            grant_bindings = []
+
         required_booleans = (
             bundle.get("verified"),
             bundle.get("reproduced"),
@@ -435,6 +442,7 @@ class TrajectoryEvidenceVerifier:
                 locked_tests_passed=bundle["locked_tests_passed"],
                 tamper_detected=bundle["tamper_detected"],
                 source_family_id=source_family_id,
+                purpose_grant_bindings=grant_bindings,
                 proof_schema_version=PROOF_SCHEMA_VERSION,
             )
         except (KeyError, TypeError):
@@ -470,11 +478,54 @@ class TrajectoryEvidenceVerifier:
             result["reason"] = "forgeproof_bundle_digest_or_metadata_mismatch"
             return result
 
+        linked_authority_valid = (
+            isinstance(source_ref, str)
+            and bool(source_ref)
+            and isinstance(source_sha256, str)
+            and re.fullmatch(r"[a-f0-9]{64}", source_sha256) is not None
+            and len(grant_bindings) == 2
+            and {binding.get("purpose") for binding in grant_bindings if isinstance(binding, dict)}
+            == {"evaluation", "retention"}
+            and all(
+                isinstance(binding, dict)
+                and binding.get("source_ref") == source_ref
+                and binding.get("source_sha256") == source_sha256
+                and isinstance(binding.get("grant_id"), str)
+                and bool(binding["grant_id"])
+                for binding in grant_bindings
+            )
+        )
+        if linked_authority_valid and self.purpose_consents is not None:
+            grants_active = True
+            for binding in grant_bindings:
+                grant = self.purpose_consents.get(tenant_id, binding["grant_id"])
+                if (
+                    grant is None
+                    or grant["status"] != "active"
+                    or grant["purpose"] != binding["purpose"]
+                    or grant["source_ref"] != source_ref
+                    or grant["source_sha256"] != source_sha256
+                ):
+                    grants_active = False
+                    break
+            if not grants_active:
+                result["record_integrity_status"] = "revoked"
+                result["purpose_authority_status"] = "inactive"
+                result["digest_matches"] = True
+                result["record_digest"] = expected_digest
+                result["record_version"] = PROOF_SCHEMA_VERSION
+                result["sandbox_outcome_status"] = "verified" if derived_verified else "failed"
+                result["reason"] = "forgeproof_exact_source_grant_unavailable"
+                return result
+            result["purpose_authority_status"] = "active"
+
         result["record_integrity_status"] = "matched"
         result["digest_matches"] = True
         result["record_digest"] = expected_digest
         result["record_version"] = PROOF_SCHEMA_VERSION
         result["sandbox_outcome_status"] = "verified" if derived_verified else "failed"
+        if source_family_id and result["purpose_authority_status"] != "active":
+            result["reason"] = "forgeproof_exact_source_grant_lineage_unavailable"
         if not derived_verified:
             result["reason"] = "forgeproof_sandbox_did_not_verify_candidate"
         return result
