@@ -1031,8 +1031,37 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 (shared_bundle_id,),
             ).fetchone()[0] == "e" * 64
 
+        expired_grant_id = uuid4().hex
+        expired_source_sha = "f" * 64
+        with psycopg.connect(admin_dsn) as admin_connection:
+            admin_connection.execute(
+                "INSERT INTO purpose_consent_grants "
+                "(tenant_id, grant_id, purpose, source_ref, source_sha256, agreement_ref, "
+                "granted_by, granted_at, expires_at, intent_sha256) "
+                "VALUES (%s, %s, 'training', %s, %s, 'synthetic-restore-fixture', "
+                "'operator-a', %s, '2000-01-01T00:00:00+00:00', %s)",
+                (
+                    "tenant-a", expired_grant_id, "restore-source-expired",
+                    expired_source_sha, datetime.now(timezone.utc).isoformat(), "e" * 64,
+                ),
+            )
+        expired_job = {
+            "job_id": "restorejob",
+            "tenant_id": "tenant-a",
+            "status": "completed",
+            "checkpoint": {"checkpoint_id": "remote-checkpoint-fixture"},
+            "source_manifest": [{
+                "run_id": "restore-source-expired",
+                "source_sha256": expired_source_sha,
+                "training_grant_id": expired_grant_id,
+                "used_for_update": True,
+            }],
+            "rollouts": [{"private_synthetic_rollout": True}],
+        }
+        asyncio.run(journal.save("tenant-a", "job-restorejob", 0, expired_job))
+
         archive = tmp_path / "application-recovery.dump"
-        subprocess.run(
+        recovery_result = subprocess.run(
             [
                 sys.executable,
                 "scripts/verify_postgres_backup.py",
@@ -1044,7 +1073,10 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 "--output", str(archive),
             ],
             check=True,
+            capture_output=True,
+            text=True,
         )
+        assert "1 ineligible job payloads scrubbed" in recovery_result.stdout
         assert archive.stat().st_size > 0
     finally:
         asyncio.run(journal.engine.dispose())

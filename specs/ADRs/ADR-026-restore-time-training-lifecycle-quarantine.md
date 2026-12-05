@@ -16,10 +16,12 @@ access before it checked the lifecycle state.
 
 The disposable restore rehearsal now revokes database `CONNECT` from `PUBLIC` and
 the runtime role before restore. It uses `pg_restore --no-acl`, repeats the
-revocation after restore, then scans restored job records against purpose grants,
-withdrawals and expiries, trajectory revocations, immutable invalidation events,
-VaultOps release revocations, and legacy checkpoint lineage. Any ineligible or
-unbound checkpoint payload fails closed while the runtime role remains blocked.
+revocation after restore, then reconciles restored job records against purpose
+grants, withdrawals and expiries, trajectory revocations, immutable invalidation
+events, VaultOps release revocations, and legacy checkpoint lineage. Ineligible
+job payloads receive immutable invalidation events where exact bindings exist and
+are compare-and-swap replaced with minimal tombstones before runtime access is
+granted.
 
 After the scan passes, the rehearsal grants the runtime role `CONNECT` and the
 table/sequence access used by `scripts/db_migrate.py`; it explicitly leaves the
@@ -29,10 +31,11 @@ dropped on success and all failures.
 
 ## Limits
 
-This is a safety gate, not a purge. If an ineligible job is found, the rehearsal
-aborts and drops its disposable database. For a real recovery, operators must
-keep the restored service unavailable and run the approved tenant-scoped purge
-before enabling runtime access. The scan covers the training-job bindings and
+This purge applies only to the disposable rehearsal database; it does not mutate
+the source archive or a production restore target. If an update loses its revision
+race, the rehearsal aborts and drops its disposable database. For a real recovery,
+operators must keep the restored service unavailable and run the approved
+tenant-scoped purge against that target before enabling runtime access. The scan covers the training-job bindings and
 revocation records listed above; it does not establish deletion in remote model
 providers, backups, logs, product stores, or exports, and it is not a general
 four-product retention worker. Hosted data routes remain fail-closed pending the
@@ -40,7 +43,9 @@ broader lifecycle and account-owner evidence.
 
 ## Acceptance
 
-Unit coverage verifies that the application role remains blocked until the
-lifecycle scan succeeds and that an unbound legacy checkpoint fails closed. The
-PostgreSQL 17 restore CI job must pass schema/RLS, runtime-role, lifecycle scan,
-and cleanup checks. No customer data or external provider is used.
+Unit coverage verifies expiry detection, tombstone minimization, retained
+invalidation events, and fail-closed handling for unbound legacy checkpoints. The
+PostgreSQL 17 restore fixture includes a synthetic expired training grant and job;
+CI must verify that the derived payload is scrubbed before runtime access and the
+sanitized restore still passes schema/RLS checks. No customer data or external
+provider is used.

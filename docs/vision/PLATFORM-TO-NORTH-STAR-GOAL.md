@@ -75,7 +75,7 @@ consent, adjudication, external deletion, or measured business value.
 | Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | Repo evidence exists through commit `219f631`; hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
 | M3 trajectory evidence index | Repo-only receipts exist; semantics, exact per-route purpose enforcement, global retention/deletion, and eligibility remain open | End-to-end positive/negative route matrix, real source lineage and independent outcomes, downstream invalidation/erasure, grouped held-out evaluation and calibrated reporting |
 | M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests, full local checks, and GitHub Actions run #49. No provider account or customer data has been accessed. | Account-owner read-only scope verification and completeness/freshness/cohort rehearsal |
-| Data retention and revocation | Study, trajectory/split, review-event, and TITO-turn purge paths have dry-run/apply behavior. Training grant withdrawal and trajectory revocation scrub matching job payloads to tombstones and preserve immutable invalidation records. PostgreSQL restore rehearsal now blocks runtime access until it scans job grants, revocations, release state, and legacy checkpoints; this fails closed but does not purge. Other journal, product, receipt, release-state and derived artifacts still lack full lifecycle fanout; remote checkpoint deletion remains unverified. | Per-store dry-run/apply or compare-and-delete, cross-tenant proof, full derived-artifact invalidation/erasure, actual restore-time purge before service, and named backup/provider/export deletion evidence |
+| Data retention and revocation | Study, trajectory/split, review-event, and TITO-turn purge paths have dry-run/apply behavior. Training grant withdrawal and trajectory revocation scrub matching job payloads to tombstones and preserve immutable invalidation records. PostgreSQL restore rehearsal blocks runtime access, scrubs ineligible restored training jobs, then verifies the lifecycle state. This applies only to its disposable restore; other journal, product, receipt, release-state and derived artifacts still lack full lifecycle fanout; remote checkpoint deletion remains unverified. | Per-store dry-run/apply or compare-and-delete, cross-tenant proof, full derived-artifact invalidation/erasure, a supported purge path for actual restore targets, and named backup/provider/export deletion evidence |
 | SLO alerting and incident operations | Tenant metrics, configurable thresholds, and kill controls exist; alert delivery/on-call and hosted exercises remain open | Delivery tests, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
 | Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs/logprobs, retries, no-resample behavior, latency, cost, and retention |
 | Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
@@ -115,19 +115,20 @@ external checkpoint is marked unverified for deletion, and an on-read fallback
 handles later grant expiry or source mutation. This does not cover remote provider
 artifacts, release state, backups, or every other derived store.
 
-**Restore-quarantine slice:** the disposable PostgreSQL restore rehearsal now
-removes runtime `CONNECT` before restore, omits source ACLs, checks restored training
-jobs against exact grants/expiries/withdrawals, trajectory revocations, invalidation
-events, release state, and legacy checkpoint bindings, then grants runtime access
-only after that scan passes. An ineligible job aborts and drops the scratch database.
-This is fail-closed quarantine, not a purge; a real restored service must remain
-stopped until the tenant lifecycle purge is completed and evidenced. ADR-026 records
+**Restore purge/reconciliation slice:** the disposable PostgreSQL restore rehearsal
+removes runtime `CONNECT` before restore, omits source ACLs, reconciles restored
+training jobs against exact grants/expiries/withdrawals, trajectory revocations,
+invalidation events, release state, and legacy checkpoint bindings, then scrubs
+ineligible job payloads to tombstones before granting runtime access. It verifies
+the sanitized restore against the source while excluding only those intentionally
+purged job rows. This applies to the disposable rehearsal database; a real restored
+service still needs an owner-run purge path before it is enabled. ADR-026 records
 the boundary.
 
 **Next repo-owned M4 work:** extend lifecycle/revocation fanout across the remaining
 identified persistent stores, especially receipt, product, release-state, provider
 and backup artifacts, with dry-run/apply evidence and cross-tenant tests. Turn the
-restore fail-closed scan into a restore purge/reconciliation workflow before any
-runtime access is released. In parallel, close alert delivery, on-call, queue
+disposable restore purge into an owner-operated path for actual restore targets
+before any runtime access is released. In parallel, close alert delivery, on-call, queue
 freshness, and incident/deletion/restore rehearsal artifacts. Keep the hosted gate
 closed until those controls and the required external account evidence are proven.

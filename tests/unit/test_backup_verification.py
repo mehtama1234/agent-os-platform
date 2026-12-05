@@ -34,12 +34,17 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
     )
     monkeypatch.setattr(
         verify_postgres_backup,
+        "_purge_restored_training_jobs",
+        lambda *_: {"jobs_checked": 3, "jobs_purged": 0, "quarantined_job_ids": {}},
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
         "_verify_restored_training_lifecycle",
         lambda *_: {"jobs_checked": 3, "jobs_blocked": 0},
     )
     monkeypatch.setattr(verify_postgres_backup, "_test_quarantine_events", quarantine_events, raising=False)
 
-    def fingerprint(url, tenants, tables, snapshot_id=None):
+    def fingerprint(url, tenants, tables, snapshot_id=None, **_kwargs):
         digest = "a" if not fingerprint_mismatch or "/restore_verify_" not in url else "b"
         return {tenant: {"run_journal": {"rows": 1, "sha256": digest}} for tenant in tenants}
 
@@ -180,6 +185,74 @@ def test_restore_quarantine_rejects_expired_exact_source_grant(monkeypatch):
         verify_postgres_backup._verify_restored_training_lifecycle(
             "postgresql://admin@db.example/source", "restored"
         )
+
+
+def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatch):
+    import json
+
+    class Result:
+        def __init__(self, rows=(), row=None, rowcount=0):
+            self.rows = rows
+            self.row = row
+            self.rowcount = rowcount
+
+        def fetchall(self):
+            return self.rows
+
+        def fetchone(self):
+            return self.row
+
+    job = {
+        "job_id": "expired-job",
+        "checkpoint": {"checkpoint_id": "remote-checkpoint"},
+        "source_manifest": [{
+            "run_id": "source-a",
+            "source_sha256": "a" * 64,
+            "training_grant_id": "g" * 32,
+        }],
+        "rollouts": [{"private": "derived content"}],
+    }
+    statements = []
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def commit(self):
+            return None
+
+        def execute(self, statement, params=None):
+            statement = str(statement)
+            statements.append((statement, params))
+            if "FROM purpose_consent_grants" in statement:
+                return Result([("tenant-a", "g" * 32, "training", "source-a", "a" * 64, "2000-01-01T00:00:00+00:00", False)])
+            if "FROM run_journal WHERE id LIKE 'job-%'" in statement:
+                return Result([("tenant-a", "job-expired-job", 4, job)])
+            if "vaultops-routing-state" in statement:
+                return Result(row=None)
+            if statement.startswith("UPDATE run_journal"):
+                return Result(rowcount=1)
+            return Result()
+
+    monkeypatch.setattr(verify_postgres_backup, "_connect_pg", lambda *_args: Connection())
+
+    report = verify_postgres_backup._purge_restored_training_jobs(
+        "postgresql://admin@db.example/source", "restored"
+    )
+
+    assert report["jobs_checked"] == 1
+    assert report["jobs_purged"] == 1
+    assert report["quarantined_job_ids"] == {"tenant-a": {"job-expired-job"}}
+    update_params = next(params for statement, params in statements if statement.startswith("UPDATE run_journal"))
+    tombstone = json.loads(update_params[0])
+    assert tombstone["payload_purged"] is True
+    assert tombstone["purge_reason_code"] == "grant_expired"
+    assert "source_manifest" not in tombstone and "rollouts" not in tombstone
+    assert any("INSERT INTO training_invalidations" in statement for statement, _ in statements)
+    assert "derived content" not in json.dumps(tombstone)
 
 
 def test_backup_script_restores_and_requires_scratch_database_cleanup(

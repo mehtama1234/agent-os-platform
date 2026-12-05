@@ -209,7 +209,12 @@ def _normalise(value):
 
 
 def _tenant_fingerprint(
-    runtime_url: str, tenant_ids: list[str], tables, snapshot_id: str | None = None
+    runtime_url: str,
+    tenant_ids: list[str],
+    tables,
+    snapshot_id: str | None = None,
+    *,
+    quarantined_job_ids: dict[str, set[str]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
     from psycopg import sql
@@ -245,6 +250,12 @@ def _tenant_fingerprint(
                     cursor = connection.cursor(name=f"restore_{uuid.uuid4().hex[:12]}")
                     cursor.execute(query, (tenant_id,))
                     for row in cursor:
+                        if (
+                            table_name == "run_journal"
+                            and len(row) > 1
+                            and row[1] in (quarantined_job_ids or {}).get(tenant_id, set())
+                        ):
+                            continue
                         payload = json.dumps(
                             _normalise(dict(zip(columns, row))),
                             sort_keys=True,
@@ -366,25 +377,6 @@ def _quarantine_scratch_access(admin_url: str, database: str, role: str, *, rele
     """Keep a restored scratch database closed until lifecycle checks pass."""
     from psycopg import sql
 
-    with _connect_pg(admin_url, "postgres") as connection:
-        action = sql.SQL("GRANT CONNECT") if release else sql.SQL("REVOKE CONNECT")
-        direction = sql.SQL("TO") if release else sql.SQL("FROM")
-        connection.execute(
-            sql.SQL("{} ON DATABASE {} {} {}").format(
-                action,
-                sql.Identifier(database),
-                direction,
-                sql.Identifier(role),
-            )
-        )
-        if not release:
-            connection.execute(
-                sql.SQL("REVOKE CONNECT ON DATABASE {} FROM PUBLIC").format(
-                    sql.Identifier(database)
-                )
-            )
-        else:
-            connection.commit()
     if release:
         role_ident = sql.Identifier(role)
         with _connect_pg(admin_url, database) as connection:
@@ -409,6 +401,188 @@ def _quarantine_scratch_access(admin_url: str, database: str, role: str, *, rele
                 ).format(role_ident)
             )
             connection.commit()
+        # Restore access only after the restored schema's runtime grants are ready.
+        with _connect_pg(admin_url, "postgres") as connection:
+            connection.execute(
+                sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
+                    sql.Identifier(database), role_ident
+                )
+            )
+            connection.commit()
+    else:
+        with _connect_pg(admin_url, "postgres") as connection:
+            connection.execute(
+                sql.SQL("REVOKE CONNECT ON DATABASE {} FROM {}").format(
+                    sql.Identifier(database), sql.Identifier(role)
+                )
+            )
+            connection.execute(
+                sql.SQL("REVOKE CONNECT ON DATABASE {} FROM PUBLIC").format(
+                    sql.Identifier(database)
+                )
+            )
+            connection.commit()
+
+
+def _restored_job_ineligibility(tenant, key, job, grants, revoked, invalidated, release_state, now):
+    if not isinstance(job, dict) or job.get("payload_purged"):
+        return None, []
+    raw_sources = job.get("source_manifest")
+    sources = [item for item in raw_sources if isinstance(item, dict)] if isinstance(raw_sources, list) else []
+    source_ids = {
+        item.get("run_id") for item in sources if isinstance(item.get("run_id"), str)
+    }
+    if not sources and isinstance(job.get("source_run_ids"), list):
+        source_ids.update(item for item in job["source_run_ids"] if isinstance(item, str))
+    if source_ids.intersection(revoked.get(tenant, set())):
+        return "trajectory_revoked", sources
+    job_id = job.get("job_id", key.removeprefix("job-"))
+    if any((tenant, job_id, source_id) in invalidated for source_id in source_ids):
+        return "source_invalidated", sources
+    checkpoint_id = (job.get("checkpoint") or {}).get("checkpoint_id")
+    if checkpoint_id in release_state.get("revoked_checkpoints", []):
+        return "checkpoint_revoked", sources
+    if source_ids.intersection(release_state.get("revoked_sources", [])):
+        return "trajectory_revoked", sources
+    if job.get("checkpoint") and not sources:
+        return "checkpoint_lineage_mismatch", sources
+    for source in sources:
+        grant = grants.get((tenant, source.get("training_grant_id")))
+        if not grant:
+            return "grant_invalid", sources
+        try:
+            expired = datetime.fromisoformat(grant["expires_at"]) <= now
+        except (TypeError, ValueError):
+            expired = True
+        if grant["withdrawn"]:
+            return "grant_withdrawn", sources
+        if expired:
+            return "grant_expired", sources
+        if not (
+            grant["purpose"] == "training"
+            and grant["source_ref"] == source.get("run_id")
+            and grant["source_sha256"] == source.get("source_sha256")
+        ):
+            return "grant_invalid", sources
+    return None, sources
+
+
+def _purge_restored_training_jobs(admin_url: str, database: str) -> dict:
+    """Scrub ineligible job payloads in the isolated restore before runtime access."""
+    now = datetime.now(timezone.utc)
+    purged_at = now.isoformat()
+    purged_job_ids: dict[str, set[str]] = {}
+    report = {"jobs_checked": 0, "jobs_purged": 0}
+    with _connect_pg(admin_url, database) as connection:
+        grants = {}
+        for row in connection.execute(
+            "SELECT g.tenant_id, g.grant_id, g.purpose, g.source_ref, "
+            "g.source_sha256, g.expires_at, w.grant_id IS NOT NULL "
+            "FROM purpose_consent_grants AS g LEFT JOIN purpose_consent_withdrawals AS w "
+            "ON w.tenant_id = g.tenant_id AND w.grant_id = g.grant_id"
+        ).fetchall():
+            tenant, grant_id, purpose, source_ref, source_sha, expires_at, withdrawn = row
+            grants[(tenant, grant_id)] = {
+                "purpose": purpose,
+                "source_ref": source_ref,
+                "source_sha256": source_sha,
+                "expires_at": expires_at,
+                "withdrawn": withdrawn,
+            }
+        revoked = {}
+        for tenant, source_id in connection.execute(
+            "SELECT tenant_id, trajectory_id FROM trajectory_revocations"
+        ).fetchall():
+            revoked.setdefault(tenant, set()).add(source_id)
+        invalidated = set(connection.execute(
+            "SELECT tenant_id, job_id, source_run_id FROM training_invalidations"
+        ).fetchall())
+        rows = connection.execute(
+            "SELECT tenant, id, revision, document FROM run_journal WHERE id LIKE 'job-%'"
+        ).fetchall()
+        release_states = {}
+        findings = []
+        for tenant, key, revision, job in rows:
+            if not isinstance(job, dict) or job.get("payload_purged"):
+                continue
+            report["jobs_checked"] += 1
+            if tenant not in release_states:
+                state = connection.execute(
+                    "SELECT document FROM run_journal "
+                    "WHERE tenant = %s AND id = 'vaultops-routing-state'",
+                    (tenant,),
+                ).fetchone()
+                release_states[tenant] = state[0] if state and isinstance(state[0], dict) else {}
+            reason, sources = _restored_job_ineligibility(
+                tenant, key, job, grants, revoked, invalidated, release_states[tenant], now
+            )
+            if reason:
+                findings.append((tenant, key, revision, job, reason, sources))
+
+        for tenant, key, revision, job, reason, sources in findings:
+            job_id = job.get("job_id", key.removeprefix("job-"))
+            checkpoint = job.get("checkpoint") or {}
+            checkpoint_ref = checkpoint.get("checkpoint_id") or checkpoint.get("path")
+            bindings = sorted(
+                (
+                    str(source.get("run_id", "")),
+                    str(source.get("source_sha256", "")),
+                    str(source.get("training_grant_id", "")),
+                )
+                for source in sources
+            )
+            for source in sources:
+                if not all(
+                    isinstance(source.get(field), str) and source.get(field)
+                    for field in ("run_id", "source_sha256", "training_grant_id")
+                ):
+                    continue
+                connection.execute(
+                    "INSERT INTO training_invalidations "
+                    "(tenant_id, job_id, source_run_id, checkpoint_id, training_grant_id, "
+                    "source_sha256, invalidated_at, reason) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                    (
+                        tenant, job_id, source["run_id"], checkpoint.get("checkpoint_id"),
+                        source["training_grant_id"], source["source_sha256"], purged_at, reason,
+                    ),
+                )
+            digest_value = lambda value: hashlib.sha256(
+                json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+            tombstone = {
+                "job_id": job_id,
+                "tenant_id": tenant,
+                "status": "revoked",
+                "availability": "revoked",
+                "checkpoint": None,
+                "payload_purged": True,
+                "payload_purged_at": purged_at,
+                "purge_reason_code": reason,
+                "source_bindings_sha256": digest_value(bindings),
+                "checkpoint_sha256": digest_value(checkpoint_ref) if checkpoint_ref else None,
+                "application_payload_erased": True,
+                "external_checkpoint_deletion": "not_verified",
+            }
+            for nested_key in ("holdout", "vaultops_evaluation"):
+                nested = job.get(nested_key)
+                candidate_ref = nested.get("candidate_checkpoint") if isinstance(nested, dict) else None
+                if candidate_ref:
+                    tombstone[nested_key] = {
+                        "candidate_checkpoint": "sha256:" + digest_value(candidate_ref)
+                    }
+            updated = connection.execute(
+                "UPDATE run_journal SET revision = revision + 1, document = %s::json "
+                "WHERE tenant = %s AND id = %s AND revision = %s",
+                (json.dumps(tombstone, sort_keys=True), tenant, key, revision),
+            )
+            if updated.rowcount != 1:
+                raise RuntimeError("restore quarantine lost a job revision race")
+            purged_job_ids.setdefault(tenant, set()).add(key)
+            report["jobs_purged"] += 1
+        connection.commit()
+    report["quarantined_job_ids"] = purged_job_ids
+    return report
 
 
 def _verify_restored_training_lifecycle(admin_url: str, database: str) -> dict:
@@ -574,9 +748,6 @@ def main() -> int:
             _lock_source_tables(source_guard, tables)
             source_revision = _verify_schema(source_guard, expected_heads)
             _verify_runtime_role(source_guard, args.application_url, tables)
-            source_state = _tenant_fingerprint(
-                args.application_url, tenants, tables, source_snapshot
-            )
             with args.output.open("xb") as archive:
                 os.chmod(args.output, 0o600)
                 run(
@@ -615,16 +786,32 @@ def main() -> int:
                     raise RuntimeError("restored migration revision differs from the source")
                 _verify_runtime_role(restored_admin, args.application_url, tables)
 
-            quarantine_report = _verify_restored_training_lifecycle(
+            quarantine_report = _purge_restored_training_jobs(
                 args.admin_url, scratch
+            )
+            lifecycle_report = _verify_restored_training_lifecycle(
+                args.admin_url, scratch
+            )
+            quarantine_report["jobs_checked"] = lifecycle_report["jobs_checked"]
+            expected_state = _tenant_fingerprint(
+                args.application_url,
+                tenants,
+                tables,
+                source_snapshot,
+                quarantined_job_ids=quarantine_report["quarantined_job_ids"],
             )
             _quarantine_scratch_access(
                 args.admin_url, scratch, application.username, release=True
             )
 
             scratch_application_url = _connection_url(args.application_url, scratch)
-            restored_state = _tenant_fingerprint(scratch_application_url, tenants, tables)
-            if restored_state != source_state:
+            restored_state = _tenant_fingerprint(
+                scratch_application_url,
+                tenants,
+                tables,
+                quarantined_job_ids=quarantine_report["quarantined_job_ids"],
+            )
+            if restored_state != expected_state:
                 raise RuntimeError("restored tenant row counts or digests differ from the source")
             invariant_report = _verify_recovery_invariants(
                 scratch_application_url, tenants
@@ -675,7 +862,8 @@ def main() -> int:
     )
     print(
         "Restore quarantine: "
-        f"{quarantine_report['jobs_checked']} training jobs checked, "
+        f"{quarantine_report['jobs_checked']} jobs checked, "
+        f"{quarantine_report['jobs_purged']} ineligible job payloads scrubbed, "
         "0 ineligible payloads exposed"
     )
     print(f"Archive: {args.output} ({args.output.stat().st_size} bytes, sha256 {checksum})")
