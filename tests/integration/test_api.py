@@ -1484,6 +1484,8 @@ def test_purpose_grant_withdrawal_purges_forgeproof_bundle_to_tombstone(tmp_path
 
 
 def test_source_family_registry_operations_require_named_purpose_grantor(tmp_path, monkeypatch):
+    from uuid import uuid4
+
     monkeypatch.setenv("AGENT_ENV", "test")
     monkeypatch.setenv("AGENT_POLICY", "mock")
     monkeypatch.setenv("AGENT_SANDBOX", "fixture")
@@ -1545,6 +1547,60 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
             json=body | {"authority_ref": "different-owner-reference"},
         )
         assert conflict.status_code == 409
+
+        docs = [{
+            "doc_id": "policy-v1",
+            "text": "Refund cap is $25 for late delivery.",
+            "effective_from": "2026-01-01T00:00:00Z",
+            "effective_until": "2027-01-01T00:00:00Z",
+        }]
+        source_ref = "synthetic-source-citedesk"
+        prepared = client.post(
+            "/v1/citedesk/pilot/evidence/prepare",
+            headers=owner,
+            json={"source_ref": source_ref, "documents": docs},
+        )
+        assert prepared.status_code == 200, prepared.text
+        source_sha256 = prepared.json()["source_sha256"]
+        grant_ids = {}
+        for purpose in ("evaluation", "retention"):
+            grant_id = uuid4().hex
+            grant_ids[purpose] = grant_id
+            granted = client.post(
+                "/v1/consents/grants",
+                headers=owner,
+                json={
+                    "grant_id": grant_id,
+                    "purpose": purpose,
+                    "source_ref": source_ref,
+                    "source_sha256": source_sha256,
+                    "agreement_ref": f"synthetic-{purpose}",
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+                },
+            )
+            assert granted.status_code == 201, granted.text
+        evidence = {
+            "source_ref": source_ref,
+            "source_family_id": "family-synthetic",
+            "as_of": "2026-06-01T00:00:00Z",
+            "documents": docs,
+            "claims": [{
+                "claim": "Refund cap is $25.",
+                "citations": [{
+                    "doc_id": "policy-v1",
+                    "sha256": hashlib.sha256(docs[0]["text"].encode()).hexdigest(),
+                    "span": docs[0]["text"],
+                }],
+            }],
+            "evaluation_grant_id": grant_ids["evaluation"],
+            "retention_grant_id": grant_ids["retention"],
+            "retention_until": (datetime.now(timezone.utc) + timedelta(days=20)).isoformat(),
+        }
+        stored = client.post(
+            "/v1/citedesk/pilot/evidence", headers=owner, json=evidence
+        )
+        assert stored.status_code == 200, stored.text
+
         withdrawn = client.post(
             path + "/withdraw",
             headers=owner,
@@ -1553,6 +1609,17 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
         assert withdrawn.status_code == 200
         assert withdrawn.headers["Cache-Control"] == "no-store"
         assert withdrawn.json()["status"] == "withdrawn"
+        assert withdrawn.json()["citedesk_evidence_payloads_purged"] == 1
+        unavailable = client.get(
+            f"/v1/citedesk/pilot/evidence/{stored.json()['evidence_id']}", headers=owner
+        )
+        assert unavailable.status_code == 410
+        assert unavailable.json()["detail"] == "source_family_withdrawn"
+        blocked = client.post(
+            "/v1/citedesk/pilot/evidence", headers=owner, json=evidence
+        )
+        assert blocked.status_code == 403
+        assert blocked.json()["detail"] == "source family has been withdrawn"
         assert client.get(
             path, headers={"Authorization": "Bearer beta-ops-key"}
         ).status_code == 404

@@ -12,7 +12,12 @@ from typing import Any, Mapping, Sequence
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from sqlalchemy import insert, select, text, update
 
-from packages.core.database import PilotDatabase, citedesk_evidence
+from packages.core.database import (
+    PilotDatabase,
+    citedesk_evidence,
+    source_family_registrations,
+    source_family_withdrawals,
+)
 from packages.products.citedesk.corpus import VersionedCorpus, compute_sha256, parse_iso_timestamp
 from packages.products.citedesk.provenance import verify_claim_grounding
 from .purpose_consent import purpose_consent_grants as _purpose_consent_grants
@@ -230,6 +235,26 @@ class CiteDeskEvidenceStore:
             nonce + self._cipher.encrypt(nonce, _canonical(payload), aad)
         ).decode("ascii")
         with self._transaction(tenant_id) as connection:
+            # Serialize writes against owner withdrawal. If this write wins,
+            # the withdrawal handler's subsequent purge sees it; if withdrawal
+            # wins, the tombstone prevents any later write under this family ID.
+            registration = connection.execute(
+                select(source_family_registrations.c.registration_sha256)
+                .where(
+                    source_family_registrations.c.tenant_id == tenant_id,
+                    source_family_registrations.c.source_family_id == source_family_id,
+                )
+                .with_for_update()
+            ).scalar_one_or_none()
+            if registration is not None:
+                withdrawn = connection.execute(
+                    select(source_family_withdrawals.c.withdrawal_sha256).where(
+                        source_family_withdrawals.c.tenant_id == tenant_id,
+                        source_family_withdrawals.c.source_family_id == source_family_id,
+                    )
+                ).scalar_one_or_none()
+                if withdrawn is not None:
+                    raise PermissionError("source family has been withdrawn")
             connection.execute(insert(citedesk_evidence).values(
                 tenant_id=tenant_id,
                 evidence_id=evidence_id,
@@ -309,6 +334,7 @@ class CiteDeskEvidenceStore:
             "operator_purge", "evaluation_grant_inactive", "retention_grant_inactive",
             "retention_expired", "consent_withdrawn", "evaluation_grant_expired",
             "retention_grant_expired", "purpose_grant_missing", "purpose_grant_mismatch",
+            "source_family_withdrawn",
         }:
             raise ValueError("invalid CiteDesk purge reason")
         now = datetime.now(timezone.utc).isoformat()
@@ -386,4 +412,19 @@ class CiteDeskEvidenceStore:
         return sum(
             1 for row in rows
             if self.purge(tenant_id, row["evidence_id"], "consent_withdrawn")
+        )
+
+    def purge_for_source_family(self, tenant_id: str, source_family_id: str) -> int:
+        """Erase encrypted evidence payloads linked to a withdrawn source family."""
+        with self._transaction(tenant_id) as connection:
+            rows = connection.execute(
+                select(citedesk_evidence.c.evidence_id).where(
+                    citedesk_evidence.c.tenant_id == tenant_id,
+                    citedesk_evidence.c.source_family_id == source_family_id,
+                    citedesk_evidence.c.payload_ciphertext.is_not(None),
+                )
+            ).mappings().all()
+        return sum(
+            1 for row in rows
+            if self.purge(tenant_id, row["evidence_id"], "source_family_withdrawn")
         )

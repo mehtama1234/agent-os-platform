@@ -15,6 +15,7 @@ from apps.api.citedesk_evidence import (
 from apps.api.purpose_consent import PurposeConsentLedger
 from packages.core.database import Journal, citedesk_evidence
 from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
+from packages.plane3_flywheel.source_family_registry import SourceFamilyRegistry
 from packages.plane3_flywheel.trajectory_manifest import (
     PRODUCTS,
     ProductEvidenceReference,
@@ -216,4 +217,42 @@ async def test_citedesk_withdrawal_expiry_and_operator_purge_tombstone_ciphertex
         assert row["receipt_sha256"] == receipt["receipt_sha256"]
         with pytest.raises(Exception, match="tombstones cannot be deleted"):
             connection.execute(text("DELETE FROM citedesk_evidence WHERE tenant_id='tenant-a'"))
+    await journal.engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_source_family_withdrawal_purges_citedesk_and_blocks_new_payloads(tmp_path):
+    journal, consents, store, grant_ids = await _store(tmp_path)
+    digest = source_snapshot_digest(DOCS)
+    registry = SourceFamilyRegistry(journal.engine)
+    await registry.register(
+        "tenant-a", "source-family-7",
+        authority_ref="synthetic-fixture",
+        authority_sha256="d" * 64,
+        registered_by="synthetic-operator",
+        members=[
+            {
+                "product": product,
+                "record_id": f"{product}-record",
+                "record_digest": "a" * 64,
+                "record_version": "v1",
+                "source_ref": "source-family-7" if product == "citedesk" else None,
+                "source_sha256": digest if product == "citedesk" else None,
+            }
+            for product in ("forgeproof", "vaultops", "citedesk", "scottystudio")
+        ],
+    )
+    receipt = _put(store, grant_ids)
+
+    withdrawal = await registry.withdraw(
+        "tenant-a", "source-family-7", withdrawn_by="synthetic-operator",
+        reason="synthetic source family withdrawal",
+    )
+    assert withdrawal["status"] == "withdrawn"
+    assert store.purge_for_source_family("tenant-a", "source-family-7") == 1
+    loaded = store.load("tenant-a", receipt["evidence_id"])
+    assert loaded["payload_ciphertext"] is None
+    assert loaded["purged_reason"] == "source_family_withdrawn"
+    with pytest.raises(PermissionError, match="source family has been withdrawn"):
+        _put(store, grant_ids)
     await journal.engine.dispose()
