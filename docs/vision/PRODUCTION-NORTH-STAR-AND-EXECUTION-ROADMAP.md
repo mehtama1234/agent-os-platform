@@ -163,6 +163,8 @@ Deliver repeatable provisioning and import/consent contracts, SLO and kill telem
 
 Repo-only connector increment: the read-only Zendesk/Stripe import bundle now records tenant-scoped source digests, extraction windows, selected support field IDs, normalized row counts, and explicit pagination completion markers. `scripts.verify_vaultops_source_bundle` checks the normalized snapshot against the manifest, validates the adapter contract metadata, and emits only counts and digests. Its bundle digest detects inconsistent edits but is not a provider signature or evidence of complete source coverage. Provider scopes, account identity, consecutive-cohort completeness, and actual source authority remain account-owner gates.
 
+Repo-only M4 rehearsal increment: `scripts.run_m4_synthetic_rehearsal` runs the selected connector/import, provisioning, SLO, kill/outbox, consent/withdrawal, retention, restore-quarantine, and pilot-smoke checks from one clean commit. It strips database/provider credentials from subprocesses and emits a mode-0600 evidence receipt outside the repository, bound to the commit and Alembic head. Its result explicitly leaves hosted readiness and external gates unassessed; the runbook records the required owner actions.
+
 ### M5 — First externally verified delegation
 
 **Visionary bend:** move from a pilot kit that is safe to operate to one bounded workflow whose value and limits an outside operator can verify. The durable advantage is not more autonomous behavior. It is the ability to grant narrow authority, connect each decision to source evidence, confirm the real outcome, expose disagreement, and withdraw the grant without losing control.

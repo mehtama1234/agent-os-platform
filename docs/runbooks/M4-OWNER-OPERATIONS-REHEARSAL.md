@@ -27,6 +27,26 @@ Every step has one of three outcomes:
 Never convert `stop` or `not_run` to `pass` based on configuration presence,
 provider documentation, or a dashboard screenshot.
 
+## Repo-only synthetic rehearsal
+
+Run the local M4 check set from a clean worktree after reviewing the target
+commit. The runner executes source-import, tenant provisioning, SLO, kill and
+outbox, purpose withdrawal, retention, restore-quarantine, and pilot dry-run
+checks. It strips database and provider credentials from test subprocesses,
+stores only each command/output digest and a short test summary, and writes a
+new mode-0600 receipt outside the repository:
+
+```sh
+python3 -m scripts.run_m4_synthetic_rehearsal \
+  --out /secure/path/m4-synthetic-rehearsal.json
+```
+
+The receipt binds each result to the repository commit and Alembic head and
+lists remaining external owner actions. `repo_synthetic_status: pass` means
+only that this selected synthetic check set passed. Hosted restore, live alert
+delivery, provider authorization, consecutive-cohort completeness, and partner
+adjudication remain `not_run` until their actual evidence exists.
+
 ## Ordered rehearsal
 
 ### 1. Freeze target and actors
