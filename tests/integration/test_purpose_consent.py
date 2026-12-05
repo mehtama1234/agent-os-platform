@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+import apps.api.main as api_main
 from apps.api.main import create_app
 
 
@@ -111,6 +112,56 @@ def test_withdrawal_is_idempotent_and_blocks_active_grant(consent_client):
                 "DELETE FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
                 ("tenant-a", "a" * 32),
             )
+
+
+def test_evaluation_withdrawal_immediately_purges_studies(consent_client, monkeypatch):
+    headers = {"Authorization": "Bearer tenant-a-owner-token-long-enough"}
+    body = grant_body("d" * 32, purpose="evaluation")
+    created = consent_client.post("/v1/consents/grants", headers=headers, json=body)
+    assert created.status_code == 201, created.text
+
+    purges = []
+
+    async def record_purge(journal, owner, **kwargs):
+        purges.append((journal, owner, kwargs))
+        return {"deleted": 1}
+
+    monkeypatch.setattr(api_main, "purge_expired_studies", record_purge)
+    response = consent_client.post(
+        f"/v1/consents/grants/{'d' * 32}/withdraw",
+        headers=headers,
+        json={"reason": "Purpose withdrawn"},
+    )
+    assert response.status_code == 200, response.text
+    assert len(purges) == 1
+    journal, owner, kwargs = purges[0]
+    assert journal is consent_client.app.state.journal
+    assert owner == "tenant-a"
+    assert kwargs["purpose_consents"] is consent_client.app.state.purpose_consents
+    assert "receipt_store" not in kwargs
+    assert kwargs["apply"] is True
+
+
+def test_training_withdrawal_does_not_trigger_study_purge(consent_client, monkeypatch):
+    headers = {"Authorization": "Bearer tenant-a-owner-token-long-enough"}
+    body = grant_body("e" * 32, purpose="training")
+    created = consent_client.post("/v1/consents/grants", headers=headers, json=body)
+    assert created.status_code == 201, created.text
+
+    purges = []
+
+    async def record_purge(*args, **kwargs):
+        purges.append((args, kwargs))
+        return {}
+
+    monkeypatch.setattr(api_main, "purge_expired_studies", record_purge)
+    response = consent_client.post(
+        f"/v1/consents/grants/{'e' * 32}/withdraw",
+        headers=headers,
+        json={"reason": "Purpose withdrawn"},
+    )
+    assert response.status_code == 200, response.text
+    assert purges == []
 
 
 def test_grants_are_tenant_scoped_and_require_configured_grantor(consent_client):

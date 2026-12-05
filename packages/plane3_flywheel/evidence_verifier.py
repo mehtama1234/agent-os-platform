@@ -454,6 +454,40 @@ class TrajectoryEvidenceVerifier:
             result["reason"] = "vaultops_receipt_digest_or_version_mismatch"
             return result
 
+        # Revocation cleanup removes the study payload immediately but retains its
+        # digest-bound receipt as the minimal proof that this lineage was revoked.
+        # Check the receipt's exact grants before requiring the deleted study row.
+        receipt_grants = receipt.get("grant_bindings")
+        if not isinstance(receipt_grants, list) or not receipt_grants:
+            result["record_integrity_status"] = "mismatch"
+            result["independent_adjudication_status"] = "mismatch"
+            result["reason"] = "vaultops_receipt_grant_bindings_invalid"
+            return result
+        for binding in receipt_grants:
+            if not isinstance(binding, dict):
+                result["record_integrity_status"] = "mismatch"
+                result["independent_adjudication_status"] = "mismatch"
+                result["reason"] = "vaultops_receipt_grant_bindings_invalid"
+                return result
+            grant_ids = binding.get("grant_ids")
+            if not isinstance(grant_ids, list) or not grant_ids:
+                result["record_integrity_status"] = "mismatch"
+                result["independent_adjudication_status"] = "mismatch"
+                result["reason"] = "vaultops_receipt_grant_bindings_invalid"
+                return result
+            if not any(
+                (grant := self.purpose_consents.get(tenant_id, grant_id))
+                and grant["status"] == "active"
+                and grant["purpose"] == binding.get("purpose")
+                and grant["source_ref"] == binding.get("source_ref")
+                and grant["source_sha256"] == binding.get("source_sha256")
+                for grant_id in grant_ids
+            ):
+                result["record_integrity_status"] = "revoked"
+                result["independent_adjudication_status"] = "revoked"
+                result["reason"] = "vaultops_exact_source_grant_unavailable"
+                return result
+
         study_row = (
             await connection.execute(
                 select(records.c.revision, records.c.document).where(

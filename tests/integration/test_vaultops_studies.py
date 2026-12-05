@@ -544,28 +544,12 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         assert tampered_index_receipt.json()["receipt_integrity_valid"] is False
         assert tampered_index_receipt.json()["currently_verified"] is False
 
-        expired_revision, expired_study = asyncio.run(
+        assert asyncio.run(
             app.state.journal.load("demo", "blind-study-" + study_id)
-        )
-        expired_study["retention_until"] = "2000-01-01T00:00:00+00:00"
-        asyncio.run(
-            app.state.journal.save(
-                "demo", "blind-study-" + study_id, expired_revision, expired_study
-            )
-        )
-        purged = asyncio.run(
-            purge_expired_studies(
-                app.state.journal,
-                "demo",
-                purpose_consents=app.state.purpose_consents,
-                receipt_store=app.state.vaultops_adjudication_receipts,
-                apply=True,
-            )
-        )
-        assert purged["deleted"] == 1
+        ) is None
         assert asyncio.run(
             app.state.vaultops_adjudication_receipts.get("demo", study_id, case["case_id"])
-        ) is None
+        ) is not None
 
 
 def test_incomplete_timing_and_uncertain_labels_stay_out_of_paired_estimates():
@@ -1045,3 +1029,73 @@ def test_hosted_study_handler_requires_exact_grants_and_purges_on_withdrawal(tmp
         assert client.get(ROOT + "/" + body["study_id"]).status_code == 404
 
     asyncio.run(journal.engine.dispose())
+
+
+def test_api_grant_withdrawal_deletes_persisted_study_immediately(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_ENV", "development")
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Owner"]}')
+    monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"]}')
+    access = {
+        "demo": {
+            "Owner": "owner-token-long-enough-for-staging",
+            "Coordinator": "coordinator-token-long-enough",
+            "Judge": "judge-token-long-enough-for-staging",
+        }
+    }
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "withdrawal-api.db").as_posix(), access
+    )
+    snapshots = {key: sample(key) for key in ("tickets", "billing")}
+    bindings = source_bindings(ShadowInput.model_validate(snapshots))
+    study_id = "f" * 32
+    body = {
+        "study_id": study_id,
+        "snapshots": snapshots,
+        "protocol": sample("study-protocol"),
+    }
+    owner_headers = {"Authorization": "Bearer owner-token-long-enough-for-staging"}
+    coordinator_headers = {"Authorization": "Bearer coordinator-token-long-enough"}
+    withdrawn_grant_id = "1" * 32
+
+    with TestClient(app) as client:
+        for index, binding in enumerate(bindings):
+            for purpose in ("evaluation", "retention"):
+                grant_id = (
+                    withdrawn_grant_id
+                    if index == 0 and purpose == "evaluation"
+                    else f"{index * 2 + (purpose == 'retention') + 2:032x}"
+                )
+                created = client.post(
+                    "/v1/consents/grants",
+                    headers=owner_headers,
+                    json={
+                        "grant_id": grant_id,
+                        "purpose": purpose,
+                        "source_ref": binding["source_ref"],
+                        "source_sha256": binding["source_sha256"],
+                        "agreement_ref": "synthetic-agreement",
+                            "expires_at": (
+                                datetime.now(timezone.utc) + timedelta(days=7)
+                            ).isoformat(),
+                    },
+                )
+                assert created.status_code == 201, created.text
+
+        enrolled = client.post(ROOT, headers=coordinator_headers, json=body)
+        assert enrolled.status_code == 201, enrolled.text
+        key = "blind-study-" + study_id
+        assert asyncio.run(app.state.journal.load("demo", key))[1] is not None
+
+        withdrawn = client.post(
+            f"/v1/consents/grants/{withdrawn_grant_id}/withdraw",
+            headers=owner_headers,
+            json={"reason": "Purpose withdrawn"},
+        )
+        assert withdrawn.status_code == 200, withdrawn.text
+        assert asyncio.run(app.state.journal.load("demo", key)) is None
+        assert (
+            client.get(ROOT + "/" + study_id, headers=coordinator_headers).status_code
+            == 404
+        )
+
+    asyncio.run(app.state.journal.engine.dispose())

@@ -78,7 +78,7 @@ from .shadow_contract import (
     ShadowReport,
 )
 from .shadow_reviews import ReviewStore
-from .vaultops_studies import study_routes
+from .vaultops_studies import purge_expired_studies, study_routes
 from .runtime_config import (
     load_runtime_config,
     parse_json_mapping,
@@ -808,6 +808,18 @@ def create_app(url=None, access=None):
             raise HTTPException(404, "Purpose grant unavailable")
         if citedesk_evidence_store is not None:
             citedesk_evidence_store.purge_for_grant(owner, grant_id)
+        if (
+            grant.get("purpose") in {"evaluation", "retention"}
+            and grant.get("status") == "withdrawn"
+        ):
+            await purge_expired_studies(
+                journal,
+                owner,
+                purpose_consents=purpose_consents,
+                # Keep digest-bound receipts as minimal revocation evidence; the
+                # verifier reports them as revoked once any exact grant is withdrawn.
+                apply=True,
+            )
         if grant.get("purpose") == "training" and grant.get("status") == "withdrawn":
             await scrub_training_jobs_for_revocation(
                 owner,
