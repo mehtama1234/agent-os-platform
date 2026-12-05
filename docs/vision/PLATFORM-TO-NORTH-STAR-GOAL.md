@@ -43,11 +43,13 @@ consent, adjudication, external deletion, or measured business value.
    stores, trajectory receipts/splits, TITO/provider caches, audit exports, and
    derived artifacts. ADR-043 now preserves minimized VaultOps receipt digest,
    source family, version, and purge disposition through atomic retention/consent
-   cleanup and exact verification. Next, enforce permanent ID no-reuse against
-   Closed-Loop and Fast-Loop artifact tombstones (ADR-044), then close remaining
-   repository-owned lifecycle paths, add dry-run/apply evidence, and retain
-   restore-time quarantine so erased/withdrawn data is not
-   silently reintroduced. Document and rehearse external-copy boundaries.
+   cleanup and exact verification. ADR-044 enforces permanent ID no-reuse against
+   Closed-Loop and Fast-Loop artifact tombstones; ADR-045 adds atomic TITO and
+   provider-response payload cleanup when a Closed-Loop source cycle expires.
+   Continue closing remaining repository-owned lifecycle paths, add
+   dry-run/apply evidence, and retain restore-time quarantine so erased/withdrawn
+   data is not silently reintroduced. Document and rehearse external-copy
+   boundaries.
 3. **Purpose gates and governed loop.** Replace broad hosted `503` holds only with
    exact route-level source/purpose checks, audit, revocation fanout, and a
    positive/negative route matrix. Close M3's remaining lineage, evidence,
