@@ -2835,6 +2835,8 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response List Tasks V1 Forgeproof Pilot Tasks Get
+        '503':
+          description: Hosted purpose-specific consent is required
       security:
       - TenantAuthorization: []
       - TenantSession: []

@@ -35,3 +35,10 @@ Staging and production route-matrix tests require authentication and then verify
 that data and mutation routes fail with 503. Separate positive tests verify both
 kill-switch operations remain available to an authenticated named operator. The
 live OpenAPI schema and checked-in contract both advertise 503 for held routes.
+
+The M3 route-matrix test now enumerates every registered operation in the
+customer-data product families, checks the live and checked-in 503 contracts,
+and sends authenticated hosted requests through the gate. It retains explicit
+exceptions for source revocation, tenant kill switches, and training-job
+interrupts. The sweep also caught and fixed a missing hosted 503 in the ForgeProof
+task-list contract.

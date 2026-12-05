@@ -244,6 +244,88 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         )
 
 
+def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
+    tmp_path, monkeypatch
+):
+    import re
+
+    monkeypatch.setenv("AGENT_ENV", "production")
+    token = "tenant-a-matrix-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "route-matrix.sqlite3").as_posix(),
+        {"tenant-a": token},
+    )
+    protected_prefixes = (
+        "/v1/vaultops/studies",
+        "/v1/vaultops/shadow",
+        "/v1/vaultops/routing",
+        "/v1/vaultops/writes",
+        "/v1/trajectories",
+        "/v1/trajectory-splits",
+        "/v1/runs",
+        "/v1/rl/jobs",
+        "/v1/tito/runs",
+        "/v1/platform/closed-loop",
+        "/v1/flywheel/fast-loop",
+        "/v1/forgeproof/pilot",
+        "/v1/citedesk/pilot",
+    )
+    protected_exact = {
+        ("post", "/v1/proxy/execute"),
+        ("post", "/v1/tito/completions"),
+        ("post", "/v1/tito/contextual-learner/evaluate"),
+        ("post", "/v1/skills/ablate"),
+        ("post", "/v1/evals/score"),
+    }
+    safe_controls = {
+        ("get", "/v1/rl/kill-switch"),
+        ("put", "/v1/rl/kill-switch"),
+    }
+    contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
+    operations = []
+    for path, path_item in app.openapi()["paths"].items():
+        for method, operation in path_item.items():
+            if method not in {"get", "post", "put", "patch", "delete"}:
+                continue
+            key = (method, path)
+            under_prefix = any(
+                path == prefix or path.startswith(prefix + "/")
+                for prefix in protected_prefixes
+            )
+            is_protected = under_prefix or key in protected_exact
+            if not is_protected:
+                continue
+            if key in safe_controls:
+                continue
+            if path.startswith("/v1/vaultops/writes/kill-switch"):
+                continue
+            if method == "post" and path.startswith("/v1/trajectories/") and path.endswith("/revoke"):
+                continue
+            if method == "post" and path.startswith("/v1/rl/jobs/") and path.endswith("/interrupt"):
+                continue
+
+            assert "503" in operation.get("responses", {}), (method, path, "live")
+            assert "503" in contract["paths"][path][method]["responses"], (
+                method,
+                path,
+                "contract",
+            )
+            concrete_path = re.sub(r"\{[^}]+\}", "matrix-id", path)
+            operations.append((method, concrete_path, path))
+
+    assert operations
+    with TestClient(app) as client:
+        for method, path, template in operations:
+            response = client.request(
+                method.upper(),
+                path,
+                headers={"Authorization": "Bearer " + token},
+                json={} if method != "get" else None,
+            )
+            assert response.status_code == 503, (template, method, response.text)
+            assert response.headers["Cache-Control"] == "no-store", (template, method)
+
+
 def test_hosted_source_revocation_remains_available_during_data_hold(
     tmp_path, monkeypatch
 ):
