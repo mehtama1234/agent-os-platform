@@ -54,8 +54,12 @@ export default defineConfig({
       AGENT_SANDBOX: "fixture",
       AGENT_TRAINER: "offline",
       AGENT_TENANT_KEYS: JSON.stringify({
-        demo: "e2e-demo",
+        demo: { Alex: "e2e-demo" },
         ...Object.fromEntries(projects.map(({ name }) => [name, { Alex: "e2e-" + name, Reviewer: "blind-" + name }])),
+      }),
+      AGENT_PURPOSE_GRANTORS: JSON.stringify({
+        demo: ["Alex"],
+        ...Object.fromEntries(projects.map(({ name }) => [name, ["Alex"]])),
       }),
       VAULTOPS_STUDY_REVIEWERS: JSON.stringify(Object.fromEntries(projects.map(({name}) => [name, ["Reviewer"]]))),
       VAULTOPS_RELEASE_OPERATORS: JSON.stringify(

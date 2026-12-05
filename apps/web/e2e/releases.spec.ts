@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { grantSyntheticTraining } from "./consent";
 
 test("a named operator evaluates a cohort and withdraws its training source", async ({
   page,
@@ -50,6 +51,7 @@ test("a named operator evaluates a cohort and withdraws its training source", as
     task: "Read the filing",
     clarify_first: false,
   });
+  await grantSyntheticTraining(page, tenant, run.run_id);
   const job = await post("rl/jobs", {
     tenant_id: tenant,
     base_model: "mock-policy-v1",

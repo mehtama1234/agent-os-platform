@@ -29,6 +29,15 @@ jobs:
           python-version: "3.12"
       - name: Install Python test dependencies
         run: python3 -m pip install -e ".[test]"
+      - name: Install PostgreSQL 17 client tools for restore rehearsal
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc >/dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] http://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
       - name: Verify Alembic PostgreSQL migration and tenant RLS
         env:
           TEST_POSTGRES_ADMIN_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/agent_os_test

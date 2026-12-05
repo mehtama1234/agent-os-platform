@@ -26,18 +26,23 @@ The database has no published host port. The migration role owns the schema and 
 
 ### PostgreSQL backup and restore rehearsal
 
-Run `scripts/verify_postgres_backup.py` from an operations host with PostgreSQL client tools installed. It writes a mode-0600 custom-format `pg_dump` archive, restores it into a uniquely named scratch database on the same cluster, and drops that database in a `finally` path. The admin URL must have `CREATEDB` and `DROP DATABASE` rights; use a protected secret source and never put real URLs in shell history or logs. Preserve the archive in encrypted, access-controlled storage according to the tenant retention policy; the script intentionally does not upload or delete backups.
+Run `scripts/verify_postgres_backup.py` from an operations host with PostgreSQL client tools installed. It writes a mode-0600 custom-format `pg_dump` archive, restores it into a uniquely named scratch database on the same cluster, and drops that database on every exit path. Supply a source/migration URL that can lock and dump the selected database, an admin URL with `CREATEDB` and `DROP DATABASE`, the restricted runtime application URL, and at least two tenant IDs with persisted records. All three URLs must target the same source database before restore. Use a protected secret source and never put real URLs in shell history or logs. Preserve the archive in encrypted, access-controlled storage according to the tenant retention policy; the script intentionally does not upload or delete backups.
 
 Example with URLs supplied by a secret manager as environment variables:
 
 ```sh
 python3 scripts/verify_postgres_backup.py \
-  --source-url "$PILOT_DATABASE_URL" \
+  --source-url "$PILOT_MIGRATION_DATABASE_URL" \
   --admin-url "$PILOT_BACKUP_ADMIN_URL" \
+  --application-url "$PILOT_DATABASE_URL" \
+  --tenant "$RECOVERY_TENANT_A" \
+  --tenant "$RECOVERY_TENANT_B" \
   --output /secure-backups/agent-os-$(date -u +%Y%m%dT%H%M%SZ).dump
 ```
 
-Success means the archive was created, a full restore completed, and the scratch database was dropped successfully. A restore or cleanup failure returns nonzero; if cleanup fails, investigate and remove the named scratch database before retrying. The script ignores ambient `PG*` connection variables and derives credentials and TLS settings from the supplied URLs. Record the archive checksum, size, PostgreSQL version, elapsed time, and retention location in the deployment record. This validates logical backup/restore; it does not validate point-in-time recovery, provider state recovery, or a hosted provider's backup controls. A failed restore must be treated as a release blocker until the cause is resolved and the rehearsal passes.
+The verifier exports one repeatable PostgreSQL snapshot for source fingerprinting and `pg_dump`, and holds access-share locks to prevent concurrent DDL without pausing row writes. It compares canonical row counts and digests for every tenant-owned shared application table without printing row contents, checks that the Alembic revision matches this checkout, verifies forced PostgreSQL RLS and the restricted runtime role, then checks tenant isolation and application startup against the restored scratch database. Table ACLs are preserved so the runtime-role check exercises the restored permissions. The CI rehearsal uses only synthetic records across product/plane stores. The archive still contains the complete source database and must be handled as sensitive data.
+
+Success means the source digests match the restored per-tenant state, the app role can read its own data and pass the startup schema/readiness checks, cross-tenant reads and writes are denied, the archive checksum and size are recorded, and the scratch database was dropped. A verification or restore failure returns nonzero; if cleanup fails, the error names the scratch database for operator cleanup. The script ignores ambient `PG*` connection variables and derives credentials and TLS settings from the supplied URLs. This validates logical backup/restore on the selected PostgreSQL version; it does not validate point-in-time recovery, cross-region disaster recovery, hosted-provider backup controls, external provider state, or offsite archive custody. A failed restore must be treated as a release blocker until the cause is resolved and the rehearsal passes.
 
 ## Render target
 

@@ -8,9 +8,14 @@ and is removed even when restore verification fails.
 from __future__ import annotations
 
 import argparse
+import asyncio
+from contextlib import contextmanager
+import hashlib
+import json
 import os
 import shutil
 import subprocess
+import time
 import uuid
 from pathlib import Path
 
@@ -51,6 +56,330 @@ def pg_args(url: str, database: str | None = None) -> list[str]:
     return [*pg_connection_args(url), "-d", database or parsed.database or "postgres"]
 
 
+def _connection_url(url: str, database: str | None = None) -> str:
+    parsed = make_url(url)
+    return parsed.set(
+        drivername="postgresql", database=database or parsed.database
+    ).render_as_string(hide_password=False)
+
+
+@contextmanager
+def _without_ambient_pg_settings():
+    saved = {key: value for key, value in os.environ.items() if key.startswith("PG")}
+    for key in saved:
+        os.environ.pop(key, None)
+    try:
+        yield
+    finally:
+        os.environ.update(saved)
+
+
+def _connect_pg(url: str, database: str | None = None):
+    import psycopg
+
+    with _without_ambient_pg_settings():
+        return psycopg.connect(_connection_url(url, database))
+
+
+def _async_url(url: str, database: str) -> str:
+    return make_url(url).set(
+        drivername="postgresql+asyncpg", database=database
+    ).render_as_string(hide_password=False)
+
+
+def _tenant_tables():
+    # Importing the API registers API-owned SQLAlchemy tables on shared metadata.
+    import apps.api.main  # noqa: F401
+    from packages.core.database import metadata
+
+    tables = []
+    for table in metadata.sorted_tables:
+        tenant_column = next(
+            (column.name for column in table.columns if column.name in {"tenant", "tenant_id"}),
+            None,
+        )
+        if tenant_column is None:
+            continue
+        primary_key = [column.name for column in table.primary_key.columns]
+        if not primary_key:
+            raise RuntimeError(f"tenant table {table.name} has no stable primary key")
+        tables.append((table.name, tenant_column, primary_key, [c.name for c in table.columns]))
+    if not tables:
+        raise RuntimeError("application metadata has no tenant-owned tables")
+    return tables
+
+
+def _migration_heads() -> set[str]:
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    return set(ScriptDirectory.from_config(config).get_heads())
+
+
+def _verify_runtime_role(admin_connection, runtime_url: str, tables) -> dict:
+    from sqlalchemy.engine import make_url
+
+    runtime_role = make_url(runtime_url).username
+    if not runtime_role:
+        raise RuntimeError("application URL must name the restricted runtime role")
+    role = admin_connection.execute(
+        "SELECT rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolbypassrls "
+        "FROM pg_roles WHERE rolname = %s",
+        (runtime_role,),
+    ).fetchone()
+    if role is None or any(role):
+        raise RuntimeError("application role is missing or has elevated role attributes")
+    if admin_connection.execute(
+        "SELECT has_schema_privilege(%s, 'public', 'CREATE') OR "
+        "has_table_privilege(%s, 'alembic_version', 'INSERT') OR "
+        "has_table_privilege(%s, 'alembic_version', 'UPDATE') OR "
+        "has_table_privilege(%s, 'alembic_version', 'DELETE')",
+        (runtime_role, runtime_role, runtime_role, runtime_role),
+    ).fetchone()[0]:
+        raise RuntimeError(
+            "application role can create public objects or modify Alembic state"
+        )
+    memberships = admin_connection.execute(
+        "SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member "
+        "WHERE r.rolname = %s LIMIT 1",
+        (runtime_role,),
+    ).fetchone()
+    if memberships:
+        raise RuntimeError("application role has role memberships")
+    owns_database = admin_connection.execute(
+        "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = current_database() "
+        "AND datdba = (SELECT oid FROM pg_roles WHERE rolname = %s))",
+        (runtime_role,),
+    ).fetchone()[0]
+    if owns_database:
+        raise RuntimeError("application role owns the database")
+    for table_name, tenant_column, _, _ in tables:
+        policy = admin_connection.execute(
+            "SELECT c.relrowsecurity, c.relforcerowsecurity, owner.rolname "
+            "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "JOIN pg_roles owner ON owner.oid = c.relowner "
+            "WHERE n.nspname = 'public' AND c.relname = %s",
+            (table_name,),
+        ).fetchone()
+        if policy is None or not policy[0] or not policy[1]:
+            raise RuntimeError(f"tenant table {table_name} does not have forced RLS")
+        if policy[2] == runtime_role:
+            raise RuntimeError(f"application role owns tenant table {table_name}")
+        policies = admin_connection.execute(
+            "SELECT qual, with_check FROM pg_policies "
+            "WHERE schemaname = 'public' AND tablename = %s",
+            (table_name,),
+        ).fetchall()
+        def binds_tenant(expression):
+            if not isinstance(expression, str):
+                return False
+            normalised = expression.lower().replace('"', "")
+            return (
+                tenant_column.lower() in normalised
+                and "current_setting('app.tenant_id'" in normalised
+            )
+
+        if not any(binds_tenant(qual) and binds_tenant(check) for qual, check in policies):
+            raise RuntimeError(f"tenant table {table_name} lacks a scoped RLS policy")
+    return {"role": runtime_role, "tenant_table_count": len(tables)}
+
+
+def _verify_schema(admin_connection, expected_heads: set[str]) -> str:
+    rows = admin_connection.execute("SELECT version_num FROM alembic_version").fetchall()
+    revisions = {row[0] for row in rows}
+    if revisions != expected_heads:
+        raise RuntimeError("database Alembic revision does not match repository head")
+    return ",".join(sorted(revisions))
+
+
+def _normalise(value):
+    if isinstance(value, memoryview):
+        return {"bytes_hex": value.tobytes().hex()}
+    if isinstance(value, bytes):
+        return {"bytes_hex": value.hex()}
+    if isinstance(value, dict):
+        return {str(k): _normalise(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_normalise(v) for v in value]
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return value
+
+
+def _tenant_fingerprint(
+    runtime_url: str, tenant_ids: list[str], tables, snapshot_id: str | None = None
+) -> dict:
+    from psycopg import sql
+
+    fingerprints = {}
+    with _connect_pg(runtime_url) as connection:
+        current_user, current_database, ready = connection.execute(
+            "SELECT current_user, current_database(), 1"
+        ).fetchone()
+        if current_user != make_url(runtime_url).username or not current_database or ready != 1:
+            raise RuntimeError("restricted application readiness check failed")
+        connection.commit()
+        for tenant_id in tenant_ids:
+            per_table = {}
+            with connection.transaction():
+                if snapshot_id:
+                    connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                    connection.execute(
+                        sql.SQL("SET TRANSACTION SNAPSHOT {}").format(sql.Literal(snapshot_id))
+                    )
+                connection.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)", (tenant_id,)
+                )
+                for table_name, tenant_column, primary_key, columns in tables:
+                    query = sql.SQL("SELECT {} FROM {} WHERE {} = %s ORDER BY {}").format(
+                        sql.SQL(", ").join(map(sql.Identifier, columns)),
+                        sql.Identifier("public", table_name),
+                        sql.Identifier(tenant_column),
+                        sql.SQL(", ").join(map(sql.Identifier, primary_key)),
+                    )
+                    digest = hashlib.sha256()
+                    count = 0
+                    cursor = connection.cursor(name=f"restore_{uuid.uuid4().hex[:12]}")
+                    cursor.execute(query, (tenant_id,))
+                    for row in cursor:
+                        payload = json.dumps(
+                            _normalise(dict(zip(columns, row))),
+                            sort_keys=True,
+                            separators=(",", ":"),
+                            ensure_ascii=False,
+                            default=str,
+                        ).encode("utf-8")
+                        digest.update(len(payload).to_bytes(8, "big"))
+                        digest.update(payload)
+                        count += 1
+                    cursor.close()
+                    per_table[table_name] = {"rows": count, "sha256": digest.hexdigest()}
+            if not any(item["rows"] for item in per_table.values()):
+                raise RuntimeError("each recovery tenant must have representative persisted data")
+            fingerprints[tenant_id] = per_table
+        with connection.transaction():
+            visible_without_context = connection.execute(
+                "SELECT count(*) FROM public.run_journal"
+            ).fetchone()[0]
+            if visible_without_context:
+                raise RuntimeError("tenant context leaked across application transactions")
+        if len(tenant_ids) >= 2:
+            for tenant_id in tenant_ids:
+                other_tenants = [other for other in tenant_ids if other != tenant_id]
+                with connection.transaction():
+                    connection.execute(
+                        "SELECT set_config('app.tenant_id', %s, true)", (tenant_id,)
+                    )
+                    for table_name, tenant_column, _, _ in tables:
+                        for other in other_tenants:
+                            query = sql.SQL("SELECT count(*) FROM {} WHERE {} = %s").format(
+                                sql.Identifier("public", table_name),
+                                sql.Identifier(tenant_column),
+                            )
+                            visible = connection.execute(query, (other,)).fetchone()[0]
+                            if visible:
+                                raise RuntimeError(
+                                    f"restricted role crossed tenant boundary in {table_name}"
+                                )
+        if len(tenant_ids) >= 2:
+            first, second = tenant_ids[:2]
+            with connection.transaction():
+                connection.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)", (first,)
+                )
+                try:
+                    with connection.transaction():
+                        connection.execute(
+                            "INSERT INTO public.run_journal (tenant, id, revision, document) "
+                            "VALUES (%s, %s, 0, %s::json)",
+                            (first, "restore-probe-own-" + uuid.uuid4().hex, '{"synthetic":true}'),
+                        )
+                        raise _RollbackProbe()
+                except _RollbackProbe:
+                    pass
+                try:
+                    with connection.transaction():
+                        connection.execute(
+                            "INSERT INTO public.run_journal (tenant, id, revision, document) "
+                            "VALUES (%s, %s, 0, %s::json)",
+                            (second, "restore-probe-" + uuid.uuid4().hex, '{"synthetic":true}'),
+                        )
+                except psycopg.errors.InsufficientPrivilege:
+                    pass
+                else:
+                    raise RuntimeError("restricted role wrote another tenant's row after restore")
+    return fingerprints
+
+
+def _verify_recovery_invariants(runtime_url: str, tenant_ids: list[str]) -> dict:
+    report = {"intent_count": 0, "recovery_attempt_count": 0}
+    with _connect_pg(runtime_url) as connection:
+        for tenant_id in tenant_ids:
+            with connection.transaction():
+                connection.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)", (tenant_id,)
+                )
+                rows = connection.execute(
+                    "SELECT intent_id, idempotency_key, claim_key, payload_json "
+                    "FROM public.vaultops_intents WHERE tenant_id = %s",
+                    (tenant_id,),
+                ).fetchall()
+                intent_ids = set()
+                idempotency_keys = set()
+                claim_keys = set()
+                for intent_id, idempotency_key, claim_key, payload_json in rows:
+                    payload = json.loads(payload_json)
+                    expected_claim = [
+                        tenant_id,
+                        payload.get("merchant_id"),
+                        payload.get("charge_id"),
+                        payload.get("claim_id"),
+                    ]
+                    if (
+                        payload.get("tenant_id") != tenant_id
+                        or payload.get("intent_id") != intent_id
+                        or payload.get("idempotency_key") != idempotency_key
+                        or json.loads(claim_key) != expected_claim
+                    ):
+                        raise RuntimeError("restored VaultOps idempotency lineage is inconsistent")
+                    if idempotency_key in idempotency_keys or claim_key in claim_keys:
+                        raise RuntimeError("restored VaultOps intent uniqueness is inconsistent")
+                    intent_ids.add(intent_id)
+                    idempotency_keys.add(idempotency_key)
+                    claim_keys.add(claim_key)
+                attempts = connection.execute(
+                    "SELECT intent_id FROM public.vaultops_recovery_attempts "
+                    "WHERE tenant_id = %s",
+                    (tenant_id,),
+                ).fetchall()
+                if any(row[0] not in intent_ids for row in attempts):
+                    raise RuntimeError("restored recovery attempt has no matching intent")
+                report["intent_count"] += len(rows)
+                report["recovery_attempt_count"] += len(attempts)
+    return report
+
+
+class _RollbackProbe(Exception):
+    """Abort a successful scratch-only write after proving tenant write access."""
+
+
+def _lock_source_tables(connection, tables) -> None:
+    from psycopg import sql
+
+    for table_name, _, _, _ in tables:
+        connection.execute(
+            sql.SQL("LOCK TABLE {} IN ACCESS SHARE MODE").format(
+                sql.Identifier("public", table_name)
+            )
+        )
+
+
+def _export_snapshot(connection) -> str:
+    connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+    return connection.execute("SELECT pg_export_snapshot()").fetchone()[0]
+
+
 def run(args: list[str], env: dict[str, str], *, stdout: object = None) -> None:
     subprocess.run(args, env=env, stdout=stdout, check=True)
 
@@ -59,49 +388,145 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-url", required=True, help="URL for the database to back up")
     parser.add_argument("--admin-url", required=True, help="URL with CREATEDB and DROP DATABASE rights")
+    parser.add_argument(
+        "--application-url", required=True,
+        help="Restricted runtime-role URL for the source database",
+    )
+    parser.add_argument(
+        "--tenant", action="append", required=True,
+        help="Tenant to verify; supply at least two synthetic tenants",
+    )
     parser.add_argument("--output", required=True, type=Path, help="New custom-format archive path")
     args = parser.parse_args()
 
     source = make_url(args.source_url)
     admin = make_url(args.admin_url)
-    if source.get_backend_name() != "postgresql" or admin.get_backend_name() != "postgresql":
-        parser.error("both URLs must use a PostgreSQL scheme")
+    application = make_url(args.application_url)
+    if any(url.get_backend_name() != "postgresql" for url in (source, admin, application)):
+        parser.error("all URLs must use a PostgreSQL scheme")
+    if not source.database or not admin.database or not application.database:
+        parser.error("all URLs must include an explicit database name")
     if (source.host, source.port) != (admin.host, admin.port):
         parser.error("source and admin URLs must point to the same cluster")
+    if (source.host, source.port) != (application.host, application.port):
+        parser.error("source and application URLs must point to the same cluster")
+    if source.database != admin.database or source.database != application.database:
+        parser.error("all URLs must initially point to the same source database")
+    tenants = list(dict.fromkeys(args.tenant))
+    if len(tenants) < 2 or any(not tenant.strip() for tenant in tenants):
+        parser.error("supply at least two distinct, non-empty tenant IDs")
+    if application.username == source.username or application.username == admin.username:
+        parser.error("application URL must use a distinct restricted runtime role")
     if not args.output.parent.exists() or args.output.exists():
         parser.error("output parent must exist and output file must not already exist")
     missing = [tool for tool in ("pg_dump", "pg_restore", "createdb", "dropdb") if shutil.which(tool) is None]
     if missing:
         parser.error(f"PostgreSQL client tools are missing: {', '.join(missing)}")
 
+    tables = _tenant_tables()
+    expected_heads = _migration_heads()
     scratch = f"restore_verify_{uuid.uuid4().hex[:16]}"
     source_env, admin_env = pg_env(args.source_url), pg_env(args.admin_url)
     backup_complete = False
     scratch_may_exist = False
+    started = time.monotonic()
     try:
-        with args.output.open("xb") as archive:
-            os.chmod(args.output, 0o600)
-            run(["pg_dump", "--format=custom", "--no-owner", "--no-acl", *pg_args(args.source_url)], source_env, stdout=archive)
-        backup_complete = True
-        # A connection failure can obscure whether createdb reached the server.
-        # Attempt cleanup after any create attempt, even if its client exits nonzero.
-        scratch_may_exist = True
-        run(["createdb", *pg_connection_args(args.admin_url), "--maintenance-db=postgres", scratch], admin_env)
-        run(["pg_restore", "--exit-on-error", "--no-owner", "--no-acl", *pg_args(args.admin_url, scratch), str(args.output)], admin_env)
-        run(["pg_restore", "--list", str(args.output)], admin_env, stdout=subprocess.DEVNULL)
-    finally:
-        if scratch_may_exist:
+        import psycopg
+
+        # Keep one exported source snapshot across both fingerprints and pg_dump.
+        # Access-share locks prevent schema changes without pausing row writes.
+        with _connect_pg(args.source_url) as source_guard:
+            source_snapshot = _export_snapshot(source_guard)
+            _lock_source_tables(source_guard, tables)
+            source_revision = _verify_schema(source_guard, expected_heads)
+            _verify_runtime_role(source_guard, args.application_url, tables)
+            source_state = _tenant_fingerprint(
+                args.application_url, tenants, tables, source_snapshot
+            )
+            with args.output.open("xb") as archive:
+                os.chmod(args.output, 0o600)
+                run(
+                    [
+                        "pg_dump", "--format=custom", "--no-owner",
+                        "--snapshot", source_snapshot, *pg_args(args.source_url),
+                    ],
+                    source_env,
+                    stdout=archive,
+                )
+            backup_complete = True
+            # A connection failure can obscure whether createdb reached the server.
+            # Attempt cleanup after any create attempt, even if its client exits nonzero.
+            scratch_may_exist = True
             run(
-                [
-                    "dropdb", "--if-exists", *pg_connection_args(args.admin_url),
-                    "--maintenance-db=postgres", scratch,
-                ],
+                ["createdb", *pg_connection_args(args.admin_url), "--maintenance-db=postgres", scratch],
                 admin_env,
             )
-        if not backup_complete and args.output.exists():
-            args.output.unlink()
-    print(f"Backup created and restored successfully into disposable database {scratch}.")
-    print(f"Archive: {args.output} ({args.output.stat().st_size} bytes)")
+            run(
+                ["pg_restore", "--exit-on-error", "--no-owner", *pg_args(args.admin_url, scratch), str(args.output)],
+                admin_env,
+            )
+            run(["pg_restore", "--list", str(args.output)], admin_env, stdout=subprocess.DEVNULL)
+
+            scratch_admin_url = _connection_url(args.admin_url, scratch)
+            with _connect_pg(args.admin_url, scratch) as restored_admin:
+                restored_revision = _verify_schema(restored_admin, expected_heads)
+                if restored_revision != source_revision:
+                    raise RuntimeError("restored migration revision differs from the source")
+                _verify_runtime_role(restored_admin, args.application_url, tables)
+
+            scratch_application_url = _connection_url(args.application_url, scratch)
+            restored_state = _tenant_fingerprint(scratch_application_url, tenants, tables)
+            if restored_state != source_state:
+                raise RuntimeError("restored tenant row counts or digests differ from the source")
+            invariant_report = _verify_recovery_invariants(
+                scratch_application_url, tenants
+            )
+
+            from packages.core.database import Journal
+
+            async def check_application_startup():
+                journal = Journal(_async_url(args.application_url, scratch))
+                try:
+                    await journal.open()
+                    async with journal.engine.connect() as connection:
+                        await connection.exec_driver_sql("SELECT 1")
+                finally:
+                    await journal.engine.dispose()
+
+            asyncio.run(check_application_startup())
+    finally:
+        cleanup_error = None
+        try:
+            if scratch_may_exist:
+                run(
+                    [
+                        "dropdb", "--if-exists", *pg_connection_args(args.admin_url),
+                        "--maintenance-db=postgres", scratch,
+                    ],
+                    admin_env,
+                )
+        except Exception as exc:
+            cleanup_error = exc
+        finally:
+            if not backup_complete and args.output.exists():
+                args.output.unlink()
+        if cleanup_error is not None:
+            raise RuntimeError(
+                f"failed to remove scratch database {scratch}; operator cleanup is required"
+            ) from cleanup_error
+    with args.output.open("rb") as archive:
+        checksum = hashlib.file_digest(archive, "sha256").hexdigest()
+    print("Application backup restored and verified successfully.")
+    print(f"Scratch database: {scratch} (removed)")
+    print(f"Schema revision: {source_revision}")
+    print(f"Tenant checks: {len(tenants)} tenants, {len(tables)} forced-RLS tables each")
+    print(
+        "Intent/recovery checks: "
+        f"{invariant_report['intent_count']} intents, "
+        f"{invariant_report['recovery_attempt_count']} linked attempts"
+    )
+    print(f"Archive: {args.output} ({args.output.stat().st_size} bytes, sha256 {checksum})")
+    print(f"Elapsed: {time.monotonic() - started:.2f}s")
     return 0
 
 

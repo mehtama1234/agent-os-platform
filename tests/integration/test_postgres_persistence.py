@@ -1,6 +1,8 @@
 """PostgreSQL tenant isolation and migration smoke (enabled by TEST_POSTGRES_ADMIN_URL)."""
 import os
 import asyncio
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
@@ -57,7 +59,7 @@ from packages.products.vaultops.intents import IntentLedger, WriteMandate
 from datetime import datetime, timedelta, timezone
 
 
-def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
+def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_path):
     admin_url = os.getenv("TEST_POSTGRES_ADMIN_URL")
     if not admin_url:
         pytest.skip("TEST_POSTGRES_ADMIN_URL is not configured")
@@ -832,6 +834,22 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch):
                 "SELECT proof_sha256 FROM forgeproof_bundles WHERE bundle_id = ?",
                 (shared_bundle_id,),
             ).fetchone()[0] == "e" * 64
+
+        archive = tmp_path / "application-recovery.dump"
+        subprocess.run(
+            [
+                sys.executable,
+                "scripts/verify_postgres_backup.py",
+                "--source-url", admin_dsn,
+                "--admin-url", admin_dsn,
+                "--application-url", app_url,
+                "--tenant", "tenant-a",
+                "--tenant", "tenant-b",
+                "--output", str(archive),
+            ],
+            check=True,
+        )
+        assert archive.stat().st_size > 0
     finally:
         asyncio.run(journal.engine.dispose())
         pilot.engine.dispose()
