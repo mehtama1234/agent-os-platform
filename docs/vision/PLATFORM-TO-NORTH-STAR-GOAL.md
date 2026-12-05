@@ -181,6 +181,13 @@ submission in a second immutable event. Review acceptance leaves provider deleti
 `not_verified`; only actual provider evidence under account-owner authority can
 close that gate.
 
+**Recovery custody slice (ADR-039):** an owner CLI rechecks the archive against
+its protected restore manifest, then writes a mode-0600 custody attestation
+outside the repository with archive/manifest digests, a hashed storage locator,
+owner, retention deadline, and explicit owner control declarations. This is an
+owner attestation only: remote controls and external-copy deletion remain
+unverified until independently evidenced.
+
 **Additional lifecycle slice (ADR-033):** Closed-Loop cycles and Fast-Loop patches
 now carry explicit tenant deadlines when `PRODUCT_ARTIFACT_RETENTION_DAYS` is
 configured, disappear from reads after expiry, and can be purged by the owner

@@ -44,6 +44,22 @@ python3 scripts/verify_postgres_backup.py \
 
 The verifier exports one repeatable PostgreSQL snapshot for source fingerprinting and `pg_dump`, and holds access-share locks to prevent concurrent DDL without pausing row writes. It compares canonical row counts and digests for every tenant-owned shared application table without printing row contents, checks that the Alembic revision matches this checkout, verifies forced PostgreSQL RLS and the restricted runtime role, then checks tenant isolation and application startup against the restored scratch database. Table ACLs are preserved so the runtime-role check exercises the restored permissions. The CI rehearsal uses only synthetic records across product/plane stores. The archive still contains the complete source database and must be handled as sensitive data.
 
+After the account owner stores the archive and recovery manifest, record a protected custody attestation. This command rechecks the manifest's archive SHA-256 and size, stores only a digest of the storage locator, and requires explicit owner attestations for encryption at rest, access review, and a timezone-aware retention deadline:
+
+```sh
+python3 scripts/register_recovery_manifest_custody.py \
+  --archive "/secure-backups/agent-os-$STAMP.dump" \
+  --manifest "/secure-backups/agent-os-$STAMP.manifest.json" \
+  --owner-id "$RECOVERY_OWNER_ID" \
+  --storage-reference-sha256 "$RECOVERY_STORAGE_REF_SHA256" \
+  --retention-until "$RECOVERY_RETENTION_UNTIL" \
+  --encrypted-at-rest-confirmed \
+  --access-control-reviewed \
+  --custody-out "/secure-backups/agent-os-$STAMP.custody.json"
+```
+
+Keep the custody file mode `0600` outside the repository with the protected archive. Its status is `owner_attested`; the script cannot inspect remote storage encryption, ACLs, legal retention, independent custody, or deletion and continues to report external-copy deletion as `not_verified`.
+
 Success means the source digests match the restored per-tenant state, the app role can read its own data and pass the startup schema/readiness checks, cross-tenant reads and writes are denied, the archive checksum and size are recorded, and the scratch database was dropped. A verification or restore failure returns nonzero; if cleanup fails, the error names the scratch database for operator cleanup. The script ignores ambient `PG*` connection variables and derives credentials and TLS settings from the supplied URLs. This validates logical backup/restore on the selected PostgreSQL version; it does not validate point-in-time recovery, cross-region disaster recovery, hosted-provider backup controls, external provider state, or offsite archive custody. A failed restore must be treated as a release blocker until the cause is resolved and the rehearsal passes.
 
 ## Render target
