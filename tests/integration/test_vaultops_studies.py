@@ -425,6 +425,12 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
                 members=family_members,
             )
         )
+        vaultops_receipt_before_withdrawal = asyncio.run(
+            app.state.vaultops_adjudication_receipts.get(
+                "demo", study_id, receipt["record_id"].split("/")[1]
+            )
+        )
+        assert vaultops_receipt_before_withdrawal is not None
 
         def manifest(trajectory_id, *, receipt_digest_value=None):
             refs = []
@@ -550,16 +556,32 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
 
         client.headers["Authorization"] = "Bearer coord"
 
-        asyncio.run(
-            app.state.source_family_registry.withdraw(
-                "demo",
-                family,
-                withdrawn_by="coord",
-                reason="synthetic source family withdrawal rehearsal",
-            )
+        family_withdrawn = client.post(
+            f"/v1/source-families/{family}/withdraw",
+            json={"reason": "synthetic source family withdrawal rehearsal"},
         )
+        assert family_withdrawn.status_code == 200, family_withdrawn.text
+        assert family_withdrawn.json()["vaultops_studies_purged"] == 1
+        assert family_withdrawn.json()["vaultops_receipts_purged"] >= 1
+        assert client.get(f"{ROOT}/{study_id}").status_code == 404
+        assert client.post(ROOT, json=enrollment).status_code == 410
+        with pytest.raises(PermissionError, match="source family has been withdrawn"):
+            asyncio.run(
+                app.state.vaultops_adjudication_receipts.issue(
+                    "demo",
+                    study_id,
+                    receipt["record_id"].split("/")[1],
+                    vaultops_receipt_before_withdrawal["receipt"],
+                )
+            )
         family_revoked = client.get("/v1/trajectories/receipt-check/integrity").json()
         assert family_revoked["source_family_resolution"]["status"] == "revoked"
+        family_revoked_vaultops = next(
+            check for check in family_revoked["record_integrity_checks"]
+            if check["product"] == "vaultops"
+        )
+        assert family_revoked_vaultops["record_integrity_status"] == "revoked"
+        assert family_revoked_vaultops["reason"] == "vaultops_source_family_withdrawn"
         family_revoked_receipt = client.get(
             f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
         )
@@ -624,7 +646,14 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         ) is None
         assert asyncio.run(
             app.state.vaultops_adjudication_receipts.get("demo", study_id, case["case_id"])
-        ) is not None
+        ) is None
+        with sqlite3.connect(database_path) as connection:
+            tombstone = connection.execute(
+                "SELECT purge_reason, source_family_id FROM vaultops_adjudication_tombstones "
+                "WHERE tenant_id = ? AND study_id = ? AND case_id = ?",
+                ("demo", study_id, case["case_id"]),
+            ).fetchone()
+        assert tombstone == ("source_family_withdrawn", family)
 
 
 def test_incomplete_timing_and_uncertain_labels_stay_out_of_paired_estimates():

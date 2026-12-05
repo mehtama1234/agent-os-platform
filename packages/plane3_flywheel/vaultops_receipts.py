@@ -19,7 +19,14 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import Conflict, metadata, records, set_tenant_context
+from packages.core.database import (
+    Conflict,
+    metadata,
+    records,
+    set_tenant_context,
+    source_family_registrations,
+    source_family_withdrawals,
+)
 
 
 vaultops_adjudication_receipts = Table(
@@ -91,6 +98,22 @@ class VaultOpsReceiptStore:
         try:
             async with self.engine.begin() as connection:
                 await set_tenant_context(connection, tenant_id)
+                source_family_id = payload.get("source_family_id")
+                await connection.execute(
+                    select(source_family_registrations.c.registration_sha256)
+                    .where(
+                        source_family_registrations.c.tenant_id == tenant_id,
+                        source_family_registrations.c.source_family_id == source_family_id,
+                    ).with_for_update()
+                )
+                withdrawn = await connection.execute(
+                    select(source_family_withdrawals.c.withdrawal_sha256).where(
+                        source_family_withdrawals.c.tenant_id == tenant_id,
+                        source_family_withdrawals.c.source_family_id == source_family_id,
+                    )
+                )
+                if withdrawn.first() is not None:
+                    raise PermissionError("source family has been withdrawn")
                 existing = await connection.execute(
                     select(
                         vaultops_adjudication_receipts.c.receipt_sha256,
@@ -177,7 +200,10 @@ class VaultOpsReceiptStore:
         self, tenant_id: str, study_id: str, *, reason: str = "study_deleted"
     ) -> int:
         """Replace receipt payloads with immutable, minimized lineage tombstones."""
-        if reason not in {"retention_expired", "consent_invalid", "study_deleted"}:
+        if reason not in {
+            "retention_expired", "consent_invalid", "study_deleted",
+            "source_family_withdrawn",
+        }:
             raise ValueError("unsupported VaultOps receipt purge reason")
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
@@ -219,7 +245,9 @@ class VaultOpsReceiptStore:
         self, tenant_id: str, study_id: str, revision: int, *, reason: str
     ) -> bool:
         """Atomically tombstone receipts and compare-and-delete their study row."""
-        if reason not in {"retention_expired", "consent_invalid"}:
+        if reason not in {
+            "retention_expired", "consent_invalid", "source_family_withdrawn",
+        }:
             raise ValueError("unsupported VaultOps study purge reason")
         study_key = f"blind-study-{study_id}"
         async with self.engine.begin() as connection:
@@ -277,4 +305,63 @@ class VaultOpsReceiptStore:
                 )
             )
             return True
+
+    async def purge_source_family(self, tenant_id: str, source_family_id: str) -> dict[str, int]:
+        """Tombstone receipts and delete VaultOps studies linked to a withdrawn family."""
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            withdrawal = await connection.execute(
+                select(source_family_withdrawals.c.withdrawal_sha256).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == source_family_id,
+                )
+            )
+            if withdrawal.first() is None:
+                raise ValueError("VaultOps family purge requires a withdrawn source family")
+            study_rows = await connection.execute(
+                select(records.c.id, records.c.revision, records.c.document).where(
+                    records.c.tenant == tenant_id,
+                    records.c.id.like("blind-study-%"),
+                )
+            )
+            study_revisions = {}
+            for row in study_rows.mappings():
+                document = row["document"]
+                protocol = document.get("protocol") if isinstance(document, dict) else None
+                if (
+                    isinstance(protocol, dict)
+                    and protocol.get("cohort_ref") == source_family_id
+                ):
+                    study_revisions[row["id"].removeprefix("blind-study-")] = row["revision"]
+            receipt_rows = await connection.execute(
+                select(
+                    vaultops_adjudication_receipts.c.study_id,
+                    vaultops_adjudication_receipts.c.receipt_json,
+                ).where(vaultops_adjudication_receipts.c.tenant_id == tenant_id)
+            )
+            receipt_counts = {}
+            for row in receipt_rows.mappings():
+                receipt = row["receipt_json"]
+                if isinstance(receipt, dict) and receipt.get("source_family_id") == source_family_id:
+                    receipt_counts[row["study_id"]] = receipt_counts.get(row["study_id"], 0) + 1
+
+        study_ids = set(study_revisions) | set(receipt_counts)
+        deleted_studies = 0
+        purged_receipts = 0
+        for study_id in sorted(study_ids):
+            revision = study_revisions.get(study_id)
+            if revision is None:
+                purged_receipts += await self.purge_study(
+                    tenant_id, study_id, reason="source_family_withdrawn"
+                )
+                continue
+            if await self.purge_study_and_delete(
+                tenant_id, study_id, revision, reason="source_family_withdrawn"
+            ):
+                deleted_studies += 1
+                purged_receipts += receipt_counts.get(study_id, 0)
+        return {
+            "studies_purged": deleted_studies,
+            "receipts_purged": purged_receipts,
+        }
 

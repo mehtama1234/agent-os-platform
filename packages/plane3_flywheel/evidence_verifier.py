@@ -618,10 +618,16 @@ class TrajectoryEvidenceVerifier:
                 result["record_version"] = tombstone["receipt_version"]
                 result["digest_matches"] = True
                 result["version_matches"] = True
-                if tombstone["purge_reason"] == "consent_invalid":
+                if tombstone["purge_reason"] in {
+                    "consent_invalid", "source_family_withdrawn"
+                }:
                     result["record_integrity_status"] = "revoked"
                     result["independent_adjudication_status"] = "revoked"
-                    result["reason"] = "vaultops_exact_source_grant_unavailable"
+                    result["reason"] = (
+                        "vaultops_source_family_withdrawn"
+                        if tombstone["purge_reason"] == "source_family_withdrawn"
+                        else "vaultops_exact_source_grant_unavailable"
+                    )
                 elif tombstone["purge_reason"] == "retention_expired":
                     result["record_integrity_status"] = "expired"
                     result["independent_adjudication_status"] = "expired"

@@ -5,10 +5,16 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import Field, StringConstraints, model_validator
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
-from packages.core.database import Conflict, records, set_tenant_context
+from packages.core.database import (
+    Conflict,
+    records,
+    set_tenant_context,
+    source_family_registrations,
+    source_family_withdrawals,
+)
 from packages.products.vaultops.shadow import (
     Identifier,
     Refund,
@@ -438,9 +444,14 @@ async def issue_adjudication_receipts(
             "retention_until": study["retention_until"],
             "grant_bindings": grants,
         }
-        receipts[case_id] = await receipt_store.issue(
-            owner, study["study_id"], case_id, payload
-        )
+        try:
+            receipts[case_id] = await receipt_store.issue(
+                owner, study["study_id"], case_id, payload
+            )
+        except PermissionError as exc:
+            raise HTTPException(
+                410, "Study source family has been withdrawn"
+            ) from exc
     return receipts
 
 
@@ -570,6 +581,23 @@ def study_routes(
         row = await journal.load(owner, key)
         if row is None:
             raise HTTPException(404, "Study unavailable")
+        family_id = row[1].get("protocol", {}).get("cohort_ref")
+        async with journal.engine.connect() as connection:
+            await set_tenant_context(connection, owner)
+            family_withdrawal = await connection.scalar(
+                select(source_family_withdrawals.c.withdrawal_sha256).where(
+                    source_family_withdrawals.c.tenant_id == owner,
+                    source_family_withdrawals.c.source_family_id == family_id,
+                )
+            )
+        if family_withdrawal is not None:
+            if receipt_store is not None:
+                await receipt_store.purge_study_and_delete(
+                    owner, study_id, row[0], reason="source_family_withdrawn"
+                )
+            else:
+                await journal.delete(owner, key, row[0])
+            raise HTTPException(410, "Study source family has been withdrawn")
         if consent_enforced:
             document = row[1]
             bindings = (
@@ -658,7 +686,31 @@ def study_routes(
             datetime.now(timezone.utc) + timedelta(days=runtime.study_retention_days)
         ).isoformat()
         try:
-            await journal.create(owner, PREFIX + body.study_id, study)
+            async with journal.engine.begin() as connection:
+                await set_tenant_context(connection, owner)
+                await connection.execute(
+                    select(source_family_registrations.c.registration_sha256)
+                    .where(
+                        source_family_registrations.c.tenant_id == owner,
+                        source_family_registrations.c.source_family_id
+                        == body.protocol.cohort_ref,
+                    ).with_for_update()
+                )
+                withdrawal = await connection.scalar(
+                    select(source_family_withdrawals.c.withdrawal_sha256).where(
+                        source_family_withdrawals.c.tenant_id == owner,
+                        source_family_withdrawals.c.source_family_id
+                        == body.protocol.cohort_ref,
+                    )
+                )
+                if withdrawal is not None:
+                    raise HTTPException(410, "Study source family has been withdrawn")
+                await connection.execute(insert(records).values(
+                    tenant=owner,
+                    id=PREFIX + body.study_id,
+                    revision=0,
+                    document=study,
+                ))
         except IntegrityError:
             revision, study = await load(owner, body.study_id)
             if study["intent"] != identity:

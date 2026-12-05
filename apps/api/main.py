@@ -986,8 +986,15 @@ def create_app(url=None, access=None):
             forgeproof_purged = forgeproof_pilot.get_cage().purge_for_source_family(
                 owner, source_family_id
             )
+            vaultops_purge = await adjudication_receipts.purge_source_family(
+                owner, source_family_id
+            )
+        else:
+            vaultops_purge = {"studies_purged": 0, "receipts_purged": 0}
         registration["citedesk_evidence_payloads_purged"] = citedesk_purged
         registration["forgeproof_bundles_purged"] = forgeproof_purged
+        registration["vaultops_studies_purged"] = vaultops_purge["studies_purged"]
+        registration["vaultops_receipts_purged"] = vaultops_purge["receipts_purged"]
         return registration
 
     @app.get("/v1/platform/slo")
