@@ -197,6 +197,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
 ):
     monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"],"beta":["Other"]}')
     monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Coord"]}')
+    monkeypatch.setenv("FORGEPROOF_RETENTION_DAYS", '{"demo":30}')
     monkeypatch.setenv("CITEDESK_ARTIFACT_KEY", base64.urlsafe_b64encode(b"e" * 32).decode())
     db_url = "sqlite+aiosqlite:///" + (tmp_path / "receipts.db").as_posix()
     app = create_app(

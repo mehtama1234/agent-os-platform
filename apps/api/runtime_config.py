@@ -72,6 +72,21 @@ def validate_tenant_keys(tokens, environment: str) -> None:
         raise ValueError("AGENT_TENANT_KEYS credentials must be unique")
 
 
+def validate_forgeproof_retention_days(policy, tenant_ids) -> None:
+    """Validate optional explicit per-tenant ForgeProof artifact retention."""
+    if not isinstance(policy, dict):
+        raise ValueError("FORGEPROOF_RETENTION_DAYS must map tenant IDs to day counts")
+    if set(policy) - set(tenant_ids):
+        raise ValueError("FORGEPROOF_RETENTION_DAYS contains an unknown tenant")
+    for tenant, days in policy.items():
+        if not isinstance(tenant, str) or not tenant.strip():
+            raise ValueError("FORGEPROOF_RETENTION_DAYS contains an invalid tenant")
+        if type(days) is not int or not 1 <= days <= 36500:
+            raise ValueError(
+                "FORGEPROOF_RETENTION_DAYS values must be integer days from 1 to 36500"
+            )
+
+
 def validate_slo_thresholds(thresholds, tenant_ids):
     """Validate optional tenant-specific alert thresholds from deployment config."""
     if not isinstance(thresholds, dict):

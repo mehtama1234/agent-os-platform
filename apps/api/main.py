@@ -83,6 +83,7 @@ from .runtime_config import (
     parse_json_mapping,
     validate_reviewer_config,
     validate_tenant_keys,
+    validate_forgeproof_retention_days,
     validate_slo_thresholds,
     validate_slo_alert_webhooks,
 )
@@ -199,6 +200,11 @@ def create_app(url=None, access=None):
         )
     )
     validate_tenant_keys(tokens, runtime.environment)
+    forgeproof_retention_days = parse_json_mapping(
+        os.getenv("FORGEPROOF_RETENTION_DAYS", "{}"),
+        "FORGEPROOF_RETENTION_DAYS",
+    )
+    validate_forgeproof_retention_days(forgeproof_retention_days, tokens.keys())
     slo_thresholds = parse_json_mapping(
         os.getenv("PILOT_SLO_THRESHOLDS", "{}"), "PILOT_SLO_THRESHOLDS"
     )

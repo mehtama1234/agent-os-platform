@@ -16,6 +16,7 @@ from packages.core.database import (
     Journal,
     PilotDatabase,
     forgeproof_bundles,
+    forgeproof_bundle_tombstones,
     set_tenant_context,
     tito_provider_calls,
     tito_requests,
@@ -32,7 +33,10 @@ from apps.api.service_telemetry import (
 from apps.api.service_slo_alerts import slo_alert_outbox, slo_alert_state
 from apps.api.vaultops_studies import purge_expired_studies
 from apps.api.shadow_reviews import events, purge_review_events
-from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
+from packages.plane3_flywheel.retention import (
+    purge_expired_forgeproof_bundles,
+    purge_expired_trajectory_artifacts,
+)
 from apps.api.learning_controls import (
     LearningControls,
     learning_control_events,
@@ -914,13 +918,63 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert proposal["promoted"] is True
         assert FastLoopHarnessOptimizer(db_url=app_url).list_patches("tenant-b")["patches"] == []
 
-        cage = ForgeProofPilotCage(db_url=app_url)
+        cage = ForgeProofPilotCage(
+            db_url=app_url, retention_days_by_tenant={"tenant-a": 365}
+        )
         task = cage.list_tasks()[0]
         proof = cage.verify_patch(
             "tenant-a", task["task_id"], task["clean_fix_code"],
             source_family_id="family-a",
         )
         assert proof["verified"] is True
+        expired_bundle_id = "fpb_expired-" + uuid4().hex
+
+        async def exercise_forgeproof_retention():
+            fixture_journal = Journal(app_url)
+            try:
+                await fixture_journal.open()
+                async with fixture_journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-a")
+                    await connection.execute(insert(forgeproof_bundles).values(
+                        bundle_id=expired_bundle_id,
+                        tenant_id="tenant-a",
+                        task_id=task["task_id"],
+                        verified=0,
+                        proof_sha256="f" * 64,
+                        created_at=datetime.now(timezone.utc).isoformat(),
+                        retention_until="2000-01-01T00:00:00+00:00",
+                        payload_json="{}",
+                    ))
+                report = await purge_expired_forgeproof_bundles(
+                    fixture_journal.engine, "tenant-a", apply=True
+                )
+                async with fixture_journal.engine.connect() as connection:
+                    await set_tenant_context(connection, "tenant-a")
+                    visible_a = (
+                        await connection.execute(
+                            select(forgeproof_bundle_tombstones.c.bundle_id).where(
+                                forgeproof_bundle_tombstones.c.bundle_id == expired_bundle_id
+                            )
+                        )
+                    ).scalar_one_or_none()
+                    await set_tenant_context(connection, "tenant-b")
+                    visible_b = (
+                        await connection.execute(
+                            select(forgeproof_bundle_tombstones.c.bundle_id).where(
+                                forgeproof_bundle_tombstones.c.bundle_id == expired_bundle_id
+                            )
+                        )
+                    ).scalar_one_or_none()
+                return report, visible_a, visible_b
+            finally:
+                await fixture_journal.engine.dispose()
+
+        retention_report, visible_tombstone_a, visible_tombstone_b = asyncio.run(
+            exercise_forgeproof_retention()
+        )
+        assert retention_report["purged"] == 1
+        assert visible_tombstone_a == expired_bundle_id
+        assert visible_tombstone_b is None
         from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
         from packages.plane3_flywheel.trajectory_manifest import (
             ProductEvidenceReference,

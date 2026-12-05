@@ -265,6 +265,7 @@ class TrajectoryEvidenceVerifier:
                     forgeproof_bundles.c.task_id,
                     forgeproof_bundles.c.verified,
                     forgeproof_bundles.c.proof_sha256,
+                    forgeproof_bundles.c.retention_until,
                     forgeproof_bundles.c.payload_json,
                 ).where(
                     forgeproof_bundles.c.tenant_id == tenant_id,
@@ -274,6 +275,17 @@ class TrajectoryEvidenceVerifier:
         ).mappings().one_or_none()
         if row is None:
             result["reason"] = "forgeproof_bundle_not_found"
+            return result
+
+        try:
+            retention_until = datetime.fromisoformat(row["retention_until"])
+            if retention_until.tzinfo is None or retention_until.utcoffset() is None:
+                raise ValueError("ForgeProof retention deadline has no timezone")
+        except (TypeError, ValueError):
+            result["reason"] = "forgeproof_bundle_retention_missing_or_invalid"
+            return result
+        if retention_until.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+            result["reason"] = "forgeproof_bundle_retention_expired"
             return result
 
         try:
@@ -374,6 +386,7 @@ class TrajectoryEvidenceVerifier:
             and bool(row["verified"]) == bundle["verified"] == derived_verified
             and max_diff_lines == task["max_diff_lines"]
             and row["proof_sha256"] == bundle.get("proof_sha256") == expected_digest
+            and bundle.get("retention_until") in (None, row["retention_until"])
             and reference.digest == expected_digest
         )
         if not expected_fields_match:

@@ -441,9 +441,13 @@ def test_published_openapi_covers_public_operations(api):
     ]["prompt_token_ids"]["maxItems"] == 131072
 
 
-def test_trajectory_integrity_route_checks_supported_record_without_granting_eligibility(api):
+def test_trajectory_integrity_route_checks_supported_record_without_granting_eligibility(
+    api, monkeypatch
+):
     import hashlib
     import sqlite3
+
+    monkeypatch.setenv("FORGEPROOF_RETENTION_DAYS", '{"alpha":30}')
 
     started = api.post(
         "/v1/runs",
@@ -627,6 +631,9 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
 
     tampered_bundle = {**proof_bundle, "diff": "tampered proof contents"}
     with sqlite3.connect(database_path) as connection:
+        # Bypass the database immutability trigger to simulate out-of-band
+        # tampering, then verify the application detects the changed payload.
+        connection.execute('DROP TRIGGER "forgeproof_bundles_immutable_update"')
         connection.execute(
             "UPDATE forgeproof_bundles SET payload_json = ? "
             "WHERE tenant_id = ? AND bundle_id = ?",

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import insert
@@ -45,6 +46,7 @@ def _forgeproof_bundle(*, tenant_id="tenant-a", source_family_id="family-1", pas
         "max_diff_lines": task["max_diff_lines"],
         "diff": diff,
         "test_sha256": task["test_sha256"],
+        "retention_until": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
     }
     proof["proof_sha256"] = ForgeProofPilotCage._compute_proof_sha256(
         tenant_id=tenant_id,
@@ -204,6 +206,7 @@ async def test_verifier_matches_versioned_forgeproof_bundle_and_keeps_eligibilit
             verified=1,
             proof_sha256=bundle["proof_sha256"],
             created_at="2026-12-05T00:00:00+00:00",
+            retention_until=bundle["retention_until"],
             payload_json=json.dumps(bundle, sort_keys=True),
         ))
 
@@ -251,6 +254,7 @@ async def test_verifier_rejects_tampered_or_stale_forgeproof_bundle(
             verified=1,
             proof_sha256=_forgeproof_bundle()["proof_sha256"],
             created_at="2026-12-05T00:00:00+00:00",
+            retention_until=bundle["retention_until"],
             payload_json=json.dumps(bundle, sort_keys=True),
         ))
 
@@ -278,6 +282,7 @@ async def test_verifier_marks_intact_failed_forgeproof_run_as_failed(tmp_path):
             verified=0,
             proof_sha256=bundle["proof_sha256"],
             created_at="2026-12-05T00:00:00+00:00",
+            retention_until=bundle["retention_until"],
             payload_json=json.dumps(bundle, sort_keys=True),
         ))
 
@@ -291,4 +296,40 @@ async def test_verifier_marks_intact_failed_forgeproof_run_as_failed(tmp_path):
     assert report["forgeproof_bundle_integrity_verified"] is True
     assert report["evaluation_eligible"] is False
     assert report["training_eligible"] is False
+    await engine.dispose()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "deadline, expected_reason",
+    [
+        (None, "forgeproof_bundle_retention_missing_or_invalid"),
+        ("2000-01-01T00:00:00+00:00", "forgeproof_bundle_retention_expired"),
+    ],
+)
+async def test_verifier_fails_closed_for_missing_or_expired_forgeproof_retention(
+    tmp_path, deadline, expected_reason
+):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'forgeproof-expiry.db'}")
+    bundle = _forgeproof_bundle()
+    bundle["retention_until"] = deadline
+    async with engine.begin() as connection:
+        await _create_evidence_tables(connection)
+        await connection.execute(insert(forgeproof_bundles).values(
+            bundle_id=bundle["bundle_id"],
+            tenant_id=bundle["tenant_id"],
+            task_id=bundle["task_id"],
+            verified=1,
+            proof_sha256=bundle["proof_sha256"],
+            created_at="2026-12-05T00:00:00+00:00",
+            retention_until=deadline,
+            payload_json=json.dumps(bundle, sort_keys=True),
+        ))
+    report = await TrajectoryEvidenceVerifier(engine).verify(
+        "tenant-a", _manifest_with_forgeproof(bundle)
+    )
+    check = next(item for item in report["record_integrity_checks"] if item["product"] == "forgeproof")
+    assert check["record_integrity_status"] == "unavailable"
+    assert check["reason"] == expected_reason
+    assert report["forgeproof_bundle_integrity_verified"] is False
     await engine.dispose()

@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from apps.api.runtime_config import (
+    validate_forgeproof_retention_days,
     validate_slo_alert_webhooks,
     validate_slo_thresholds,
 )
@@ -66,6 +67,17 @@ def test_slo_threshold_configuration_is_tenant_bound_and_validated():
         validate_slo_thresholds({"other": {"max_server_error_rate": 0.02}}, {"alpha"})
     with pytest.raises(ValueError, match="invalid value"):
         validate_slo_thresholds({"alpha": {"max_server_error_rate": 2}}, {"alpha"})
+
+
+def test_forgeproof_retention_configuration_is_explicit_and_tenant_bound():
+    validate_forgeproof_retention_days({"alpha": 365}, {"alpha", "beta"})
+    validate_forgeproof_retention_days({}, {"alpha"})
+    with pytest.raises(ValueError, match="unknown tenant"):
+        validate_forgeproof_retention_days({"other": 30}, {"alpha"})
+    with pytest.raises(ValueError, match="integer days"):
+        validate_forgeproof_retention_days({"alpha": True}, {"alpha"})
+    with pytest.raises(ValueError, match="1 to 36500"):
+        validate_forgeproof_retention_days({"alpha": 0}, {"alpha"})
 
 
 def test_import_and_review_queue_freshness_are_persisted_and_alertable(tmp_path):

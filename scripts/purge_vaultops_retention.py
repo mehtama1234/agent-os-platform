@@ -21,6 +21,7 @@ from packages.core.database import Journal
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
 from packages.plane3_flywheel.retention import purge_expired_integrity_receipts
+from packages.plane3_flywheel.retention import purge_expired_forgeproof_bundles
 
 
 async def run_purge(
@@ -30,12 +31,14 @@ async def run_purge(
     apply: bool,
     review_event_retention_days: dict[str, int] | None = None,
     tito_turn_retention_days: dict[str, int] | None = None,
+    forgeproof_retention_days: dict[str, int] | None = None,
 ) -> dict:
     journal = Journal(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
     receipts = VaultOpsReceiptStore(journal.engine)
     review_event_retention_days = review_event_retention_days or {}
     tito_turn_retention_days = tito_turn_retention_days or {}
+    forgeproof_retention_days = forgeproof_retention_days or {}
     reports = []
     try:
         await journal.open()
@@ -56,6 +59,12 @@ async def run_purge(
                 report["integrity_receipts"] = await purge_expired_integrity_receipts(
                     journal.engine,
                     tenant_id,
+                    apply=apply,
+                )
+                report["forgeproof_bundles"] = await purge_expired_forgeproof_bundles(
+                    journal.engine,
+                    tenant_id,
+                    retention_days=forgeproof_retention_days.get(tenant_id),
                     apply=apply,
                 )
                 retention_days = review_event_retention_days.get(tenant_id)
@@ -109,6 +118,7 @@ async def run_purge(
         or report.get("changed_during_purge", 0)
         or report.get("trajectory_artifacts", {}).get("status") == "review_required"
         or report.get("integrity_receipts", {}).get("status") == "review_required"
+        or report.get("forgeproof_bundles", {}).get("status") == "review_required"
         or report.get("legacy_shadow_audit", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("tito_turn_payloads", {}).get("status")
@@ -121,6 +131,8 @@ async def run_purge(
             "tenant run_journal keys with prefix blind-study-",
             "expired trajectory manifests and dependent split payloads, scrubbed to no-reuse tombstones",
             "expired trajectory integrity receipts deleted to hash-only immutable tombstones",
+            "expired ForgeProof bundles deleted to hash-only immutable tombstones",
+            "legacy ForgeProof deadlines assigned only from explicit tenant retention policy",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
             "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
         ],
@@ -189,6 +201,22 @@ def main() -> int:
             if tenant_id in tito_retention:
                 parser.error("--tito-turn-retention-days cannot repeat a tenant")
             tito_retention[tenant_id] = int(raw_days)
+        try:
+            forgeproof_retention = json.loads(
+                os.getenv("FORGEPROOF_RETENTION_DAYS", "{}")
+            )
+        except json.JSONDecodeError:
+            parser.error("FORGEPROOF_RETENTION_DAYS must be valid JSON")
+        if not isinstance(forgeproof_retention, dict) or any(
+            not isinstance(tenant_id, str)
+            or not tenant_id.strip()
+            or type(days) is not int
+            or not 1 <= days <= 36500
+            for tenant_id, days in forgeproof_retention.items()
+        ):
+            parser.error(
+                "FORGEPROOF_RETENTION_DAYS must map tenant IDs to integer day counts from 1 to 36500"
+            )
         tenants = json.loads(raw_tenants)
     except json.JSONDecodeError:
         parser.error("AGENT_TENANT_KEYS must be valid JSON")
@@ -197,7 +225,11 @@ def main() -> int:
         for tenant_id in tenants
     ):
         parser.error("AGENT_TENANT_KEYS must define at least one tenant")
-    if set(audit_retention) - set(tenants) or set(tito_retention) - set(tenants):
+    if (
+        set(audit_retention) - set(tenants)
+        or set(tito_retention) - set(tenants)
+        or set(forgeproof_retention) - set(tenants)
+    ):
         parser.error(
             "retention tenant keys must exist in AGENT_TENANT_KEYS"
         )
@@ -209,6 +241,7 @@ def main() -> int:
                 apply=args.apply,
                 review_event_retention_days=audit_retention,
                 tito_turn_retention_days=tito_retention,
+                forgeproof_retention_days=forgeproof_retention,
             )
         )
     except Exception as exc:

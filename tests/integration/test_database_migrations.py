@@ -136,8 +136,9 @@ def test_sqlite_upgrade_scopes_pilot_record_ids_by_tenant(tmp_path):
         )
         connection.execute(
             text(
-                "INSERT INTO forgeproof_bundles VALUES "
-                "('bundle-shared', 'tenant-b', 'task', 1, :digest, 'now', '{}')"
+                "INSERT INTO forgeproof_bundles "
+                "(bundle_id, tenant_id, task_id, verified, proof_sha256, created_at, payload_json, retention_until) "
+                "VALUES ('bundle-shared', 'tenant-b', 'task', 1, :digest, 'now', '{}', NULL)"
             ),
             {"digest": "d" * 64},
         )

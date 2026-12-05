@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 
@@ -12,6 +12,8 @@ from packages.core.database import (
     set_tenant_context,
     trajectory_integrity_receipts,
     trajectory_integrity_receipt_tombstones,
+    forgeproof_bundles,
+    forgeproof_bundle_tombstones,
 )
 from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
@@ -24,6 +26,151 @@ def _tombstone_digest(kind: str, tenant_id: str, artifact_id: str, purged_at: st
         separators=(",", ":"),
     )
     return sha256(content.encode()).hexdigest()
+
+
+async def purge_expired_forgeproof_bundles(
+    engine,
+    tenant_id: str,
+    *,
+    now: datetime | None = None,
+    retention_days: int | None = None,
+    apply: bool = False,
+) -> dict:
+    """Assign approved legacy deadlines and delete expired bundles to tombstones."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    current = current.astimezone(timezone.utc)
+    if retention_days is not None and (type(retention_days) is not int or not 1 <= retention_days <= 36500):
+        raise ValueError("ForgeProof retention days must be between 1 and 36500")
+    async with engine.connect() as conn:
+        await set_tenant_context(conn, tenant_id)
+        rows = (
+            await conn.execute(
+                select(
+                    forgeproof_bundles.c.bundle_id,
+                    forgeproof_bundles.c.proof_sha256,
+                    forgeproof_bundles.c.created_at,
+                    forgeproof_bundles.c.retention_until,
+                ).where(forgeproof_bundles.c.tenant_id == tenant_id)
+            )
+        ).all()
+
+    candidates = []
+    invalid_deadline = 0
+    missing_policy = 0
+    deadline_assignments = {}
+    for row in rows:
+        if row.retention_until is None:
+            if retention_days is None:
+                missing_policy += 1
+                continue
+            try:
+                created_at = datetime.fromisoformat(row.created_at)
+                if created_at.tzinfo is None or created_at.utcoffset() is None:
+                    raise ValueError("ForgeProof creation time has no timezone")
+                deadline = created_at.astimezone(timezone.utc) + timedelta(days=retention_days)
+            except (TypeError, ValueError):
+                invalid_deadline += 1
+                continue
+            deadline_assignments[row.bundle_id] = deadline.isoformat()
+        else:
+            try:
+                deadline = datetime.fromisoformat(row.retention_until)
+                if deadline.tzinfo is None or deadline.utcoffset() is None:
+                    raise ValueError("ForgeProof deadline has no timezone")
+            except (TypeError, ValueError):
+                invalid_deadline += 1
+                continue
+        if deadline.astimezone(timezone.utc) <= current:
+            candidates.append({
+                "bundle_id": row.bundle_id,
+                "proof_sha256": row.proof_sha256,
+                "retention_until": deadline_assignments.get(
+                    row.bundle_id, row.retention_until
+                ),
+            })
+
+    purged_ids = []
+    changed = 0
+    assigned_count = 0
+    assignment_failed = set()
+    if apply:
+        for bundle_id, deadline in deadline_assignments.items():
+            async with engine.begin() as conn:
+                await set_tenant_context(conn, tenant_id)
+                assigned = await conn.execute(
+                    update(forgeproof_bundles)
+                    .where(
+                        forgeproof_bundles.c.tenant_id == tenant_id,
+                        forgeproof_bundles.c.bundle_id == bundle_id,
+                        forgeproof_bundles.c.retention_until.is_(None),
+                    )
+                    .values(retention_until=deadline)
+                )
+                if assigned.rowcount != 1:
+                    changed += 1
+                    assignment_failed.add(bundle_id)
+                else:
+                    assigned_count += 1
+        for row in candidates:
+            if row["bundle_id"] in assignment_failed:
+                continue
+            async with engine.begin() as conn:
+                await set_tenant_context(conn, tenant_id)
+                deleted = await conn.execute(
+                    delete(forgeproof_bundles)
+                    .where(
+                        forgeproof_bundles.c.tenant_id == tenant_id,
+                        forgeproof_bundles.c.bundle_id == row["bundle_id"],
+                        forgeproof_bundles.c.proof_sha256 == row["proof_sha256"],
+                        forgeproof_bundles.c.retention_until == row["retention_until"],
+                    )
+                    .returning(forgeproof_bundles.c.bundle_id)
+                )
+                if deleted.scalar_one_or_none() is None:
+                    changed += 1
+                else:
+                    purged_ids.append(row["bundle_id"])
+
+    async with engine.connect() as conn:
+        await set_tenant_context(conn, tenant_id)
+        tombstones = (
+            await conn.execute(
+                select(forgeproof_bundle_tombstones.c.bundle_id).where(
+                    forgeproof_bundle_tombstones.c.tenant_id == tenant_id,
+                    forgeproof_bundle_tombstones.c.bundle_id.in_(purged_ids),
+                )
+            )
+        ).scalars().all() if purged_ids else []
+
+    missing_tombstones = len(set(purged_ids) - set(tombstones))
+    return {
+        "status": "review_required"
+        if invalid_deadline or missing_policy or changed or missing_tombstones
+        else "complete",
+        "tenant_id": tenant_id,
+        "mode": "apply" if apply else "dry_run",
+        "scanned": len(rows),
+        "expired_candidates": len(candidates),
+        "legacy_deadlines_to_assign": len(deadline_assignments),
+        "legacy_deadline_assignment_ids_sha256": sha256(
+            json.dumps(sorted(deadline_assignments)).encode()
+        ).hexdigest(),
+        "legacy_deadlines_assigned": (
+            assigned_count
+        ),
+        "purged": len(purged_ids),
+        "candidate_bundle_ids_sha256": sha256(
+            json.dumps(sorted(row["bundle_id"] for row in candidates)).encode()
+        ).hexdigest(),
+        "purged_bundle_ids_sha256": sha256(
+            json.dumps(sorted(purged_ids)).encode()
+        ).hexdigest(),
+        "invalid_or_missing_deadline": invalid_deadline + missing_policy,
+        "changed_during_purge": changed,
+        "missing_tombstones": missing_tombstones,
+    }
 
 
 async def purge_expired_integrity_receipts(

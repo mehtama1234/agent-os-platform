@@ -114,6 +114,11 @@ def run_tenant_database_offboarding(
                         "trajectory_integrity_receipt_tombstones",
                         "trajectory_integrity_receipt_tombstones_immutable_delete",
                     ),
+                    ("forgeproof_bundles", "forgeproof_bundles_retention_delete"),
+                    (
+                        "forgeproof_bundle_tombstones",
+                        "forgeproof_bundle_tombstones_immutable_delete",
+                    ),
                     ("citedesk_evidence", "citedesk_evidence_immutable"),
                 )
                 for table, trigger in immutable_delete_guards:

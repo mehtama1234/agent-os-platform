@@ -47,7 +47,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "df3a6b2e8c41"
+SCHEMA_REVISION = "74a1f0b9d2ce"
 
 metadata = MetaData()
 records = Table(
@@ -87,7 +87,18 @@ forgeproof_bundles = Table(
     Column("verified", Integer, nullable=False),
     Column("proof_sha256", String(64), nullable=False),
     Column("created_at", String, nullable=False),
+    Column("retention_until", String(40)),
     Column("payload_json", Text, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "bundle_id"),
+)
+
+forgeproof_bundle_tombstones = Table(
+    "forgeproof_bundle_tombstones",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("bundle_id", String(32), nullable=False),
+    Column("proof_sha256", String(64), nullable=False),
+    Column("purged_at", String(40), nullable=False),
     PrimaryKeyConstraint("tenant_id", "bundle_id"),
 )
 

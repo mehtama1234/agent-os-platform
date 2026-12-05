@@ -18,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -228,6 +228,26 @@ CURATED_TASKS: dict[str, dict[str, Any]] = _build_curated_tasks()
 PROOF_SCHEMA_VERSION = "forgeproof-proof.v1"
 
 
+def _validate_retention_days(value: dict[str, int]) -> dict[str, int]:
+    if not isinstance(value, dict) or any(
+        not isinstance(tenant, str)
+        or not tenant.strip()
+        or type(days) is not int
+        or not 1 <= days <= 36500
+        for tenant, days in value.items()
+    ):
+        raise ValueError("FORGEPROOF_RETENTION_DAYS must map tenants to 1..36500 days")
+    return dict(value)
+
+
+def _parse_retention_days(raw: str) -> dict[str, int]:
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("FORGEPROOF_RETENTION_DAYS must be valid JSON") from exc
+    return _validate_retention_days(parsed)
+
+
 def scan_candidate_ast(candidate_code: str) -> tuple[bool, str | None]:
     """Static AST anti-reward-hacking scanner.
 
@@ -279,6 +299,7 @@ class ForgeProofPilotCage:
         db_path: Path | str | None = None,
         *,
         db_url: str | None = None,
+        retention_days_by_tenant: dict[str, int] | None = None,
     ) -> None:
         configured_url = db_url or os.getenv("DATABASE_URL")
         if configured_url:
@@ -290,6 +311,11 @@ class ForgeProofPilotCage:
             self.db_path = path
             self.db = PilotDatabase(path)
         self._tasks = CURATED_TASKS
+        self.retention_days_by_tenant = (
+            _parse_retention_days(os.getenv("FORGEPROOF_RETENTION_DAYS", "{}"))
+            if retention_days_by_tenant is None
+            else _validate_retention_days(retention_days_by_tenant)
+        )
         if self.db.engine.dialect.name == "sqlite":
             self._init_db()
 
@@ -307,7 +333,25 @@ class ForgeProofPilotCage:
                     verified INTEGER NOT NULL,
                     proof_sha256 TEXT NOT NULL,
                     created_at TEXT NOT NULL,
+                    retention_until TEXT,
                     payload_json TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, bundle_id)
+                )
+                """
+            )
+            columns = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(forgeproof_bundles)").fetchall()
+            }
+            if "retention_until" not in columns:
+                conn.execute("ALTER TABLE forgeproof_bundles ADD COLUMN retention_until TEXT")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS forgeproof_bundle_tombstones (
+                    tenant_id TEXT NOT NULL,
+                    bundle_id TEXT NOT NULL,
+                    proof_sha256 TEXT NOT NULL,
+                    purged_at TEXT NOT NULL,
                     PRIMARY KEY (tenant_id, bundle_id)
                 )
                 """
@@ -318,6 +362,41 @@ class ForgeProofPilotCage:
                 ON forgeproof_bundles (tenant_id, created_at DESC)
                 """
             )
+            conn.execute('DROP TRIGGER IF EXISTS "forgeproof_bundles_immutable_update"')
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundles_immutable_update"
+                BEFORE UPDATE ON "forgeproof_bundles"
+                WHEN OLD.retention_until IS NOT NULL OR NEW.retention_until IS NULL OR
+                     NEW.tenant_id != OLD.tenant_id OR NEW.bundle_id != OLD.bundle_id OR
+                     NEW.task_id != OLD.task_id OR NEW.verified != OLD.verified OR
+                     NEW.proof_sha256 != OLD.proof_sha256 OR NEW.created_at != OLD.created_at OR
+                     NEW.payload_json != OLD.payload_json
+                BEGIN SELECT RAISE(ABORT, 'ForgeProof bundles are immutable'); END'''
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundles_retention_delete"
+                BEFORE DELETE ON "forgeproof_bundles"
+                WHEN OLD.retention_until IS NULL OR
+                     julianday(OLD.retention_until) IS NULL OR
+                     julianday(OLD.retention_until) > julianday('now')
+                BEGIN SELECT RAISE(ABORT, 'ForgeProof bundle is not retention-eligible'); END'''
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundles_tombstone_after_delete"
+                AFTER DELETE ON "forgeproof_bundles"
+                BEGIN
+                    INSERT OR IGNORE INTO forgeproof_bundle_tombstones
+                        (tenant_id, bundle_id, proof_sha256, purged_at)
+                    VALUES (OLD.tenant_id, OLD.bundle_id, OLD.proof_sha256,
+                        strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now'));
+                END'''
+            )
+            for action in ("update", "delete"):
+                conn.execute(
+                    f'''CREATE TRIGGER IF NOT EXISTS "forgeproof_bundle_tombstones_immutable_{action}"
+                    BEFORE {action.upper()} ON "forgeproof_bundle_tombstones"
+                    BEGIN SELECT RAISE(ABORT, 'ForgeProof bundle tombstones are immutable'); END'''
+                )
 
     def list_tasks(self) -> list[dict[str, Any]]:
         """Return public metadata for all curated verification tasks (locked tests stay server-side)."""
@@ -414,6 +493,9 @@ class ForgeProofPilotCage:
         """Verify candidate_code against a curated task inside an ephemeral sandbox."""
         if task_id not in self._tasks:
             raise KeyError(f"Unknown task_id: {task_id}")
+        retention_days = self.retention_days_by_tenant.get(tenant_id)
+        if retention_days is None:
+            raise ValueError("No approved ForgeProof retention policy is configured for this tenant")
 
         t0 = time.perf_counter()
         task = self._tasks[task_id]
@@ -483,6 +565,9 @@ class ForgeProofPilotCage:
         runtime_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         bundle_id = f"fpb_{uuid4().hex[:12]}"
         created_at = datetime.now(timezone.utc).isoformat()
+        retention_until = (
+            datetime.now(timezone.utc) + timedelta(days=retention_days)
+        ).isoformat()
 
         bundle = {
             "bundle_id": bundle_id,
@@ -501,14 +586,16 @@ class ForgeProofPilotCage:
             "test_sha256": expected_test_sha,
             "proof_sha256": proof_sha256,
             "runtime_ms": runtime_ms,
+            "retention_until": retention_until,
         }
 
         with self._connect(tenant_id) as conn:
             conn.execute(
                 """
                 INSERT INTO forgeproof_bundles (
-                    bundle_id, tenant_id, task_id, verified, proof_sha256, created_at, payload_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    bundle_id, tenant_id, task_id, verified, proof_sha256, created_at,
+                    payload_json, retention_until
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     bundle_id,
@@ -518,6 +605,7 @@ class ForgeProofPilotCage:
                     proof_sha256,
                     created_at,
                     json.dumps(bundle, sort_keys=True),
+                    retention_until,
                 ),
             )
 
@@ -528,11 +616,25 @@ class ForgeProofPilotCage:
         with self._connect(tenant_id) as conn:
             rows = conn.execute(
                 """
-                SELECT payload_json
+                SELECT payload_json, retention_until
                 FROM forgeproof_bundles
                 WHERE tenant_id = ?
                 ORDER BY created_at DESC, bundle_id DESC
                 """,
                 (tenant_id,),
             ).fetchall()
-        return [json.loads(row["payload_json"]) for row in rows]
+        now = datetime.now(timezone.utc)
+        bundles = []
+        for row in rows:
+            bundle = json.loads(row["payload_json"])
+            deadline = row["retention_until"]
+            try:
+                parsed = datetime.fromisoformat(deadline)
+                if parsed.tzinfo is None or parsed.utcoffset() is None:
+                    continue
+                if parsed.astimezone(timezone.utc) <= now:
+                    continue
+            except (TypeError, ValueError):
+                continue
+            bundles.append(bundle)
+        return bundles

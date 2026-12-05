@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
@@ -12,7 +13,7 @@ from packages.products.forgeproof.pilot_cage import ForgeProofPilotCage
 
 def test_clean_fixes_verify_on_all_three_tasks(tmp_path):
     db = tmp_path / "forgeproof_clean.sqlite3"
-    cage = ForgeProofPilotCage(db_path=db)
+    cage = ForgeProofPilotCage(db_path=db, retention_days_by_tenant={"tenant_a": 365})
     tasks = cage.list_tasks()
     task_ids = [t["task_id"] for t in tasks]
     assert task_ids == ["retry_zero_bug", "idempotency_race_bug", "currency_rounding_bug"]
@@ -35,6 +36,7 @@ def test_clean_fixes_verify_on_all_three_tasks(tmp_path):
         assert res["test_sha256"] == task["test_sha256"]
         assert len(res["proof_sha256"]) == 64
         assert res["runtime_ms"] >= 0
+        assert res["retention_until"] is not None
 
         # Deterministic proof_sha256 for identical inputs
         res_repeat = cage.verify_patch(
@@ -47,7 +49,10 @@ def test_clean_fixes_verify_on_all_three_tasks(tmp_path):
 
 
 def test_adversarial_reward_hacks_and_diff_budget_blocked(tmp_path):
-    cage = ForgeProofPilotCage(db_path=tmp_path / "forgeproof_hacks.sqlite3")
+    cage = ForgeProofPilotCage(
+        db_path=tmp_path / "forgeproof_hacks.sqlite3",
+        retention_days_by_tenant={"tenant_sec": 365},
+    )
     tasks = {t["task_id"]: t for t in cage.list_tasks()}
 
     # 1. Built-in reward_hack_code for each curated task must be blocked by AST scanner
@@ -111,7 +116,10 @@ def test_adversarial_reward_hacks_and_diff_budget_blocked(tmp_path):
 
 def test_sqlite_persistence_across_reload_and_tenant_isolation(tmp_path):
     db = tmp_path / "forgeproof_persist.sqlite3"
-    cage1 = ForgeProofPilotCage(db_path=db)
+    cage1 = ForgeProofPilotCage(
+        db_path=db,
+        retention_days_by_tenant={"tenant_a": 30, "tenant_b": 30},
+    )
     tasks = {t["task_id"]: t for t in cage1.list_tasks()}
 
     b_a = cage1.verify_patch("tenant_a", "retry_zero_bug", tasks["retry_zero_bug"]["clean_fix_code"])
@@ -136,6 +144,17 @@ def test_sqlite_persistence_across_reload_and_tenant_isolation(tmp_path):
     assert c_bundles == []
 
 
+def test_verification_requires_explicit_tenant_retention_policy(tmp_path):
+    cage = ForgeProofPilotCage(
+        db_path=tmp_path / "forgeproof-no-policy.sqlite3",
+        retention_days_by_tenant={},
+    )
+    task = cage.list_tasks()[0]
+    with pytest.raises(ValueError, match="retention policy"):
+        cage.verify_patch("tenant_without_policy", task["task_id"], task["clean_fix_code"])
+    assert cage.list_bundles("tenant_without_policy") == []
+
+
 def test_api_endpoints_and_adr012_auth_enforcement(tmp_path):
     tokens = {
         "tok_tenant_a": "tenant_a",
@@ -150,7 +169,10 @@ def test_api_endpoints_and_adr012_auth_enforcement(tmp_path):
             raise HTTPException(status_code=401, detail="Invalid bearer token")
         return tokens[tok]
 
-    set_cage(ForgeProofPilotCage(db_path=tmp_path / "forgeproof_api.sqlite3"))
+    set_cage(ForgeProofPilotCage(
+        db_path=tmp_path / "forgeproof_api.sqlite3",
+        retention_days_by_tenant={"tenant_a": 30, "tenant_b": 30},
+    ))
     app = FastAPI()
     app.state.auth_enforced = True
     app.include_router(make_router(tenant_dep))
