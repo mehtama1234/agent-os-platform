@@ -1,3 +1,5 @@
+import hashlib
+import json
 import subprocess
 import sys
 from contextlib import nullcontext
@@ -426,6 +428,7 @@ def test_backup_script_restores_and_requires_scratch_database_cleanup(
     monkeypatch, tmp_path
 ):
     archive = tmp_path / "backup.dump"
+    manifest_path = tmp_path / "backup-manifest.json"
     calls = []
     monkeypatch.setattr(
         sys,
@@ -437,6 +440,7 @@ def test_backup_script_restores_and_requires_scratch_database_cleanup(
             "--application-url", "postgresql+asyncpg://app:secret@db.example/pilot",
             "--tenant", "tenant-a", "--tenant", "tenant-b",
             "--output", str(archive),
+            "--manifest-out", str(manifest_path),
         ],
     )
     monkeypatch.setattr(verify_postgres_backup.shutil, "which", lambda _: "/bin/pg-tool")
@@ -461,10 +465,53 @@ def test_backup_script_restores_and_requires_scratch_database_cleanup(
     assert verify_postgres_backup._test_quarantine_events == ["close", "close", "release"]
     assert archive.stat().st_mode & 0o777 == 0o600
     assert archive.read_bytes() == b"PGDMP"
+    assert manifest_path.stat().st_mode & 0o777 == 0o600
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest["format"] == "agent-os-postgres-recovery-manifest/v1"
+    assert manifest["archive"]["sha256"] == hashlib.sha256(b"PGDMP").hexdigest()
+    assert manifest["verification"]["sanitized_tenant_fingerprints_matched"] is True
+    assert len(manifest["verification"]["tenant_fingerprints"]) == 2
+    assert manifest["external_checkpoint_deletion"] == "not_verified"
+    assert "secret" not in json.dumps(manifest)
+
+
+def test_backup_script_rejects_repository_artifact_paths(monkeypatch, tmp_path):
+    repository_root = verify_postgres_backup.Path(__file__).resolve().parents[2]
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "verify_postgres_backup.py",
+            "--source-url", "postgresql://source:secret@db.example/pilot",
+            "--admin-url", "postgresql://admin:secret@db.example/pilot",
+            "--application-url", "postgresql+asyncpg://app:secret@db.example/pilot",
+            "--tenant", "tenant-a", "--tenant", "tenant-b",
+            "--output", str(repository_root / "unsafe-backup.dump"),
+        ],
+    )
+    with pytest.raises(SystemExit):
+        verify_postgres_backup.main()
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "verify_postgres_backup.py",
+            "--source-url", "postgresql://source:secret@db.example/pilot",
+            "--admin-url", "postgresql://admin:secret@db.example/pilot",
+            "--application-url", "postgresql+asyncpg://app:secret@db.example/pilot",
+            "--tenant", "tenant-a", "--tenant", "tenant-b",
+            "--output", str(tmp_path / "backup.dump"),
+            "--manifest-out", str(repository_root / "unsafe-manifest.json"),
+        ],
+    )
+    with pytest.raises(SystemExit):
+        verify_postgres_backup.main()
 
 
 def test_backup_script_surfaces_cleanup_failure(monkeypatch, tmp_path):
     archive = tmp_path / "backup.dump"
+    manifest_path = tmp_path / "backup-manifest.json"
     monkeypatch.setattr(
         sys,
         "argv",
@@ -475,6 +522,7 @@ def test_backup_script_surfaces_cleanup_failure(monkeypatch, tmp_path):
             "--application-url", "postgresql+asyncpg://app:secret@db.example/pilot",
             "--tenant", "tenant-a", "--tenant", "tenant-b",
             "--output", str(archive),
+            "--manifest-out", str(manifest_path),
         ],
     )
     monkeypatch.setattr(verify_postgres_backup.shutil, "which", lambda _: "/bin/pg-tool")
@@ -491,6 +539,7 @@ def test_backup_script_surfaces_cleanup_failure(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="scratch database restore_verify_"):
         verify_postgres_backup.main()
     assert archive.exists()
+    assert not manifest_path.exists()
 
 
 def test_backup_script_cleans_scratch_after_restore_failure(monkeypatch, tmp_path):

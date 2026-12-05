@@ -26,18 +26,20 @@ The database has no published host port. The migration role owns the schema and 
 
 ### PostgreSQL backup and restore rehearsal
 
-Run `scripts/verify_postgres_backup.py` from an operations host with PostgreSQL client tools installed. It writes a mode-0600 custom-format `pg_dump` archive, restores it into a uniquely named scratch database on the same cluster, and drops that database on every exit path. Supply a source/migration URL that can lock and dump the selected database, an admin URL with `CREATEDB` and `DROP DATABASE`, the restricted runtime application URL, and at least two tenant IDs with persisted records. All three URLs must target the same source database before restore. Use a protected secret source and never put real URLs in shell history or logs. Preserve the archive in encrypted, access-controlled storage according to the tenant retention policy; the script intentionally does not upload or delete backups.
+Run `scripts/verify_postgres_backup.py` from an operations host with PostgreSQL client tools installed. It writes a mode-0600 custom-format `pg_dump` archive, restores it into a uniquely named scratch database on the same cluster, and drops that database on every exit path. Supply a source/migration URL that can lock and dump the selected database, an admin URL with `CREATEDB` and `DROP DATABASE`, the restricted runtime application URL, and at least two tenant IDs with persisted records. All three URLs must target the same source database before restore. Use a protected secret source and never put real URLs in shell history or logs. Archive and optional manifest outputs must be new files outside the repository. The manifest is created mode `0600` only after a successful restore and scratch cleanup; it binds archive name/size/SHA-256 to the sanitized per-tenant fingerprint and quarantine result. It contains tenant IDs and digests, so preserve both artifacts in encrypted, access-controlled storage under the approved retention policy. The script intentionally does not upload or delete backups.
 
 Example with URLs supplied by a secret manager as environment variables:
 
 ```sh
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 python3 scripts/verify_postgres_backup.py \
   --source-url "$PILOT_MIGRATION_DATABASE_URL" \
   --admin-url "$PILOT_BACKUP_ADMIN_URL" \
   --application-url "$PILOT_DATABASE_URL" \
   --tenant "$RECOVERY_TENANT_A" \
   --tenant "$RECOVERY_TENANT_B" \
-  --output /secure-backups/agent-os-$(date -u +%Y%m%dT%H%M%SZ).dump
+  --output "/secure-backups/agent-os-$STAMP.dump" \
+  --manifest-out "/secure-backups/agent-os-$STAMP.manifest.json"
 ```
 
 The verifier exports one repeatable PostgreSQL snapshot for source fingerprinting and `pg_dump`, and holds access-share locks to prevent concurrent DDL without pausing row writes. It compares canonical row counts and digests for every tenant-owned shared application table without printing row contents, checks that the Alembic revision matches this checkout, verifies forced PostgreSQL RLS and the restricted runtime role, then checks tenant isolation and application startup against the restored scratch database. Table ACLs are preserved so the runtime-role check exercises the restored permissions. The CI rehearsal uses only synthetic records across product/plane stores. The archive still contains the complete source database and must be handled as sensitive data.

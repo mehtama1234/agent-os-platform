@@ -221,6 +221,77 @@ def _normalise(value):
     return value
 
 
+def build_recovery_manifest(
+    *,
+    archive_name: str,
+    archive_sha256: str,
+    archive_bytes: int,
+    source_database: str,
+    application_role: str,
+    schema_revision: str,
+    tenants: list[str],
+    tables,
+    fingerprints: dict,
+    quarantine_report: dict,
+    invariant_report: dict,
+    created_at: str | None = None,
+) -> dict:
+    """Create a minimized protected record of a verified backup/restore rehearsal."""
+    created_at = created_at or datetime.now(timezone.utc).isoformat()
+    tenant_fingerprints = []
+    for tenant in tenants:
+        table_report = fingerprints[tenant]
+        canonical = json.dumps(
+            table_report, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        tenant_fingerprints.append({
+            "tenant_id": tenant,
+            "table_count": len(table_report),
+            "row_count": sum(value["rows"] for value in table_report.values()),
+            "fingerprint_sha256": hashlib.sha256(canonical).hexdigest(),
+        })
+    return {
+        "format": "agent-os-postgres-recovery-manifest/v1",
+        "created_at": created_at,
+        "source_database": source_database,
+        "application_role": application_role,
+        "schema_revision": schema_revision,
+        "archive": {
+            "file_name": archive_name,
+            "bytes": archive_bytes,
+            "sha256": archive_sha256,
+        },
+        "verification": {
+            "archive_restored": True,
+            "restricted_runtime_role_checked": True,
+            "sanitized_tenant_fingerprints_matched": True,
+            "forced_rls_table_count": len(tables),
+            "scratch_database_removed": True,
+            "fingerprint_exclusions": [
+                "training job rows transformed by restore quarantine",
+                "dependent release evaluation/state rows transformed by restore quarantine",
+                "training invalidation rows added by restore quarantine",
+            ],
+            "intent_count": invariant_report["intent_count"],
+            "recovery_attempt_count": invariant_report["recovery_attempt_count"],
+            "tenant_fingerprints": tenant_fingerprints,
+        },
+        "restore_quarantine": {
+            "jobs_checked": quarantine_report["jobs_checked"],
+            "jobs_purged": quarantine_report["jobs_purged"],
+            "release_evaluations_purged": quarantine_report[
+                "release_evaluations_purged"
+            ],
+            "release_stack_refs_removed": quarantine_report[
+                "release_stack_refs_removed"
+            ],
+        },
+        "external_checkpoint_deletion": "not_verified",
+        "external_copies_verified": False,
+        "account_owner_review_required": True,
+    }
+
+
 def _tenant_fingerprint(
     runtime_url: str,
     tenant_ids: list[str],
@@ -1107,6 +1178,11 @@ def main() -> int:
         help="Tenant to verify; supply at least two synthetic tenants",
     )
     parser.add_argument("--output", required=True, type=Path, help="New custom-format archive path")
+    parser.add_argument(
+        "--manifest-out",
+        type=Path,
+        help="Optional new mode-0600 restore manifest path outside this repository",
+    )
     args = parser.parse_args()
 
     source = make_url(args.source_url)
@@ -1127,8 +1203,29 @@ def main() -> int:
         parser.error("supply at least two distinct, non-empty tenant IDs")
     if application.username == source.username or application.username == admin.username:
         parser.error("application URL must use a distinct restricted runtime role")
-    if not args.output.parent.exists() or args.output.exists():
+    repository_root = Path(__file__).resolve().parents[1]
+    output_path = args.output.expanduser().resolve()
+    try:
+        output_path.relative_to(repository_root)
+    except ValueError:
+        pass
+    else:
+        parser.error("--output must be outside the repository")
+    if not output_path.parent.exists() or output_path.exists():
         parser.error("output parent must exist and output file must not already exist")
+    manifest_path = None
+    if args.manifest_out is not None:
+        manifest_path = args.manifest_out.expanduser().resolve()
+        try:
+            manifest_path.relative_to(repository_root)
+        except ValueError:
+            pass
+        else:
+            parser.error("--manifest-out must be outside the repository")
+        if manifest_path == output_path:
+            parser.error("--manifest-out must differ from --output")
+        if not manifest_path.parent.is_dir() or manifest_path.exists():
+            parser.error("manifest parent must exist and manifest file must not already exist")
     missing = [tool for tool in ("pg_dump", "pg_restore", "createdb", "dropdb") if shutil.which(tool) is None]
     if missing:
         parser.error(f"PostgreSQL client tools are missing: {', '.join(missing)}")
@@ -1261,6 +1358,29 @@ def main() -> int:
             ) from cleanup_error
     with args.output.open("rb") as archive:
         checksum = hashlib.file_digest(archive, "sha256").hexdigest()
+    manifest_sha256 = None
+    if manifest_path is not None:
+        from scripts.import_vaultops_exports import write_private_manifest
+
+        recovery_manifest = build_recovery_manifest(
+            archive_name=args.output.name,
+            archive_sha256=checksum,
+            archive_bytes=args.output.stat().st_size,
+            source_database=source.database,
+            application_role=application.username,
+            schema_revision=source_revision,
+            tenants=tenants,
+            tables=tables,
+            fingerprints=expected_state,
+            quarantine_report=quarantine_report,
+            invariant_report=invariant_report,
+        )
+        write_private_manifest(manifest_path, recovery_manifest)
+        manifest_sha256 = hashlib.sha256(
+            json.dumps(
+                recovery_manifest, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
     print("Application backup restored and verified successfully.")
     print(f"Scratch database: {scratch} (removed)")
     print(f"Schema revision: {source_revision}")
@@ -1279,6 +1399,8 @@ def main() -> int:
         "0 ineligible payloads exposed"
     )
     print(f"Archive: {args.output} ({args.output.stat().st_size} bytes, sha256 {checksum})")
+    if manifest_sha256 is not None:
+        print(f"Recovery manifest sha256: {manifest_sha256}")
     print(f"Elapsed: {time.monotonic() - started:.2f}s")
     return 0
 

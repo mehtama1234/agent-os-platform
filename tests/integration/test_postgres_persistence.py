@@ -2,6 +2,8 @@
 import os
 import asyncio
 import base64
+import hashlib
+import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -1261,6 +1263,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert owner_dry_run["runtime_connect_revoked"] is False
 
         archive = tmp_path / "application-recovery.dump"
+        recovery_manifest = tmp_path / "application-recovery.manifest.json"
         recovery_result = subprocess.run(
             [
                 sys.executable,
@@ -1271,6 +1274,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 "--tenant", "tenant-a",
                 "--tenant", "tenant-b",
                 "--output", str(archive),
+                "--manifest-out", str(recovery_manifest),
             ],
             check=False,
             capture_output=True,
@@ -1281,6 +1285,15 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert "1 release evaluations purged" in recovery_result.stdout
         assert "1 active stack references removed" in recovery_result.stdout
         assert archive.stat().st_size > 0
+        assert recovery_manifest.stat().st_mode & 0o777 == 0o600
+        manifest = json.loads(recovery_manifest.read_text())
+        assert manifest["format"] == "agent-os-postgres-recovery-manifest/v1"
+        assert manifest["archive"]["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+        assert manifest["verification"]["sanitized_tenant_fingerprints_matched"] is True
+        assert len(manifest["verification"]["tenant_fingerprints"]) == 2
+        assert manifest["restore_quarantine"]["release_evaluations_purged"] == 1
+        assert manifest["external_checkpoint_deletion"] == "not_verified"
+        assert manifest["external_copies_verified"] is False
 
         from packages.plane3_flywheel.retention import purge_expired_product_artifacts
 
