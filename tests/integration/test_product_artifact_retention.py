@@ -131,7 +131,9 @@ def test_product_artifact_retention_is_tenant_scoped_and_tombstoned(tmp_path):
                 tito_provider_calls.c.tenant_id == "tenant-a",
                 tito_provider_calls.c.request_id == "request-expired",
             ))).mappings().one()
+            assert provider_call["status"] == "expired"
             assert provider_call["response_payload"] is None
+            assert provider_call["updated_at"] == now.isoformat()
         with pytest.raises(Exception, match="tombstone"):
             async with journal.engine.begin() as delete_conn:
                 await set_tenant_context(delete_conn, "tenant-b")

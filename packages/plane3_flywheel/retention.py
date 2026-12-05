@@ -185,9 +185,13 @@ async def purge_expired_product_artifacts(
                         .where(
                             tito_provider_calls.c.tenant_id == tenant_id,
                             tito_provider_calls.c.request_id.in_(request_ids),
-                            tito_provider_calls.c.response_payload.is_not(None),
+                            tito_provider_calls.c.status == "succeeded",
                         )
-                        .values(response_payload=None)
+                        .values(
+                            status="expired",
+                            response_payload=None,
+                            updated_at=current.isoformat(),
+                        )
                     )
                     turn_result = await conn.execute(
                         update(tito_turns)

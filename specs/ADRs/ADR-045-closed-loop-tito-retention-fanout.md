@@ -18,8 +18,9 @@ When an expired Closed-Loop cycle is purged, the retention transaction also:
    `purged_at`, preserving their unique run/turn keys.
 2. Marks matching completion request intents purged, preserving the no-resample
    identity and request hash.
-3. Clears provider response payloads associated with those completion request
-   IDs, retaining non-payload operational metadata.
+3. Marks linked successful provider calls `expired`, clears their response
+   payloads, and updates their timestamp, retaining non-payload operational
+   metadata and making the no-resample state explicit.
 
 All cleanup is tenant-scoped and commits or rolls back with the cycle tombstone
 and delete. Fast-Loop patch retention has no TITO run relationship and is
