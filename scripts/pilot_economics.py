@@ -192,6 +192,7 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
         "protocol_ref": protocol_ref,
         "adjudicator_ref": adjudicator_ref,
         "operator_attested_complete_consecutive_cohort": True,
+        "outcome_verification_basis": "operator_attested_not_independently_verified",
         "eligible_cases": len(cases),
         "outcomes": counts,
         "currency": "USD",
@@ -204,6 +205,16 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
             review_time_totals if True in review_time_presence else None
         ),
         "total_eligible_attempt_cost_usd": _money(total_cost),
+        "operator_attested_verified_resolutions": verified,
+        "cost_per_operator_attested_verified_resolution_usd": (
+            _money(ratio) if ratio is not None else None
+        ),
+        "operator_attested_report_status": (
+            "reported"
+            if ratio is not None
+            else "undefined_no_operator_attested_verified_resolutions"
+        ),
+        # Compatibility fields retained for consumers of the v1 report shape.
         "independently_verified_resolutions": verified,
         "cost_per_verified_resolution_usd": _money(ratio) if ratio is not None else None,
         "report_status": "reported" if ratio is not None else "undefined_no_verified_resolutions",
@@ -211,6 +222,9 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
         "limitations": [
             "Evidence references and operator cohort attestation are not "
             "independently verified by this tool.",
+            "Outcome counts and cost ratios use operator-supplied labels; the "
+            "compatibility fields named independently_verified_resolutions and "
+            "cost_per_verified_resolution_usd do not establish independent verification.",
             "Include costs for unresolved, reversed, failed, and not-verified eligible attempts.",
         ],
     }

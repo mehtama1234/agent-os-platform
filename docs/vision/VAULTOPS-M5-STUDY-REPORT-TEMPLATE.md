@@ -102,7 +102,11 @@ nonnegative integer seconds and an evidence reference per case for
 coverage is invalid. Keep study adjudication time separate from operating
 review time. The calculator totals each category but does not authenticate its
 time evidence; absent time data is `not_reported` and leaves this M5 criterion
-open.
+open. The calculator's `operator_attested_verified_resolutions` and
+`cost_per_operator_attested_verified_resolution_usd` use the ledger's submitted
+outcome labels. Reconcile those labels to the independent adjudication evidence
+before reporting independently verified resolutions. Compatibility fields with
+older names do not prove verification.
 
 ## 6. Operations and withdrawal evidence
 
