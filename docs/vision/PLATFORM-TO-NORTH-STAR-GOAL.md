@@ -361,3 +361,10 @@ The OpenAPI contract declares the success headers and remains aligned with the
 generated schema. Purpose-consent integration coverage passes (8 tests); this is
 a repo-local privacy control and does not close external authority, hosted
 rehearsal, or deletion gates.
+
+**M3 provider-evidence response privacy slice (ADR-067):** provider deletion
+evidence report, lookup, and distinct-review routes now return `Cache-Control:
+no-store`; success response headers are declared in the checked-in OpenAPI
+contract. Integration assertions cover the runtime headers and contract. Owner
+attestation and second-operator review still do not establish provider-side
+deletion, which remains `not_verified` until account-owner evidence is available.

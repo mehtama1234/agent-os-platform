@@ -724,7 +724,13 @@ def create_app(url=None, access=None):
                 return response
             response = await call_next(request)
             status_code = response.status_code
-            if request.url.path.startswith(("/v1/source-families/", "/v1/consents/grants")):
+            if request.url.path.startswith(
+                (
+                    "/v1/source-families/",
+                    "/v1/consents/grants",
+                    "/v1/operator/provider-deletion-evidence",
+                )
+            ):
                 response.headers["Cache-Control"] = "no-store"
             return response
         finally:
@@ -766,7 +772,11 @@ def create_app(url=None, access=None):
         }
     }
 
-    @app.post("/v1/operator/provider-deletion-evidence", status_code=201)
+    @app.post(
+        "/v1/operator/provider-deletion-evidence",
+        status_code=201,
+        responses={201: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
+    )
     def report_provider_deletion_evidence(
         body: ProviderDeletionEvidenceInput,
         auth=Depends(named_tenant_operator),
@@ -789,7 +799,10 @@ def create_app(url=None, access=None):
             raise HTTPException(422, str(exc)) from exc
         return result
 
-    @app.get("/v1/operator/provider-deletion-evidence/{submission_id}")
+    @app.get(
+        "/v1/operator/provider-deletion-evidence/{submission_id}",
+        responses={200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
+    )
     def get_provider_deletion_evidence(
         submission_id: str, auth=Depends(named_tenant_operator)
     ):
@@ -799,7 +812,10 @@ def create_app(url=None, access=None):
             raise HTTPException(404, "Provider deletion evidence submission not found")
         return evidence
 
-    @app.post("/v1/operator/provider-deletion-evidence/{submission_id}/review")
+    @app.post(
+        "/v1/operator/provider-deletion-evidence/{submission_id}/review",
+        responses={200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
+    )
     def review_provider_deletion_evidence(
         submission_id: str,
         body: ProviderDeletionEvidenceReviewInput,

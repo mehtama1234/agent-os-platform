@@ -3,9 +3,11 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from apps.api.main import create_app
@@ -319,6 +321,17 @@ def test_provider_deletion_evidence_operator_routes_enforce_distinct_review(tmp_
         "sqlite+aiosqlite:///" + (tmp_path / "provider-evidence-api.sqlite3").as_posix(),
         {"tenant-a": {"Owner": owner_token, "Reviewer": reviewer_token}},
     )
+    contract = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / "specs/contracts/openapi.yaml").read_bytes()
+    )
+    generated = app.openapi()["paths"]
+    for method, path, status in (
+        ("post", "/v1/operator/provider-deletion-evidence", "201"),
+        ("get", "/v1/operator/provider-deletion-evidence/{submission_id}", "200"),
+        ("post", "/v1/operator/provider-deletion-evidence/{submission_id}/review", "200"),
+    ):
+        assert "Cache-Control" in generated[path][method]["responses"][status]["headers"]
+        assert "Cache-Control" in contract["paths"][path][method]["responses"][status]["headers"]
     owner_headers = {"Authorization": "Bearer " + owner_token}
     reviewer_headers = {"Authorization": "Bearer " + reviewer_token}
     with TestClient(app) as api:
@@ -346,6 +359,7 @@ def test_provider_deletion_evidence_operator_routes_enforce_distinct_review(tmp_
             json=payload,
         )
         assert report.status_code == 201, report.text
+        assert report.headers["cache-control"] == "no-store"
         submission_id = report.json()["event_id"]
         assert report.json()["external_deletion_status"] == "not_verified"
         assert app.state.provider_deletion_evidence.get_submission(
@@ -356,6 +370,7 @@ def test_provider_deletion_evidence_operator_routes_enforce_distinct_review(tmp_
             headers=reviewer_headers,
         )
         assert inspected.status_code == 200, inspected.text
+        assert inspected.headers["cache-control"] == "no-store"
         assert inspected.json()["evidence_sha256"] == "c" * 64
         review_path = f"/v1/operator/provider-deletion-evidence/{submission_id}/review"
         owner_review = api.post(
@@ -368,6 +383,7 @@ def test_provider_deletion_evidence_operator_routes_enforce_distinct_review(tmp_
             json={"accepted": True, "reason_code": "digest_checked"},
         )
         assert review.status_code == 200, review.text
+        assert review.headers["cache-control"] == "no-store"
         assert review.json() == {
             "event_id": review.json()["event_id"],
             "status": "evidence_reviewed",
