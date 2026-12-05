@@ -1,0 +1,128 @@
+{
+  "root_folder_id": "1QJhgTUV1xJFXwEN8HOiIeI6eON80WCmu",
+  "subfolder_id": "1e62vWqwkvXpbn0Z4Wq1DIQtSodH5Fg59",
+  "files": {
+    "01-compound-ai-and-context-engineering-clean-writeup.md": {
+      "id": "1V9gCk4RlKSTFQeJq5d2L_dj5NMQUbReizsPYtKVCe3c",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:53:56+00:00"
+    },
+    "01-compound-ai-and-context-engineering-notebooklm-source.md": {
+      "id": "10Dwn89-erBGTvEpk_z212tYY-Km1XDvsXpie6YIl_iY",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:53:59+00:00"
+    },
+    "02-hybrid-rag-and-mcp-tool-interfaces-clean-writeup.md": {
+      "id": "1GNj03pl_EdnAoaXDBhNpvDh6D5daFXQ2CnuP5TVfyhk",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:01+00:00"
+    },
+    "02-hybrid-rag-and-mcp-tool-interfaces-notebooklm-source.md": {
+      "id": "1NVpM7nFoKYJW8XwqyuHzFvuQOABZuraEQ2l9XwuBByc",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:04+00:00"
+    },
+    "03-frameworks-scaffolds-and-harness-tax-clean-writeup.md": {
+      "id": "1zK1Zi9SM_X41zZYaGRHWS_MxSJAlU5cx5DPsXnuKhvo",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:07+00:00"
+    },
+    "03-frameworks-scaffolds-and-harness-tax-notebooklm-source.md": {
+      "id": "1jgj4u47kQKLpOEKAoafV5t27sT5t9Z413-4ssWOmKDM",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:10+00:00"
+    },
+    "04-agent-memory-and-multi-agent-failures-clean-writeup.md": {
+      "id": "11Fxiw4M4ONDkNdwxsQWxsvtxj-dDr7XaatULWbcK0b8",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:12+00:00"
+    },
+    "04-agent-memory-and-multi-agent-failures-notebooklm-source.md": {
+      "id": "1HvlffD62q-xyQnugGgL_H2ISjoSIIGtWxWbD1IrQ6-k",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:15+00:00"
+    },
+    "05-prompt-vs-weight-optimization-and-gepa-clean-writeup.md": {
+      "id": "1S55qjBXh77TLA1BXV9Vd8zk6lCe7X3iyTOYAy9ocMfs",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:18+00:00"
+    },
+    "05-prompt-vs-weight-optimization-and-gepa-notebooklm-source.md": {
+      "id": "1Qgd2VNlgxILTopLvUBV9w3vDBInB2Oh5IG2QVf8HSF8",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:20+00:00"
+    },
+    "06-data-flywheels-and-swe-smith-selection-clean-writeup.md": {
+      "id": "1OZpeLpuXrPj9q8xNkfZfpb8_Vsve50ezUEsrqxjz_f0",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:23+00:00"
+    },
+    "06-data-flywheels-and-swe-smith-selection-notebooklm-source.md": {
+      "id": "1lF1E8Dcu9mtxX2cOhjD3ciBbKTkuAzwcBaP15Ayatkw",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:26+00:00"
+    },
+    "07-four-tuple-evals-pass-k-and-autometrics-clean-writeup.md": {
+      "id": "1U8guav8RLPvxDIXQUkhDMQI0sN4foVaSjjc72ipE828",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:28+00:00"
+    },
+    "07-four-tuple-evals-pass-k-and-autometrics-notebooklm-source.md": {
+      "id": "1rzEk5rL5mq6LlNaXe4-67o5gyYkTRoGDetnZamLxPhs",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:31+00:00"
+    },
+    "08-contextual-privacy-coding-and-proactive-agents-clean-writeup.md": {
+      "id": "1YE7B0UvHgYQhUQeVirunwSrH61w_8qIpd4gksueIVB4",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:34+00:00"
+    },
+    "08-contextual-privacy-coding-and-proactive-agents-notebooklm-source.md": {
+      "id": "1pLeJW-ceiHu9z26UAH9MMbjvPswjfTo75uQdnxkPehA",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T02:54:37+00:00"
+    },
+    "01-compound-ai-and-context-engineering-podcast-prompt.txt": {
+      "id": "1EmjDZxq0Q1ms6S8QfjEqSX8pNtQxMvjf",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T02:54:38+00:00"
+    },
+    "02-hybrid-rag-and-mcp-tool-interfaces-podcast-prompt.txt": {
+      "id": "1UYwyXHM8PxA8tm_eXxmnk3BzYNHIRhvi",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T02:54:38+00:00"
+    },
+    "03-frameworks-scaffolds-and-harness-tax-podcast-prompt.txt": {
+      "id": "1bynskBKe-SKt9jic0jtwij1jKB36bXvG",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T02:54:39+00:00"
+    },
+    "04-agent-memory-and-multi-agent-failures-podcast-prompt.txt": {
+      "id": "1f2fXm8Fmd_Q0Y-tLgdIQWpk2bvQJpygH",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T02:54:40+00:00"
+    },
+    "05-prompt-vs-weight-optimization-and-gepa-podcast-prompt.txt": {
+      "id": "1Yo69zCQ-UiRWTAnAYA-jAwB6XPGOuHyn",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T02:54:41+00:00"
+    },
+    "06-data-flywheels-and-swe-smith-selection-podcast-prompt.txt": {
+      "id": "1Na8E-4cHnKYJZLO1IEffrhAPBJJNYmbi",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T02:54:42+00:00"
+    },
+    "07-four-tuple-evals-pass-k-and-autometrics-podcast-prompt.txt": {
+      "id": "1k_k9_dD73QNX8iYpZduXBS7iUHMfSQPJ",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T02:54:43+00:00"
+    },
+    "08-contextual-privacy-coding-and-proactive-agents-podcast-prompt.txt": {
+      "id": "1w2Naf6CWLylHKitIF-9puYzIZEgfGs8u",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T02:54:44+00:00"
+    }
+  },
+  "subfolder_url": "https://drive.google.com/drive/folders/1e62vWqwkvXpbn0Z4Wq1DIQtSodH5Fg59",
+  "updated_at": "2026-12-05T02:54:44+00:00"
+}
