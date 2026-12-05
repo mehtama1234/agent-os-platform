@@ -18,6 +18,9 @@ from packages.core.database import (
     closed_loop_cycles,
     fast_loop_patches,
     product_artifact_tombstones,
+    tito_requests,
+    tito_turns,
+    tito_provider_calls,
 )
 from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
@@ -121,6 +124,9 @@ async def purge_expired_product_artifacts(
             })
 
     purged = []
+    tito_turns_scrubbed = 0
+    tito_requests_tombstoned = 0
+    tito_provider_payloads_scrubbed = 0
     if apply:
         for item in candidates:
             table = item["table"]
@@ -166,6 +172,44 @@ async def purge_expired_product_artifacts(
                     artifact_id=item["artifact_id"], payload_sha256=item["payload_sha256"],
                     purged_at=current.isoformat(),
                 ))
+                # Closed-Loop records its TITO turns under cycle_id. Scrub those
+                # derived token payloads in the same transaction as the source
+                # cycle tombstone so a partial purge cannot leave them readable.
+                if item["kind"] == "closed_loop_cycles":
+                    request_ids = select(tito_requests.c.upstream_request_id).where(
+                        tito_requests.c.tenant_id == tenant_id,
+                        tito_requests.c.run_id == item["artifact_id"],
+                    )
+                    provider_result = await conn.execute(
+                        update(tito_provider_calls)
+                        .where(
+                            tito_provider_calls.c.tenant_id == tenant_id,
+                            tito_provider_calls.c.request_id.in_(request_ids),
+                            tito_provider_calls.c.response_payload.is_not(None),
+                        )
+                        .values(response_payload=None)
+                    )
+                    turn_result = await conn.execute(
+                        update(tito_turns)
+                        .where(
+                            tito_turns.c.tenant_id == tenant_id,
+                            tito_turns.c.run_id == item["artifact_id"],
+                            tito_turns.c.purged_at.is_(None),
+                        )
+                        .values(payload={}, purged_at=current.isoformat())
+                    )
+                    request_result = await conn.execute(
+                        update(tito_requests)
+                        .where(
+                            tito_requests.c.tenant_id == tenant_id,
+                            tito_requests.c.run_id == item["artifact_id"],
+                            tito_requests.c.purged_at.is_(None),
+                        )
+                        .values(purged_at=current.isoformat(), updated_at=current.isoformat())
+                    )
+                    tito_turns_scrubbed += turn_result.rowcount or 0
+                    tito_requests_tombstoned += request_result.rowcount or 0
+                    tito_provider_payloads_scrubbed += provider_result.rowcount or 0
                 result = await conn.execute(
                     delete(table).where(
                         table.c.tenant_id == tenant_id,
@@ -181,6 +225,9 @@ async def purge_expired_product_artifacts(
         "tenant_sha256": sha256(tenant_id.encode()).hexdigest(),
         "candidate_count": len(candidates),
         "purged_count": len(purged),
+        "tito_turns_scrubbed": tito_turns_scrubbed,
+        "tito_requests_tombstoned": tito_requests_tombstoned,
+        "tito_provider_payloads_scrubbed": tito_provider_payloads_scrubbed,
         "purged_id_sha256": purged,
         "missing_policy": missing_policy,
         "invalid_deadline_or_created_at": invalid_created_at,

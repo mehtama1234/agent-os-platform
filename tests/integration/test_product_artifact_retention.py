@@ -10,6 +10,9 @@ from packages.core.database import (
     fast_loop_patches,
     product_artifact_tombstones,
     set_tenant_context,
+    tito_requests,
+    tito_provider_calls,
+    tito_turns,
 )
 from packages.plane3_flywheel.retention import purge_expired_product_artifacts
 
@@ -32,6 +35,24 @@ def test_product_artifact_retention_is_tenant_scoped_and_tombstoned(tmp_path):
                 cap_cents=5000, final_status="reconciled", total_refunded_cents=0,
                 kv_cache_hit_ratio=0.5, holdout_mcc=0.4, payload_json='{"synthetic":true}',
                 created_at=created, retention_until=expired,
+            ))
+            await conn.execute(insert(tito_turns).values(
+                tenant_id="tenant-a", run_id="cycle-expired", turn_index=0,
+                payload={"prompt_token_ids": [17, 23], "synthetic": True},
+                captured_at=created, purged_at=None,
+            ))
+            await conn.execute(insert(tito_requests).values(
+                tenant_id="tenant-a", run_id="cycle-expired", turn_index=0,
+                request_hash="a" * 64, upstream_request_id="request-expired",
+                status="succeeded", created_at=created, updated_at=created,
+                purged_at=None,
+            ))
+            await conn.execute(insert(tito_provider_calls).values(
+                tenant_id="tenant-a", request_id="request-expired",
+                input_hash="b" * 64, status="succeeded",
+                response_payload={"synthetic_response": "token-bearing"},
+                resolution_operator=None, resolution_reason=None, resolved_at=None,
+                created_at=created, updated_at=created,
             ))
             await conn.execute(insert(fast_loop_patches).values(
                 tenant_id="tenant-a", patch_id="patch-expired", proposal_id="proposal",
@@ -59,6 +80,9 @@ def test_product_artifact_retention_is_tenant_scoped_and_tombstoned(tmp_path):
             journal.engine, "tenant-a", now=now, apply=True,
         )
         assert applied["purged_count"] == 2
+        assert applied["tito_turns_scrubbed"] == 1
+        assert applied["tito_requests_tombstoned"] == 1
+        assert applied["tito_provider_payloads_scrubbed"] == 1
         with pytest.raises(Exception, match="cannot be reused"):
             async with journal.engine.begin() as conn:
                 await set_tenant_context(conn, "tenant-a")
@@ -92,6 +116,22 @@ def test_product_artifact_retention_is_tenant_scoped_and_tombstoned(tmp_path):
             assert (await conn.execute(select(closed_loop_cycles.c.cycle_id).where(
                 closed_loop_cycles.c.tenant_id == "tenant-b"
             ))).all() == [("cycle-other-tenant",)]
+            turn = (await conn.execute(select(tito_turns).where(
+                tito_turns.c.tenant_id == "tenant-a",
+                tito_turns.c.run_id == "cycle-expired",
+            ))).mappings().one()
+            assert turn["payload"] == {}
+            assert turn["purged_at"] == now.isoformat()
+            request = (await conn.execute(select(tito_requests).where(
+                tito_requests.c.tenant_id == "tenant-a",
+                tito_requests.c.run_id == "cycle-expired",
+            ))).mappings().one()
+            assert request["purged_at"] == now.isoformat()
+            provider_call = (await conn.execute(select(tito_provider_calls).where(
+                tito_provider_calls.c.tenant_id == "tenant-a",
+                tito_provider_calls.c.request_id == "request-expired",
+            ))).mappings().one()
+            assert provider_call["response_payload"] is None
         with pytest.raises(Exception, match="tombstone"):
             async with journal.engine.begin() as delete_conn:
                 await set_tenant_context(delete_conn, "tenant-b")

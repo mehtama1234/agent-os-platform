@@ -186,6 +186,12 @@ Closed-Loop cycle IDs and Fast-Loop patch IDs from being reused after their tena
 retention tombstones are written. The Fast-Loop application check remains for a
 clear error, and standalone SQLite stores install the same database guard.
 
+**Additional M3 derived-data retention slice (ADR-045):** expiring a Closed-Loop
+cycle now scrubs its tenant-scoped TITO turn payloads and provider response body,
+and tombstones completion intents in the same transaction as the cycle tombstone
+and delete. Synthetic integration coverage checks the full local fanout. External
+provider, backup, and off-database copies remain unverified.
+
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
 routing artifacts along with the training job. Candidate/incumbent release
