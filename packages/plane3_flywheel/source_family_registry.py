@@ -267,7 +267,7 @@ class SourceFamilyRegistry:
                         select(source_family_registrations.c.registration_sha256).where(
                             source_family_registrations.c.tenant_id == tenant_id,
                             source_family_registrations.c.source_family_id == source_family_id,
-                        )
+                        ).with_for_update()
                     )
                 ).scalar_one_or_none()
                 if registration is None:

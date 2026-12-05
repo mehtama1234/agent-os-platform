@@ -9,11 +9,21 @@ from uuid import uuid4
 
 from sqlalchemy import insert, select
 
-from packages.core.database import set_tenant_context, trajectory_integrity_receipts
+from packages.core.database import (
+    set_tenant_context,
+    source_family_registrations,
+    source_family_withdrawals,
+    trajectory_integrity_receipts,
+)
 
 
 SCHEMA_VERSION = "trajectory-integrity-receipt.v2"
 VERIFIER_VERSION = "trajectory-evidence-verifier.v2"
+
+
+class IntegrityReceiptConflict(ValueError):
+    """Raised when source-family authority changes before receipt persistence."""
+
 
 # The verifier report is intentionally reduced to metadata. Never persist source text,
 # claims, reviewer explanations, prompts, or provider payloads in this index.
@@ -120,6 +130,36 @@ class TrajectoryIntegrityIndex:
         digest = canonical_digest(payload)
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
+            family_resolution = report.get("source_family_resolution", {})
+            registration_sha256 = (
+                await connection.execute(
+                    select(source_family_registrations.c.registration_sha256)
+                    .where(
+                        source_family_registrations.c.tenant_id == tenant_id,
+                        source_family_registrations.c.source_family_id
+                        == manifest.source_family_id,
+                    )
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            withdrawn = (
+                await connection.execute(
+                    select(source_family_withdrawals.c.source_family_id).where(
+                        source_family_withdrawals.c.tenant_id == tenant_id,
+                        source_family_withdrawals.c.source_family_id
+                        == manifest.source_family_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if (
+                registration_sha256 is None
+                or registration_sha256
+                != family_resolution.get("registration_sha256")
+                or withdrawn is not None
+            ):
+                raise IntegrityReceiptConflict(
+                    "source-family registration changed before receipt persistence"
+                )
             await connection.execute(
                 insert(trajectory_integrity_receipts).values(
                     tenant_id=tenant_id,

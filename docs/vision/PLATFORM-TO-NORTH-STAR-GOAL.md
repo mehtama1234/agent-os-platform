@@ -157,6 +157,8 @@ Authenticated named-owner registration, read, and withdrawal operations persist
 owner claims through the append-only tenant store; responses are `no-store`.
 ADR-057 makes concurrent identical registration/withdrawal retries converge on
 the committed immutable record while preserving conflicting-intent errors.
+ADR-058 serializes integrity-receipt persistence with family withdrawal so a
+withdrawal committed first rejects a stale verifier report.
 The trajectory verifier now compares those claims against its server-verified
 four-product record identities and reports an exact match as
 `verified_records_match`. That result establishes persisted member identity

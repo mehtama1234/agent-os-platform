@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import delete, update
@@ -11,6 +12,10 @@ from packages.core.database import Journal, set_tenant_context, source_family_re
 from packages.plane3_flywheel.source_family_registry import (
     SourceFamilyConflict,
     SourceFamilyRegistry,
+)
+from packages.plane3_flywheel.integrity_index import (
+    IntegrityReceiptConflict,
+    TrajectoryIntegrityIndex,
 )
 
 
@@ -195,6 +200,77 @@ def test_concurrent_source_family_retries_resolve_to_one_immutable_record(tmp_pa
         results = await asyncio.gather(withdraw("first retry"), withdraw("second retry"))
         assert all(item["status"] == "withdrawn" for item in results)
         assert results[0]["withdrawal"]["withdrawal_sha256"] == results[1]["withdrawal"]["withdrawal_sha256"]
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_withdrawal_between_verification_and_receipt_commit_is_rejected(tmp_path):
+    async def scenario():
+        journal = Journal("sqlite+aiosqlite:///" + (tmp_path / "family-receipt-race.db").as_posix())
+        await journal.open()
+        registry = SourceFamilyRegistry(journal.engine)
+        members = _members()
+        registration = await registry.register(
+            "tenant-a",
+            "family-receipt-race",
+            authority_ref="synthetic-authority",
+            authority_sha256="a" * 64,
+            registered_by="named-owner",
+            members=members,
+        )
+        manifest = SimpleNamespace(
+            tenant_id="tenant-a",
+            trajectory_id="trajectory-receipt-race",
+            source_family_id="family-receipt-race",
+            retention_until=datetime.now(timezone.utc) + timedelta(days=30),
+            evidence=[
+                SimpleNamespace(
+                    product=member["product"],
+                    record_id=member["record_id"],
+                    digest=member["record_digest"],
+                    version=member["record_version"],
+                    source_family_id="family-receipt-race",
+                )
+                for member in members
+            ],
+            model_dump=lambda mode="json": {
+                "tenant_id": "tenant-a",
+                "trajectory_id": "trajectory-receipt-race",
+                "source_family_id": "family-receipt-race",
+                "evidence": [
+                    {key: value for key, value in member.items()}
+                    for member in members
+                ],
+            },
+        )
+        report = {
+            "record_integrity_checks": [
+                {
+                    "product": member["product"],
+                    "record_id": member["record_id"],
+                    "record_digest": member["record_digest"],
+                    "record_version": member["record_version"],
+                    "record_integrity_status": "matched",
+                }
+                for member in members
+            ],
+            "source_family_resolution": {
+                "status": "verified_records_match",
+                "registration_sha256": registration["registration_sha256"],
+                "member_records_resolved": True,
+                "external_provenance_verified": False,
+            },
+        }
+        await registry.withdraw(
+            "tenant-a",
+            "family-receipt-race",
+            withdrawn_by="named-owner",
+            reason="synthetic revocation between verification and receipt",
+        )
+        index = TrajectoryIntegrityIndex(journal.engine)
+        with pytest.raises(IntegrityReceiptConflict):
+            await index.record("tenant-a", manifest, report)
         await journal.engine.dispose()
 
     asyncio.run(scenario())

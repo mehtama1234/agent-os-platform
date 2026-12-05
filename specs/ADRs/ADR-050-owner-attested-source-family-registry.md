@@ -72,6 +72,9 @@ ineligible and are reported for owner review.
 - ADR-057 makes concurrent exact retries of immutable registration and
   withdrawal intents idempotent after a uniqueness race; conflicting claims and
   duplicate cross-family member assignments still fail.
+- ADR-058 locks the family registration during integrity-receipt persistence and
+  during withdrawal, rejecting stale verifier reports if withdrawal commits
+  first. Later withdrawal still makes current receipt reads invalid.
 - The remaining implementation must resolve each member against the exact
   tenant product record and digest before persistent integrity-receipt
   creation; receipts now bind the registration hash and current-state reads

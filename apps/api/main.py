@@ -43,6 +43,7 @@ from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
 from packages.plane3_flywheel.trajectory_manifest import TrajectoryManifest
 from packages.plane3_flywheel.evidence_verifier import TrajectoryEvidenceVerifier
 from packages.plane3_flywheel.integrity_index import (
+    IntegrityReceiptConflict,
     TrajectoryIntegrityIndex,
     manifest_digest,
     receipt_payload,
@@ -1071,7 +1072,10 @@ def create_app(url=None, access=None):
                 409,
                 "Current four-product evidence and source-family verification failed",
             )
-        result = await integrity_index.record(owner, manifest, report)
+        try:
+            result = await integrity_index.record(owner, manifest, report)
+        except IntegrityReceiptConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
         return {
             **result,
             "receipt_integrity_valid": True,

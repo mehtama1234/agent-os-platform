@@ -125,7 +125,7 @@ paths:
             application/json:
               schema: {}
         '409':
-          description: Current four-product evidence and source-family verification failed
+          description: Current evidence failed or source-family authority changed before receipt persistence
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
           content:
