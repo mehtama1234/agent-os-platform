@@ -199,7 +199,10 @@ def make_router(
                 detail="VaultOps simulation controls are disabled in staging and production.",
             )
 
-    @api.get("/intents")
+    @api.get(
+        "/intents",
+        responses={503: {"description": "Hosted purpose-specific consent required"}},
+    )
     def list_intents(
         request: Request,
         tenant_id: str | None = Query(default=None),
@@ -222,7 +225,10 @@ def make_router(
             "summary": _summary_counts(tenant_id=effective_tenant if enforced else None),
         }
 
-    @api.get("/intents/{intent_id}")
+    @api.get(
+        "/intents/{intent_id}",
+        responses={503: {"description": "Hosted purpose-specific consent required"}},
+    )
     def get_intent(
         intent_id: str,
         request: Request,
@@ -277,7 +283,10 @@ def make_router(
 
     @api.post(
         "/execute",
-        responses={423: {"description": "Refund dispatch is disabled by tenant control"}},
+        responses={
+            423: {"description": "Refund dispatch is disabled by tenant control"},
+            503: {"description": "Hosted purpose-specific consent required"},
+        },
     )
     def execute_refund(
         body: ExecuteRefundRequest,
@@ -312,7 +321,10 @@ def make_router(
             "summary": _summary_counts(tenant_id=owner if enforced else None),
         }
 
-    @api.post("/intents/{intent_id}/reconcile")
+    @api.post(
+        "/intents/{intent_id}/reconcile",
+        responses={503: {"description": "Hosted purpose-specific consent required"}},
+    )
     def reconcile_intent(
         intent_id: str,
         body: ReconcileIntentRequest,
@@ -348,7 +360,10 @@ def make_router(
 
     @api.post(
         "/chaos",
-        responses={423: {"description": "Refund dispatch is disabled by tenant control"}},
+        responses={
+            423: {"description": "Refund dispatch is disabled by tenant control"},
+            503: {"description": "Hosted purpose-specific consent required"},
+        },
     )
     def run_chaos_simulation(
         body: ChaosSimulationRequest,
@@ -496,7 +511,10 @@ def make_router(
             "summary": _summary_counts(tenant_id=owner if enforced else None),
         }
 
-    @api.post("/reset")
+    @api.post(
+        "/reset",
+        responses={503: {"description": "Hosted purpose-specific consent required"}},
+    )
     def reset_runtime(
         request: Request,
         owner: str = Depends(dep),

@@ -147,6 +147,14 @@ each operation to its exact tenant source digest, purpose, active grant, and
 withdrawal behavior. Keep hosted data routes fail-closed until each route's
 positive and negative cases pass and external authority is verified.
 
+**Additional M3 route-gate slice (ADR-040):** VaultOps write-intent reads,
+execution, reconciliation, chaos simulation, and reset now fail closed in
+staging and production until operations bind to exact source-purpose grants.
+The authenticated tenant kill switch remains available for stopping dispatch.
+OpenAPI and the checked-in contract document the hosted 503 behavior. This is a
+repo-owned safety hold, not authorization for live refunds; exact grant binding,
+partner authority, and hosted controls remain open.
+
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
 routing artifacts along with the training job. Candidate/incumbent release

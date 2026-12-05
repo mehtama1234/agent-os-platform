@@ -1997,6 +1997,8 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response List Intents V1 Vaultops Writes Intents Get
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -2084,6 +2086,8 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response Get Intent V1 Vaultops Writes Intents  Intent Id  Get
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -2113,6 +2117,8 @@ paths:
                 title: Response Execute Refund V1 Vaultops Writes Execute Post
         '423':
           description: Refund dispatch is disabled by tenant control
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -2148,6 +2154,8 @@ paths:
                 additionalProperties: true
                 title: Response Reconcile Intent V1 Vaultops Writes Intents  Intent
                   Id  Reconcile Post
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -2179,6 +2187,8 @@ paths:
                 title: Response Run Chaos Simulation V1 Vaultops Writes Chaos Post
         '423':
           description: Refund dispatch is disabled by tenant control
+        '503':
+          description: Hosted purpose-specific consent is required
         '422':
           description: Validation Error
           content:
@@ -2200,6 +2210,8 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Reset Runtime V1 Vaultops Writes Reset Post
+        '503':
+          description: Hosted purpose-specific consent is required
   /v1/tito/turns:
     post:
       tags:

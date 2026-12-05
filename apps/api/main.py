@@ -536,6 +536,13 @@ def create_app(url=None, access=None):
         # all expose or act on evidence derived from partner exports.
         if under("/v1/vaultops/routing"):
             return True
+        # Write intents expose charge/claim lineage and execute/reconcile
+        # provider operations. Keep them held until they bind to an exact source
+        # grant; preserve the tenant kill switch as an operator safety control.
+        if under("/v1/vaultops/writes") and not under(
+            "/v1/vaultops/writes/kill-switch"
+        ):
+            return True
         # Proposed manifests and grouped splits contain unverified product and
         # source lineage. Keep them unavailable until their source grants and
         # retention are checked; preserve the explicit source-revocation action.

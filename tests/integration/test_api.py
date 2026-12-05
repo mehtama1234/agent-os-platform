@@ -121,6 +121,12 @@ def test_hosted_training_and_checkpoint_scoring_fail_closed_without_purpose_cons
         ("get", "/v1/flywheel/fast-loop/patches?tenant_id=tenant-a"),
         ("get", "/v1/vaultops/routing/state"),
         ("post", "/v1/vaultops/routing/predict"),
+        ("get", "/v1/vaultops/writes/intents"),
+        ("get", "/v1/vaultops/writes/intents/untrusted-intent"),
+        ("post", "/v1/vaultops/writes/execute"),
+        ("post", "/v1/vaultops/writes/intents/untrusted-intent/reconcile"),
+        ("post", "/v1/vaultops/writes/chaos"),
+        ("post", "/v1/vaultops/writes/reset"),
         ("get", "/v1/forgeproof/pilot/bundles?tenant_id=tenant-a"),
         ("get", "/v1/citedesk/pilot/corpus"),
         ("post", "/v1/runs"),
@@ -181,6 +187,12 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         ("post", "/v1/vaultops/routing/evaluations"),
         ("get", "/v1/vaultops/routing/evaluations/{evaluation_id}"),
         ("post", "/v1/vaultops/routing/changes"),
+        ("get", "/v1/vaultops/writes/intents"),
+        ("get", "/v1/vaultops/writes/intents/{intent_id}"),
+        ("post", "/v1/vaultops/writes/execute"),
+        ("post", "/v1/vaultops/writes/intents/{intent_id}/reconcile"),
+        ("post", "/v1/vaultops/writes/chaos"),
+        ("post", "/v1/vaultops/writes/reset"),
         ("post", "/v1/vaultops/studies"),
         ("get", "/v1/vaultops/studies/{study_id}/results"),
         ("post", "/v1/vaultops/shadow/reconcile"),
@@ -248,6 +260,31 @@ def test_hosted_source_revocation_remains_available_during_data_hold(
             json={"reason": "Source grant withdrawn"},
         )
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_hosted_vaultops_kill_switch_remains_available_during_data_hold(
+    tmp_path, monkeypatch, environment
+):
+    monkeypatch.setenv("AGENT_ENV", environment)
+    token = "tenant-a-operator-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "writes-kill-switch.sqlite3").as_posix(),
+        {"tenant-a": {"Owner": token}},
+    )
+    with TestClient(app) as client:
+        headers = {"Authorization": "Bearer " + token}
+        unauthenticated = client.get("/v1/vaultops/writes/kill-switch")
+        enabled = client.get("/v1/vaultops/writes/kill-switch", headers=headers)
+        disabled = client.put(
+            "/v1/vaultops/writes/kill-switch",
+            headers=headers,
+            json={"disabled": True, "reason": "Hosted purpose hold"},
+        )
+    assert unauthenticated.status_code == 401
+    assert enabled.status_code == 200, enabled.text
+    assert disabled.status_code == 200, disabled.text
+    assert disabled.json()["disabled"] is True
 
 
 def test_training_holdout_uses_frozen_verified_actions(api, monkeypatch):
