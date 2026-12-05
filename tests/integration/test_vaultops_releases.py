@@ -457,7 +457,8 @@ def test_replacement_competes_with_active_weights_and_revocation_restores_predec
         == first["job_id"]
     )
     state = pilot.post(
-        ROUTING + "/changes", json=change("revoke_checkpoint", second["job_id"], 2)
+        ROUTING + "/changes",
+        json=change("revoke_checkpoint", second["job_id"], visible_state["revision"]),
     ).json()
     assert [ref["job_id"] for ref in state["stack"]] == [first["job_id"]]
     assert (

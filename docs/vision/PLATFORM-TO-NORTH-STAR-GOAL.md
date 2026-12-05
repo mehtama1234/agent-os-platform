@@ -75,7 +75,7 @@ consent, adjudication, external deletion, or measured business value.
 | Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | Repo evidence through `d8b853f`; GitHub Actions run #77 passes the PostgreSQL restore, RLS, product purge, and tenant offboarding fixture. Hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
 | M3 trajectory evidence index | Repo-only receipts exist; ADR-031 adds manifest-bound receipt expiry and hash-tombstone purge. ADR-032 adds tenant-approved ForgeProof deadlines, fail-closed verification after expiry, legacy deadline assignment, and hash-tombstone purge. Semantics, exact per-route purpose enforcement, full revocation fanout, and eligibility remain open | End-to-end positive/negative route matrix, real source lineage and independent outcomes, immediate downstream invalidation/erasure, grouped held-out evaluation and calibrated reporting |
 | M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests, full local checks, and GitHub Actions run #49. No provider account or customer data has been accessed. | Account-owner read-only scope verification and completeness/freshness/cohort rehearsal |
-| Data retention and revocation | Study, trajectory/split, review-event, TITO-turn, integrity-receipt, ForgeProof, Closed-Loop, and Fast-Loop retention have dry-run/apply behavior and digest tombstones where defined. Training grant withdrawal and trajectory revocation scrub matching job payloads to tombstones and preserve immutable invalidation records. GitHub Actions run #77 passes PostgreSQL migration/RLS, product purge, restore, and offboarding fixtures. Remaining fanout includes release state, remote/provider artifacts and backup manifests; external deletion remains unverified. | Per-store dry-run/apply or compare-and-delete, cross-tenant proof, immediate revocation fanout for all derived artifacts, a supported purge path for actual restore targets, and named backup/provider/export deletion evidence |
+| Data retention and revocation | Study, trajectory/split, review-event, TITO-turn, integrity-receipt, ForgeProof, Closed-Loop, Fast-Loop, and release evaluation/state paths now have application-side purge or revocation behavior. ADR-034 tombstones dependent candidate/incumbent release evaluations, removes active stack references, redacts history, and returns 410 after grant withdrawal. GitHub Actions run #77 passed PostgreSQL migration/RLS, product purge, restore, and offboarding fixtures; ADR-034 focused route tests pass locally. Remaining fanout includes remote/provider artifacts and backup manifests; external deletion remains unverified. | Per-store dry-run/apply or compare-and-delete, cross-tenant proof, immediate revocation fanout for all derived artifacts, a supported purge path for actual restore targets, and named backup/provider/export deletion evidence |
 | SLO alerting and incident operations | Tenant metrics and configurable thresholds now have a signed webhook outbox with retry and tenant RLS; named on-call and hosted exercises remain open | Delivery/retry tests, approved receiver, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
 | Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs/logprobs, retries, no-resample behavior, latency, cost, and retention |
 | Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
@@ -112,8 +112,9 @@ revocation now appends immutable invalidation records and compare-and-swap repla
 matching application journal job payloads with digest-only tombstones. Job manifests,
 rollouts, holdouts, evaluation details, and inline checkpoints are scrubbed. The
 external checkpoint is marked unverified for deletion, and an on-read fallback
-handles later grant expiry or source mutation. This does not cover remote provider
-artifacts, release state, backups, or every other derived store.
+handles later grant expiry or source mutation. The release-state gap is addressed
+by ADR-034 below; remote provider artifacts, backups, and other derived stores
+remain open.
 
 **Restore purge/reconciliation slice:** the disposable PostgreSQL restore rehearsal
 removes runtime `CONNECT` before restore, omits source ACLs, reconciles restored
@@ -129,15 +130,24 @@ invalidation rows only; remote checkpoints, other stores, backups, logs, and
 exports remain open lifecycle work.
 
 **Next repo-owned M4 work:** extend lifecycle/revocation fanout across the remaining
-identified persistent stores, especially release state, provider-artifact
-reconciliation, and backup manifests, with dry-run/apply evidence and cross-tenant
-tests. PostgreSQL CI now exercises the restore purge, product artifact purge, and
-tenant offboarding together. Record the owner runbook handoff after those controls
-are reviewed. The repo now has signed SLO
+identified persistent stores, especially provider-artifact reconciliation and
+backup manifests, with dry-run/apply evidence and cross-tenant tests. PostgreSQL CI
+now exercises the restore purge, product artifact purge, and tenant offboarding
+together. Record the owner runbook handoff after those controls are reviewed. The
+repo now has signed SLO
 alert delivery and a tenant database offboarding path; approved hosted receivers,
 named on-call owners, queue/import freshness measurements, external-copy deletion,
 and incident/deletion/restore rehearsals remain open. Keep the hosted gate closed
 until those controls and required account-owner evidence are proven.
+
+**Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
+grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
+routing artifacts along with the training job. Candidate/incumbent release
+evaluations become digest tombstones; matching active stack references are removed
+with a logical revision update; history targets/reasons are redacted; and operators
+receive HTTP 410 for purged evaluation reads. Synthetic withdrawal/release tests and
+OpenAPI checks pass. External checkpoint deletion and backup/provider copies remain
+unverified; proceed next on those repository-owned lifecycle boundaries.
 
 **Additional lifecycle slice (ADR-033):** Closed-Loop cycles and Fast-Loop patches
 now carry explicit tenant deadlines when `PRODUCT_ARTIFACT_RETENTION_DAYS` is
@@ -149,5 +159,5 @@ original creation timestamp is valid. Local backend checks pass (`358 passed,
 1 skipped`); GitHub Actions run #77 passes PostgreSQL purge/RLS, tenant offboarding,
 backend invariants, container build, and browser E2E. This is synthetic evidence.
 Tenant-approved hosted policies, backup/external-copy cleanup, and a hosted restore
-exercise remain open. Continue lifecycle fanout into release state, provider
-artifacts, and backup manifests.
+exercise remain open. Continue lifecycle fanout into provider artifacts and
+backup manifests.

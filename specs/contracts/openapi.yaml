@@ -845,6 +845,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Release evaluation was purged after source revocation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, revision, grant or request identity conflict
           content:
@@ -901,6 +907,12 @@ paths:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Selected tenant record unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Release evaluation was purged after source revocation
           content:
             application/json:
               schema:
@@ -3441,6 +3453,11 @@ components:
           items:
             $ref: '#/components/schemas/ReleaseEvent'
           type: array
+        invalidations:
+          items:
+            type: object
+            additionalProperties: true
+          type: array
       type: object
       required:
       - revision
@@ -3503,6 +3520,9 @@ components:
           - type: string
             pattern: ^[a-f0-9]{32}$
           - type: 'null'
+        target_redacted:
+          type: boolean
+          default: false
       additionalProperties: false
       type: object
       required:

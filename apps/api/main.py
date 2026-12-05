@@ -105,7 +105,11 @@ from .purpose_consent import (
 )
 from .citedesk_evidence import CiteDeskEvidenceStore
 from .release_cohorts import reserve
-from .vaultops_releases import KEY as RELEASE_STATE_KEY, release_routes
+from .vaultops_releases import (
+    KEY as RELEASE_STATE_KEY,
+    release_routes,
+    scrub_release_artifacts_for_job,
+)
 from .proxy import execute_preview
 from .runs import advance, approve, emit
 from . import (
@@ -375,6 +379,7 @@ def create_app(url=None, access=None):
             if not isinstance(job, dict):
                 return None
             if job.get("payload_purged"):
+                await scrub_release_artifacts_for_job(journal, owner, job_id, reason)
                 return job
             source_manifest = job.get("source_manifest", [])
             if not isinstance(source_manifest, list):
@@ -456,6 +461,7 @@ def create_app(url=None, access=None):
                     }
             try:
                 await journal.save(owner, key, revision, tombstone)
+                await scrub_release_artifacts_for_job(journal, owner, job_id, reason)
                 tombstone["invalidation_events"] = training_invalidations.list_for_job(
                     owner, job_id
                 )

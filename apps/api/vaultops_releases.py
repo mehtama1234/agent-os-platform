@@ -53,6 +53,7 @@ class ReleaseEvent(Change):
     at: str
     intent: str
     active: Id | None
+    target_redacted: bool = False
 
 
 class ReleaseState(BaseModel):
@@ -61,6 +62,7 @@ class ReleaseState(BaseModel):
     revoked_checkpoints: list[str]
     revoked_sources: list[str]
     history: list[ReleaseEvent]
+    invalidations: list[dict] = Field(default_factory=list)
 
 
 class DecisionTrace(BaseModel):
@@ -124,8 +126,115 @@ def clock():
 
 def empty_state():
     return dict(
-        revision=0, stack=[], revoked_checkpoints=[], revoked_sources=[], history=[]
+        revision=0, stack=[], revoked_checkpoints=[], revoked_sources=[], history=[],
+        invalidations=[],
     )
+
+
+async def scrub_release_artifacts_for_job(journal, tenant_id: str, job_id: str, reason: str) -> None:
+    """Remove revoked job references from routing state and tombstone its evaluations."""
+    from packages.core.database import Conflict, records, set_tenant_context
+
+    now = clock()
+    async with journal.engine.connect() as connection:
+        await set_tenant_context(connection, tenant_id)
+        rows = (await connection.execute(
+            select(records.c.id, records.c.revision, records.c.document)
+            .where(records.c.tenant == tenant_id, records.c.id.like("release-%"))
+        )).all()
+
+    invalidated_evaluations: dict[str, str] = {}
+    private_identifiers = {job_id}
+    for row in rows:
+        document = row.document
+        if not isinstance(document, dict):
+            continue
+        refs = [document.get(name) for name in ("reference", "incumbent")]
+        matches = [ref for ref in refs if isinstance(ref, dict) and ref.get("job_id") == job_id]
+        if not matches:
+            continue
+        evaluation_id = document.get("evaluation_id")
+        if isinstance(evaluation_id, str):
+            invalidated_evaluations[evaluation_id] = row.id
+            private_identifiers.add(evaluation_id)
+        for ref in matches:
+            sources = ref.get("sources")
+            if not isinstance(sources, list):
+                sources = []
+            for identifier in [ref.get("checkpoint_id"), *sources]:
+                if isinstance(identifier, str):
+                    private_identifiers.add(identifier)
+        tombstone = {
+            "evaluation_id": evaluation_id,
+            "tenant_id": tenant_id,
+            "status": "revoked",
+            "payload_purged": True,
+            "payload_purged_at": now,
+            "purge_reason_code": reason,
+            "release_payload_sha256": digest(document),
+            "job_id_sha256": digest(job_id),
+            "external_checkpoint_deletion": "not_verified",
+        }
+        try:
+            await journal.save(tenant_id, row.id, row.revision, tombstone)
+        except Conflict:
+            current = await journal.load(tenant_id, row.id)
+            if current and current[1].get("payload_purged"):
+                continue
+            raise
+
+    state_key = KEY
+    for _ in range(3):
+        loaded = await journal.load(tenant_id, state_key)
+        if loaded is None:
+            break
+        revision, state = loaded
+        if not isinstance(state, dict):
+            break
+        stack = state.get("stack", [])
+        matching = [ref for ref in stack if isinstance(ref, dict) and ref.get("job_id") == job_id]
+        if not matching and not invalidated_evaluations:
+            break
+        for ref in matching:
+            evaluation_id = ref.get("evaluation_id")
+            if isinstance(evaluation_id, str):
+                invalidated_evaluations.setdefault(evaluation_id, "")
+                private_identifiers.add(evaluation_id)
+            sources = ref.get("sources")
+            if not isinstance(sources, list):
+                sources = []
+            private_identifiers.update(
+                identifier for identifier in [ref.get("checkpoint_id"), *sources]
+                if isinstance(identifier, str)
+            )
+        state_changed = bool(matching)
+        state["stack"] = [ref for ref in stack if ref not in matching]
+        state.setdefault("invalidations", [])
+        existing = {item.get("evaluation_id") for item in state["invalidations"] if isinstance(item, dict)}
+        for evaluation_id in sorted(invalidated_evaluations):
+            if evaluation_id in existing:
+                continue
+            state["invalidations"].append({
+                "evaluation_id": evaluation_id,
+                "reference_sha256": digest(next((ref for ref in matching if ref.get("evaluation_id") == evaluation_id), evaluation_id)),
+                "reason_code": reason,
+                "invalidated_at": now,
+            })
+            state_changed = True
+        for event in state.get("history", []):
+            if isinstance(event, dict) and event.get("target_id") in private_identifiers:
+                event["target_id"] = "sha256:" + digest(event["target_id"])
+                event["target_redacted"] = True
+                event["reason"] = "revoked_source_invalidated"
+                state_changed = True
+        if not state_changed:
+            break
+        state["revision"] = int(state.get("revision", 0)) + 1
+        try:
+            await journal.save(tenant_id, state_key, revision, state)
+            break
+        except Conflict:
+            continue
 
 
 def eligible_release(ref, state):
@@ -268,6 +377,7 @@ def release_routes(
         "/evaluations",
         responses={
             **change_errors,
+            410: {"model": PilotError, "description": "Release evaluation was purged after source revocation"},
             503: {
                 "model": PilotError,
                 "description": "Sampler unavailable or hosted scoring is disabled until purpose-specific consent is enforced.",
@@ -344,6 +454,8 @@ def release_routes(
                 pass  # A retry raced the same immutable request ID.
             existing = await record(owner, key)
         version, attempt = existing
+        if attempt.get("payload_purged"):
+            raise HTTPException(410, "Release evaluation payload was purged after source revocation")
         if attempt["intent"] != identity:
             raise HTTPException(409, "Evaluation ID belongs to another request")
         if attempt["status"] != "pending":
@@ -412,6 +524,7 @@ def release_routes(
         "/evaluations/{evaluation_id}",
         responses={
             **manager_errors,
+            410: {"model": PilotError, "description": "Release evaluation was purged after source revocation"},
             503: {
                 "model": PilotError,
                 "description": "Hosted evaluation access is disabled until purpose-specific consent is enforced",
@@ -424,7 +537,10 @@ def release_routes(
         evaluation_id: Id, response: Response, auth=Depends(operator)
     ):
         response.headers["Cache-Control"] = "no-store"
-        return (await record(auth[0], "release-" + evaluation_id))[1]
+        evaluation = (await record(auth[0], "release-" + evaluation_id))[1]
+        if evaluation.get("payload_purged"):
+            raise HTTPException(410, "Release evaluation payload was purged after source revocation")
+        return evaluation
 
     @router.post("/changes", response_model=ReleaseState, responses=change_errors)
     async def change(body: Change, response: Response, auth=Depends(operator)):

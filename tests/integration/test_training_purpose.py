@@ -98,6 +98,46 @@ def test_withdrawal_immediately_invalidates_dependent_checkpoint(client):
     job = trained.json()
     assert job["checkpoint"]
 
+    from apps.api.vaultops_releases import KEY as release_state_key, empty_state
+
+    evaluation_id = uuid4().hex
+    release_ref = {
+        "job_id": job["job_id"],
+        "checkpoint_id": job["checkpoint"]["checkpoint_id"],
+        "sources": [run_id],
+        "evaluation_id": evaluation_id,
+    }
+    release_state = empty_state()
+    release_state["revision"] = 4
+    release_state["stack"] = [release_ref]
+    release_state["history"] = [{
+        "request_id": uuid4().hex,
+        "expected_revision": 3,
+        "action": "promote",
+        "target_id": evaluation_id,
+        "reason": "synthetic",
+        "actor": "Owner",
+        "at": datetime.now(timezone.utc).isoformat(),
+        "intent": "a" * 64,
+        "active": evaluation_id,
+    }]
+    evaluation = {
+        "evaluation_id": evaluation_id,
+        "status": "eligible",
+        "reference": release_ref,
+        "suite": {"manifest": [{"case_id": "synthetic", "evidence_hash": "private"}]},
+        "decisions": {"synthetic": {"prompt": "sensitive derived content"}},
+    }
+    with client.app.state.training_invalidations.database.connect("tenant-a") as connection:
+        connection.execute(
+            "INSERT INTO run_journal (tenant, id, revision, document) VALUES (?, ?, ?, ?)",
+            ("tenant-a", release_state_key, 0, json.dumps(release_state)),
+        )
+        connection.execute(
+            "INSERT INTO run_journal (tenant, id, revision, document) VALUES (?, ?, ?, ?)",
+            ("tenant-a", "release-" + evaluation_id, 0, json.dumps(evaluation)),
+        )
+
     withdrawn = client.post(
         f"/v1/consents/grants/{grant_id}/withdraw",
         json={"reason": "Synthetic withdrawal rehearsal"},
@@ -123,6 +163,28 @@ def test_withdrawal_immediately_invalidates_dependent_checkpoint(client):
     assert stored_job["external_checkpoint_deletion"] == "not_verified"
     assert "source_manifest" not in stored_job
     assert "rollouts" not in stored_job
+    with client.app.state.training_invalidations.database.connect("tenant-a") as connection:
+        state_row = connection.execute(
+            "SELECT document FROM run_journal WHERE tenant = ? AND id = ?",
+            ("tenant-a", release_state_key),
+        ).fetchone()
+        evaluation_row = connection.execute(
+            "SELECT document FROM run_journal WHERE tenant = ? AND id = ?",
+            ("tenant-a", "release-" + evaluation_id),
+        ).fetchone()
+    stored_state = state_row["document"]
+    stored_evaluation = evaluation_row["document"]
+    if isinstance(stored_state, str):
+        stored_state = json.loads(stored_state)
+    if isinstance(stored_evaluation, str):
+        stored_evaluation = json.loads(stored_evaluation)
+    assert stored_state["stack"] == []
+    assert stored_state["invalidations"][0]["evaluation_id"] == evaluation_id
+    assert stored_state["history"][0]["target_redacted"] is True
+    assert run_id not in json.dumps(stored_state)
+    assert stored_evaluation["payload_purged"] is True
+    assert "decisions" not in stored_evaluation
+    assert stored_evaluation["external_checkpoint_deletion"] == "not_verified"
     assert train(client, run_id).status_code == 409
     with pytest.raises(Exception, match="training invalidation records are immutable"):
         with client.app.state.training_invalidations.database.connect("tenant-a") as connection:
