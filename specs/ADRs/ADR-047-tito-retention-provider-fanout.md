@@ -31,4 +31,6 @@ Synthetic SQLite tests verify dry-run leaves the provider response intact and
 reports its candidate count, apply scrubs it and marks the provider call expired,
 the completion intent
 preserves its no-resample identity, malformed timestamps are retained for
-review, and tenant isolation remains intact.
+review, and tenant isolation remains intact. The owner-command integration test
+also verifies that the report names the local provider response cache in scope
+and upstream systems in excluded scope.

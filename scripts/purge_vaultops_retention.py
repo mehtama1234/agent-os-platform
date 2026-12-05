@@ -148,10 +148,11 @@ async def run_purge(
             "legacy product artifact deadlines assigned only from explicit tenant retention policy",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
             "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
+            "successful local provider-call response payloads linked to expired TITO turns by exact upstream request ID",
         ],
         "excluded_scope": [
             "other run_journal keys and application tables",
-            "provider-side records, backups, logs, and operator exports",
+            "upstream provider systems, backups, logs, and operator exports",
         ],
         "status_applies_to_scope_only": True,
         "run_at": datetime.now(timezone.utc).isoformat(),

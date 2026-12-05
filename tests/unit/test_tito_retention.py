@@ -13,6 +13,7 @@ from packages.core.database import (
     tito_requests,
     tito_turns,
 )
+from scripts.purge_vaultops_retention import run_purge
 
 
 def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
@@ -168,6 +169,60 @@ def test_tito_purge_does_not_delete_records_with_invalid_timestamp(tmp_path):
         assert report["purged_payloads"] == 0
         assert report["provider_calls_candidate_count"] == 0
         assert (await TitoTurnStore().list_turns(journal.engine, "tenant-a"))[0]["text"] == "leave for review"
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_owner_retention_report_includes_exact_provider_response_scope(tmp_path):
+    database_url = "sqlite+aiosqlite:///" + (tmp_path / "tito-retention-report.db").as_posix()
+    journal = Journal(database_url)
+
+    async def scenario():
+        await journal.open()
+        async with journal.engine.begin() as connection:
+            await set_tenant_context(connection, "tenant-a")
+            await connection.execute(insert(tito_turns).values(
+                tenant_id="tenant-a", run_id="run-expired", turn_index=0,
+                payload={"output_token_ids": [7, 8]},
+                captured_at="2000-01-01T00:00:00+00:00", purged_at=None,
+            ))
+            await connection.execute(insert(tito_requests).values(
+                tenant_id="tenant-a", run_id="run-expired", turn_index=0,
+                request_hash="a" * 64, upstream_request_id="request-expired",
+                status="succeeded", created_at="2000-01-01T00:00:00+00:00",
+                updated_at="2000-01-01T00:00:00+00:00", purged_at=None,
+            ))
+            await connection.execute(insert(tito_provider_calls).values(
+                tenant_id="tenant-a", request_id="request-expired",
+                input_hash="b" * 64, status="succeeded",
+                response_payload={"output_token_ids": [7, 8]},
+                created_at="2000-01-01T00:00:00+00:00",
+                updated_at="2000-01-01T00:00:00+00:00",
+            ))
+
+        report = await run_purge(
+            database_url,
+            ["tenant-a"],
+            apply=False,
+            review_event_retention_days={"tenant-a": 30},
+            tito_turn_retention_days={"tenant-a": 30},
+        )
+        assert report["status"] == "complete"
+        tenant_report = report["tenants"][0]
+        assert tenant_report["tito_turn_payloads"]["provider_calls_candidate_count"] == 1
+        assert any(
+            "local provider-call response payloads" in scope
+            for scope in report["scope"]
+        )
+        assert "upstream provider systems, backups, logs, and operator exports" in report[
+            "excluded_scope"
+        ]
+        async with journal.engine.connect() as connection:
+            await set_tenant_context(connection, "tenant-a")
+            call = (await connection.execute(select(tito_provider_calls))).mappings().one()
+        assert call["status"] == "succeeded"
+        assert call["response_payload"] == {"output_token_ids": [7, 8]}
         await journal.engine.dispose()
 
     asyncio.run(scenario())

@@ -804,9 +804,13 @@ def test_legacy_shadow_event_purge_uses_tenant_specific_retention_and_dry_run(
         unconfigured = asyncio.run(run_purge(db_url, ["demo"], apply=False))
         assert unconfigured["status"] == "review_required"
         assert unconfigured["status_applies_to_scope_only"] is True
-        assert "provider-side records, backups, logs, and operator exports" in unconfigured[
+        assert "upstream provider systems, backups, logs, and operator exports" in unconfigured[
             "excluded_scope"
         ]
+        assert any(
+            "local provider-call response payloads" in item
+            for item in unconfigured["scope"]
+        )
         assert (
             unconfigured["tenants"][0]["legacy_shadow_audit"]["status"]
             == "not_configured"
