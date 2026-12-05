@@ -224,6 +224,52 @@ def test_sqlite_integrity_receipt_upgrade_backfills_retention_and_purges_expired
             {"receipt": "b" * 32},
         ).scalar_one()
         assert tombstone == "d" * 64
+    family_id = "withdrawal-family"
+    receipt_id = "c" * 32
+    with upgraded.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO source_family_registrations "
+                "(tenant_id, source_family_id, authority_ref, authority_sha256, "
+                "registered_by, registered_at, registration_sha256) "
+                "VALUES ('tenant-a', :family, 'synthetic', :digest, 'owner', 'now', :digest)"
+            ),
+            {"family": family_id, "digest": "e" * 64},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO source_family_withdrawals "
+                "(tenant_id, source_family_id, withdrawn_by, withdrawn_at, reason, withdrawal_sha256) "
+                "VALUES ('tenant-a', :family, 'owner', 'now', 'synthetic withdrawal', :digest)"
+            ),
+            {"family": family_id, "digest": "f" * 64},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO trajectory_integrity_receipts "
+                "(tenant_id, trajectory_id, receipt_id, manifest_sha256, receipt_sha256, "
+                "schema_version, verifier_version, checked_at, retention_until, receipt_json) "
+                "VALUES ('tenant-a', 'withdrawn', :receipt, :digest, :digest, 'v2', 'v2', "
+                "'now', '2999-01-01T00:00:00+00:00', :payload)"
+            ),
+            {
+                "receipt": receipt_id,
+                "digest": "a" * 64,
+                "payload": json.dumps({"source_family_id": family_id}),
+            },
+        )
+        connection.execute(
+            text("DELETE FROM trajectory_integrity_receipts WHERE receipt_id = :receipt"),
+            {"receipt": receipt_id},
+        )
+        family_tombstone = connection.execute(
+            text(
+                "SELECT receipt_sha256 FROM trajectory_integrity_receipt_tombstones "
+                "WHERE tenant_id = 'tenant-a' AND receipt_id = :receipt"
+            ),
+            {"receipt": receipt_id},
+        ).scalar_one()
+        assert family_tombstone == "a" * 64
     upgraded.dispose()
 
 

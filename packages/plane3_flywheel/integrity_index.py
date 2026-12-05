@@ -7,13 +7,14 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import insert, select
+from sqlalchemy import delete, insert, select
 
 from packages.core.database import (
     set_tenant_context,
     source_family_registrations,
     source_family_withdrawals,
     trajectory_integrity_receipts,
+    trajectory_integrity_receipt_tombstones,
 )
 
 
@@ -211,3 +212,59 @@ class TrajectoryIntegrityIndex:
                 and row["verifier_version"] == payload.get("verifier_version")
             ),
         }
+
+    async def purge_source_family(self, tenant_id: str, source_family_id: str) -> int:
+        """Delete linked receipts after withdrawal; the DB guard writes hash tombstones."""
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            withdrawn = (
+                await connection.execute(
+                    select(source_family_withdrawals.c.source_family_id).where(
+                        source_family_withdrawals.c.tenant_id == tenant_id,
+                        source_family_withdrawals.c.source_family_id == source_family_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if withdrawn is None:
+                raise ValueError("integrity receipt purge requires a withdrawn source family")
+            rows = (
+                await connection.execute(
+                    select(
+                        trajectory_integrity_receipts.c.receipt_id,
+                        trajectory_integrity_receipts.c.receipt_sha256,
+                        trajectory_integrity_receipts.c.receipt_json,
+                    ).where(trajectory_integrity_receipts.c.tenant_id == tenant_id)
+                )
+            ).mappings().all()
+        candidates = [
+            row for row in rows
+            if isinstance(row["receipt_json"], dict)
+            and row["receipt_json"].get("source_family_id") == source_family_id
+        ]
+        purged_ids = []
+        for row in candidates:
+            async with self.engine.begin() as connection:
+                await set_tenant_context(connection, tenant_id)
+                result = await connection.execute(
+                    delete(trajectory_integrity_receipts).where(
+                        trajectory_integrity_receipts.c.tenant_id == tenant_id,
+                        trajectory_integrity_receipts.c.receipt_id == row["receipt_id"],
+                        trajectory_integrity_receipts.c.receipt_sha256 == row["receipt_sha256"],
+                    ).returning(trajectory_integrity_receipts.c.receipt_id)
+                )
+                if result.scalar_one_or_none() is not None:
+                    purged_ids.append(row["receipt_id"])
+        if purged_ids:
+            async with self.engine.connect() as connection:
+                await set_tenant_context(connection, tenant_id)
+                tombstones = (
+                    await connection.execute(
+                        select(trajectory_integrity_receipt_tombstones.c.receipt_id).where(
+                            trajectory_integrity_receipt_tombstones.c.tenant_id == tenant_id,
+                            trajectory_integrity_receipt_tombstones.c.receipt_id.in_(purged_ids),
+                        )
+                    )
+                ).scalars().all()
+            if set(tombstones) != set(purged_ids):
+                raise RuntimeError("integrity receipt withdrawal tombstones are incomplete")
+        return len(purged_ids)

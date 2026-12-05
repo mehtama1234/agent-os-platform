@@ -556,49 +556,6 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
 
         client.headers["Authorization"] = "Bearer coord"
 
-        family_withdrawn = client.post(
-            f"/v1/source-families/{family}/withdraw",
-            json={"reason": "synthetic source family withdrawal rehearsal"},
-        )
-        assert family_withdrawn.status_code == 200, family_withdrawn.text
-        assert family_withdrawn.json()["vaultops_studies_purged"] == 1
-        assert family_withdrawn.json()["vaultops_receipts_purged"] >= 1
-        assert family_withdrawn.json()["scottystudio_runs_purged"] == 1
-        assert client.get(f"{ROOT}/{study_id}").status_code == 404
-        assert asyncio.run(app.state.journal.load("demo", run_id)) is None
-        with pytest.raises(IntegrityError, match="ScottyStudio run ID is tombstoned"):
-            asyncio.run(app.state.journal.create(
-                "demo", run_id, {"run": {"product": "scottystudio", "run_id": run_id}}
-            ))
-        assert client.post(ROOT, json=enrollment).status_code == 410
-        with pytest.raises(PermissionError, match="source family has been withdrawn"):
-            asyncio.run(
-                app.state.vaultops_adjudication_receipts.issue(
-                    "demo",
-                    study_id,
-                    receipt["record_id"].split("/")[1],
-                    vaultops_receipt_before_withdrawal["receipt"],
-                )
-            )
-        family_revoked = client.get("/v1/trajectories/receipt-check/integrity").json()
-        assert family_revoked["source_family_resolution"]["status"] == "revoked"
-        family_revoked_vaultops = next(
-            check for check in family_revoked["record_integrity_checks"]
-            if check["product"] == "vaultops"
-        )
-        assert family_revoked_vaultops["record_integrity_status"] == "revoked"
-        assert family_revoked_vaultops["reason"] == "vaultops_source_family_withdrawn"
-        family_revoked_scotty = next(
-            check for check in family_revoked["record_integrity_checks"]
-            if check["product"] == "scottystudio"
-        )
-        assert family_revoked_scotty["record_integrity_status"] == "revoked"
-        assert family_revoked_scotty["reason"] == "scottystudio_source_family_withdrawn"
-        family_revoked_receipt = client.get(
-            f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
-        )
-        assert family_revoked_receipt.json()["currently_verified"] is False
-
         withdrawn_grant = grant_ids["evaluation", bindings[0]["source_ref"]]
         withdrawn = client.post(
             f"/v1/consents/grants/{withdrawn_grant}/withdraw",
@@ -638,7 +595,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
                 ("demo", receipt_id),
             ).fetchone()[0]
             tampered_payload = json.loads(raw_receipt)
-            tampered_payload["source_family_id"] = "tampered-family"
+            tampered_payload["checked_at"] = "tampered-time"
             connection.execute(
                 "DROP TRIGGER trajectory_integrity_receipts_immutable_update"
             )
@@ -653,6 +610,49 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         assert tampered_index_receipt.json()["receipt_integrity_valid"] is False
         assert tampered_index_receipt.json()["currently_verified"] is False
 
+        family_withdrawn = client.post(
+            f"/v1/source-families/{family}/withdraw",
+            json={"reason": "synthetic source family withdrawal rehearsal"},
+        )
+        assert family_withdrawn.status_code == 200, family_withdrawn.text
+        assert family_withdrawn.json()["vaultops_studies_purged"] == 0
+        assert family_withdrawn.json()["vaultops_receipts_purged"] >= 1
+        assert family_withdrawn.json()["scottystudio_runs_purged"] == 1
+        assert family_withdrawn.json()["trajectory_integrity_receipts_purged"] == 1
+        assert client.get(f"{ROOT}/{study_id}").status_code == 404
+        assert asyncio.run(app.state.journal.load("demo", run_id)) is None
+        with pytest.raises(IntegrityError, match="ScottyStudio run ID is tombstoned"):
+            asyncio.run(app.state.journal.create(
+                "demo", run_id, {"run": {"product": "scottystudio", "run_id": run_id}}
+            ))
+        assert client.post(ROOT, json=enrollment).status_code == 410
+        with pytest.raises(PermissionError, match="source family has been withdrawn"):
+            asyncio.run(
+                app.state.vaultops_adjudication_receipts.issue(
+                    "demo",
+                    study_id,
+                    receipt["record_id"].split("/")[1],
+                    vaultops_receipt_before_withdrawal["receipt"],
+                )
+            )
+        family_revoked = client.get("/v1/trajectories/receipt-check/integrity").json()
+        assert family_revoked["source_family_resolution"]["status"] == "revoked"
+        family_revoked_vaultops = next(
+            check for check in family_revoked["record_integrity_checks"]
+            if check["product"] == "vaultops"
+        )
+        assert family_revoked_vaultops["record_integrity_status"] == "revoked"
+        assert family_revoked_vaultops["reason"] == "vaultops_source_family_withdrawn"
+        family_revoked_scotty = next(
+            check for check in family_revoked["record_integrity_checks"]
+            if check["product"] == "scottystudio"
+        )
+        assert family_revoked_scotty["record_integrity_status"] == "revoked"
+        assert family_revoked_scotty["reason"] == "scottystudio_source_family_withdrawn"
+        assert client.get(
+            f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
+        ).status_code == 404
+
         assert asyncio.run(
             app.state.journal.load("demo", "blind-study-" + study_id)
         ) is None
@@ -666,6 +666,13 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
                 ("demo", study_id, case["case_id"]),
             ).fetchone()
         assert tombstone == ("source_family_withdrawn", family)
+        with sqlite3.connect(database_path) as connection:
+            integrity_tombstone = connection.execute(
+                "SELECT receipt_sha256 FROM trajectory_integrity_receipt_tombstones "
+                "WHERE tenant_id = ? AND receipt_id = ?",
+                ("demo", receipt_id),
+            ).fetchone()
+        assert integrity_tombstone is not None
 
 
 def test_incomplete_timing_and_uncertain_labels_stay_out_of_paired_estimates():

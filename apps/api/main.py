@@ -966,7 +966,7 @@ def create_app(url=None, access=None):
         body: SourceFamilyWithdrawalInput,
         auth=Depends(purpose_grantor),
     ):
-        """Withdraw family and purge linked CiteDesk payloads."""
+        """Withdraw a source family, purge linked CiteDesk evidence, ForgeProof bundles, trajectory integrity receipts, VaultOps studies/receipts, and verified ScottyStudio runs, and report the purge counts."""
         owner, actor = auth
         registration = await source_family_registry.withdraw(
             owner,
@@ -986,6 +986,9 @@ def create_app(url=None, access=None):
             forgeproof_purged = forgeproof_pilot.get_cage().purge_for_source_family(
                 owner, source_family_id
             )
+            integrity_receipts_purged = await integrity_index.purge_source_family(
+                owner, source_family_id
+            )
             vaultops_purge = await adjudication_receipts.purge_source_family(
                 owner, source_family_id
             )
@@ -995,10 +998,12 @@ def create_app(url=None, access=None):
                 )
             )
         else:
+            integrity_receipts_purged = 0
             vaultops_purge = {"studies_purged": 0, "receipts_purged": 0}
             scottystudio_runs_purged = 0
         registration["citedesk_evidence_payloads_purged"] = citedesk_purged
         registration["forgeproof_bundles_purged"] = forgeproof_purged
+        registration["trajectory_integrity_receipts_purged"] = integrity_receipts_purged
         registration["vaultops_studies_purged"] = vaultops_purge["studies_purged"]
         registration["vaultops_receipts_purged"] = vaultops_purge["receipts_purged"]
         registration["scottystudio_runs_purged"] = scottystudio_runs_purged

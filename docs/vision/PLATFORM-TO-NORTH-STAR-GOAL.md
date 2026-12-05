@@ -154,8 +154,10 @@ hosted restore, provider cleanup, and external-copy deletion remain open.
 
 **Next repo-owned platform work:** continue the M3 exact-purpose route matrix,
 restore reconciliation, and revocation fanout for other derived artifacts. ADR-059
-through ADR-062 now cover registered-family withdrawal across the four persisted
-product evidence records. The source-family registry slice has authenticated
+through ADR-062 cover registered-family withdrawal across the four persisted
+product evidence records. ADR-063 extends that fanout to the derived trajectory
+integrity index: withdrawal deletes matching receipts through a guarded database
+path and leaves immutable digest tombstones. The source-family registry slice has authenticated
 named-owner registration, read, and withdrawal operations that persist
 owner claims through the append-only tenant store; responses are `no-store`.
 ADR-057 makes concurrent identical registration/withdrawal retries converge on
