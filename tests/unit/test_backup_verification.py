@@ -305,6 +305,93 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
     assert "derived content" not in json.dumps(tombstone)
 
 
+def test_restore_quarantine_scrubs_family_withdrawn_training_jobs(monkeypatch):
+    import json
+
+    job = {
+        "job_id": "family-job",
+        "checkpoint": {"checkpoint_id": "provider-checkpoint"},
+        "source_run_ids": ["product-record", "trajectory-a"],
+        "source_manifest": [
+            {
+                "run_id": "product-record",
+                "source_sha256": "a" * 64,
+                "training_grant_id": "g" * 32,
+                "used_for_update": True,
+            }
+        ],
+        "rollouts": [{"private": "source-family-derived payload"}],
+    }
+    statements = []
+
+    class Result:
+        def __init__(self, rows=(), row=None, rowcount=0):
+            self.rows = rows
+            self.row = row
+            self.rowcount = rowcount
+
+        def fetchall(self):
+            return self.rows
+
+        def fetchone(self):
+            return self.row
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def commit(self):
+            return None
+
+        def execute(self, statement, params=None):
+            statement = str(statement)
+            statements.append((statement, params))
+            if "FROM purpose_consent_grants" in statement:
+                return Result([])
+            if "FROM trajectory_revocations" in statement:
+                return Result([])
+            if "FROM source_family_withdrawals" in statement:
+                return Result([("tenant-a", "family-a")])
+            if "FROM source_family_members" in statement:
+                return Result([("tenant-a", "family-a", "product-record")])
+            if "FROM trajectory_manifests" in statement:
+                return Result([("tenant-a", "trajectory-a", {"source_family_id": "family-a"}, None)])
+            if "FROM training_invalidations" in statement:
+                return Result([])
+            if "id LIKE 'job-'" in statement:
+                return Result([("tenant-a", "job-family-job", 2, job)])
+            if "vaultops-routing-state" in statement:
+                return Result(row=None)
+            if statement.startswith("UPDATE run_journal"):
+                return Result(rowcount=1)
+            return Result()
+
+    monkeypatch.setattr(verify_postgres_backup, "_connect_pg", lambda *_args: Connection())
+    dry_run = verify_postgres_backup._purge_restored_training_jobs(
+        "postgresql://admin@db.example/source", "restored", tenant_ids=["tenant-a"], apply=False
+    )
+    assert dry_run["family_withdrawal_job_candidates"] == 1
+    assert dry_run["family_withdrawal_jobs_purged"] == 0
+    assert not any(statement.startswith("UPDATE run_journal") for statement, _ in statements)
+
+    statements.clear()
+    applied = verify_postgres_backup._purge_restored_training_jobs(
+        "postgresql://admin@db.example/source", "restored", tenant_ids=["tenant-a"], apply=True
+    )
+    assert applied["family_withdrawal_jobs_purged"] == 1
+    job_update = next(
+        params for statement, params in statements
+        if statement.startswith("UPDATE run_journal")
+    )
+    tombstone = json.loads(job_update[0])
+    assert tombstone["purge_reason_code"] == "source_family_withdrawn"
+    assert tombstone["external_checkpoint_deletion"] == "not_verified"
+    assert "source-family-derived payload" not in json.dumps(tombstone)
+
+
 def test_restore_release_scrub_tombstones_evaluation_and_active_reference():
     import json
 
@@ -520,6 +607,79 @@ def test_restore_quarantine_checks_withdrawn_source_families_in_grouped_splits(m
     ).hexdigest()
 
 
+def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(monkeypatch):
+    class Result:
+        def __init__(self, rows=(), rowcount=0):
+            self.rows = rows
+            self.rowcount = rowcount
+
+        def fetchall(self):
+            return self.rows
+
+    statements = []
+    split = {
+        "schema_version": "grouped-split.v1",
+        "tenant_id": "tenant-a",
+        "split_id": "split-a",
+        "train_trajectory_ids": ["train-a"],
+        "holdout_trajectory_ids": ["trajectory-a"],
+        "manifest_sha256": "b" * 64,
+        "train_source_families": ["family-clean"],
+        "holdout_source_families": ["family-withdrawn"],
+    }
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def commit(self):
+            return None
+
+        def execute(self, statement, *_args):
+            statement = str(statement)
+            statements.append(statement)
+            if "FROM source_family_withdrawals" in statement:
+                return Result([("tenant-a", "family-withdrawn")])
+            if "FROM trajectory_manifests" in statement:
+                return Result([("tenant-a", "trajectory-a", "a" * 64, {"source_family_id": "family-withdrawn"}, None)])
+            if "FROM trajectory_splits" in statement:
+                return Result([("tenant-a", "split-a", "b" * 64, split, None)])
+            if statement.startswith("UPDATE trajectory_manifests"):
+                return Result(rowcount=1)
+            if statement.startswith("UPDATE trajectory_splits"):
+                return Result(rowcount=1)
+            if statement.startswith("DELETE FROM trajectory_integrity_receipts"):
+                return Result(rowcount=1)
+            if "FROM trajectory_integrity_receipts" in statement:
+                return Result([("tenant-a", "trajectory-a", "r" * 32, "c" * 64, {"source_family_id": "family-withdrawn"})])
+            if "FROM trajectory_integrity_receipt_tombstones" in statement:
+                return Result([("r" * 32,)])
+            return Result()
+
+    monkeypatch.setattr(verify_postgres_backup, "_connect_pg", lambda *_args: Connection())
+    dry_run = verify_postgres_backup._verify_restored_source_family_split_quarantine(
+        "postgresql://admin@db.example/source", "restored", apply=False
+    )
+    assert dry_run["trajectory_manifest_candidates"] == 1
+    assert dry_run["grouped_splits_purged"] == 0
+    assert dry_run["integrity_receipt_candidates"] == 1
+    assert not any(statement.startswith(("UPDATE", "DELETE")) for statement in statements)
+
+    statements.clear()
+    applied = verify_postgres_backup._verify_restored_source_family_split_quarantine(
+        "postgresql://admin@db.example/source", "restored", apply=True
+    )
+    assert applied["trajectory_manifests_purged"] == 1
+    assert applied["grouped_splits_purged"] == 1
+    assert applied["integrity_receipts_purged"] == 1
+    assert applied["quarantined_trajectory_ids"] == {"tenant-a": {"trajectory-a"}}
+    assert applied["quarantined_split_ids"] == {"tenant-a": {"split-a"}}
+    assert applied["quarantined_integrity_receipt_ids"] == {"tenant-a": {"r" * 32}}
+
+
 def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
     class Result:
         def __init__(self, rows):
@@ -536,16 +696,24 @@ def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
             return None
 
         def execute(self, statement, *_args):
-            if "FROM source_family_withdrawals" in str(statement):
+            statement = str(statement)
+            if "FROM source_family_withdrawals" in statement:
+                return Result([])
+            if "FROM trajectory_manifests" in statement or "FROM trajectory_integrity_receipts" in statement:
                 return Result([])
             return Result([("tenant-a", "split-bad", "a" * 64, {}, None)])
 
     monkeypatch.setattr(
         verify_postgres_backup, "_connect_pg", lambda *_args: Connection()
     )
-    with pytest.raises(RuntimeError, match="malformed grouped split"):
+    report = verify_postgres_backup._verify_restored_source_family_split_quarantine(
+        "postgresql://admin@db.example/source", "restored"
+    )
+    assert report["status"] == "review_required"
+    assert report["lineage_review_candidate_count"] == 1
+    with pytest.raises(RuntimeError, match="unresolved source-family lineage"):
         verify_postgres_backup._verify_restored_source_family_split_quarantine(
-            "postgresql://admin@db.example/source", "restored"
+            "postgresql://admin@db.example/source", "restored", apply=True
         )
 
 

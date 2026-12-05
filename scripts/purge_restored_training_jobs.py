@@ -3,8 +3,10 @@
 Set RESTORE_ADMIN_DATABASE_URL to a PostgreSQL maintenance/admin URL. Dry-run
 reports candidate counts and a digest without changing database access or rows.
 Apply revokes CONNECT from PUBLIC and all non-admin/non-owner roles, terminates
-current database sessions, and scrubs invalid derived training jobs. It leaves runtime access
-revoked; an operator must separately review the report and release the service.
+current database sessions, scrubs invalid derived training jobs and release artifacts,
+and purges trajectory manifests, grouped splits, and integrity receipts linked to
+withdrawn source families. It leaves runtime access revoked; an operator must
+separately review the report and release the service.
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ def main() -> int:
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="Revoke runtime access, terminate existing sessions, and scrub invalid jobs",
+        help="Revoke runtime access, terminate sessions, and scrub withdrawn or ineligible artifacts",
     )
     args = parser.parse_args()
     tenants = args.tenant

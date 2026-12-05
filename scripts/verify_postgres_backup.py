@@ -271,6 +271,8 @@ def build_recovery_manifest(
                 "training job rows transformed by restore quarantine",
                 "dependent release evaluation/state rows transformed by restore quarantine",
                 "training invalidation rows added by restore quarantine",
+                "trajectory manifests and grouped splits scrubbed for family withdrawal",
+                "integrity receipts deleted for withdrawn families with hash tombstones retained",
             ],
             "intent_count": invariant_report["intent_count"],
             "recovery_attempt_count": invariant_report["recovery_attempt_count"],
@@ -279,6 +281,12 @@ def build_recovery_manifest(
         "restore_quarantine": {
             "jobs_checked": quarantine_report["jobs_checked"],
             "jobs_purged": quarantine_report["jobs_purged"],
+            "family_withdrawal_jobs_purged": quarantine_report.get(
+                "family_withdrawal_jobs_purged", 0
+            ),
+            "family_withdrawal_job_candidates": quarantine_report.get(
+                "family_withdrawal_job_candidates", 0
+            ),
             "release_evaluations_purged": quarantine_report[
                 "release_evaluations_purged"
             ],
@@ -297,6 +305,19 @@ def build_recovery_manifest(
             "withdrawn_family_split_ids_sha256": quarantine_report[
                 "withdrawn_family_split_ids_sha256"
             ],
+            "trajectory_manifests_purged": quarantine_report.get(
+                "trajectory_manifests_purged", 0
+            ),
+            "grouped_splits_purged": quarantine_report.get("grouped_splits_purged", 0),
+            "integrity_receipts_purged": quarantine_report.get(
+                "integrity_receipts_purged", 0
+            ),
+            "lineage_review_candidate_count": quarantine_report.get(
+                "lineage_review_candidate_count", 0
+            ),
+            "lineage_review_candidate_ids_sha256": quarantine_report.get(
+                "lineage_review_candidate_ids_sha256"
+            ),
         },
         "external_checkpoint_deletion": "not_verified",
         "external_copies_verified": False,
@@ -313,6 +334,9 @@ def _tenant_fingerprint(
     quarantined_job_ids: dict[str, set[str]] | None = None,
     quarantined_release_ids: dict[str, set[str]] | None = None,
     quarantined_invalidation_keys: dict[str, set[tuple[str, str]]] | None = None,
+    quarantined_trajectory_ids: dict[str, set[str]] | None = None,
+    quarantined_split_ids: dict[str, set[str]] | None = None,
+    quarantined_integrity_receipt_ids: dict[str, set[str]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
     from psycopg import sql
@@ -362,6 +386,22 @@ def _tenant_fingerprint(
                             and len(row) > 2
                             and (row[1], row[2])
                             in (quarantined_invalidation_keys or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if table_name == "trajectory_manifests" and len(row) > 1 and row[1] in (
+                            quarantined_trajectory_ids or {}
+                        ).get(tenant_id, set()):
+                            continue
+                        if table_name == "trajectory_splits" and len(row) > 1 and row[1] in (
+                            quarantined_split_ids or {}
+                        ).get(tenant_id, set()):
+                            continue
+                        if (
+                            table_name
+                            in {"trajectory_integrity_receipts", "trajectory_integrity_receipt_tombstones"}
+                            and len(row) > (2 if table_name == "trajectory_integrity_receipts" else 1)
+                            and row[2 if table_name == "trajectory_integrity_receipts" else 1]
+                            in (quarantined_integrity_receipt_ids or {}).get(tenant_id, set())
                         ):
                             continue
                         payload = json.dumps(
@@ -556,7 +596,17 @@ def _quarantine_scratch_access(
         return len(sessions)
 
 
-def _restored_job_ineligibility(tenant, key, job, grants, revoked, invalidated, release_state, now):
+def _restored_job_ineligibility(
+    tenant,
+    key,
+    job,
+    grants,
+    revoked,
+    invalidated,
+    release_state,
+    now,
+    family_withdrawn_sources=None,
+):
     if not isinstance(job, dict) or job.get("payload_purged"):
         return None, []
     raw_sources = job.get("source_manifest")
@@ -564,8 +614,10 @@ def _restored_job_ineligibility(tenant, key, job, grants, revoked, invalidated, 
     source_ids = {
         item.get("run_id") for item in sources if isinstance(item.get("run_id"), str)
     }
-    if not sources and isinstance(job.get("source_run_ids"), list):
+    if isinstance(job.get("source_run_ids"), list):
         source_ids.update(item for item in job["source_run_ids"] if isinstance(item, str))
+    if source_ids.intersection((family_withdrawn_sources or {}).get(tenant, set())):
+        return "source_family_withdrawn", sources
     if source_ids.intersection(revoked.get(tenant, set())):
         return "trajectory_revoked", sources
     job_id = job.get("job_id", key.removeprefix("job-"))
@@ -742,6 +794,8 @@ def _purge_restored_training_jobs(
         "release_stack_ref_candidates": 0,
         "release_evaluations_purged": 0,
         "release_stack_refs_removed": 0,
+        "family_withdrawal_job_candidates": 0,
+        "family_withdrawal_jobs_purged": 0,
     }
     with _connect_pg(admin_url, database) as connection:
         grants = {}
@@ -771,6 +825,37 @@ def _purge_restored_training_jobs(
             revoked_query, (selected_tenants,) if selected_tenants else None
         ).fetchall():
             revoked.setdefault(tenant, set()).add(source_id)
+        family_withdrawn_sources: dict[str, set[str]] = {}
+        withdrawal_query = "SELECT tenant_id, source_family_id FROM source_family_withdrawals"
+        withdrawal_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
+        withdrawn_by_tenant: dict[str, set[str]] = {}
+        for tenant, family_id in connection.execute(
+            withdrawal_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall():
+            withdrawn_by_tenant.setdefault(tenant, set()).add(family_id)
+        if withdrawn_by_tenant:
+            member_query = "SELECT tenant_id, source_family_id, record_id FROM source_family_members"
+            member_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
+            for tenant, family_id, record_id in connection.execute(
+                member_query, (selected_tenants,) if selected_tenants else None
+            ).fetchall():
+                if family_id in withdrawn_by_tenant.get(tenant, set()):
+                    family_withdrawn_sources.setdefault(tenant, set()).add(record_id)
+            manifest_query = (
+                "SELECT tenant_id, trajectory_id, manifest_json, purged_at "
+                "FROM trajectory_manifests"
+            )
+            manifest_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
+            for tenant, trajectory_id, payload, purged_at in connection.execute(
+                manifest_query, (selected_tenants,) if selected_tenants else None
+            ).fetchall():
+                if (
+                    purged_at is None
+                    and isinstance(payload, dict)
+                    and payload.get("source_family_id")
+                    in withdrawn_by_tenant.get(tenant, set())
+                ):
+                    family_withdrawn_sources.setdefault(tenant, set()).add(trajectory_id)
         invalidation_query = (
             "SELECT tenant_id, job_id, source_run_id FROM training_invalidations"
         )
@@ -803,10 +888,20 @@ def _purge_restored_training_jobs(
                 ).fetchone()
                 release_states[tenant] = state[0] if state and isinstance(state[0], dict) else {}
             reason, sources = _restored_job_ineligibility(
-                tenant, key, job, grants, revoked, invalidated, release_states[tenant], now
+                tenant,
+                key,
+                job,
+                grants,
+                revoked,
+                invalidated,
+                release_states[tenant],
+                now,
+                family_withdrawn_sources,
             )
             if reason:
                 findings.append((tenant, key, revision, job, reason, sources))
+                if reason == "source_family_withdrawn":
+                    report["family_withdrawal_job_candidates"] += 1
 
         candidates = [
             (tenant, key, job.get("job_id", key.removeprefix("job-")))
@@ -890,6 +985,8 @@ def _purge_restored_training_jobs(
                 raise RuntimeError("restore quarantine lost a job revision race")
             purged_job_ids.setdefault(tenant, set()).add(key)
             report["jobs_purged"] += 1
+            if reason == "source_family_withdrawn":
+                report["family_withdrawal_jobs_purged"] += 1
         if apply:
             connection.commit()
     report["quarantined_job_ids"] = purged_job_ids
@@ -940,14 +1037,28 @@ def run_restored_training_job_purge(
     else:
         lifecycle = {"jobs_checked": purge_report["jobs_checked"]}
     split_quarantine = _verify_restored_source_family_split_quarantine(
-        admin_url, database, tenant_ids=tenants
+        admin_url, database, tenant_ids=tenants, apply=apply
     )
+    safe_split_quarantine = {
+        key: value
+        for key, value in split_quarantine.items()
+        if key not in {
+            "quarantined_trajectory_ids",
+            "quarantined_split_ids",
+            "quarantined_integrity_receipt_ids",
+        }
+    }
     return {
         "format": "restored-training-job-purge/v1",
         "mode": "apply" if apply else "dry_run",
         "status": (
             "purged"
-            if apply and purge_report["jobs_purged"]
+            if apply and (
+                purge_report["jobs_purged"]
+                or split_quarantine.get("trajectory_manifests_purged", 0)
+                or split_quarantine.get("grouped_splits_purged", 0)
+                or split_quarantine.get("integrity_receipts_purged", 0)
+            )
             else "clean"
             if apply
             else "dry_run_complete"
@@ -958,6 +1069,12 @@ def run_restored_training_job_purge(
         "jobs_checked": lifecycle["jobs_checked"],
         "candidate_jobs": purge_report["jobs_candidate"],
         "purged_jobs": purge_report["jobs_purged"],
+        "family_withdrawal_jobs_purged": purge_report.get(
+            "family_withdrawal_jobs_purged", 0
+        ),
+        "family_withdrawal_job_candidates": purge_report.get(
+            "family_withdrawal_job_candidates", 0
+        ),
         "purged_release_evaluations": purge_report["release_evaluations_purged"],
         "removed_release_stack_refs": purge_report["release_stack_refs_removed"],
         "candidate_release_evaluations": purge_report["release_evaluation_candidates"],
@@ -966,10 +1083,11 @@ def run_restored_training_job_purge(
         "terminated_database_sessions": terminated_sessions,
         "runtime_connect_revoked": bool(apply),
         "runtime_access_released": False,
-        "source_family_split_quarantine": split_quarantine,
+        "source_family_split_quarantine": safe_split_quarantine,
         "scope": [
             "run_journal training jobs with expired, withdrawn, or mismatched grants",
             "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
+            "source-family-linked training jobs and release artifacts",
             "immutable training invalidation rows for exact source bindings",
             "dependent VaultOps release evaluations, stack references, and sensitive history",
             "active grouped splits affected by tenant source-family withdrawals",
@@ -1159,14 +1277,13 @@ def _verify_restored_training_lifecycle(
 
 
 def _verify_restored_source_family_split_quarantine(
-    admin_url: str, database: str, *, tenant_ids: list[str] | None = None
+    admin_url: str,
+    database: str,
+    *,
+    tenant_ids: list[str] | None = None,
+    apply: bool = False,
 ) -> dict:
-    """Confirm restored splits remain invalid wherever family withdrawals exist.
-
-    Grouped split records are immutable evidence. The API derives invalidation
-    from the restored withdrawal ledger, so restore verification checks that
-    every affected split is recognizable before the runtime role is released.
-    """
+    """Purge withdrawn-family lineage from a restored database before access release."""
     selected_tenants = sorted(set(tenant_ids)) if tenant_ids is not None else None
     if selected_tenants is not None and (
         not selected_tenants or any(not value.strip() for value in selected_tenants)
@@ -1182,6 +1299,16 @@ def _verify_restored_source_family_split_quarantine(
             withdrawal_query, (selected_tenants,) if selected_tenants else None
         ).fetchall())
 
+        manifest_query = (
+            "SELECT tenant_id, trajectory_id, manifest_sha256, manifest_json, purged_at "
+            "FROM trajectory_manifests"
+        )
+        if selected_tenants:
+            manifest_query += " WHERE tenant_id = ANY(%s)"
+        manifests = connection.execute(
+            manifest_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
+
         split_query = (
             "SELECT tenant_id, split_id, manifest_sha256, split_json, purged_at "
             "FROM trajectory_splits"
@@ -1192,20 +1319,51 @@ def _verify_restored_source_family_split_quarantine(
             split_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
 
+        receipt_query = (
+            "SELECT tenant_id, trajectory_id, receipt_id, receipt_sha256, receipt_json "
+            "FROM trajectory_integrity_receipts"
+        )
+        if selected_tenants:
+            receipt_query += " WHERE tenant_id = ANY(%s)"
+        receipts = connection.execute(
+            receipt_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
+
     affected = []
+    manifest_candidates = []
+    split_candidates = []
+    receipt_candidates = []
+    review_candidates = []
     active_split_count = 0
+    active_manifest_count = 0
+    manifest_family_by_trajectory = {}
+    for tenant_id, trajectory_id, manifest_digest, payload, purged_at in manifests:
+        if purged_at is not None:
+            if payload != {}:
+                review_candidates.append((tenant_id, "trajectory", trajectory_id))
+            continue
+        active_manifest_count += 1
+        if not isinstance(payload, dict) or not isinstance(payload.get("source_family_id"), str):
+            review_candidates.append((tenant_id, "trajectory", trajectory_id))
+            continue
+        family_id = payload["source_family_id"]
+        manifest_family_by_trajectory[(tenant_id, trajectory_id)] = family_id
+        if (tenant_id, family_id) in withdrawn:
+            manifest_candidates.append((tenant_id, trajectory_id, manifest_digest))
+
     from packages.plane3_flywheel.split_registry import GroupedSplit
 
     for tenant_id, split_id, manifest_sha256, payload, purged_at in rows:
         if purged_at is not None:
+            if payload != {}:
+                review_candidates.append((tenant_id, "split", split_id))
             continue
         active_split_count += 1
         try:
             split = GroupedSplit.model_validate(payload)
         except (TypeError, ValueError):
-            raise RuntimeError(
-                "restore quarantine found a malformed grouped split; keep application access closed"
-            ) from None
+            review_candidates.append((tenant_id, "split", split_id))
+            continue
         if (
             split.tenant_id != tenant_id
             or split.split_id != split_id
@@ -1219,16 +1377,132 @@ def _verify_restored_source_family_split_quarantine(
             (tenant_id, family) in withdrawn for family in families
         ):
             affected.append((tenant_id, split_id))
+            split_candidates.append((tenant_id, split_id, manifest_sha256))
+
+    for tenant_id, trajectory_id, receipt_id, receipt_digest, payload in receipts:
+        payload_family_id = (
+            payload.get("source_family_id")
+            if isinstance(payload, dict)
+            else None
+        )
+        manifest_family_id = manifest_family_by_trajectory.get((tenant_id, trajectory_id))
+        if (
+            isinstance(payload_family_id, str)
+            and isinstance(manifest_family_id, str)
+            and payload_family_id != manifest_family_id
+        ):
+            review_candidates.append((tenant_id, "integrity_receipt", receipt_id))
+            continue
+        # The PostgreSQL delete trigger permits receipt deletion only when the
+        # receipt itself carries the withdrawn family binding. A manifest-only
+        # inference cannot authorize that delete and needs owner review.
+        if not isinstance(payload_family_id, str):
+            review_candidates.append((tenant_id, "integrity_receipt", receipt_id))
+            continue
+        family_id = payload_family_id or manifest_family_id
+        if not isinstance(family_id, str):
+            review_candidates.append((tenant_id, "integrity_receipt", receipt_id))
+        elif (tenant_id, family_id) in withdrawn:
+            receipt_candidates.append((tenant_id, trajectory_id, receipt_id, receipt_digest))
+
+    if apply and review_candidates:
+        raise RuntimeError(
+            "restore quarantine found artifacts with unresolved source-family lineage; "
+            "keep application access closed"
+        )
+
+    quarantined_trajectory_ids: dict[str, set[str]] = {}
+    quarantined_split_ids: dict[str, set[str]] = {}
+    quarantined_receipt_ids: dict[str, set[str]] = {}
+    if apply:
+        from packages.plane3_flywheel.artifact_tombstones import tombstone_digest
+
+        purged_at = datetime.now(timezone.utc).isoformat()
+        with _connect_pg(admin_url, database) as connection:
+            for tenant_id, trajectory_id, previous_digest in manifest_candidates:
+                result = connection.execute(
+                    "UPDATE trajectory_manifests SET manifest_json = '{}'::json, "
+                    "manifest_sha256 = %s, purged_at = %s WHERE tenant_id = %s "
+                    "AND trajectory_id = %s AND manifest_sha256 = %s AND purged_at IS NULL",
+                    (
+                        tombstone_digest("trajectory", tenant_id, trajectory_id, purged_at),
+                        purged_at,
+                        tenant_id,
+                        trajectory_id,
+                        previous_digest,
+                    ),
+                )
+                if result.rowcount != 1:
+                    raise RuntimeError("restore quarantine lost a trajectory manifest race")
+                quarantined_trajectory_ids.setdefault(tenant_id, set()).add(trajectory_id)
+            for tenant_id, split_id, previous_digest in split_candidates:
+                result = connection.execute(
+                    "UPDATE trajectory_splits SET split_json = '{}'::json, "
+                    "manifest_sha256 = %s, purged_at = %s WHERE tenant_id = %s "
+                    "AND split_id = %s AND manifest_sha256 = %s AND purged_at IS NULL",
+                    (
+                        tombstone_digest("split", tenant_id, split_id, purged_at),
+                        purged_at,
+                        tenant_id,
+                        split_id,
+                        previous_digest,
+                    ),
+                )
+                if result.rowcount != 1:
+                    raise RuntimeError("restore quarantine lost a grouped split race")
+                quarantined_split_ids.setdefault(tenant_id, set()).add(split_id)
+            for tenant_id, trajectory_id, receipt_id, receipt_digest in receipt_candidates:
+                result = connection.execute(
+                    "DELETE FROM trajectory_integrity_receipts WHERE tenant_id = %s "
+                    "AND trajectory_id = %s AND receipt_id = %s AND receipt_sha256 = %s",
+                    (tenant_id, trajectory_id, receipt_id, receipt_digest),
+                )
+                if result.rowcount != 1:
+                    raise RuntimeError("restore quarantine lost an integrity receipt race")
+                quarantined_receipt_ids.setdefault(tenant_id, set()).add(receipt_id)
+            for tenant_id, receipt_ids in quarantined_receipt_ids.items():
+                found = connection.execute(
+                    "SELECT receipt_id FROM trajectory_integrity_receipt_tombstones "
+                    "WHERE tenant_id = %s AND receipt_id = ANY(%s)",
+                    (tenant_id, sorted(receipt_ids)),
+                ).fetchall()
+                if {row[0] for row in found} != receipt_ids:
+                    raise RuntimeError("restore quarantine left missing integrity receipt tombstones")
+            connection.commit()
 
     affected_digest = hashlib.sha256(
         json.dumps(sorted(affected), separators=(",", ":")).encode()
     ).hexdigest()
+    review_digest = hashlib.sha256(
+        json.dumps(sorted(review_candidates), separators=(",", ":")).encode()
+    ).hexdigest()
     return {
         "split_count_checked": active_split_count,
+        "trajectory_count_checked": active_manifest_count,
         "withdrawn_family_count": len(withdrawn),
         "withdrawn_family_split_count": len(affected),
         "withdrawn_family_split_ids_sha256": affected_digest,
-        "invalidated_on_read": True,
+        "trajectory_manifests_purged": sum(map(len, quarantined_trajectory_ids.values())),
+        "trajectory_manifest_candidates": len(manifest_candidates),
+        "integrity_receipts_purged": sum(map(len, quarantined_receipt_ids.values())),
+        "integrity_receipt_candidates": len(receipt_candidates),
+        "grouped_splits_purged": sum(map(len, quarantined_split_ids.values())),
+        "lineage_review_candidate_count": len(review_candidates),
+        "lineage_review_candidate_ids_sha256": review_digest,
+        "status": (
+            "review_required"
+            if review_candidates
+            else "purged"
+            if apply
+            and (len(quarantined_trajectory_ids) + len(quarantined_split_ids) + len(quarantined_receipt_ids)) > 0
+            else "clean"
+            if apply
+            else "dry_run_complete"
+        ),
+        "invalidated_on_read": bool(not apply and affected),
+        "quarantined_trajectory_ids": quarantined_trajectory_ids,
+        "quarantined_split_ids": quarantined_split_ids,
+        "quarantined_integrity_receipt_ids": quarantined_receipt_ids,
     }
 
 
@@ -1379,11 +1653,10 @@ def main() -> int:
             quarantine_report = _purge_restored_training_jobs(
                 args.admin_url, scratch
             )
-            quarantine_report.update(
-                _verify_restored_source_family_split_quarantine(
-                    args.admin_url, scratch, tenant_ids=tenants
-                )
+            family_quarantine = _verify_restored_source_family_split_quarantine(
+                args.admin_url, scratch, tenant_ids=tenants, apply=True
             )
+            quarantine_report.update(family_quarantine)
             lifecycle_report = _verify_restored_training_lifecycle(
                 args.admin_url, scratch
             )
@@ -1398,6 +1671,15 @@ def main() -> int:
                 quarantined_invalidation_keys=quarantine_report[
                     "quarantined_invalidation_keys"
                 ],
+                quarantined_trajectory_ids=quarantine_report.get(
+                    "quarantined_trajectory_ids", {}
+                ),
+                quarantined_split_ids=quarantine_report.get(
+                    "quarantined_split_ids", {}
+                ),
+                quarantined_integrity_receipt_ids=quarantine_report.get(
+                    "quarantined_integrity_receipt_ids", {}
+                ),
             )
             _quarantine_scratch_access(
                 args.admin_url, scratch, application.username, release=True
@@ -1413,6 +1695,15 @@ def main() -> int:
                 quarantined_invalidation_keys=quarantine_report[
                     "quarantined_invalidation_keys"
                 ],
+                quarantined_trajectory_ids=quarantine_report.get(
+                    "quarantined_trajectory_ids", {}
+                ),
+                quarantined_split_ids=quarantine_report.get(
+                    "quarantined_split_ids", {}
+                ),
+                quarantined_integrity_receipt_ids=quarantine_report.get(
+                    "quarantined_integrity_receipt_ids", {}
+                ),
             )
             if restored_state != expected_state:
                 raise RuntimeError("restored tenant row counts or digests differ from the source")
