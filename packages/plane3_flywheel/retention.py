@@ -523,8 +523,14 @@ async def purge_expired_trajectory_artifacts(
             manifest_candidates[row.trajectory_id] = row.manifest_sha256
             expired_count += 1
 
+    # Retainable manifest IDs survive payload scrubbing. Include prior
+    # tombstones so a rerun can finish cleaning a split after an interrupted
+    # earlier attempt committed the manifest before its dependent split.
+    expired_ids = {
+        row.trajectory_id for row in manifest_rows if row.purged_at is not None
+    } | set(manifest_candidates)
     split_rows = []
-    if manifest_candidates:
+    if expired_ids:
         async with engine.connect() as conn:
             await set_tenant_context(conn, tenant_id)
             split_rows = (
@@ -540,7 +546,6 @@ async def purge_expired_trajectory_artifacts(
 
     split_candidates: dict[str, str] = {}
     invalid_split = 0
-    expired_ids = set(manifest_candidates)
     for row in split_rows:
         if row.purged_at is not None:
             continue

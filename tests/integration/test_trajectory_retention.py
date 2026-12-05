@@ -123,6 +123,49 @@ def test_expired_trajectory_purge_scrubs_payloads_and_preserves_tombstones(tmp_p
         assert split_row.split_json == {} and split_row.purged_at
 
 
+def test_trajectory_purge_retry_finishes_split_cleanup_from_existing_manifest_tombstone(tmp_path):
+    db_url = "sqlite+aiosqlite:///" + (tmp_path / "trajectory-retention-retry.db").as_posix()
+    app = create_app(db_url, {"demo": "coord"})
+    with TestClient(app):
+        async def seed_partial_purge():
+            async with app.state.journal.engine.begin() as conn:
+                await set_tenant_context(conn, "demo")
+                await conn.execute(insert(trajectory_manifests).values(
+                    tenant_id="demo", trajectory_id="already-purged-source",
+                    manifest_sha256="d" * 64, manifest_json={},
+                    created_at="2000-01-01T00:00:00+00:00",
+                    purged_at="2020-01-01T00:00:00+00:00",
+                ))
+                await conn.execute(insert(trajectory_splits).values(
+                    tenant_id="demo", split_id="orphaned-split",
+                    manifest_sha256="e" * 64,
+                    split_json={
+                        "tenant_id": "demo", "split_id": "orphaned-split",
+                        "train_trajectory_ids": ["already-purged-source"],
+                        "holdout_trajectory_ids": [],
+                        "train_source_families": ["synthetic-family"],
+                        "holdout_source_families": [],
+                        "created_at": "2020-01-01T00:00:00+00:00",
+                    },
+                    created_at="2020-01-01T00:00:00+00:00", purged_at=None,
+                ))
+
+        asyncio.run(seed_partial_purge())
+        preview = asyncio.run(purge_expired_trajectory_artifacts(
+            app.state.journal.engine, "demo", apply=False,
+        ))
+        assert preview["expired_trajectory_candidates"] == 0
+        assert preview["dependent_split_candidates"] == 1
+        assert preview["purged_splits"] == 0
+
+        applied = asyncio.run(purge_expired_trajectory_artifacts(
+            app.state.journal.engine, "demo", apply=True,
+        ))
+        assert applied["dependent_split_candidates"] == 1
+        assert applied["purged_splits"] == 1
+        assert asyncio.run(SplitStore(app.state.journal.engine).get("demo", "orphaned-split")) is None
+
+
 def test_trajectory_purge_flags_malformed_deadline_without_scrubbing(tmp_path):
     db_url = "sqlite+aiosqlite:///" + (tmp_path / "trajectory-malformed.db").as_posix()
     app = create_app(db_url, {"demo": "coord"})

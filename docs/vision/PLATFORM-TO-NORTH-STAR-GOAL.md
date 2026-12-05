@@ -194,6 +194,12 @@ and tombstones completion intents in the same transaction as the cycle tombstone
 and delete. Synthetic integration coverage checks the full local fanout. External
 provider, backup, and off-database copies remain unverified.
 
+**Additional M3 retention recovery slice (ADR-046):** trajectory retention now
+uses preserved manifest IDs to rediscover dependent splits after a prior run
+committed a manifest tombstone but stopped before scrubbing the split. The
+dry-run/apply test reproduces that partial state and verifies retry cleanup.
+Cross-store atomicity and external-copy deletion remain open.
+
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
 routing artifacts along with the training job. Candidate/incumbent release
