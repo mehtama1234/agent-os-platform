@@ -284,6 +284,12 @@ paths:
       responses:
         '200':
           description: The local demo uses the demo tenant when credentials are unconfigured.
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant and operator session metadata.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -334,6 +340,12 @@ paths:
       responses:
         '200':
           description: Tenant session established
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant session establishment responses.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -3182,6 +3194,12 @@ paths:
       responses:
         '200':
           description: Tenant service request metrics
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped telemetry and alert state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:

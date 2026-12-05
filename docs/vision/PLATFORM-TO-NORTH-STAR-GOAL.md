@@ -99,8 +99,9 @@ product/data namespaces. Held routes require tenant auth, return `503` with
 Hosted exceptions include the checked-in synthetic CiteDesk corpus GET,
 query/policy/grounding execution under exact evaluation grants, their
 non-persistent preparation paths, and selected write-safe stop/revoke controls.
-Trajectory revocation, RL job interruption, and both RL/VaultOps kill-switch
-responses are explicitly `no-store` in middleware and the OpenAPI contract.
+Trajectory revocation, RL job interruption, both RL/VaultOps kill switches,
+tenant session endpoints, and the SLO/alert snapshot are explicitly `no-store`
+in middleware and the OpenAPI contract.
 Persisted CiteDesk evidence routes remain held; local exact operation grants do
 not establish source authority, customer-approved retention, or external deletion.
 This matrix proves gate coverage and software enforcement only; it does not
@@ -602,10 +603,10 @@ and lineage matrix plus remaining restore/deletion reconciliation; hosted
 authority, external-copy deletion, qualified providers, and the M5 partner
 study remain unverified.
 
-**M3 safety-control response increment:** trajectory revocation, RL job
-interruption, and the RL/VaultOps write kill-switch operations now receive
-`Cache-Control: no-store` on all runtime responses, including handled errors.
-Their successful responses declare the header in the OpenAPI contract. Static
-Python compilation, YAML parsing, and `git diff --check` pass; tests were not
-run. This is response privacy for existing safety controls, not a route-gate
-release or hosted readiness evidence.
+**M3 tenant-response privacy increment:** trajectory revocation, RL job
+interruption, the RL/VaultOps write kill switches, tenant session endpoints,
+and the tenant SLO/alert snapshot now receive `Cache-Control: no-store` on all
+runtime responses, including handled errors. Successful responses declare the
+header in the OpenAPI contract. Static Python compilation, YAML parsing, and
+`git diff --check` pass; tests were not run. This is response privacy for
+existing operations, not a route-gate release or hosted readiness evidence.

@@ -111,12 +111,14 @@ HOSTED_ROUTE_PREPARATION_ONLY = frozenset(
         ("POST", "/v1/citedesk/pilot/verify/prepare"),
     }
 )
-HOSTED_NO_STORE_CONTROL_ROUTES = frozenset(
+NO_STORE_ROUTE_TEMPLATES = frozenset(
     {
         "/v1/trajectories/{trajectory_id}/revoke",
         "/v1/rl/jobs/{key}/interrupt",
         "/v1/rl/kill-switch",
         "/v1/vaultops/writes/kill-switch",
+        "/v1/session",
+        "/v1/platform/slo",
     }
 )
 CACHE_CONTROL_NO_STORE_HEADER = {
@@ -763,7 +765,7 @@ def create_app(url=None, access=None):
             ):
                 response.headers["Cache-Control"] = "no-store"
             route_path = getattr(request.scope.get("route"), "path", None)
-            if route_path in HOSTED_NO_STORE_CONTROL_ROUTES:
+            if route_path in NO_STORE_ROUTE_TEMPLATES:
                 response.headers["Cache-Control"] = "no-store"
             return response
         finally:
@@ -1166,7 +1168,10 @@ def create_app(url=None, access=None):
         }
         return registration
 
-    @app.get("/v1/platform/slo")
+    @app.get(
+        "/v1/platform/slo",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     async def read_service_slo(
         window_minutes: int = Query(default=60, ge=1, le=1440),
         owner=Depends(tenant),
@@ -1678,7 +1683,10 @@ def create_app(url=None, access=None):
             {"detail": "Run changed. Refresh before retrying."}, status_code=409
         )
 
-    @app.get("/v1/session")
+    @app.get(
+        "/v1/session",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     async def session(request: Request, response: Response, owner=Depends(identify)):
         response.headers["Cache-Control"] = "no-store"
         result = {"tenant_id": owner, "model_id": policy.model_id}
@@ -1790,8 +1798,12 @@ def create_app(url=None, access=None):
         response.headers["Cache-Control"] = "no-store"
         return await reviews.history(owner, case_id, before)
 
-    @app.post("/v1/session")
+    @app.post(
+        "/v1/session",
+        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    )
     def login(response: Response, request: Request, owner=Depends(identify)):
+        response.headers["Cache-Control"] = "no-store"
         credential = request.headers.get("authorization", "").removeprefix("Bearer ")
         response.set_cookie(
             "agent_session",
