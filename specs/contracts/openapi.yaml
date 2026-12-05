@@ -208,7 +208,7 @@ paths:
   /v1/trajectory-splits:
     post:
       summary: Freeze a tenant's grouped trajectory split
-      description: Freezes source-family assignments for submitted proposals only. The split is unverified and cannot make a trajectory eligible for evaluation or training.
+      description: Freezes source-family assignments for submitted proposals only. Withdrawn source families cannot enter a new split. The split is unverified and cannot make a trajectory eligible for evaluation or training.
       requestBody:
         required: true
         content:
@@ -249,7 +249,7 @@ paths:
         '404':
           description: Trajectory unavailable
         '409':
-          description: Split ID already has different assignments
+          description: Split ID already has different assignments or a source family is withdrawn
         '422':
           description: Invalid split request
   /v1/trajectory-splits/{split_id}:
@@ -269,7 +269,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
-          description: Frozen unverified split
+          description: Frozen unverified split; family withdrawal or trajectory revocation invalidates current verification
         '404':
           description: Split unavailable
   /v1/session:

@@ -1120,6 +1120,15 @@ def create_app(url=None, access=None):
                 manifests=manifests,
                 holdout_source_families=set(body.holdout_source_families),
             )
+            revoked_families = await source_family_registry.list_withdrawn(
+                owner,
+                set(split.train_source_families) | set(split.holdout_source_families),
+            )
+            if revoked_families:
+                raise HTTPException(
+                    409,
+                    "Withdrawn source families cannot enter a new split",
+                )
             payload = await splits.put(owner, split)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -1131,6 +1140,7 @@ def create_app(url=None, access=None):
             "eligible_for_training": False,
             "split": payload,
             "revoked_trajectory_ids": [],
+            "revoked_source_family_ids": [],
         }
 
     @app.get(
@@ -1146,12 +1156,23 @@ def create_app(url=None, access=None):
         revoked_ids = sorted(
             await trajectories.list_revoked(owner, all_trajectory_ids)
         )
+        split_families = set(payload["train_source_families"]) | set(
+            payload["holdout_source_families"]
+        )
+        revoked_families = sorted(
+            await source_family_registry.list_withdrawn(owner, split_families)
+        )
         return {
-            "status": "invalidated_by_revocation" if revoked_ids else "frozen_unverified",
+            "status": (
+                "invalidated_by_revocation"
+                if revoked_ids or revoked_families
+                else "frozen_unverified"
+            ),
             "eligible_for_evaluation": False,
             "eligible_for_training": False,
             "split": payload,
             "revoked_trajectory_ids": revoked_ids,
+            "revoked_source_family_ids": revoked_families,
         }
 
     managers = json.loads(os.getenv("VAULTOPS_RELEASE_OPERATORS", "{}"))

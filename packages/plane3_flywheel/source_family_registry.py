@@ -195,6 +195,19 @@ class SourceFamilyRegistry:
             await set_tenant_context(connection, tenant_id)
             return await self._load(connection, tenant_id, source_family_id)
 
+    async def list_withdrawn(self, tenant_id: str, source_family_ids: set[str]) -> set[str]:
+        if not source_family_ids:
+            return set()
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            rows = await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id.in_(source_family_ids),
+                )
+            )
+            return set(rows.scalars().all())
+
     async def _load(self, connection, tenant_id: str, source_family_id: str) -> dict | None:
         registration = (
             await connection.execute(

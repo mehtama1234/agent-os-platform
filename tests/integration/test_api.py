@@ -1130,6 +1130,33 @@ def test_trajectory_proposals_persist_per_tenant_without_claiming_eligibility(ap
 def test_grouped_split_registry_freezes_source_families_but_keeps_proposals_ineligible(api):
     from tests.unit.test_trajectory_manifest import make_manifest
 
+    for family in ("family-a", "family-b"):
+        members = [
+            {
+                "product": product,
+                "record_id": f"{family}-{product}",
+                "record_digest": str(index) * 64,
+                "record_version": "synthetic-v1",
+                "source_ref": None,
+                "source_sha256": None,
+            }
+            for index, product in enumerate(
+                ("forgeproof", "vaultops", "citedesk", "scottystudio"), start=1
+            )
+        ]
+        import asyncio
+
+        asyncio.run(
+            api.app.state.source_family_registry.register(
+                "alpha",
+                family,
+                authority_ref=f"synthetic-authority-{family}",
+                authority_sha256="a" * 64,
+                registered_by="synthetic-owner",
+                members=members,
+            )
+        )
+
     for trajectory_id, family in (
         ("split-train-a", "family-a"),
         ("split-train-b", "family-a"),
@@ -1161,6 +1188,21 @@ def test_grouped_split_registry_freezes_source_families_but_keeps_proposals_inel
         "/v1/trajectory-splits", json=body | {"holdout_source_families": ["family-a"]}
     ).status_code == 409
 
+    asyncio.run(
+        api.app.state.source_family_registry.withdraw(
+            "alpha",
+            "family-b",
+            withdrawn_by="synthetic-owner",
+            reason="synthetic family withdrawal",
+        )
+    )
+    family_invalidated = api.get("/v1/trajectory-splits/split-v1").json()
+    assert family_invalidated["status"] == "invalidated_by_revocation"
+    assert family_invalidated["revoked_source_family_ids"] == ["family-b"]
+    assert api.post(
+        "/v1/trajectory-splits", json=body | {"split_id": "withdrawn-family-split"}
+    ).status_code == 409
+
     from concurrent.futures import ThreadPoolExecutor
 
     def revoke(reason):
@@ -1181,6 +1223,7 @@ def test_grouped_split_registry_freezes_source_families_but_keeps_proposals_inel
     invalidated = api.get("/v1/trajectory-splits/split-v1").json()
     assert invalidated["status"] == "invalidated_by_revocation"
     assert invalidated["revoked_trajectory_ids"] == ["split-train-a"]
+    assert invalidated["revoked_source_family_ids"] == ["family-b"]
     assert invalidated["eligible_for_training"] is False
     assert api.post("/v1/trajectory-splits", json=body | {"split_id": "new-split"}).status_code == 409
     assert api.post(
