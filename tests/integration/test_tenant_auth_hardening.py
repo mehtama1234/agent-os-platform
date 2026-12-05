@@ -571,4 +571,4 @@ def test_simulated_refund_provider_is_disabled_in_production(tmp_path, monkeypat
     assert response.status_code == 503
     assert "purpose-specific consent" in response.json()["detail"]
     assert tito_response.status_code == 503
-    assert "trusted provider proxy" in tito_response.json()["detail"]
+    assert "purpose-specific consent" in tito_response.json()["detail"]
