@@ -26,7 +26,8 @@ The stable `worklist_sha256` excludes the generation timestamp but covers the
 canonical tenant-scoped entries. Before accepting a report, the service
 recomputes that digest from current invalidations and verifies that the
 submitted checkpoint digest appears in those entries. A regenerated or
-cross-tenant worklist therefore cannot be substituted silently.
+cross-tenant worklist therefore cannot be substituted silently. GitHub Actions
+run #89 exercises the binding and tenant persistence paths.
 
 Evidence submissions accept only a fixed outcome vocabulary through
 tenant-authenticated operator endpoints. A review must refer to a submission

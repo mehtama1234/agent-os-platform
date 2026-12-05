@@ -72,10 +72,10 @@ consent, adjudication, external deletion, or measured business value.
 
 | Gate | State | What clears it |
 |---|---|---|
-| Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | GitHub Actions run #86 passes the restore fixture, tenant offboarding, ADR-038 evidence RLS, and all other CI jobs. Hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
+| Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | GitHub Actions run #89 passes the restore fixture, tenant offboarding, ADR-038 current-worklist evidence binding, and all other CI jobs. Hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
 | M3 trajectory evidence index | Repo-only receipts exist; ADR-031 adds manifest-bound receipt expiry and hash-tombstone purge. ADR-032 adds tenant-approved ForgeProof deadlines, fail-closed verification after expiry, legacy deadline assignment, and hash-tombstone purge. Semantics, exact per-route purpose enforcement, full revocation fanout, and eligibility remain open | End-to-end positive/negative route matrix, real source lineage and independent outcomes, immediate downstream invalidation/erasure, grouped held-out evaluation and calibrated reporting |
 | M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests, full local checks, and GitHub Actions run #49. No provider account or customer data has been accessed. | Account-owner read-only scope verification and completeness/freshness/cohort rehearsal |
-| Data retention and revocation | Application-side purge/revocation, restore quarantine, provider evidence intake/review (ADR-038), and owner custody attestation (ADR-039) are implemented through the current CI run #86. These software records do not establish provider deletion, offsite custody controls, or external-copy deletion. | Hosted owner rehearsal and independent evidence for each provider, backup, log, and export copy; complete remaining store/route fanout and compare-and-delete checks |
+| Data retention and revocation | Application-side purge/revocation, restore quarantine, current-worklist-bound provider evidence intake/review (ADR-038), and owner custody attestation (ADR-039) pass synthetic CI through run #89. These software records do not establish provider deletion, offsite custody controls, or external-copy deletion. | Hosted owner rehearsal and independent evidence for each provider, backup, log, and export copy; complete remaining store/route fanout and compare-and-delete checks |
 | SLO alerting and incident operations | Tenant metrics and configurable thresholds now have a signed webhook outbox with retry and tenant RLS; named on-call and hosted exercises remain open | Delivery/retry tests, approved receiver, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
 | Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs/logprobs, retries, no-resample behavior, latency, cost, and retention |
 | Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
@@ -130,22 +130,22 @@ revoked for a separate controlled release. This covers training jobs and their
 invalidation rows only; remote checkpoints, other stores, backups, logs, and
 exports remain open lifecycle work.
 
-**M4 repo kit status:** synthetic CI now covers PostgreSQL restore purge, product
-artifact purge, provider evidence RLS, and tenant offboarding. ADR-038 records
-digest-only provider deletion evidence with distinct review; ADR-039 records an
-owner-attested, archive-bound custody record. Existing delivery/retry and kill
-switch tests cover application behavior. They do not replace named operators,
-approved receivers, or hosted rehearsals.
+**M4 repository kit status:** synthetic CI run #89 covers PostgreSQL restore
+purge, product artifact purge, provider evidence RLS/current-worklist binding,
+tenant offboarding, and the five workflow jobs. The ordered [M4 owner operations
+rehearsal](../runbooks/M4-OWNER-OPERATIONS-REHEARSAL.md) joins provisioning,
+read-only source boundaries, alert fire/recovery/retry, incident stop, withdrawal,
+restore quarantine, retention, and offboarding. ADR-038 records digest-only
+provider evidence with a distinct reviewer; ADR-039 records owner-attested,
+archive-bound custody. This completes the repository-owned M4 field kit, not the
+hosted rehearsal: account-owner scopes, approved alert receiver, named on-call,
+hosted restore, provider cleanup, and external-copy deletion remain open.
 
-**Next repo-owned M4 work:** run and improve the ordered [M4 owner operations
-rehearsal](../runbooks/M4-OWNER-OPERATIONS-REHEARSAL.md), which connects tenant
-provisioning, read-only support/billing import, SLO alert fire/recovery, incident
-stop, withdrawal fanout, restore quarantine, and offboarding. It defines commands,
-expected fail-closed outcomes, protected evidence fields, and external-copy owners.
-Account-owner connector scope, alert receiver, on-call identity, hosted restore,
-provider cleanup, and deletion evidence remain external gates. Keep hosted data
-routes closed until both software rehearsals and required account-owner evidence
-are complete.
+**Next repo-owned platform work:** close M3's exact-purpose authorization gap
+route family by route family, starting with a positive/negative matrix that binds
+each operation to its exact tenant source digest, purpose, active grant, and
+withdrawal behavior. Keep hosted data routes fail-closed until each route's
+positive and negative cases pass and external authority is verified.
 
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
