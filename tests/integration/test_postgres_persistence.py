@@ -839,9 +839,22 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 connector_usd=0, human_review_usd=0,
             ),
         )
-        evidence_report = asyncio.run(
-            TrajectoryEvidenceVerifier(journal.engine).verify("tenant-a", proof_manifest)
-        )
+        async def verify_forgeproof_evidence():
+            # This test has already exercised journal.engine in earlier asyncio.run
+            # calls. Give the evidence verifier a fresh engine whose pool is bound
+            # to this coroutine's loop.
+            verifier_journal = Journal(app_url)
+            try:
+                verifier = TrajectoryEvidenceVerifier(verifier_journal.engine)
+                report = await verifier.verify("tenant-a", proof_manifest)
+                hidden = await verifier.verify("tenant-b", proof_manifest.model_copy(
+                    update={"tenant_id": "tenant-b"}
+                ))
+                return report, hidden
+            finally:
+                await verifier_journal.engine.dispose()
+
+        evidence_report, hidden_report = asyncio.run(verify_forgeproof_evidence())
         forgeproof_check = next(
             item for item in evidence_report["record_integrity_checks"]
             if item["product"] == "forgeproof"
@@ -851,10 +864,6 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert evidence_report["forgeproof_bundle_integrity_verified"] is True
         assert evidence_report["evaluation_eligible"] is False
         assert evidence_report["training_eligible"] is False
-        wrong_tenant_manifest = proof_manifest.model_copy(update={"tenant_id": "tenant-b"})
-        hidden_report = asyncio.run(
-            TrajectoryEvidenceVerifier(journal.engine).verify("tenant-b", wrong_tenant_manifest)
-        )
         hidden_check = next(
             item for item in hidden_report["record_integrity_checks"]
             if item["product"] == "forgeproof"
