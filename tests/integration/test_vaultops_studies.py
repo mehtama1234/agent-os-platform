@@ -201,6 +201,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
 ):
     monkeypatch.setenv("VAULTOPS_STUDY_REVIEWERS", '{"demo":["Judge"],"beta":["Other"]}')
     monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Coord"]}')
+    monkeypatch.setenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", '{"demo":365,"beta":365}')
     monkeypatch.setenv("FORGEPROOF_RETENTION_DAYS", '{"demo":30}')
     monkeypatch.setenv("CITEDESK_ARTIFACT_KEY", base64.urlsafe_b64encode(b"e" * 32).decode())
     db_url = "sqlite+aiosqlite:///" + (tmp_path / "receipts.db").as_posix()
@@ -359,9 +360,17 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
             }],
         }]
         source_ref = "trajectory-synthetic-source"
+        evidence_retention_until = (datetime.now(timezone.utc) + timedelta(days=20)).isoformat()
         prepared = client.post(
             "/v1/citedesk/pilot/evidence/prepare",
-            json={"source_ref": source_ref, "documents": docs},
+            json={
+                "source_ref": source_ref,
+                "source_family_id": family,
+                "as_of": "2026-06-01T00:00:00Z",
+                "documents": docs,
+                "claims": claims,
+                "retention_until": evidence_retention_until,
+            },
         )
         assert prepared.status_code == 200, prepared.text
         citedesk_grants = []
@@ -385,7 +394,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
             "claims": claims,
             "evaluation_grant_id": citedesk_grants[0],
             "retention_grant_id": citedesk_grants[1],
-            "retention_until": (datetime.now(timezone.utc) + timedelta(days=20)).isoformat(),
+            "retention_until": evidence_retention_until,
         })
         assert citedesk_response.status_code == 200, citedesk_response.text
         citedesk = citedesk_response.json()
@@ -402,7 +411,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
                 source_sha256 = proof["source_sha256"]
             elif product == "citedesk":
                 source_ref = "trajectory-synthetic-source"
-                source_sha256 = prepared.json()["source_sha256"]
+                source_sha256 = prepared.json()["source_documents_sha256"]
             else:
                 source_ref = source_sha256 = None
             family_members.append(

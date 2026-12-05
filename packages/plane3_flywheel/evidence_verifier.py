@@ -27,6 +27,7 @@ from packages.core.database import (
 from apps.api.citedesk_evidence import (
     CITEDESK_EVIDENCE_VERSION,
     CiteDeskEvidenceStore,
+    evidence_authorization_digest,
     source_snapshot_digest,
     verify_temporal_claim_grounding,
 )
@@ -258,6 +259,14 @@ class TrajectoryEvidenceVerifier:
                 result["reason"] = "citedesk_evidence_version_unsupported"
                 return result
             actual_source_digest = source_snapshot_digest(payload["documents"])
+            actual_authorization_digest = evidence_authorization_digest(
+                source_ref=payload["source_ref"],
+                source_family_id=payload["source_family_id"],
+                as_of=payload["as_of"],
+                documents=payload["documents"],
+                claims=payload["claims"],
+                retention_until=record["retention_until"],
+            )
             actual_verification = verify_temporal_claim_grounding(
                 payload["claims"], payload["documents"], payload["as_of"]
             )
@@ -274,6 +283,8 @@ class TrajectoryEvidenceVerifier:
             and payload.get("source_ref") == record["source_ref"]
             and payload.get("source_family_id") == record["source_family_id"] == reference.source_family_id
             and payload.get("source_sha256") == record["source_sha256"] == actual_source_digest
+            and payload.get("authorization_sha256")
+            == record.get("authorization_sha256") == actual_authorization_digest
             and payload.get("evaluation_grant_id") == record["evaluation_grant_id"]
             and payload.get("retention_grant_id") == record["retention_grant_id"]
             and payload.get("verification") == actual_verification
@@ -312,6 +323,8 @@ class TrajectoryEvidenceVerifier:
             or not record["source_ref"]
             or not isinstance(record.get("source_sha256"), str)
             or not re.fullmatch(r"[a-f0-9]{64}", record["source_sha256"])
+            or not isinstance(record.get("authorization_sha256"), str)
+            or not re.fullmatch(r"[a-f0-9]{64}", record["authorization_sha256"])
         ):
             return False
         saw_inactive = False
@@ -326,7 +339,7 @@ class TrajectoryEvidenceVerifier:
             if (
                 grant.get("purpose") != purpose
                 or grant.get("source_ref") != record["source_ref"]
-                or grant.get("source_sha256") != record["source_sha256"]
+                or grant.get("source_sha256") != record["authorization_sha256"]
             ):
                 return False
             if grant.get("status") != "active":

@@ -1249,7 +1249,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             for bundle in cage.list_bundles("tenant-b")
         )
 
-        from apps.api.citedesk_evidence import CiteDeskEvidenceStore
+        from apps.api.citedesk_evidence import CiteDeskEvidenceStore, evidence_authorization_digest
         from packages.products.citedesk.corpus import compute_sha256
         from apps.api.citedesk_evidence import source_snapshot_digest
 
@@ -1259,8 +1259,21 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             "effective_from": "2026-01-01T00:00:00Z",
             "effective_until": "2027-01-01T00:00:00Z",
         }]
-        citedesk_source_digest = source_snapshot_digest(citedesk_docs)
-        citedesk_ledger = PurposeConsentLedger(app_url)
+        citedesk_claims = [{
+            "claim": "Synthetic policy states a $40 cap.",
+            "citations": [{
+                "doc_id": "pg-policy-v1",
+                "sha256": compute_sha256(citedesk_docs[0]["text"]),
+                "span": citedesk_docs[0]["text"],
+            }],
+        }]
+        citedesk_retention_until = (datetime.now(timezone.utc) + timedelta(days=10)).isoformat()
+        citedesk_source_digest = evidence_authorization_digest(
+            source_ref="pg-citedesk-source", source_family_id="family-a",
+            as_of="2026-06-01T00:00:00Z", documents=citedesk_docs,
+            claims=citedesk_claims, retention_until=citedesk_retention_until,
+        )
+        citedesk_ledger = PurposeConsentLedger(app_url, retention_days={"tenant-a": 365})
         citedesk_grants = []
         for purpose in ("evaluation", "retention"):
             citedesk_grant_id = uuid4().hex
@@ -1281,18 +1294,12 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             source_ref="pg-citedesk-source",
             source_family_id="family-a",
             documents=citedesk_docs,
-            claims=[{
-                "claim": "Synthetic policy states a $40 cap.",
-                "citations": [{
-                    "doc_id": "pg-policy-v1",
-                    "sha256": compute_sha256(citedesk_docs[0]["text"]),
-                    "span": citedesk_docs[0]["text"],
-                }],
-            }],
+            claims=citedesk_claims,
             as_of="2026-06-01T00:00:00Z",
             evaluation_grant_id=citedesk_grants[0],
             retention_grant_id=citedesk_grants[1],
-            retention_until=(datetime.now(timezone.utc) + timedelta(days=10)).isoformat(),
+            retention_until=citedesk_retention_until,
+            authorization_sha256=citedesk_source_digest,
         )
         assert citedesk_store.load("tenant-a", citedesk_receipt["evidence_id"])["payload"]["verification"]["verified"]
         assert citedesk_store.load("tenant-b", citedesk_receipt["evidence_id"]) is None

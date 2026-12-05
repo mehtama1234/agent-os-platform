@@ -23,7 +23,7 @@ from packages.products.citedesk.provenance import verify_claim_grounding
 from .purpose_consent import purpose_consent_grants as _purpose_consent_grants
 
 
-CITEDESK_EVIDENCE_VERSION = "citedesk-evidence.v1"
+CITEDESK_EVIDENCE_VERSION = "citedesk-evidence.v2"
 
 
 def _canonical(value: Any) -> bytes:
@@ -76,6 +76,24 @@ def normalize_source_documents(documents: Sequence[Mapping[str, Any]]) -> list[d
 
 def source_snapshot_digest(documents: Sequence[Mapping[str, Any]]) -> str:
     return hashlib.sha256(_canonical(normalize_source_documents(documents))).hexdigest()
+
+
+def evidence_authorization_digest(
+    *, source_ref: str, source_family_id: str, as_of: str,
+    documents: Sequence[Mapping[str, Any]], claims: Sequence[Mapping[str, Any]],
+    retention_until: str,
+) -> str:
+    """Digest every caller input that affects a persisted evidence artifact."""
+    return hashlib.sha256(_canonical({
+        "format": "citedesk-evidence-authorization.v1",
+        "operation": "citedesk.evidence.persist",
+        "source_ref": source_ref,
+        "source_family_id": source_family_id,
+        "as_of": parse_iso_timestamp(as_of).isoformat(),
+        "documents": normalize_source_documents(documents),
+        "claims": list(claims),
+        "retention_until": parse_iso_timestamp(retention_until).isoformat(),
+    })).hexdigest()
 
 
 def verify_temporal_claim_grounding(claims, documents, as_of: str) -> dict[str, Any]:
@@ -175,6 +193,7 @@ class CiteDeskEvidenceStore:
         evaluation_grant_id: str,
         retention_grant_id: str,
         retention_until: str,
+        authorization_sha256: str | None = None,
     ) -> dict[str, Any]:
         if not source_ref or len(source_ref) > 256:
             raise ValueError("source_ref must be non-empty and at most 256 chars")
@@ -195,13 +214,23 @@ class CiteDeskEvidenceStore:
         if len(_canonical(list(claims))) > 2_000_000:
             raise ValueError("claim and citation evidence must be at most 2 MB")
         digest = hashlib.sha256(_canonical(normalized_docs)).hexdigest()
+        expected_authorization_digest = evidence_authorization_digest(
+            source_ref=source_ref,
+            source_family_id=source_family_id,
+            as_of=as_of,
+            documents=normalized_docs,
+            claims=claims,
+            retention_until=retention_until,
+        )
+        if authorization_sha256 != expected_authorization_digest:
+            raise PermissionError("exact CiteDesk evidence operation digest is required")
         eval_grant = self._active_grant(
             self.purpose_consents, tenant_id, evaluation_grant_id,
-            "evaluation", source_ref, digest,
+            "evaluation", source_ref, expected_authorization_digest,
         )
         retention_grant = self._active_grant(
             self.purpose_consents, tenant_id, retention_grant_id,
-            "retention", source_ref, digest,
+            "retention", source_ref, expected_authorization_digest,
         )
         if eval_grant is None or retention_grant is None:
             raise PermissionError("active exact-source evaluation and retention grants are required")
@@ -209,6 +238,21 @@ class CiteDeskEvidenceStore:
         retention_expiry = parse_iso_timestamp(retention_grant["expires_at"])
         if expires <= datetime.now(timezone.utc) or expires > retention_expiry:
             raise ValueError("evidence retention must be future-dated and within the grant expiry")
+
+        for grant_id, purpose in (
+            (evaluation_grant_id, "evaluation"),
+            (retention_grant_id, "retention"),
+        ):
+            if not self.purpose_consents.authorize_and_record_use(
+                tenant_id,
+                grant_id,
+                purpose=purpose,
+                source_ref=source_ref,
+                source_sha256=expected_authorization_digest,
+                operation="citedesk.evidence.persist",
+                snapshot_sha256=expected_authorization_digest,
+            ):
+                raise PermissionError("active exact-purpose grant and audit retention are required")
 
         as_of_utc = parse_iso_timestamp(as_of).isoformat()
         verification = verify_temporal_claim_grounding(claims, normalized_docs, as_of_utc)
@@ -220,6 +264,7 @@ class CiteDeskEvidenceStore:
             "source_ref": source_ref,
             "source_family_id": source_family_id,
             "source_sha256": digest,
+            "authorization_sha256": expected_authorization_digest,
             "as_of": as_of_utc,
             "evaluation_grant_id": evaluation_grant_id,
             "retention_grant_id": retention_grant_id,
@@ -262,6 +307,7 @@ class CiteDeskEvidenceStore:
                 source_ref=source_ref,
                 source_family_id=source_family_id,
                 source_sha256=digest,
+                authorization_sha256=expected_authorization_digest,
                 receipt_sha256=receipt_digest,
                 evaluation_grant_id=evaluation_grant_id,
                 retention_grant_id=retention_grant_id,
@@ -275,6 +321,7 @@ class CiteDeskEvidenceStore:
             "evidence_id": evidence_id,
             "schema_version": CITEDESK_EVIDENCE_VERSION,
             "source_sha256": digest,
+            "authorization_sha256": expected_authorization_digest,
             "receipt_sha256": receipt_digest,
             "source_family_id": source_family_id,
             "verified": verification["verified"],
@@ -297,6 +344,12 @@ class CiteDeskEvidenceStore:
         if record["payload_ciphertext"] is None:
             record["unavailable_reason"] = record["purged_reason"] or "artifact_purged"
             return record
+        if not record.get("authorization_sha256"):
+            self.purge(tenant_id, evidence_id, "legacy_snapshot_unbound")
+            record["payload_ciphertext"] = None
+            record["purged_reason"] = "legacy_snapshot_unbound"
+            record["unavailable_reason"] = "legacy_snapshot_unbound"
+            return record
         grants = (
             (record["evaluation_grant_id"], "evaluation"),
             (record["retention_grant_id"], "retention"),
@@ -305,7 +358,7 @@ class CiteDeskEvidenceStore:
             grant = self.purpose_consents.get(tenant_id, grant_id)
             if self._active_grant(
                 self.purpose_consents, tenant_id, grant_id, purpose,
-                record["source_ref"], record["source_sha256"],
+                record["source_ref"], record["authorization_sha256"],
             ) is None:
                 reason = self._grant_inactive_reason(grant, purpose)
                 self.purge(tenant_id, evidence_id, reason)
@@ -335,6 +388,7 @@ class CiteDeskEvidenceStore:
             "retention_expired", "consent_withdrawn", "evaluation_grant_expired",
             "retention_grant_expired", "purpose_grant_missing", "purpose_grant_mismatch",
             "source_family_withdrawn",
+            "legacy_snapshot_unbound",
         }:
             raise ValueError("invalid CiteDesk purge reason")
         now = datetime.now(timezone.utc).isoformat()
@@ -372,6 +426,7 @@ class CiteDeskEvidenceStore:
                     citedesk_evidence.c.evidence_id,
                     citedesk_evidence.c.source_ref,
                     citedesk_evidence.c.source_sha256,
+                    citedesk_evidence.c.authorization_sha256,
                     citedesk_evidence.c.evaluation_grant_id,
                     citedesk_evidence.c.retention_grant_id,
                 ).where(
@@ -382,14 +437,18 @@ class CiteDeskEvidenceStore:
         purged = []
         for row in rows:
             reason = None
+            if not row["authorization_sha256"]:
+                reason = "legacy_snapshot_unbound"
             for grant_id, purpose in (
                 (row["evaluation_grant_id"], "evaluation"),
                 (row["retention_grant_id"], "retention"),
             ):
+                if reason:
+                    break
                 grant = self.purpose_consents.get(tenant_id, grant_id)
                 if self._active_grant(
                     self.purpose_consents, tenant_id, grant_id, purpose,
-                    row["source_ref"], row["source_sha256"],
+                    row["source_ref"], row["authorization_sha256"],
                 ) is None:
                     reason = self._grant_inactive_reason(grant, purpose)
                     break

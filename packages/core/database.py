@@ -115,6 +115,7 @@ citedesk_evidence = Table(
     Column("source_ref", String(256), nullable=False),
     Column("source_family_id", String(256), nullable=False),
     Column("source_sha256", String(64), nullable=False),
+    Column("authorization_sha256", String(64)),
     Column("receipt_sha256", String(64), nullable=False),
     Column("evaluation_grant_id", String(32), nullable=False),
     Column("retention_grant_id", String(32), nullable=False),

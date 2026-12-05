@@ -5,11 +5,12 @@ from datetime import datetime, timedelta, timezone
 import secrets
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 
 from apps.api.citedesk_evidence import (
     CITEDESK_EVIDENCE_VERSION,
     CiteDeskEvidenceStore,
+    evidence_authorization_digest,
     source_snapshot_digest,
 )
 from apps.api.purpose_consent import PurposeConsentLedger
@@ -40,14 +41,20 @@ CLAIMS = [{
         "span": DOCS[0]["text"],
     }],
 }]
+AS_OF = "2026-12-01T00:00:00Z"
+RETENTION_UNTIL = (datetime.now(timezone.utc) + timedelta(days=20)).isoformat()
 
 
 async def _store(tmp_path):
     url = "sqlite+aiosqlite:///" + str(tmp_path / "citedesk-evidence.db")
     journal = Journal(url)
     await journal.open()
-    consents = PurposeConsentLedger(url)
-    digest = source_snapshot_digest(DOCS)
+    consents = PurposeConsentLedger(url, retention_days={"tenant-a": 365})
+    digest = evidence_authorization_digest(
+        source_ref="source-family-7", source_family_id="source-family-7",
+        as_of=AS_OF, documents=DOCS, claims=CLAIMS,
+        retention_until=RETENTION_UNTIL,
+    )
     expires = datetime.now(timezone.utc) + timedelta(days=60)
     grant_ids = []
     for purpose in ("evaluation", "retention"):
@@ -65,7 +72,7 @@ async def _store(tmp_path):
     return journal, consents, store, grant_ids
 
 
-def _put(store, grant_ids, *, tenant="tenant-a", as_of="2026-12-01T00:00:00Z"):
+def _put(store, grant_ids, *, tenant="tenant-a", as_of=AS_OF):
     return store.put(
         tenant,
         source_ref="source-family-7",
@@ -75,7 +82,12 @@ def _put(store, grant_ids, *, tenant="tenant-a", as_of="2026-12-01T00:00:00Z"):
         as_of=as_of,
         evaluation_grant_id=grant_ids[0],
         retention_grant_id=grant_ids[1],
-        retention_until=(datetime.now(timezone.utc) + timedelta(days=20)).isoformat(),
+        retention_until=RETENTION_UNTIL,
+        authorization_sha256=evidence_authorization_digest(
+            source_ref="source-family-7", source_family_id="source-family-7",
+            as_of=as_of, documents=DOCS, claims=CLAIMS,
+            retention_until=RETENTION_UNTIL,
+        ),
     )
 
 
@@ -87,6 +99,11 @@ async def test_citedesk_encrypted_receipt_verifies_through_trajectory(tmp_path):
     assert "Refund cap" not in record["payload_ciphertext"]
     assert record["payload"]["verification"]["verified"] is True
     assert receipt["schema_version"] == CITEDESK_EVIDENCE_VERSION
+    for grant_id in grant_ids:
+        uses = consents.list_uses("tenant-a", grant_id)
+        assert len(uses) == 1
+        assert uses[0]["operation"] == "citedesk.evidence.persist"
+        assert uses[0]["snapshot_sha256"] == receipt["authorization_sha256"]
 
     references = [ProductEvidenceReference(
         product=product,
@@ -191,7 +208,23 @@ async def test_citedesk_requires_exact_active_grants_and_checks_temporal_revisio
             evaluation_grant_id=grant_ids[0], retention_grant_id=grant_ids[1],
             retention_until=(datetime.now(timezone.utc) + timedelta(days=20)).isoformat(),
         )
-    receipt = _put(store, grant_ids, as_of="2028-01-01T00:00:00Z")
+    future_as_of = "2028-01-01T00:00:00Z"
+    future_digest = evidence_authorization_digest(
+        source_ref="source-family-7", source_family_id="source-family-7",
+        as_of=future_as_of, documents=DOCS, claims=CLAIMS,
+        retention_until=RETENTION_UNTIL,
+    )
+    future_grants = []
+    for purpose in ("evaluation", "retention"):
+        grant_id = secrets.token_hex(16)
+        consents.create("tenant-a", "synthetic-operator", {
+            "grant_id": grant_id, "purpose": purpose,
+            "source_ref": "source-family-7", "source_sha256": future_digest,
+            "agreement_ref": "synthetic-fixture-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=60),
+        })
+        future_grants.append(grant_id)
+    receipt = _put(store, future_grants, as_of=future_as_of)
     record = store.load("tenant-a", receipt["evidence_id"])
     assert record["payload"]["verification"]["verified"] is False
     assert "source_revision_not_effective_at_as_of" in record["payload"]["verification"]["ungrounded_claims"][0]["reason"]
@@ -217,6 +250,35 @@ async def test_citedesk_withdrawal_expiry_and_operator_purge_tombstone_ciphertex
         assert row["receipt_sha256"] == receipt["receipt_sha256"]
         with pytest.raises(Exception, match="tombstones cannot be deleted"):
             connection.execute(text("DELETE FROM citedesk_evidence WHERE tenant_id='tenant-a'"))
+    await journal.engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_unbound_legacy_citedesk_artifact_is_purged_on_read(tmp_path):
+    journal, _consents, store, grant_ids = await _store(tmp_path)
+    legacy_id = secrets.token_hex(16)
+    with store._transaction("tenant-a") as connection:
+        connection.execute(insert(citedesk_evidence).values(
+            tenant_id="tenant-a",
+            evidence_id=legacy_id,
+            schema_version="citedesk-evidence.v1",
+            source_ref="source-family-7",
+            source_family_id="source-family-7",
+            source_sha256=source_snapshot_digest(DOCS),
+            authorization_sha256=None,
+            receipt_sha256="a" * 64,
+            evaluation_grant_id=grant_ids[0],
+            retention_grant_id=grant_ids[1],
+            payload_ciphertext="legacy-ciphertext",
+            created_at=datetime.now(timezone.utc).isoformat(),
+            retention_until=(datetime.now(timezone.utc) + timedelta(days=5)).isoformat(),
+            purged_at=None,
+            purged_reason=None,
+        ))
+    record = store.load("tenant-a", legacy_id)
+    assert record["payload_ciphertext"] is None
+    assert record["unavailable_reason"] == "legacy_snapshot_unbound"
+    assert store.load("tenant-a", legacy_id)["purged_reason"] == "legacy_snapshot_unbound"
     await journal.engine.dispose()
 
 

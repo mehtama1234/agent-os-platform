@@ -269,6 +269,7 @@ def test_authenticated_citedesk_encrypted_evidence_lifecycle(tmp_path, monkeypat
 
     monkeypatch.setenv("CITEDESK_ARTIFACT_KEY", base64.urlsafe_b64encode(b"e" * 32).decode())
     monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"tenant-a":["Grantor"]}')
+    monkeypatch.setenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", '{"tenant-a":365}')
     token = "tenant-a-token-with-sufficient-length"
     token_b = "tenant-b-token-with-sufficient-length"
     app = create_app(
@@ -291,14 +292,20 @@ def test_authenticated_citedesk_encrypted_evidence_lifecycle(tmp_path, monkeypat
     }]
     headers = {"Authorization": "Bearer " + token}
     with TestClient(app) as client:
+        ledger = client.app.state.purpose_consents
+        body = {
+            "source_ref": "synthetic-source", "source_family_id": "synthetic-family",
+            "as_of": "2026-06-01T00:00:00Z", "documents": documents, "claims": claims,
+            "retention_until": (datetime.now(timezone.utc) + timedelta(days=10)).isoformat(),
+        }
         prepared = client.post(
             "/v1/citedesk/pilot/evidence/prepare",
             headers=headers,
-            json={"source_ref": "synthetic-source", "documents": documents},
+            json=body,
         )
         assert prepared.status_code == 200, prepared.text
         digest = prepared.json()["source_sha256"]
-        ledger = client.app.state.purpose_consents
+        assert prepared.json()["source_documents_sha256"]
         grant_ids = []
         for purpose in ("evaluation", "retention"):
             grant_id = uuid4().hex
@@ -309,15 +316,23 @@ def test_authenticated_citedesk_encrypted_evidence_lifecycle(tmp_path, monkeypat
                 "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
             })
             grant_ids.append(grant_id)
-        body = {
-            "source_ref": "synthetic-source", "source_family_id": "synthetic-family",
-            "as_of": "2026-06-01T00:00:00Z", "documents": documents, "claims": claims,
-            "evaluation_grant_id": grant_ids[0], "retention_grant_id": grant_ids[1],
-            "retention_until": (datetime.now(timezone.utc) + timedelta(days=10)).isoformat(),
-        }
+        body["evaluation_grant_id"], body["retention_grant_id"] = grant_ids
+        for field, changed_value in (
+            ("as_of", "2026-06-02T00:00:00Z"),
+            ("source_family_id", "other-family"),
+            ("retention_until", (datetime.now(timezone.utc) + timedelta(days=9)).isoformat()),
+            ("claims", [{"claim": "Changed claim.", "citations": []}]),
+        ):
+            changed = client.post(
+                "/v1/citedesk/pilot/evidence",
+                headers=headers,
+                json=body | {field: changed_value},
+            )
+            assert changed.status_code == 403
         created = client.post("/v1/citedesk/pilot/evidence", headers=headers, json=body)
         assert created.status_code == 200, created.text
         assert created.json()["verified"] is True
+        assert created.json()["authorization_sha256"] == digest
         evidence_id = created.json()["evidence_id"]
         loaded = client.get(f"/v1/citedesk/pilot/evidence/{evidence_id}", headers=headers)
         assert loaded.status_code == 200
@@ -333,7 +348,7 @@ def test_authenticated_citedesk_encrypted_evidence_lifecycle(tmp_path, monkeypat
         assert withdrawn_receipt.status_code == 200, withdrawn_receipt.text
         withdrawn_id = withdrawn_receipt.json()["evidence_id"]
         withdrawn = client.post(
-            f"/v1/consents/grants/{grant_ids[0]}/withdraw",
+            f"/v1/consents/grants/{body['evaluation_grant_id']}/withdraw",
             headers=headers,
             json={"reason": "synthetic fixture withdrawal"},
         )

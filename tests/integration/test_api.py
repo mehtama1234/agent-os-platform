@@ -662,6 +662,12 @@ def test_published_openapi_covers_public_operations(api):
         }
 
     assert operations(contract) == operations(generated)
+    for schema_name in (
+        "CiteDeskEvidencePrepareRequest",
+        "CiteDeskEvidenceRequest",
+        "ProviderDeletionEvidenceReviewInput",
+    ):
+        assert contract["components"]["schemas"][schema_name] == generated["components"]["schemas"][schema_name]
     assert (
         contract["components"]["schemas"]["VerifyPatchRequest"]
         == generated["components"]["schemas"]["VerifyPatchRequest"]
@@ -684,11 +690,6 @@ def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
         "effective_until": "2027-01-01T00:00:00Z",
     }]
     source_ref = "citedesk-exact-grant-test"
-    prepared = api.post("/v1/citedesk/pilot/evidence/prepare", json={
-        "source_ref": source_ref, "documents": docs,
-    })
-    assert prepared.status_code == 200, prepared.text
-    digest = prepared.json()["source_sha256"]
     query_prepared = api.post("/v1/citedesk/pilot/query/prepare", json={
         "source_ref": source_ref,
         "question": "What is the refund cap?",
@@ -1653,9 +1654,17 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
             "span": citedesk_docs[0]["text"],
         }],
     }]
+    citedesk_retention_until = (datetime.now(timezone.utc) + timedelta(days=20)).isoformat()
     citedesk_prepared = api.post(
         "/v1/citedesk/pilot/evidence/prepare",
-        json={"source_ref": "trajectory-source", "documents": citedesk_docs},
+        json={
+            "source_ref": "trajectory-source",
+            "source_family_id": source_family_id,
+            "as_of": "2026-06-01T00:00:00Z",
+            "documents": citedesk_docs,
+            "claims": citedesk_claims,
+            "retention_until": citedesk_retention_until,
+        },
     )
     assert citedesk_prepared.status_code == 200, citedesk_prepared.text
     citedesk_digest = citedesk_prepared.json()["source_sha256"]
@@ -1680,7 +1689,7 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
         "claims": citedesk_claims,
         "evaluation_grant_id": citedesk_grants[0],
         "retention_grant_id": citedesk_grants[1],
-        "retention_until": (datetime.now(timezone.utc) + timedelta(days=20)).isoformat(),
+        "retention_until": citedesk_retention_until,
     })
     assert citedesk_receipt.status_code == 200, citedesk_receipt.text
     citedesk_record = citedesk_receipt.json()
@@ -1973,10 +1982,26 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
             "effective_until": "2027-01-01T00:00:00Z",
         }]
         source_ref = "synthetic-source-citedesk"
+        evidence_claims = [{
+            "claim": "Refund cap is $25.",
+            "citations": [{
+                "doc_id": "policy-v1",
+                "sha256": hashlib.sha256(docs[0]["text"].encode()).hexdigest(),
+                "span": docs[0]["text"],
+            }],
+        }]
+        evidence_retention_until = (datetime.now(timezone.utc) + timedelta(days=20)).isoformat()
         prepared = client.post(
             "/v1/citedesk/pilot/evidence/prepare",
             headers=owner,
-            json={"source_ref": source_ref, "documents": docs},
+            json={
+                "source_ref": source_ref,
+                "source_family_id": "family-synthetic",
+                "as_of": "2026-06-01T00:00:00Z",
+                "documents": docs,
+                "claims": evidence_claims,
+                "retention_until": evidence_retention_until,
+            },
         )
         assert prepared.status_code == 200, prepared.text
         source_sha256 = prepared.json()["source_sha256"]
@@ -2002,17 +2027,10 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
             "source_family_id": "family-synthetic",
             "as_of": "2026-06-01T00:00:00Z",
             "documents": docs,
-            "claims": [{
-                "claim": "Refund cap is $25.",
-                "citations": [{
-                    "doc_id": "policy-v1",
-                    "sha256": hashlib.sha256(docs[0]["text"].encode()).hexdigest(),
-                    "span": docs[0]["text"],
-                }],
-            }],
+            "claims": evidence_claims,
             "evaluation_grant_id": grant_ids["evaluation"],
             "retention_grant_id": grant_ids["retention"],
-            "retention_until": (datetime.now(timezone.utc) + timedelta(days=20)).isoformat(),
+            "retention_until": evidence_retention_until,
         }
         stored = client.post(
             "/v1/citedesk/pilot/evidence", headers=owner, json=evidence

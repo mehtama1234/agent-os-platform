@@ -19,6 +19,7 @@ from .shadow_contract import PilotError
 from .citedesk_evidence import (
     CITEDESK_EVIDENCE_VERSION,
     CiteDeskEvidenceStore,
+    evidence_authorization_digest,
     normalize_source_documents,
     source_snapshot_digest,
 )
@@ -210,18 +211,22 @@ class CiteDeskEvidenceRequest(BaseModel):
     tenant_id: str | None = None
     source_ref: str = Field(..., min_length=1, max_length=256)
     source_family_id: str = Field(..., min_length=1, max_length=256)
-    as_of: str = Field(..., min_length=1)
+    as_of: str = Field(..., min_length=1, max_length=128)
     documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
     claims: list[dict[str, Any]] = Field(..., max_length=1000)
     evaluation_grant_id: str = Field(..., min_length=32, max_length=32)
     retention_grant_id: str = Field(..., min_length=32, max_length=32)
-    retention_until: str = Field(..., min_length=1)
+    retention_until: str = Field(..., min_length=1, max_length=128)
 
 
 class CiteDeskEvidencePrepareRequest(BaseModel):
     tenant_id: str | None = None
     source_ref: str = Field(..., min_length=1, max_length=256)
+    source_family_id: str = Field(..., min_length=1, max_length=256)
+    as_of: str = Field(..., min_length=1, max_length=128)
     documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
+    claims: list[dict[str, Any]] = Field(..., max_length=1000)
+    retention_until: str = Field(..., min_length=1, max_length=128)
 
 
 def make_router(
@@ -566,14 +571,24 @@ def make_router(
         response.headers["Cache-Control"] = "no-store"
         try:
             documents = normalize_source_documents(req.documents)
-            digest = source_snapshot_digest(documents)
+            source_digest = source_snapshot_digest(documents)
+            digest = evidence_authorization_digest(
+                source_ref=req.source_ref,
+                source_family_id=req.source_family_id,
+                as_of=req.as_of,
+                documents=documents,
+                claims=req.claims,
+                retention_until=req.retention_until,
+            )
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {
             "tenant_id": owner if _is_auth_enforced(request) else req.tenant_id,
             "source_ref": req.source_ref,
             "source_sha256": digest,
+            "source_documents_sha256": source_digest,
             "document_count": len(documents),
+            "claim_count": len(req.claims),
             "schema_version": CITEDESK_EVIDENCE_VERSION,
             "purpose_grants_required": ["evaluation", "retention"],
         }
@@ -601,6 +616,14 @@ def make_router(
                 evaluation_grant_id=req.evaluation_grant_id,
                 retention_grant_id=req.retention_grant_id,
                 retention_until=req.retention_until,
+                authorization_sha256=evidence_authorization_digest(
+                    source_ref=req.source_ref,
+                    source_family_id=req.source_family_id,
+                    as_of=req.as_of,
+                    documents=req.documents,
+                    claims=req.claims,
+                    retention_until=req.retention_until,
+                ),
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -631,6 +654,7 @@ def make_router(
             "source_ref": record["source_ref"],
             "source_family_id": record["source_family_id"],
             "source_sha256": record["source_sha256"],
+            "authorization_sha256": record["authorization_sha256"],
             "receipt_sha256": record["receipt_sha256"],
             "retention_until": record["retention_until"],
             "documents": record["payload"]["documents"],
