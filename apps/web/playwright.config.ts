@@ -57,6 +57,12 @@ export default defineConfig({
         demo: { Alex: "e2e-demo" },
         ...Object.fromEntries(projects.map(({ name }) => [name, { Alex: "e2e-" + name, Reviewer: "blind-" + name }])),
       }),
+      // Synthetic E2E tenants have an explicit policy so ForgeProof can
+      // exercise its write path without weakening the hosted fail-closed gate.
+      FORGEPROOF_RETENTION_DAYS: JSON.stringify({
+        demo: 30,
+        ...Object.fromEntries(projects.map(({ name }) => [name, 30])),
+      }),
       AGENT_PURPOSE_GRANTORS: JSON.stringify({
         demo: ["Alex"],
         ...Object.fromEntries(projects.map(({ name }) => [name, ["Alex"]])),
