@@ -386,3 +386,10 @@ and four other test/smoke stages. Its mode-0600 receipt is
 Hosted PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
 partner study remain `not_run`; this receipt records only repository-synthetic
 evidence.
+After extending the restore sweep to ForgeProof and adding fingerprint exclusions
+for both transformed stores, the clean-checkout M4 rehearsal at commit `6e19806`
+passed all five stages; its restore/withdrawal stage passed 54 tests. The
+mode-0600 receipt is `/workspace/M4-synthetic-rehearsal-6e19806.json`, evidence
+digest `2226cde88713505eca84a49fe4339b360ad1c0894431aa6d7a53865fbaaa3a7e`.
+Hosted PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
+partner study remain `not_run`.
