@@ -442,8 +442,10 @@ def test_citedesk_pilot_and_closed_loop_cross_tenant_isolation(tmp_path, monkeyp
                 "as_of": "2026-05-15T12:00:00Z",
             },
         )
-        assert ok_policy.status_code == 200
-        assert ok_policy.json()["tenant_id"] == "tenant_a"
+        # Hosted policy resolution requires an exact, active operation grant.
+        # Tenant authentication alone must not authorize a policy lookup.
+        assert ok_policy.status_code == 403
+        assert ok_policy.headers["Cache-Control"] == "no-store"
 
         # Closed-loop pipeline
         run_a = client.post(

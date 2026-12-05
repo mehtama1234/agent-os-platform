@@ -330,13 +330,21 @@ def test_purpose_consent_openapi_contract_matches_generated_schema(tmp_path):
 
 def test_hosted_purpose_policy_has_narrow_citedesk_route_controls():
     corpus_route = "/v1/citedesk/pilot/corpus"
-    query_route = "/v1/citedesk/pilot/query"
-    prepare_route = "/v1/citedesk/pilot/query/prepare"
-    routes = (("GET", corpus_route), ("POST", query_route), ("POST", prepare_route))
+    routes = (
+        ("GET", corpus_route),
+        ("POST", "/v1/citedesk/pilot/query"),
+        ("POST", "/v1/citedesk/pilot/query/prepare"),
+        ("POST", "/v1/citedesk/pilot/policy/resolve"),
+        ("POST", "/v1/citedesk/pilot/policy/resolve/prepare"),
+        ("POST", "/v1/citedesk/pilot/verify"),
+        ("POST", "/v1/citedesk/pilot/verify/prepare"),
+    )
     for method, route in routes:
         assert not hosted_purpose_consent_required("staging", method, route)
         assert not hosted_purpose_consent_required("production", method, route)
     assert not hosted_purpose_consent_required("development", "GET", "/v1/runs")
     assert hosted_purpose_consent_required("staging", "POST", corpus_route)
     assert hosted_purpose_consent_required("staging", "GET", corpus_route + "/extra")
-    assert hosted_purpose_consent_required("staging", "POST", query_route + "/extra")
+    assert hosted_purpose_consent_required(
+        "staging", "POST", "/v1/citedesk/pilot/policy/resolve/extra"
+    )

@@ -517,3 +517,16 @@ in the protected recovery manifest. SQLite lifecycle tests, restore-helper unit
 tests, and the offboarding inventory checks pass. PostgreSQL execution tests
 are present but cannot run in this workspace because no `TEST_POSTGRES_ADMIN_URL`
 is configured. The full five-stage M4 synthetic rehearsal passed at `fd97ca9`; its mode-0600 receipt is `/workspace/M4-synthetic-rehearsal-fd97ca9.json` with evidence digest `1d52b73fdd28fbcc9993f1dddf189f36031bdb0dec431a164f14ed9ecc947fdd`.
+
+**M3 exact-purpose route increment (ADR-071):** CiteDesk policy resolution and
+grounding verification now have operation-specific preparation digests. Policy
+grants bind topic, timestamp, optional case identity, and normalized documents;
+grounding grants bind the full claim set and normalized documents. Execution
+checks the active tenant grant and appends its minimized use receipt atomically.
+Authenticated calls cannot fall back to the default corpus without a grant.
+The two prepare/execute route pairs are released from the hosted hold under
+those checks; all other CiteDesk route states remain unchanged. The OpenAPI
+contract and staging/production route matrix match the release. Focused
+CiteDesk, tenant-auth, purpose, and contract checks pass (26 tests). This is
+synthetic software evidence only; source authority, customer authorization,
+external-copy deletion, held-out outcomes, and M5 partner review remain open.

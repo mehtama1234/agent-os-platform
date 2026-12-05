@@ -99,10 +99,16 @@ HOSTED_SYNTHETIC_ROUTES = frozenset(
 HOSTED_ROUTE_EXACT_PURPOSE_CONTROLS = frozenset(
     {
         ("POST", "/v1/citedesk/pilot/query"),
+        ("POST", "/v1/citedesk/pilot/policy/resolve"),
+        ("POST", "/v1/citedesk/pilot/verify"),
     }
 )
 HOSTED_ROUTE_PREPARATION_ONLY = frozenset(
-    {("POST", "/v1/citedesk/pilot/query/prepare")}
+    {
+        ("POST", "/v1/citedesk/pilot/query/prepare"),
+        ("POST", "/v1/citedesk/pilot/policy/resolve/prepare"),
+        ("POST", "/v1/citedesk/pilot/verify/prepare"),
+    }
 )
 
 

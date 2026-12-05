@@ -30,6 +30,36 @@ HOSTED_PURPOSE_RESPONSE = {
     }
 }
 
+EXACT_EVALUATION_RESPONSES = {
+    200: {
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant-scoped evaluation results.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        }
+    },
+    403: {
+        "model": PilotError,
+        "description": "Exact active evaluation grant required for this operation snapshot",
+    },
+}
+
+PREPARATION_RESPONSES = {
+    200: {
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant-scoped preparation results.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        }
+    },
+    403: {
+        "model": PilotError,
+        "description": "Authenticated tenant mismatch",
+    },
+}
+
 _FIXTURE_PATH = (
     Path(__file__).resolve().parents[2]
     / "specs"
@@ -105,6 +135,20 @@ def query_snapshot_digest(
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def evaluation_snapshot_digest(
+    *, operation: str, scope: dict[str, Any], documents: list[dict[str, Any]]
+) -> str:
+    """Bind exact operation inputs and normalized source documents to a grant."""
+    payload = {
+        "format": "citedesk-evaluation-snapshot.v1",
+        "operation": operation,
+        "scope": scope,
+        "documents": documents,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def _corpus_from_override(documents: list[dict[str, Any]] | None) -> VersionedCorpus:
     if documents is not None:
         return VersionedCorpus(documents=documents)
@@ -130,20 +174,36 @@ class CiteDeskQueryPrepareRequest(BaseModel):
 
 class PolicyResolveRequest(BaseModel):
     tenant_id: str | None = None
-    topic: str = Field(..., min_length=1)
-    as_of: str = Field(..., min_length=1)
-    case_id: str | None = None
-    documents: list[dict[str, Any]] | None = None
+    topic: str = Field(..., min_length=1, max_length=256)
+    as_of: str = Field(..., min_length=1, max_length=128)
+    case_id: str | None = Field(default=None, max_length=256)
+    documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
     evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
 
 
 class VerifyGroundingRequest(BaseModel):
     tenant_id: str | None = None
-    claims: list[dict[str, Any]]
-    documents: list[dict[str, Any]] | dict[str, Any] | None = None
+    claims: list[dict[str, Any]] = Field(..., max_length=1000)
+    documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
     evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
+
+
+class PolicyResolvePrepareRequest(BaseModel):
+    tenant_id: str | None = None
+    source_ref: str = Field(..., min_length=1, max_length=256)
+    topic: str = Field(..., min_length=1, max_length=256)
+    as_of: str = Field(..., min_length=1, max_length=128)
+    case_id: str | None = Field(default=None, max_length=256)
+    documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
+
+
+class VerifyGroundingPrepareRequest(BaseModel):
+    tenant_id: str | None = None
+    source_ref: str = Field(..., min_length=1, max_length=256)
+    claims: list[dict[str, Any]] = Field(..., max_length=1000)
+    documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
 
 
 class CiteDeskEvidenceRequest(BaseModel):
@@ -176,30 +236,52 @@ def make_router(
     )
     dep = tenant_dep or _default_tenant
 
-    def authorized_documents(req, owner: str) -> tuple[list[dict[str, Any]] | None, str | None]:
-        """Bind caller-supplied source documents to an active exact evaluation grant."""
-        if req.documents is None:
-            return None, None
-        if purpose_consents is None:
-            raise HTTPException(status_code=503, detail="CiteDesk purpose consent is not configured")
-        if not req.source_ref or not req.evaluation_grant_id:
-            raise HTTPException(status_code=403, detail="An exact evaluation grant is required for supplied documents")
+    def evaluation_snapshot(req, operation: str, scope: dict[str, Any]):
+        """Normalize source rows and digest every input consumed by one operation."""
         try:
             if not isinstance(req.documents, list):
                 raise ValueError("supplied documents must be a list of source documents")
             documents = normalize_source_documents(req.documents)
-            digest = source_snapshot_digest(documents)
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        grant = purpose_consents.get(owner, req.evaluation_grant_id)
-        if (
-            grant is None
-            or grant["status"] != "active"
-            or grant["purpose"] != "evaluation"
-            or grant["source_ref"] != req.source_ref
-            or grant["source_sha256"] != digest
+        return documents, evaluation_snapshot_digest(
+            operation=operation, scope=scope, documents=documents
+        )
+
+    def authorized_documents(
+        req,
+        owner: str,
+        request: Request,
+        *,
+        operation: str,
+        scope: dict[str, Any],
+    ) -> tuple[list[dict[str, Any]] | None, str | None]:
+        """Atomically authorize and record an exact CiteDesk evaluation use."""
+        if req.documents is None:
+            if _is_auth_enforced(request):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Hosted CiteDesk evaluation requires supplied documents and an exact evaluation grant",
+                )
+            return None, None
+        if purpose_consents is None:
+            raise HTTPException(status_code=503, detail="CiteDesk purpose consent is not configured")
+        if not req.source_ref or not req.evaluation_grant_id:
+            raise HTTPException(status_code=403, detail="An exact evaluation grant is required for this operation")
+        documents, digest = evaluation_snapshot(req, operation, scope)
+        if not purpose_consents.authorize_and_record_use(
+            owner,
+            req.evaluation_grant_id,
+            purpose="evaluation",
+            source_ref=req.source_ref,
+            source_sha256=digest,
+            operation=operation,
+            snapshot_sha256=digest,
         ):
-            raise HTTPException(status_code=403, detail="Evaluation grant does not authorize this exact source snapshot")
+            raise HTTPException(
+                status_code=403,
+                detail="Evaluation grant does not authorize this exact CiteDesk operation snapshot",
+            )
         return documents, digest
 
     def query_snapshot(req) -> list[dict[str, Any]]:
@@ -364,7 +446,30 @@ def make_router(
             result.update(source_ref=req.source_ref, source_sha256=digest, purpose="evaluation")
         return result
 
-    @api.post("/policy/resolve", responses=HOSTED_PURPOSE_RESPONSE)
+    @api.post("/policy/resolve/prepare", responses=PREPARATION_RESPONSES)
+    def prepare_policy_resolution(
+        req: PolicyResolvePrepareRequest,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        """Digest an exact policy resolution request for purpose-grant creation."""
+        response.headers["Cache-Control"] = "no-store"
+        if req.tenant_id is not None:
+            _require_tenant_match(request, req.tenant_id, owner)
+        scope = {"topic": req.topic, "as_of": req.as_of, "case_id": req.case_id}
+        _documents, digest = evaluation_snapshot(
+            req, "citedesk.policy.resolve", scope
+        )
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else req.tenant_id,
+            "source_ref": req.source_ref,
+            "source_sha256": digest,
+            "document_count": len(req.documents),
+            "purpose_grants_required": ["evaluation"],
+        }
+
+    @api.post("/policy/resolve", responses=EXACT_EVALUATION_RESPONSES)
     def resolve_governing_policy(
         req: PolicyResolveRequest,
         request: Request,
@@ -372,11 +477,16 @@ def make_router(
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Resolve the governing policy revision active at a VaultOps case timestamp."""
+        response.headers["Cache-Control"] = "no-store"
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
-        if req.documents is not None:
-            response.headers["Cache-Control"] = "no-store"
-        documents, digest = authorized_documents(req, owner)
+        documents, digest = authorized_documents(
+            req,
+            owner,
+            request,
+            operation="citedesk.policy.resolve",
+            scope={"topic": req.topic, "as_of": req.as_of, "case_id": req.case_id},
+        )
         corpus = _corpus_from_override(documents)
         engine = MultiHopProvenanceEngine(corpus=corpus)
         try:
@@ -394,7 +504,30 @@ def make_router(
             resolved.update(source_ref=req.source_ref, source_sha256=digest, purpose="evaluation")
         return resolved
 
-    @api.post("/verify", responses=HOSTED_PURPOSE_RESPONSE)
+    @api.post("/verify/prepare", responses=PREPARATION_RESPONSES)
+    def prepare_grounding_verification(
+        req: VerifyGroundingPrepareRequest,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        """Digest exact claims and corpus inputs for evaluation-grant creation."""
+        response.headers["Cache-Control"] = "no-store"
+        if req.tenant_id is not None:
+            _require_tenant_match(request, req.tenant_id, owner)
+        _documents, digest = evaluation_snapshot(
+            req, "citedesk.verify", {"claims": req.claims}
+        )
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else req.tenant_id,
+            "source_ref": req.source_ref,
+            "source_sha256": digest,
+            "document_count": len(req.documents),
+            "claim_count": len(req.claims),
+            "purpose_grants_required": ["evaluation"],
+        }
+
+    @api.post("/verify", responses=EXACT_EVALUATION_RESPONSES)
     def verify_grounding(
         req: VerifyGroundingRequest,
         request: Request,
@@ -402,11 +535,16 @@ def make_router(
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Verify claim-to-span grounding and reject any ungrounded numeric or factual claim."""
+        response.headers["Cache-Control"] = "no-store"
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
-        if req.documents is not None:
-            response.headers["Cache-Control"] = "no-store"
-        documents, digest = authorized_documents(req, owner)
+        documents, digest = authorized_documents(
+            req,
+            owner,
+            request,
+            operation="citedesk.verify",
+            scope={"claims": req.claims},
+        )
         corpus_docs: Any = documents if documents is not None else load_default_pilot_corpus()
         result = verify_claim_grounding(claims=req.claims, corpus_docs=corpus_docs)
         if _is_auth_enforced(request):

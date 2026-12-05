@@ -141,8 +141,6 @@ def test_hosted_training_and_checkpoint_scoring_fail_closed_without_purpose_cons
         ("get", "/v1/trajectories/untrusted-trajectory-id"),
         ("post", "/v1/trajectory-splits"),
         ("get", "/v1/trajectory-splits/untrusted-split-id"),
-        ("post", "/v1/citedesk/pilot/policy/resolve"),
-        ("post", "/v1/citedesk/pilot/verify"),
         ("post", "/v1/citedesk/pilot/evidence/prepare"),
         ("post", "/v1/citedesk/pilot/evidence"),
         ("get", "/v1/citedesk/pilot/evidence/{evidence_id}"),
@@ -212,8 +210,6 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         ("post", "/v1/tito/ingest"),
         ("get", "/v1/tito/runs"),
         ("post", "/v1/tito/contextual-learner/evaluate"),
-        ("post", "/v1/citedesk/pilot/policy/resolve"),
-        ("post", "/v1/citedesk/pilot/verify"),
         ("post", "/v1/platform/closed-loop/run"),
         ("get", "/v1/platform/closed-loop/cycles"),
         ("post", "/v1/flywheel/fast-loop/propose"),
@@ -254,6 +250,16 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         assert "Cache-Control" in corpus_response["200"].get("headers", {}), label
     query_path = "/v1/citedesk/pilot/query"
     prepare_path = "/v1/citedesk/pilot/query/prepare"
+    exact_operations = (
+        (query_path, "MultiHopQueryRequest"),
+        ("/v1/citedesk/pilot/policy/resolve", "PolicyResolveRequest"),
+        ("/v1/citedesk/pilot/verify", "VerifyGroundingRequest"),
+    )
+    preparation_operations = (
+        (prepare_path, "CiteDeskQueryPrepareRequest"),
+        ("/v1/citedesk/pilot/policy/resolve/prepare", "PolicyResolvePrepareRequest"),
+        ("/v1/citedesk/pilot/verify/prepare", "VerifyGroundingPrepareRequest"),
+    )
     def without_titles(value):
         if isinstance(value, list):
             return [without_titles(item) for item in value]
@@ -266,16 +272,22 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         return value
 
     for schema, label in ((live, "live"), (contract["paths"], "contract")):
-        query_responses = schema[query_path]["post"]["responses"]
-        prepare_responses = schema[prepare_path]["post"]["responses"]
-        assert "503" not in query_responses, label
-        assert "403" in query_responses, label
-        assert "Cache-Control" in query_responses["200"].get("headers", {}), label
-        assert "503" not in prepare_responses, label
-        assert "Cache-Control" in prepare_responses["200"].get("headers", {}), label
-    for path in (corpus_path, query_path, prepare_path):
+        for path, _schema_name in exact_operations:
+            responses = schema[path]["post"]["responses"]
+            assert "503" not in responses, (label, path)
+            assert "403" in responses, (label, path)
+            assert "Cache-Control" in responses["200"].get("headers", {}), (label, path)
+        for path, _schema_name in preparation_operations:
+            responses = schema[path]["post"]["responses"]
+            assert "503" not in responses, (label, path)
+            assert "Cache-Control" in responses["200"].get("headers", {}), (label, path)
+    for path in (
+        corpus_path,
+        *(path for path, _ in exact_operations),
+        *(path for path, _ in preparation_operations),
+    ):
         assert without_titles(contract["paths"][path]) == without_titles(live[path])
-    for name in ("MultiHopQueryRequest", "CiteDeskQueryPrepareRequest"):
+    for _path, name in (*exact_operations, *preparation_operations):
         assert without_titles(contract["components"]["schemas"][name]) == without_titles(
             app.openapi()["components"]["schemas"][name]
         )
@@ -334,7 +346,10 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
         ("get", "/v1/citedesk/pilot/corpus"),
         ("post", "/v1/citedesk/pilot/query"),
         ("post", "/v1/citedesk/pilot/query/prepare"),
-        ("post", "/v1/citedesk/pilot/query/prepare"),
+        ("post", "/v1/citedesk/pilot/policy/resolve"),
+        ("post", "/v1/citedesk/pilot/policy/resolve/prepare"),
+        ("post", "/v1/citedesk/pilot/verify"),
+        ("post", "/v1/citedesk/pilot/verify/prepare"),
     }
     contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
     operations = []
@@ -681,24 +696,44 @@ def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
     })
     assert query_prepared.status_code == 200, query_prepared.text
     query_digest = query_prepared.json()["source_sha256"]
-    grant_id = uuid4().hex
     query_grant_id = uuid4().hex
-    common = {"documents": docs, "source_ref": source_ref, "evaluation_grant_id": grant_id}
-    query = {
-        "documents": docs,
-        "source_ref": source_ref,
-        "evaluation_grant_id": query_grant_id,
-        "question": "What is the refund cap?",
-    }
-    policy = {**common, "topic": "refund_cap", "as_of": "2026-06-01T00:00:00Z"}
-    verify = {**common, "claims": [{
+    policy_grant_id = uuid4().hex
+    verify_grant_id = uuid4().hex
+    claims = [{
         "claim": "Refund cap is $25.",
         "citations": [{
             "doc_id": "policy-v1",
             "sha256": hashlib.sha256(docs[0]["text"].encode()).hexdigest(),
             "span": docs[0]["text"],
         }],
-    }]}
+    }]
+    query = {
+        "documents": docs,
+        "source_ref": source_ref,
+        "evaluation_grant_id": query_grant_id,
+        "question": "What is the refund cap?",
+    }
+    policy_scope = {"topic": "refund_cap", "as_of": "2026-06-01T00:00:00Z"}
+    policy_prepared = api.post(
+        "/v1/citedesk/pilot/policy/resolve/prepare",
+        json={"source_ref": source_ref, **policy_scope, "documents": docs},
+    )
+    assert policy_prepared.status_code == 200, policy_prepared.text
+    policy_digest = policy_prepared.json()["source_sha256"]
+    policy = {
+        "documents": docs, "source_ref": source_ref,
+        "evaluation_grant_id": policy_grant_id, **policy_scope,
+    }
+    verify_prepared = api.post(
+        "/v1/citedesk/pilot/verify/prepare",
+        json={"source_ref": source_ref, "claims": claims, "documents": docs},
+    )
+    assert verify_prepared.status_code == 200, verify_prepared.text
+    verify_digest = verify_prepared.json()["source_sha256"]
+    verify = {
+        "documents": docs, "source_ref": source_ref,
+        "evaluation_grant_id": verify_grant_id, "claims": claims,
+    }
     requests = (
         ("/v1/citedesk/pilot/query", query),
         ("/v1/citedesk/pilot/policy/resolve", policy),
@@ -709,8 +744,9 @@ def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
         assert api.post(path, json=without_grant).status_code == 403
 
     for active_grant_id, active_digest in (
-        (grant_id, digest),
         (query_grant_id, query_digest),
+        (policy_grant_id, policy_digest),
+        (verify_grant_id, verify_digest),
     ):
         api.app.state.purpose_consents.create("alpha", "synthetic-operator", {
             "grant_id": active_grant_id,
@@ -724,9 +760,12 @@ def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
         authorized = api.post(path, json=payload)
         assert authorized.status_code == 200, authorized.text
         assert authorized.headers["cache-control"] == "no-store"
-        assert authorized.json()["source_sha256"] == (
-            query_digest if path == "/v1/citedesk/pilot/query" else digest
-        )
+        expected_digests = {
+            "/v1/citedesk/pilot/query": query_digest,
+            "/v1/citedesk/pilot/policy/resolve": policy_digest,
+            "/v1/citedesk/pilot/verify": verify_digest,
+        }
+        assert authorized.json()["source_sha256"] == expected_digests[path]
         assert authorized.json()["purpose"] == "evaluation"
 
     uses = api.app.state.purpose_consents.list_uses("alpha", query_grant_id)
@@ -735,6 +774,20 @@ def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
     assert uses[0]["snapshot_sha256"] == query_digest
     assert "What is the refund cap?" not in str(uses[0])
     assert "Refund cap is $25" not in str(uses[0])
+    policy_uses = api.app.state.purpose_consents.list_uses("alpha", policy_grant_id)
+    assert len(policy_uses) == 1
+    assert policy_uses[0]["operation"] == "citedesk.policy.resolve"
+    verify_uses = api.app.state.purpose_consents.list_uses("alpha", verify_grant_id)
+    assert len(verify_uses) == 1
+    assert verify_uses[0]["operation"] == "citedesk.verify"
+    assert api.post(
+        "/v1/citedesk/pilot/policy/resolve",
+        json={**policy, "as_of": "2026-07-01T00:00:00Z"},
+    ).status_code == 403
+    assert api.post(
+        "/v1/citedesk/pilot/verify",
+        json={**verify, "claims": [*claims, {"claim": "Unbound claim."}]},
+    ).status_code == 403
     configured_days = api.app.state.purpose_consents.retention_days.pop("alpha")
     assert api.post("/v1/citedesk/pilot/query", json=query).status_code == 403
     api.app.state.purpose_consents.retention_days["alpha"] = configured_days
@@ -873,6 +926,146 @@ def test_hosted_citedesk_query_requires_live_exact_snapshot_grant(tmp_path, monk
         )
         assert after_withdrawal.status_code == 403
         assert after_withdrawal.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_hosted_citedesk_policy_and_verify_bind_full_operation(tmp_path, monkeypatch, environment):
+    from uuid import uuid4
+
+    monkeypatch.setenv("AGENT_ENV", environment)
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"tenant-a":["Grantor"]}')
+    monkeypatch.setenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", '{"tenant-a":365}')
+    token = "tenant-a-evaluation-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///"
+        + (tmp_path / f"citedesk-exact-operations-{environment}.sqlite3").as_posix(),
+        {"tenant-a": {"Grantor": token}},
+    )
+    headers = {"Authorization": "Bearer " + token}
+    source_ref = "synthetic-policy-verify-v1"
+    documents = [{
+        "doc_id": "grant-policy-v1",
+        "text": "Synthetic policy sets a $25 cap for late delivery.",
+        "topic": "refund_cap",
+        "effective_from": "2026-01-01T00:00:00Z",
+        "effective_until": "2027-01-01T00:00:00Z",
+    }]
+    claims = [{
+        "claim": "The synthetic refund cap is $25.",
+        "citations": [{
+            "doc_id": "grant-policy-v1",
+            "sha256": hashlib.sha256(documents[0]["text"].encode()).hexdigest(),
+            "span": documents[0]["text"],
+        }],
+    }]
+    policy_scope = {
+        "topic": "refund_cap",
+        "as_of": "2026-06-01T00:00:00Z",
+        "case_id": "synthetic-case-42",
+    }
+    with TestClient(app) as client:
+        policy_prepare_body = {
+            "source_ref": source_ref, "documents": documents, **policy_scope,
+        }
+        verify_prepare_body = {
+            "source_ref": source_ref, "documents": documents, "claims": claims,
+        }
+        policy_prepared = client.post(
+            "/v1/citedesk/pilot/policy/resolve/prepare",
+            headers=headers,
+            json=policy_prepare_body,
+        )
+        verify_prepared = client.post(
+            "/v1/citedesk/pilot/verify/prepare",
+            headers=headers,
+            json=verify_prepare_body,
+        )
+        assert policy_prepared.status_code == verify_prepared.status_code == 200
+        assert policy_prepared.headers["cache-control"] == "no-store"
+        assert verify_prepared.headers["cache-control"] == "no-store"
+        assert policy_prepared.json()["purpose_grants_required"] == ["evaluation"]
+        assert verify_prepared.json()["purpose_grants_required"] == ["evaluation"]
+
+        policy_grant_id = uuid4().hex
+        verify_grant_id = uuid4().hex
+        for grant_id, digest in (
+            (policy_grant_id, policy_prepared.json()["source_sha256"]),
+            (verify_grant_id, verify_prepared.json()["source_sha256"]),
+        ):
+            created = client.post(
+                "/v1/consents/grants",
+                headers=headers,
+                json={
+                    "grant_id": grant_id,
+                    "purpose": "evaluation",
+                    "source_ref": source_ref,
+                    "source_sha256": digest,
+                    "agreement_ref": "synthetic-only",
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(days=10)).isoformat(),
+                },
+            )
+            assert created.status_code == 201, created.text
+
+        policy_payload = {
+            "source_ref": source_ref,
+            "evaluation_grant_id": policy_grant_id,
+            "documents": documents,
+            **policy_scope,
+        }
+        verify_payload = {
+            "source_ref": source_ref,
+            "evaluation_grant_id": verify_grant_id,
+            "documents": documents,
+            "claims": claims,
+        }
+        for route, payload, operation, grant_id, digest in (
+            ("/v1/citedesk/pilot/policy/resolve", policy_payload,
+             "citedesk.policy.resolve", policy_grant_id,
+             policy_prepared.json()["source_sha256"]),
+            ("/v1/citedesk/pilot/verify", verify_payload,
+             "citedesk.verify", verify_grant_id,
+             verify_prepared.json()["source_sha256"]),
+        ):
+            denied = client.post(route, headers=headers, json={
+                key: value for key, value in payload.items()
+                if key != "evaluation_grant_id"
+            })
+            assert denied.status_code == 403
+            assert denied.headers["cache-control"] == "no-store"
+            allowed = client.post(route, headers=headers, json=payload)
+            assert allowed.status_code == 200, allowed.text
+            assert allowed.headers["cache-control"] == "no-store"
+            assert allowed.json()["source_sha256"] == digest
+            uses = app.state.purpose_consents.list_uses("tenant-a", grant_id)
+            assert len(uses) == 1
+            assert uses[0]["operation"] == operation
+            assert uses[0]["snapshot_sha256"] == digest
+            assert claims[0]["claim"] not in str(uses[0])
+
+        changed_policy = client.post(
+            "/v1/citedesk/pilot/policy/resolve",
+            headers=headers,
+            json={**policy_payload, "as_of": "2026-07-01T00:00:00Z"},
+        )
+        changed_claims = client.post(
+            "/v1/citedesk/pilot/verify",
+            headers=headers,
+            json={**verify_payload, "claims": [*claims, {"claim": "Changed claim."}]},
+        )
+        assert changed_policy.status_code == changed_claims.status_code == 403
+        for grant_id in (policy_grant_id, verify_grant_id):
+            assert len(app.state.purpose_consents.list_uses("tenant-a", grant_id)) == 1
+        withdrawn = client.post(
+            f"/v1/consents/grants/{policy_grant_id}/withdraw",
+            headers=headers,
+            json={"reason": "synthetic exact-operation test withdrawal"},
+        )
+        assert withdrawn.status_code == 200
+        assert client.post(
+            "/v1/citedesk/pilot/policy/resolve",
+            headers=headers,
+            json=policy_payload,
+        ).status_code == 403
 
 
 def test_supplied_evaluation_and_ablation_data_require_exact_grant(api):
