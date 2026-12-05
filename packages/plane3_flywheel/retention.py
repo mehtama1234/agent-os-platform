@@ -243,6 +243,7 @@ async def purge_expired_forgeproof_bundles(
         source_ref = payload.get("source_ref")
         source_sha256 = payload.get("source_sha256")
         bindings = payload.get("purpose_grant_bindings")
+        has_linkage_fields = any((source_family_id, source_ref, source_sha256, bindings))
         binding_shape_valid = (
             isinstance(source_ref, str)
             and bool(source_ref)
@@ -262,7 +263,7 @@ async def purge_expired_forgeproof_bundles(
                 for binding in bindings
             )
         )
-        if isinstance(source_family_id, str) and source_family_id and (
+        if has_linkage_fields and (
             payload.get("proof_schema_version") != PROOF_SCHEMA_VERSION
             or not binding_shape_valid
         ):
@@ -271,7 +272,11 @@ async def purge_expired_forgeproof_bundles(
                 "proof_sha256": row.proof_sha256,
                 "proof_schema_version": payload.get("proof_schema_version"),
                 "created_at": row.created_at,
-                "source_family_id_sha256": sha256(source_family_id.encode()).hexdigest(),
+                "source_family_id_sha256": (
+                    sha256(source_family_id.encode()).hexdigest()
+                    if isinstance(source_family_id, str) and source_family_id
+                    else None
+                ),
                 "review_reason": "exact_source_grant_binding_missing_or_unsupported",
             })
         if row.retention_until is None:

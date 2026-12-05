@@ -158,7 +158,7 @@ async def run_purge(
             "expired trajectory integrity receipts deleted to hash-only immutable tombstones",
             "expired ForgeProof bundles deleted to hash-only immutable tombstones",
             "legacy ForgeProof deadlines assigned only from explicit tenant retention policy",
-            "source-family-linked ForgeProof bundles without exact v2 grant bindings listed for protected owner review",
+            "ForgeProof bundles with source-linkage fields but missing exact v2 grant bindings listed for protected owner review",
             "expired Closed-Loop and Fast-Loop product artifacts deleted to immutable hash tombstones",
             "legacy product artifact deadlines assigned only from explicit tenant retention policy",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",

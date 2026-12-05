@@ -29,6 +29,7 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
             ("expired", "tenant-a", "a" * 64, (now - timedelta(days=1)).isoformat()),
             ("active", "tenant-a", "b" * 64, (now + timedelta(days=1)).isoformat()),
             ("legacy", "tenant-a", "c" * 64, None),
+            ("unbound-no-family", "tenant-a", "6" * 64, (now + timedelta(days=1)).isoformat()),
             ("v2-linked", "tenant-a", "e" * 64, (now + timedelta(days=1)).isoformat()),
             ("other-tenant", "tenant-b", "d" * 64, (now - timedelta(days=1)).isoformat()),
         ]
@@ -57,6 +58,11 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
                             },
                         ],
                     }
+                elif bundle_id == "unbound-no-family":
+                    payload = {
+                        "source_ref": "synthetic-source",
+                        "source_sha256": "f" * 64,
+                    }
                 await connection.execute(
                     insert(forgeproof_bundles).values(
                         bundle_id=bundle_id,
@@ -83,10 +89,15 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
         assert dry_run["purged"] == 0
         assert dry_run["status"] == "review_required"
         assert dry_run["lineage_review"]["status"] == "review_required"
-        assert dry_run["lineage_review"]["candidate_count"] == 3
+        assert dry_run["lineage_review"]["candidate_count"] == 4
         assert {row["bundle_id"] for row in dry_run["lineage_review"]["candidates"]} == {
-            "expired", "active", "legacy"
+            "expired", "active", "legacy", "unbound-no-family"
         }
+        partial = next(
+            row for row in dry_run["lineage_review"]["candidates"]
+            if row["bundle_id"] == "unbound-no-family"
+        )
+        assert partial["source_family_id_sha256"] is None
         assert all(
             row["review_reason"] == "exact_source_grant_binding_missing_or_unsupported"
             for row in dry_run["lineage_review"]["candidates"]
@@ -94,7 +105,7 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
         hidden_legacy = ForgeProofPilotCage(
             db_path=tmp_path / "forgeproof-retention.db"
         ).list_bundles("tenant-a")
-        assert len(hidden_legacy) == 2
+        assert len(hidden_legacy) == 3
 
         applied_result = await run_purge(
             database_url,
@@ -138,7 +149,7 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
                     )
                 )
             ).mappings().all()
-        assert remaining_a == {"active", "legacy", "v2-linked"}
+        assert remaining_a == {"active", "legacy", "unbound-no-family", "v2-linked"}
         assert datetime.fromisoformat(legacy_deadline) > now
         assert len(tombstones) == 1
         assert tombstones[0]["bundle_id"] == "expired"
@@ -162,7 +173,7 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
         visible_bundles = ForgeProofPilotCage(
             db_path=tmp_path / "forgeproof-retention.db"
         ).list_bundles("tenant-a")
-        assert len(visible_bundles) == 3
+        assert len(visible_bundles) == 4
 
         beta = await purge_expired_forgeproof_bundles(
             journal.engine, "tenant-b", now=now, apply=True
