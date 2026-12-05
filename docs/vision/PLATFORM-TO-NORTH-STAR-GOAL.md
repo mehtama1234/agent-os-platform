@@ -453,3 +453,19 @@ withdrawal/restore tests. Its mode-0600 receipt is
 `e64b4d54c5f64f1d918feb2eeb58269faa9eb4ec68ad410d81cde8c539cf37d7`. Hosted
 PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
 partner study remain `not_run`.
+
+ADR-070 at commit `979a2dc` makes hosted CiteDesk query execution exact-grant
+controlled. `/query/prepare` returns a non-persistent digest of the question,
+normalized corpus, and hop bound; `/query` rechecks active tenant-scoped
+evaluation purpose and exact digest on every call. The fixed checked-in demo
+query remains the only ungranted case; changed prompts/hop limits, wrong purpose
+or source, tenant mismatch, and withdrawn grants fail closed. OpenAPI and
+staging/production route-matrix coverage were updated. A 108-test focused
+integration batch passed; the final OpenAPI alignment and no-store checks also
+passed. The end-to-end M4 synthetic rehearsal passed all five stages, with 59
+consent/withdrawal/retention/restore tests. Its mode-0600 receipt is
+`/workspace/M4-synthetic-rehearsal-979a2dc.json`, evidence digest
+`0d52ab241ae1e88b0569f70c89d761dac1a1f46257404a344a5f54379b7c603f`. Hosted
+PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
+partner study remain `not_run`. Durable per-grant query-use auditing remains
+open; the query route does not persist a per-grant usage receipt.
