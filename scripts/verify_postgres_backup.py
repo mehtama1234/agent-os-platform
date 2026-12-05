@@ -1508,6 +1508,14 @@ def _verify_restored_source_family_split_quarantine(
         withdrawn = set(connection.execute(
             withdrawal_query, (selected_tenants,) if selected_tenants else None
         ).fetchall())
+        registration_query = (
+            "SELECT tenant_id, source_family_id FROM source_family_registrations"
+        )
+        if selected_tenants:
+            registration_query += " WHERE tenant_id = ANY(%s)"
+        registered = set(connection.execute(
+            registration_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall())
 
         manifest_query = (
             "SELECT tenant_id, trajectory_id, manifest_sha256, manifest_json, purged_at "
@@ -1597,6 +1605,7 @@ def _verify_restored_source_family_split_quarantine(
     vaultops_receipt_candidates = []
     closed_loop_candidates = []
     closed_loop_unbound_candidates = []
+    closed_loop_lineage_review_candidates = []
     review_candidates = []
     active_split_count = 0
     active_manifest_count = 0
@@ -1763,16 +1772,27 @@ def _verify_restored_source_family_split_quarantine(
             )
 
     for tenant_id, cycle_id, family_id, payload_json, retention_until in closed_loop_rows:
-        if not isinstance(family_id, str) or not family_id:
+        if not isinstance(family_id, str) or not family_id.strip():
             closed_loop_unbound_candidates.append((tenant_id, cycle_id))
+            closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
+            review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
+            continue
+        if len(family_id) > 256:
+            closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
             review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
             continue
         try:
             payload = json.loads(payload_json)
         except (TypeError, json.JSONDecodeError):
+            closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
             review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
             continue
         if not isinstance(payload, dict) or payload.get("source_family_id") != family_id:
+            closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
+            review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
+            continue
+        if (tenant_id, family_id) not in registered:
+            closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
             review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
             continue
         if (tenant_id, family_id) in withdrawn:
@@ -2096,6 +2116,14 @@ def _verify_restored_source_family_split_quarantine(
         "closed_loop_unbound_candidate_count": len(closed_loop_unbound_candidates),
         "closed_loop_unbound_candidate_ids_sha256": hashlib.sha256(
             json.dumps(sorted(closed_loop_unbound_candidates), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "closed_loop_lineage_review_candidate_count": len(
+            closed_loop_lineage_review_candidates
+        ),
+        "closed_loop_lineage_review_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted(closed_loop_lineage_review_candidates), separators=(",", ":")
+            ).encode()
         ).hexdigest(),
         "grouped_splits_purged": sum(map(len, quarantined_split_ids.values())),
         "lineage_review_candidate_count": len(review_candidates),

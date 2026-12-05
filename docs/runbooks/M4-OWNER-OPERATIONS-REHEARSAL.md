@@ -227,7 +227,9 @@ hashed family ID, never the transaction payload. Missing, malformed, or
 mismatched bindings, unregistered families, and cycles left behind after a
 family withdrawal remain unresolved and make the aggregate purge status
 `review_required`. Do not infer a family or release the hosted route while
-review remains open. Restore quarantine also blocks unbound cycle lineage.
+review remains open. Restore quarantine blocks release for malformed,
+unregistered, or unbound cycle lineage and reports a digest of the cycle IDs
+requiring review.
 Also inspect `tito_inactive_grant_payloads`: apply only after reviewing its
 candidate key digest, provider-response count, and lineage-review counts. The
 report must flag unbound TITO payloads rather than infer their source grants.

@@ -589,9 +589,11 @@ study remain `not_run`.
 withdrawal purges matching cycles to immutable product-artifact tombstones, and
 restore quarantine blocks unresolved legacy lineage. The owner retention report
 now validates both row/payload bindings and the tenant registry/withdrawal
-state. Missing, malformed, mismatched, unregistered, or withdrawal-stale
-families appear with minimized identifiers and digests and propagate as
-`review_required`.
+state. Restore quarantine also checks cycle references against the restored
+tenant registry and blocks release on missing, malformed, mismatched, or
+unregistered lineage, with cycle-ID digests in its report. Missing, malformed,
+mismatched, unregistered, or withdrawal-stale families in the retention sweep
+appear with minimized identifiers and digests and propagate as `review_required`.
 The M4 runbook and retention inventory specify authoritative owner review and
 keep hosted Closed-Loop held while review is open. Syntax compilation and
 `git diff --check` passed; tests were not run in this increment. This closes a
