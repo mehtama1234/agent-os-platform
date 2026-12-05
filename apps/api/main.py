@@ -95,6 +95,14 @@ from .runtime_config import (
 HOSTED_SYNTHETIC_ROUTES = frozenset(
     {("GET", "/v1/citedesk/pilot/corpus")}
 )
+HOSTED_ROUTE_EXACT_PURPOSE_CONTROLS = frozenset(
+    {
+        ("POST", "/v1/citedesk/pilot/query"),
+    }
+)
+HOSTED_ROUTE_PREPARATION_ONLY = frozenset(
+    {("POST", "/v1/citedesk/pilot/query/prepare")}
+)
 
 
 def hosted_purpose_consent_required(environment: str, method: str, path: str) -> bool:
@@ -106,7 +114,11 @@ def hosted_purpose_consent_required(environment: str, method: str, path: str) ->
     if environment not in {"staging", "production"}:
         return False
     method = method.upper()
-    if (method, path) in HOSTED_SYNTHETIC_ROUTES:
+    if (
+        (method, path) in HOSTED_SYNTHETIC_ROUTES
+        or (method, path) in HOSTED_ROUTE_EXACT_PURPOSE_CONTROLS
+        or (method, path) in HOSTED_ROUTE_PREPARATION_ONLY
+    ):
         return False
 
     def under(prefix: str) -> bool:
@@ -719,6 +731,7 @@ def create_app(url=None, access=None):
                     "/v1/source-families/",
                     "/v1/consents/grants",
                     "/v1/operator/provider-deletion-evidence",
+                    "/v1/citedesk/pilot",
                 )
             ):
                 response.headers["Cache-Control"] = "no-store"

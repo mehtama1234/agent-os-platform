@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from hashlib import sha256
 import json
 from pathlib import Path
 from typing import Any
@@ -79,6 +80,31 @@ def load_default_pilot_corpus() -> VersionedCorpus:
     return VersionedCorpus(documents=docs)
 
 
+def load_default_question() -> str:
+    """Return the checked-in corpus question allowed as a synthetic demo."""
+    default_question = (
+        "What is Acme Corp's total off-balance-sheet debt including subsidiary guarantees?"
+    )
+    if _FIXTURE_PATH.exists():
+        fx = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))
+        return fx.get("question", default_question)
+    return default_question
+
+
+def query_snapshot_digest(
+    *, question: str, documents: list[dict[str, Any]], max_hops: int
+) -> str:
+    """Bind evaluation authorization to the exact query prompt, corpus, and bounds."""
+    payload = {
+        "format": "citedesk-query-snapshot.v1",
+        "question": question,
+        "documents": documents,
+        "max_hops": max_hops,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def _corpus_from_override(documents: list[dict[str, Any]] | None) -> VersionedCorpus:
     if documents is not None:
         return VersionedCorpus(documents=documents)
@@ -87,10 +113,18 @@ def _corpus_from_override(documents: list[dict[str, Any]] | None) -> VersionedCo
 
 class MultiHopQueryRequest(BaseModel):
     tenant_id: str | None = None
-    question: str = Field(..., min_length=1)
-    documents: list[dict[str, Any]] | None = None
+    question: str = Field(..., min_length=1, max_length=4096)
+    documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
     evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
+    max_hops: int = Field(default=4, ge=1, le=8)
+
+
+class CiteDeskQueryPrepareRequest(BaseModel):
+    tenant_id: str | None = None
+    source_ref: str = Field(min_length=1, max_length=256)
+    question: str = Field(..., min_length=1, max_length=4096)
+    documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
     max_hops: int = Field(default=4, ge=1, le=8)
 
 
@@ -168,6 +202,53 @@ def make_router(
             raise HTTPException(status_code=403, detail="Evaluation grant does not authorize this exact source snapshot")
         return documents, digest
 
+    def query_snapshot(req) -> list[dict[str, Any]]:
+        if req.documents is not None:
+            try:
+                return normalize_source_documents(req.documents)
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return [
+            document.to_dict()
+            for document in load_default_pilot_corpus().all_documents()
+        ]
+
+    def authorize_query(req, owner: str):
+        """Require exact prompt/corpus scope except for the fixed synthetic demo."""
+        if (
+            req.documents is None
+            and req.question == load_default_question()
+            and req.source_ref is None
+            and req.evaluation_grant_id is None
+        ):
+            return None, None
+        if not req.source_ref or not req.evaluation_grant_id:
+            raise HTTPException(
+                status_code=403,
+                detail="An exact evaluation grant is required for this CiteDesk query",
+            )
+        if purpose_consents is None:
+            raise HTTPException(
+                status_code=503, detail="CiteDesk purpose consent is not configured"
+            )
+        documents = query_snapshot(req)
+        digest = query_snapshot_digest(
+            question=req.question, documents=documents, max_hops=req.max_hops
+        )
+        grant = purpose_consents.get(owner, req.evaluation_grant_id)
+        if (
+            grant is None
+            or grant["status"] != "active"
+            or grant["purpose"] != "evaluation"
+            or grant["source_ref"] != req.source_ref
+            or grant["source_sha256"] != digest
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Evaluation grant does not authorize this exact CiteDesk query snapshot",
+            )
+        return documents, digest
+
     @api.get(
         "/corpus",
         responses={
@@ -178,7 +259,11 @@ def make_router(
                         "schema": {"type": "string", "example": "no-store"},
                     }
                 }
-            }
+            },
+            403: {
+                "model": PilotError,
+                "description": "Authenticated tenant mismatch",
+            },
         },
     )
     def get_pilot_corpus(
@@ -192,14 +277,8 @@ def make_router(
         if tenant_id is not None:
             _require_tenant_match(request, tenant_id, owner)
         corpus = load_default_pilot_corpus()
-        default_question = (
-            "What is Acme Corp's total off-balance-sheet debt including subsidiary guarantees?"
-        )
-        if _FIXTURE_PATH.exists():
-            fx = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))
-            default_question = fx.get("question", default_question)
         result: dict[str, Any] = {
-            "default_question": default_question,
+            "default_question": load_default_question(),
             "default_policy_topic": "refund_cap",
             "documents": [doc.to_dict() for doc in corpus.all_documents()],
         }
@@ -207,7 +286,63 @@ def make_router(
             result["tenant_id"] = owner
         return result
 
-    @api.post("/query", responses=HOSTED_PURPOSE_RESPONSE)
+    @api.post(
+        "/query/prepare",
+        responses={
+            200: {
+                "headers": {
+                    "Cache-Control": {
+                        "description": "Prevents caching of tenant-scoped response data.",
+                        "schema": {"type": "string", "example": "no-store"},
+                    }
+                }
+            },
+            403: {
+                "model": PilotError,
+                "description": "Authenticated tenant mismatch",
+            },
+        },
+    )
+    def prepare_query_snapshot(
+        req: CiteDeskQueryPrepareRequest,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        """Digest an exact query/corpus snapshot so its owner can grant evaluation."""
+        response.headers["Cache-Control"] = "no-store"
+        if req.tenant_id is not None:
+            _require_tenant_match(request, req.tenant_id, owner)
+        documents = query_snapshot(req)
+        return {
+            "tenant_id": owner if _is_auth_enforced(request) else req.tenant_id,
+            "source_ref": req.source_ref,
+            "source_sha256": query_snapshot_digest(
+                question=req.question,
+                documents=documents,
+                max_hops=req.max_hops,
+            ),
+            "document_count": len(documents),
+            "purpose_grants_required": ["evaluation"],
+        }
+
+    @api.post(
+        "/query",
+        responses={
+            200: {
+                "headers": {
+                    "Cache-Control": {
+                        "description": "Prevents caching of tenant-scoped response data.",
+                        "schema": {"type": "string", "example": "no-store"},
+                    }
+                }
+            },
+            403: {
+                "model": PilotError,
+                "description": "Exact active evaluation grant required for this query snapshot",
+            },
+        },
+    )
     def query_multihop_provenance(
         req: MultiHopQueryRequest,
         request: Request,
@@ -215,11 +350,10 @@ def make_router(
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Run multi-hop cross-reference resolution and return SHA-256 pinned citations."""
+        response.headers["Cache-Control"] = "no-store"
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
-        if req.documents is not None:
-            response.headers["Cache-Control"] = "no-store"
-        documents, digest = authorized_documents(req, owner)
+        documents, digest = authorize_query(req, owner)
         corpus = _corpus_from_override(documents)
         engine = MultiHopProvenanceEngine(corpus=corpus)
         result = engine.answer_with_citations(question=req.question, max_hops=req.max_hops)

@@ -19,12 +19,13 @@ Keep the hosted path policy in a pure, testable route classifier used by the
 middleware. Build the route matrix from the actual registered FastAPI routes and
 exercise each method/path pair in staging with tenant authentication. Protected
 operations must return 503 with `Cache-Control: no-store`. Exact exceptions are
-the fixed, checked-in CiteDesk synthetic corpus read, trajectory revocation, the
-tenant VaultOps kill switch, and RL-job interruption. The synthetic corpus
-endpoint is tenant-authenticated and marked `no-store`; all endpoints that
-accept supplied documents or claims remain held unless their exact-source grant
-checks are reached. The same policy is available in local development, while
-staging and production stay equivalent and fail closed for every other route.
+the fixed, checked-in CiteDesk synthetic corpus read and the query-preparation
+and exact-grant-controlled query routes defined by ADR-070. Both CiteDesk
+read/query responses are tenant-authenticated and `no-store`. The write-safe
+trajectory revocation, VaultOps kill switch, and RL-job interruption remain
+available. The same route-specific rules apply in local development, while
+staging and production stay equivalent and fail closed for every other route in
+the protected data-bearing namespaces.
 
 ## Consequences
 
@@ -33,6 +34,8 @@ staging and production stay equivalent and fail closed for every other route.
   expectation alongside its exact-purpose controls.
 - The static CiteDesk corpus is synthetic fixture content; this exception does
   not apply to requests containing user-supplied questions, claims, or documents.
+- Query preparation and exact request-time evaluation authorization are defined
+  and tested by ADR-070.
 - This proves application policy coverage only. It does not qualify live
   consent, hosted operations, partner authority, or external deletion.
 - No hosted gate is relaxed by this decision.
