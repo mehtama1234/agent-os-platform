@@ -14,9 +14,135 @@ from packages.core.database import (
     tito_requests,
     tito_turns,
 )
+from .purpose_consent import purpose_consent_grants, purpose_consent_withdrawals
 
 
 _TITO_PURPOSES = {"inference", "provider_processing", "retention"}
+
+
+async def _reconcile_pending_completion(
+    engine,
+    tenant_id: str,
+    run_id: str,
+    turn_index: int,
+    bindings: list[dict],
+    *,
+    now: str,
+) -> str:
+    """Scrub a settled local completion when its exact grants are inactive."""
+    async with engine.begin() as connection:
+        await set_tenant_context(connection, tenant_id)
+        request = (
+            await connection.execute(
+                select(tito_requests)
+                .where(
+                    tito_requests.c.tenant_id == tenant_id,
+                    tito_requests.c.run_id == run_id,
+                    tito_requests.c.turn_index == turn_index,
+                )
+                .with_for_update()
+            )
+        ).mappings().one_or_none()
+        if (
+            request is None
+            or request["status"] != "pending"
+            or request["purged_at"] is not None
+            or request["purpose_grant_bindings"] != bindings
+        ):
+            return "resolved"
+
+        inactive = False
+        for binding in sorted(bindings, key=lambda item: item["grant_id"]):
+            grant = (
+                await connection.execute(
+                    select(purpose_consent_grants)
+                    .where(
+                        purpose_consent_grants.c.tenant_id == tenant_id,
+                        purpose_consent_grants.c.grant_id == binding["grant_id"],
+                    )
+                    .with_for_update()
+                )
+            ).mappings().one_or_none()
+            withdrawal = (
+                await connection.execute(
+                    select(purpose_consent_withdrawals.c.grant_id).where(
+                        purpose_consent_withdrawals.c.tenant_id == tenant_id,
+                        purpose_consent_withdrawals.c.grant_id == binding["grant_id"],
+                    )
+                )
+            ).scalar_one_or_none()
+            if (
+                grant is None
+                or grant["purpose"] != binding["purpose"]
+                or grant["source_ref"] != binding["source_ref"]
+                or grant["source_sha256"] != binding["source_sha256"]
+            ):
+                return "review_required"
+            try:
+                expires_at = datetime.fromisoformat(grant["expires_at"])
+            except (TypeError, ValueError):
+                return "review_required"
+            if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+                return "review_required"
+            inactive = inactive or withdrawal is not None or (
+                expires_at.astimezone(timezone.utc) <= datetime.fromisoformat(now)
+            )
+        if not inactive:
+            return "pending"
+
+        turn = (
+            await connection.execute(
+                select(tito_turns.c.run_id).where(
+                    tito_turns.c.tenant_id == tenant_id,
+                    tito_turns.c.run_id == run_id,
+                    tito_turns.c.turn_index == turn_index,
+                )
+            )
+        ).scalar_one_or_none()
+        if turn is not None:
+            return "pending"
+
+        provider_call = (
+            await connection.execute(
+                select(tito_provider_calls)
+                .where(
+                    tito_provider_calls.c.tenant_id == tenant_id,
+                    tito_provider_calls.c.request_id == request["upstream_request_id"],
+                )
+                .with_for_update()
+            )
+        ).mappings().one_or_none()
+        if provider_call is None or provider_call["status"] == "dispatching":
+            return "pending"
+        if provider_call["status"] not in {"succeeded", "expired", "abandoned", "ambiguous"}:
+            return "review_required"
+        if provider_call["status"] == "succeeded":
+            await connection.execute(
+                update(tito_provider_calls)
+                .where(
+                    tito_provider_calls.c.tenant_id == tenant_id,
+                    tito_provider_calls.c.request_id == request["upstream_request_id"],
+                    tito_provider_calls.c.status == "succeeded",
+                )
+                .values(status="expired", response_payload=None, updated_at=now)
+            )
+        await connection.execute(
+            update(tito_requests)
+            .where(
+                tito_requests.c.tenant_id == tenant_id,
+                tito_requests.c.run_id == run_id,
+                tito_requests.c.turn_index == turn_index,
+                tito_requests.c.status == "pending",
+                tito_requests.c.purged_at.is_(None),
+            )
+            .values(
+                status="failed",
+                purged_at=now,
+                updated_at=now,
+                purpose_grant_bindings=None,
+            )
+        )
+        return "ambiguous" if provider_call["status"] in {"ambiguous", "abandoned"} else "scrubbed"
 
 
 async def purge_tito_turns_for_inactive_grants(
@@ -135,6 +261,8 @@ async def purge_tito_turns_for_inactive_grants(
             candidates.append(row)
 
     pending_completion_keys = []
+    pending_reconcile_candidates = []
+    ambiguous_provider_keys = []
     for request in pending_requests:
         bindings = request.purpose_grant_bindings
         if not isinstance(bindings, list):
@@ -172,7 +300,7 @@ async def purge_tito_turns_for_inactive_grants(
             continue
         if grant_id is not None:
             if any(binding["grant_id"] == grant_id for binding in bindings):
-                pending_completion_keys.append((request.run_id, request.turn_index))
+                pending_reconcile_candidates.append((request, bindings))
             continue
         inactive = False
         malformed = False
@@ -197,7 +325,30 @@ async def purge_tito_turns_for_inactive_grants(
             lineage_review += 1
             pending_completion_keys.append((request.run_id, request.turn_index))
         elif inactive:
-            pending_completion_keys.append((request.run_id, request.turn_index))
+            pending_reconcile_candidates.append((request, bindings))
+
+    if apply:
+        for request, bindings in pending_reconcile_candidates:
+            outcome = await _reconcile_pending_completion(
+                engine,
+                tenant_id,
+                request.run_id,
+                request.turn_index,
+                bindings,
+                now=purged_at,
+            )
+            key = (request.run_id, request.turn_index)
+            if outcome in {"pending", "review_required"}:
+                pending_completion_keys.append(key)
+                if outcome == "review_required":
+                    lineage_review += 1
+            elif outcome == "ambiguous":
+                ambiguous_provider_keys.append(key)
+    else:
+        pending_completion_keys.extend(
+            (request.run_id, request.turn_index)
+            for request, _bindings in pending_reconcile_candidates
+        )
 
     candidate_keys = sorted((row.run_id, row.turn_index) for row in candidates)
     provider_candidate_count = 0
@@ -292,8 +443,14 @@ async def purge_tito_turns_for_inactive_grants(
                 purged_keys.append((row.run_id, row.turn_index))
 
     pending_completion_keys = sorted(pending_completion_keys)
+    ambiguous_provider_keys = sorted(ambiguous_provider_keys)
     review_required = bool(
-        unbound or lineage_review or grant_check_errors or changed or pending_completion_keys
+        unbound
+        or lineage_review
+        or grant_check_errors
+        or changed
+        or pending_completion_keys
+        or ambiguous_provider_keys
     )
     return {
         "status": "review_required" if review_required else "complete",
@@ -318,6 +475,10 @@ async def purge_tito_turns_for_inactive_grants(
         "pending_completion_count": len(pending_completion_keys),
         "pending_completion_keys_sha256": sha256(
             json.dumps(pending_completion_keys, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "ambiguous_provider_outcome_count": len(ambiguous_provider_keys),
+        "ambiguous_provider_outcome_keys_sha256": sha256(
+            json.dumps(ambiguous_provider_keys, separators=(",", ":")).encode()
         ).hexdigest(),
         "mode": "apply" if apply else "dry_run",
         "preserved": [

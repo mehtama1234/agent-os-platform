@@ -611,6 +611,11 @@ header in the OpenAPI contract. Static Python compilation, YAML parsing, and
 `git diff --check` pass; tests were not run. This is response privacy for
 existing operations, not a route-gate release or hosted readiness evidence.
 
+TITO responses now receive the same runtime no-store enforcement for all route
+statuses; the router documents the header for successful responses and common
+errors. This closes response-cache behavior only and does not release hosted
+TITO.
+
 **M3 CiteDesk registry-binding increment:** persisted evidence writes now fail
 closed unless the exact tenant source-family ID is registered and not
 withdrawn. Reads recheck registration and withdrawal before returning
@@ -643,7 +648,15 @@ reusing a prior result under a different grant set. Grant withdrawal reports
 pending completion counts and hashed candidate keys for in-flight reconciliation;
 it returns `202` until pending cleanup clears on a repeated withdrawal check.
 Withdrawal and retention scrubs also clear grant bindings from expired request
-records while preserving no-replay identities.
+records while preserving no-replay identities. Settled contract-invalid
+provider responses are cleared and tombstoned; transport failures remain
+pending for explicit ambiguity reconciliation. Withdrawal retry now scrubs
+settled successful provider responses, leaves dispatching calls pending, and
+returns a separate review count for ambiguous or abandoned provider outcomes.
+Settled contract-invalid results are tombstoned and scrubbed, while transport
+errors remain pending. The TITO router now advertises `no-store` for successful
+and common error responses, with runtime middleware covering all route
+responses.
 Static Python compilation and `git diff --check` pass; tests were not run.
 Provider operations already in flight still need settlement and local-cache
 reconciliation, so this change does not claim hosted revocation readiness or

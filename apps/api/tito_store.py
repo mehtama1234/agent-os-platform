@@ -232,7 +232,11 @@ class TitoTurnStore:
                     & (tito_requests.c.run_id == run_id)
                     & (tito_requests.c.turn_index == turn_index)
                 )
-                request = (await connection.execute(select(tito_requests).where(where))).mappings().one_or_none()
+                request = (
+                    await connection.execute(
+                        select(tito_requests).where(where).with_for_update()
+                    )
+                ).mappings().one_or_none()
                 if (
                     request is None
                     or request["request_hash"] != request_hash
@@ -305,6 +309,58 @@ class TitoTurnStore:
             if stored is None:
                 raise DuplicateTurn
             return stored
+
+    async def fail_contract_completion(
+        self,
+        engine: AsyncEngine,
+        tenant_id: str,
+        run_id: str,
+        turn_index: int,
+        request_hash: str,
+        request_id: str,
+    ) -> bool:
+        """Tombstone a settled, contract-invalid completion and clear its local response."""
+        now = datetime.now(timezone.utc).isoformat()
+        async with engine.begin() as connection:
+            await set_tenant_context(connection, tenant_id)
+            where = (
+                (tito_requests.c.tenant_id == tenant_id)
+                & (tito_requests.c.run_id == run_id)
+                & (tito_requests.c.turn_index == turn_index)
+            )
+            request = (
+                await connection.execute(
+                    select(tito_requests).where(where).with_for_update()
+                )
+            ).mappings().one_or_none()
+            if (
+                request is None
+                or request["request_hash"] != request_hash
+                or request["upstream_request_id"] != request_id
+                or request["status"] != "pending"
+                or request["purged_at"] is not None
+            ):
+                return False
+            await connection.execute(
+                update(tito_provider_calls)
+                .where(
+                    tito_provider_calls.c.tenant_id == tenant_id,
+                    tito_provider_calls.c.request_id == request_id,
+                    tito_provider_calls.c.status == "succeeded",
+                )
+                .values(status="expired", response_payload=None, updated_at=now)
+            )
+            await connection.execute(
+                update(tito_requests)
+                .where(where)
+                .values(
+                    status="failed",
+                    purged_at=now,
+                    updated_at=now,
+                    purpose_grant_bindings=None,
+                )
+            )
+        return True
 
     async def record(self, engine: AsyncEngine, tenant_id: str, turn: dict[str, Any]) -> None:
         async with engine.begin() as connection:

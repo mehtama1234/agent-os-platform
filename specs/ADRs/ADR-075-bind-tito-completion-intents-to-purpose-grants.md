@@ -24,6 +24,9 @@ payload purge.
 - If a provider completion returns after a grant is inactive, do not persist
   its turn. Clear a successful local provider response, tombstone the completion
   request against replay, and return an unavailable result.
+- If a completion returns a settled but contract-invalid response, clear the
+  local successful response and tombstone its request identity. Keep transport
+  failures pending because the provider outcome may be ambiguous.
 - When a turn is scrubbed for withdrawal or expiry, clear the durable intent's
   grant bindings while preserving its request hash and upstream no-replay
   identity.
@@ -32,6 +35,11 @@ payload purge.
   cleanup is `review_required`; retrying the idempotent withdrawal rechecks it.
   Keep cleanup under review until operations settle and local cache state is
   reconciled.
+- On retry, if a pending completion's provider call is already `succeeded`,
+  scrub the response and tombstone the request. If the provider call is
+  `dispatching` or absent, leave it pending. `ambiguous` or operator-abandoned
+  calls are tombstoned locally but remain an explicit provider-outcome review
+  item.
 - Preserve unbound historical and synthetic local rows for retention review;
   this does not make them available to governed hosted reads.
 - Keep hosted TITO routes held pending owner authority, approved retention,

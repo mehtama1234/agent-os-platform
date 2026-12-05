@@ -157,9 +157,11 @@ withdrawal. HTTP `202` means the grant is revoked but TITO cleanup remains
 nonzero pending count means a provider operation crossed the withdrawal
 boundary. Repeat the idempotent withdrawal request until cleanup returns
 `200` with status `complete` after the in-flight operation settles. If the
-count is zero but status remains `review_required`, reconcile the reported
-lineage findings with the owner before retrying. Do not infer that a zero count
-proves provider-side deletion.
+`X-TITO-Provider-Outcome-Needs-Review` count is nonzero, a provider call is
+ambiguous or was abandoned; reconcile it with the named provider operator and
+repeat withdrawal after recording the resolution. If both counts are zero but
+status remains `review_required`, reconcile the reported lineage findings with
+the owner. Do not infer that zero counts prove provider-side deletion.
 The durable capture transaction rechecks and locks all three exact grants;
 grant withdrawal takes the same grant-row lock. If a completion returns after
 revocation, the turn is not persisted, the local provider response is cleared,
@@ -167,6 +169,9 @@ its grant bindings are removed from the expired request record, and its request
 identity is tombstoned against resampling. This does not resolve
 provider-side work that is still in flight; keep cleanup under review until the
 provider operation settles and its local cache state is reconciled.
+A settled contract-invalid completion also clears its local cached response
+and tombstones the identity. Transport failures remain pending until provider
+state is reconciled because dispatch outcome may be ambiguous.
 Export the protected provider checkpoint worklist with
 `python3 -m scripts.export_provider_checkpoint_worklist --tenant TENANT --out /secure/path/worklist.json`.
 Use the stable `worklist_sha256` printed by that command (it excludes the

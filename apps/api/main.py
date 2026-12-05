@@ -761,6 +761,7 @@ def create_app(url=None, access=None):
                     "/v1/consents/grants",
                     "/v1/operator/provider-deletion-evidence",
                     "/v1/citedesk/pilot",
+                    "/v1/tito",
                 )
             ):
                 response.headers["Cache-Control"] = "no-store"
@@ -943,6 +944,8 @@ def create_app(url=None, access=None):
                     "X-Review-Events-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Completion-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Completion-Keys-SHA256": {"schema": {"type": "string"}},
+                    "X-TITO-Provider-Outcome-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Provider-Outcome-Keys-SHA256": {"schema": {"type": "string"}},
                     "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
                 }
             },
@@ -952,6 +955,8 @@ def create_app(url=None, access=None):
                     "Cache-Control": {"schema": {"type": "string"}},
                     "X-TITO-Completion-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Completion-Keys-SHA256": {"schema": {"type": "string"}},
+                    "X-TITO-Provider-Outcome-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Provider-Outcome-Keys-SHA256": {"schema": {"type": "string"}},
                     "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
                 },
             },
@@ -986,6 +991,12 @@ def create_app(url=None, access=None):
                 "pending_completion_keys_sha256"
             ]
             response.headers["X-TITO-Cleanup-Status"] = tito_cleanup["status"]
+            response.headers["X-TITO-Provider-Outcome-Needs-Review"] = str(
+                tito_cleanup["ambiguous_provider_outcome_count"]
+            )
+            response.headers["X-TITO-Provider-Outcome-Keys-SHA256"] = tito_cleanup[
+                "ambiguous_provider_outcome_keys_sha256"
+            ]
             if tito_cleanup["status"] != "complete":
                 response.status_code = 202
         if citedesk_evidence_store is not None:

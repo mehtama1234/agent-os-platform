@@ -31,7 +31,25 @@ HOSTED_PURPOSE_RESPONSES = {
     503: {
         "model": PilotError,
         "description": "Hosted TITO data handling is disabled until purpose-specific consent is enforced",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching tenant-scoped TITO data and errors.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        },
     }
+}
+TITO_NO_STORE_RESPONSE = {
+    "headers": {
+        "Cache-Control": {
+            "description": "Prevents caching tenant-scoped TITO responses.",
+            "schema": {"type": "string", "example": "no-store"},
+        }
+    }
+}
+TITO_NO_STORE_ERROR_RESPONSES = {
+    status_code: TITO_NO_STORE_RESPONSE
+    for status_code in (400, 401, 403, 404, 409, 410, 422, 429, 500, 502, 503)
 }
 
 _gateway = TitoGateway(
@@ -92,7 +110,11 @@ def _completion_request_material(
 ) -> dict[str, Any]:
     identity = adapter.identity
     if identity is None:
-        raise HTTPException(status_code=503, detail="Inference provider identity is not qualified")
+        raise HTTPException(
+            status_code=503,
+            detail="Inference provider identity is not qualified",
+            headers={"Cache-Control": "no-store"},
+        )
     return {
         "provider": identity.provider,
         "model": identity.model,
@@ -113,7 +135,11 @@ def _completion_request_sha256(request_material: dict[str, Any]) -> str:
             allow_nan=False,
         ).encode()
     except (TypeError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail="TITO request parameters must be finite JSON values") from exc
+        raise HTTPException(
+            status_code=422,
+            detail="TITO request parameters must be finite JSON values",
+            headers={"Cache-Control": "no-store"},
+        ) from exc
     return hashlib.sha256(canonical).hexdigest()
 
 
@@ -332,7 +358,13 @@ _DEMO_HOLDOUT_CASES = [
 def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     """Create the TITO Gateway router wired with an optional tenant auth dependency."""
     api = APIRouter(
-        prefix="/v1/tito", tags=["tito-gateway"], responses=HOSTED_PURPOSE_RESPONSES
+        prefix="/v1/tito",
+        tags=["tito-gateway"],
+        responses={
+            **TITO_NO_STORE_ERROR_RESPONSES,
+            **HOSTED_PURPOSE_RESPONSES,
+            200: TITO_NO_STORE_RESPONSE,
+        },
     )
     dep = tenant_dep or _default_tenant
 
@@ -390,7 +422,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 headers={"Cache-Control": "no-store"},
             ) from exc
         except DuplicateTurn as exc:
-            raise HTTPException(status_code=409, detail="TITO turn already exists; refresh the run before retrying.") from exc
+            raise HTTPException(
+                status_code=409,
+                detail="TITO turn already exists; refresh the run before retrying.",
+                headers={"Cache-Control": "no-store"},
+            ) from exc
         _run_owners[result["run_id"]] = tenant
 
     def _require_next_turn(turns: list[dict[str, Any]] | None, turn_index: int) -> None:
@@ -398,7 +434,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             return
         expected = turns[-1]["turn_index"] + 1 if turns else 0
         if turn_index != expected:
-            raise HTTPException(status_code=409, detail="TITO turns must be appended in order; refresh the run before retrying.")
+            raise HTTPException(
+                status_code=409,
+                detail="TITO turns must be appended in order; refresh the run before retrying.",
+                headers={"Cache-Control": "no-store"},
+            )
 
     @api.post("/completions/prepare")
     def prepare_tito_completion(
@@ -413,7 +453,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             _require_tenant_match(request, body.tenant_id, owner)
         adapter: HttpTitoProxy | None = getattr(request.app.state, "tito_proxy", None)
         if adapter is None or not adapter.capabilities.tito_ready:
-            raise HTTPException(status_code=503, detail="No TITO-qualified inference adapter is configured.")
+            raise HTTPException(
+                status_code=503,
+                detail="No TITO-qualified inference adapter is configured.",
+                headers={"Cache-Control": "no-store"},
+            )
         request_material = _completion_request_material(body, adapter)
         return {
             "tenant_id": owner if _is_auth_enforced(request) else body.tenant_id,
@@ -437,7 +481,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         response.headers["Cache-Control"] = "no-store"
         adapter: HttpTitoProxy | None = getattr(request.app.state, "tito_proxy", None)
         if adapter is None or not adapter.capabilities.tito_ready:
-            raise HTTPException(status_code=503, detail="No TITO-qualified inference adapter is configured.")
+            raise HTTPException(
+                status_code=503,
+                detail="No TITO-qualified inference adapter is configured.",
+                headers={"Cache-Control": "no-store"},
+            )
         if body.tenant_id is not None:
             _require_tenant_match(request, body.tenant_id, owner)
         if _is_auth_enforced(request) and body.run_id in _run_owners and _run_owners[body.run_id] != owner:
@@ -473,6 +521,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 raise HTTPException(
                     status_code=403,
                     detail="Active exact-source inference, provider-processing, and retention grants are required",
+                    headers={"Cache-Control": "no-store"},
                 )
             grant_bindings.append({
                 "purpose": purpose,
@@ -506,11 +555,16 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                     headers={"Cache-Control": "no-store"},
                 ) from exc
             except IdempotencyConflict as exc:
-                raise HTTPException(status_code=409, detail="TITO turn request identity was reused with different input.") from exc
+                raise HTTPException(
+                    status_code=409,
+                    detail="TITO turn request identity was reused with different input.",
+                    headers={"Cache-Control": "no-store"},
+                ) from exc
             if completion_state.status == "payload_expired":
                 raise HTTPException(
                     status_code=410,
                     detail="This TITO turn payload expired; its request identity is retained to prevent resampling.",
+                    headers={"Cache-Control": "no-store"},
                 )
             if completion_state.status == "succeeded":
                 cached_result = dict(completion_state.result or {})
@@ -532,10 +586,34 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 tenant_id=owner,
             )
         except TitoContractError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            if journal is not None and completion_state is not None:
+                try:
+                    await _turn_store.fail_contract_completion(
+                        journal.engine,
+                        owner,
+                        body.run_id,
+                        body.turn_index,
+                        request_hash,
+                        completion_state.request_id,
+                    )
+                except Exception as cleanup_exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="TITO completion cleanup is pending; do not replay this request",
+                        headers={"Cache-Control": "no-store"},
+                    ) from cleanup_exc
+            raise HTTPException(
+                status_code=422,
+                detail=str(exc),
+                headers={"Cache-Control": "no-store"},
+            ) from exc
         except Exception as exc:
             # Do not expose provider response bodies, credentials, or request payloads.
-            raise HTTPException(status_code=502, detail="Trusted inference provider request failed.") from exc
+            raise HTTPException(
+                status_code=502,
+                detail="Trusted inference provider request failed.",
+                headers={"Cache-Control": "no-store"},
+            ) from exc
         result["source_ref"] = body.source_ref
         result["source_sha256"] = request_hash
         result["purpose_grant_bindings"] = grant_bindings
@@ -549,6 +627,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 raise HTTPException(
                     status_code=410,
                     detail="This TITO turn payload expired; its request identity is retained to prevent resampling.",
+                    headers={"Cache-Control": "no-store"},
                 ) from exc
             except InactivePurposeGrant as exc:
                 raise HTTPException(
@@ -557,7 +636,11 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                     headers={"Cache-Control": "no-store"},
                 ) from exc
             except (DuplicateTurn, IdempotencyConflict) as exc:
-                raise HTTPException(status_code=409, detail="TITO completion could not be committed; retry the identical request.") from exc
+                raise HTTPException(
+                    status_code=409,
+                    detail="TITO completion could not be committed; retry the identical request.",
+                    headers={"Cache-Control": "no-store"},
+                ) from exc
         else:
             await _persist_turn(request, owner, result)
         if _is_auth_enforced(request):
