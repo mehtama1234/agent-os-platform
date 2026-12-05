@@ -22,6 +22,11 @@ COST_CATEGORIES = (
     "human_review",
     "integration_support",
 )
+REVIEW_TIME_CATEGORIES = (
+    "support_seconds",
+    "finance_operating_seconds",
+    "finance_adjudication_seconds",
+)
 OUTCOMES = ("verified", "unresolved", "reversed", "not_verified")
 CENT = Decimal("0.01")
 MAX_CASES = 128
@@ -91,12 +96,17 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
     seen: set[str] = set()
     counts = {outcome: 0 for outcome in OUTCOMES}
     category_totals = {category: Decimal("0") for category in COST_CATEGORIES}
+    review_time_totals = {category: 0 for category in REVIEW_TIME_CATEGORIES}
+    review_time_presence: set[bool] = set()
     evidence = []
 
     for case in cases:
         if not isinstance(case, dict):
             raise ValueError("Each case must be a JSON object")
-        if set(case) != {"case_ref", "outcome", "adjudication_ref", "costs"}:
+        if set(case) not in (
+            {"case_ref", "outcome", "adjudication_ref", "costs"},
+            {"case_ref", "outcome", "adjudication_ref", "costs", "reviewer_time"},
+        ):
             raise ValueError("Each case must contain only the documented ledger fields")
         case_ref = _reference(case.get("case_ref"), "case_ref")
         if case_ref in seen:
@@ -120,15 +130,49 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
             evidence_ref = _reference(item.get("evidence_ref"), f"{category}.evidence_ref")
             category_totals[category] += amount
             cost_evidence[category] = evidence_ref
-        counts[outcome] += 1
-        evidence.append(
-            {
-                "case_ref": case_ref,
-                "outcome": outcome,
-                "adjudication_ref": adjudication_ref,
-                "cost_evidence": cost_evidence,
+        has_review_time = "reviewer_time" in case
+        review_time_presence.add(has_review_time)
+        reviewer_time = None
+        if has_review_time:
+            raw_reviewer_time = case["reviewer_time"]
+            expected_time_fields = {
+                name
+                for category in REVIEW_TIME_CATEGORIES
+                for name in (category, f"{category.removesuffix('_seconds')}_evidence_ref")
             }
-        )
+            if (
+                not isinstance(raw_reviewer_time, dict)
+                or set(raw_reviewer_time) != expected_time_fields
+            ):
+                raise ValueError(
+                    "reviewer_time must include seconds and evidence references for "
+                    "support, finance operating, and finance adjudication time"
+                )
+            reviewer_time = {}
+            for category in REVIEW_TIME_CATEGORIES:
+                seconds = raw_reviewer_time[category]
+                if type(seconds) is not int or seconds < 0:
+                    raise ValueError("Reviewer time must be nonnegative integer seconds")
+                evidence_key = f"{category.removesuffix('_seconds')}_evidence_ref"
+                reviewer_time[category] = seconds
+                reviewer_time[evidence_key] = _reference(
+                    raw_reviewer_time[evidence_key],
+                    f"{category}.evidence_ref",
+                )
+                review_time_totals[category] += seconds
+        counts[outcome] += 1
+        row = {
+            "case_ref": case_ref,
+            "outcome": outcome,
+            "adjudication_ref": adjudication_ref,
+            "cost_evidence": cost_evidence,
+        }
+        if reviewer_time is not None:
+            row["reviewer_time"] = reviewer_time
+        evidence.append(row)
+
+    if len(review_time_presence) > 1:
+        raise ValueError("Reviewer time must be reported for every case or none")
 
     total_cost = sum(category_totals.values(), Decimal("0"))
     ledger_sha256 = hashlib.sha256(
@@ -141,7 +185,7 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
         else None
     )
     return {
-        "format": "vaultops-cost-per-verified-resolution/v1",
+        "format": "vaultops-cost-per-verified-resolution/v2",
         "study_id": study_id,
         "snapshot_sha256": snapshot_sha256,
         "ledger_sha256": ledger_sha256,
@@ -155,6 +199,10 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
             category: _money(category_totals[category])
             for category in COST_CATEGORIES
         },
+        "reviewer_time_status": "reported" if True in review_time_presence else "not_reported",
+        "reviewer_time_seconds_by_category": (
+            review_time_totals if True in review_time_presence else None
+        ),
         "total_eligible_attempt_cost_usd": _money(total_cost),
         "independently_verified_resolutions": verified,
         "cost_per_verified_resolution_usd": _money(ratio) if ratio is not None else None,

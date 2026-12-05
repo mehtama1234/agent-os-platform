@@ -95,6 +95,15 @@ Define error families before unblinding. Report counts against the eligible deno
 
 Attach the protected, complete per-case cost ledger and `scripts/pilot_economics.py` output by opaque reference and digest. Include costs for unresolved, reversed, failed, and not-verified eligible attempts. Separate one-time study adjudication effort from recurring production review cost. If verified resolutions are zero, report cost per resolution as undefined.
 
+The ledger's optional `reviewer_time` object is required for an M5 report. Record
+nonnegative integer seconds and an evidence reference per case for
+`support_seconds`, `finance_operating_seconds`, and
+`finance_adjudication_seconds`. Report every eligible case or none; mixed
+coverage is invalid. Keep study adjudication time separate from operating
+review time. The calculator totals each category but does not authenticate its
+time evidence; absent time data is `not_reported` and leaves this M5 criterion
+open.
+
 ## 6. Operations and withdrawal evidence
 
 Link each rehearsal receipt, operator, timestamp, revision, and result. These must be owner-operated against the hosted candidate before any partner cohort is loaded.
