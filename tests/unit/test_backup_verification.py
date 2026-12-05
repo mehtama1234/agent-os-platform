@@ -35,7 +35,12 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
     monkeypatch.setattr(
         verify_postgres_backup,
         "_purge_restored_training_jobs",
-        lambda *_: {"jobs_checked": 3, "jobs_purged": 0, "quarantined_job_ids": {}},
+        lambda *_: {
+            "jobs_checked": 3,
+            "jobs_purged": 0,
+            "quarantined_job_ids": {},
+            "quarantined_invalidation_keys": {},
+        },
     )
     monkeypatch.setattr(
         verify_postgres_backup,
@@ -246,6 +251,9 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
     assert report["jobs_checked"] == 1
     assert report["jobs_purged"] == 1
     assert report["quarantined_job_ids"] == {"tenant-a": {"job-expired-job"}}
+    assert report["quarantined_invalidation_keys"] == {
+        "tenant-a": {("expired-job", "source-a")}
+    }
     update_params = next(params for statement, params in statements if statement.startswith("UPDATE run_journal"))
     tombstone = json.loads(update_params[0])
     assert tombstone["payload_purged"] is True

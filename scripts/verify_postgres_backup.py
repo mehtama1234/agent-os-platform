@@ -215,6 +215,7 @@ def _tenant_fingerprint(
     snapshot_id: str | None = None,
     *,
     quarantined_job_ids: dict[str, set[str]] | None = None,
+    quarantined_invalidation_keys: dict[str, set[tuple[str, str]]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
     from psycopg import sql
@@ -254,6 +255,13 @@ def _tenant_fingerprint(
                             table_name == "run_journal"
                             and len(row) > 1
                             and row[1] in (quarantined_job_ids or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if (
+                            table_name == "training_invalidations"
+                            and len(row) > 2
+                            and (row[1], row[2])
+                            in (quarantined_invalidation_keys or {}).get(tenant_id, set())
                         ):
                             continue
                         payload = json.dumps(
@@ -472,6 +480,7 @@ def _purge_restored_training_jobs(admin_url: str, database: str) -> dict:
     now = datetime.now(timezone.utc)
     purged_at = now.isoformat()
     purged_job_ids: dict[str, set[str]] = {}
+    purged_invalidation_keys: dict[str, set[tuple[str, str]]] = {}
     report = {"jobs_checked": 0, "jobs_purged": 0}
     with _connect_pg(admin_url, database) as connection:
         grants = {}
@@ -547,6 +556,9 @@ def _purge_restored_training_jobs(admin_url: str, database: str) -> dict:
                         source["training_grant_id"], source["source_sha256"], purged_at, reason,
                     ),
                 )
+                purged_invalidation_keys.setdefault(tenant, set()).add(
+                    (job_id, source["run_id"])
+                )
             digest_value = lambda value: hashlib.sha256(
                 json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
             ).hexdigest()
@@ -582,6 +594,7 @@ def _purge_restored_training_jobs(admin_url: str, database: str) -> dict:
             report["jobs_purged"] += 1
         connection.commit()
     report["quarantined_job_ids"] = purged_job_ids
+    report["quarantined_invalidation_keys"] = purged_invalidation_keys
     return report
 
 
@@ -799,6 +812,9 @@ def main() -> int:
                 tables,
                 source_snapshot,
                 quarantined_job_ids=quarantine_report["quarantined_job_ids"],
+                quarantined_invalidation_keys=quarantine_report[
+                    "quarantined_invalidation_keys"
+                ],
             )
             _quarantine_scratch_access(
                 args.admin_url, scratch, application.username, release=True
@@ -810,6 +826,9 @@ def main() -> int:
                 tenants,
                 tables,
                 quarantined_job_ids=quarantine_report["quarantined_job_ids"],
+                quarantined_invalidation_keys=quarantine_report[
+                    "quarantined_invalidation_keys"
+                ],
             )
             if restored_state != expected_state:
                 raise RuntimeError("restored tenant row counts or digests differ from the source")
