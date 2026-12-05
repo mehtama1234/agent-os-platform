@@ -28,6 +28,7 @@ from packages.core.database import (
     tito_turns,
     trajectory_integrity_receipts,
     trajectory_integrity_receipt_tombstones,
+    source_family_registrations,
 )
 from apps.api.telemetry import PilotTelemetry, study_telemetry, study_telemetry_legacy
 from apps.api.service_telemetry import (
@@ -71,7 +72,8 @@ from packages.plane3_flywheel.vaultops_receipts import (
     vaultops_adjudication_tombstones,
 )
 from packages.plane3_flywheel.training_consent import TrainingInvalidationStore
-from sqlalchemy import insert, select
+from packages.plane3_flywheel.source_family_registry import SourceFamilyRegistry
+from sqlalchemy import insert, select, update
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
 from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
 from packages.products.forgeproof.pilot_cage import ForgeProofPilotCage
@@ -483,6 +485,50 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             assert consent_store.create(
                 "tenant-a", "operator-a", consent_grant
             )["status"] == "withdrawn"
+            family_registry = SourceFamilyRegistry(journal.engine)
+            family_members = [
+                {
+                    "product": product,
+                    "record_id": f"postgres-{product}",
+                    "record_digest": str(index) * 64,
+                    "record_version": "synthetic-v1",
+                    "source_ref": f"postgres-source-{product}",
+                    "source_sha256": str(index + 4) * 64,
+                }
+                for index, product in enumerate(
+                    ("forgeproof", "vaultops", "citedesk", "scottystudio"), start=1
+                )
+            ]
+            registered_family = await family_registry.register(
+                "tenant-a",
+                "postgres-family-fixture",
+                authority_ref="synthetic-owner-record",
+                authority_sha256="d" * 64,
+                registered_by="operator-a",
+                members=family_members,
+            )
+            assert registered_family["status"] == "active"
+            assert registered_family["member_records_resolved"] is False
+            assert await family_registry.get("tenant-b", "postgres-family-fixture") is None
+            with pytest.raises(Exception, match="append-only"):
+                async with journal.engine.begin() as connection:
+                    await set_tenant_context(connection, "tenant-a")
+                    await connection.execute(
+                        update(source_family_registrations)
+                        .where(
+                            source_family_registrations.c.tenant_id == "tenant-a",
+                            source_family_registrations.c.source_family_id
+                            == "postgres-family-fixture",
+                        )
+                        .values(authority_ref="tampered")
+                    )
+            withdrawn_family = await family_registry.withdraw(
+                "tenant-a",
+                "postgres-family-fixture",
+                withdrawn_by="operator-a",
+                reason="synthetic RLS and immutability fixture",
+            )
+            assert withdrawn_family["status"] == "withdrawn"
             with pytest.raises(Exception, match="purpose consent records are immutable"):
                 with pilot.connect("tenant-a") as connection:
                     connection.execute(

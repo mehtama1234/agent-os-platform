@@ -84,7 +84,7 @@ consent, adjudication, external deletion, or measured business value.
 | Gate | State | What clears it |
 |---|---|---|
 | Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | GitHub Actions run #89 passes the restore fixture, tenant offboarding, ADR-038 current-worklist evidence binding, and all other CI jobs. Hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
-| M3 trajectory evidence index | Repo-only receipts exist; ADR-031 adds manifest-bound receipt expiry and hash-tombstone purge. ADR-032 adds tenant-approved ForgeProof deadlines and retention tombstones. ADR-049 binds linked ForgeProof proofs to exact evaluation/retention grants, rechecks authority, purges v2 bundles to withdrawal tombstones, and gates linked bundle reads on both grants. Legacy, partial, and malformed payloads appear in a minimized owner `lineage_review` inventory and fail closed for governed/read access; inventory does not infer grants or source validity. ADR-050 defines the next repo implementation: an owner-attested immutable source-family registry resolved against exact product records, with external provenance remaining a separate independently reviewed claim. Manifest-only helpers keep eligibility disabled and verified denominator at zero. Backup/export deletion, external authority, and verified eligibility remain open | Registry migration and RLS, per-product member resolution and revocation/restore matrix; external provenance, deletion through backups/exports, grouped held-out evaluation, and calibrated reporting |
+| M3 trajectory evidence index | Repo-only receipts exist; ADR-031 adds manifest-bound receipt expiry and hash-tombstone purge. ADR-032 adds tenant-approved ForgeProof deadlines and retention tombstones. ADR-049 binds linked ForgeProof proofs to exact evaluation/retention grants, rechecks authority, purges v2 bundles to withdrawal tombstones, and gates linked bundle reads on both grants. Legacy, partial, and malformed payloads appear in a minimized owner `lineage_review` inventory and fail closed for governed/read access; inventory does not infer grants or source validity. ADR-050's initial persistence slice adds append-only tenant-scoped registration, member, and withdrawal tables with PostgreSQL forced RLS and SQLite isolation. The store hashes owner declarations and explicitly reports product-record resolution and external provenance as unverified; it is not yet integrated into the trajectory verifier or admission controls. Manifest-only helpers keep eligibility disabled and verified denominator at zero. Backup/export deletion, external authority, and verified eligibility remain open | Owner-authorized API, server-side resolution against all four persisted product stores, receipt rechecks, revocation/restore fanout; external provenance, deletion through backups/exports, grouped held-out evaluation, and calibrated reporting |
 | M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests, full local checks, and GitHub Actions run #49. No provider account or customer data has been accessed. | Account-owner read-only scope verification and completeness/freshness/cohort rehearsal |
 | Data retention and revocation | Application-side purge/revocation, restore quarantine, current-worklist-bound provider evidence intake/review (ADR-038), owner custody attestation (ADR-039), study-scoped telemetry cleanup (ADR-048), and an explicit legacy-counter purge horizon pass synthetic CI through run #47529105724. These software records do not establish provider deletion, offsite custody controls, or external-copy deletion. | Hosted owner rehearsal and independent evidence for each provider, backup, log, and export copy; complete remaining store/route fanout and compare-and-delete checks |
 | SLO alerting and incident operations | Tenant metrics and configurable thresholds now have a signed webhook outbox with retry and tenant RLS; named on-call and hosted exercises remain open | Delivery/retry tests, approved receiver, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
@@ -152,13 +152,16 @@ archive-bound custody. This completes the repository-owned M4 field kit, not the
 hosted rehearsal: account-owner scopes, approved alert receiver, named on-call,
 hosted restore, provider cleanup, and external-copy deletion remain open.
 
-**Next repo-owned platform work:** implement ADR-050's source-family registry
-end to end: tenant persistence and immutability, owner-authorized registration,
-exact per-product record resolution, integrity-receipt rechecks, revocation and
-restore quarantine, and positive/negative tenant-RLS acceptance coverage. Then
-extend the route matrix to each operation's exact source digest, purpose, active
-grant, and withdrawal behavior. Keep hosted data routes fail-closed until the
-software matrix passes and external authority is independently verified.
+**Next repo-owned platform work:** finish ADR-050's source-family registry:
+add the named-owner registration and withdrawal API, resolve each registration
+against all four persisted product stores, recheck family membership from
+integrity receipts, and fan withdrawal into receipts and grouped splits with
+restore quarantine. The base tables, idempotent claim store, append-only guards,
+and tenant isolation are implemented; this foundation does not mark members
+resolved or enable eligibility. Then extend the route matrix to each operation's
+exact source digest, purpose, active grant, and withdrawal behavior. Keep hosted
+data routes fail-closed until the software matrix passes and external authority
+is independently verified.
 
 **Additional M3 route-gate slice (ADR-040):** VaultOps write-intent reads,
 execution, reconciliation, chaos simulation, and reset now fail closed in

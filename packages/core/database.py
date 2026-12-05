@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     Column,
+    CheckConstraint,
     Integer,
     MetaData,
     PrimaryKeyConstraint,
@@ -47,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "62fa9c1d4e80"
+SCHEMA_REVISION = "a3506e12c98f"
 
 metadata = MetaData()
 records = Table(
@@ -163,6 +164,75 @@ trajectory_integrity_receipt_tombstones = Table(
     Column("receipt_sha256", String(64), nullable=False),
     Column("purged_at", String(40), nullable=False),
     PrimaryKeyConstraint("tenant_id", "receipt_id"),
+)
+
+source_family_registrations = Table(
+    "source_family_registrations",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("source_family_id", String(256), nullable=False),
+    Column("authority_ref", String(512), nullable=False),
+    Column("authority_sha256", String(64), nullable=False),
+    Column("registered_by", String(256), nullable=False),
+    Column("registered_at", String(40), nullable=False),
+    Column("registration_sha256", String(64), nullable=False),
+    CheckConstraint(
+        "length(authority_sha256) = 64", name="ck_source_family_authority_digest_length"
+    ),
+    CheckConstraint(
+        "length(registration_sha256) = 64", name="ck_source_family_registration_digest_length"
+    ),
+    PrimaryKeyConstraint("tenant_id", "source_family_id"),
+)
+
+source_family_members = Table(
+    "source_family_members",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("source_family_id", String(256), nullable=False),
+    Column("product", String(32), nullable=False),
+    Column("record_id", String(256), nullable=False),
+    Column("record_digest", String(64), nullable=False),
+    Column("record_version", String(128), nullable=False),
+    Column("source_ref", String(256)),
+    Column("source_sha256", String(64)),
+    CheckConstraint(
+        "product IN ('forgeproof', 'vaultops', 'citedesk', 'scottystudio')",
+        name="ck_source_family_member_product",
+    ),
+    CheckConstraint(
+        "length(record_digest) = 64", name="ck_source_family_member_digest_length"
+    ),
+    CheckConstraint(
+        "(source_ref IS NULL AND source_sha256 IS NULL) OR "
+        "(source_ref IS NOT NULL AND source_sha256 IS NOT NULL AND length(source_sha256) = 64)",
+        name="ck_source_family_member_source_binding_pair",
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "source_family_id"],
+        ["source_family_registrations.tenant_id", "source_family_registrations.source_family_id"],
+    ),
+    PrimaryKeyConstraint("tenant_id", "source_family_id", "product", "record_id"),
+    UniqueConstraint("tenant_id", "product", "record_id"),
+)
+
+source_family_withdrawals = Table(
+    "source_family_withdrawals",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("source_family_id", String(256), nullable=False),
+    Column("withdrawn_by", String(256), nullable=False),
+    Column("withdrawn_at", String(40), nullable=False),
+    Column("reason", String(1024), nullable=False),
+    Column("withdrawal_sha256", String(64), nullable=False),
+    CheckConstraint(
+        "length(withdrawal_sha256) = 64", name="ck_source_family_withdrawal_digest_length"
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "source_family_id"],
+        ["source_family_registrations.tenant_id", "source_family_registrations.source_family_id"],
+    ),
+    PrimaryKeyConstraint("tenant_id", "source_family_id"),
 )
 
 fast_loop_patches = Table(

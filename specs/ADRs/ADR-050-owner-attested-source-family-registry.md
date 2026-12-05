@@ -56,9 +56,13 @@ ineligible and are reported for owner review.
   persisted records, rather than relying on matching caller-declared strings.
 - Family membership and authority references become tenant-scoped governed
   records with retention, revocation, restore, and tombstone requirements.
-- The first implementation phase must add the migration, RLS/SQLite isolation,
-  immutable registry operations, per-product member resolution, receipt
-  rechecks, revocation fanout, and a positive/negative route and restore matrix.
+- The initial implementation adds tenant-isolated registration, member, and
+  withdrawal persistence plus append-only guards and idempotent owner-claim
+  storage. It explicitly reports member records as unresolved. The registry is
+  not yet consumed by the trajectory verifier and cannot affect eligibility.
+- The remaining implementation must add named-owner API operations,
+  per-product member resolution, receipt rechecks, revocation fanout, and a
+  positive/negative route and restore matrix.
 - Repository tests prove software behavior only. Account-owner authority,
   external provenance, partner approval, and M5 outcomes remain external gates.
 

@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timezone
+
+import pytest
+from sqlalchemy import delete, update
+from sqlalchemy.exc import IntegrityError
+
+from packages.core.database import Journal, set_tenant_context, source_family_registrations
+from packages.plane3_flywheel.source_family_registry import (
+    SourceFamilyConflict,
+    SourceFamilyRegistry,
+)
+
+
+def _members():
+    return [
+        {
+            "product": product,
+            "record_id": f"record-{product}",
+            "record_digest": str(index) * 64,
+            "record_version": "v1",
+            "source_ref": f"source-{product}",
+            "source_sha256": str(index + 4) * 64,
+        }
+        for index, product in enumerate(
+            ("forgeproof", "vaultops", "citedesk", "scottystudio"), start=1
+        )
+    ]
+
+
+def test_source_family_registration_is_immutable_tenant_scoped_and_fail_closed(tmp_path):
+    async def scenario():
+        journal = Journal("sqlite+aiosqlite:///" + (tmp_path / "families.db").as_posix())
+        await journal.open()
+        registry = SourceFamilyRegistry(journal.engine)
+        members = _members()
+        created = await registry.register(
+            "tenant-a",
+            "family-a",
+            authority_ref="owner-record-1",
+            authority_sha256="a" * 64,
+            registered_by="named-owner",
+            members=members,
+        )
+        assert created["status"] == "active"
+        assert created["owner_attestation_recorded"] is True
+        assert created["member_records_resolved"] is False
+        assert created["external_provenance_verified"] is False
+        assert len(created["members"]) == 4
+
+        replay = await registry.register(
+            "tenant-a",
+            "family-a",
+            authority_ref="owner-record-1",
+            authority_sha256="a" * 64,
+            registered_by="named-owner",
+            members=list(reversed(members)),
+        )
+        assert replay["registration_sha256"] == created["registration_sha256"]
+        assert (await registry.get("tenant-b", "family-a")) is None
+
+        resolved = await registry.resolve("tenant-a", "family-a", members)
+        assert resolved["status"] == "registered_claim_match"
+        assert resolved["member_records_resolved"] is False
+        assert resolved["external_provenance_verified"] is False
+        changed = [dict(member) for member in members]
+        changed[0]["record_digest"] = "f" * 64
+        assert (await registry.resolve("tenant-a", "family-a", changed))["status"] == "claim_mismatch"
+
+        with pytest.raises(SourceFamilyConflict):
+            await registry.register(
+                "tenant-a",
+                "family-a",
+                authority_ref="different-owner-record",
+                authority_sha256="b" * 64,
+                registered_by="named-owner",
+                members=members,
+            )
+        with pytest.raises(SourceFamilyConflict):
+            await registry.register(
+                "tenant-a",
+                "family-b",
+                authority_ref="owner-record-2",
+                authority_sha256="c" * 64,
+                registered_by="named-owner",
+                members=members,
+            )
+
+        withdrawn = await registry.withdraw(
+            "tenant-a",
+            "family-a",
+            withdrawn_by="named-owner",
+            reason="owner withdrew synthetic family authority",
+        )
+        assert withdrawn["status"] == "withdrawn"
+        assert (await registry.resolve("tenant-a", "family-a", members))["status"] == "revoked"
+        with pytest.raises(IntegrityError):
+            async with journal.engine.begin() as connection:
+                await set_tenant_context(connection, "tenant-a")
+                await connection.execute(
+                    update(source_family_registrations)
+                    .where(source_family_registrations.c.source_family_id == "family-a")
+                    .values(authority_ref="mutated")
+                )
+        with pytest.raises(IntegrityError):
+            async with journal.engine.begin() as connection:
+                await set_tenant_context(connection, "tenant-a")
+                await connection.execute(
+                    delete(source_family_registrations).where(
+                        source_family_registrations.c.source_family_id == "family-a"
+                    )
+                )
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_source_family_registration_rejects_malformed_authority_and_members(tmp_path):
+    async def scenario():
+        journal = Journal("sqlite+aiosqlite:///" + (tmp_path / "invalid-families.db").as_posix())
+        await journal.open()
+        registry = SourceFamilyRegistry(journal.engine)
+        with pytest.raises(ValueError, match="authority_sha256"):
+            await registry.register(
+                "tenant-a", "family-a", authority_ref="owner-record",
+                authority_sha256="bad", registered_by="owner", members=_members(),
+            )
+        with pytest.raises(ValueError, match="exactly four"):
+            await registry.register(
+                "tenant-a", "family-a", authority_ref="owner-record",
+                authority_sha256="a" * 64, registered_by="owner", members=_members()[:3],
+            )
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())
