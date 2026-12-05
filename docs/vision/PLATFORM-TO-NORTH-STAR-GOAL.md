@@ -159,7 +159,7 @@ product evidence records. ADR-063 extends that fanout to the derived trajectory
 integrity index: withdrawal deletes matching receipts through a guarded database
 path and leaves immutable digest tombstones. ADR-064 now also scrubs linked
 trajectory manifests and entire frozen splits to no-reuse tombstones, blocks
-new writes under withdrawn families, and reports malformed lineage for review.
+new writes under withdrawn families, and reports malformed lineage for review. ADR-065 performs this fanout before manifest scrubbing to invalidate source-bound training jobs and dependent release state, while leaving external checkpoint deletion explicitly unverified.
 The source-family registry slice has authenticated
 named-owner registration, read, and withdrawal operations that persist
 owner claims through the append-only tenant store; responses are `no-store`.

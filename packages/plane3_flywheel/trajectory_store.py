@@ -286,3 +286,34 @@ class TrajectoryStore:
             ).hexdigest(),
             "changed_during_purge": changed,
         }
+
+    async def list_source_family_ids(
+        self, tenant_id: str, source_family_id: str
+    ) -> list[str]:
+        """Return active trajectory IDs for job revocation before payload scrubbing."""
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            withdrawn = await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == source_family_id,
+                )
+            )
+            if withdrawn.scalar_one_or_none() is None:
+                raise ValueError("trajectory lineage lookup requires a withdrawn source family")
+            rows = (
+                await connection.execute(
+                    select(
+                        trajectory_manifests.c.trajectory_id,
+                        trajectory_manifests.c.manifest_json,
+                        trajectory_manifests.c.purged_at,
+                    ).where(trajectory_manifests.c.tenant_id == tenant_id)
+                )
+            ).mappings().all()
+        return sorted(
+            row["trajectory_id"]
+            for row in rows
+            if row["purged_at"] is None
+            and isinstance(row["manifest_json"], dict)
+            and row["manifest_json"].get("source_family_id") == source_family_id
+        )

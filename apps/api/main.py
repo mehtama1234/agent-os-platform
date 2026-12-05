@@ -440,6 +440,7 @@ def create_app(url=None, access=None):
         *,
         grant_id: str | None = None,
         source_run_id: str | None = None,
+        source_run_ids: set[str] | None = None,
         reason: str,
     ) -> dict | None:
         """Tombstone application-side job payloads derived from a revoked source."""
@@ -470,12 +471,22 @@ def create_app(url=None, access=None):
                 for source in all_sources
                 if (grant_id and source.get("training_grant_id") == grant_id)
                 or (source_run_id and source.get("run_id") == source_run_id)
+                or (source_run_ids and source.get("run_id") in source_run_ids)
             ]
+            legacy_source_values = job.get("source_run_ids", [])
+            legacy_source_match_ids = sorted(
+                source_run_ids
+                & {
+                    value
+                    for value in legacy_source_values
+                    if isinstance(value, str)
+                }
+            ) if source_run_ids and isinstance(legacy_source_values, list) else []
             legacy_source_match = bool(
                 source_run_id
                 and isinstance(job.get("source_run_ids"), list)
                 and source_run_id in job["source_run_ids"]
-            )
+            ) or bool(legacy_source_match_ids)
             if not matched and not legacy_source_match:
                 return None
 
@@ -491,7 +502,8 @@ def create_app(url=None, access=None):
                 for source in all_sources
             )
             if legacy_source_match:
-                binding_material.append((source_run_id or "", "legacy", ""))
+                legacy_ids = legacy_source_match_ids or [source_run_id or ""]
+                binding_material.extend((run_id, "legacy", "") for run_id in legacy_ids)
                 binding_material.sort()
             for source in all_sources:
                 if not all(
@@ -548,6 +560,7 @@ def create_app(url=None, access=None):
         *,
         grant_id: str | None = None,
         source_run_id: str | None = None,
+        source_run_ids: set[str] | None = None,
         reason: str,
     ) -> int:
         async with journal.engine.connect() as connection:
@@ -567,6 +580,7 @@ def create_app(url=None, access=None):
                 key.removeprefix("job-"),
                 grant_id=grant_id,
                 source_run_id=source_run_id,
+                source_run_ids=source_run_ids,
                 reason=reason,
             ):
                 scrubbed += 1
@@ -985,6 +999,20 @@ def create_app(url=None, access=None):
                 owner, source_family_id
             )
         if registration["status"] == "withdrawn":
+            affected_source_ids = set(
+                await trajectories.list_source_family_ids(owner, source_family_id)
+            )
+            affected_source_ids.update(
+                member["record_id"]
+                for member in registration.get("members", [])
+                if isinstance(member, dict)
+                and isinstance(member.get("record_id"), str)
+            )
+            training_jobs_purged = await scrub_training_jobs_for_revocation(
+                owner,
+                source_run_ids=affected_source_ids,
+                reason="source_family_withdrawn",
+            )
             forgeproof_purged = forgeproof_pilot.get_cage().purge_for_source_family(
                 owner, source_family_id
             )
@@ -1004,6 +1032,7 @@ def create_app(url=None, access=None):
                 )
             )
         else:
+            training_jobs_purged = 0
             integrity_receipts_purged = 0
             trajectory_purge = {"purged": 0, "status": "complete", "lineage_review_candidate_count": 0}
             split_purge = {"purged": 0, "status": "complete", "lineage_review_candidate_count": 0}
@@ -1014,6 +1043,7 @@ def create_app(url=None, access=None):
         registration["trajectory_integrity_receipts_purged"] = integrity_receipts_purged
         registration["trajectory_manifests_purged"] = trajectory_purge["purged"]
         registration["trajectory_splits_purged"] = split_purge["purged"]
+        registration["training_jobs_purged"] = training_jobs_purged
         registration["trajectory_manifest_lineage_review"] = {
             "status": trajectory_purge["status"],
             "candidate_count": trajectory_purge["lineage_review_candidate_count"],

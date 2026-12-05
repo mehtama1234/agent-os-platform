@@ -1969,6 +1969,36 @@ def test_source_family_withdrawal_purges_trajectory_and_split_payloads(tmp_path,
         )
         assert split.status_code == 201, split.text
         split_payload = split.json()["split"]
+        asyncio.run(
+            app.state.journal.create(
+                "alpha",
+                "job-family-withdrawal",
+                {
+                    "job_id": "family-withdrawal-job",
+                    "status": "completed",
+                    "source_run_ids": [
+                        holdout.trajectory_id,
+                        "family-withdrawn-citedesk",
+                    ],
+                    "source_manifest": [
+                        {
+                            "run_id": holdout.trajectory_id,
+                            "source_sha256": "e" * 64,
+                            "training_grant_id": "f" * 32,
+                            "used_for_update": True,
+                        },
+                        {
+                            "run_id": "family-withdrawn-citedesk",
+                            "source_sha256": "a" * 64,
+                            "training_grant_id": "e" * 32,
+                            "used_for_update": True,
+                        },
+                    ],
+                    "checkpoint": {"checkpoint_id": "synthetic-external-checkpoint"},
+                    "rollouts": [{"synthetic": "training payload"}],
+                },
+            )
+        )
 
         with sqlite3.connect(db_path) as connection:
             connection.execute(
@@ -1993,6 +2023,7 @@ def test_source_family_withdrawal_purges_trajectory_and_split_payloads(tmp_path,
         result = withdrawn.json()
         assert result["trajectory_manifests_purged"] == 1
         assert result["trajectory_splits_purged"] == 1
+        assert result["training_jobs_purged"] == 1
         assert result["trajectory_manifest_lineage_review"]["status"] == "review_required"
         assert result["trajectory_manifest_lineage_review"]["candidate_count"] == 1
         assert result["trajectory_split_lineage_review"]["status"] == "review_required"
@@ -2012,6 +2043,9 @@ def test_source_family_withdrawal_purges_trajectory_and_split_payloads(tmp_path,
             "/v1/trajectory-splits/family-withdrawal-split", headers=owner
         ).status_code == 404
         assert client.get("/v1/trajectories/family-train-trajectory", headers=owner).status_code == 200
+        job = asyncio.run(app.state.journal.load("alpha", "job-family-withdrawal"))
+        assert job is not None and job[1]["payload_purged"] is True
+        assert job[1]["external_checkpoint_deletion"] == "not_verified"
         assert client.post(
             "/v1/trajectories", headers=owner, json=holdout.model_dump(mode="json")
         ).status_code == 409
