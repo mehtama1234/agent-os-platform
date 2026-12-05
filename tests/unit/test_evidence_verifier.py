@@ -8,7 +8,12 @@ import pytest
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from packages.core.database import forgeproof_bundle_tombstones, forgeproof_bundles, records
+from packages.core.database import (
+    forgeproof_bundle_tombstones,
+    forgeproof_bundles,
+    records,
+    scottystudio_run_tombstones,
+)
 from packages.products.forgeproof.pilot_cage import (
     CURATED_TASKS,
     ForgeProofPilotCage,
@@ -33,6 +38,7 @@ async def _create_evidence_tables(connection):
     await connection.run_sync(forgeproof_bundles.create)
     await connection.run_sync(forgeproof_bundle_tombstones.create)
     await connection.run_sync(vaultops_adjudication_tombstones.create)
+    await connection.run_sync(scottystudio_run_tombstones.create)
 
 
 def _forgeproof_bundle(*, tenant_id="tenant-a", source_family_id="family-1", passed=True):

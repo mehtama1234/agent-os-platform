@@ -48,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "b51e903a6df2"
+SCHEMA_REVISION = "f39c1be602ad"
 
 metadata = MetaData()
 records = Table(
@@ -233,6 +233,20 @@ source_family_withdrawals = Table(
         ["source_family_registrations.tenant_id", "source_family_registrations.source_family_id"],
     ),
     PrimaryKeyConstraint("tenant_id", "source_family_id"),
+)
+
+scottystudio_run_tombstones = Table(
+    "scottystudio_run_tombstones",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("run_id", String(256), nullable=False),
+    Column("source_family_id", String(256), nullable=False),
+    Column("record_sha256", String(64), nullable=False),
+    Column("record_version", String(128), nullable=False),
+    Column("purge_reason", String(32), nullable=False),
+    Column("purged_at", String(40), nullable=False),
+    CheckConstraint("length(record_sha256) = 64", name="ck_scottystudio_tombstone_digest"),
+    PrimaryKeyConstraint("tenant_id", "run_id"),
 )
 
 fast_loop_patches = Table(

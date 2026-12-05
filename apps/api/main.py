@@ -989,12 +989,19 @@ def create_app(url=None, access=None):
             vaultops_purge = await adjudication_receipts.purge_source_family(
                 owner, source_family_id
             )
+            scottystudio_runs_purged = (
+                await source_family_registry.purge_scottystudio_runs(
+                    owner, source_family_id
+                )
+            )
         else:
             vaultops_purge = {"studies_purged": 0, "receipts_purged": 0}
+            scottystudio_runs_purged = 0
         registration["citedesk_evidence_payloads_purged"] = citedesk_purged
         registration["forgeproof_bundles_purged"] = forgeproof_purged
         registration["vaultops_studies_purged"] = vaultops_purge["studies_purged"]
         registration["vaultops_receipts_purged"] = vaultops_purge["receipts_purged"]
+        registration["scottystudio_runs_purged"] = scottystudio_runs_purged
         return registration
 
     @app.get("/v1/platform/slo")

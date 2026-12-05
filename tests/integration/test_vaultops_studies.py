@@ -563,7 +563,13 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         assert family_withdrawn.status_code == 200, family_withdrawn.text
         assert family_withdrawn.json()["vaultops_studies_purged"] == 1
         assert family_withdrawn.json()["vaultops_receipts_purged"] >= 1
+        assert family_withdrawn.json()["scottystudio_runs_purged"] == 1
         assert client.get(f"{ROOT}/{study_id}").status_code == 404
+        assert asyncio.run(app.state.journal.load("demo", run_id)) is None
+        with pytest.raises(IntegrityError, match="ScottyStudio run ID is tombstoned"):
+            asyncio.run(app.state.journal.create(
+                "demo", run_id, {"run": {"product": "scottystudio", "run_id": run_id}}
+            ))
         assert client.post(ROOT, json=enrollment).status_code == 410
         with pytest.raises(PermissionError, match="source family has been withdrawn"):
             asyncio.run(
@@ -582,6 +588,12 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         )
         assert family_revoked_vaultops["record_integrity_status"] == "revoked"
         assert family_revoked_vaultops["reason"] == "vaultops_source_family_withdrawn"
+        family_revoked_scotty = next(
+            check for check in family_revoked["record_integrity_checks"]
+            if check["product"] == "scottystudio"
+        )
+        assert family_revoked_scotty["record_integrity_status"] == "revoked"
+        assert family_revoked_scotty["reason"] == "scottystudio_source_family_withdrawn"
         family_revoked_receipt = client.get(
             f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
         )

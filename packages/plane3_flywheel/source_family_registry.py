@@ -11,15 +11,17 @@ from hashlib import sha256
 import json
 import re
 
-from sqlalchemy import insert, select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from packages.core.database import (
+    records,
     set_tenant_context,
     source_family_members,
     source_family_registrations,
     source_family_withdrawals,
+    scottystudio_run_tombstones,
 )
 
 
@@ -210,6 +212,91 @@ class SourceFamilyRegistry:
                 )
             )
             return set(rows.scalars().all())
+
+    async def purge_scottystudio_runs(
+        self, tenant_id: str, source_family_id: str
+    ) -> int:
+        """Purge only registered ScottyStudio records whose identity still matches."""
+        now = datetime.now(timezone.utc).isoformat()
+        purged = 0
+        async with self.engine.begin() as connection:
+            await set_tenant_context(connection, tenant_id)
+            registration = (
+                await connection.execute(
+                    select(source_family_registrations.c.registration_sha256).where(
+                        source_family_registrations.c.tenant_id == tenant_id,
+                        source_family_registrations.c.source_family_id == source_family_id,
+                    ).with_for_update()
+                )
+            ).scalar_one_or_none()
+            if registration is None:
+                raise ValueError("ScottyStudio family purge requires a registered source family")
+            withdrawal = (
+                await connection.execute(
+                    select(source_family_withdrawals.c.withdrawal_sha256).where(
+                        source_family_withdrawals.c.tenant_id == tenant_id,
+                        source_family_withdrawals.c.source_family_id == source_family_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if withdrawal is None:
+                raise ValueError("ScottyStudio family purge requires a withdrawn source family")
+            members = (
+                await connection.execute(
+                    select(source_family_members).where(
+                        source_family_members.c.tenant_id == tenant_id,
+                        source_family_members.c.source_family_id == source_family_id,
+                        source_family_members.c.product == "scottystudio",
+                    )
+                )
+            ).mappings().all()
+            for member in members:
+                row = (
+                    await connection.execute(
+                        select(records.c.revision, records.c.document).where(
+                            records.c.tenant == tenant_id,
+                            records.c.id == member["record_id"],
+                        ).with_for_update()
+                    )
+                ).mappings().one_or_none()
+                if row is None:
+                    continue
+                document = row["document"]
+                run = document.get("run") if isinstance(document, dict) else None
+                if (
+                    not isinstance(run, dict)
+                    or run.get("product") != "scottystudio"
+                    or run.get("run_id") != member["record_id"]
+                ):
+                    continue
+                digest = sha256(_canonical(document).encode("utf-8")).hexdigest()
+                version = f"run_journal:{row['revision']}"
+                if (
+                    digest != member["record_digest"]
+                    or version != member["record_version"]
+                ):
+                    continue
+                await connection.execute(
+                    insert(scottystudio_run_tombstones).values(
+                        tenant_id=tenant_id,
+                        run_id=member["record_id"],
+                        source_family_id=source_family_id,
+                        record_sha256=digest,
+                        record_version=version,
+                        purge_reason="source_family_withdrawn",
+                        purged_at=now,
+                    )
+                )
+                deleted = await connection.execute(
+                    delete(records).where(
+                        records.c.tenant == tenant_id,
+                        records.c.id == member["record_id"],
+                        records.c.revision == row["revision"],
+                    )
+                )
+                if deleted.rowcount == 1:
+                    purged += 1
+        return purged
 
     async def _load(self, connection, tenant_id: str, source_family_id: str) -> dict | None:
         registration = (

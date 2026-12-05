@@ -22,6 +22,7 @@ from packages.core.database import (
     forgeproof_bundle_tombstones,
     records,
     set_tenant_context,
+    scottystudio_run_tombstones,
 )
 from apps.api.citedesk_evidence import (
     CITEDESK_EVIDENCE_VERSION,
@@ -149,6 +150,34 @@ class TrajectoryEvidenceVerifier:
             )
         ).mappings().one_or_none()
         if row is None:
+            tombstone = (
+                await connection.execute(
+                    select(
+                        scottystudio_run_tombstones.c.source_family_id,
+                        scottystudio_run_tombstones.c.record_sha256,
+                        scottystudio_run_tombstones.c.record_version,
+                    ).where(
+                        scottystudio_run_tombstones.c.tenant_id == tenant_id,
+                        scottystudio_run_tombstones.c.run_id == reference.record_id,
+                    )
+                )
+            ).mappings().one_or_none()
+            if tombstone is not None:
+                exact = (
+                    tombstone["source_family_id"] == reference.source_family_id
+                    and tombstone["record_sha256"] == reference.digest
+                    and tombstone["record_version"] == reference.version
+                )
+                result["record_integrity_status"] = "revoked" if exact else "mismatch"
+                result["digest_matches"] = exact
+                result["version_matches"] = exact
+                if exact:
+                    result["record_digest"] = tombstone["record_sha256"]
+                    result["record_version"] = tombstone["record_version"]
+                    result["reason"] = "scottystudio_source_family_withdrawn"
+                else:
+                    result["reason"] = "scottystudio_tombstone_lineage_mismatch"
+                return result
             result["reason"] = "tenant_record_not_found"
             return result
 
