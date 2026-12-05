@@ -108,6 +108,21 @@ def test_withdrawal_immediately_invalidates_dependent_checkpoint(client):
     assert visible["availability"] == "revoked"
     assert visible["checkpoint"] is None
     assert visible["invalidation_events"][0]["reason"] == "grant_withdrawn"
+    with client.app.state.training_invalidations.database.connect("tenant-a") as connection:
+        stored = connection.execute(
+            "SELECT document FROM run_journal WHERE tenant = ? AND id = ?",
+            ("tenant-a", "job-" + job["job_id"]),
+        ).fetchone()
+    stored_job = stored["document"]
+    if isinstance(stored_job, str):
+        stored_job = json.loads(stored_job)
+    assert stored_job["payload_purged"] is True
+    assert stored_job["application_payload_erased"] is True
+    assert stored_job["source_bindings_sha256"]
+    assert stored_job["checkpoint"] is None
+    assert stored_job["external_checkpoint_deletion"] == "not_verified"
+    assert "source_manifest" not in stored_job
+    assert "rollouts" not in stored_job
     assert train(client, run_id).status_code == 409
     with pytest.raises(Exception, match="training invalidation records are immutable"):
         with client.app.state.training_invalidations.database.connect("tenant-a") as connection:
@@ -136,6 +151,14 @@ def test_expired_training_grant_invalidates_checkpoint(client, monkeypatch):
     assert visible["availability"] == "revoked"
     assert visible["checkpoint"] is None
     assert visible["invalidation_events"][0]["reason"] == "grant_expired"
+    with client.app.state.training_invalidations.database.connect("tenant-a") as connection:
+        stored = connection.execute(
+            "SELECT document FROM run_journal WHERE tenant = ? AND id = ?",
+            ("tenant-a", "job-" + job["job_id"]),
+        ).fetchone()["document"]
+    if isinstance(stored, str):
+        stored = json.loads(stored)
+    assert stored["payload_purged"] is True
     assert train(client, run_id).status_code == 409
 
 

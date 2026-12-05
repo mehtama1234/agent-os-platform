@@ -75,7 +75,7 @@ consent, adjudication, external deletion, or measured business value.
 | Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | Repo evidence exists through commit `219f631`; hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
 | M3 trajectory evidence index | Repo-only receipts exist; semantics, exact per-route purpose enforcement, global retention/deletion, and eligibility remain open | End-to-end positive/negative route matrix, real source lineage and independent outcomes, downstream invalidation/erasure, grouped held-out evaluation and calibrated reporting |
 | M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests, full local checks, and GitHub Actions run #49. No provider account or customer data has been accessed. | Account-owner read-only scope verification and completeness/freshness/cohort rehearsal |
-| Data retention and revocation | Study, trajectory/split, review-event, and TITO-turn purge paths now have dry-run/apply behavior; expired TITO token/output payloads are scrubbed while no-resample request/turn IDs remain. Many journal, product, receipt, and derived artifacts still lack lifecycle fanout; restore quarantine is not implemented. | Per-store dry-run/apply or compare-and-delete, cross-tenant proof, derived-job/checkpoint invalidation and erasure, restore quarantine, and named backup/provider/export deletion evidence |
+| Data retention and revocation | Study, trajectory/split, review-event, and TITO-turn purge paths have dry-run/apply behavior. Training grant withdrawal and trajectory revocation now scrub matching job payloads to tombstones and preserve immutable invalidation records. Other journal, product, receipt, release-state and derived artifacts still lack full lifecycle fanout; remote checkpoint deletion and restore quarantine are not implemented. | Per-store dry-run/apply or compare-and-delete, cross-tenant proof, full derived-artifact invalidation/erasure, restore quarantine, and named backup/provider/export deletion evidence |
 | SLO alerting and incident operations | Tenant metrics, configurable thresholds, and kill controls exist; alert delivery/on-call and hosted exercises remain open | Delivery tests, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
 | Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs/logprobs, retries, no-resample behavior, latency, cost, and retention |
 | Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
@@ -107,9 +107,17 @@ for an expired identical request. Dry-run/apply, malformed timestamp review, and
 tenant isolation have synthetic tests. This does not erase derived journal jobs or
 provider copies and is not restore-time quarantine.
 
-**Next repo-owned M4 work:** implement lifecycle/revocation fanout and restore-time
+**Additional revocation slice:** withdrawal of a training grant or trajectory
+revocation now appends immutable invalidation records and compare-and-swap replaces
+matching application journal job payloads with digest-only tombstones. Job manifests,
+rollouts, holdouts, evaluation details, and inline checkpoints are scrubbed. The
+external checkpoint is marked unverified for deletion, and an on-read fallback
+handles later grant expiry or source mutation. This does not cover remote provider
+artifacts, release state, backups, or every other derived store.
+
+**Next repo-owned M4 work:** extend lifecycle/revocation fanout and restore-time
 quarantine across the remaining identified persistent stores, especially receipt,
-product, journal job/checkpoint and derived artifacts, with a dry-run/apply evidence
+product, release-state, provider and backup artifacts, with a dry-run/apply evidence
 contract and cross-tenant tests. In parallel, close alert delivery, on-call, queue
 freshness, and incident/deletion/restore rehearsal artifacts. Keep the hosted gate
 closed until those controls and the required external account evidence are proven.

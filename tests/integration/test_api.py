@@ -844,6 +844,15 @@ def test_trajectory_revocation_blocks_future_training_and_revokes_published_job(
     assert revoked_job.status_code == 200
     assert revoked_job.json()["availability"] == "revoked"
     assert revoked_job.json()["checkpoint"] is None
+    with api.app.state.training_invalidations.database.connect("alpha") as connection:
+        stored_job = connection.execute(
+            "SELECT document FROM run_journal WHERE tenant = ? AND id = ?",
+            ("alpha", "job-" + trained.json()["job_id"]),
+        ).fetchone()["document"]
+    if isinstance(stored_job, str):
+        stored_job = json.loads(stored_job)
+    assert stored_job["payload_purged"] is True
+    assert "source_manifest" not in stored_job
     assert api.post("/v1/rl/jobs", json=training).status_code == 409
 
 

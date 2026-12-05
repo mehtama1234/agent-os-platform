@@ -289,6 +289,8 @@ def release_routes(
         existing = await journal.load(owner, key)
         if existing is None:
             _, job = await record(owner, "job-" + body.job_id)
+            if job.get("payload_purged") or job.get("availability") == "revoked":
+                raise HTTPException(409, "Checkpoint or training source revoked")
             sources = job.get("source_manifest") or []
             if (
                 not job.get("checkpoint")
@@ -463,11 +465,16 @@ def release_routes(
             stack.pop()
         elif body.action == "revoke_checkpoint":
             _, job = await record(owner, "job-" + body.target_id)
-            if not job.get("checkpoint"):
+            if job.get("payload_purged"):
+                # A purged job is already ineligible; retain the release-state
+                # action without requiring the erased checkpoint reference.
+                pass
+            elif not job.get("checkpoint"):
                 raise HTTPException(422, "Job has no checkpoint")
-            ident = job["checkpoint"]["checkpoint_id"]
-            if ident not in state["revoked_checkpoints"]:
-                state["revoked_checkpoints"].append(ident)
+            else:
+                ident = job["checkpoint"]["checkpoint_id"]
+                if ident not in state["revoked_checkpoints"]:
+                    state["revoked_checkpoints"].append(ident)
         else:
             _, source = await record(owner, body.target_id)
             if source.get("run", {}).get("run_id") != body.target_id:

@@ -5,6 +5,7 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -323,6 +324,142 @@ def create_app(url=None, access=None):
     app.state.vaultops_adjudication_receipts = adjudication_receipts
     app.state.auth_enforced = bool(tokens)
 
+    async def scrub_revoked_training_job(
+        owner: str,
+        job_id: str,
+        *,
+        grant_id: str | None = None,
+        source_run_id: str | None = None,
+        reason: str,
+    ) -> dict | None:
+        """Tombstone application-side job payloads derived from a revoked source."""
+        key = "job-" + job_id
+        for _ in range(3):
+            loaded = await journal.load(owner, key)
+            if loaded is None:
+                return None
+            revision, job = loaded
+            if not isinstance(job, dict):
+                return None
+            if job.get("payload_purged"):
+                return job
+            source_manifest = job.get("source_manifest", [])
+            if not isinstance(source_manifest, list):
+                return None
+            all_sources = [
+                source for source in source_manifest if isinstance(source, dict)
+            ]
+            used_sources = [
+                source
+                for source in all_sources
+                if source.get("used_for_update")
+            ]
+            matched = [
+                source
+                for source in all_sources
+                if (grant_id and source.get("training_grant_id") == grant_id)
+                or (source_run_id and source.get("run_id") == source_run_id)
+            ]
+            legacy_source_match = bool(
+                source_run_id
+                and isinstance(job.get("source_run_ids"), list)
+                and source_run_id in job["source_run_ids"]
+            )
+            if not matched and not legacy_source_match:
+                return None
+
+            checkpoint = job.get("checkpoint") or {}
+            checkpoint_ref = checkpoint.get("checkpoint_id") or checkpoint.get("path")
+            event_job = {**job, "job_id": job.get("job_id", job_id)}
+            binding_material = sorted(
+                (
+                    str(source.get("run_id", "")),
+                    str(source.get("source_sha256", "")),
+                    str(source.get("training_grant_id", "")),
+                )
+                for source in all_sources
+            )
+            if legacy_source_match:
+                binding_material.append((source_run_id or "", "legacy", ""))
+                binding_material.sort()
+            for source in all_sources:
+                if not all(
+                    isinstance(source.get(field), str) and source.get(field)
+                    for field in ("run_id", "source_sha256", "training_grant_id")
+                ):
+                    continue
+                source_matches = source in matched
+                training_invalidations.record(
+                    owner,
+                    event_job,
+                    source,
+                    reason if source_matches else "derived_checkpoint_purged",
+                )
+
+            tombstone = {
+                "job_id": job_id,
+                "tenant_id": owner,
+                "status": "revoked",
+                "availability": "revoked",
+                "checkpoint": None,
+                "payload_purged": True,
+                "payload_purged_at": datetime.now(timezone.utc).isoformat(),
+                "purge_reason_code": reason,
+                "source_bindings_sha256": digest(binding_material),
+                "checkpoint_sha256": digest(checkpoint_ref) if checkpoint_ref else None,
+                "application_payload_erased": True,
+                "external_checkpoint_deletion": "not_verified",
+            }
+            for nested_key in ("holdout", "vaultops_evaluation"):
+                nested = job.get(nested_key)
+                candidate_ref = (
+                    nested.get("candidate_checkpoint")
+                    if isinstance(nested, dict)
+                    else None
+                )
+                if candidate_ref:
+                    tombstone[nested_key] = {
+                        "candidate_checkpoint": "sha256:" + digest(candidate_ref)
+                    }
+            try:
+                await journal.save(owner, key, revision, tombstone)
+                tombstone["invalidation_events"] = training_invalidations.list_for_job(
+                    owner, job_id
+                )
+                return tombstone
+            except Conflict:
+                continue
+        return None
+
+    async def scrub_training_jobs_for_revocation(
+        owner: str,
+        *,
+        grant_id: str | None = None,
+        source_run_id: str | None = None,
+        reason: str,
+    ) -> int:
+        async with journal.engine.connect() as connection:
+            await set_tenant_context(connection, owner)
+            job_ids = (
+                await connection.execute(
+                    select(records.c.id).where(
+                        records.c.tenant == owner,
+                        records.c.id.like("job-%"),
+                    )
+                )
+            ).scalars().all()
+        scrubbed = 0
+        for key in job_ids:
+            if await scrub_revoked_training_job(
+                owner,
+                key.removeprefix("job-"),
+                grant_id=grant_id,
+                source_run_id=source_run_id,
+                reason=reason,
+            ):
+                scrubbed += 1
+        return scrubbed
+
     def hosted_purpose_consent_gate(request: Request) -> bool:
         """Fail closed until each hosted data purpose has a durable grant registry."""
         if runtime.environment not in {"staging", "production"}:
@@ -544,7 +681,7 @@ def create_app(url=None, access=None):
             404: {"model": PilotError, "description": "Purpose grant unavailable"},
         },
     )
-    def withdraw_purpose_grant(
+    async def withdraw_purpose_grant(
         grant_id: str,
         body: PurposeGrantWithdrawal,
         auth=Depends(purpose_grantor),
@@ -555,6 +692,12 @@ def create_app(url=None, access=None):
             raise HTTPException(404, "Purpose grant unavailable")
         if citedesk_evidence_store is not None:
             citedesk_evidence_store.purge_for_grant(owner, grant_id)
+        if grant.get("purpose") == "training" and grant.get("status") == "withdrawn":
+            await scrub_training_jobs_for_revocation(
+                owner,
+                grant_id=grant_id,
+                reason="grant_withdrawn",
+            )
         return grant
 
     @app.get("/v1/platform/slo")
@@ -713,6 +856,11 @@ def create_app(url=None, access=None):
         )
         if event is None:
             raise HTTPException(404, "Trajectory unavailable")
+        await scrub_training_jobs_for_revocation(
+            owner,
+            source_run_id=trajectory_id,
+            reason="trajectory_revoked",
+        )
         return {
             "status": "revoked",
             "eligible_for_evaluation": False,
@@ -845,41 +993,58 @@ def create_app(url=None, access=None):
         return row[1] if row else {}
 
     async def published_job(owner, job):
+        if job.get("payload_purged"):
+            return {
+                **job,
+                "invalidation_events": training_invalidations.list_for_job(
+                    owner, job["job_id"]
+                ),
+            }
         state = await release_state(owner)
         if "rollouts" in job:
             job = {
                 **job,
                 "rollouts": [public_trace(trace) for trace in job["rollouts"]],
             }
+        job_sources = [
+            source
+            for source in job.get("source_manifest", [])
+            if isinstance(source, dict)
+        ]
+        used_sources = [source for source in job_sources if source.get("used_for_update")]
         selected = {
-            s["run_id"] for s in job.get("source_manifest", []) if s["used_for_update"]
+            source["run_id"]
+            for source in job_sources
+            if isinstance(source.get("run_id"), str)
         }
         if "source_manifest" not in job:
             selected.update(job.get("source_run_ids", []))
-        if (
-            selected.intersection(state.get("revoked_sources", []))
-            or selected.intersection(await trajectories.list_revoked(owner, list(selected)))
-        ) or (
+        revoked_run_ids = selected.intersection(state.get("revoked_sources", []))
+        revoked_run_ids.update(
+            selected.intersection(await trajectories.list_revoked(owner, list(selected)))
+        )
+        if revoked_run_ids or (
             job.get("checkpoint") or {}
         ).get("checkpoint_id") in state.get("revoked_checkpoints", []):
-            public = dict(job, checkpoint=None, availability="revoked")
-            for key in ("holdout", "vaultops_evaluation"):
-                evaluation = job.get(key) or {}
-                checkpoint_id = evaluation.get("candidate_checkpoint")
-                if (
-                    checkpoint_id
-                    and (job.get("checkpoint") or {}).get("path") == checkpoint_id
-                ):
-                    public[key] = dict(
-                        evaluation,
-                        candidate_checkpoint="sha256:" + digest(checkpoint_id),
-                    )
-            return public
-        used_sources = [
-            source
-            for source in job.get("source_manifest", [])
-            if source.get("used_for_update")
-        ]
+            affected_source = next(
+                (
+                    source
+                    for source in job_sources
+                    if source.get("run_id") in revoked_run_ids
+                ),
+                None,
+            )
+            tombstone = await scrub_revoked_training_job(
+                owner,
+                job["job_id"],
+                grant_id=(affected_source or {}).get("training_grant_id"),
+                source_run_id=(affected_source or {}).get("run_id")
+                or next(iter(revoked_run_ids), None),
+                reason="trajectory_revoked",
+            )
+            if tombstone is not None:
+                return tombstone
+            return dict(job, checkpoint=None, availability="revoked")
         checkpoint_id = (job.get("checkpoint") or {}).get("checkpoint_id")
         checkpoint_lineage = job.get("checkpoint_lineage") or {}
         expected_bindings = sorted(
@@ -905,35 +1070,57 @@ def create_app(url=None, access=None):
             and expected_bindings == recorded_bindings
         )
         grant_bindings_active = (
-            await training_sources_active(owner, used_sources, job)
-            if used_sources
+            await training_sources_active(owner, job_sources, job)
+            if job_sources
             else False
         )
-        if job.get("checkpoint") and (
-            not lineage_matches or not grant_bindings_active
-        ):
+        if job.get("checkpoint") and not lineage_matches:
             if used_sources and not lineage_matches:
                 for source in used_sources:
                     if source.get("training_grant_id") and source.get("source_sha256"):
                         training_invalidations.record(
                             owner, job, source, "checkpoint_lineage_mismatch"
                         )
-            public = dict(job, checkpoint=None, availability="revoked")
-            for key in ("holdout", "vaultops_evaluation"):
-                evaluation = job.get(key) or {}
-                checkpoint_id = evaluation.get("candidate_checkpoint")
-                if (
-                    checkpoint_id
-                    and (job.get("checkpoint") or {}).get("path") == checkpoint_id
-                ):
-                    public[key] = dict(
-                        evaluation,
-                        candidate_checkpoint="sha256:" + digest(checkpoint_id),
-                    )
-            public["invalidation_events"] = training_invalidations.list_for_job(
-                owner, job["job_id"]
+            tombstone = await scrub_revoked_training_job(
+                owner,
+                job["job_id"],
+                source_run_id=(used_sources[0] or {}).get("run_id") if used_sources else None,
+                reason="checkpoint_lineage_mismatch",
             )
-            return public
+            if tombstone is not None:
+                return tombstone
+            return dict(job, checkpoint=None, availability="revoked")
+        if job_sources and not grant_bindings_active:
+            # Missing, expired, withdrawn or changed exact-source grants invalidate
+            # the whole derived job, not only its visible checkpoint field.
+            reasons = [
+                await training_source_invalidation_reason(owner, source)
+                for source in job_sources
+            ]
+            reason = next((item for item in reasons if item), "source_invalidated")
+            tombstone = await scrub_revoked_training_job(
+                owner,
+                job["job_id"],
+                grant_id=next(
+                    (
+                        source.get("training_grant_id")
+                        for source, invalid_reason in zip(job_sources, reasons)
+                        if invalid_reason
+                    ),
+                    None,
+                ),
+                source_run_id=next(
+                    (
+                        source.get("run_id")
+                        for source, invalid_reason in zip(job_sources, reasons)
+                        if invalid_reason
+                    ),
+                    None,
+                ),
+                reason=reason,
+            )
+            if tombstone is not None:
+                return tombstone
         if job.get("availability") == "revoked":
             job = {
                 **job,
@@ -1651,9 +1838,8 @@ def create_app(url=None, access=None):
     @app.get("/v1/rl/jobs/{key}", responses=hosted_purpose_response)
     async def get_job(key: str, response: Response, owner=Depends(tenant)):
         response.headers["Cache-Control"] = "no-store"
-        return await published_job(
-            owner, (await load(owner, "job-" + key, run=False))[1]
-        )
+        job = (await load(owner, "job-" + key, run=False))[1]
+        return await published_job(owner, job | {"job_id": job.get("job_id", key)})
 
     @app.post("/v1/rl/jobs/{key}/interrupt")
     async def interrupt_job(key: str, response: Response, owner=Depends(tenant)):
