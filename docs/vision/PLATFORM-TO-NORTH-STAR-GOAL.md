@@ -496,3 +496,12 @@ decision and external-copy reconciliation. Focused query, consent, and withdrawa
 checks passed (13 tests); the complete M4 rehearsal remains to be rerun after
 this change. Hosted PostgreSQL restore, source authority/coverage, alert
 receiver/on-call, and partner study remain `not_run`.
+
+At `3173354`, the per-use receipt retention lifecycle passed focused integration
+checks (13 tests) and the full five-stage M4 synthetic rehearsal. The protected
+receipt is `/workspace/M4-synthetic-rehearsal-3173354.json` (mode 0600, evidence
+digest `9b585c9cab0dee847c3732402c35232a6303e35853e281e4addd8d4164078c6d`).
+It confirms only repository-owned synthetic controls. Hosted PostgreSQL restore,
+source authority/coverage, alert receiver/on-call, and partner study remain
+`not_run`. Account owners still need to approve each tenant's retention days
+and external-copy deletion procedures before any partner query access.
