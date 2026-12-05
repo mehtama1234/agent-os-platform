@@ -728,12 +728,20 @@ def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
         )
         assert authorized.json()["purpose"] == "evaluation"
 
+    uses = api.app.state.purpose_consents.list_uses("alpha", query_grant_id)
+    assert len(uses) == 1
+    assert uses[0]["operation"] == "citedesk.query"
+    assert uses[0]["snapshot_sha256"] == query_digest
+    assert "What is the refund cap?" not in str(uses[0])
+    assert "Refund cap is $25" not in str(uses[0])
+
     changed = {**query, "documents": [{"doc_id": "policy-v1", "text": "Changed source."}]}
     assert api.post("/v1/citedesk/pilot/query", json=changed).status_code == 403
     api.app.state.purpose_consents.withdraw(
         "alpha", "synthetic-operator", query_grant_id, "synthetic test withdrawal"
     )
     assert api.post("/v1/citedesk/pilot/query", json=query).status_code == 403
+    assert len(api.app.state.purpose_consents.list_uses("alpha", query_grant_id)) == 1
 
 
 def test_hosted_citedesk_query_requires_live_exact_snapshot_grant(tmp_path, monkeypatch):

@@ -121,6 +121,36 @@ def test_withdrawal_is_idempotent_and_blocks_active_grant(consent_client):
             )
 
 
+def test_query_use_receipts_are_minimized_tenant_scoped_and_immutable(consent_client):
+    headers = {"Authorization": "Bearer tenant-a-owner-token-long-enough"}
+    grant_id = "f" * 32
+    created = consent_client.post(
+        "/v1/consents/grants", headers=headers, json=grant_body(grant_id)
+    )
+    assert created.status_code == 201, created.text
+    ledger = consent_client.app.state.purpose_consents
+    assert ledger.authorize_and_record_use(
+        "tenant-a", grant_id, purpose="evaluation",
+        source_ref="source-batch-2026-12", source_sha256="b" * 64,
+        operation="citedesk.query", snapshot_sha256="c" * 64,
+    )
+    uses = ledger.list_uses("tenant-a", grant_id)
+    assert len(uses) == 1
+    assert uses[0]["snapshot_sha256"] == "c" * 64
+    assert ledger.list_uses("tenant-b", grant_id) == []
+    with pytest.raises(Exception, match="purpose consent records are immutable"):
+        with ledger.database.connect("tenant-a") as connection:
+            connection.execute(
+                "UPDATE purpose_consent_uses SET operation = ? "
+                "WHERE tenant_id = ? AND use_id = ?",
+                ("rewritten", "tenant-a", uses[0]["use_id"]),
+            )
+    with pytest.raises(Exception, match="purpose consent records are immutable"):
+        with ledger.database.connect("tenant-a") as connection:
+            connection.execute(
+                "DELETE FROM purpose_consent_uses WHERE tenant_id = ? AND use_id = ?",
+                ("tenant-a", uses[0]["use_id"]),
+            )
 def test_evaluation_withdrawal_immediately_purges_studies(consent_client, monkeypatch):
     headers = {"Authorization": "Bearer tenant-a-owner-token-long-enough"}
     body = grant_body("d" * 32, purpose="evaluation")

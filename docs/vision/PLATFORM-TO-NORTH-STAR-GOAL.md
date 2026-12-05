@@ -467,5 +467,10 @@ consent/withdrawal/retention/restore tests. Its mode-0600 receipt is
 `/workspace/M4-synthetic-rehearsal-979a2dc.json`, evidence digest
 `0d52ab241ae1e88b0569f70c89d761dac1a1f46257404a344a5f54379b7c603f`. Hosted
 PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
-partner study remain `not_run`. Durable per-grant query-use auditing remains
-open; the query route does not persist a per-grant usage receipt.
+partner study remain `not_run`. The query route now writes a minimized,
+immutable per-use receipt in the same transaction as its exact active-grant
+check. It retains tenant, grant ID, operation, snapshot digest, and timestamp,
+excluding prompts, corpus text, and query results. Withdrawal or expiry blocks
+future uses while preserving prior authorization evidence. The governed
+retention period for these audit records remains an open decision before live
+customer use.

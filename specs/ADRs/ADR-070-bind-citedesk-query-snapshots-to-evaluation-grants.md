@@ -23,8 +23,11 @@ processing is deterministic, local, and non-persistent.
 
 The `/query` route checks that the supplied grant is active, tenant-scoped,
 purpose `evaluation`, and bound to the exact source reference and prepared
-snapshot digest before evaluating. Changing the question, corpus, or hop bound
-invalidates the grant. Withdrawal or expiry blocks the next request. The only
+snapshot digest before evaluating. That check and an append-only per-use receipt
+are committed atomically. Each receipt retains only tenant, grant ID, operation,
+snapshot digest, and authorization time; it never stores the prompt, corpus, or
+query result. Changing the question, corpus, or hop bound invalidates the grant.
+Withdrawal or expiry blocks the next request. The only
 no-grant query is the unchanged checked-in synthetic demo question against the
 fixed synthetic corpus. Preparation and query responses carry
 `Cache-Control: no-store`; all other CiteDesk operations remain held by the
@@ -37,7 +40,11 @@ hosted purpose gate.
   source retention.
 - The query matrix covers missing, wrong-purpose, wrong-source, changed-prompt,
   and withdrawn grants, plus the fixed synthetic demo path.
+- Per-use receipts are tenant-isolated and immutable. They remain as minimized
+  authorization evidence after grant withdrawal; normal grant expiry/withdrawal
+  does not erase the audit trail. A separate governed retention policy must
+  define any later disposal period before live customer use.
 - This does not establish partner authority, hosted service qualification,
   customer-data readiness, or external deletion.
-- The route returns only request-derived authorization fields and records no
-  per-grant query-use receipt; durable access auditing remains an open M3 task.
+- Receipts prove authorization dispatch only, not successful query completion,
+  correctness, source authority, or external provider behavior.

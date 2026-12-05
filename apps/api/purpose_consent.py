@@ -1,5 +1,7 @@
 """Tenant-scoped, source-bound purpose grants and immutable withdrawals."""
 
+from __future__ import annotations
+
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -105,6 +107,29 @@ purpose_consent_withdrawals = Table(
         ["purpose_consent_grants.tenant_id", "purpose_consent_grants.grant_id"],
     ),
     PrimaryKeyConstraint("tenant_id", "grant_id"),
+)
+
+# Minimal record that an exact grant was used to authorize a CiteDesk query.
+# The request itself and its content are intentionally not retained here.
+purpose_consent_uses = Table(
+    "purpose_consent_uses",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("use_id", String(32), nullable=False),
+    Column("grant_id", String(32), nullable=False),
+    Column("operation", String(64), nullable=False),
+    Column("snapshot_sha256", String(64), nullable=False),
+    Column("authorized_at", String, nullable=False),
+    ForeignKeyConstraint(
+        ["tenant_id", "grant_id"],
+        ["purpose_consent_grants.tenant_id", "purpose_consent_grants.grant_id"],
+    ),
+    PrimaryKeyConstraint("tenant_id", "use_id"),
+)
+Index(
+    "ix_purpose_consent_uses_grant",
+    purpose_consent_uses.c.tenant_id,
+    purpose_consent_uses.c.grant_id,
 )
 
 
@@ -263,6 +288,66 @@ class PurposeConsentLedger:
             if grant["source_sha256"] == source_sha256 and grant["status"] == "active"
         ]
         return matches[-1] if matches else None
+
+    def authorize_and_record_use(
+        self,
+        tenant: str,
+        grant_id: str,
+        *,
+        purpose: str,
+        source_ref: str,
+        source_sha256: str,
+        operation: str,
+        snapshot_sha256: str,
+    ) -> bool:
+        """Atomically authorize and durably record a minimized grant use."""
+        from uuid import uuid4
+
+        with self.database.connect(tenant) as conn:
+            lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
+            grant = conn.execute(
+                "SELECT * FROM purpose_consent_grants "
+                "WHERE tenant_id = ? AND grant_id = ?" + lock,
+                (tenant, grant_id),
+            ).fetchone()
+            withdrawal = conn.execute(
+                "SELECT * FROM purpose_consent_withdrawals WHERE tenant_id = ? AND grant_id = ?",
+                (tenant, grant_id),
+            ).fetchone()
+            record = self._record(grant, withdrawal)
+            if (
+                record is None
+                or record["status"] != "active"
+                or record["purpose"] != purpose
+                or record["source_ref"] != source_ref
+                or record["source_sha256"] != source_sha256
+            ):
+                return False
+            conn.execute(
+                "INSERT INTO purpose_consent_uses "
+                "(tenant_id, use_id, grant_id, operation, snapshot_sha256, authorized_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    tenant,
+                    uuid4().hex,
+                    grant_id,
+                    operation,
+                    snapshot_sha256,
+                    utc_stamp(utc_now()),
+                ),
+            )
+        return True
+
+    def list_uses(self, tenant: str, grant_id: str) -> list[dict]:
+        """Return minimized authorization receipts for audit and retention review."""
+        with self.database.connect(tenant) as conn:
+            rows = conn.execute(
+                "SELECT use_id, grant_id, operation, snapshot_sha256, authorized_at "
+                "FROM purpose_consent_uses WHERE tenant_id = ? AND grant_id = ? "
+                "ORDER BY authorized_at, use_id",
+                (tenant, grant_id),
+            ).fetchall()
+        return [dict(row._mapping) for row in rows]
 
     def withdraw(self, tenant: str, actor: str, grant_id: str, reason: str) -> dict | None:
         with self.database.connect(tenant) as conn:

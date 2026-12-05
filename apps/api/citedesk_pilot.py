@@ -235,13 +235,14 @@ def make_router(
         digest = query_snapshot_digest(
             question=req.question, documents=documents, max_hops=req.max_hops
         )
-        grant = purpose_consents.get(owner, req.evaluation_grant_id)
-        if (
-            grant is None
-            or grant["status"] != "active"
-            or grant["purpose"] != "evaluation"
-            or grant["source_ref"] != req.source_ref
-            or grant["source_sha256"] != digest
+        if not purpose_consents.authorize_and_record_use(
+            owner,
+            req.evaluation_grant_id,
+            purpose="evaluation",
+            source_ref=req.source_ref,
+            source_sha256=digest,
+            operation="citedesk.query",
+            snapshot_sha256=digest,
         ):
             raise HTTPException(
                 status_code=403,
