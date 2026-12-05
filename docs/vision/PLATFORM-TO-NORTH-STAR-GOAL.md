@@ -427,3 +427,11 @@ held operations, and the three explicit safety-control exceptions. This
 confirms route coverage only: staging/production grants are not enabled, all
 hosted operations remain held, and hosted PostgreSQL, source authority,
 on-call/receiver, and partner-study gates remain `not_run`.
+
+The clean-checkout M4 synthetic rehearsal at commit `e8f06cb` passed all five
+stages after adding the ADR-069 route matrix; its consent/withdrawal/retention/
+restore stage passed 55 tests. The mode-0600 receipt is
+`/workspace/M4-synthetic-rehearsal-e8f06cb.json`, evidence digest
+`f57b4554aa0a54c3f166501e01fb7a30f310620895c900c2e495d5b653321d5b`. Hosted
+PostgreSQL restore, source authority/coverage, alert receiver/on-call, and partner
+study remain `not_run`.
