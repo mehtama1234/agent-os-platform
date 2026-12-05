@@ -573,3 +573,8 @@ conflicts enter the owner review inventory and block restore release. The restor
 quarantine suite passes (19 tests); no live PostgreSQL restore was run. External
 source authority, backups/logs/exports deletion, account retention approval,
 alert receiver/on-call, and partner-study evidence remain open.
+The five-stage M4 rehearsal passed on `046f79f`; its mode-0600 receipt is
+`/workspace/M4-synthetic-rehearsal-046f79f.json`, evidence digest
+`3e898474bd5f858c660639deca42b33f47fc71ada45e730d80797a394672037b`. Hosted
+PostgreSQL restore, source authority/coverage, alert receiver/on-call, and partner
+study remain `not_run`.
