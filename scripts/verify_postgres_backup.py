@@ -92,9 +92,22 @@ def _tenant_tables():
     # Importing the API registers API-owned SQLAlchemy tables on shared metadata.
     import apps.api.main  # noqa: F401
     from packages.core.database import metadata
+    # These stores deliberately keep their own metadata registries. Include
+    # them explicitly so operational inventories see the same tenant tables
+    # that their migrations create. Append each registry's dependency order;
+    # callers that delete in reverse order then remove dependent rows first.
+    from packages.plane3_flywheel.trajectory_store import metadata as trajectory_metadata
+    from packages.plane3_flywheel.split_store import metadata as split_metadata
 
     tables = []
-    for table in metadata.sorted_tables:
+    all_tables = [*metadata.sorted_tables]
+    all_tables.extend(trajectory_metadata.sorted_tables)
+    all_tables.extend(split_metadata.sorted_tables)
+    seen = set()
+    for table in all_tables:
+        if table.name in seen:
+            raise RuntimeError(f"duplicate tenant table registration: {table.name}")
+        seen.add(table.name)
         tenant_column = next(
             (column.name for column in table.columns if column.name in {"tenant", "tenant_id"}),
             None,
