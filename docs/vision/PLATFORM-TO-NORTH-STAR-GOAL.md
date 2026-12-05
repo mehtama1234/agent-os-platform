@@ -378,3 +378,11 @@ sanitized. The recovery manifest records counts and a minimized candidate-ID
 digest; user record IDs are omitted from its report. This extends local restore
 quarantine only; other product stores, backups, and external copies remain
 separate reconciliation work.
+The integrated clean-checkout M4 synthetic rehearsal at commit `0c66c19`
+passed all five stages, including the restore/withdrawal group (53 passed tests)
+and four other test/smoke stages. Its mode-0600 receipt is
+`/workspace/M4-synthetic-rehearsal-0c66c19.json`, evidence digest
+`c3cc6d3232cd89550467bd1fb6c6a364ced96817ad5205f6c7f5478b42b17369`.
+Hosted PostgreSQL restore, source authority/coverage, alert receiver/on-call, and
+partner study remain `not_run`; this receipt records only repository-synthetic
+evidence.
