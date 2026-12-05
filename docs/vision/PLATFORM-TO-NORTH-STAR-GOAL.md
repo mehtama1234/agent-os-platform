@@ -184,6 +184,11 @@ include them. The PostgreSQL restore rehearsal checks active split structure
 and withdrawn-family membership while runtime access remains blocked, and
 reports affected split counts plus a digest of IDs. Continue the full route
 matrix for exact source digest, purpose, active grant, and withdrawal behavior.
+New VaultOps shadow review events now bind the exact digests of both source
+exports. Evaluation/retention grant withdrawal replaces matching decision
+payloads with digest-only tombstones and keeps the hosted legacy shadow routes
+held. Unbound legacy events remain owner-review candidates. This closes a local
+revocation fanout gap, not the broader hosted route matrix.
 Recent request-time checks now cover CiteDesk supplied-document evaluation,
 scoring/ablation payloads, TITO contextual evaluation cases, and TITO provider
 completion dispatch. TITO completion, turn capture, and upstream ingestion now

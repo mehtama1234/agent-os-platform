@@ -17,13 +17,15 @@ from sqlalchemy import (
     delete,
     func,
     insert,
+    or_,
     select,
+    update,
 )
 from sqlalchemy.exc import IntegrityError
 
 from packages.core.database import metadata, set_tenant_context
 from packages.plane2_verification.macro_mcc import score_macro_mcc
-from packages.products.vaultops.shadow import reconcile
+from packages.products.vaultops.shadow import reconcile, source_export_sha256
 from .service_telemetry import ServiceTelemetry
 
 events = Table(
@@ -44,6 +46,13 @@ def digest(value):
     return hashlib.sha256(data.encode()).hexdigest()
 
 
+def public_review_entry(event):
+    """Keep source-lineage internals in storage while honoring the public schema."""
+    if not isinstance(event, dict):
+        return event
+    return {key: value for key, value in event.items() if key != "source_bindings"}
+
+
 async def purge_review_events(engine, owner, *, before, apply=False):
     """Delete tenant audit events before an approved cutoff; keep malformed rows for review."""
     if before.tzinfo is None or before.utcoffset() is None:
@@ -59,8 +68,12 @@ async def purge_review_events(engine, owner, *, before, apply=False):
 
     candidate_ids = []
     invalid_recorded_at = 0
+    tombstones_skipped = 0
     for row in rows:
         event = row.event
+        if isinstance(event, dict) and event.get("format") == "vaultops-review-event-tombstone/v1":
+            tombstones_skipped += 1
+            continue
         try:
             raw_recorded_at = event.get("recorded_at") if isinstance(event, dict) else None
             recorded_at = datetime.fromisoformat(raw_recorded_at)
@@ -94,7 +107,108 @@ async def purge_review_events(engine, owner, *, before, apply=False):
         "deleted": len(deleted_ids),
         "deleted_ids_sha256": digest(sorted(deleted_ids)),
         "invalid_or_missing_recorded_at": invalid_recorded_at,
+        "tombstones_skipped": tombstones_skipped,
         "mode": "apply" if apply else "dry_run",
+    }
+
+
+async def purge_review_events_for_grant(
+    engine, owner, *, grant_id, source_ref, source_sha256, now=None, apply=False
+):
+    """Replace exact-source review events with digest-only withdrawal tombstones."""
+    if not isinstance(owner, str) or not owner.strip():
+        raise ValueError("tenant ID is required")
+    if not isinstance(grant_id, str) or not grant_id.strip():
+        raise ValueError("grant ID is required")
+    if (
+        not isinstance(source_ref, str)
+        or not source_ref
+        or not isinstance(source_sha256, str)
+        or len(source_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in source_sha256)
+    ):
+        raise ValueError("exact source binding is required")
+    purged_at = now or datetime.now(timezone.utc)
+    if purged_at.tzinfo is None or purged_at.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    purged_at = purged_at.astimezone(timezone.utc)
+
+    async with engine.connect() as conn:
+        await set_tenant_context(conn, owner)
+        rows = (
+            await conn.execute(
+                select(events.c.id, events.c.case_id, events.c.revision, events.c.event)
+                .where(events.c.tenant == owner)
+            )
+        ).all()
+    candidates = []
+    unbound_review = 0
+    for row in rows:
+        event = row.event
+        if not isinstance(event, dict):
+            continue
+        bindings = event.get("source_bindings")
+        if not isinstance(bindings, list):
+            if source_ref == event.get("tickets_source") or source_ref == event.get("billing_source"):
+                unbound_review += 1
+            continue
+        if any(
+            isinstance(binding, dict)
+            and binding.get("source_ref") == source_ref
+            and binding.get("source_sha256") == source_sha256
+            for binding in bindings
+        ):
+            if not isinstance(event.get("recorded_at"), str):
+                unbound_review += 1
+                continue
+            candidates.append(row)
+
+    purged_rows = []
+    changed = 0
+    if apply:
+        async with engine.begin() as conn:
+            await set_tenant_context(conn, owner)
+            for row in candidates:
+                tombstone = {
+                    "format": "vaultops-review-event-tombstone/v1",
+                    "event_sha256": digest(row.event),
+                    "case_id_sha256": digest(["vaultops-review-case", owner, row.case_id]),
+                    "revision": row.revision,
+                    "grant_id_sha256": digest(["purpose-grant", owner, grant_id]),
+                    "source_sha256": source_sha256,
+                    "purge_reason": "purpose_grant_withdrawn",
+                    "purged_at": purged_at.isoformat(),
+                }
+                result = await conn.execute(
+                    update(events)
+                    .where(
+                        events.c.tenant == owner,
+                        events.c.id == row.id,
+                        events.c.case_id == row.case_id,
+                        events.c.revision == row.revision,
+                        events.c.event["recorded_at"].as_string()
+                        == row.event["recorded_at"],
+                        or_(
+                            events.c.event["tickets_source"].as_string() == source_ref,
+                            events.c.event["billing_source"].as_string() == source_ref,
+                        ),
+                    )
+                    .values(event=tombstone)
+                )
+                if result.rowcount == 1:
+                    purged_rows.append((row.id, row.case_id, row.revision))
+                else:
+                    changed += 1
+    return {
+        "mode": "apply" if apply else "dry_run",
+        "candidate_count": len(candidates),
+        "candidate_ids_sha256": digest(
+            sorted((row.id, row.case_id, row.revision) for row in candidates)
+        ),
+        "purged_count": len(purged_rows),
+        "purged_ids_sha256": digest(sorted(purged_rows)),
+        "compare_and_swap_conflicts": changed,
+        "unbound_legacy_review_count": unbound_review,
     }
 
 
@@ -173,18 +287,30 @@ class ReviewStore:
                     .group_by(events.c.case_id)
                 )
                 rows = await conn.execute(
-                    select(events.c.case_id, events.c.event).where(events.c.id.in_(ids))
+                    select(events.c.case_id, events.c.revision, events.c.event).where(
+                        events.c.id.in_(ids)
+                    )
                 )
-                latest.update(rows.all())
+                latest.update(
+                    {
+                        row.case_id: (row.revision, row.event)
+                        for row in rows.all()
+                    }
+                )
         for case in report["cases"]:
-            last = latest.get(case["case_id"])
+            current = latest.get(case["case_id"])
+            revision, last = current if current is not None else (0, None)
+            if isinstance(last, dict) and last.get("format") == "vaultops-review-event-tombstone/v1":
+                last = None
+            else:
+                last = public_review_entry(last)
             state = case["disposition"]
             if last and last["evidence_hash"] == case["evidence_hash"]:
                 state = "review" if last["decision"] == "follow_up" else "reviewed"
             case.update(
                 queue_state=state,
                 latest_decision=last,
-                revision=last["revision"] if last else 0,
+                revision=revision,
             )
         report["review_count"] = sum(
             c["queue_state"] == "review" for c in report["cases"]
@@ -224,6 +350,13 @@ class ReviewStore:
             billing_source=report["billing_source"],
             tickets_as_of=report["tickets_as_of"].isoformat(),
             billing_as_of=report["billing_as_of"].isoformat(),
+            source_bindings=[
+                {
+                    "source_ref": export.source,
+                    "source_sha256": source_export_sha256(export),
+                }
+                for export in (body.snapshots.tickets, body.snapshots.billing)
+            ],
         )
         predicate = (events.c.tenant == owner) & (events.c.case_id == case_id)
         if body.expected_disposition is not None:
@@ -272,7 +405,7 @@ class ReviewStore:
             await self.report(owner, body.snapshots)
         except Exception:
             logger.exception("Failed to refresh VaultOps import and queue telemetry")
-        return entry
+        return public_review_entry(entry)
 
     async def history(self, owner, case_id=None, before=None):
         query = select(events.c.id, events.c.event).where(events.c.tenant == owner)
@@ -287,8 +420,24 @@ class ReviewStore:
                     query.order_by(events.c.id.desc()).limit(self.page_size + 1)
                 )
             ).all()
+        page = rows[: self.page_size]
+        entries = [
+            public_review_entry(row.event)
+            for row in page
+            if not (
+                isinstance(row.event, dict)
+                and row.event.get("format") == "vaultops-review-event-tombstone/v1"
+            )
+        ]
+        tombstones = [
+            row.event
+            for row in page
+            if isinstance(row.event, dict)
+            and row.event.get("format") == "vaultops-review-event-tombstone/v1"
+        ]
         return {
-            "entries": [row.event for row in rows[: self.page_size]],
+            "entries": entries,
+            "tombstones": tombstones,
             "next_before": rows[self.page_size - 1].id
             if len(rows) > self.page_size
             else None,

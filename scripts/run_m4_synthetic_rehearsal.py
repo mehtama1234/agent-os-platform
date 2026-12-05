@@ -45,6 +45,7 @@ STAGES = (
         "tests/unit/test_backup_verification.py",
         "tests/integration/test_purpose_consent.py",
         "tests/integration/test_training_purpose.py",
+        "tests/integration/test_shadow_decisions.py",
         "tests/integration/test_product_artifact_retention.py",
         "tests/integration/test_trajectory_retention.py",
         "tests/integration/test_forgeproof_retention.py",

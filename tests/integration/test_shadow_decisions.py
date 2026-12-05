@@ -1,13 +1,19 @@
+import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
+from sqlalchemy import select
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 
 from apps.api.main import create_app
+from apps.api.shadow_reviews import events, purge_review_events_for_grant
+from packages.core.database import set_tenant_context
+from packages.products.vaultops.shadow import ShadowInput, source_export_sha256
 
 BASE = "/v1/vaultops/shadow"
 SAMPLES = Path(__file__).resolve().parents[2] / "apps/web/public/shadow"
@@ -299,3 +305,123 @@ def test_pilot_scores_latest_assessment_for_current_evidence_only(tmp_path):
         for export in snapshots.values():
             export["tenant_id"] = "other"
         assert report()["scorecard"] == first["scorecard"]
+
+
+def test_purpose_withdrawal_redacts_exactly_bound_shadow_review_event(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("AGENT_ENV", "development")
+    monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Owner"]}')
+    token = "demo-owner-token-with-sufficient-length"
+    app = create_app(
+        "sqlite+aiosqlite:///" + (tmp_path / "review-withdrawal.db").as_posix(),
+        {"demo": {"Owner": token}},
+    )
+    snapshots = load_samples()
+    parsed = ShadowInput.model_validate(snapshots)
+    export = parsed.tickets
+    source_sha256 = source_export_sha256(export)
+    grant_id = "a" * 32
+    headers = {"Authorization": "Bearer " + token}
+
+    with TestClient(app) as client:
+        grant = client.post(
+            "/v1/consents/grants",
+            headers=headers,
+            json={
+                "grant_id": grant_id,
+                "purpose": "evaluation",
+                "source_ref": export.source,
+                "source_sha256": source_sha256,
+                "agreement_ref": "synthetic-agreement",
+                "expires_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+            },
+        )
+        assert grant.status_code == 201
+        client.headers["Authorization"] = "Bearer " + token
+        report = client.post(BASE + "/reconcile", json=snapshots)
+        assert report.status_code == 200, report.text
+        case = report.json()["cases"][0]
+        decision = client.post(
+            BASE + "/cases/" + case["case_id"] + "/decisions",
+            json={
+                "snapshots": snapshots,
+                "expected_revision": 0,
+                "evidence_hash": case["evidence_hash"],
+                "operator": "Owner",
+                "decision": "follow_up",
+                "reason": "Synthetic withdrawal test",
+                "expected_disposition": "review",
+            },
+        )
+        assert decision.status_code == 200, decision.text
+
+        legacy_case_id = "f" * 64
+
+        async def add_unbound_legacy_event():
+            async with app.state.journal.engine.begin() as conn:
+                await set_tenant_context(conn, "demo")
+                await conn.execute(
+                    events.insert().values(
+                        tenant="demo",
+                        case_id=legacy_case_id,
+                        revision=1,
+                        event={
+                            "tickets_source": export.source,
+                            "billing_source": "legacy-billing-ref",
+                            "recorded_at": datetime.now(timezone.utc).isoformat(),
+                        },
+                    )
+                )
+
+        asyncio.run(add_unbound_legacy_event())
+
+        dry_run = asyncio.run(
+            purge_review_events_for_grant(
+                app.state.journal.engine,
+                "demo",
+                grant_id=grant_id,
+                source_ref=export.source,
+                source_sha256=source_sha256,
+            )
+        )
+        assert dry_run["candidate_count"] == 1
+        assert dry_run["purged_count"] == 0
+        assert dry_run["unbound_legacy_review_count"] == 1
+        still_visible = client.get(
+            BASE + "/audit", params={"case_id": case["case_id"]}
+        )
+        assert still_visible.json()["entries"][0]["reason"] == "Synthetic withdrawal test"
+
+        withdrawn = client.post(
+            f"/v1/consents/grants/{grant_id}/withdraw",
+            headers=headers,
+            json={"reason": "Synthetic withdrawal test"},
+        )
+        assert withdrawn.status_code == 200, withdrawn.text
+        assert withdrawn.headers["x-review-events-needs-review"] == "1"
+
+        history = client.get(BASE + "/audit", params={"case_id": case["case_id"]})
+        assert history.json()["entries"] == []
+        tombstone = history.json()["tombstones"][0]
+        assert tombstone["format"] == "vaultops-review-event-tombstone/v1"
+        assert tombstone["purge_reason"] == "purpose_grant_withdrawn"
+        assert tombstone["source_sha256"] == source_sha256
+        assert not {
+            "ticket_ids", "refund_ids", "decision", "reason", "source_bindings"
+        } & set(tombstone)
+        current = client.post(BASE + "/reconcile", json=snapshots).json()["cases"][0]
+        assert current["latest_decision"] is None
+        assert current["revision"] == 1
+
+        async def legacy_event_remains():
+            async with app.state.journal.engine.connect() as conn:
+                await set_tenant_context(conn, "demo")
+                return await conn.scalar(
+                    select(events.c.event).where(
+                        events.c.tenant == "demo",
+                        events.c.case_id == legacy_case_id,
+                    )
+                )
+
+        assert asyncio.run(legacy_event_remains())["tickets_source"] == export.source

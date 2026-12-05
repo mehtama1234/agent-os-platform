@@ -78,7 +78,7 @@ from .shadow_contract import (
     ReviewHistory,
     ShadowReport,
 )
-from .shadow_reviews import ReviewStore
+from .shadow_reviews import ReviewStore, purge_review_events_for_grant
 from .vaultops_studies import purge_expired_studies, study_routes
 from .tito_retention import purge_tito_turns_for_inactive_grants
 from .runtime_config import (
@@ -363,6 +363,7 @@ def create_app(url=None, access=None):
     app.state.journal = journal
     app.state.tito_proxy = None
     reviews = ReviewStore(journal.engine, runtime.audit_page_size)
+    app.state.vaultops_reviews = reviews
     trajectories = TrajectoryStore(journal.engine)
     adjudication_receipts = VaultOpsReceiptStore(journal.engine)
     splits = SplitStore(journal.engine)
@@ -881,6 +882,11 @@ def create_app(url=None, access=None):
         responses={
             403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
             404: {"model": PilotError, "description": "Purpose grant unavailable"},
+            200: {
+                "headers": {
+                    "X-Review-Events-Needs-Review": {"schema": {"type": "integer"}}
+                }
+            },
         },
     )
     async def withdraw_purpose_grant(
@@ -911,6 +917,17 @@ def create_app(url=None, access=None):
             grant.get("purpose") in {"evaluation", "retention"}
             and grant.get("status") == "withdrawn"
         ):
+            review_cleanup = await purge_review_events_for_grant(
+                journal.engine,
+                owner,
+                grant_id=grant_id,
+                source_ref=grant["source_ref"],
+                source_sha256=grant["source_sha256"],
+                apply=True,
+            )
+            response.headers["X-Review-Events-Needs-Review"] = str(
+                review_cleanup["unbound_legacy_review_count"]
+            )
             forgeproof_pilot.get_cage().purge_for_grant(
                 owner, grant_id, purpose_consents
             )

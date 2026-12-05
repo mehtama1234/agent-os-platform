@@ -182,6 +182,10 @@ evidenced.
 
 Run `python3 -m scripts.purge_vaultops_retention` and each applicable owner
 purge in dry-run mode first. Review candidate counts and digest bindings. For
+VaultOps shadow-event grant withdrawals, record the
+`X-Review-Events-Needs-Review` response count. A nonzero value means matching
+legacy events lack exact source digests; leave them untouched until an owner
+reviews their lineage and retention disposition. For
 ForgeProof, inspect `forgeproof_bundles.lineage_review.candidates` and record
 each opaque bundle ID, proof digest, schema version, and source-family digest
 in the protected operations record. The inventory also includes partial source

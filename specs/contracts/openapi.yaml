@@ -3440,6 +3440,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            X-Review-Events-Needs-Review:
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -5348,11 +5352,52 @@ components:
       - flags
       - ticket_ids
       - refund_ids
+    ReviewEventTombstone:
+      properties:
+        format:
+          type: string
+          const: vaultops-review-event-tombstone/v1
+        event_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        case_id_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        revision:
+          type: integer
+        grant_id_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        source_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        purge_reason:
+          type: string
+          const: purpose_grant_withdrawn
+        purged_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      type: object
+      required:
+      - format
+      - event_sha256
+      - case_id_sha256
+      - revision
+      - grant_id_sha256
+      - source_sha256
+      - purge_reason
+      - purged_at
     ReviewHistory:
       properties:
         entries:
           items:
             $ref: '#/components/schemas/ReviewEntry'
+          type: array
+          maxItems: 50
+        tombstones:
+          items:
+            $ref: '#/components/schemas/ReviewEventTombstone'
           type: array
           maxItems: 50
         next_before:
