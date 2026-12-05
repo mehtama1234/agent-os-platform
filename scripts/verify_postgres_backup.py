@@ -1698,6 +1698,13 @@ def _verify_restored_source_family_split_quarantine(
             or schema_version != "citedesk-evidence.v2"
         ):
             review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
+        elif ciphertext is not None and (tenant_id, family_id) not in registered:
+            citedesk_candidates.append(
+                (
+                    tenant_id, evidence_id, family_id, receipt_digest,
+                    authorization_digest, schema_version, "source_family_unregistered",
+                )
+            )
         elif ciphertext is not None and (tenant_id, family_id) in withdrawn:
             citedesk_candidates.append(
                 (

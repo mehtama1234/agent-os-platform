@@ -184,8 +184,9 @@ Expected result: quarantined training/release artifacts cannot be served by a
 restored runtime. Review the `source_family_split_quarantine` report for
 `citedesk_evidence_candidates`, `forgeproof_bundle_candidates`,
 `vaultops_study_candidates`, and `vaultops_receipt_candidates` with their
-candidate-ID digests; apply must scrub CiteDesk ciphertext, verify ForgeProof
-family-withdrawal tombstones, and verify VaultOps receipt tombstones and study
+candidate-ID digests; apply must tombstone unregistered/withdrawn-family
+CiteDesk ciphertext, verify ForgeProof family-withdrawal tombstones, and verify
+VaultOps receipt tombstones and study
 deletion before runtime access can be released. The restore quarantine also
 purges expired CiteDesk query-use receipts to digest tombstones; missing or
 malformed receipt deadlines require owner review and keep the restore blocked.

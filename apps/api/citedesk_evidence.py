@@ -291,15 +291,16 @@ class CiteDeskEvidenceStore:
                 )
                 .with_for_update()
             ).scalar_one_or_none()
-            if registration is not None:
-                withdrawn = connection.execute(
-                    select(source_family_withdrawals.c.withdrawal_sha256).where(
-                        source_family_withdrawals.c.tenant_id == tenant_id,
-                        source_family_withdrawals.c.source_family_id == source_family_id,
-                    )
-                ).scalar_one_or_none()
-                if withdrawn is not None:
-                    raise PermissionError("source family has been withdrawn")
+            if registration is None:
+                raise PermissionError("source family must be registered before evidence storage")
+            withdrawn = connection.execute(
+                select(source_family_withdrawals.c.withdrawal_sha256).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == source_family_id,
+                )
+            ).scalar_one_or_none()
+            if withdrawn is not None:
+                raise PermissionError("source family has been withdrawn")
             connection.execute(insert(citedesk_evidence).values(
                 tenant_id=tenant_id,
                 evidence_id=evidence_id,
@@ -402,12 +403,24 @@ class CiteDeskEvidenceStore:
             record["unavailable_reason"] = "artifact_decryption_failed"
             return record
         with self._transaction(tenant_id) as connection:
+            registered_family = connection.execute(
+                select(source_family_registrations.c.registration_sha256).where(
+                    source_family_registrations.c.tenant_id == tenant_id,
+                    source_family_registrations.c.source_family_id == record["source_family_id"],
+                )
+            ).scalar_one_or_none()
             withdrawn_family = connection.execute(
                 select(source_family_withdrawals.c.withdrawal_sha256).where(
                     source_family_withdrawals.c.tenant_id == tenant_id,
                     source_family_withdrawals.c.source_family_id == record["source_family_id"],
                 )
             ).scalar_one_or_none()
+        if registered_family is None:
+            self.purge(tenant_id, evidence_id, "source_family_unregistered")
+            record["payload_ciphertext"] = None
+            record["purged_reason"] = "source_family_unregistered"
+            record["unavailable_reason"] = "source_family_unregistered"
+            return record
         if withdrawn_family is not None:
             self.purge(tenant_id, evidence_id, "source_family_withdrawn")
             record["payload_ciphertext"] = None
@@ -422,7 +435,7 @@ class CiteDeskEvidenceStore:
             "operator_purge", "evaluation_grant_inactive", "retention_grant_inactive",
             "retention_expired", "consent_withdrawn", "evaluation_grant_expired",
             "retention_grant_expired", "purpose_grant_missing", "purpose_grant_mismatch",
-            "source_family_withdrawn",
+            "source_family_withdrawn", "source_family_unregistered",
             "legacy_snapshot_unbound",
         }:
             raise ValueError("invalid CiteDesk purge reason")

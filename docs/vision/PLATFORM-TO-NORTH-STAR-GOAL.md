@@ -610,3 +610,12 @@ runtime responses, including handled errors. Successful responses declare the
 header in the OpenAPI contract. Static Python compilation, YAML parsing, and
 `git diff --check` pass; tests were not run. This is response privacy for
 existing operations, not a route-gate release or hosted readiness evidence.
+
+**M3 CiteDesk registry-binding increment:** persisted evidence writes now fail
+closed unless the exact tenant source-family ID is registered and not
+withdrawn. Reads recheck registration and withdrawal before returning
+ciphertext. PostgreSQL restore quarantine tombstones evidence bound to an
+unregistered family before runtime access, and reports the affected IDs only
+as digests. Static Python compilation and `git diff --check` pass; tests were
+not run. Persisted CiteDesk hosted routes remain held; external source authority,
+account retention approval, and copy deletion remain open.
