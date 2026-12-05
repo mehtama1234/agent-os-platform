@@ -74,8 +74,10 @@ ineligible and are reported for owner review.
   creation; receipts now bind the registration hash and current-state reads
   recheck the same resolution. Withdrawal makes those receipts fail current
   verification, invalidates affected grouped splits on read, and prevents new
-  splits from including the withdrawn family. Restored-split quarantine and the
-  positive/negative route matrix remain open.
+  splits from including the withdrawn family. The PostgreSQL restore rehearsal
+  now validates active split records against the restored withdrawal ledger
+  before releasing the runtime role, and reports affected split counts plus a
+  digest of their IDs. The positive/negative route matrix remains open.
 - Repository tests prove software behavior only. Account-owner authority,
   external provenance, partner approval, and M5 outcomes remain external gates.
 

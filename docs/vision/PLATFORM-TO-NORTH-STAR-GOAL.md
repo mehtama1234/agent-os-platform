@@ -162,8 +162,10 @@ only; it does not prove external authority or enable eligibility. Immutable
 integrity receipts now bind this resolution, and current-state receipt reads
 recheck it so family withdrawal makes the receipt no longer current. Grouped
 split reads also mark withdrawn families invalid and reject new splits that
-include them. Next, cover restored splits through restore quarantine and add the
-full route matrix for exact source digest, purpose, active grant, and withdrawal behavior.
+include them. The PostgreSQL restore rehearsal checks active split structure
+and withdrawn-family membership while runtime access remains blocked, and
+reports affected split counts plus a digest of IDs. Next, finish the full route
+matrix for exact source digest, purpose, active grant, and withdrawal behavior.
 purpose, active grant, and withdrawal behavior. Keep hosted data routes
 fail-closed until the software matrix passes and external authority is
 independently verified.

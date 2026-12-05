@@ -59,6 +59,17 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
         "_verify_restored_training_lifecycle",
         lambda *_: {"jobs_checked": 3, "jobs_blocked": 0},
     )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_verify_restored_source_family_split_quarantine",
+        lambda *_args, **_kwargs: quarantine_events.append("split-check") or {
+                "split_count_checked": 0,
+                "withdrawn_family_count": 0,
+                "withdrawn_family_split_count": 0,
+                "withdrawn_family_split_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                "invalidated_on_read": True,
+            },
+    )
     monkeypatch.setattr(verify_postgres_backup, "_test_quarantine_events", quarantine_events, raising=False)
 
     def fingerprint(url, tenants, tables, snapshot_id=None, **_kwargs):
@@ -408,6 +419,17 @@ def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
             "jobs_blocked": 0,
         },
     )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_verify_restored_source_family_split_quarantine",
+        lambda *_args, **_kwargs: steps.append("split-verified") or {
+            "split_count_checked": 2,
+            "withdrawn_family_count": 1,
+            "withdrawn_family_split_count": 1,
+            "withdrawn_family_split_ids_sha256": "d" * 64,
+            "invalidated_on_read": True,
+        },
+    )
 
     report = verify_postgres_backup.run_restored_training_job_purge(
         "postgresql://admin@db.example/source",
@@ -417,11 +439,114 @@ def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
         runtime_role="agent_app",
     )
 
-    assert steps == ["closed", "purged", "verified"]
+    assert steps == ["closed", "purged", "verified", "split-verified"]
     assert report["purged_jobs"] == 1
     assert report["terminated_database_sessions"] == 2
     assert report["runtime_connect_revoked"] is True
     assert report["runtime_access_released"] is False
+    assert report["source_family_split_quarantine"]["withdrawn_family_split_count"] == 1
+
+
+def test_restore_quarantine_checks_withdrawn_source_families_in_grouped_splits(monkeypatch):
+    class Result:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def fetchall(self):
+            return self.rows
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, statement, *_args):
+            statement = str(statement)
+            if "FROM source_family_withdrawals" in statement:
+                return Result([("tenant-a", "family-withdrawn")])
+            if "FROM trajectory_splits" in statement:
+                return Result([
+                    (
+                        "tenant-a", "split-affected", "a" * 64,
+                        {
+                            "schema_version": "grouped-split.v1",
+                            "tenant_id": "tenant-a",
+                            "split_id": "split-affected",
+                            "train_trajectory_ids": ["train-a"],
+                            "holdout_trajectory_ids": ["holdout-a"],
+                            "manifest_sha256": "a" * 64,
+                            "train_source_families": ["family-train"],
+                            "holdout_source_families": ["family-withdrawn"],
+                        },
+                        None,
+                    ),
+                    (
+                        "tenant-a", "split-clean", "b" * 64,
+                        {
+                            "schema_version": "grouped-split.v1",
+                            "tenant_id": "tenant-a",
+                            "split_id": "split-clean",
+                            "train_trajectory_ids": ["train-b"],
+                            "holdout_trajectory_ids": ["holdout-b"],
+                            "manifest_sha256": "b" * 64,
+                            "train_source_families": ["family-train"],
+                            "holdout_source_families": ["family-clean"],
+                        },
+                        None,
+                    ),
+                    (
+                        "tenant-a", "split-purged", "c" * 64,
+                        {},
+                        "2026-12-05T00:00:00+00:00",
+                    ),
+                ])
+            return Result([])
+
+    monkeypatch.setattr(
+        verify_postgres_backup, "_connect_pg", lambda *_args: Connection()
+    )
+    report = verify_postgres_backup._verify_restored_source_family_split_quarantine(
+        "postgresql://admin@db.example/source",
+        "restored",
+        tenant_ids=["tenant-a"],
+    )
+    assert report["split_count_checked"] == 2
+    assert report["withdrawn_family_count"] == 1
+    assert report["withdrawn_family_split_count"] == 1
+    assert report["withdrawn_family_split_ids_sha256"] == hashlib.sha256(
+        json.dumps([("tenant-a", "split-affected")], separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
+    class Result:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def fetchall(self):
+            return self.rows
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, statement, *_args):
+            if "FROM source_family_withdrawals" in str(statement):
+                return Result([])
+            return Result([("tenant-a", "split-bad", "a" * 64, {}, None)])
+
+    monkeypatch.setattr(
+        verify_postgres_backup, "_connect_pg", lambda *_args: Connection()
+    )
+    with pytest.raises(RuntimeError, match="malformed grouped split"):
+        verify_postgres_backup._verify_restored_source_family_split_quarantine(
+            "postgresql://admin@db.example/source", "restored"
+        )
 
 
 def test_backup_script_restores_and_requires_scratch_database_cleanup(
@@ -462,7 +587,9 @@ def test_backup_script_restores_and_requires_scratch_database_cleanup(
     assert calls[-1][1][1] == "--if-exists"
     assert "--no-acl" not in calls[0][1] and "--no-acl" in calls[2][1]
     assert "--snapshot" in calls[0][1] and "snapshot-test" in calls[0][1]
-    assert verify_postgres_backup._test_quarantine_events == ["close", "close", "release"]
+    assert verify_postgres_backup._test_quarantine_events == [
+        "close", "close", "split-check", "release"
+    ]
     assert archive.stat().st_mode & 0o777 == 0o600
     assert archive.read_bytes() == b"PGDMP"
     assert manifest_path.stat().st_mode & 0o777 == 0o600
@@ -471,6 +598,9 @@ def test_backup_script_restores_and_requires_scratch_database_cleanup(
     assert manifest["archive"]["sha256"] == hashlib.sha256(b"PGDMP").hexdigest()
     assert manifest["verification"]["sanitized_tenant_fingerprints_matched"] is True
     assert len(manifest["verification"]["tenant_fingerprints"]) == 2
+    assert manifest["restore_quarantine"]["source_family_splits_checked"] == 0
+    assert manifest["restore_quarantine"]["withdrawn_families_checked"] == 0
+    assert manifest["restore_quarantine"]["withdrawn_family_splits_invalidated"] == 0
     assert manifest["external_checkpoint_deletion"] == "not_verified"
     assert "secret" not in json.dumps(manifest)
 

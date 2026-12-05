@@ -285,6 +285,18 @@ def build_recovery_manifest(
             "release_stack_refs_removed": quarantine_report[
                 "release_stack_refs_removed"
             ],
+            "source_family_splits_checked": quarantine_report[
+                "split_count_checked"
+            ],
+            "withdrawn_families_checked": quarantine_report[
+                "withdrawn_family_count"
+            ],
+            "withdrawn_family_splits_invalidated": quarantine_report[
+                "withdrawn_family_split_count"
+            ],
+            "withdrawn_family_split_ids_sha256": quarantine_report[
+                "withdrawn_family_split_ids_sha256"
+            ],
         },
         "external_checkpoint_deletion": "not_verified",
         "external_copies_verified": False,
@@ -927,6 +939,9 @@ def run_restored_training_job_purge(
             raise RuntimeError("restore purge left ineligible training jobs")
     else:
         lifecycle = {"jobs_checked": purge_report["jobs_checked"]}
+    split_quarantine = _verify_restored_source_family_split_quarantine(
+        admin_url, database, tenant_ids=tenants
+    )
     return {
         "format": "restored-training-job-purge/v1",
         "mode": "apply" if apply else "dry_run",
@@ -951,11 +966,13 @@ def run_restored_training_job_purge(
         "terminated_database_sessions": terminated_sessions,
         "runtime_connect_revoked": bool(apply),
         "runtime_access_released": False,
+        "source_family_split_quarantine": split_quarantine,
         "scope": [
             "run_journal training jobs with expired, withdrawn, or mismatched grants",
             "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
             "immutable training invalidation rows for exact source bindings",
             "dependent VaultOps release evaluations, stack references, and sensitive history",
+            "active grouped splits affected by tenant source-family withdrawals",
         ],
         "excluded_scope": [
             "tenants not listed in --tenant",
@@ -1141,6 +1158,80 @@ def _verify_restored_training_lifecycle(
     return report
 
 
+def _verify_restored_source_family_split_quarantine(
+    admin_url: str, database: str, *, tenant_ids: list[str] | None = None
+) -> dict:
+    """Confirm restored splits remain invalid wherever family withdrawals exist.
+
+    Grouped split records are immutable evidence. The API derives invalidation
+    from the restored withdrawal ledger, so restore verification checks that
+    every affected split is recognizable before the runtime role is released.
+    """
+    selected_tenants = sorted(set(tenant_ids)) if tenant_ids is not None else None
+    if selected_tenants is not None and (
+        not selected_tenants or any(not value.strip() for value in selected_tenants)
+    ):
+        raise ValueError("at least one non-empty tenant ID is required")
+    with _connect_pg(admin_url, database) as connection:
+        withdrawal_query = (
+            "SELECT tenant_id, source_family_id FROM source_family_withdrawals"
+        )
+        if selected_tenants:
+            withdrawal_query += " WHERE tenant_id = ANY(%s)"
+        withdrawn = set(connection.execute(
+            withdrawal_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall())
+
+        split_query = (
+            "SELECT tenant_id, split_id, manifest_sha256, split_json, purged_at "
+            "FROM trajectory_splits"
+        )
+        if selected_tenants:
+            split_query += " WHERE tenant_id = ANY(%s)"
+        rows = connection.execute(
+            split_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
+
+    affected = []
+    active_split_count = 0
+    from packages.plane3_flywheel.split_registry import GroupedSplit
+
+    for tenant_id, split_id, manifest_sha256, payload, purged_at in rows:
+        if purged_at is not None:
+            continue
+        active_split_count += 1
+        try:
+            split = GroupedSplit.model_validate(payload)
+        except (TypeError, ValueError):
+            raise RuntimeError(
+                "restore quarantine found a malformed grouped split; keep application access closed"
+            ) from None
+        if (
+            split.tenant_id != tenant_id
+            or split.split_id != split_id
+            or split.manifest_sha256 != manifest_sha256
+        ):
+            raise RuntimeError(
+                "restore quarantine found inconsistent grouped split identity; keep application access closed"
+            )
+        families = set(split.train_source_families) | set(split.holdout_source_families)
+        if any(
+            (tenant_id, family) in withdrawn for family in families
+        ):
+            affected.append((tenant_id, split_id))
+
+    affected_digest = hashlib.sha256(
+        json.dumps(sorted(affected), separators=(",", ":")).encode()
+    ).hexdigest()
+    return {
+        "split_count_checked": active_split_count,
+        "withdrawn_family_count": len(withdrawn),
+        "withdrawn_family_split_count": len(affected),
+        "withdrawn_family_split_ids_sha256": affected_digest,
+        "invalidated_on_read": True,
+    }
+
+
 class _RollbackProbe(Exception):
     """Abort a successful scratch-only write after proving tenant write access."""
 
@@ -1288,6 +1379,11 @@ def main() -> int:
             quarantine_report = _purge_restored_training_jobs(
                 args.admin_url, scratch
             )
+            quarantine_report.update(
+                _verify_restored_source_family_split_quarantine(
+                    args.admin_url, scratch, tenant_ids=tenants
+                )
+            )
             lifecycle_report = _verify_restored_training_lifecycle(
                 args.admin_url, scratch
             )
@@ -1396,6 +1492,7 @@ def main() -> int:
         f"{quarantine_report['jobs_purged']} ineligible job payloads scrubbed, "
         f"{quarantine_report['release_evaluations_purged']} release evaluations purged, "
         f"{quarantine_report['release_stack_refs_removed']} active stack references removed, "
+        f"{quarantine_report['withdrawn_family_split_count']} splits invalidated by source-family withdrawal, "
         "0 ineligible payloads exposed"
     )
     print(f"Archive: {args.output} ({args.output.stat().st_size} bytes, sha256 {checksum})")
