@@ -153,16 +153,18 @@ hosted rehearsal: account-owner scopes, approved alert receiver, named on-call,
 hosted restore, provider cleanup, and external-copy deletion remain open.
 
 **Next repo-owned platform work:** finish ADR-050's source-family registry.
-Authenticated named-owner registration, read, and withdrawal operations now
-persist owner claims through the append-only tenant store; responses are
-`no-store`. The API deliberately reports product members unresolved, does not
-prove external authority, and does not feed the trajectory verifier or enable
-eligibility. Next, resolve each registration against all four persisted product
-stores, recheck family membership from integrity receipts, and fan withdrawal
-into receipts and grouped splits with restore quarantine. Then extend the route
-matrix to each operation's exact source digest, purpose, active grant, and
-withdrawal behavior. Keep hosted data routes fail-closed until the software
-matrix passes and external authority is independently verified.
+Authenticated named-owner registration, read, and withdrawal operations persist
+owner claims through the append-only tenant store; responses are `no-store`.
+The trajectory verifier now compares those claims against its server-verified
+four-product record identities and reports an exact match as
+`verified_records_match`. That result establishes persisted member identity
+only; it does not prove external authority or enable eligibility. Immutable
+integrity receipts now bind this resolution, and current-state receipt reads
+recheck it so family withdrawal makes the receipt no longer current. Next, fan
+withdrawal into grouped splits and restore quarantine. Extend the route matrix to each operation's exact source digest,
+purpose, active grant, and withdrawal behavior. Keep hosted data routes
+fail-closed until the software matrix passes and external authority is
+independently verified.
 
 **Additional M3 route-gate slice (ADR-040):** VaultOps write-intent reads,
 execution, reconciliation, chaos simulation, and reset now fail closed in

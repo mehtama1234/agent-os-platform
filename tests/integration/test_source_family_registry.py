@@ -65,6 +65,30 @@ def test_source_family_registration_is_immutable_tenant_scoped_and_fail_closed(t
         assert resolved["status"] == "registered_claim_match"
         assert resolved["member_records_resolved"] is False
         assert resolved["external_provenance_verified"] is False
+        verified_checks = [
+            {
+                **member,
+                "record_integrity_status": "matched",
+            }
+            for member in members
+        ]
+        persisted = await registry.resolve_verified_records(
+            "tenant-a", "family-a", verified_checks
+        )
+        assert persisted["status"] == "verified_records_match"
+        assert persisted["member_records_resolved"] is True
+        assert persisted["external_provenance_verified"] is False
+        mismatch_checks = [dict(check) for check in verified_checks]
+        mismatch_checks[0]["record_digest"] = "f" * 64
+        mismatch = await registry.resolve_verified_records(
+            "tenant-a", "family-a", mismatch_checks
+        )
+        assert mismatch["status"] == "claim_mismatch"
+        assert mismatch["member_records_resolved"] is False
+        unavailable = await registry.resolve_verified_records(
+            "tenant-a", "family-a", verified_checks[:3]
+        )
+        assert unavailable["status"] == "unresolved"
         changed = [dict(member) for member in members]
         changed[0]["record_digest"] = "f" * 64
         assert (await registry.resolve("tenant-a", "family-a", changed))["status"] == "claim_mismatch"
@@ -96,6 +120,9 @@ def test_source_family_registration_is_immutable_tenant_scoped_and_fail_closed(t
         )
         assert withdrawn["status"] == "withdrawn"
         assert (await registry.resolve("tenant-a", "family-a", members))["status"] == "revoked"
+        assert (await registry.resolve_verified_records(
+            "tenant-a", "family-a", verified_checks
+        ))["status"] == "revoked"
         with pytest.raises(IntegrityError):
             async with journal.engine.begin() as connection:
                 await set_tenant_context(connection, "tenant-a")

@@ -57,12 +57,14 @@ class TrajectoryEvidenceVerifier:
         purpose_consents=None,
         reviewers=None,
         citedesk_store: CiteDeskEvidenceStore | None = None,
+        source_family_registry=None,
     ):
         self.engine = engine
         self.receipt_store = receipt_store
         self.purpose_consents = purpose_consents
         self.reviewers = reviewers or {}
         self.citedesk_store = citedesk_store
+        self.source_family_registry = source_family_registry
 
     async def verify(self, tenant_id: str, manifest: TrajectoryManifest) -> dict[str, Any]:
         checks = []
@@ -99,12 +101,20 @@ class TrajectoryEvidenceVerifier:
             and check["version_matches"]
             for check in checks
         )
+        source_family_resolution = (
+            await self.source_family_registry.resolve_verified_records(
+                tenant_id, manifest.source_family_id, checks
+            )
+            if self.source_family_registry is not None
+            else {"status": "unavailable", "reason": "source_family_registry_unavailable"}
+        )
         return {
             "trajectory_id": manifest.trajectory_id,
             "record_integrity_checks": checks,
             "vaultops_adjudication_verified": vaultops_verified,
             "forgeproof_bundle_integrity_verified": forgeproof_bundle_integrity_verified,
             "citedesk_evidence_integrity_verified": citedesk_evidence_integrity_verified,
+            "source_family_resolution": source_family_resolution,
             # A single verified product record cannot admit a four-product trajectory.
             "independently_verified": False,
             "evaluation_eligible": False,
@@ -248,6 +258,7 @@ class TrajectoryEvidenceVerifier:
         result["digest_matches"] = True
         result["record_digest"] = actual_receipt
         result["record_version"] = CITEDESK_EVIDENCE_VERSION
+        result["source_ref"] = record["source_ref"]
         result["source_sha256"] = actual_source_digest
         result["claim_verification_status"] = (
             "verified" if actual_verification["verified"] else "failed"
@@ -532,6 +543,8 @@ class TrajectoryEvidenceVerifier:
         result["digest_matches"] = True
         result["record_digest"] = expected_digest
         result["record_version"] = PROOF_SCHEMA_VERSION
+        result["source_ref"] = source_ref
+        result["source_sha256"] = source_sha256
         result["sandbox_outcome_status"] = "verified" if derived_verified else "failed"
         if source_family_id and result["purpose_authority_status"] != "active":
             result["reason"] = "forgeproof_exact_source_grant_lineage_unavailable"
@@ -625,6 +638,7 @@ class TrajectoryEvidenceVerifier:
         result["version_matches"] = (
             receipt.get("receipt_version") == reference.version == "vaultops-adjudication.v1"
         )
+        result["record_version"] = receipt.get("receipt_version")
         if not result["digest_matches"] or not result["version_matches"]:
             result["record_integrity_status"] = "mismatch"
             result["independent_adjudication_status"] = "mismatch"
@@ -807,4 +821,5 @@ class TrajectoryEvidenceVerifier:
         result["version_matches"] = True
         result["source_snapshot_sha256"] = receipt["snapshot_sha256"]
         result["study_revision"] = receipt["study_revision"]
+        result["source_family_id"] = receipt["source_family_id"]
         return result

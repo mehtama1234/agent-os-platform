@@ -125,7 +125,7 @@ paths:
             application/json:
               schema: {}
         '409':
-          description: Current four-product evidence verification failed
+          description: Current four-product evidence and source-family verification failed
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
           content:

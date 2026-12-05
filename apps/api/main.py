@@ -336,15 +336,16 @@ def create_app(url=None, access=None):
         os.getenv("VAULTOPS_STUDY_REVIEWERS", "{}"), "VAULTOPS_STUDY_REVIEWERS"
     )
     validate_reviewer_config(tokens, blind_reviewers)
+    source_family_registry = SourceFamilyRegistry(journal.engine)
     evidence_verifier = TrajectoryEvidenceVerifier(
         journal.engine,
         adjudication_receipts,
         purpose_consents,
         blind_reviewers,
         citedesk_evidence_store,
+        source_family_registry,
     )
     integrity_index = TrajectoryIntegrityIndex(journal.engine)
-    source_family_registry = SourceFamilyRegistry(journal.engine)
     purpose_grantors = parse_json_mapping(
         os.getenv("AGENT_PURPOSE_GRANTORS", "{}"), "AGENT_PURPOSE_GRANTORS"
     )
@@ -1002,10 +1003,17 @@ def create_app(url=None, access=None):
         manifest = TrajectoryManifest.model_validate(payload)
         report = await evidence_verifier.verify(owner, manifest)
         checks = report.get("record_integrity_checks", [])
+        family_resolved = (
+            report.get("source_family_resolution", {}).get("status")
+            == "verified_records_match"
+        )
         if len(checks) != 4 or any(
             check.get("record_integrity_status") != "matched" for check in checks
-        ):
-            raise HTTPException(409, "Current four-product evidence verification failed")
+        ) or not family_resolved:
+            raise HTTPException(
+                409,
+                "Current four-product evidence and source-family verification failed",
+            )
         result = await integrity_index.record(owner, manifest, report)
         return {
             **result,
@@ -1045,6 +1053,10 @@ def create_app(url=None, access=None):
                     and current_sha256 == stored["receipt"]["manifest_sha256"]
                     and latest["record_integrity_checks"]
                     == stored["receipt"]["record_integrity_checks"]
+                    and latest["source_family_resolution"]
+                    == stored["receipt"].get("source_family_resolution")
+                    and latest["source_family_resolution"].get("status")
+                    == "verified_records_match"
                     and len(latest["record_integrity_checks"]) == 4
                     and all(
                         item.get("record_integrity_status") == "matched"

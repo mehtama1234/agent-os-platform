@@ -63,21 +63,27 @@ ineligible and are reported for owner review.
 - The owner API now provides authenticated registration, read, and withdrawal
   operations using the configured purpose-grantor authority. These operations
   persist owner claims; they do not yet resolve product records. Registration
-  and read responses are marked unresolved and cannot be consumed by the
-  trajectory verifier or affect eligibility. Responses are not cacheable.
+  read responses are marked unresolved and are not cacheable. The trajectory
+  verifier now compares the claim against all four server-verified record
+  identities and reports `verified_records_match` only when every product,
+  record ID, digest, version, and available exact source identity matches. This
+  is record identity evidence only; it does not establish outside authority or
+  affect evaluation/training eligibility.
 - The remaining implementation must resolve each member against the exact
-  tenant product record and digest, recheck membership from integrity receipts,
-  fan withdrawal into receipts and grouped splits, and add a positive/negative
-  route and restore matrix.
+  tenant product record and digest before persistent integrity-receipt
+  creation; receipts now bind the registration hash and current-state reads
+  recheck the same resolution. Withdrawal currently makes those receipts fail
+  current verification but does not yet invalidate grouped splits. Restore
+  quarantine and the positive/negative route matrix remain open.
 - Repository tests prove software behavior only. Account-owner authority,
   external provenance, partner approval, and M5 outcomes remain external gates.
 
 ## Acceptance
 
 1. Current slice: an authenticated configured purpose grantor can persist and
-   withdraw an owner-attested family claim; the claim is explicitly unresolved
-   and ineligible. Full acceptance requires the authority reference and all
-   declared member records to resolve under the same tenant before verification.
+   withdraw an owner-attested family claim. Full acceptance requires the
+   authority reference and all declared member records to resolve under the
+   same tenant before an integrity receipt can be created or revalidated.
 2. Product, record ID, digest, version, source reference, or source digest
    mismatch fails family resolution and keeps the trajectory ineligible.
 3. Updates and deletes cannot mutate a committed registration or membership;

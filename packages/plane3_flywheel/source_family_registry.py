@@ -309,3 +309,70 @@ class SourceFamilyRegistry:
             "member_records_resolved": False,
             "external_provenance_verified": False,
         }
+
+    async def resolve_verified_records(
+        self, tenant_id: str, source_family_id: str, checks: list[dict]
+    ) -> dict:
+        """Compare an owner claim with server-verified persisted record identities."""
+        registered = await self.get(tenant_id, source_family_id)
+        if registered is None:
+            return {"status": "unavailable", "reason": "source_family_not_registered"}
+        if registered["status"] != "active":
+            return {"status": "revoked", "reason": "source_family_withdrawn"}
+        if not isinstance(checks, list) or len(checks) != len(PRODUCTS):
+            return {"status": "unresolved", "reason": "four_product_checks_required"}
+        if {check.get("product") for check in checks if isinstance(check, dict)} != PRODUCTS:
+            return {"status": "unresolved", "reason": "four_distinct_product_checks_required"}
+        if any(
+            not isinstance(check, dict)
+            or check.get("record_integrity_status") != "matched"
+            for check in checks
+        ):
+            return {"status": "unresolved", "reason": "persisted_record_check_unmatched"}
+
+        actual_members = []
+        for check in checks:
+            record_digest = check.get("record_digest")
+            record_version = check.get("record_version")
+            record_id = check.get("record_id")
+            if not all(isinstance(value, str) and value for value in (
+                record_digest, record_version, record_id
+            )):
+                return {
+                    "status": "unresolved",
+                    "reason": "persisted_record_identity_incomplete",
+                    "product": check.get("product"),
+                }
+            actual_members.append({
+                "product": check["product"],
+                "record_id": record_id,
+                "record_digest": record_digest,
+                "record_version": record_version,
+                "source_ref": check.get("source_ref"),
+                "source_sha256": check.get("source_sha256"),
+            })
+
+        try:
+            actual = normalize_members(actual_members)
+        except ValueError:
+            return {"status": "unresolved", "reason": "persisted_record_identity_invalid"}
+        claimed = normalize_members([
+            {key: member[key] for key in (
+                "product", "record_id", "record_digest", "record_version", "source_ref", "source_sha256"
+            )}
+            for member in registered["members"]
+        ])
+        if actual != claimed:
+            return {
+                "status": "claim_mismatch",
+                "reason": "source_family_member_mismatch",
+                "registration_sha256": registered["registration_sha256"],
+                "member_records_resolved": False,
+                "external_provenance_verified": False,
+            }
+        return {
+            "status": "verified_records_match",
+            "registration_sha256": registered["registration_sha256"],
+            "member_records_resolved": True,
+            "external_provenance_verified": False,
+        }

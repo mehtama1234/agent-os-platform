@@ -395,6 +395,36 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
             "citedesk": (citedesk["evidence_id"], citedesk["receipt_sha256"], citedesk["schema_version"]),
             "vaultops": (receipt["record_id"], receipt["digest"], receipt["version"]),
         }
+        family_members = []
+        for product, (record_id, digest, version) in product_references.items():
+            if product == "forgeproof":
+                source_ref = proof["source_ref"]
+                source_sha256 = proof["source_sha256"]
+            elif product == "citedesk":
+                source_ref = "trajectory-synthetic-source"
+                source_sha256 = prepared.json()["source_sha256"]
+            else:
+                source_ref = source_sha256 = None
+            family_members.append(
+                {
+                    "product": product,
+                    "record_id": record_id,
+                    "record_digest": digest,
+                    "record_version": version,
+                    "source_ref": source_ref,
+                    "source_sha256": source_sha256,
+                }
+            )
+        asyncio.run(
+            app.state.source_family_registry.register(
+                "demo",
+                family,
+                authority_ref="synthetic-owner-authority",
+                authority_sha256="e" * 64,
+                registered_by="coord",
+                members=family_members,
+            )
+        )
 
         def manifest(trajectory_id, *, receipt_digest_value=None):
             refs = []
@@ -452,6 +482,12 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         assert vaultops_check["record_integrity_status"] == "matched"
         assert vaultops_check["independent_adjudication_status"] == "verified"
         assert verified["vaultops_adjudication_verified"] is True
+        assert (
+            verified["source_family_resolution"]["status"]
+            == "verified_records_match"
+        ), verified["source_family_resolution"]
+        assert verified["source_family_resolution"]["member_records_resolved"] is True
+        assert verified["source_family_resolution"]["external_provenance_verified"] is False
         assert verified["evaluation_eligible"] is False
         assert verified["training_eligible"] is False
 
@@ -513,6 +549,22 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         assert client.post("/v1/trajectories", json=manifest("wrong-tenant")).status_code == 403
 
         client.headers["Authorization"] = "Bearer coord"
+
+        asyncio.run(
+            app.state.source_family_registry.withdraw(
+                "demo",
+                family,
+                withdrawn_by="coord",
+                reason="synthetic source family withdrawal rehearsal",
+            )
+        )
+        family_revoked = client.get("/v1/trajectories/receipt-check/integrity").json()
+        assert family_revoked["source_family_resolution"]["status"] == "revoked"
+        family_revoked_receipt = client.get(
+            f"/v1/trajectories/receipt-check/integrity/receipts/{receipt_id}"
+        )
+        assert family_revoked_receipt.json()["currently_verified"] is False
+
         withdrawn_grant = grant_ids["evaluation", bindings[0]["source_ref"]]
         withdrawn = client.post(
             f"/v1/consents/grants/{withdrawn_grant}/withdraw",

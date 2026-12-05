@@ -12,8 +12,8 @@ from sqlalchemy import insert, select
 from packages.core.database import set_tenant_context, trajectory_integrity_receipts
 
 
-SCHEMA_VERSION = "trajectory-integrity-receipt.v1"
-VERIFIER_VERSION = "trajectory-evidence-verifier.v1"
+SCHEMA_VERSION = "trajectory-integrity-receipt.v2"
+VERIFIER_VERSION = "trajectory-evidence-verifier.v2"
 
 # The verifier report is intentionally reduced to metadata. Never persist source text,
 # claims, reviewer explanations, prompts, or provider payloads in this index.
@@ -76,6 +76,11 @@ def receipt_payload(tenant_id: str, manifest, report: dict, checked_at: str) -> 
         "trajectory_id": manifest.trajectory_id,
         "manifest_sha256": manifest_digest(manifest),
         "source_family_id": manifest.source_family_id,
+        "source_family_resolution": report.get("source_family_resolution", {
+            "status": "unavailable",
+            "member_records_resolved": False,
+            "external_provenance_verified": False,
+        }),
         "evidence_references": references,
         "record_integrity_checks": checks,
         "evaluation_eligible": False,
@@ -94,6 +99,7 @@ class TrajectoryIntegrityIndex:
         if manifest.retention_until.astimezone(timezone.utc) <= datetime.now(timezone.utc):
             raise ValueError("expired trajectories cannot receive integrity receipts")
         checks = report.get("record_integrity_checks", [])
+        family_resolution = report.get("source_family_resolution", {})
         if (
             len(checks) != 4
             or {item.get("product") for item in checks}
@@ -101,9 +107,12 @@ class TrajectoryIntegrityIndex:
             or any(
                 item.get("record_integrity_status") != "matched" for item in checks
             )
+            or family_resolution.get("status") != "verified_records_match"
+            or family_resolution.get("member_records_resolved") is not True
+            or family_resolution.get("external_provenance_verified") is not False
         ):
             raise ValueError(
-                "integrity receipts require matched current checks for all four products"
+                "integrity receipts require matched four-product checks and source-family resolution"
             )
         receipt_id = uuid4().hex
         checked_at = datetime.now(timezone.utc).isoformat()
