@@ -648,6 +648,99 @@ def test_citedesk_supplied_documents_require_exact_evaluation_grant(api):
     assert api.post("/v1/citedesk/pilot/query", json=query).status_code == 403
 
 
+def test_supplied_evaluation_and_ablation_data_require_exact_grant(api):
+    from uuid import uuid4
+
+    source_ref = "evaluation-suite-synthetic-v1"
+    grant_id = uuid4().hex
+    score_payload = {
+        "families": ["billing", "support", "execution_failure"],
+        "terminal_family": "execution_failure",
+        "ground_truth": [["billing"], ["support"], ["execution_failure"]],
+        "predictions": [["billing"], ["support"], ["execution_failure"]],
+    }
+    score_body = {
+        **score_payload,
+        "source_ref": source_ref,
+        "evaluation_grant_id": grant_id,
+    }
+    digest_payload = digest(score_payload)
+    missing = api.post("/v1/evals/score", json=score_payload)
+    assert missing.status_code == 403
+    api.app.state.purpose_consents.create("alpha", "synthetic-operator", {
+        "grant_id": grant_id,
+        "purpose": "evaluation",
+        "source_ref": source_ref,
+        "source_sha256": digest_payload,
+        "agreement_ref": "synthetic-only",
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+    })
+    scored = api.post("/v1/evals/score", json=score_body)
+    assert scored.status_code == 200, scored.text
+    assert scored.headers["cache-control"] == "no-store"
+    assert scored.json()["source_sha256"] == digest_payload
+    assert scored.json()["purpose"] == "evaluation"
+    changed = {**score_body, "predictions": [["support"], ["support"], ["execution_failure"]]}
+    assert api.post("/v1/evals/score", json=changed).status_code == 403
+    wrong_purpose_id = uuid4().hex
+    api.app.state.purpose_consents.create("alpha", "synthetic-operator", {
+        "grant_id": wrong_purpose_id,
+        "purpose": "retention",
+        "source_ref": source_ref,
+        "source_sha256": digest_payload,
+        "agreement_ref": "synthetic-only",
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+    })
+    wrong_purpose = {**score_payload, "source_ref": source_ref,
+                     "evaluation_grant_id": wrong_purpose_id}
+    assert api.post("/v1/evals/score", json=wrong_purpose).status_code == 403
+    cross_tenant_id = uuid4().hex
+    api.app.state.purpose_consents.create("beta", "synthetic-operator", {
+        "grant_id": cross_tenant_id,
+        "purpose": "evaluation",
+        "source_ref": source_ref,
+        "source_sha256": digest_payload,
+        "agreement_ref": "synthetic-only",
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+    })
+    cross_tenant = {**score_payload, "source_ref": source_ref,
+                    "evaluation_grant_id": cross_tenant_id}
+    assert api.post("/v1/evals/score", json=cross_tenant).status_code == 403
+
+    ablation_payload = {
+        **score_payload,
+        "candidate": score_payload["predictions"],
+        "skill_slug": "scoped-review",
+    }
+    missing_ablation = api.post("/v1/skills/ablate", json=ablation_payload)
+    assert missing_ablation.status_code == 403
+    ablation_grant_id = uuid4().hex
+    ablation_digest = digest(ablation_payload)
+    api.app.state.purpose_consents.create("alpha", "synthetic-operator", {
+        "grant_id": ablation_grant_id,
+        "purpose": "evaluation",
+        "source_ref": source_ref,
+        "source_sha256": ablation_digest,
+        "agreement_ref": "synthetic-only",
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+    })
+    ablation_body = {
+        **ablation_payload,
+        "source_ref": source_ref,
+        "evaluation_grant_id": ablation_grant_id,
+    }
+    ablated = api.post("/v1/skills/ablate", json=ablation_body)
+    assert ablated.status_code == 200, ablated.text
+    assert ablated.headers["cache-control"] == "no-store"
+    assert ablated.json()["source_sha256"] == ablation_digest
+    api.app.state.purpose_consents.withdraw(
+        "alpha", "synthetic-operator", grant_id, "synthetic test withdrawal"
+    )
+    assert api.post("/v1/evals/score", json=score_body).status_code == 403
+    # The fixture-only no-body ablation remains available in local development.
+    assert api.post("/v1/skills/ablate").status_code == 200
+
+
 def test_trajectory_integrity_route_checks_supported_record_without_granting_eligibility(
     api, monkeypatch
 ):

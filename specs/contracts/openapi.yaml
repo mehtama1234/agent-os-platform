@@ -561,6 +561,7 @@ paths:
     post:
       summary: Score multi-family validator predictions with terminal-exclusion macro-MCC
       requestBody:
+        description: source_ref and evaluation_grant_id must identify an active evaluation grant. Its source_sha256 is SHA-256 of the schema-defaulted scoring payload serialized as canonical JSON (sorted keys, compact separators, UTF-8, Unicode unescaped), omitting these two binding fields.
         required: true
         content:
           application/json:
@@ -568,7 +569,6 @@ paths:
               type: object
               required:
               - families
-              - terminal_family
               - ground_truth
               - predictions
               properties:
@@ -591,6 +591,15 @@ paths:
                     type: array
                     items:
                       type: string
+                source_ref:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                  description: Opaque source identifier bound by the evaluation grant.
+                evaluation_grant_id:
+                  type: string
+                  pattern: '^[a-f0-9]{32}$'
+                  description: Active evaluation grant bound to the canonical request payload digest.
       responses:
         '200':
           description: Per-family MCC, macro_mcc, macro_accuracy, and support flags
@@ -604,6 +613,49 @@ paths:
     post:
       summary: Run positive + near-miss trigger tests and held-out MCC delta for SKILL.md
         pruning
+      requestBody:
+        description: Caller-supplied evaluation arrays require source_ref and evaluation_grant_id bound to the canonical JSON request payload digest. Omitting the body selects the local synthetic fixture.
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                families:
+                  type: array
+                  items:
+                    type: string
+                terminal_family:
+                  type: string
+                  default: execution_failure
+                ground_truth:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: string
+                predictions:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: string
+                candidate:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: string
+                skill_slug:
+                  type: string
+                  default: scoped-review
+                source_ref:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                evaluation_grant_id:
+                  type: string
+                  pattern: '^[a-f0-9]{32}$'
       responses:
         '200':
           description: Skill ablation report

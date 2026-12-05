@@ -150,6 +150,20 @@ class TrajectoryRevocationRequest(BaseModel):
     reason: str = Field(min_length=1, max_length=512)
 
 
+class EvaluationRequest(EvalRun):
+    source_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=256,
+        description="Opaque source identifier bound by the evaluation grant",
+    )
+    evaluation_grant_id: str | None = Field(
+        default=None,
+        pattern=r"^[a-f0-9]{32}$",
+        description="Active evaluation grant bound to the canonical request payload digest",
+    )
+
+
 class ProviderDeletionEvidenceInput(BaseModel):
     checkpoint_id_sha256: str = Field(pattern="^[0-9a-f]{64}$")
     worklist_sha256: str = Field(pattern="^[0-9a-f]{64}$")
@@ -164,9 +178,38 @@ class ProviderDeletionEvidenceReviewInput(BaseModel):
     reason_code: str = Field(pattern="^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 
 
-class Ablation(EvalRun):
+class Ablation(EvaluationRequest):
     candidate: list[list[str]]
     skill_slug: str = "scoped-review"
+
+
+def authorize_evaluation_request(owner, body, response, purpose_consents):
+    """Authorize caller-supplied scoring inputs against their canonical digest."""
+    response.headers["Cache-Control"] = "no-store"
+    if not body.source_ref or not body.evaluation_grant_id:
+        raise HTTPException(
+            403,
+            "An exact evaluation grant is required for supplied evaluation data",
+        )
+    payload = body.model_dump(exclude={"source_ref", "evaluation_grant_id"})
+    source_sha256 = digest(payload)
+    grant = purpose_consents.get(owner, body.evaluation_grant_id)
+    if (
+        grant is None
+        or grant["status"] != "active"
+        or grant["purpose"] != "evaluation"
+        or grant["source_ref"] != body.source_ref
+        or grant["source_sha256"] != source_sha256
+    ):
+        raise HTTPException(
+            403,
+            "Evaluation grant does not authorize this exact evaluation payload",
+        )
+    return payload, {
+        "source_ref": body.source_ref,
+        "source_sha256": source_sha256,
+        "purpose": "evaluation",
+    }
 
 
 def create_app(url=None, access=None):
@@ -1683,14 +1726,30 @@ def create_app(url=None, access=None):
         return execute_preview(doc, x_run_token, body)
 
     @app.post("/v1/evals/score", responses=hosted_purpose_response)
-    def score(body: EvalRun, owner=Depends(tenant)):
+    def score(body: EvaluationRequest, response: Response, owner=Depends(tenant)):
+        payload, binding = authorize_evaluation_request(
+            owner, body, response, purpose_consents
+        )
         try:
-            return score_macro_mcc(**body.model_dump())
+            report = score_macro_mcc(**payload)
+            report.update(binding)
+            return report
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
     @app.post("/v1/skills/ablate", responses=hosted_purpose_response)
-    async def ablation(body: Ablation | None = None, owner=Depends(tenant)):
+    async def ablation(
+        response: Response,
+        body: Ablation | None = None,
+        owner=Depends(tenant),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        binding = None
+        if body is not None:
+            payload, binding = authorize_evaluation_request(
+                owner, body, response, purpose_consents
+            )
+            body = Ablation.model_validate(payload)
         if body is None:
             fx = PRODUCTS["scottystudio"][0].fixture()
             baseline = fx["rubber_stamp_predictions"]
@@ -1713,7 +1772,10 @@ def create_app(url=None, access=None):
                 body.predictions,
                 body.candidate,
             )
-            return apply_trigger_gate(report, skill)
+            result = apply_trigger_gate(report, skill)
+            if binding is not None:
+                result.update(binding)
+            return result
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
