@@ -3809,6 +3809,53 @@ components:
       in: cookie
       name: agent_session
   schemas:
+    ClosedLoopRequest:
+      properties:
+        tenant_id:
+          type: string
+          minLength: 1
+        source_family_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+        merchant_id:
+          type: string
+          default: m_1
+        charge_id:
+          type: string
+          minLength: 1
+        claim_id:
+          type: string
+          minLength: 1
+        ticket_id:
+          type: string
+          minLength: 1
+        amount_cents:
+          type: integer
+          exclusiveMinimum: 0
+        as_of:
+          type: string
+          minLength: 10
+        approver:
+          type: string
+          default: Alex
+        fault_mode:
+          type: string
+          default: none
+        simulate_duplicate_ticket:
+          type: boolean
+          default: false
+      type: object
+      required:
+      - tenant_id
+      - charge_id
+      - claim_id
+      - ticket_id
+      - amount_cents
+      - as_of
+      title: ClosedLoopRequest
     RecordTurnRequest:
       properties:
         tenant_id:

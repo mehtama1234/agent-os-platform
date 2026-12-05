@@ -65,6 +65,7 @@ closed_loop_cycles = Table(
     metadata,
     Column("cycle_id", String, nullable=False),
     Column("tenant_id", String, nullable=False, index=True),
+    Column("source_family_id", String(256)),
     Column("charge_id", String, nullable=False),
     Column("as_of", String, nullable=False),
     Column("policy_doc_id", String, nullable=False),

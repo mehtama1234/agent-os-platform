@@ -57,6 +57,7 @@ def set_orchestrator(orch: ClosedLoopOrchestrator) -> None:
 
 class ClosedLoopRequest(BaseModel):
     tenant_id: str = Field(min_length=1)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     merchant_id: str = Field(default="m_1")
     charge_id: str = Field(min_length=1)
     claim_id: str = Field(min_length=1)
@@ -92,6 +93,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             ticket_id=req.ticket_id,
             amount_cents=req.amount_cents,
             as_of=req.as_of,
+            source_family_id=req.source_family_id,
             approver=req.approver,
             fault_mode=req.fault_mode,
             simulate_duplicate_ticket=req.simulate_duplicate_ticket,

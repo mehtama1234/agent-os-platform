@@ -278,6 +278,7 @@ def build_recovery_manifest(
                 "VaultOps adjudication receipts tombstoned and withdrawn-family studies purged",
                 "VaultOps study and receipt rows excluded from source/restore comparison",
                 "CiteDesk and ForgeProof family-withdrawal rows excluded from source/restore comparison",
+                "Closed-Loop cycles deleted to product-artifact tombstones for source-family withdrawal",
                 "expired CiteDesk query-use rows and generated digest tombstones",
             ],
             "intent_count": invariant_report["intent_count"],
@@ -341,6 +342,21 @@ def build_recovery_manifest(
             "vaultops_receipt_candidates": quarantine_report.get("vaultops_receipt_candidates", 0),
             "vaultops_receipt_candidate_ids_sha256": quarantine_report.get(
                 "vaultops_receipt_candidate_ids_sha256"
+            ),
+            "closed_loop_cycles_purged": quarantine_report.get(
+                "closed_loop_cycles_purged", 0
+            ),
+            "closed_loop_cycle_candidates": quarantine_report.get(
+                "closed_loop_cycle_candidates", 0
+            ),
+            "closed_loop_cycle_candidate_ids_sha256": quarantine_report.get(
+                "closed_loop_cycle_candidate_ids_sha256"
+            ),
+            "closed_loop_unbound_candidate_count": quarantine_report.get(
+                "closed_loop_unbound_candidate_count", 0
+            ),
+            "closed_loop_unbound_candidate_ids_sha256": quarantine_report.get(
+                "closed_loop_unbound_candidate_ids_sha256"
             ),
             "purpose_use_receipts_purged": quarantine_report.get(
                 "purpose_use_receipts_purged", 0
@@ -1198,6 +1214,8 @@ def run_restored_training_job_purge(
             "CiteDesk encrypted evidence payloads linked to source-family withdrawals",
             "ForgeProof bundles linked to source-family withdrawals, tombstoned on deletion",
             "VaultOps source-family-linked adjudication receipts and study rows",
+            "Closed-Loop source-family-linked cycles with product-artifact tombstones",
+            "unbound legacy Closed-Loop cycles are owner-review candidates",
             "immutable training invalidation rows for exact source bindings",
             "dependent VaultOps release evaluations, stack references, and sensitive history",
             "active grouped splits affected by tenant source-family withdrawals",
@@ -1559,6 +1577,15 @@ def _verify_restored_source_family_split_quarantine(
         vaultops_receipt_rows = connection.execute(
             vaultops_receipt_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
+        closed_loop_query = (
+            "SELECT tenant_id, cycle_id, source_family_id, payload_json, retention_until "
+            "FROM closed_loop_cycles"
+        )
+        if selected_tenants:
+            closed_loop_query += " WHERE tenant_id = ANY(%s)"
+        closed_loop_rows = connection.execute(
+            closed_loop_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
 
     affected = []
     manifest_candidates = []
@@ -1568,6 +1595,8 @@ def _verify_restored_source_family_split_quarantine(
     forgeproof_candidates = []
     vaultops_study_candidates = []
     vaultops_receipt_candidates = []
+    closed_loop_candidates = []
+    closed_loop_unbound_candidates = []
     review_candidates = []
     active_split_count = 0
     active_manifest_count = 0
@@ -1733,6 +1762,31 @@ def _verify_restored_source_family_split_quarantine(
                 )
             )
 
+    for tenant_id, cycle_id, family_id, payload_json, retention_until in closed_loop_rows:
+        if not isinstance(family_id, str) or not family_id:
+            closed_loop_unbound_candidates.append((tenant_id, cycle_id))
+            review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
+            continue
+        try:
+            payload = json.loads(payload_json)
+        except (TypeError, json.JSONDecodeError):
+            review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
+            continue
+        if not isinstance(payload, dict) or payload.get("source_family_id") != family_id:
+            review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
+            continue
+        if (tenant_id, family_id) in withdrawn:
+            closed_loop_candidates.append(
+                (
+                    tenant_id,
+                    cycle_id,
+                    family_id,
+                    hashlib.sha256(payload_json.encode("utf-8")).hexdigest(),
+                    retention_until,
+                    payload_json,
+                )
+            )
+
     if apply and review_candidates:
         raise RuntimeError(
             "restore quarantine found artifacts with unresolved source-family lineage; "
@@ -1746,6 +1800,7 @@ def _verify_restored_source_family_split_quarantine(
     quarantined_forgeproof_ids: dict[str, set[str]] = {}
     quarantined_vaultops_study_keys: dict[str, set[str]] = {}
     quarantined_vaultops_receipt_keys: dict[str, set[tuple[str, str]]] = {}
+    quarantined_closed_loop_ids: dict[str, set[str]] = {}
     if apply:
         from packages.plane3_flywheel.artifact_tombstones import tombstone_digest
 
@@ -1917,6 +1972,53 @@ def _verify_restored_source_family_split_quarantine(
                 ).fetchall()
                 if remaining:
                     raise RuntimeError("restore quarantine left withdrawn VaultOps studies")
+            for (
+                tenant_id,
+                cycle_id,
+                family_id,
+                payload_digest,
+                previous_deadline,
+                payload_json,
+            ) in closed_loop_candidates:
+                connection.execute(
+                    "INSERT INTO product_artifact_tombstones "
+                    "(tenant_id, artifact_kind, artifact_id, payload_sha256, purged_at) "
+                    "VALUES (%s, 'closed_loop_cycles', %s, %s, %s)",
+                    (tenant_id, cycle_id, payload_digest, purged_at),
+                )
+                deleted = connection.execute(
+                    "DELETE FROM closed_loop_cycles WHERE tenant_id = %s AND cycle_id = %s "
+                    "AND source_family_id = %s AND payload_json = %s "
+                    "AND retention_until IS NOT DISTINCT FROM %s",
+                    (tenant_id, cycle_id, family_id, payload_json, previous_deadline),
+                )
+                if deleted.rowcount != 1:
+                    raise RuntimeError("restore quarantine lost a Closed-Loop cycle delete race")
+                quarantined_closed_loop_ids.setdefault(tenant_id, set()).add(cycle_id)
+            for tenant_id, cycle_ids in quarantined_closed_loop_ids.items():
+                tombstones = connection.execute(
+                    "SELECT artifact_id, payload_sha256 FROM product_artifact_tombstones "
+                    "WHERE tenant_id = %s AND artifact_kind = 'closed_loop_cycles' "
+                    "AND artifact_id = ANY(%s)",
+                    (tenant_id, sorted(cycle_ids)),
+                ).fetchall()
+                expected = {
+                    (cycle_id, payload_digest)
+                    for candidate_tenant, cycle_id, _family_id, payload_digest, _deadline, _payload
+                    in closed_loop_candidates
+                    if candidate_tenant == tenant_id
+                }
+                if set(tombstones) != expected:
+                    raise RuntimeError(
+                        "restore quarantine left missing Closed-Loop cycle tombstones"
+                    )
+                remaining = connection.execute(
+                    "SELECT cycle_id FROM closed_loop_cycles WHERE tenant_id = %s "
+                    "AND cycle_id = ANY(%s)",
+                    (tenant_id, sorted(cycle_ids)),
+                ).fetchall()
+                if remaining:
+                    raise RuntimeError("restore quarantine left withdrawn Closed-Loop cycles")
             connection.commit()
 
     affected_digest = hashlib.sha256(
@@ -1983,6 +2085,18 @@ def _verify_restored_source_family_split_quarantine(
                 separators=(",", ":"),
             ).encode()
         ).hexdigest(),
+        "closed_loop_cycles_purged": sum(map(len, quarantined_closed_loop_ids.values())),
+        "closed_loop_cycle_candidates": len(closed_loop_candidates),
+        "closed_loop_cycle_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted((tenant, cycle_id) for tenant, cycle_id, *_ in closed_loop_candidates),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
+        "closed_loop_unbound_candidate_count": len(closed_loop_unbound_candidates),
+        "closed_loop_unbound_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(closed_loop_unbound_candidates), separators=(",", ":")).encode()
+        ).hexdigest(),
         "grouped_splits_purged": sum(map(len, quarantined_split_ids.values())),
         "lineage_review_candidate_count": len(review_candidates),
         "lineage_review_candidate_ids_sha256": review_digest,
@@ -1999,6 +2113,7 @@ def _verify_restored_source_family_split_quarantine(
                 + len(quarantined_forgeproof_ids)
                 + len(quarantined_vaultops_study_keys)
                 + len(quarantined_vaultops_receipt_keys)
+                + len(quarantined_closed_loop_ids)
             ) > 0
             else "clean"
             if apply

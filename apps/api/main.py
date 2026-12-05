@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import hmac
 import json
 import logging
@@ -1041,7 +1042,7 @@ def create_app(url=None, access=None):
         body: SourceFamilyWithdrawalInput,
         auth=Depends(purpose_grantor),
     ):
-        """Withdraw a source family, purge linked CiteDesk evidence, ForgeProof bundles, trajectory manifests, splits and integrity receipts, VaultOps studies/receipts, and verified ScottyStudio runs, and report purge counts plus minimized lineage-review counts."""
+        """Withdraw a source family, purge linked product evidence and derived artifacts, and report minimized lineage-review counts."""
         owner, actor = auth
         registration = await source_family_registry.withdraw(
             owner,
@@ -1090,6 +1091,9 @@ def create_app(url=None, access=None):
                     owner, source_family_id
                 )
             )
+            closed_loop_purge = closed_loop.get_orchestrator().purge_for_source_family(
+                owner, source_family_id
+            )
         else:
             training_jobs_purged = 0
             integrity_receipts_purged = 0
@@ -1097,6 +1101,12 @@ def create_app(url=None, access=None):
             split_purge = {"purged": 0, "status": "complete", "lineage_review_candidate_count": 0}
             vaultops_purge = {"studies_purged": 0, "receipts_purged": 0}
             scottystudio_runs_purged = 0
+            closed_loop_purge = {
+                "purged_count": 0,
+                "purged_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                "lineage_review_candidate_count": 0,
+                "lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            }
         registration["citedesk_evidence_payloads_purged"] = citedesk_purged
         registration["forgeproof_bundles_purged"] = forgeproof_purged
         registration["trajectory_integrity_receipts_purged"] = integrity_receipts_purged
@@ -1122,6 +1132,21 @@ def create_app(url=None, access=None):
         registration["vaultops_studies_purged"] = vaultops_purge["studies_purged"]
         registration["vaultops_receipts_purged"] = vaultops_purge["receipts_purged"]
         registration["scottystudio_runs_purged"] = scottystudio_runs_purged
+        registration["closed_loop_cycles_purged"] = closed_loop_purge["purged_count"]
+        registration["closed_loop_cycle_purged_ids_sha256"] = closed_loop_purge[
+            "purged_ids_sha256"
+        ]
+        registration["closed_loop_cycle_lineage_review"] = {
+            "status": (
+                "review_required"
+                if closed_loop_purge["lineage_review_candidate_count"]
+                else "clear"
+            ),
+            "candidate_count": closed_loop_purge["lineage_review_candidate_count"],
+            "candidate_ids_sha256": closed_loop_purge[
+                "lineage_review_candidate_ids_sha256"
+            ],
+        }
         return registration
 
     @app.get("/v1/platform/slo")
