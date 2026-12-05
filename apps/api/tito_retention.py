@@ -283,7 +283,11 @@ async def purge_tito_turns_for_inactive_grants(
                         tito_requests.c.turn_index == row.turn_index,
                         tito_requests.c.purged_at.is_(None),
                     )
-                    .values(purged_at=purged_at, updated_at=purged_at)
+                    .values(
+                        purged_at=purged_at,
+                        updated_at=purged_at,
+                        purpose_grant_bindings=None,
+                    )
                 )
                 purged_keys.append((row.run_id, row.turn_index))
 
@@ -439,7 +443,11 @@ async def purge_expired_tito_turns(
                         tito_requests.c.turn_index == row.turn_index,
                         tito_requests.c.purged_at.is_(None),
                     )
-                    .values(purged_at=purged_at, updated_at=purged_at)
+                    .values(
+                        purged_at=purged_at,
+                        updated_at=purged_at,
+                        purpose_grant_bindings=None,
+                    )
                 )
                 purged += 1
                 purged_keys.append((row.run_id, row.turn_index))

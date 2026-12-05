@@ -162,13 +162,13 @@ class TitoTurnStore:
                 if row is not None:
                     if row["request_hash"] != request_hash:
                         raise IdempotencyConflict
+                    if row["purged_at"] is not None:
+                        return CompletionState(row["upstream_request_id"], "payload_expired")
                     if (
                         purpose_grant_bindings is not None
                         and row["purpose_grant_bindings"] != purpose_grant_bindings
                     ):
                         raise IdempotencyConflict
-                    if row["purged_at"] is not None:
-                        return CompletionState(row["upstream_request_id"], "payload_expired")
                     result = None
                     if row["status"] == "succeeded":
                         stored = await connection.execute(
@@ -237,12 +237,12 @@ class TitoTurnStore:
                     request is None
                     or request["request_hash"] != request_hash
                     or request["upstream_request_id"] != result.get("request_id")
-                    or request["purpose_grant_bindings"]
-                    != result.get("purpose_grant_bindings")
                 ):
                     raise IdempotencyConflict
                 if request["purged_at"] is not None:
                     raise PayloadExpired
+                if request["purpose_grant_bindings"] != result.get("purpose_grant_bindings"):
+                    raise IdempotencyConflict
                 try:
                     await _lock_active_tito_grants(connection, tenant_id, result)
                 except InactivePurposeGrant:
@@ -263,7 +263,11 @@ class TitoTurnStore:
                     await connection.execute(
                         update(tito_requests)
                         .where(where)
-                        .values(purged_at=now, updated_at=now)
+                        .values(
+                            purged_at=now,
+                            updated_at=now,
+                            purpose_grant_bindings=None,
+                        )
                     )
                 if inactive_grant:
                     pass

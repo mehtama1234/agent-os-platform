@@ -159,7 +159,8 @@ provider-side deletion.
 The durable capture transaction rechecks and locks all three exact grants;
 grant withdrawal takes the same grant-row lock. If a completion returns after
 revocation, the turn is not persisted, the local provider response is cleared,
-and its request identity is tombstoned against resampling. This does not resolve
+its grant bindings are removed from the expired request record, and its request
+identity is tombstoned against resampling. This does not resolve
 provider-side work that is still in flight; keep cleanup under review until the
 provider operation settles and its local cache state is reconciled.
 Export the protected provider checkpoint worklist with

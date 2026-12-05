@@ -24,6 +24,9 @@ payload purge.
 - If a provider completion returns after a grant is inactive, do not persist
   its turn. Clear a successful local provider response, tombstone the completion
   request against replay, and return an unavailable result.
+- When a turn is scrubbed for withdrawal or expiry, clear the durable intent's
+  grant bindings while preserving its request hash and upstream no-replay
+  identity.
 - During grant withdrawal, report pending completion count and a digest of
   candidate run/turn keys. Keep cleanup under review until pending provider
   operations settle and local cache state is reconciled.
