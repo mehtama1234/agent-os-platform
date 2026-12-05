@@ -18,6 +18,8 @@ After successful reconciliation, persist one tenant-scoped `vaultops_operational
 - the oldest source-record update time among unresolved cases; and
 - when the measurement was recorded.
 
+After an accepted or idempotently replayed operator decision, recompute this snapshot from the supplied current exports and decision history so the queue metric does not wait for a separate reconcile request.
+
 The table uses PostgreSQL forced RLS and a SQLite-compatible model. The authenticated `/v1/platform/slo` endpoint reports the two source ages, their maximum as `import_age_seconds`, review queue depth, and oldest review age. Configured tenant thresholds can alert on maximum import age, review queue depth, and oldest review age. The existing SLO worker delivers transitions through its signed, tenant-scoped durable outbox.
 
 The source age is measured from the export timestamps in the successfully reconciled request. Queue depth counts cases whose current state is `review`. Oldest review age is measured from the oldest ticket/refund source update timestamp represented by those cases. When no review is pending, age is zero. Before any successful reconciliation, these measurements are `null`; a configured limit treats a missing measurement as a violation.

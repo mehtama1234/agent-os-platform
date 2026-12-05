@@ -173,6 +173,7 @@ def test_persistent_case_decisions(tmp_path):
             client.post(path, json=body | {"reason": "Different verdict"}).status_code
             == 409
         )
+        assert client.get("/v1/platform/slo").json()["review_queue_depth"] == 2
         current = report()
         assert (
             current["review_count"] == 2

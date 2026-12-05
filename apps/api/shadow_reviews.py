@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
@@ -35,6 +36,7 @@ events = Table(
     Column("event", JSON, nullable=False),
     UniqueConstraint("tenant", "case_id", "revision"),
 )
+logger = logging.getLogger(__name__)
 
 
 def digest(value):
@@ -251,19 +253,26 @@ class ReviewStore:
                     or 0
                 )
                 if head != body.expected_revision:
-                    return await previous(conn)
-                entry = dict(event, recorded_at=datetime.now(timezone.utc).isoformat())
-                await conn.execute(
-                    insert(events).values(
-                        tenant=owner, case_id=case_id, revision=revision, event=entry
+                    entry = await previous(conn)
+                else:
+                    entry = dict(event, recorded_at=datetime.now(timezone.utc).isoformat())
+                    await conn.execute(
+                        insert(events).values(
+                            tenant=owner, case_id=case_id, revision=revision, event=entry
+                        )
                     )
-                )
-                return entry
         except IntegrityError:
             # Two writers raced at the same revision. Compare after the losing transaction rolls back.
             async with self.engine.connect() as conn:
                 await set_tenant_context(conn, owner)
-                return await previous(conn)
+                entry = await previous(conn)
+        # A completed decision changes queue depth; refresh the same operational
+        # snapshot the reconcile endpoint uses so the periodic SLO worker sees it.
+        try:
+            await self.report(owner, body.snapshots)
+        except Exception:
+            logger.exception("Failed to refresh VaultOps import and queue telemetry")
+        return entry
 
     async def history(self, owner, case_id=None, before=None):
         query = select(events.c.id, events.c.event).where(events.c.tenant == owner)
