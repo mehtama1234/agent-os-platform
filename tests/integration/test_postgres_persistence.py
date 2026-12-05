@@ -1062,8 +1062,8 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             fixture_journal = Journal(app_url)
             try:
                 await fixture_journal.open()
-                await fixture_journal.save(
-                    "tenant-a", "job-restorejob", 0, expired_job
+                await fixture_journal.create(
+                    "tenant-a", "job-restorejob", expired_job
                 )
             finally:
                 await fixture_journal.engine.dispose()
