@@ -8,7 +8,12 @@ import json
 
 from sqlalchemy import select, update
 
-from packages.core.database import set_tenant_context, tito_requests, tito_turns
+from packages.core.database import (
+    set_tenant_context,
+    tito_provider_calls,
+    tito_requests,
+    tito_turns,
+)
 
 
 async def purge_expired_tito_turns(
@@ -60,6 +65,7 @@ async def purge_expired_tito_turns(
     candidate_keys = sorted((row.run_id, row.turn_index) for row in rows)
     changed = 0
     purged = 0
+    provider_payloads_scrubbed = 0
     purged_keys = []
     purged_at = current.isoformat()
     if apply:
@@ -80,6 +86,25 @@ async def purge_expired_tito_turns(
                 if result.rowcount != 1:
                     changed += 1
                     continue
+                upstream_request_ids = select(tito_requests.c.upstream_request_id).where(
+                    tito_requests.c.tenant_id == tenant_id,
+                    tito_requests.c.run_id == row.run_id,
+                    tito_requests.c.turn_index == row.turn_index,
+                )
+                provider_result = await connection.execute(
+                    update(tito_provider_calls)
+                    .where(
+                        tito_provider_calls.c.tenant_id == tenant_id,
+                        tito_provider_calls.c.request_id.in_(upstream_request_ids),
+                        tito_provider_calls.c.status == "succeeded",
+                    )
+                    .values(
+                        status="expired",
+                        response_payload=None,
+                        updated_at=purged_at,
+                    )
+                )
+                provider_payloads_scrubbed += provider_result.rowcount or 0
                 await connection.execute(
                     update(tito_requests)
                     .where(
@@ -104,6 +129,7 @@ async def purge_expired_tito_turns(
             json.dumps(candidate_keys, separators=(",", ":")).encode()
         ).hexdigest(),
         "purged_payloads": purged,
+        "provider_payloads_scrubbed": provider_payloads_scrubbed,
         "purged_keys_sha256": sha256(
             json.dumps(
                 sorted(purged_keys),

@@ -202,6 +202,12 @@ committed a manifest tombstone but stopped before scrubbing the split. The
 dry-run/apply test reproduces that partial state and verifies retry cleanup.
 Cross-store atomicity and external-copy deletion remain open.
 
+**Additional M3 TITO retention slice (ADR-047):** expiring a durable TITO turn
+now scrubs its linked successful provider response by the completion intent's
+exact upstream request ID in the same transaction. Dry-run remains read-only;
+the apply report counts provider response payloads scrubbed. Provider-side,
+backup, and log deletion remain unverified.
+
 **Additional lifecycle slice (ADR-034):** training grant withdrawal, source mutation,
 grant expiry, and trajectory revocation now trigger cleanup of dependent VaultOps
 routing artifacts along with the training job. Candidate/incumbent release

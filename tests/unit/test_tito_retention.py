@@ -6,7 +6,13 @@ from sqlalchemy import insert, select
 
 from apps.api.tito_retention import purge_expired_tito_turns
 from apps.api.tito_store import IdempotencyConflict, TitoTurnStore
-from packages.core.database import Journal, set_tenant_context, tito_requests, tito_turns
+from packages.core.database import (
+    Journal,
+    set_tenant_context,
+    tito_provider_calls,
+    tito_requests,
+    tito_turns,
+)
 
 
 def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
@@ -34,6 +40,13 @@ def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
                 "text": "synthetic confidential output",
             },
         )
+        async with journal.engine.begin() as connection:
+            await set_tenant_context(connection, "tenant-a")
+            await connection.execute(insert(tito_provider_calls).values(
+                tenant_id="tenant-a", request_id="request-a", input_hash="a" * 64,
+                status="succeeded", response_payload={"output_token_ids": [91, 92]},
+                created_at=old.isoformat(), updated_at=old.isoformat(),
+            ))
         await store.record(
             journal.engine,
             "tenant-b",
@@ -56,6 +69,7 @@ def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
         assert dry_run["status"] == "complete"
         assert dry_run["scanned_expired_candidates"] == 1
         assert dry_run["purged_payloads"] == 0
+        assert dry_run["provider_payloads_scrubbed"] == 0
         assert len(await store.list_turns(journal.engine, "tenant-a")) == 1
 
         applied = await purge_expired_tito_turns(
@@ -63,6 +77,7 @@ def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
         )
         assert applied["status"] == "complete"
         assert applied["purged_payloads"] == 1
+        assert applied["provider_payloads_scrubbed"] == 1
         assert applied["candidate_keys_sha256"] == applied["purged_keys_sha256"]
         assert await store.list_turns(journal.engine, "tenant-a") == []
         assert await store.list_turns(journal.engine, "tenant-b") == [
@@ -87,11 +102,22 @@ def test_tito_purge_scrubs_payload_but_preserves_no_resample_identity(tmp_path):
                     )
                 )
             ).mappings().one()
+            provider_call = (
+                await connection.execute(
+                    select(tito_provider_calls).where(
+                        tito_provider_calls.c.tenant_id == "tenant-a",
+                        tito_provider_calls.c.request_id == "request-a",
+                    )
+                )
+            ).mappings().one()
         assert turn["payload"] == {}
         assert turn["purged_at"] == now.isoformat()
         assert request["request_hash"] == "hash-a"
         assert request["upstream_request_id"] == "request-a"
         assert request["purged_at"] == now.isoformat()
+        assert provider_call["status"] == "expired"
+        assert provider_call["response_payload"] is None
+        assert provider_call["updated_at"] == now.isoformat()
         expired = await store.begin_completion(
             journal.engine, "tenant-a", "run-expired", 0, "hash-a", "new-request-id"
         )
