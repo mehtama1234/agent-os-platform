@@ -718,7 +718,14 @@ class ForgeProofPilotCage:
         now = datetime.now(timezone.utc)
         bundles = []
         for row in rows:
-            bundle = json.loads(row["payload_json"])
+            try:
+                bundle = json.loads(row["payload_json"])
+            except (TypeError, json.JSONDecodeError):
+                # A corrupt legacy row is unavailable for product reads. The
+                # owner retention inventory reports it for protected review.
+                continue
+            if not isinstance(bundle, dict):
+                continue
             deadline = row["retention_until"]
             try:
                 parsed = datetime.fromisoformat(deadline)

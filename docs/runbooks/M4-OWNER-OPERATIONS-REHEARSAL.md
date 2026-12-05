@@ -148,8 +148,10 @@ Run `python3 -m scripts.purge_vaultops_retention` and each applicable owner
 purge in dry-run mode first. Review candidate counts and digest bindings. For
 ForgeProof, inspect `forgeproof_bundles.lineage_review.candidates` and record
 each opaque bundle ID, proof digest, schema version, and source-family digest
-in the protected operations record. Reconcile v1/unbound bundles with the
-account owner; do not infer a grant from their family ID. Apply only against
+in the protected operations record. The inventory also includes partial source
+bindings and malformed payloads; those rows remain unavailable for product
+reads until resolved. Reconcile v1/unbound bundles with the account owner; do
+not infer a grant from their family ID. Apply only against
 the explicitly approved tenant and target after the owner has confirmed the
 retention horizon and review disposition. Expired bundles are deleted to
 hash-only tombstones; unexpired legacy bundles remain unavailable for governed
