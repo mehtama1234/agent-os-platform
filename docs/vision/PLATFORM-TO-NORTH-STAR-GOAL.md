@@ -516,4 +516,4 @@ release on missing/malformed deadlines, and records only counts and ID digests
 in the protected recovery manifest. SQLite lifecycle tests, restore-helper unit
 tests, and the offboarding inventory checks pass. PostgreSQL execution tests
 are present but cannot run in this workspace because no `TEST_POSTGRES_ADMIN_URL`
-is configured. The integrated M4 rehearsal is pending for this slice.
+is configured. The full five-stage M4 synthetic rehearsal passed at `fd97ca9`; its mode-0600 receipt is `/workspace/M4-synthetic-rehearsal-fd97ca9.json` with evidence digest `1d52b73fdd28fbcc9993f1dddf189f36031bdb0dec431a164f14ed9ecc947fdd`.
