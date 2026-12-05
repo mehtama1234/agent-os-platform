@@ -676,3 +676,15 @@ remain unavailable until the withdrawal is complete and lineage review is
 clear. Static Python compilation and `git diff --check` pass; tests were not
 run. This improves repository-owned recovery visibility, not hosted authority,
 external-copy deletion, or partner-study evidence.
+
+**M5 outcome-adjudication boundary (ADR-076):** the current VaultOps
+`vaultops-adjudication.v1` receipt records an independent routing judgment
+(`matched`, `review`, or `uncertain`). It is not the finance adjudicator's
+authoritative outcome (`verified`, `unresolved`, `reversed`, or
+`not_verified`). Keep these claims separate. The next repository implementation
+must add a distinct named finance-adjudicator path that is blind to routing
+predictions, with exact study/case/source digests and its own immutable receipt.
+That receipt store must be included in tenant RLS, grant/retention checks,
+source-family withdrawal, restore quarantine, tenant offboarding, and the M5
+economics-ledger handoff before it is usable. No current receipt or synthetic
+label satisfies the independent finance-outcome gate.

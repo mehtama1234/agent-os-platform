@@ -1,0 +1,48 @@
+# ADR-076: Separate VaultOps finance outcomes from routing judgments
+
+## Status
+
+Accepted for implementation
+
+## Context
+
+The existing VaultOps study workflow records blind operator routing judgments
+(`matched`, `review`, or `uncertain`) and mints immutable receipts for those
+judgments. M5 requires a different fact: an independent finance adjudicator's
+outcome against an authoritative billing source (`verified`, `unresolved`,
+`reversed`, or `not_verified`). Treating a routing judgment receipt as a
+financial outcome would conflate a product prediction with its ground truth.
+
+## Decision
+
+- Persist finance outcome adjudications as a separate immutable artifact and
+  receipt family. Bind each record to the tenant, sealed study revision,
+  snapshot digest, case ID/evidence digest, outcome, named adjudicator, exact
+  source/evidence digests, retention deadline, and current exact evaluation and
+  retention grants.
+- Configure finance adjudicators separately from routing reviewers. A finance
+  adjudicator must not be the study enroller/sealer or have recorded a routing
+  judgment in the study. The adjudication operation returns no model or routing
+  predictions to that actor.
+- Accept one outcome per eligible case. Repeated identical submissions are
+  idempotent; changed submissions conflict and require a new study protocol.
+  Store only evidence references/digests, never source documents or notes.
+- Purge outcome payloads on retention expiry, grant invalidation, source-family
+  withdrawal, study deletion, and tenant offboarding. Preserve a digest-only,
+  immutable tombstone; tombstones do not prove external deletion.
+- Export outcome receipt references beside the study report so the M5 cost
+  ledger can cite the actual finance adjudication artifact. The economics
+  calculator remains operator-attested and does not independently validate
+  those receipts.
+- Keep all hosted study routes fail-closed until exact-purpose, owner,
+  retention, provider, and external deletion evidence is complete.
+
+## Consequences
+
+- Routing performance and financial outcome are separately represented and can
+  be compared without treating model agreement as truth.
+- Synthetic receipt verification establishes software behavior only. It does
+  not establish source authority, adjudicator independence outside configured
+  identity controls, complete cohort selection, or partner outcomes.
+- The new store must participate in RLS, restore quarantine, retention purge,
+  source-family withdrawal, and tenant offboarding before it is usable.
