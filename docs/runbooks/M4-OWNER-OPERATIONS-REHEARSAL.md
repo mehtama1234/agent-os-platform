@@ -152,10 +152,14 @@ individual run read returns `403` and the run is omitted from the list with only
 the unavailable-run count incremented. All TITO hosted routes remain held
 pending external authority and provider deletion evidence.
 Record `X-TITO-Completion-Needs-Review` and its candidate-key digest from grant
-withdrawal. A nonzero pending count means a provider operation crossed the
-withdrawal boundary; keep cleanup `review_required` until it settles and its
-local response cache is reconciled. Do not infer that a zero count proves
-provider-side deletion.
+withdrawal. HTTP `202` means the grant is revoked but TITO cleanup remains
+`review_required`; inspect `X-TITO-Cleanup-Status` and the pending count. A
+nonzero pending count means a provider operation crossed the withdrawal
+boundary. Repeat the idempotent withdrawal request until cleanup returns
+`200` with status `complete` after the in-flight operation settles. If the
+count is zero but status remains `review_required`, reconcile the reported
+lineage findings with the owner before retrying. Do not infer that a zero count
+proves provider-side deletion.
 The durable capture transaction rechecks and locks all three exact grants;
 grant withdrawal takes the same grant-row lock. If a completion returns after
 revocation, the turn is not persisted, the local provider response is cleared,

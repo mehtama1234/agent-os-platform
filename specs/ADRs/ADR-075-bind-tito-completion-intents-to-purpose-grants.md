@@ -28,8 +28,10 @@ payload purge.
   grant bindings while preserving its request hash and upstream no-replay
   identity.
 - During grant withdrawal, report pending completion count and a digest of
-  candidate run/turn keys. Keep cleanup under review until pending provider
-  operations settle and local cache state is reconciled.
+  candidate run/turn keys plus a minimized cleanup status. Return HTTP 202 while
+  cleanup is `review_required`; retrying the idempotent withdrawal rechecks it.
+  Keep cleanup under review until operations settle and local cache state is
+  reconciled.
 - Preserve unbound historical and synthetic local rows for retention review;
   this does not make them available to governed hosted reads.
 - Keep hosted TITO routes held pending owner authority, approved retention,

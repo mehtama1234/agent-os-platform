@@ -943,7 +943,17 @@ def create_app(url=None, access=None):
                     "X-Review-Events-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Completion-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Completion-Keys-SHA256": {"schema": {"type": "string"}},
+                    "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
                 }
+            },
+            202: {
+                "description": "Grant is withdrawn; TITO cleanup remains under review",
+                "headers": {
+                    "Cache-Control": {"schema": {"type": "string"}},
+                    "X-TITO-Completion-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-TITO-Completion-Keys-SHA256": {"schema": {"type": "string"}},
+                    "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
+                },
             },
         },
     )
@@ -975,6 +985,9 @@ def create_app(url=None, access=None):
             response.headers["X-TITO-Completion-Keys-SHA256"] = tito_cleanup[
                 "pending_completion_keys_sha256"
             ]
+            response.headers["X-TITO-Cleanup-Status"] = tito_cleanup["status"]
+            if tito_cleanup["status"] != "complete":
+                response.status_code = 202
         if citedesk_evidence_store is not None:
             citedesk_evidence_store.purge_for_grant(owner, grant_id)
         if (

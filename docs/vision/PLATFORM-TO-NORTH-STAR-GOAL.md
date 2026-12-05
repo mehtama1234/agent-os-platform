@@ -640,7 +640,8 @@ completion whose grants are inactive cannot persist the turn, clears its local
 provider response, and marks the request identity as non-replayable. The
 completion intent now stores the exact grant set, preventing retries from
 reusing a prior result under a different grant set. Grant withdrawal reports
-pending completion counts and hashed candidate keys for in-flight reconciliation.
+pending completion counts and hashed candidate keys for in-flight reconciliation;
+it returns `202` until pending cleanup clears on a repeated withdrawal check.
 Withdrawal and retention scrubs also clear grant bindings from expired request
 records while preserving no-replay identities.
 Static Python compilation and `git diff --check` pass; tests were not run.
