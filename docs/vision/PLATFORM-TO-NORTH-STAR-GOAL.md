@@ -1066,3 +1066,11 @@ ID digests rather than artifact identifiers; absence of the artifact key is an
 explicit unconfigured/review state. The API purge path keeps its existing
 apply-by-request behavior. Python compilation and whitespace checks passed;
 tests were not run.
+
+**M3 CiteDesk restore quarantine (working increment):** restored evidence is
+now scrubbed to its existing tombstone form when its retention deadline has
+expired or either stored exact purpose grant is missing, mismatched, withdrawn,
+or expired. Malformed retention or grant deadlines enter the minimized review
+inventory and block access release. The quarantine report includes counts by
+purge reason without exposing evidence IDs. Python compilation and whitespace
+checks passed; restore database execution was not run.

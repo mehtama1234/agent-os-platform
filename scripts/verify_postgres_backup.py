@@ -2341,8 +2341,9 @@ def _verify_restored_source_family_split_quarantine(
             receipt_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
         citedesk_query = (
-            "SELECT tenant_id, evidence_id, source_family_id, receipt_sha256, "
-            "payload_ciphertext, purged_at, authorization_sha256, schema_version "
+            "SELECT tenant_id, evidence_id, source_ref, source_family_id, receipt_sha256, "
+            "payload_ciphertext, purged_at, authorization_sha256, schema_version, "
+            "evaluation_grant_id, retention_grant_id, retention_until "
             "FROM citedesk_evidence"
         )
         if selected_tenants:
@@ -2547,8 +2548,9 @@ def _verify_restored_source_family_split_quarantine(
             receipt_candidates.append((tenant_id, trajectory_id, receipt_id, receipt_digest))
 
     for (
-        tenant_id, evidence_id, family_id, receipt_digest, ciphertext, purged_at,
-        authorization_digest, schema_version,
+        tenant_id, evidence_id, source_ref, family_id, receipt_digest, ciphertext,
+        purged_at, authorization_digest, schema_version, evaluation_grant_id,
+        retention_grant_id, retention_until,
     ) in citedesk_rows:
         if purged_at is not None and ciphertext is not None:
             review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
@@ -2557,6 +2559,7 @@ def _verify_restored_source_family_split_quarantine(
                 (
                     tenant_id, evidence_id, family_id, receipt_digest,
                     authorization_digest, schema_version, "legacy_snapshot_unbound",
+                    evaluation_grant_id, retention_grant_id, retention_until,
                 )
             )
         elif ciphertext is not None and (
@@ -2566,11 +2569,81 @@ def _verify_restored_source_family_split_quarantine(
             or schema_version != "citedesk-evidence.v2"
         ):
             review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
-        elif ciphertext is not None and (tenant_id, family_id) not in registered:
+        elif ciphertext is not None:
+            try:
+                evidence_deadline = datetime.fromisoformat(
+                    retention_until.replace("Z", "+00:00")
+                )
+                if (
+                    evidence_deadline.tzinfo is None
+                    or evidence_deadline.utcoffset() is None
+                ):
+                    raise ValueError("CiteDesk evidence retention deadline lacks timezone")
+            except (AttributeError, TypeError, ValueError):
+                review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
+                continue
+            if evidence_deadline.astimezone(timezone.utc) <= now:
+                citedesk_candidates.append(
+                    (
+                        tenant_id, evidence_id, family_id, receipt_digest,
+                        authorization_digest, schema_version, "retention_expired",
+                        evaluation_grant_id, retention_grant_id, retention_until,
+                    )
+                )
+                continue
+            grant_problem = None
+            for grant_id, purpose in (
+                (evaluation_grant_id, "evaluation"),
+                (retention_grant_id, "retention"),
+            ):
+                grant = purpose_grants.get((tenant_id, grant_id))
+                if (
+                    grant is None
+                    or grant[0] != purpose
+                    or grant[1] != source_ref
+                    or grant[2] != authorization_digest
+                ):
+                    grant_problem = "purpose_grant_mismatch"
+                    break
+                if (tenant_id, grant_id) in withdrawn_purpose_grants:
+                    grant_problem = "consent_withdrawn"
+                    break
+                try:
+                    grant_deadline = datetime.fromisoformat(
+                        grant[3].replace("Z", "+00:00")
+                    )
+                    if grant_deadline.tzinfo is None or grant_deadline.utcoffset() is None:
+                        raise ValueError("grant deadline lacks timezone")
+                except (AttributeError, TypeError, ValueError):
+                    review_candidates.append(
+                        (tenant_id, "citedesk_evidence", evidence_id)
+                    )
+                    grant_problem = "review"
+                    break
+                if grant_deadline.astimezone(timezone.utc) <= now:
+                    grant_problem = (
+                        "evaluation_grant_expired"
+                        if purpose == "evaluation"
+                        else "retention_grant_expired"
+                    )
+                    break
+            if grant_problem == "review":
+                continue
+            if grant_problem:
+                citedesk_candidates.append(
+                    (
+                        tenant_id, evidence_id, family_id, receipt_digest,
+                        authorization_digest, schema_version, grant_problem,
+                        evaluation_grant_id, retention_grant_id, retention_until,
+                    )
+                )
+                continue
+        if ciphertext is not None and (tenant_id, family_id) not in registered:
             citedesk_candidates.append(
                 (
                     tenant_id, evidence_id, family_id, receipt_digest,
                     authorization_digest, schema_version, "source_family_unregistered",
+                    evaluation_grant_id, retention_grant_id, retention_until,
                 )
             )
         elif ciphertext is not None and (tenant_id, family_id) in withdrawn:
@@ -2578,6 +2651,7 @@ def _verify_restored_source_family_split_quarantine(
                 (
                     tenant_id, evidence_id, family_id, receipt_digest,
                     authorization_digest, schema_version, "source_family_withdrawn",
+                    evaluation_grant_id, retention_grant_id, retention_until,
                 )
             )
 
@@ -3038,6 +3112,7 @@ def _verify_restored_source_family_split_quarantine(
             for (
                 tenant_id, evidence_id, family_id, receipt_digest,
                 authorization_digest, schema_version, purge_reason,
+                evaluation_grant_id, retention_grant_id, retention_until,
             ) in citedesk_candidates:
                 result = connection.execute(
                     "UPDATE citedesk_evidence SET payload_ciphertext = NULL, "
@@ -3045,7 +3120,8 @@ def _verify_restored_source_family_split_quarantine(
                     "WHERE tenant_id = %s AND evidence_id = %s "
                     "AND source_family_id = %s AND receipt_sha256 = %s "
                     "AND authorization_sha256 IS NOT DISTINCT FROM %s "
-                    "AND schema_version = %s "
+                    "AND schema_version = %s AND evaluation_grant_id = %s "
+                    "AND retention_grant_id = %s AND retention_until = %s "
                     "AND payload_ciphertext IS NOT NULL AND purged_at IS NULL",
                     (
                         purged_at,
@@ -3056,6 +3132,9 @@ def _verify_restored_source_family_split_quarantine(
                         receipt_digest,
                         authorization_digest,
                         schema_version,
+                        evaluation_grant_id,
+                        retention_grant_id,
+                        retention_until,
                     ),
                 )
                 if result.rowcount != 1:
@@ -3318,6 +3397,10 @@ def _verify_restored_source_family_split_quarantine(
                 separators=(",", ":"),
             ).encode()
         ).hexdigest(),
+        "citedesk_evidence_candidate_reasons": {
+            reason: sum(1 for candidate in citedesk_candidates if candidate[6] == reason)
+            for reason in sorted({candidate[6] for candidate in citedesk_candidates})
+        },
         "citedesk_evidence_legacy_unbound_candidates": len(legacy_citedesk_candidates),
         "citedesk_evidence_legacy_unbound_candidate_ids_sha256": hashlib.sha256(
             json.dumps(

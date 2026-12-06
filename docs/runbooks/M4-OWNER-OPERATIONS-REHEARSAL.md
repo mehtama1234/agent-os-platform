@@ -276,8 +276,10 @@ malformed receipt deadlines require owner review and keep the restore blocked.
 It also tombstones legacy CiteDesk ciphertext without an exact operation digest
 before access release. Malformed operation bindings or schema/version conflicts
 remain in the minimized review inventory and block release. Review
-`citedesk_evidence_legacy_unbound_candidates` and its ID digest separately from
-the broader withdrawn-family candidate count. Review `tito_payload_quarantine`
+`citedesk_evidence_candidate_reasons`,
+`citedesk_evidence_legacy_unbound_candidates`, and their ID digests; malformed
+retention or grant deadlines require owner review and keep restore blocked.
+Review `tito_payload_quarantine`
 for turn counts and candidate/purged ID digests. Expired or withdrawn TITO
 purpose grants cause local turns and linked provider response payloads to be
 scrubbed while preserving request identity. Pending, unbound, or mismatched TITO
