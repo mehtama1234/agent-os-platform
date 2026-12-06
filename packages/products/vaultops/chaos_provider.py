@@ -41,6 +41,8 @@ class ProviderRefund:
     def to_dict(self, *, status_override: str | None = None, stale: bool = False) -> dict[str, Any]:
         return {
             "found": True,
+            "authoritative": True,
+            "complete": True,
             "refund_id": self.refund_id,
             "idempotency_key": self.idempotency_key,
             "charge_id": self.charge_id,
@@ -120,6 +122,8 @@ class ChaosRefundProvider:
         if existing is None:
             return {
                 "found": False,
+                "authoritative": True,
+                "complete": True,
                 "refund_id": None,
                 "idempotency_key": idempotency_key,
                 "status": "not_found",

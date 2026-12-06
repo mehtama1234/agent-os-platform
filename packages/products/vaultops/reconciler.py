@@ -81,7 +81,10 @@ class WriteReconciler:
 
         provider_status = str(response.get("status", "pending"))
         provider_refund_id = response.get("refund_id")
-        if provider_status == "succeeded" and not response.get("stale", False):
+        has_verified_response = (
+            response.get("authoritative") is True and response.get("complete") is True
+        )
+        if has_verified_response and provider_status == "succeeded" and not response.get("stale", False):
             updated = self.ledger.update_status(
                 record.intent_id,
                 "confirmed",
@@ -171,6 +174,15 @@ class WriteReconciler:
 
         status = str(readback.get("status", "not_found"))
         refund_id = readback.get("refund_id")
+        if readback.get("authoritative") is not True or readback.get("complete") is not True:
+            return self.ledger.update_status(
+                record.intent_id,
+                "needs_operator_reconciliation",
+                provider_refund_id=refund_id,
+                provider_status="unverified_readback",
+                reason="Provider readback lacks explicit authoritative and complete evidence; recovery is held.",
+                tenant_id=tenant_id,
+            ).to_dict()
         if readback.get("stale"):
             return self.ledger.update_status(
                 record.intent_id,
@@ -253,7 +265,12 @@ class WriteReconciler:
             ).to_dict()
 
         provider_status = str(response.get("status", "pending"))
-        if provider_status == "succeeded" and not response.get("stale", False):
+        if (
+            response.get("authoritative") is True
+            and response.get("complete") is True
+            and provider_status == "succeeded"
+            and not response.get("stale", False)
+        ):
             updated_status = "confirmed"
             reason = "Recovered dispatch succeeded with the existing idempotency key."
         else:
@@ -273,7 +290,6 @@ class WriteReconciler:
         intent_id: str,
         webhook_status: str | None = None,
         *,
-        operator_resolution: str | None = None,
         tenant_id: str | None = None,
     ) -> dict[str, Any]:
         """Reconcile an intent via authoritative provider GET readback and optional webhook."""
@@ -281,32 +297,22 @@ class WriteReconciler:
         if record is None:
             raise KeyError(f"Unknown intent_id: {intent_id}")
 
-        if operator_resolution is not None:
-            normalized = operator_resolution.strip().lower()
-            if normalized == "confirm":
-                updated = self.ledger.update_status(
-                    intent_id,
-                    "confirmed",
-                    reason="Operator manually confirmed reconciliation.",
-                    tenant_id=record.mandate.tenant_id,
-                )
-                return updated.to_dict()
-            if normalized == "cancel":
-                updated = self.ledger.update_status(
-                    intent_id,
-                    "failed",
-                    reason="Operator manually closed intent as failed/canceled.",
-                    tenant_id=record.mandate.tenant_id,
-                )
-                return updated.to_dict()
-            raise ValueError(
-                f"Unsupported operator_resolution {operator_resolution!r}; use 'confirm' or 'cancel'."
-            )
-
         readback = self.provider.get_refund(record.idempotency_key)
         readback_status = str(readback.get("status", "not_found"))
         readback_refund_id = readback.get("refund_id")
         is_stale = bool(readback.get("stale", False))
+
+        if readback.get("authoritative") is not True or readback.get("complete") is not True:
+            updated = self.ledger.update_status(
+                intent_id,
+                "needs_operator_reconciliation",
+                provider_refund_id=readback_refund_id,
+                provider_status="unverified_readback",
+                webhook_status=webhook_status,
+                reason="Provider readback lacks explicit authoritative and complete evidence; outcome remains unverified.",
+                tenant_id=record.mandate.tenant_id,
+            )
+            return updated.to_dict()
 
         if webhook_status is not None:
             if is_stale or readback_status != webhook_status:

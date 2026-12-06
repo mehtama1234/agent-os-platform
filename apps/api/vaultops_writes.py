@@ -131,7 +131,6 @@ class ExecuteRefundRequest(BaseModel):
 
 class ReconcileIntentRequest(BaseModel):
     webhook_status: Literal["succeeded", "failed", "pending"] | None = None
-    operator_resolution: Literal["confirm", "cancel"] | None = None
     fault_mode: FaultMode | None = None
 
 
@@ -358,7 +357,6 @@ def make_router(
             result = _runtime.reconciler.reconcile_intent(
                 intent_id,
                 webhook_status=body.webhook_status,
-                operator_resolution=body.operator_resolution,
                 tenant_id=record.mandate.tenant_id,
             )
         except ValueError as exc:
