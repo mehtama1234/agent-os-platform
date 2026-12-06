@@ -6,6 +6,7 @@ external source, grant, receipt, adjudication, or provider claim.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -198,6 +199,12 @@ def cost_accounting_report(
     results = [(manifest, evaluate_trajectory(manifest, now=now)) for manifest in manifests]
     eligible = [(manifest, result) for manifest, result in results if result.evaluation_eligible]
     verified_count = sum(result.verified_resolution for _, result in eligible)
+    exclusion_reasons = Counter(
+        reason
+        for _, result in results
+        if not result.evaluation_eligible
+        for reason in set(result.reasons)
+    )
     components = {
         name: sum(getattr(manifest.costs, name) for manifest, _ in results)
         for name in (
@@ -211,8 +218,10 @@ def cost_accounting_report(
     total_cost = sum(components.values())
     return {
         "basis": "unverified submitted proposals; eligibility requires server verification",
+        "submitted_proposal_count": len(manifests),
         "eligible_case_count": len(eligible),
         "excluded_case_count": len(manifests) - len(eligible),
+        "exclusion_reason_case_counts": dict(sorted(exclusion_reasons.items())),
         "verified_resolution_denominator": verified_count,
         "reversal_count": sum(manifest.disposition == "reversed" for manifest, _ in results),
         "unauthorized_action_count": sum(manifest.unauthorized_action for manifest, _ in results),

@@ -1267,3 +1267,11 @@ the normalized document digest as the family member identity. This closes
 application-store races on PostgreSQL and SQLite; hosted gates and external
 evidence requirements do not change. Python compilation and `git diff --check`
 passed; tests were not run.
+
+**M3 proposal-denominator transparency:** trajectory cost reports now expose
+the submitted proposal count and aggregate exclusion reasons as per-case counts,
+while retaining zero verified resolutions and undefined cost per verified
+resolution whenever server verification is unavailable. This makes missing
+consent, stale lineage, and the unavailable verification context visible in
+cohort accounting without promoting submitted claims into evidence. No hosted
+release or external gate changes.
