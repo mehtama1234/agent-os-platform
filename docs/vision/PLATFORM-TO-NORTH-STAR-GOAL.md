@@ -1282,4 +1282,5 @@ route and stop evidence, source authority/coverage, alert/on-call, deletion
 across external copies, conditional TITO and ForgeProof qualifications, and the
 partner study. Every gate remains `not_run`; provider capabilities are marked
 conditional on their workflow, and the synthetic receipt makes no readiness
-claim.
+claim. The receipt schema is v2 and gives each gate explicit owner and required
+evidence fields so external handoffs do not depend on interpreting prose.

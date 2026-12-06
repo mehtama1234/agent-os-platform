@@ -60,44 +60,60 @@ EXTERNAL_GATES = (
     {
         "gate": "hosted_postgres_deployment_and_recovery",
         "status": "not_run",
+        "owner": ["account_owner", "platform_operator"],
         "owner_action": "Account owner provisions an approved disposable PostgreSQL target with restricted service/operator roles; operator applies migrations and demonstrates forced RLS, cross-tenant denial, backup custody, and restore on the deployed revision.",
+        "evidence_required": ["deployed_revision", "restricted_role_inventory", "forced_rls_and_cross_tenant_denial_results", "migration_receipt", "backup_custody_record", "restore_verification_report"],
     },
     {
         "gate": "deployed_route_and_stop_controls",
         "status": "not_run",
+        "owner": ["account_owner", "platform_operator"],
         "owner_action": "Account owner deploys the reviewed revision; operator captures live positive/negative route matrix results, no-store behavior, held-route denials, and stop/recovery/escalation evidence.",
+        "evidence_required": ["deployed_revision", "live_positive_negative_route_matrix", "no_store_and_held_route_denials", "stop_recovery_escalation_exercise"],
     },
     {
         "gate": "source_authority_and_coverage",
         "status": "not_run",
+        "owner": ["account_owner", "source_provider"],
         "owner_action": "Account owner authorizes exact read-only provider scopes and supplies export/completeness evidence for the eligible and consecutive source populations, including extraction windows and freshness.",
+        "evidence_required": ["approved_read_only_scope", "source_export_digests", "eligible_and_consecutive_population_counts", "extraction_windows", "freshness_and_pagination_completion"],
     },
     {
         "gate": "alert_receiver_and_on_call",
         "status": "not_run",
+        "owner": ["account_owner", "named_on_call"],
         "owner_action": "Account owner supplies an approved receiver and secret custody; named on-call owner acknowledges a live alert and records the stop/escalation and recovery exercise.",
+        "evidence_required": ["approved_receiver_identity", "secret_custody_attestation", "live_delivery_receipt", "on_call_acknowledgment", "stop_escalation_recovery_record"],
     },
     {
         "gate": "external_copy_deletion",
         "status": "not_run",
+        "owner": ["account_owner", "copy_custodians", "independent_reviewer"],
         "owner_action": "Account owner inventories source providers, backups, logs, exports, and derived artifacts; each custodian returns deletion or retention evidence and an independent reviewer reconciles it against the inventory.",
+        "evidence_required": ["copy_inventory", "per_custodian_deletion_or_retention_evidence", "derived_artifact_reconciliation", "independent_review_record"],
     },
     {
         "gate": "exact_token_inference_qualification",
         "status": "not_run",
+        "owner": ["platform_operator", "inference_provider"],
         "conditional": "Required only when a TITO learning workflow is proposed.",
         "owner_action": "Operator pins the provider/model and records exact sampled token IDs/logprobs, retry and no-resample behavior, latency, cost, and retention evidence.",
+        "evidence_required": ["pinned_provider_model", "exact_token_id_logprob_receipt", "retry_no_resample_results", "latency_and_cost_report", "retention_terms"],
     },
     {
         "gate": "hostile_code_sandbox_qualification",
         "status": "not_run",
+        "owner": ["platform_operator", "security_reviewer", "sandbox_provider"],
         "conditional": "Required only when ForgeProof executes untrusted code.",
         "owner_action": "Operator runs an approved hostile-code qualification covering privilege, egress, credentials, resource limits, timeout, cleanup, identity, and artifact handling, with security signoff.",
+        "evidence_required": ["pinned_sandbox_image_and_configuration", "hostile_code_test_results", "egress_and_credential_denial_results", "resource_timeout_cleanup_results", "security_signoff"],
     },
     {
         "gate": "partner_study",
         "status": "not_run",
+        "owner": ["partner_owner", "independent_finance_adjudicator", "platform_operator"],
         "owner_action": "Partner owner authorizes purpose and retention terms and names an independent finance adjudicator; operator freezes the consecutive cohort and protocol, then records held-out baseline comparison, denominator, reviewer time, cost, deletion rehearsal, and continue/stop decision.",
+        "evidence_required": ["signed_purpose_and_retention_terms", "consecutive_cohort_and_frozen_protocol", "independent_outcome_adjudication", "held_out_baseline_comparison", "denominator_reviewer_time_and_cost_accounting", "deletion_rehearsal", "continue_or_stop_decision"],
     },
 )
 
@@ -200,7 +216,7 @@ def _stage_record(
 
 def build_rehearsal_report(*, commit: str, branch: str, heads: list[str], stages: list[dict]) -> dict:
     report = {
-        "format": "agent-os-m4-synthetic-rehearsal/v1",
+        "format": "agent-os-m4-synthetic-rehearsal/v2",
         "mode": "repo_synthetic_only",
         "repository_commit": commit,
         "branch": branch,
