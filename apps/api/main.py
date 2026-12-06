@@ -154,18 +154,34 @@ def hosted_purpose_consent_required(environment: str, method: str, path: str) ->
         return True
     if under("/v1/vaultops/routing"):
         return True
-    if under("/v1/vaultops/writes") and not under("/v1/vaultops/writes/kill-switch"):
-        return True
+    if under("/v1/vaultops/writes"):
+        if (method, path) not in {
+            ("GET", "/v1/vaultops/writes/kill-switch"),
+            ("PUT", "/v1/vaultops/writes/kill-switch"),
+        }:
+            return True
     if under("/v1/trajectories"):
-        return not (method == "POST" and path.endswith("/revoke"))
+        prefix, suffix = "/v1/trajectories/", "/revoke"
+        middle = (
+            path[len(prefix) : -len(suffix)]
+            if path.startswith(prefix) and path.endswith(suffix)
+            else ""
+        )
+        is_revoke_control = method == "POST" and bool(middle) and "/" not in middle
+        return not is_revoke_control
     if under("/v1/trajectory-splits"):
         return True
     if under("/v1/runs") or path == "/v1/proxy/execute":
         return True
-    if path == "/v1/rl/jobs" or (
-        path.startswith("/v1/rl/jobs/") and not path.endswith("/interrupt")
-    ):
-        return True
+    if under("/v1/rl/jobs"):
+        prefix, suffix = "/v1/rl/jobs/", "/interrupt"
+        middle = (
+            path[len(prefix) : -len(suffix)]
+            if path.startswith(prefix) and path.endswith(suffix)
+            else ""
+        )
+        is_interrupt_control = method == "POST" and bool(middle) and "/" not in middle
+        return not is_interrupt_control
     if any(
         under(prefix)
         for prefix in (

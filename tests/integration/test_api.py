@@ -371,10 +371,10 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
                 pytest.fail(f"Unclassified hosted API operation: {method.upper()} {path}")
             if path.startswith("/v1/vaultops/writes/kill-switch"):
                 pytest.fail(f"Safety control is missing from explicitly_unheld: {method.upper()} {path}")
-            if method == "post" and path.startswith("/v1/trajectories/") and path.endswith("/revoke"):
+            if method == "post" and path == "/v1/trajectories/{trajectory_id}/revoke":
                 classified.add(key)
                 continue
-            if method == "post" and path.startswith("/v1/rl/jobs/") and path.endswith("/interrupt"):
+            if method == "post" and path == "/v1/rl/jobs/{key}/interrupt":
                 classified.add(key)
                 continue
 
