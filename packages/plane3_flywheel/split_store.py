@@ -37,6 +37,8 @@ class SplitStore:
     async def put(self, tenant_id: str, split: GroupedSplit) -> dict:
         if split.tenant_id != tenant_id:
             raise PermissionError("split tenant must match authenticated tenant")
+        if grouped_split_manifest_checksum(split) != split.manifest_sha256:
+            raise Conflict("split manifest digest does not match its assignments")
         payload = split.model_dump(mode="json")
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)

@@ -16,7 +16,10 @@ from packages.plane3_flywheel.retention import (
     purge_expired_integrity_receipts,
     purge_expired_trajectory_artifacts,
 )
-from packages.plane3_flywheel.split_registry import GroupedSplit
+from packages.plane3_flywheel.split_registry import (
+    GroupedSplit,
+    grouped_split_manifest_checksum,
+)
 from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
 from packages.plane3_flywheel.integrity_index import TrajectoryIntegrityIndex
 from packages.plane3_flywheel.trajectory_store import (
@@ -70,6 +73,9 @@ def test_expired_trajectory_purge_scrubs_payloads_and_preserves_tombstones(tmp_p
                 "active-source": "e" * 64,
             },
             manifest_sha256="a" * 64,
+        )
+        split = split.model_copy(
+            update={"manifest_sha256": grouped_split_manifest_checksum(split)}
         )
         asyncio.run(splits.put("demo", split))
 

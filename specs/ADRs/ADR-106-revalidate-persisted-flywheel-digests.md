@@ -14,10 +14,10 @@ though the persisted identity no longer matched its payload.
 
 Trajectory single and batch reads recompute the canonical manifest digest and
 return only records matching the stored digest. Idempotent trajectory retries
-reject mismatched stored content. Split reads and idempotent retries validate
-the persisted split shape, tenant and ID, and recompute the frozen assignment
-digest before returning or accepting the existing artifact. Malformed or
-mismatched records fail closed.
+reject mismatched stored content. Split writes validate the submitted frozen
+assignment digest; split reads and idempotent retries validate the persisted
+split shape, tenant and ID, and recompute that digest before returning or
+accepting the existing artifact. Malformed or mismatched records fail closed.
 
 ## Consequences
 
