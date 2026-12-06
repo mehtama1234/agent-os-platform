@@ -13,6 +13,8 @@ from packages.core.database import (
     forgeproof_bundles,
     records,
     scottystudio_run_tombstones,
+    source_family_members,
+    source_family_registrations,
 )
 from packages.products.forgeproof.pilot_cage import (
     CURATED_TASKS,
@@ -39,6 +41,27 @@ async def _create_evidence_tables(connection):
     await connection.run_sync(forgeproof_bundle_tombstones.create)
     await connection.run_sync(vaultops_adjudication_tombstones.create)
     await connection.run_sync(scottystudio_run_tombstones.create)
+    await connection.run_sync(source_family_registrations.create)
+    await connection.run_sync(source_family_members.create)
+    await connection.execute(insert(source_family_registrations).values(
+        tenant_id="tenant-a",
+        source_family_id="family-1",
+        authority_ref="synthetic-test-fixture",
+        authority_sha256="a" * 64,
+        registered_by="fixture-operator",
+        registered_at="2026-12-05T00:00:00+00:00",
+        registration_sha256="b" * 64,
+    ))
+    await connection.execute(insert(source_family_members).values(
+        tenant_id="tenant-a",
+        source_family_id="family-1",
+        product="forgeproof",
+        record_id="synthetic-forgeproof-source",
+        record_digest="f" * 64,
+        record_version="v1",
+        source_ref="synthetic-source",
+        source_sha256="f" * 64,
+    ))
 
 
 def _forgeproof_bundle(*, tenant_id="tenant-a", source_family_id="family-1", passed=True):
@@ -50,6 +73,22 @@ def _forgeproof_bundle(*, tenant_id="tenant-a", source_family_id="family-1", pas
         "proof_schema_version": PROOF_SCHEMA_VERSION,
         "tenant_id": tenant_id,
         "source_family_id": source_family_id,
+        "source_ref": "synthetic-source",
+        "source_sha256": "f" * 64,
+        "purpose_grant_bindings": [
+            {
+                "grant_id": "1" * 32,
+                "purpose": "evaluation",
+                "source_ref": "synthetic-source",
+                "source_sha256": "f" * 64,
+            },
+            {
+                "grant_id": "2" * 32,
+                "purpose": "retention",
+                "source_ref": "synthetic-source",
+                "source_sha256": "f" * 64,
+            },
+        ],
         "task_id": task["task_id"],
         "verified": passed,
         "reproduced": passed,
@@ -72,6 +111,7 @@ def _forgeproof_bundle(*, tenant_id="tenant-a", source_family_id="family-1", pas
         locked_tests_passed=passed,
         tamper_detected=not passed,
         source_family_id=source_family_id,
+        purpose_grant_bindings=proof["purpose_grant_bindings"],
         proof_schema_version=PROOF_SCHEMA_VERSION,
     )
     return proof

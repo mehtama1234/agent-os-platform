@@ -22,6 +22,7 @@ from packages.core.database import (
     forgeproof_bundle_tombstones,
     records,
     set_tenant_context,
+    source_family_members,
     scottystudio_run_tombstones,
 )
 from apps.api.citedesk_evidence import (
@@ -477,6 +478,21 @@ class TrajectoryEvidenceVerifier:
 
         source_ref = bundle.get("source_ref")
         source_sha256 = bundle.get("source_sha256")
+        source_member = (
+            await connection.execute(
+                select(source_family_members.c.record_id).where(
+                    source_family_members.c.tenant_id == tenant_id,
+                    source_family_members.c.source_family_id == source_family_id,
+                    source_family_members.c.product == "forgeproof",
+                    source_family_members.c.source_ref == source_ref,
+                    source_family_members.c.source_sha256 == source_sha256,
+                )
+            )
+        ).first()
+        if source_member is None:
+            result["record_integrity_status"] = "mismatch"
+            result["reason"] = "forgeproof_source_family_member_mismatch"
+            return result
         grant_bindings = bundle.get("purpose_grant_bindings")
         if not isinstance(grant_bindings, list):
             grant_bindings = []

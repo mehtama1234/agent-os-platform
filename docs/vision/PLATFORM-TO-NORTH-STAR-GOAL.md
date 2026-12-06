@@ -1006,3 +1006,10 @@ Synthetic fixtures now supply explicit member registrations for linked records.
 Static Python compilation and `git diff --check` pass; tests were not run.
 External authority, scheduled purge, offsite deletion, hosted qualification, and
 the M5 study remain open.
+
+**M3 ForgeProof read-path lineage (working increment):** bundle listing now
+filters out linked records whose exact source reference/digest is not a
+registered `forgeproof` family member. The four-product evidence verifier
+reports the same mismatch before counting bundle integrity. Static compilation
+and `git diff --check` pass; tests were not run. Hosted ForgeProof remains held;
+provider qualification, external deletion, and partner evidence remain open.

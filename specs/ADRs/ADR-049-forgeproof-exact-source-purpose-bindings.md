@@ -49,10 +49,13 @@ grant/withdrawal rows. Backups and exports remain a separate open deletion
 fanout. Hosted routes remain fail-closed.
 
 The bundle-list API rechecks exact evaluation and retention grants for each
-linked bundle before returning it. Unsupported, malformed, expired, withdrawn,
-or mismatched linked records are omitted; if the ledger is unavailable while
-linked records exist, the read returns 503. Unlinked local synthetic bundles
-remain readable under their tenant retention policy.
+linked bundle before returning it and omits records whose exact source is not a
+registered ForgeProof family member. The four-product evidence verifier applies
+the same membership check before counting bundle integrity. Unsupported,
+malformed, expired, withdrawn, or mismatched linked records are omitted or
+reported as mismatches; if the ledger is unavailable while linked records
+exist, the read returns 503. Unlinked local synthetic bundles remain readable
+under their tenant retention policy.
 
 ## Consequences
 

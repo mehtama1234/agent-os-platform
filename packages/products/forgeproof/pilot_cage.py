@@ -867,6 +867,7 @@ class ForgeProofPilotCage:
                 if isinstance(family_id, str) and family_id.strip():
                     referenced_families.add(family_id)
         active_families = set()
+        active_family_members = set()
         if referenced_families:
             family_id_list = sorted(referenced_families)
             with self._connect(tenant_id) as conn:
@@ -891,6 +892,17 @@ class ForgeProofPilotCage:
                         ).fetchall()
                     }
                     active_families.update(registered - withdrawn)
+                    members = conn.execute(
+                        "SELECT source_family_id, source_ref, source_sha256 "
+                        "FROM source_family_members WHERE tenant_id = ? "
+                        "AND product = 'forgeproof' "
+                        f"AND source_family_id IN ({placeholders}) "
+                        "AND source_ref IS NOT NULL AND source_sha256 IS NOT NULL",
+                        params,
+                    ).fetchall()
+                    active_family_members.update(
+                        (row[0], row[1], row[2]) for row in members
+                    )
         now = datetime.now(timezone.utc)
         bundles = []
         for row in rows:
@@ -907,6 +919,13 @@ class ForgeProofPilotCage:
                 not isinstance(family_id, str)
                 or not family_id.strip()
                 or family_id not in active_families
+                or not isinstance(bundle.get("source_ref"), str)
+                or not isinstance(bundle.get("source_sha256"), str)
+                or (
+                    family_id,
+                    bundle.get("source_ref"),
+                    bundle.get("source_sha256"),
+                ) not in active_family_members
             ):
                 continue
             deadline = row["retention_until"]
