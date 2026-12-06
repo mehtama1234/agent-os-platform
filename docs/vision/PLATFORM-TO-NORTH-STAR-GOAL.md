@@ -1257,8 +1257,12 @@ Closed-Loop routes remain held; no partner or provider evidence is claimed.
 
 **M3 family-use/withdrawal serialization (ADR-111):** family-bound purpose-use
 receipts now lock the tenant family registration, verify the exact product
-member, and check withdrawal state in the same transaction as grant validation
-and receipt insertion. CiteDesk family withdrawal and late query/evidence-use
-receipts therefore serialize at the registration row. This closes an
-application-store race; hosted gates and external evidence requirements do not
-change. `git diff --check` passed; tests were not run.
+member digest separately from the operation snapshot digest, and repeat grant,
+family, and member checks in the conditional receipt insert. Single and bundled
+use receipts now fail closed on concurrent grant/family withdrawal; bundled
+evaluation/retention receipts insert all-or-nothing. Persisted CiteDesk
+evidence now writes both purpose receipts through that atomic bundle and checks
+the normalized document digest as the family member identity. This closes
+application-store races on PostgreSQL and SQLite; hosted gates and external
+evidence requirements do not change. Python compilation and `git diff --check`
+passed; tests were not run.

@@ -377,6 +377,9 @@ def make_router(
             source_family_id=(scope.get("source_family_binding") or {}).get(
                 "source_family_id"
             ),
+            source_family_member_sha256=(scope.get("source_family_binding") or {}).get(
+                "source_sha256"
+            ),
             product=(
                 "citedesk"
                 if (scope.get("source_family_binding") or {}).get("source_family_id")
@@ -437,6 +440,7 @@ def make_router(
             operation="citedesk.query",
             snapshot_sha256=digest,
             source_family_id=(family_binding or {}).get("source_family_id"),
+            source_family_member_sha256=(family_binding or {}).get("source_sha256"),
             product="citedesk" if family_binding is not None else None,
         ):
             raise HTTPException(

@@ -240,22 +240,29 @@ class CiteDeskEvidenceStore:
         if expires <= datetime.now(timezone.utc) or expires > retention_expiry:
             raise ValueError("evidence retention must be future-dated and within the grant expiry")
 
-        for grant_id, purpose in (
-            (evaluation_grant_id, "evaluation"),
-            (retention_grant_id, "retention"),
+        if not self.purpose_consents.authorize_and_record_use_bundle(
+            tenant_id,
+            [
+                {
+                    "grant_id": evaluation_grant_id,
+                    "purpose": "evaluation",
+                    "source_ref": source_ref,
+                    "source_sha256": expected_authorization_digest,
+                },
+                {
+                    "grant_id": retention_grant_id,
+                    "purpose": "retention",
+                    "source_ref": source_ref,
+                    "source_sha256": expected_authorization_digest,
+                },
+            ],
+            source_family_id=source_family_id,
+            product="citedesk",
+            operation="citedesk.evidence.persist",
+            snapshot_sha256=expected_authorization_digest,
+            source_family_member_sha256=digest,
         ):
-            if not self.purpose_consents.authorize_and_record_use(
-                tenant_id,
-                grant_id,
-                purpose=purpose,
-                source_ref=source_ref,
-                source_sha256=expected_authorization_digest,
-                operation="citedesk.evidence.persist",
-                snapshot_sha256=expected_authorization_digest,
-                source_family_id=source_family_id,
-                product="citedesk",
-            ):
-                raise PermissionError("active exact-purpose grant and audit retention are required")
+            raise PermissionError("active exact-purpose grants and audit retention are required")
 
         as_of_utc = parse_iso_timestamp(as_of).isoformat()
         verification = verify_temporal_claim_grounding(claims, normalized_docs, as_of_utc)

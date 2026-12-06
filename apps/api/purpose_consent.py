@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from typing import Literal
+from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import Column, ForeignKeyConstraint, Index, PrimaryKeyConstraint, String, Table
@@ -306,6 +307,92 @@ class PurposeConsentLedger:
         ]
         return matches[-1] if matches else None
 
+    def _insert_use_receipts(
+        self,
+        conn,
+        tenant: str,
+        bindings: list[dict[str, str]],
+        *,
+        source_family_id: str | None,
+        source_family_member_sha256: str | None,
+        product: str | None,
+        operation: str,
+        snapshot_sha256: str,
+        authorized_at: str,
+        retention_until: str,
+    ) -> int:
+        """Recheck authorization in the write statement on SQLite and PostgreSQL."""
+        guards = []
+        guard_params: list[str | None] = []
+        for binding in bindings:
+            guards.append(
+                "EXISTS ("
+                "SELECT 1 FROM purpose_consent_grants g "
+                "LEFT JOIN purpose_consent_withdrawals w "
+                "ON w.tenant_id = g.tenant_id AND w.grant_id = g.grant_id "
+                "WHERE g.tenant_id = ? AND g.grant_id = ? AND g.purpose = ? "
+                "AND g.source_ref = ? AND g.source_sha256 = ? AND w.grant_id IS NULL)"
+            )
+            guard_params.extend(
+                [
+                    tenant,
+                    binding["grant_id"],
+                    binding["purpose"],
+                    binding["source_ref"],
+                    binding["source_sha256"],
+                ]
+            )
+        if source_family_id is not None:
+            guards.append(
+                "EXISTS (SELECT 1 FROM source_family_registrations r "
+                "WHERE r.tenant_id = ? AND r.source_family_id = ? "
+                "AND NOT EXISTS (SELECT 1 FROM source_family_withdrawals fw "
+                "WHERE fw.tenant_id = r.tenant_id "
+                "AND fw.source_family_id = r.source_family_id) "
+                "AND EXISTS (SELECT 1 FROM source_family_members m "
+                "WHERE m.tenant_id = r.tenant_id "
+                "AND m.source_family_id = r.source_family_id AND m.product = ? "
+                "AND m.source_ref = ? AND m.source_sha256 = ?))"
+            )
+            guard_params.extend(
+                [
+                    tenant,
+                    source_family_id,
+                    product,
+                    bindings[0]["source_ref"],
+                    source_family_member_sha256,
+                ]
+            )
+
+        selects = []
+        params: list[str | None] = []
+        guard_sql = " AND ".join(guards)
+        for binding in bindings:
+            selects.append(
+                "SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE " + guard_sql
+            )
+            params.extend(
+                [
+                    tenant,
+                    uuid4().hex,
+                    binding["grant_id"],
+                    source_family_id,
+                    operation,
+                    snapshot_sha256,
+                    authorized_at,
+                    retention_until,
+                ]
+            )
+            params.extend(guard_params)
+        result = conn.execute(
+            "INSERT INTO purpose_consent_uses "
+            "(tenant_id, use_id, grant_id, source_family_id, operation, "
+            "snapshot_sha256, authorized_at, retention_until) "
+            + " UNION ALL ".join(selects),
+            tuple(params),
+        )
+        return result.rowcount
+
     def authorize_and_record_use(
         self,
         tenant: str,
@@ -317,11 +404,10 @@ class PurposeConsentLedger:
         operation: str,
         snapshot_sha256: str,
         source_family_id: str | None = None,
+        source_family_member_sha256: str | None = None,
         product: str | None = None,
     ) -> bool:
         """Authorize and record use under the exact source-family and grant state."""
-        from uuid import uuid4
-
         days = self.retention_days.get(tenant)
         if type(days) is not int or not 1 <= days <= 36500:
             return False
@@ -336,6 +422,12 @@ class PurposeConsentLedger:
                     or product not in {
                         "forgeproof", "vaultops", "citedesk", "scottystudio"
                     }
+                    or not isinstance(source_family_member_sha256, str)
+                    or len(source_family_member_sha256) != 64
+                    or any(
+                        char not in "0123456789abcdef"
+                        for char in source_family_member_sha256
+                    )
                 ):
                     return False
                 registration = conn.execute(
@@ -352,7 +444,13 @@ class PurposeConsentLedger:
                     "SELECT 1 FROM source_family_members WHERE tenant_id = ? "
                     "AND source_family_id = ? AND product = ? AND source_ref = ? "
                     "AND source_sha256 = ?" + lock,
-                    (tenant, source_family_id, product, source_ref, source_sha256),
+                    (
+                        tenant,
+                        source_family_id,
+                        product,
+                        source_ref,
+                        source_family_member_sha256,
+                    ),
                 ).fetchone()
                 if (
                     registration is None
@@ -360,7 +458,7 @@ class PurposeConsentLedger:
                     or member is None
                 ):
                     return False
-            elif product is not None:
+            elif product is not None or source_family_member_sha256 is not None:
                 return False
             grant = conn.execute(
                 "SELECT * FROM purpose_consent_grants "
@@ -380,21 +478,25 @@ class PurposeConsentLedger:
                 or record["source_sha256"] != source_sha256
             ):
                 return False
-            conn.execute(
-                "INSERT INTO purpose_consent_uses "
-                "(tenant_id, use_id, grant_id, source_family_id, operation, snapshot_sha256, authorized_at, retention_until) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    tenant,
-                    uuid4().hex,
-                    grant_id,
-                    source_family_id,
-                    operation,
-                    snapshot_sha256,
-                    utc_stamp(now),
-                    utc_stamp(now + timedelta(days=days)),
-                ),
+            inserted = self._insert_use_receipts(
+                conn,
+                tenant,
+                [{
+                    "grant_id": grant_id,
+                    "purpose": purpose,
+                    "source_ref": source_ref,
+                    "source_sha256": source_sha256,
+                }],
+                source_family_id=source_family_id,
+                source_family_member_sha256=source_family_member_sha256,
+                product=product,
+                operation=operation,
+                snapshot_sha256=snapshot_sha256,
+                authorized_at=utc_stamp(now),
+                retention_until=utc_stamp(now + timedelta(days=days)),
             )
+            if inserted != 1:
+                return False
         return True
 
     def authorize_and_record_use_bundle(
@@ -406,11 +508,10 @@ class PurposeConsentLedger:
         product: str,
         operation: str,
         snapshot_sha256: str,
+        source_family_member_sha256: str | None = None,
         record_use: bool = True,
     ) -> bool:
         """Atomically validate a grant bundle, optionally recording a use receipt."""
-        from uuid import uuid4
-
         days = self.retention_days.get(tenant)
         if record_use and (type(days) is not int or not 1 <= days <= 36500):
             return False
@@ -456,6 +557,17 @@ class PurposeConsentLedger:
             or any(char not in "0123456789abcdef" for char in snapshot_sha256)
         ):
             return False
+        family_member_sha256 = (
+            bindings[0]["source_sha256"]
+            if source_family_member_sha256 is None
+            else source_family_member_sha256
+        )
+        if (
+            not isinstance(family_member_sha256, str)
+            or len(family_member_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in family_member_sha256)
+        ):
+            return False
 
         now = utc_now()
         now_stamp = utc_stamp(now)
@@ -486,7 +598,7 @@ class PurposeConsentLedger:
                     source_family_id,
                     product,
                     bindings[0]["source_ref"],
-                    bindings[0]["source_sha256"],
+                    family_member_sha256,
                 ),
             ).fetchone()
             if registration is None or withdrawal is not None or member is None:
@@ -513,22 +625,20 @@ class PurposeConsentLedger:
                 ):
                     return False
             if record_use:
-                for binding in ordered:
-                    conn.execute(
-                        "INSERT INTO purpose_consent_uses "
-                        "(tenant_id, use_id, grant_id, source_family_id, operation, snapshot_sha256, authorized_at, retention_until) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (
-                            tenant,
-                            uuid4().hex,
-                            binding["grant_id"],
-                            source_family_id,
-                            operation,
-                            snapshot_sha256,
-                            now_stamp,
-                            retention_until,
-                        ),
-                    )
+                inserted = self._insert_use_receipts(
+                    conn,
+                    tenant,
+                    ordered,
+                    source_family_id=source_family_id,
+                    source_family_member_sha256=family_member_sha256,
+                    product=product,
+                    operation=operation,
+                    snapshot_sha256=snapshot_sha256,
+                    authorized_at=now_stamp,
+                    retention_until=retention_until,
+                )
+                if inserted != len(ordered):
+                    return False
         return True
 
     def list_uses(self, tenant: str, grant_id: str) -> list[dict]:
