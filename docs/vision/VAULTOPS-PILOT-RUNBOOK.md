@@ -9,11 +9,13 @@ For the first externally verified study, complete the [M5 study report template]
 When finance outcomes have been adjudicated, reconcile the protected study
 export and cost ledger with
 `python3 -m scripts.verify_vaultops_economics_handoff --study-export STUDY_EXPORT.json --ledger COST_LEDGER.json --output HANDOFF.json`.
-The command requires one active finance receipt and one ledger row per eligible
-case, with matching outcomes and receipt digests. Save the report to the
-approved protected evidence store. It checks local consistency only; it does
-not establish who issued the export, source authority, adjudicator independence,
-or operator-attested cohort and cost completeness.
+The command requires one active finance receipt per enrolled case and one cost
+ledger row per source-eligible case. Attested omitted rows are included in the
+denominator and must be labeled `not_verified`; enrolled outcomes must match
+their finance receipts. Save the report to the approved protected evidence
+store. It checks local consistency only; it does not establish who issued the
+export, source authority, adjudicator independence, omitted-row identity, or
+operator-attested cohort and cost completeness.
 
 ## Before a tenant is enabled
 

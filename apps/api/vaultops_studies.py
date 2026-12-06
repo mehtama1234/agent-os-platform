@@ -101,7 +101,7 @@ class SourceCoverageDetails(Source):
     source_window_start: AwareDatetime
     source_window_end: AwareDatetime
     source_cutoff: AwareDatetime
-    eligible_cases: int = Field(strict=True, ge=1, le=1_000_000)
+    eligible_cases: int = Field(strict=True, ge=1, le=128)
     selection_method: Literal["consecutive"]
     omitted_cases_by_reason: list[OmittedCaseCount] = Field(max_length=16)
 
@@ -616,7 +616,10 @@ def summary(study, revision):
 
 
 def source_coverage_submission_digest(submission: SourceCoverageSubmission) -> str:
-    return digest(submission.model_dump(mode="json", exclude={"expected_revision"}))
+    details = SourceCoverageDetails.model_validate(
+        submission.model_dump(mode="json", exclude={"expected_revision"})
+    )
+    return digest(details.model_dump(mode="json"))
 
 
 def create_source_coverage_attestation(
@@ -638,8 +641,9 @@ def create_source_coverage_attestation(
         attested_at=stamp(),
         submission_sha256=source_coverage_submission_digest(submission),
     )
-    values["attestation_sha256"] = digest(values)
-    return SourceCoverageAttestation.model_validate(values).model_dump(mode="json")
+    normalized = SourceCoverageAttestation.model_validate(values).model_dump(mode="json")
+    normalized["attestation_sha256"] = digest(normalized)
+    return SourceCoverageAttestation.model_validate(normalized).model_dump(mode="json")
 
 
 def validate_source_coverage_attestation(value, enrolled_cases: int) -> dict | None:
@@ -1342,10 +1346,11 @@ def study_routes(
             },
             source_coverage=source_coverage,
         )
-        digest_value = digest(report)
+        canonical_report = StudyResults.model_validate(report).model_dump(mode="json")
+        digest_value = digest(canonical_report)
         await telemetry.increment("export", owner, study_id)
         return dict(
-            **report,
+            **canonical_report,
             exported_at=stamp(),
             export_sha256=digest_value,
             retention_until=study.get("retention_until", stamp()),

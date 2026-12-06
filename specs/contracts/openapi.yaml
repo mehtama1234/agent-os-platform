@@ -9043,7 +9043,7 @@ components:
           title: Source Cutoff
         eligible_cases:
           type: integer
-          maximum: 1000000.0
+          maximum: 128.0
           minimum: 1.0
           title: Eligible Cases
         selection_method:
@@ -9097,7 +9097,7 @@ components:
           title: Source Cutoff
         eligible_cases:
           type: integer
-          maximum: 1000000.0
+          maximum: 128.0
           minimum: 1.0
           title: Eligible Cases
         selection_method:

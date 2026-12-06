@@ -75,12 +75,20 @@ reviewer's routing judgment only. It is not a finance outcome receipt and must
 not be used to populate this section's authoritative outcome labels. ADR-076
 adds a separate finance-adjudicator API and immutable receipt. Before using
 operator-supplied outcomes in economics, reconcile the sealed study export and
-cost ledger with `scripts.verify_vaultops_economics_handoff`; the handoff checks
-that every eligible case has one active finance receipt and that each ledger
-outcome and `adjudication_ref` matches that receipt. The local check does not
-authenticate the export, source authority, or adjudicator independence. Until
-those facts are independently reviewed, report outcomes as operator-attested
-and keep the M5 result inconclusive.
+cost ledger with `scripts.verify_vaultops_economics_handoff`. The handoff
+verifies the source-coverage attestation digests and denominator arithmetic,
+then checks that every service-enrolled case has one active finance receipt and
+that each ledger outcome and `adjudication_ref` matches that receipt. It reports
+source-eligible, enrolled, and post-eligibility omitted counts separately.
+The cost ledger must include one row for every source-eligible case. Rows for
+attested omissions must be labeled `not_verified`; they contribute to full
+denominator cost accounting but do not have finance receipts or independent
+outcome verification in the API export. The handoff reconciles their row count
+to the owner attestation, but does not join omitted row identities to source
+records.
+The local check does not authenticate the export, source authority, or
+adjudicator independence. Until those facts are independently reviewed, report
+outcomes as operator-attested and keep the M5 result inconclusive.
 
 - Source-of-truth event(s) used by finance:
 - Adjudication protocol reference / digest:
@@ -127,12 +135,15 @@ Attach the protected, complete per-case cost ledger and `scripts/pilot_economics
 
 For a study with finance receipts, run
 `python3 -m scripts.verify_vaultops_economics_handoff --study-export STUDY_EXPORT.json --ledger COST_LEDGER.json --output HANDOFF.json`.
-The command refuses a partial cohort or any
-case/outcome/receipt-digest mismatch. Save its mode-0600 output in the approved
-evidence store and include its digest here. It checks local consistency only;
-it does not prove that the export was issued by the deployed service or that
-its sources, adjudicator, costs, or sampling attestation are independently
-valid.
+The command refuses partial finance receipt coverage over enrolled cases,
+partial ledger coverage over the source-eligible denominator, or any
+case/outcome/receipt-digest mismatch. Its output distinguishes the source
+eligible denominator from service-enrolled cases and labels source coverage as
+operator-attested. Save its mode-0600 output in the approved evidence store and
+include its digest here. It checks local consistency only; it does not prove
+that the export was issued by the deployed service or that its sources,
+adjudicator, costs, omitted-case identities, or sampling attestation are
+independently valid.
 
 The ledger's optional `reviewer_time` object is required for an M5 report. Record
 nonnegative integer seconds and an evidence reference per case for

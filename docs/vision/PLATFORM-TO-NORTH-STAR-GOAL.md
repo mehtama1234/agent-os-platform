@@ -964,3 +964,12 @@ recomputes from the submitted fields and the attestation digest recomputes from
 the complete record. This is repository-side accounting, not independently
 verified source completeness or partner authority; hosted study routes remain
 held.
+
+**M5 full-denominator economics handoff (ADR-087):** the economics verifier now
+validates both source-coverage digests and count arithmetic, requires one cost
+ledger row per source-eligible case, and separately joins finance receipts and
+outcomes for every enrolled case. Attested omissions must remain `not_verified`
+and contribute costs without implying finance adjudication. The study and ledger
+limits now align at 128 source-eligible cases. Omitted row identities, external
+authority, adjudicator independence, and submitted costs remain unverified; the
+hosted gate stays closed.
