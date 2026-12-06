@@ -742,3 +742,17 @@ held. The implementation slice must add exact input-digest grants, a durable
 authorized execution intent before provider dispatch, grant-aware reads and
 withdrawal/expiry/restore tombstones. Source-family membership alone cannot
 clear this gate.
+
+**M3 Closed-Loop exact-purpose increment (commit `5b76421`):** requests tied to
+a registered source family now require two exact source snapshots and active
+evaluation plus retention grants for each snapshot. A deterministic request
+digest and tenant-scoped execution intent are committed before the VaultOps
+provider action; retries cannot silently replay an ambiguous dispatch. Cycle
+reads recheck grant status, and grant withdrawal purges matching cycles to
+immutable ID-reuse tombstones while quarantining matching in-flight intents for
+review. Authenticated hosted run/read routes return `503` until the full
+lifecycle gate is cleared. Python compilation, migration-head resolution, and
+`git diff --check` pass; tests were not run. Remaining repository work includes
+grant-expiry purge/recovery, restore quarantine for execution intents and
+cycles, and complete source-family withdrawal reconciliation for in-flight
+work. This does not authorize a hosted release or establish partner evidence.
