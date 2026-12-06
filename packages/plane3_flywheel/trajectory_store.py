@@ -80,7 +80,8 @@ class TrajectoryStore:
                 )
                 .with_for_update()
             )
-            registration.scalar_one_or_none()
+            if registration.scalar_one_or_none() is None:
+                raise Conflict("trajectory source family is not registered")
             withdrawn_family = await connection.execute(
                 select(source_family_withdrawals.c.source_family_id).where(
                     source_family_withdrawals.c.tenant_id == tenant_id,
@@ -143,9 +144,30 @@ class TrajectoryStore:
                 )
             )
             row = result.one_or_none()
+            if row is None or row.purged_at is not None:
+                return None
+            if not isinstance(row.manifest_json, dict):
+                return None
+            family_id = row.manifest_json.get("source_family_id")
+            if not isinstance(family_id, str) or not family_id:
+                return None
+            active = await connection.execute(
+                select(source_family_registrations.c.source_family_id)
+                .where(
+                    source_family_registrations.c.tenant_id == tenant_id,
+                    source_family_registrations.c.source_family_id == family_id,
+                )
+            )
+            withdrawn = await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == family_id,
+                )
+            )
             return (
                 row.manifest_json
-                if row is not None and row.purged_at is None
+                if active.scalar_one_or_none()
+                and withdrawn.scalar_one_or_none() is None
                 else None
             )
 
@@ -167,7 +189,35 @@ class TrajectoryStore:
                     )
                 )
             ).all()
-        return {row.trajectory_id: row.manifest_json for row in rows}
+            families = {
+                row.manifest_json.get("source_family_id")
+                for row in rows
+                if isinstance(row.manifest_json, dict)
+                and isinstance(row.manifest_json.get("source_family_id"), str)
+            }
+            active = (
+                set((await connection.execute(
+                    select(source_family_registrations.c.source_family_id).where(
+                        source_family_registrations.c.tenant_id == tenant_id,
+                        source_family_registrations.c.source_family_id.in_(families),
+                    )
+                )).scalars().all())
+                if families else set()
+            )
+            withdrawn = (
+                set((await connection.execute(
+                    select(source_family_withdrawals.c.source_family_id).where(
+                        source_family_withdrawals.c.tenant_id == tenant_id,
+                        source_family_withdrawals.c.source_family_id.in_(families),
+                    )
+                )).scalars().all())
+                if families else set()
+            )
+        return {
+            row.trajectory_id: row.manifest_json for row in rows
+            if isinstance(row.manifest_json, dict)
+            and row.manifest_json.get("source_family_id") in active - withdrawn
+        }
 
     async def get_withdrawal_tombstone(
         self, tenant_id: str, trajectory_id: str

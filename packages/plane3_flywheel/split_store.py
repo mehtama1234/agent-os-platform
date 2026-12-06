@@ -52,7 +52,8 @@ class SplitStore:
                     )
                     .with_for_update()
                 )
-                registration.scalar_one_or_none()
+                if registration.scalar_one_or_none() is None:
+                    raise Conflict("split source family is not registered")
             withdrawn = await connection.execute(
                 select(source_family_withdrawals.c.source_family_id).where(
                     source_family_withdrawals.c.tenant_id == tenant_id,
@@ -106,9 +107,29 @@ class SplitStore:
                 )
             )
             row = result.one_or_none()
-            return (
-                row.split_json if row is not None and row.purged_at is None else None
+            if row is None or row.purged_at is not None:
+                return None
+            document = row.split_json
+            if not isinstance(document, dict):
+                return None
+            families = set(document.get("train_source_families", ())) | set(
+                document.get("holdout_source_families", ())
             )
+            if not families:
+                return None
+            registered = set((await connection.execute(
+                select(source_family_registrations.c.source_family_id).where(
+                    source_family_registrations.c.tenant_id == tenant_id,
+                    source_family_registrations.c.source_family_id.in_(families),
+                )
+            )).scalars().all())
+            withdrawn = set((await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id.in_(families),
+                )
+            )).scalars().all())
+            return document if registered == families and not (withdrawn & families) else None
 
     async def purge_source_family(self, tenant_id: str, source_family_id: str) -> dict:
         """Scrub frozen split payloads that contain a withdrawn family."""
