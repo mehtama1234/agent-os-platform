@@ -32,6 +32,23 @@ This inventory maps the persistent evidence stores found in the repository. It d
 | Durable operator stop controls (`learning_controls`, `learning_control_events`, `vaultops_write_controls`, `vaultops_write_control_events`) | Current disabled state plus actor, timestamp, and bounded operator reason for each transition | Tenant RLS protects current state and event history. Control history has no age purge; tenant offboarding is the full erasure path. | Approve an audit horizon for control history with each account owner. Keep current stop state and required incident records until the owner closes the tenant; reconcile protected incident exports separately before offboarding. |
 | ScottyStudio run identity tombstones (`scottystudio_run_tombstones`) | Tenant, run ID, source-family ID, record digest/version, purge reason, and purge time | Immutable tombstones prevent reuse of a purged source-bound run ID after family withdrawal. There is no normal tenant-level tombstone expiry because that would re-enable the same run identity; full tenant offboarding is the erasure path. | Preserve while the tenant is active to maintain no-replay lineage. At tenant closure, erase through the controlled offboarding transaction and separately reconcile backups, logs, and exports. |
 
+## Open repository-owned lineage gap
+
+Standalone `tito_turns` captures and RL journal jobs currently have separate
+identities and retention paths. A matching tenant and `run_id` is not sufficient
+to prove that a training job consumed a particular captured turn. Before these
+captures can be used in a training source, the durable source manifest must bind
+each exact `(tenant_id, run_id, turn_index, payload_sha256)` to the active
+training grant, and the produced checkpoint lineage must preserve that same
+reference set. Retention or withdrawal of any referenced turn must invalidate
+the complete derived job, checkpoint, and release evaluation/state, with a
+digest-only tombstone and no replay path. Legacy captures lacking those exact
+links remain unavailable to governed training and require lineage review.
+
+This is repository-owned work and remains open; it is distinct from external
+provider deletion and backup/log/export reconciliation, which also remain
+unverified.
+
 ## Release criteria
 
 Do not enable hosted partner import or evaluation until an owner has produced all of the following:

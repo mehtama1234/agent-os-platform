@@ -1284,3 +1284,10 @@ partner study. Every gate remains `not_run`; provider capabilities are marked
 conditional on their workflow, and the synthetic receipt makes no readiness
 claim. The receipt schema is v2 and gives each gate explicit owner and required
 evidence fields so external handoffs do not depend on interpreting prose.
+
+**Next repository-owned lifecycle gap:** standalone TITO captures do not yet
+have an exact durable edge to RL source manifests and checkpoints. Run-ID
+equality alone is insufficient. The retention inventory now specifies the
+required per-turn `(tenant, run, index, payload digest)` binding, active training
+grant, checkpoint propagation, whole-job/release invalidation on linked-turn
+withdrawal or expiry, and review-only treatment for legacy unlinked captures.
