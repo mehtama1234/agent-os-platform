@@ -10180,8 +10180,14 @@ components:
           pattern: ^[a-f0-9]{64}$
           title: Authority Sha256
         members:
+          description: Provide exactly four base product members, or six members with one VaultOps cohort member and two exact VaultOps source members.
           items:
             $ref: '#/components/schemas/SourceFamilyMemberInput'
+          oneOf:
+          - maxItems: 4
+            minItems: 4
+          - maxItems: 6
+            minItems: 6
           type: array
           maxItems: 6
           minItems: 4

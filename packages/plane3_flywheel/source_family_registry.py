@@ -51,7 +51,20 @@ class SourceFamilyRegistrationInput(BaseModel):
 
     authority_ref: str = Field(min_length=1, max_length=512)
     authority_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    members: list[SourceFamilyMemberInput] = Field(min_length=4, max_length=6)
+    members: list[SourceFamilyMemberInput] = Field(
+        min_length=4,
+        max_length=6,
+        description=(
+            "Provide exactly four base product members, or six members with one "
+            "VaultOps cohort member and two exact VaultOps source members."
+        ),
+        json_schema_extra={
+            "oneOf": [
+                {"minItems": 4, "maxItems": 4},
+                {"minItems": 6, "maxItems": 6},
+            ]
+        },
+    )
 
     @model_validator(mode="after")
     def require_valid_product_membership(self):
