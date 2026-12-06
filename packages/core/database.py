@@ -81,6 +81,22 @@ closed_loop_cycles = Table(
     PrimaryKeyConstraint("tenant_id", "cycle_id"),
 )
 
+closed_loop_execution_intents = Table(
+    "closed_loop_execution_intents",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("cycle_id", String(64), nullable=False),
+    Column("request_sha256", String(64), nullable=False),
+    Column("source_family_id", String(256)),
+    Column("source_bindings_json", Text, nullable=False),
+    Column("grant_bindings_json", Text, nullable=False),
+    Column("status", String(32), nullable=False),
+    Column("created_at", String(40), nullable=False),
+    Column("updated_at", String(40), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "cycle_id"),
+    UniqueConstraint("tenant_id", "request_sha256"),
+)
+
 forgeproof_bundles = Table(
     "forgeproof_bundles",
     metadata,

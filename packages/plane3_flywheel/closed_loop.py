@@ -15,7 +15,6 @@ from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from packages.core.database import PilotDatabase
 from packages.plane3_flywheel.retention import product_artifact_retention_deadline
@@ -128,6 +127,20 @@ class ClosedLoopOrchestrator:
                 "ON closed_loop_cycles (tenant_id, source_family_id)"
             )
             conn.execute(
+                "CREATE TABLE IF NOT EXISTS closed_loop_execution_intents ("
+                "tenant_id TEXT NOT NULL, cycle_id TEXT NOT NULL, "
+                "request_sha256 TEXT NOT NULL, source_family_id TEXT, "
+                "source_bindings_json TEXT NOT NULL, grant_bindings_json TEXT NOT NULL, "
+                "status TEXT NOT NULL CHECK (status IN "
+                "('dispatching','completed','review_required','grant_revoked')), "
+                "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
+                "PRIMARY KEY (tenant_id, cycle_id), UNIQUE (tenant_id, request_sha256))"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS ix_closed_loop_execution_intents_tenant_status "
+                "ON closed_loop_execution_intents (tenant_id, status)"
+            )
+            conn.execute(
                 "CREATE TABLE IF NOT EXISTS product_artifact_tombstones ("
                 "tenant_id TEXT NOT NULL, artifact_kind TEXT NOT NULL, artifact_id TEXT NOT NULL, "
                 "payload_sha256 TEXT NOT NULL, purged_at TEXT NOT NULL, "
@@ -156,6 +169,8 @@ class ClosedLoopOrchestrator:
         amount_cents: int,
         as_of: str,
         source_family_id: str | None = None,
+        source_bindings: list[dict[str, str]] | None = None,
+        grant_bindings: list[dict[str, Any]] | None = None,
         approver: str = "Alex",
         fault_mode: str = "none",
         simulate_duplicate_ticket: bool = False,
@@ -170,22 +185,40 @@ class ClosedLoopOrchestrator:
                 raise ValueError(
                     "source_family_id must be a non-empty opaque ID of at most 256 characters"
                 )
-            with self._connect(tenant_id) as conn:
-                registered = conn.execute(
-                    "SELECT 1 FROM source_family_registrations "
-                    "WHERE tenant_id = ? AND source_family_id = ?",
-                    (tenant_id, source_family_id),
-                ).fetchone()
-                withdrawn = conn.execute(
-                    "SELECT 1 FROM source_family_withdrawals "
-                    "WHERE tenant_id = ? AND source_family_id = ?",
-                    (tenant_id, source_family_id),
-                ).fetchone()
-            if registered is None:
-                raise ValueError("Closed-Loop source family is not registered")
-            if withdrawn is not None:
-                raise ValueError("Closed-Loop source family has been withdrawn")
-        cycle_id = f"cyc_{uuid4().hex[:12]}"
+            source_bindings = self._normalize_source_bindings(source_bindings)
+            grant_bindings = self._normalize_grant_bindings(source_bindings, grant_bindings)
+        elif source_bindings or grant_bindings:
+            raise ValueError("Closed-Loop purpose bindings require a source family")
+        source_bindings = source_bindings or []
+        grant_bindings = grant_bindings or []
+        request_snapshot = {
+            "tenant_id": tenant_id,
+            "merchant_id": merchant_id,
+            "charge_id": charge_id,
+            "claim_id": claim_id,
+            "ticket_id": ticket_id,
+            "amount_cents": amount_cents,
+            "as_of": as_of,
+            "source_family_id": source_family_id,
+            "source_bindings": source_bindings,
+            "approver": approver,
+            "fault_mode": fault_mode,
+            "simulate_duplicate_ticket": simulate_duplicate_ticket,
+        }
+        request_sha256 = sha256(
+            json.dumps(request_snapshot, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        cycle_id = f"cyc_{request_sha256[:32]}"
+        existing = self._begin_execution_intent(
+            tenant_id,
+            cycle_id,
+            request_sha256,
+            source_family_id,
+            source_bindings,
+            grant_bindings,
+        )
+        if existing is not None:
+            return existing
 
         # 1. CiteDesk: Resolve governing policy revision for `as_of` with pinned SHA-256
         policy = self.citedesk.resolve_governing_policy(topic="refund_cap", as_of=as_of)
@@ -266,6 +299,9 @@ class ClosedLoopOrchestrator:
             "cycle_id": cycle_id,
             "tenant_id": tenant_id,
             "source_family_id": source_family_id,
+            "request_sha256": request_sha256,
+            "source_bindings": source_bindings,
+            "grant_bindings": grant_bindings,
             "charge_id": charge_id,
             "as_of": as_of,
             "citedesk_policy": {
@@ -294,6 +330,7 @@ class ClosedLoopOrchestrator:
         }
 
         with self._connect(tenant_id) as conn:
+            authorization_valid = True
             if source_family_id is not None:
                 lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
                 registered = conn.execute(
@@ -307,9 +344,21 @@ class ClosedLoopOrchestrator:
                     (tenant_id, source_family_id),
                 ).fetchone()
                 if registered is None or withdrawn is not None:
-                    raise ValueError(
-                        "Closed-Loop source family became unavailable before cycle persistence"
-                    )
+                    authorization_valid = False
+                if not self._grant_bindings_active(
+                    conn, tenant_id, source_bindings, grant_bindings
+                ):
+                    authorization_valid = False
+            if not authorization_valid:
+                conn.execute(
+                    "UPDATE closed_loop_execution_intents SET status = 'review_required', "
+                    "updated_at = ? WHERE tenant_id = ? AND cycle_id = ? "
+                    "AND status = 'dispatching'",
+                    (datetime.now(timezone.utc).isoformat(), tenant_id, cycle_id),
+                )
+                result["authorization_status"] = "review_required"
+                result["outcome_requires_review"] = True
+                return result
             conn.execute(
                 """
                 INSERT INTO closed_loop_cycles (
@@ -336,7 +385,184 @@ class ClosedLoopOrchestrator:
                     product_artifact_retention_deadline(tenant_id),
                 ),
             )
+            updated = conn.execute(
+                "UPDATE closed_loop_execution_intents SET status = 'completed', updated_at = ? "
+                "WHERE tenant_id = ? AND cycle_id = ? AND request_sha256 = ? "
+                "AND status = 'dispatching'",
+                (
+                    datetime.now(timezone.utc).isoformat(),
+                    tenant_id,
+                    cycle_id,
+                    request_sha256,
+                ),
+            )
+            if updated.rowcount != 1:
+                raise RuntimeError("Closed-Loop execution intent changed before completion")
         return result
+
+    @staticmethod
+    def _normalize_source_bindings(bindings):
+        if not isinstance(bindings, list) or len(bindings) != 2:
+            raise ValueError("Closed-Loop requires exact support and billing source bindings")
+        normalized = []
+        for binding in bindings:
+            if (
+                not isinstance(binding, dict)
+                or set(binding) != {"source_ref", "source_sha256"}
+                or not isinstance(binding.get("source_ref"), str)
+                or not binding["source_ref"]
+                or len(binding["source_ref"]) > 256
+                or not isinstance(binding.get("source_sha256"), str)
+                or len(binding["source_sha256"]) != 64
+                or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+            ):
+                raise ValueError("Closed-Loop source binding is malformed")
+            normalized.append(dict(binding))
+        normalized.sort(key=lambda item: (item["source_ref"], item["source_sha256"]))
+        if len({(item["source_ref"], item["source_sha256"]) for item in normalized}) != 2:
+            raise ValueError("Closed-Loop source bindings must be distinct")
+        return normalized
+
+    @staticmethod
+    def _normalize_grant_bindings(source_bindings, bindings):
+        expected = {
+            (purpose, source["source_ref"], source["source_sha256"])
+            for purpose in ("evaluation", "retention")
+            for source in source_bindings
+        }
+        if not isinstance(bindings, list) or len(bindings) != len(expected):
+            raise ValueError("Closed-Loop requires evaluation and retention grants for both sources")
+        normalized = []
+        observed = set()
+        all_ids = []
+        for binding in bindings:
+            if (
+                not isinstance(binding, dict)
+                or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
+                or binding.get("purpose") not in {"evaluation", "retention"}
+                or not isinstance(binding.get("source_ref"), str)
+                or not isinstance(binding.get("source_sha256"), str)
+                or not isinstance(binding.get("grant_ids"), list)
+                or not binding["grant_ids"]
+                or any(
+                    not isinstance(grant_id, str)
+                    or len(grant_id) != 32
+                    or any(char not in "0123456789abcdef" for char in grant_id)
+                    for grant_id in binding["grant_ids"]
+                )
+                or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
+            ):
+                raise ValueError("Closed-Loop purpose grant binding is malformed")
+            key = (binding["purpose"], binding["source_ref"], binding["source_sha256"])
+            if key in observed:
+                raise ValueError("Closed-Loop purpose grant binding is duplicated")
+            observed.add(key)
+            all_ids.extend(binding["grant_ids"])
+            normalized.append(dict(binding))
+        if observed != expected or len(all_ids) != len(set(all_ids)):
+            raise ValueError("Closed-Loop grants do not cover the exact source snapshots")
+        return sorted(
+            normalized,
+            key=lambda item: (item["purpose"], item["source_ref"], item["source_sha256"]),
+        )
+
+    def _begin_execution_intent(
+        self, tenant_id, cycle_id, request_sha256, source_family_id,
+        source_bindings, grant_bindings,
+    ):
+        now = datetime.now(timezone.utc).isoformat()
+        sources_json = json.dumps(source_bindings, sort_keys=True, separators=(",", ":"))
+        grants_json = json.dumps(grant_bindings, sort_keys=True, separators=(",", ":"))
+        with self._connect(tenant_id) as conn:
+            lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
+            if source_family_id is not None:
+                registration = conn.execute(
+                    "SELECT 1 FROM source_family_registrations "
+                    "WHERE tenant_id = ? AND source_family_id = ?" + lock,
+                    (tenant_id, source_family_id),
+                ).fetchone()
+                withdrawal = conn.execute(
+                    "SELECT 1 FROM source_family_withdrawals "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, source_family_id),
+                ).fetchone()
+                members = conn.execute(
+                    "SELECT source_ref, source_sha256 FROM source_family_members "
+                    "WHERE tenant_id = ? AND source_family_id = ? AND product = 'vaultops' "
+                    "AND source_ref IS NOT NULL AND source_sha256 IS NOT NULL",
+                    (tenant_id, source_family_id),
+                ).fetchall()
+                registered_bindings = {
+                    (row["source_ref"], row["source_sha256"]) for row in members
+                }
+                if registration is None or withdrawal is not None:
+                    raise ValueError("Closed-Loop source family is unavailable")
+                if registered_bindings != {
+                    (binding["source_ref"], binding["source_sha256"])
+                    for binding in source_bindings
+                }:
+                    raise ValueError("Closed-Loop sources do not match the registered VaultOps family")
+                for binding in grant_bindings:
+                    for grant_id in binding["grant_ids"]:
+                        grant = conn.execute(
+                            "SELECT purpose, source_ref, source_sha256, expires_at "
+                            "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?" + lock,
+                            (tenant_id, grant_id),
+                        ).fetchone()
+                        withdrawal = conn.execute(
+                            "SELECT 1 FROM purpose_consent_withdrawals "
+                            "WHERE tenant_id = ? AND grant_id = ?",
+                            (tenant_id, grant_id),
+                        ).fetchone()
+                        try:
+                            expires_at = datetime.fromisoformat(grant["expires_at"]) if grant else None
+                        except (TypeError, ValueError, KeyError):
+                            expires_at = None
+                        if (
+                            grant is None
+                            or withdrawal is not None
+                            or expires_at is None
+                            or expires_at.tzinfo is None
+                            or expires_at.utcoffset() is None
+                            or expires_at.astimezone(timezone.utc) <= datetime.now(timezone.utc)
+                            or (grant["purpose"], grant["source_ref"], grant["source_sha256"])
+                            != (binding["purpose"], binding["source_ref"], binding["source_sha256"])
+                        ):
+                            raise ValueError("Closed-Loop exact-purpose grant is unavailable")
+            existing = conn.execute(
+                "SELECT cycle_id, grant_bindings_json, status FROM closed_loop_execution_intents "
+                "WHERE tenant_id = ? AND request_sha256 = ?",
+                (tenant_id, request_sha256),
+            ).fetchone()
+            if existing is not None:
+                if existing["grant_bindings_json"] != grants_json:
+                    raise ValueError("Closed-Loop request intent is bound to different grants")
+                if existing["status"] == "completed":
+                    prior = conn.execute(
+                        "SELECT payload_json FROM closed_loop_cycles "
+                        "WHERE tenant_id = ? AND cycle_id = ?",
+                        (tenant_id, existing["cycle_id"]),
+                    ).fetchone()
+                    if prior is not None:
+                        return json.loads(prior["payload_json"])
+                raise ValueError("Closed-Loop request is already in flight or requires review")
+            conn.execute(
+                "INSERT INTO closed_loop_execution_intents "
+                "(tenant_id, cycle_id, request_sha256, source_family_id, source_bindings_json, "
+                "grant_bindings_json, status, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, 'dispatching', ?, ?)",
+                (
+                    tenant_id,
+                    cycle_id,
+                    request_sha256,
+                    source_family_id,
+                    sources_json,
+                    grants_json,
+                    now,
+                    now,
+                ),
+            )
+        return None
 
     def list_tenant_cycles(self, tenant_id: str) -> list[dict[str, Any]]:
         with self._connect(tenant_id) as conn:
@@ -345,7 +571,58 @@ class ClosedLoopOrchestrator:
                 "AND (retention_until IS NULL OR retention_until > ?) ORDER BY created_at DESC",
                 (tenant_id, datetime.now(timezone.utc).isoformat()),
             ).fetchall()
-        return [json.loads(r["payload_json"]) for r in rows]
+            results = []
+            for row in rows:
+                try:
+                    payload = json.loads(row["payload_json"])
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                if not isinstance(payload, dict):
+                    continue
+                bindings = payload.get("grant_bindings", [])
+                sources = payload.get("source_bindings", [])
+                if bindings and not self._grant_bindings_active(
+                    conn, tenant_id, sources, bindings
+                ):
+                    continue
+                if payload.get("source_family_id") and not bindings:
+                    continue
+                results.append(payload)
+            return results
+
+    def _grant_bindings_active(self, conn, tenant_id, source_bindings, bindings) -> bool:
+        try:
+            normalized = self._normalize_grant_bindings(source_bindings, bindings)
+        except (TypeError, ValueError):
+            return False
+        lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
+        for binding in normalized:
+            for grant_id in binding["grant_ids"]:
+                grant = conn.execute(
+                    "SELECT purpose, source_ref, source_sha256, expires_at "
+                    "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?" + lock,
+                    (tenant_id, grant_id),
+                ).fetchone()
+                withdrawn = conn.execute(
+                    "SELECT 1 FROM purpose_consent_withdrawals "
+                    "WHERE tenant_id = ? AND grant_id = ?",
+                    (tenant_id, grant_id),
+                ).fetchone()
+                try:
+                    expires_at = datetime.fromisoformat(grant["expires_at"]) if grant else None
+                except (TypeError, ValueError, KeyError):
+                    return False
+                if (
+                    grant is None
+                    or withdrawn is not None
+                    or expires_at.tzinfo is None
+                    or expires_at.utcoffset() is None
+                    or expires_at.astimezone(timezone.utc) <= datetime.now(timezone.utc)
+                    or (grant["purpose"], grant["source_ref"], grant["source_sha256"])
+                    != (binding["purpose"], binding["source_ref"], binding["source_sha256"])
+                ):
+                    return False
+        return True
 
     def purge_for_source_family(
         self, tenant_id: str, source_family_id: str
@@ -422,6 +699,85 @@ class ClosedLoopOrchestrator:
             ).hexdigest(),
             "lineage_review_candidate_count": len(review_ids),
             "lineage_review_candidate_ids_sha256": sha256(
+                json.dumps(sorted(review_ids), separators=(",", ":")).encode()
+            ).hexdigest(),
+        }
+
+    def purge_for_grant(self, tenant_id: str, grant_id: str) -> dict[str, Any]:
+        """Tombstone and purge every cycle whose exact-purpose lineage used a grant."""
+        if not isinstance(grant_id, str) or len(grant_id) != 32:
+            raise ValueError("grant_id is required")
+        now = datetime.now(timezone.utc).isoformat()
+        purged_ids: list[str] = []
+        review_ids: list[str] = []
+        with self._connect(tenant_id) as conn:
+            intents = conn.execute(
+                "SELECT cycle_id, grant_bindings_json, status FROM closed_loop_execution_intents "
+                "WHERE tenant_id = ? AND status = 'dispatching'",
+                (tenant_id,),
+            ).fetchall()
+            for intent in intents:
+                try:
+                    bindings = json.loads(intent["grant_bindings_json"])
+                    affected = any(
+                        grant_id in binding.get("grant_ids", [])
+                        for binding in bindings if isinstance(binding, dict)
+                    )
+                except (TypeError, json.JSONDecodeError):
+                    affected = True
+                if affected:
+                    conn.execute(
+                        "UPDATE closed_loop_execution_intents SET status = 'grant_revoked', "
+                        "updated_at = ? WHERE tenant_id = ? AND cycle_id = ? "
+                        "AND status = 'dispatching'",
+                        (now, tenant_id, intent["cycle_id"]),
+                    )
+                    review_ids.append(intent["cycle_id"])
+
+            rows = conn.execute(
+                "SELECT cycle_id, payload_json FROM closed_loop_cycles WHERE tenant_id = ?",
+                (tenant_id,),
+            ).fetchall()
+            for row in rows:
+                try:
+                    payload = json.loads(row["payload_json"])
+                    bindings = payload.get("grant_bindings", [])
+                    affected = any(
+                        grant_id in binding.get("grant_ids", [])
+                        for binding in bindings if isinstance(binding, dict)
+                    )
+                except (TypeError, json.JSONDecodeError, AttributeError):
+                    review_ids.append(row["cycle_id"])
+                    continue
+                if not affected:
+                    continue
+                digest = sha256(row["payload_json"].encode("utf-8")).hexdigest()
+                conn.execute(
+                    "INSERT INTO product_artifact_tombstones "
+                    "(tenant_id, artifact_kind, artifact_id, payload_sha256, purged_at) "
+                    "VALUES (?, 'closed_loop_cycles', ?, ?, ?)",
+                    (tenant_id, row["cycle_id"], digest, now),
+                )
+                deleted = conn.execute(
+                    "DELETE FROM closed_loop_cycles WHERE tenant_id = ? AND cycle_id = ? "
+                    "AND payload_json = ?",
+                    (tenant_id, row["cycle_id"], row["payload_json"]),
+                )
+                if deleted.rowcount != 1:
+                    raise RuntimeError("Closed-Loop grant purge lost an artifact race")
+                conn.execute(
+                    "UPDATE closed_loop_execution_intents SET status = 'grant_revoked', "
+                    "updated_at = ? WHERE tenant_id = ? AND cycle_id = ?",
+                    (now, tenant_id, row["cycle_id"]),
+                )
+                purged_ids.append(row["cycle_id"])
+        return {
+            "purged_count": len(purged_ids),
+            "purged_ids_sha256": sha256(
+                json.dumps(sorted(purged_ids), separators=(",", ":")).encode()
+            ).hexdigest(),
+            "review_required_count": len(review_ids),
+            "review_required_ids_sha256": sha256(
                 json.dumps(sorted(review_ids), separators=(",", ":")).encode()
             ).hexdigest(),
         }

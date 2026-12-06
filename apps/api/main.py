@@ -1019,6 +1019,16 @@ def create_app(url=None, access=None):
                 response.status_code = 202
         if citedesk_evidence_store is not None:
             citedesk_evidence_store.purge_for_grant(owner, grant_id)
+        if grant.get("purpose") in {"evaluation", "retention"} and grant.get("status") == "withdrawn":
+            closed_loop_cleanup = closed_loop.get_orchestrator().purge_for_grant(
+                owner, grant_id
+            )
+            response.headers["X-Closed-Loop-Grant-Purged"] = str(
+                closed_loop_cleanup["purged_count"]
+            )
+            response.headers["X-Closed-Loop-Grant-Needs-Review"] = str(
+                closed_loop_cleanup["review_required_count"]
+            )
         if (
             grant.get("purpose") in {"evaluation", "retention"}
             and grant.get("status") == "withdrawn"
@@ -2571,7 +2581,7 @@ def create_app(url=None, access=None):
     app.include_router(citedesk_pilot.make_router(
         tenant, citedesk_evidence_store, purpose_consents
     ))
-    app.include_router(closed_loop.make_router(tenant))
+    app.include_router(closed_loop.make_router(tenant, purpose_consents))
     app.include_router(forgeproof_pilot.make_router(tenant))
     app.include_router(fast_loop.make_router(tenant))
     frontend_dist = Path(__file__).resolve().parents[1] / "web" / "dist"

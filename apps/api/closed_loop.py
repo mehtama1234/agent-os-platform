@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
@@ -58,6 +58,7 @@ def set_orchestrator(orch: ClosedLoopOrchestrator) -> None:
 class ClosedLoopRequest(BaseModel):
     tenant_id: str = Field(min_length=1)
     source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
+    source_bindings: list[dict[str, str]] | None = None
     merchant_id: str = Field(default="m_1")
     charge_id: str = Field(min_length=1)
     claim_id: str = Field(min_length=1)
@@ -69,7 +70,10 @@ class ClosedLoopRequest(BaseModel):
     simulate_duplicate_ticket: bool = False
 
 
-def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
+def make_router(
+    tenant_dep: Callable[..., Any] | None = None,
+    purpose_consents=None,
+) -> APIRouter:
     """Create the Closed-Loop Pipeline router wired with an optional tenant auth dependency."""
     api = APIRouter(
         prefix="/v1/platform/closed-loop",
@@ -78,13 +82,54 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     )
     dep = tenant_dep or _default_tenant
 
+    def exact_grant_bindings(owner: str, req: ClosedLoopRequest):
+        if req.source_family_id is None:
+            raise HTTPException(403, "A registered source family and exact-purpose grants are required")
+        if purpose_consents is None:
+            raise HTTPException(403, "Exact evaluation and retention grants are required")
+        try:
+            sources = ClosedLoopOrchestrator._normalize_source_bindings(req.source_bindings)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        result = []
+        for purpose in ("evaluation", "retention"):
+            for source in sources:
+                ids = sorted(
+                    row["grant_id"]
+                    for row in purpose_consents.list(owner, purpose, source["source_ref"])
+                    if row["source_sha256"] == source["source_sha256"]
+                    and row["status"] == "active"
+                )
+                if not ids:
+                    raise HTTPException(
+                        403,
+                        "Active exact evaluation and retention grants are required for each source",
+                    )
+                result.append(
+                    {
+                        "purpose": purpose,
+                        "source_ref": source["source_ref"],
+                        "source_sha256": source["source_sha256"],
+                        "grant_ids": ids,
+                    }
+                )
+        return result
+
     @api.post("/run")
     def run_closed_loop(
         req: ClosedLoopRequest,
         request: Request,
+        response: Response,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if _is_auth_enforced(request):
+            raise HTTPException(
+                status_code=503,
+                detail="Hosted Closed-Loop remains held pending complete lifecycle evidence",
+            )
         _require_tenant_match(request, req.tenant_id, owner)
+        bindings = exact_grant_bindings(owner, req)
         return get_orchestrator().run_closed_loop_case(
             tenant_id=req.tenant_id,
             merchant_id=req.merchant_id,
@@ -94,6 +139,8 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             amount_cents=req.amount_cents,
             as_of=req.as_of,
             source_family_id=req.source_family_id,
+            source_bindings=req.source_bindings,
+            grant_bindings=bindings,
             approver=req.approver,
             fault_mode=req.fault_mode,
             simulate_duplicate_ticket=req.simulate_duplicate_ticket,
@@ -102,9 +149,16 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     @api.get("/cycles")
     def list_cycles(
         request: Request,
+        response: Response,
         tenant_id: str = Query(..., min_length=1),
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if _is_auth_enforced(request):
+            raise HTTPException(
+                status_code=503,
+                detail="Hosted Closed-Loop records remain held pending complete lifecycle evidence",
+            )
         _require_tenant_match(request, tenant_id, owner)
         cycles = get_orchestrator().list_tenant_cycles(tenant_id=tenant_id)
         return {"tenant_id": tenant_id, "count": len(cycles), "cycles": cycles}
