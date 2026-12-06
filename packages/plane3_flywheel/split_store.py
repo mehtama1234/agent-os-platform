@@ -15,6 +15,11 @@ from packages.core.database import (
 )
 from .artifact_tombstones import tombstone_digest
 from .split_registry import GroupedSplit, grouped_split_manifest_checksum
+from .trajectory_store import (
+    trajectory_manifests,
+    trajectory_revocations,
+    trajectory_manifest_checksum,
+)
 
 
 metadata = MetaData()
@@ -42,6 +47,59 @@ class SplitStore:
         payload = split.model_dump(mode="json")
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
+            train_ids = set(split.train_trajectory_ids)
+            holdout_ids = set(split.holdout_trajectory_ids)
+            trajectory_ids = sorted(train_ids | holdout_ids)
+            stored_rows = (
+                await connection.execute(
+                    select(
+                        trajectory_manifests.c.trajectory_id,
+                        trajectory_manifests.c.manifest_sha256,
+                        trajectory_manifests.c.manifest_json,
+                        trajectory_manifests.c.purged_at,
+                    ).where(
+                        trajectory_manifests.c.tenant_id == tenant_id,
+                        trajectory_manifests.c.trajectory_id.in_(trajectory_ids),
+                    ).with_for_update()
+                )
+            ).all()
+            stored_by_id = {row.trajectory_id: row for row in stored_rows}
+            if set(stored_by_id) != set(trajectory_ids):
+                raise Conflict("split trajectories are not all persisted")
+            revoked_ids = set((await connection.execute(
+                select(trajectory_revocations.c.trajectory_id).where(
+                    trajectory_revocations.c.tenant_id == tenant_id,
+                    trajectory_revocations.c.trajectory_id.in_(trajectory_ids),
+                )
+            )).scalars().all())
+            if revoked_ids:
+                raise Conflict("revoked trajectories cannot enter a split")
+            actual_train_families = set()
+            actual_holdout_families = set()
+            for trajectory_id, row in stored_by_id.items():
+                document = row.manifest_json
+                if (
+                    row.purged_at is not None
+                    or not isinstance(document, dict)
+                    or trajectory_manifest_checksum(document) != row.manifest_sha256
+                    or document.get("tenant_id") != tenant_id
+                    or document.get("trajectory_id") != trajectory_id
+                    or split.trajectory_manifest_sha256.get(trajectory_id)
+                    != row.manifest_sha256
+                ):
+                    raise Conflict("split trajectory lineage failed digest validation")
+                family_id = document.get("source_family_id")
+                if not isinstance(family_id, str) or not family_id:
+                    raise Conflict("split trajectory is missing source-family lineage")
+                if trajectory_id in train_ids:
+                    actual_train_families.add(family_id)
+                else:
+                    actual_holdout_families.add(family_id)
+            if (
+                actual_train_families != set(split.train_source_families)
+                or actual_holdout_families != set(split.holdout_source_families)
+            ):
+                raise Conflict("split source-family assignments do not match trajectories")
             families = sorted(
                 set(split.train_source_families) | set(split.holdout_source_families)
             )

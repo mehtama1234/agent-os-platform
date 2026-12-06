@@ -57,7 +57,7 @@ trajectory_revocations = Table(
 )
 
 
-def _manifest_checksum(payload: dict) -> str:
+def trajectory_manifest_checksum(payload: dict) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -72,7 +72,7 @@ class TrajectoryStore:
         if manifest.tenant_id != tenant_id:
             raise PermissionError("trajectory tenant must match authenticated tenant")
         payload = manifest.model_dump(mode="json")
-        checksum = _manifest_checksum(payload)
+        checksum = trajectory_manifest_checksum(payload)
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
             registration = await connection.execute(
@@ -119,7 +119,7 @@ class TrajectoryStore:
                     raise Conflict("expired trajectory IDs are tombstoned and cannot be reused")
                 if (
                     not isinstance(row.manifest_json, dict)
-                    or _manifest_checksum(row.manifest_json) != row.manifest_sha256
+                    or trajectory_manifest_checksum(row.manifest_json) != row.manifest_sha256
                 ):
                     raise Conflict("stored trajectory failed digest validation")
                 if row.manifest_sha256 != checksum:
@@ -158,7 +158,7 @@ class TrajectoryStore:
                 return None
             if not isinstance(row.manifest_json, dict):
                 return None
-            if _manifest_checksum(row.manifest_json) != row.manifest_sha256:
+            if trajectory_manifest_checksum(row.manifest_json) != row.manifest_sha256:
                 return None
             family_id = row.manifest_json.get("source_family_id")
             if not isinstance(family_id, str) or not family_id:
@@ -229,7 +229,7 @@ class TrajectoryStore:
         return {
             row.trajectory_id: row.manifest_json for row in rows
             if isinstance(row.manifest_json, dict)
-            and _manifest_checksum(row.manifest_json) == row.manifest_sha256
+            and trajectory_manifest_checksum(row.manifest_json) == row.manifest_sha256
             and row.manifest_json.get("source_family_id") in active - withdrawn
         }
 
@@ -273,7 +273,7 @@ class TrajectoryStore:
                         trajectory_manifests.c.tenant_id == tenant_id,
                         trajectory_manifests.c.trajectory_id == trajectory_id,
                         trajectory_manifests.c.purged_at.is_(None),
-                    )
+                    ).with_for_update()
                 )
                 if exists.one_or_none() is None:
                     return None

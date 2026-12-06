@@ -15,9 +15,12 @@ though the persisted identity no longer matched its payload.
 Trajectory single and batch reads recompute the canonical manifest digest and
 return only records matching the stored digest. Idempotent trajectory retries
 reject mismatched stored content. Split writes validate the submitted frozen
-assignment digest; split reads and idempotent retries validate the persisted
-split shape, tenant and ID, and recompute that digest before returning or
-accepting the existing artifact. Malformed or mismatched records fail closed.
+assignment digest against persisted, digest-verified trajectory manifests,
+require exact train/holdout family membership, and lock those manifests while
+checking revocations. The revocation writer takes the same trajectory-row
+lock. Split reads and idempotent retries validate the persisted split shape,
+tenant and ID, and recompute that digest before returning or accepting the
+existing artifact. Malformed or mismatched records fail closed.
 
 ## Consequences
 

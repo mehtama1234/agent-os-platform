@@ -16,10 +16,7 @@ from packages.plane3_flywheel.retention import (
     purge_expired_integrity_receipts,
     purge_expired_trajectory_artifacts,
 )
-from packages.plane3_flywheel.split_registry import (
-    GroupedSplit,
-    grouped_split_manifest_checksum,
-)
+from packages.plane3_flywheel.split_registry import freeze_grouped_split
 from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
 from packages.plane3_flywheel.integrity_index import TrajectoryIntegrityIndex
 from packages.plane3_flywheel.trajectory_store import (
@@ -47,12 +44,17 @@ def test_expired_trajectory_purge_scrubs_payloads_and_preserves_tombstones(tmp_p
                 )
             )
         expired = make_manifest(
-            "expired-source", tenant_id="demo", retention_expired=True
+            "expired-source",
+            tenant_id="demo",
+            source_family="train-family",
+            retention_expired=True,
         )
         expired_revoked = make_manifest(
             "expired-revoked-source", tenant_id="demo", retention_expired=True
         )
-        active = make_manifest("active-source", tenant_id="demo")
+        active = make_manifest(
+            "active-source", tenant_id="demo", source_family="holdout-family"
+        )
         asyncio.run(trajectories.put("demo", expired))
         asyncio.run(trajectories.put("demo", expired_revoked))
         asyncio.run(trajectories.put("demo", active))
@@ -61,21 +63,11 @@ def test_expired_trajectory_purge_scrubs_payloads_and_preserves_tombstones(tmp_p
                 "demo", "expired-revoked-source", "withdrawn", "operator"
             )
         )
-        split = GroupedSplit(
+        split = freeze_grouped_split(
             tenant_id="demo",
             split_id="split-with-expired-source",
-            train_trajectory_ids=("expired-source",),
-            holdout_trajectory_ids=("active-source",),
-            train_source_families=("train-family",),
-            holdout_source_families=("holdout-family",),
-            trajectory_manifest_sha256={
-                "expired-source": "d" * 64,
-                "active-source": "e" * 64,
-            },
-            manifest_sha256="a" * 64,
-        )
-        split = split.model_copy(
-            update={"manifest_sha256": grouped_split_manifest_checksum(split)}
+            manifests=[expired, active],
+            holdout_source_families={"holdout-family"},
         )
         asyncio.run(splits.put("demo", split))
 
