@@ -48,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "2a4c6e8b0d1f"
+SCHEMA_REVISION = "5d2a9c7e1f40"
 
 metadata = MetaData()
 records = Table(

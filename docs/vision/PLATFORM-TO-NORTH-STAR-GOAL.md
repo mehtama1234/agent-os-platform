@@ -1160,6 +1160,17 @@ deletion remains unverified. Existing manifest fixtures were updated for the
 v2 structure. Python compilation and whitespace checks passed; tests were not
 run.
 
+**M4 TITO provider-deletion evidence (ADR-098):** the append-only provider
+deletion ledger now accepts a current source-family TITO worklist, verifies the
+request digest is present with exact family lineage, and records minimized
+target/worklist/evidence digests under the existing distinct-reviewer flow. The
+v3 withdrawn-family worklist retains settled and locally reviewed calls for
+later provider evidence intake.
+Provider deletion remains `not_verified` until actual external evidence is
+independently reviewed. Python compilation, migration graph inspection, CLI
+help, and whitespace checks passed; tests and live provider evidence review
+were not run.
+
 **M3 VaultOps routing-history retention (ADR-091):** added a separate,
 tenant-specific owner horizon for aged routing events. Apply deletes only
 expired event rows and retains SHA-256 request-ID tombstones to prevent reuse;

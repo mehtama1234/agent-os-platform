@@ -313,7 +313,13 @@ class EvaluationRequest(EvalRun):
 
 
 class ProviderDeletionEvidenceInput(BaseModel):
-    checkpoint_id_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    target_type: str = Field(
+        default="training_checkpoint",
+        pattern="^(training_checkpoint|tito_provider_call)$",
+    )
+    checkpoint_id_sha256: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
+    target_id_sha256: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     worklist_sha256: str = Field(pattern="^[0-9a-f]{64}$")
     provider_code: str = Field(pattern="^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
     outcome: str = Field(pattern="^(deleted_reported|absence_reported|retained_by_policy|unable_to_delete)$")
@@ -919,7 +925,10 @@ def create_app(url=None, access=None):
                 owner,
                 event_id=event_id,
                 actor_id=actor,
+                target_type=body.target_type,
                 checkpoint_id_sha256=body.checkpoint_id_sha256,
+                target_id_sha256=body.target_id_sha256,
+                source_family_id=body.source_family_id,
                 worklist_sha256=body.worklist_sha256,
                 provider_code=body.provider_code,
                 outcome=body.outcome,

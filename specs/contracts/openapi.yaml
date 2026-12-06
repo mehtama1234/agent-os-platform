@@ -6811,10 +6811,30 @@ components:
       title: CiteDeskEvidenceRequest
     ProviderDeletionEvidenceInput:
       properties:
-        checkpoint_id_sha256:
+        target_type:
           type: string
-          pattern: ^[0-9a-f]{64}$
+          pattern: ^(training_checkpoint|tito_provider_call)$
+          title: Target Type
+          default: training_checkpoint
+        checkpoint_id_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{64}$
+          - type: 'null'
           title: Checkpoint Id Sha256
+        target_id_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{64}$
+          - type: 'null'
+          title: Target Id Sha256
+        source_family_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+          title: Source Family Id
         worklist_sha256:
           type: string
           pattern: ^[0-9a-f]{64}$
@@ -6838,7 +6858,6 @@ components:
           default: owner_attestation
       type: object
       required:
-      - checkpoint_id_sha256
       - worklist_sha256
       - provider_code
       - outcome

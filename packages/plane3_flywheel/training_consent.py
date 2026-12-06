@@ -10,6 +10,9 @@ from sqlalchemy import Column, PrimaryKeyConstraint, String, Table, UniqueConstr
 
 from packages.core.database import PilotDatabase, metadata
 from packages.plane1_execution.tool_dispatch import digest
+from packages.plane3_flywheel.tito_deletion_worklist import (
+    build_tito_withdrawal_worklist,
+)
 
 training_invalidations = Table(
     "training_invalidations",
@@ -44,6 +47,8 @@ provider_deletion_evidence = Table(
     Column("actor_id", String(128), nullable=False),
     Column("reason_code", String(32), nullable=False),
     Column("recorded_at", String(40), nullable=False),
+    Column("target_type", String(32), nullable=True),
+    Column("target_id_sha256", String(64), nullable=True),
     PrimaryKeyConstraint("tenant_id", "event_id"),
     UniqueConstraint("tenant_id", "submission_id", name="uq_provider_deletion_evidence_review"),
 )
@@ -61,26 +66,65 @@ class ProviderDeletionEvidenceStore:
         self.training_invalidations = TrainingInvalidationStore(url)
 
     def report(self, tenant_id: str, *, event_id: str, actor_id: str,
-               checkpoint_id_sha256: str, worklist_sha256: str,
+               checkpoint_id_sha256: str | None = None, worklist_sha256: str,
                provider_code: str, outcome: str, evidence_sha256: str,
-               reason_code: str = "owner_attestation") -> dict:
-        if not all(_is_sha256(value) for value in
-                   (checkpoint_id_sha256, worklist_sha256, evidence_sha256)):
-            raise ValueError("checkpoint, worklist, and evidence digests must be lowercase SHA-256")
+               reason_code: str = "owner_attestation",
+               target_type: str = "training_checkpoint",
+               target_id_sha256: str | None = None,
+               source_family_id: str | None = None) -> dict:
+        if not _is_sha256(worklist_sha256) or not _is_sha256(evidence_sha256):
+            raise ValueError("worklist and evidence digests must be lowercase SHA-256")
         if outcome not in {"deleted_reported", "absence_reported", "retained_by_policy", "unable_to_delete"}:
             raise ValueError("unsupported provider deletion outcome")
-        worklist = self.training_invalidations.provider_checkpoint_deletion_worklist(tenant_id)
-        if worklist_sha256 != worklist["worklist_sha256"]:
-            raise ValueError("worklist digest does not match the current tenant invalidation worklist")
-        known_checkpoint_digests = {
-            hashlib.sha256(entry["checkpoint_id"].encode("utf-8")).hexdigest()
-            for entry in worklist["entries"]
-        }
-        if checkpoint_id_sha256 not in known_checkpoint_digests:
-            raise ValueError("checkpoint digest is not present in the current tenant worklist")
+        if target_type == "training_checkpoint":
+            if (
+                not _is_sha256(checkpoint_id_sha256)
+                or source_family_id is not None
+                or target_id_sha256 not in (None, checkpoint_id_sha256)
+            ):
+                raise ValueError("checkpoint digest must be a lowercase SHA-256")
+            worklist = self.training_invalidations.provider_checkpoint_deletion_worklist(tenant_id)
+            if worklist_sha256 != worklist["worklist_sha256"]:
+                raise ValueError("worklist digest does not match the current tenant invalidation worklist")
+            known_target_digests = {
+                hashlib.sha256(entry["checkpoint_id"].encode("utf-8")).hexdigest()
+                for entry in worklist["entries"]
+            }
+            target_id_sha256 = checkpoint_id_sha256
+        elif target_type == "tito_provider_call":
+            if (
+                checkpoint_id_sha256 is not None
+                or not _is_sha256(target_id_sha256)
+                or not isinstance(source_family_id, str)
+                or not source_family_id
+            ):
+                raise ValueError("TITO deletion evidence requires a source family and request digest")
+            with self.database.connect(tenant_id) as connection:
+                family_withdrawn = connection.execute(
+                    "SELECT 1 FROM source_family_withdrawals "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, source_family_id),
+                ).fetchone()
+            if family_withdrawn is None:
+                raise ValueError("TITO provider deletion evidence requires a withdrawn source family")
+            worklist = build_tito_withdrawal_worklist(
+                self.database, tenant_id, source_family_id=source_family_id
+            )
+            if worklist_sha256 != worklist["worklist_sha256"]:
+                raise ValueError("worklist digest does not match the current TITO family worklist")
+            known_target_digests = {
+                entry["request_id_sha256"]
+                for entry in worklist["entries"]
+                if entry.get("lineage_status") == "exact_target_match"
+            }
+        else:
+            raise ValueError("unsupported provider deletion target type")
+        if target_id_sha256 not in known_target_digests:
+            raise ValueError("target digest is not present in the current tenant worklist")
         self._append({
             "tenant_id": tenant_id, "event_id": event_id, "event_type": "reported",
             "submission_id": None, "checkpoint_id_sha256": checkpoint_id_sha256,
+            "target_type": target_type, "target_id_sha256": target_id_sha256,
             "worklist_sha256": worklist_sha256, "provider_code": provider_code,
             "outcome": outcome, "evidence_sha256": evidence_sha256,
             "actor_id": actor_id, "reason_code": reason_code,
@@ -110,6 +154,7 @@ class ProviderDeletionEvidenceStore:
             "tenant_id": tenant_id, "event_id": event_id,
             "event_type": "review_accepted" if accepted else "review_rejected",
             "submission_id": submission_id, "checkpoint_id_sha256": None,
+            "target_type": None, "target_id_sha256": None,
             "worklist_sha256": None, "provider_code": None, "outcome": None,
             "evidence_sha256": None, "actor_id": actor_id, "reason_code": reason_code,
             "recorded_at": datetime.now(timezone.utc).isoformat(),
@@ -122,7 +167,8 @@ class ProviderDeletionEvidenceStore:
         with self.database.connect(tenant_id) as connection:
             row = connection.execute(
                 "SELECT event_id, checkpoint_id_sha256, worklist_sha256, provider_code, "
-                "outcome, evidence_sha256, actor_id, reason_code, recorded_at "
+                "outcome, evidence_sha256, actor_id, reason_code, recorded_at, "
+                "target_type, target_id_sha256 "
                 "FROM provider_deletion_evidence WHERE tenant_id = ? AND event_id = ? "
                 "AND event_type = 'reported'",
                 (tenant_id, submission_id),
@@ -135,8 +181,12 @@ class ProviderDeletionEvidenceStore:
                 "AND event_type IN ('review_accepted','review_rejected') ORDER BY recorded_at",
                 (tenant_id, submission_id),
             ).fetchall()
+        submission = dict(row._mapping)
+        if submission["target_type"] is None and submission["checkpoint_id_sha256"]:
+            submission["target_type"] = "training_checkpoint"
+            submission["target_id_sha256"] = submission["checkpoint_id_sha256"]
         return {
-            **dict(row._mapping),
+            **submission,
             "reviews": [dict(review._mapping) for review in reviews],
             "external_deletion_status": "not_verified",
         }
@@ -146,11 +196,13 @@ class ProviderDeletionEvidenceStore:
             connection.execute(
                 "INSERT INTO provider_deletion_evidence "
                 "(tenant_id,event_id,event_type,submission_id,checkpoint_id_sha256,worklist_sha256,"
-                "provider_code,outcome,evidence_sha256,actor_id,reason_code,recorded_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "provider_code,outcome,evidence_sha256,actor_id,reason_code,recorded_at,"
+                "target_type,target_id_sha256) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 tuple(event[key] for key in ("tenant_id", "event_id", "event_type", "submission_id",
                     "checkpoint_id_sha256", "worklist_sha256", "provider_code", "outcome",
-                    "evidence_sha256", "actor_id", "reason_code", "recorded_at")),
+                    "evidence_sha256", "actor_id", "reason_code", "recorded_at",
+                    "target_type", "target_id_sha256")),
             )
 
 

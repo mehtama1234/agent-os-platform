@@ -226,9 +226,11 @@ or, for source-family withdrawal,
 The command requires `APP_DATABASE_URL`, creates a mode-0600 file without
 overwriting, and prints only counts and digests. Keep the file out of Git and
 share it only with the named authorized operator; it does not authorize replay
-or prove external deletion. Worklist v2 includes unresolved dispatching,
-ambiguous, and abandoned-but-unreviewed provider calls even if their completion
-request was already tombstoned by family withdrawal.
+or prove external deletion. Worklist v3 includes all retained calls linked to a
+withdrawn family, including dispatching, ambiguous, and abandoned-but-unreviewed
+provider calls even if their completion request was already tombstoned. This
+keeps settled and reviewed request IDs available for later external deletion
+evidence intake while the source-family tombstone retains their linkage.
 If the worklist includes an `ambiguous` call, keep retrying withdrawal only to
 refresh its review status; it must stay `202`/`review_required` while the call
 is unresolved. A named operator first records abandonment at
@@ -265,6 +267,17 @@ second named tenant operator reviews once at
 `POST /v1/operator/provider-deletion-evidence/{submission_id}/review` with
 `{"accepted":true,"reason_code":"digest_checked"}`. Use the exact
 worklist/evidence SHA-256s and retain the original receipt in approved custody.
+
+For a TITO provider call linked to a withdrawn source family, export the current
+source-family worklist as described in section 6 and submit
+`target_type: "tito_provider_call"`, the entry's `request_id_sha256` as
+`target_id_sha256`, the
+`source_family_id`, and that worklist's `worklist_sha256` to the same endpoint.
+The API recomputes the current worklist, checks that exact request digest is
+present under the selected family, and stores only the digests and bounded
+outcome fields. The distinct reviewer flow is unchanged; accepted evidence
+review still leaves provider deletion `not_verified` pending actual external
+evidence.
 
 Expected result: application artifacts are unavailable and cross-tenant access
 is denied. The report may show `evidence_reviewed`, but provider deletion stays
