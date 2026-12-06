@@ -173,8 +173,13 @@ the pilot dry-run result. The protected mode-0600 receipt is
 scopes, approved alert receiver, named on-call, hosted restore, provider cleanup,
 and external-copy deletion remain open and are marked `not_run` in that receipt.
 
-**Next repo-owned platform work:** continue the M3 exact-purpose route matrix,
-restore reconciliation, and revocation fanout for other derived artifacts. ADR-059
+**Next repo-owned platform work:** the restore verifier now applies configured
+product-artifact retention to restored Closed-Loop and Fast-Loop rows, deletes
+expired artifacts to tombstones, and verifies those deletes before source/restore
+fingerprint parity. Tenant-approved horizons remain owner inputs, and Fast-Loop
+continues to use the synthetic benchmark with its hosted routes held. Continue
+the M3 exact-purpose route matrix, remaining restore reconciliation, and
+revocation fanout for other derived artifacts. ADR-059
 through ADR-062 cover registered-family withdrawal across the four persisted
 product evidence records. ADR-063 extends that fanout to the derived trajectory
 integrity index: withdrawal deletes matching receipts through a guarded database
@@ -758,12 +763,13 @@ success and hosted-hold responses. This closes a local caching gap; hosted
 Fast-Loop records remain disabled until exact-purpose authorization and its
 lifecycle evidence are complete.
 
-**M3 Fast-Loop SQLite lifecycle parity:** standalone SQLite initialization now
-installs the migrated delete guard for Fast-Loop patches and immutable
-product-artifact tombstone guards. Direct deletion requires an elapsed,
-well-formed retention deadline and an existing tombstone; the patch ID reuse
-guard remains active. The optimizer uses only the frozen repository benchmark,
-so no customer source grant is inferred from it and hosted routes remain held.
+**M3 product-artifact SQLite lifecycle parity:** standalone SQLite initialization
+now installs migrated delete guards for Closed-Loop cycles and Fast-Loop patches,
+plus immutable product-artifact tombstone guards. Direct deletion requires an
+elapsed, well-formed retention deadline and an existing tombstone; the artifact
+ID reuse guards remain active. The Fast-Loop optimizer uses only the frozen
+repository benchmark, so no customer source grant is inferred from it and hosted
+routes remain held.
 
 **M3 restore retention reconciliation:** PostgreSQL backup verification now
 applies the approved per-tenant product-artifact retention map to restored

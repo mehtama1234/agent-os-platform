@@ -240,6 +240,25 @@ class ClosedLoopOrchestrator:
                 )
                 BEGIN SELECT RAISE(ABORT, 'product artifact ID is tombstoned and cannot be reused'); END'''
             )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "closed_loop_cycles_retention_delete"
+                BEFORE DELETE ON "closed_loop_cycles"
+                WHEN OLD.retention_until IS NULL OR
+                  julianday(OLD.retention_until) IS NULL OR
+                  julianday(OLD.retention_until) > julianday('now') OR NOT EXISTS (
+                    SELECT 1 FROM product_artifact_tombstones t
+                    WHERE t.tenant_id = OLD.tenant_id
+                      AND t.artifact_kind = 'closed_loop_cycles'
+                      AND t.artifact_id = OLD.cycle_id
+                  )
+                BEGIN SELECT RAISE(ABORT, 'Closed-Loop cycle requires expiry and tombstone'); END'''
+            )
+            for action in ("UPDATE", "DELETE"):
+                conn.execute(
+                    f'''CREATE TRIGGER IF NOT EXISTS "product_artifact_tombstones_immutable_{action.lower()}"
+                    BEFORE {action} ON "product_artifact_tombstones"
+                    BEGIN SELECT RAISE(ABORT, 'product artifact tombstones are immutable'); END'''
+                )
 
     def run_closed_loop_case(
         self,
