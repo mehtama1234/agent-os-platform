@@ -189,6 +189,15 @@ grants for them. For an expired grant before its cleanup sweep, confirm an
 individual run read returns `403` and the run is omitted from the list with only
 the unavailable-run count incremented. All TITO hosted routes remain held
 pending external authority and provider deletion evidence.
+When a TITO request derives from a registered source family, include its
+`source_family_id` on preparation and execution. The registration digest is
+then bound into the request digest and all three grant bindings. Family
+withdrawal reports `tito_family_payload_purge`; turns and cached provider
+responses are scrubbed while request identities remain blocked against replay.
+If the report is `review_required`, inspect its pending/ambiguous provider
+counts. A provider call left in `ambiguous` must be abandoned and independently
+reviewed using the existing named-operator workflow before cleanup can report
+complete. Hosted TITO routes remain held throughout this rehearsal.
 Record `X-TITO-Completion-Needs-Review` and its candidate-key digest from grant
 withdrawal. HTTP `202` means the grant is revoked but TITO cleanup remains
 `review_required`; inspect `X-TITO-Cleanup-Status` and the pending count. A

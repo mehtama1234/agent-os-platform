@@ -6286,6 +6286,12 @@ components:
             minLength: 1
             maxLength: 256
           - type: 'null'
+        source_family_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
         inference_grant_id:
           anyOf:
           - type: string
@@ -6348,6 +6354,12 @@ components:
           - type: string
           - type: 'null'
         source_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+        source_family_id:
           anyOf:
           - type: string
             minLength: 1
@@ -7071,6 +7083,12 @@ components:
         turn_index: {type: integer, minimum: 0}
         policy_version: {type: integer, minimum: 0, default: 1}
         source_ref: {type: string, minLength: 1, maxLength: 256}
+        source_family_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
         prompt_token_ids:
           type: array
           minItems: 1

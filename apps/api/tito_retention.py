@@ -213,15 +213,39 @@ async def purge_tito_turns_for_inactive_grants(
             for item in bindings
         ):
             continue
-        if len(bindings) != len(_TITO_PURPOSES) or any(
+        base_binding_fields = {"purpose", "grant_id", "source_ref", "source_sha256"}
+        family_binding_fields = base_binding_fields | {
+            "source_family_id", "family_registration_sha256"
+        }
+        binding_shapes = (
+            {frozenset(item) for item in bindings if isinstance(item, dict)}
+            if isinstance(bindings, list)
+            else set()
+        )
+        if len(bindings) != len(_TITO_PURPOSES) or binding_shapes not in (
+            {frozenset(base_binding_fields)},
+            {frozenset(family_binding_fields)},
+        ) or any(
             not isinstance(item, dict)
-            or set(item) != {"purpose", "grant_id", "source_ref", "source_sha256"}
             or item.get("purpose") not in _TITO_PURPOSES
             or not isinstance(item.get("grant_id"), str)
             or not isinstance(item.get("source_ref"), str)
             or not isinstance(item.get("source_sha256"), str)
             or len(item.get("source_sha256", "")) != 64
             for item in bindings
+        ):
+            lineage_review += 1
+            continue
+        if binding_shapes == {frozenset(family_binding_fields)} and (
+            len({item.get("source_family_id") for item in bindings}) != 1
+            or len({item.get("family_registration_sha256") for item in bindings}) != 1
+            or any(
+                not isinstance(item.get("source_family_id"), str)
+                or not isinstance(item.get("family_registration_sha256"), str)
+                or len(item.get("family_registration_sha256", "")) != 64
+                or any(char not in "0123456789abcdef" for char in item.get("family_registration_sha256", ""))
+                for item in bindings
+            )
         ):
             lineage_review += 1
             continue
@@ -277,9 +301,12 @@ async def purge_tito_turns_for_inactive_grants(
             lineage_review += 1
             pending_completion_keys.append((request.run_id, request.turn_index))
             continue
-        if any(
+        binding_shapes = {frozenset(binding) for binding in bindings if isinstance(binding, dict)}
+        if binding_shapes not in (
+            {frozenset(base_binding_fields)},
+            {frozenset(family_binding_fields)},
+        ) or any(
             not isinstance(binding, dict)
-            or set(binding) != {"purpose", "grant_id", "source_ref", "source_sha256"}
             or not isinstance(binding.get("grant_id"), str)
             or not isinstance(binding.get("purpose"), str)
             or not isinstance(binding.get("source_ref"), str)
@@ -289,6 +316,24 @@ async def purge_tito_turns_for_inactive_grants(
             or any(char not in "0123456789abcdef" for char in binding.get("source_sha256", ""))
             or not binding.get("grant_id")
             for binding in bindings
+        ):
+            lineage_review += 1
+            pending_completion_keys.append((request.run_id, request.turn_index))
+            continue
+        if binding_shapes == {frozenset(family_binding_fields)} and (
+            len({binding.get("source_family_id") for binding in bindings}) != 1
+            or len({binding.get("family_registration_sha256") for binding in bindings}) != 1
+            or any(
+                not isinstance(binding.get("source_family_id"), str)
+                or not binding.get("source_family_id")
+                or not isinstance(binding.get("family_registration_sha256"), str)
+                or len(binding.get("family_registration_sha256", "")) != 64
+                or any(
+                    char not in "0123456789abcdef"
+                    for char in binding.get("family_registration_sha256", "")
+                )
+                for binding in bindings
+            )
         ):
             lineage_review += 1
             pending_completion_keys.append((request.run_id, request.turn_index))
@@ -490,6 +535,199 @@ async def purge_tito_turns_for_inactive_grants(
             "completion request hash and upstream request identity",
             "provider no-resample metadata",
         ],
+    }
+
+
+async def purge_tito_turns_for_source_family(
+    engine,
+    tenant_id: str,
+    source_family_id: str,
+    *,
+    now: datetime | None = None,
+    apply: bool = True,
+) -> dict:
+    """Scrub family-bound TITO turns and provider responses on family withdrawal."""
+    if not isinstance(source_family_id, str) or not source_family_id:
+        raise ValueError("source_family_id must be a non-empty string")
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    purged_at = current.astimezone(timezone.utc).isoformat()
+    async with engine.begin() as connection:
+        await set_tenant_context(connection, tenant_id)
+        turn_rows = (
+            await connection.execute(
+                select(tito_turns.c.run_id, tito_turns.c.turn_index, tito_turns.c.payload)
+                .where(tito_turns.c.tenant_id == tenant_id, tito_turns.c.purged_at.is_(None))
+                .with_for_update()
+            )
+        ).all()
+        request_rows = (
+            await connection.execute(
+                select(
+                    tito_requests.c.run_id,
+                    tito_requests.c.turn_index,
+                    tito_requests.c.upstream_request_id,
+                    tito_requests.c.purpose_grant_bindings,
+                    tito_requests.c.purged_at,
+                    tito_requests.c.status,
+                )
+                .where(tito_requests.c.tenant_id == tenant_id)
+                .with_for_update()
+            )
+        ).all()
+        turn_candidates = []
+        lineage_review = 0
+        for row in turn_rows:
+            payload = row.payload
+            if not isinstance(payload, dict):
+                continue
+            family_binding = payload.get("source_family_binding")
+            bindings = payload.get("purpose_grant_bindings")
+            family_ids = {
+                item.get("source_family_id")
+                for item in bindings
+                if isinstance(item, dict) and "source_family_id" in item
+            } if isinstance(bindings, list) else set()
+            if source_family_id not in family_ids and not (
+                isinstance(family_binding, dict)
+                and family_binding.get("source_family_id") == source_family_id
+            ):
+                continue
+            if (
+                not isinstance(family_binding, dict)
+                or family_binding.get("source_family_id") != source_family_id
+                or not isinstance(family_binding.get("family_registration_sha256"), str)
+                or len(family_binding["family_registration_sha256"]) != 64
+                or any(
+                    char not in "0123456789abcdef"
+                    for char in family_binding["family_registration_sha256"]
+                )
+            ):
+                lineage_review += 1
+                continue
+            turn_candidates.append(row)
+
+        request_candidates = []
+        for row in request_rows:
+            bindings = row.purpose_grant_bindings
+            if not isinstance(bindings, list) or not any(
+                isinstance(item, dict)
+                and item.get("source_family_id") == source_family_id
+                for item in bindings
+            ):
+                continue
+            expected_fields = {
+                "purpose", "grant_id", "source_ref", "source_sha256",
+                "source_family_id", "family_registration_sha256",
+            }
+            if (
+                len(bindings) != len(_TITO_PURPOSES)
+                or any(not isinstance(item, dict) or set(item) != expected_fields for item in bindings)
+                or len({item.get("source_family_id") for item in bindings if isinstance(item, dict)}) != 1
+                or len({item.get("family_registration_sha256") for item in bindings if isinstance(item, dict)}) != 1
+            ):
+                lineage_review += 1
+                continue
+            request_candidates.append(row)
+        request_ids = sorted({row.upstream_request_id for row in request_candidates})
+        provider_rows = []
+        if request_ids:
+            provider_rows = (
+                await connection.execute(
+                    select(
+                        tito_provider_calls.c.request_id,
+                        tito_provider_calls.c.status,
+                        tito_provider_calls.c.review_disposition,
+                    )
+                    .where(
+                        tito_provider_calls.c.tenant_id == tenant_id,
+                        tito_provider_calls.c.request_id.in_(request_ids),
+                    )
+                    .with_for_update()
+                )
+            ).all()
+        unresolved_provider_ids = {
+            row.request_id
+            for row in provider_rows
+            if row.status in {"dispatching", "ambiguous"}
+            or (row.status == "abandoned" and row.review_disposition is None)
+        }
+        pending_provider = max(
+            len(unresolved_provider_ids),
+            sum(row.status == "pending" for row in request_candidates),
+        )
+        ambiguous_provider = sum(row.status == "ambiguous" for row in provider_rows)
+        purged_turns = 0
+        purged_requests = 0
+        scrubbed_provider_responses = 0
+        if apply:
+            for row in turn_candidates:
+                result = await connection.execute(
+                    update(tito_turns)
+                    .where(
+                        tito_turns.c.tenant_id == tenant_id,
+                        tito_turns.c.run_id == row.run_id,
+                        tito_turns.c.turn_index == row.turn_index,
+                        tito_turns.c.purged_at.is_(None),
+                    )
+                    .values(payload={}, purged_at=purged_at)
+                )
+                purged_turns += result.rowcount or 0
+            if request_candidates:
+                result = await connection.execute(
+                    update(tito_requests)
+                    .where(
+                        tito_requests.c.tenant_id == tenant_id,
+                        tito_requests.c.upstream_request_id.in_(request_ids),
+                        tito_requests.c.purged_at.is_(None),
+                    )
+                    .values(status="failed", purged_at=purged_at, updated_at=purged_at)
+                )
+                purged_requests = result.rowcount or 0
+            if request_ids:
+                result = await connection.execute(
+                    update(tito_provider_calls)
+                    .where(
+                        tito_provider_calls.c.tenant_id == tenant_id,
+                        tito_provider_calls.c.request_id.in_(request_ids),
+                        tito_provider_calls.c.status == "succeeded",
+                    )
+                    .values(status="expired", response_payload=None, updated_at=purged_at)
+                )
+                scrubbed_provider_responses = result.rowcount or 0
+                # Prevent a late provider response from being cached after family
+                # withdrawal. Preserve the existing operator abandon/review path.
+                await connection.execute(
+                    update(tito_provider_calls)
+                    .where(
+                        tito_provider_calls.c.tenant_id == tenant_id,
+                        tito_provider_calls.c.request_id.in_(request_ids),
+                        tito_provider_calls.c.status.in_(("dispatching", "ambiguous")),
+                    )
+                    .values(
+                        status="ambiguous",
+                        response_payload=None,
+                        updated_at=purged_at,
+                    )
+                )
+
+    candidate_keys = sorted((row.run_id, row.turn_index) for row in turn_candidates)
+    status = "review_required" if lineage_review or pending_provider or ambiguous_provider else "complete"
+    return {
+        "status": status,
+        "mode": "apply" if apply else "dry_run",
+        "candidate_turns": len(turn_candidates),
+        "purged_turns": purged_turns,
+        "candidate_completions": len(request_candidates),
+        "purged_completions": purged_requests,
+        "scrubbed_provider_responses": scrubbed_provider_responses,
+        "pending_provider_operations": pending_provider,
+        "ambiguous_provider_operations": ambiguous_provider,
+        "lineage_review": lineage_review,
+        "candidate_keys_sha256": sha256(
+            json.dumps(candidate_keys, separators=(",", ":")).encode()
+        ).hexdigest(),
     }
 
 

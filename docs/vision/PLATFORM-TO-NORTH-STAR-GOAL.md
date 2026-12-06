@@ -1120,6 +1120,14 @@ operation grant. The M4 owner runbook now records the registration and
 prepare/grant/execute sequence. Python compilation, CLI help, and whitespace
 checks passed; tests and hosted database exercises were not run.
 
+**M3 TITO source-family withdrawal (ADR-093):** family-linked completions,
+turn captures, and upstream ingests now bind the registration digest into their
+exact request and grant identities. Durable writes recheck the active family;
+withdrawal tombstones turns and cached provider responses, blocks late response
+caching, and reports unresolved provider calls for operator review. Hosted TITO
+routes remain held. Python compilation and whitespace checks passed; tests and
+provider/database exercises were not run.
+
 **M3 VaultOps routing-history retention (ADR-091):** added a separate,
 tenant-specific owner horizon for aged routing events. Apply deletes only
 expired event rows and retains SHA-256 request-ID tombstones to prevent reuse;

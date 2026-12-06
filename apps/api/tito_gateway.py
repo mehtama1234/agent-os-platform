@@ -107,6 +107,7 @@ def reset_gateway(
 def _completion_request_material(
     body: CompletionPrepareRequest,
     adapter: HttpTitoProxy,
+    source_family_binding: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     identity = adapter.identity
     if identity is None:
@@ -115,7 +116,7 @@ def _completion_request_material(
             detail="Inference provider identity is not qualified",
             headers={"Cache-Control": "no-store"},
         )
-    return {
+    material = {
         "provider": identity.provider,
         "model": identity.model,
         "tokenizer_revision": identity.tokenizer_revision,
@@ -124,6 +125,9 @@ def _completion_request_material(
         "sampling_params": body.sampling_params,
         "policy_version": body.policy_version,
     }
+    if source_family_binding is not None:
+        material["source_family_binding"] = source_family_binding
+    return material
 
 
 def _completion_request_sha256(request_material: dict[str, Any]) -> str:
@@ -143,11 +147,15 @@ def _completion_request_sha256(request_material: dict[str, Any]) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
-def _bound_capture_material(body: RecordTurnRequest | IngestUpstreamRequest) -> dict[str, Any]:
+def _bound_capture_material(
+    body: RecordTurnRequest | IngestUpstreamRequest,
+    source_family_binding: dict[str, str] | None = None,
+) -> dict[str, Any]:
     material = body.model_dump(
         exclude={
             "tenant_id",
             "source_ref",
+            "source_family_id",
             "inference_grant_id",
             "provider_processing_grant_id",
             "retention_grant_id",
@@ -156,11 +164,14 @@ def _bound_capture_material(body: RecordTurnRequest | IngestUpstreamRequest) -> 
     material["operation"] = (
         "tito_turn_capture" if isinstance(body, RecordTurnRequest) else "tito_upstream_ingest"
     )
+    if source_family_binding is not None:
+        material["source_family_binding"] = source_family_binding
     return material
 
 
 def _require_tito_grants(
-    request: Request, owner: str, body, source_sha256: str
+    request: Request, owner: str, body, source_sha256: str,
+    source_family_binding: dict[str, str] | None = None,
 ) -> list[dict[str, str]]:
     if not isinstance(body.source_ref, str):
         raise HTTPException(
@@ -201,12 +212,15 @@ def _require_tito_grants(
                 detail="Active exact-source inference, provider-processing, and retention grants are required",
                 headers={"Cache-Control": "no-store"},
             )
-        bindings.append({
+        binding = {
             "purpose": purpose,
             "grant_id": grant_id,
             "source_ref": body.source_ref,
             "source_sha256": source_sha256,
-        })
+        }
+        if source_family_binding is not None:
+            binding.update(source_family_binding)
+        bindings.append(binding)
     return bindings
 
 
@@ -225,12 +239,37 @@ def _tito_turn_has_active_bindings(turn: dict[str, Any], owner: str, ledger) -> 
     ):
         return False
     required = {"inference", "provider_processing", "retention"}
-    if any(
-        not isinstance(binding, dict)
-        or set(binding) != {"purpose", "grant_id", "source_ref", "source_sha256"}
-        for binding in bindings
-    ):
+    if any(not isinstance(binding, dict) for binding in bindings):
         return False
+    legacy_fields = {"purpose", "grant_id", "source_ref", "source_sha256"}
+    family_fields = legacy_fields | {"source_family_id", "family_registration_sha256"}
+    binding_shapes = {frozenset(binding) for binding in bindings}
+    if binding_shapes not in ({frozenset(legacy_fields)}, {frozenset(family_fields)}):
+        return False
+    if binding_shapes == {frozenset(family_fields)}:
+        family_ids = {binding.get("source_family_id") for binding in bindings}
+        registration_hashes = {
+            binding.get("family_registration_sha256") for binding in bindings
+        }
+        if (
+            len(family_ids) != 1
+            or len(registration_hashes) != 1
+            or not isinstance(next(iter(family_ids)), str)
+            or not next(iter(family_ids))
+            or not isinstance(next(iter(registration_hashes)), str)
+            or len(next(iter(registration_hashes))) != 64
+            or any(
+                char not in "0123456789abcdef"
+                for char in next(iter(registration_hashes))
+            )
+        ):
+            return False
+        family_binding = turn.get("source_family_binding")
+        if family_binding != {
+            "source_family_id": next(iter(family_ids)),
+            "family_registration_sha256": next(iter(registration_hashes)),
+        }:
+            return False
     purposes = [binding["purpose"] for binding in bindings]
     if any(not isinstance(purpose, str) for purpose in purposes) or set(purposes) != required:
         return False
@@ -273,6 +312,7 @@ def _tito_run_has_active_bindings(turns: list[dict[str, Any]], owner: str, ledge
 class RecordTurnRequest(BaseModel):
     tenant_id: str | None = None
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     inference_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     provider_processing_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     retention_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
@@ -289,6 +329,7 @@ class RecordTurnRequest(BaseModel):
 class IngestUpstreamRequest(BaseModel):
     tenant_id: str | None = None
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     inference_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     provider_processing_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     retention_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
@@ -328,6 +369,7 @@ class CompletionPrepareRequest(BaseModel):
     turn_index: int = Field(ge=0)
     policy_version: int = Field(default=1, ge=0)
     source_ref: str = Field(min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     prompt_token_ids: list[Annotated[int, Field(ge=0)]] = Field(
         min_length=1, max_length=131072
     )
@@ -368,6 +410,75 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     )
     dep = tenant_dep or _default_tenant
 
+    async def _source_family_binding(request: Request, owner: str, body):
+        family_id = getattr(body, "source_family_id", None)
+        if family_id is None:
+            return None
+        registry = getattr(request.app.state, "source_family_registry", None)
+        if registry is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Source-family registry is unavailable",
+                headers={"Cache-Control": "no-store"},
+            )
+        family = await registry.get(owner, family_id)
+        source_ref = getattr(body, "source_ref", None)
+        if (
+            family is None
+            or family.get("status") != "active"
+            or not isinstance(source_ref, str)
+            or not any(
+                isinstance(member, dict) and member.get("source_ref") == source_ref
+                for member in family.get("members", [])
+            )
+            or not isinstance(family.get("registration_sha256"), str)
+            or len(family.get("registration_sha256", "")) != 64
+            or any(
+                char not in "0123456789abcdef"
+                for char in family.get("registration_sha256", "")
+            )
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="TITO source reference is not bound to an active source family",
+                headers={"Cache-Control": "no-store"},
+            )
+        return {
+            "source_family_id": family_id,
+            "family_registration_sha256": family["registration_sha256"],
+        }
+
+    async def _turn_family_is_active(request: Request, tenant: str, turn: dict[str, Any]) -> bool:
+        binding = turn.get("source_family_binding")
+        if binding is None:
+            # Legacy/local synthetic rows remain identifiable for owner review.
+            return True
+        if (
+            not isinstance(binding, dict)
+            or set(binding) != {"source_family_id", "family_registration_sha256"}
+            or not isinstance(binding.get("source_family_id"), str)
+            or not binding.get("source_family_id")
+            or not isinstance(binding.get("family_registration_sha256"), str)
+            or len(binding.get("family_registration_sha256", "")) != 64
+            or any(
+                char not in "0123456789abcdef"
+                for char in binding.get("family_registration_sha256", "")
+            )
+        ):
+            return False
+        registry = getattr(request.app.state, "source_family_registry", None)
+        if registry is None:
+            return False
+        try:
+            family = await registry.get(tenant, binding["source_family_id"])
+        except Exception:
+            return False
+        return bool(
+            family
+            and family.get("status") == "active"
+            and family.get("registration_sha256") == binding["family_registration_sha256"]
+        )
+
     async def _stored_turns(request: Request, tenant: str, run_id: str | None = None):
         journal = getattr(request.app.state, "journal", None)
         if journal is None:
@@ -393,6 +504,14 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 raise HTTPException(
                     status_code=403,
                     detail="TITO run is unavailable without active exact-source grants",
+                    headers={"Cache-Control": "no-store"},
+                )
+            if not all(
+                [await _turn_family_is_active(request, tenant, turn) for turn in turns]
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="TITO run is unavailable after source-family withdrawal",
                     headers={"Cache-Control": "no-store"},
                 )
         get_gateway().replace_run(run_id, turns)
@@ -441,7 +560,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             )
 
     @api.post("/completions/prepare")
-    def prepare_tito_completion(
+    async def prepare_tito_completion(
         body: CompletionPrepareRequest,
         request: Request,
         response: Response,
@@ -458,7 +577,8 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 detail="No TITO-qualified inference adapter is configured.",
                 headers={"Cache-Control": "no-store"},
             )
-        request_material = _completion_request_material(body, adapter)
+        family_binding = await _source_family_binding(request, owner, body)
+        request_material = _completion_request_material(body, adapter, family_binding)
         return {
             "tenant_id": owner if _is_auth_enforced(request) else body.tenant_id,
             "source_ref": body.source_ref,
@@ -468,6 +588,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             "tokenizer_revision": adapter.identity.tokenizer_revision,
             "sampling_checkpoint": adapter.identity.sampling_checkpoint,
             "purposes_required": ["inference", "provider_processing", "retention"],
+            **({"source_family_id": body.source_family_id} if family_binding else {}),
         }
 
     @api.post("/completions")
@@ -494,7 +615,8 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 detail="Cross-tenant access denied",
                 headers={"Cache-Control": "no-store"},
             )
-        request_material = _completion_request_material(body, adapter)
+        family_binding = await _source_family_binding(request, owner, body)
+        request_material = _completion_request_material(body, adapter, family_binding)
         request_hash = _completion_request_sha256(request_material)
         purpose_consents = getattr(request.app.state, "purpose_consents", None)
         if purpose_consents is None:
@@ -523,12 +645,15 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                     detail="Active exact-source inference, provider-processing, and retention grants are required",
                     headers={"Cache-Control": "no-store"},
                 )
-            grant_bindings.append({
+            binding = {
                 "purpose": purpose,
                 "grant_id": grant_id,
                 "source_ref": body.source_ref,
                 "source_sha256": request_hash,
-            })
+            }
+            if family_binding is not None:
+                binding.update(family_binding)
+            grant_bindings.append(binding)
         stored = await _prepare_run(request, owner, body.run_id)
         stable_request_id = "tito_" + hashlib.sha256(
             f"{owner}\0{body.run_id}\0{body.turn_index}\0{request_hash}".encode()
@@ -571,6 +696,8 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 cached_result["source_ref"] = body.source_ref
                 cached_result["source_sha256"] = request_hash
                 cached_result["purpose_grant_bindings"] = grant_bindings
+                if family_binding is not None:
+                    cached_result["source_family_binding"] = family_binding
                 if _is_auth_enforced(request):
                     cached_result["tenant_id"] = owner
                 return cached_result
@@ -617,6 +744,8 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         result["source_ref"] = body.source_ref
         result["source_sha256"] = request_hash
         result["purpose_grant_bindings"] = grant_bindings
+        if family_binding is not None:
+            result["source_family_binding"] = family_binding
         if journal is not None:
             try:
                 result = await _turn_store.commit_completion(
@@ -657,7 +786,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             )
 
     @api.post("/turns/prepare")
-    def prepare_tito_turn(
+    async def prepare_tito_turn(
         body: RecordTurnRequest,
         response: Response,
         request: Request,
@@ -668,12 +797,16 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             _require_tenant_match(request, body.tenant_id, owner)
         if not body.source_ref:
             raise HTTPException(status_code=422, detail="source_ref is required to prepare TITO capture grants")
-        source_sha256 = _completion_request_sha256(_bound_capture_material(body))
+        family_binding = await _source_family_binding(request, owner, body)
+        source_sha256 = _completion_request_sha256(
+            _bound_capture_material(body, family_binding)
+        )
         return {
             "tenant_id": owner if _is_auth_enforced(request) else body.tenant_id,
             "source_ref": body.source_ref,
             "source_sha256": source_sha256,
             "purposes_required": ["inference", "provider_processing", "retention"],
+            **({"source_family_id": body.source_family_id} if family_binding else {}),
         }
 
     @api.post("/turns")
@@ -695,8 +828,13 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 detail="Cross-tenant access denied",
                 headers={"Cache-Control": "no-store"},
             )
-        source_sha256 = _completion_request_sha256(_bound_capture_material(body))
-        bindings = _require_tito_grants(request, owner, body, source_sha256)
+        family_binding = await _source_family_binding(request, owner, body)
+        source_sha256 = _completion_request_sha256(
+            _bound_capture_material(body, family_binding)
+        )
+        bindings = _require_tito_grants(
+            request, owner, body, source_sha256, family_binding
+        )
         stored = await _prepare_run(request, owner, body.run_id)
         _require_next_turn(stored, body.turn_index)
         try:
@@ -715,6 +853,8 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         result["source_ref"] = body.source_ref
         result["source_sha256"] = source_sha256
         result["purpose_grant_bindings"] = bindings
+        if family_binding is not None:
+            result["source_family_binding"] = family_binding
         await _persist_turn(request, owner, result)
         if enforced:
             _run_owners[body.run_id] = owner
@@ -722,7 +862,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         return result
 
     @api.post("/ingest/prepare")
-    def prepare_tito_ingest(
+    async def prepare_tito_ingest(
         body: IngestUpstreamRequest,
         response: Response,
         request: Request,
@@ -733,12 +873,16 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             _require_tenant_match(request, body.tenant_id, owner)
         if not body.source_ref:
             raise HTTPException(status_code=422, detail="source_ref is required to prepare TITO ingest grants")
-        source_sha256 = _completion_request_sha256(_bound_capture_material(body))
+        family_binding = await _source_family_binding(request, owner, body)
+        source_sha256 = _completion_request_sha256(
+            _bound_capture_material(body, family_binding)
+        )
         return {
             "tenant_id": owner if _is_auth_enforced(request) else body.tenant_id,
             "source_ref": body.source_ref,
             "source_sha256": source_sha256,
             "purposes_required": ["inference", "provider_processing", "retention"],
+            **({"source_family_id": body.source_family_id} if family_binding else {}),
         }
 
     @api.post("/ingest")
@@ -760,8 +904,13 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 detail="Cross-tenant access denied",
                 headers={"Cache-Control": "no-store"},
             )
-        source_sha256 = _completion_request_sha256(_bound_capture_material(body))
-        bindings = _require_tito_grants(request, owner, body, source_sha256)
+        family_binding = await _source_family_binding(request, owner, body)
+        source_sha256 = _completion_request_sha256(
+            _bound_capture_material(body, family_binding)
+        )
+        bindings = _require_tito_grants(
+            request, owner, body, source_sha256, family_binding
+        )
         stored = await _prepare_run(request, owner, body.run_id)
         if stored is not None:
             turn_index = body.turn_index if body.turn_index is not None else (stored[-1]["turn_index"] + 1 if stored else 0)
@@ -778,6 +927,8 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         result["source_ref"] = body.source_ref
         result["source_sha256"] = source_sha256
         result["purpose_grant_bindings"] = bindings
+        if family_binding is not None:
+            result["source_family_binding"] = family_binding
         await _persist_turn(request, owner, result)
         if enforced:
             _run_owners[body.run_id] = owner

@@ -12,6 +12,9 @@ from packages.core.database import (
     tito_provider_calls,
     tito_requests,
     tito_turns,
+    source_family_members,
+    source_family_registrations,
+    source_family_withdrawals,
 )
 from .purpose_consent import purpose_consent_grants, purpose_consent_withdrawals
 
@@ -47,12 +50,13 @@ async def _lock_active_tito_grants(connection, tenant_id: str, payload: dict[str
         or any(char not in "0123456789abcdef" for char in source_sha256)
         or not isinstance(bindings, list)
         or len(bindings) != len(_TITO_PURPOSES)
-        or any(
-            not isinstance(binding, dict)
-            or set(binding) != {"purpose", "grant_id", "source_ref", "source_sha256"}
-            for binding in bindings
-        )
+        or any(not isinstance(binding, dict) for binding in bindings)
     ):
+        raise InactivePurposeGrant
+    legacy_fields = {"purpose", "grant_id", "source_ref", "source_sha256"}
+    family_fields = legacy_fields | {"source_family_id", "family_registration_sha256"}
+    binding_shapes = {frozenset(binding) for binding in bindings}
+    if binding_shapes not in ({frozenset(legacy_fields)}, {frozenset(family_fields)}):
         raise InactivePurposeGrant
     if (
         any(
@@ -72,6 +76,57 @@ async def _lock_active_tito_grants(connection, tenant_id: str, payload: dict[str
         )
     ):
         raise InactivePurposeGrant
+
+    family_id = None
+    if binding_shapes == {frozenset(family_fields)}:
+        family_ids = {binding.get("source_family_id") for binding in bindings}
+        registration_hashes = {
+            binding.get("family_registration_sha256") for binding in bindings
+        }
+        if (
+            len(family_ids) != 1
+            or len(registration_hashes) != 1
+            or not isinstance(next(iter(family_ids)), str)
+            or not next(iter(family_ids))
+            or not isinstance(next(iter(registration_hashes)), str)
+            or len(next(iter(registration_hashes))) != 64
+            or any(
+                char not in "0123456789abcdef"
+                for char in next(iter(registration_hashes))
+            )
+        ):
+            raise InactivePurposeGrant
+        family_id = next(iter(family_ids))
+        registration_hash = next(iter(registration_hashes))
+        registration = (
+            await connection.execute(
+                select(source_family_registrations.c.registration_sha256)
+                .where(
+                    source_family_registrations.c.tenant_id == tenant_id,
+                    source_family_registrations.c.source_family_id == family_id,
+                )
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        withdrawn = (
+            await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == family_id,
+                )
+            )
+        ).scalar_one_or_none()
+        member_ref = (
+            await connection.execute(
+                select(source_family_members.c.source_ref).where(
+                    source_family_members.c.tenant_id == tenant_id,
+                    source_family_members.c.source_family_id == family_id,
+                    source_family_members.c.source_ref == source_ref,
+                ).limit(1)
+            )
+        ).scalar_one_or_none()
+        if registration != registration_hash or withdrawn is not None or member_ref is None:
+            raise InactivePurposeGrant
 
     # A stable lock order lets concurrent capture commits serialize safely.
     for binding in sorted(bindings, key=lambda value: value["grant_id"]):

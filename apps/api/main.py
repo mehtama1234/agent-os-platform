@@ -87,7 +87,10 @@ from .shadow_contract import (
 )
 from .shadow_reviews import ReviewStore, purge_review_events_for_grant
 from .vaultops_studies import purge_expired_studies, study_routes
-from .tito_retention import purge_tito_turns_for_inactive_grants
+from .tito_retention import (
+    purge_tito_turns_for_inactive_grants,
+    purge_tito_turns_for_source_family,
+)
 from .runtime_config import (
     load_runtime_config,
     parse_json_mapping,
@@ -1364,6 +1367,18 @@ def create_app(url=None, access=None):
             raise HTTPException(404, "Source family unavailable")
         citedesk_purged = 0
         forgeproof_purged = 0
+        tito_family_purge = {
+            "status": "complete",
+            "candidate_turns": 0,
+            "purged_turns": 0,
+            "candidate_completions": 0,
+            "purged_completions": 0,
+            "scrubbed_provider_responses": 0,
+            "pending_provider_operations": 0,
+            "ambiguous_provider_operations": 0,
+            "lineage_review": 0,
+            "candidate_keys_sha256": hashlib.sha256(b"[]").hexdigest(),
+        }
         cleanup_failures = []
 
         if registration["status"] == "withdrawn" and citedesk_evidence_store is None:
@@ -1410,6 +1425,19 @@ def create_app(url=None, access=None):
                 0,
             )
         if registration["status"] == "withdrawn":
+            tito_family_purge = await attempt_cleanup(
+                "tito_family_payloads",
+                lambda: purge_tito_turns_for_source_family(
+                    journal.engine, owner, source_family_id, apply=True
+                ),
+                {
+                    **tito_family_purge,
+                    "status": "review_required",
+                    "lineage_review": 1,
+                },
+            )
+            if tito_family_purge.get("status") != "complete":
+                cleanup_failures.append("tito_family_payload_review")
             member_source_ids = {
                 member["record_id"]
                 for member in registration.get("members", [])
@@ -1509,6 +1537,7 @@ def create_app(url=None, access=None):
                 "lineage_review_groups": 0,
             }
         registration["citedesk_evidence_payloads_purged"] = citedesk_purged
+        registration["tito_family_payload_purge"] = tito_family_purge
         registration["forgeproof_bundles_purged"] = forgeproof_purged
         registration["trajectory_integrity_receipts_purged"] = integrity_receipts_purged
         registration["trajectory_manifests_purged"] = trajectory_purge["purged"]
@@ -1578,6 +1607,7 @@ def create_app(url=None, access=None):
         registration["withdrawal_cleanup_status"] = (
             "review_required"
             if cleanup_failures
+            or tito_family_purge.get("status") != "complete"
             or trajectory_purge["status"] != "complete"
             or split_purge["status"] != "complete"
             or closed_loop_purge["lineage_review_candidate_count"]
