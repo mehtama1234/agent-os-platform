@@ -22,6 +22,25 @@ HOSTED_PURPOSE_RESPONSES = {
             }
         },
     },
+    401: {
+        "model": PilotError,
+        "description": "Tenant credential required",
+        "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+    },
+    403: {
+        "model": PilotError,
+        "description": "Tenant scope or exact-purpose authorization is unavailable",
+        "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+    },
+    422: {
+        "description": "Validation Error",
+        "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+        "content": {
+            "application/json": {
+                "schema": {"$ref": "#/components/schemas/HTTPValidationError"}
+            }
+        },
+    },
     503: {
         "model": PilotError,
         "description": "Hosted Fast-Loop records are disabled until purpose-specific consent is enforced",
@@ -31,6 +50,13 @@ HOSTED_PURPOSE_RESPONSES = {
                 "schema": {"type": "string", "const": "no-store"},
             }
         },
+    }
+}
+FAST_LOOP_PROPOSAL_RESPONSES = {
+    400: {
+        "model": PilotError,
+        "description": "Fast-Loop proposal input is unsupported",
+        "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
     }
 }
 
@@ -94,7 +120,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     )
     dep = tenant_dep or _default_tenant
 
-    @api.post("/propose")
+    @api.post("/propose", responses=FAST_LOOP_PROPOSAL_RESPONSES)
     def propose_patch(
         req: ProposeRequest,
         request: Request,

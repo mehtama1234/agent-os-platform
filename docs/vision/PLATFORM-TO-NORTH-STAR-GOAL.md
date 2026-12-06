@@ -759,9 +759,11 @@ Static Python compilation and `git diff --check` pass; tests were not run.
 **M3 Fast-Loop route privacy:** all `/v1/flywheel/fast-loop` responses now
 receive `Cache-Control: no-store`, including handled errors, alongside the
 existing hosted purpose hold. The OpenAPI contract declares the header for
-success and hosted-hold responses. This closes a local caching gap; hosted
-Fast-Loop records remain disabled until exact-purpose authorization and its
-lifecycle evidence are complete.
+success, proposal errors, tenant authentication/scope errors, validation
+errors, and hosted-hold responses. Static contract inspection confirms every
+documented Fast-Loop response declares the header. This closes a local caching
+gap; hosted Fast-Loop records remain disabled because its fixed synthetic
+benchmark provides no customer-source lineage to authorize.
 
 **M3 product-artifact SQLite lifecycle parity:** standalone SQLite initialization
 now installs migrated delete guards for Closed-Loop cycles and Fast-Loop patches,

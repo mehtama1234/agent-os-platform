@@ -4657,20 +4657,69 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped Fast-Loop state.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 additionalProperties: true
                 type: object
                 title: Response Propose Patch V1 Flywheel Fast Loop Propose Post
+        '400':
+          description: Fast-Loop proposal input is unsupported
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Tenant scope or exact-purpose authorization is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -4693,20 +4742,58 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped Fast-Loop state.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 additionalProperties: true
                 type: object
                 title: Response Prune Patches V1 Flywheel Fast Loop Prune Post
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Tenant scope or exact-purpose authorization is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -4735,20 +4822,58 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped Fast-Loop state.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 type: object
                 additionalProperties: true
                 title: Response List Patches V1 Flywheel Fast Loop Patches Get
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Tenant scope or exact-purpose authorization is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted Fast-Loop records are disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
