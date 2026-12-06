@@ -140,7 +140,16 @@ class FinanceOutcomeReceipt(Source):
 
 
 class FinanceOutcomeCoverage(Source):
-    eligible_cases: int
+    enrolled_cases: int = Field(
+        description=(
+            "Count of cases enrolled in the sealed study; this does not establish "
+            "the upstream source-eligible denominator."
+        )
+    )
+    eligible_cases: int = Field(
+        deprecated=True,
+        description="Deprecated alias for enrolled_cases; not the upstream source-eligible denominator.",
+    )
     adjudicated_cases: int
     missing_cases: int
 
@@ -218,8 +227,27 @@ class StudyStats(Source):
     uncertain: int
     missing_incumbent: int
     paired: int
+    score_denominator: int = Field(
+        description="Paired cases used to calculate incumbent and VaultOps routing scores."
+    )
+    unscored_cases: int = Field(
+        description="Enrolled cases excluded from paired routing scores."
+    )
+    score_coverage: float | None = Field(
+        ge=0,
+        le=1,
+        description="Paired score denominator divided by enrolled cases, or null for an empty cohort.",
+    )
     paired_exceptions: int
     timed_exceptions: int
+    untimed_exceptions: int = Field(
+        description="Paired review exceptions missing incumbent or VaultOps handling time."
+    )
+    exception_time_coverage: float | None = Field(
+        ge=0,
+        le=1,
+        description="Timed paired review exceptions divided by paired review exceptions, or null when none exist.",
+    )
     incumbent: StudyRoutingScore | None
     vaultops: StudyRoutingScore | None
     time: StudyTimeComparison | None
@@ -1086,6 +1114,7 @@ def study_routes(
             seal_reason=study["seal_reason"],
             finance_outcomes=outcome_rows,
             finance_outcome_coverage={
+                "enrolled_cases": len(study["cases"]),
                 "eligible_cases": len(study["cases"]),
                 "adjudicated_cases": len(outcomes),
                 "missing_cases": max(0, len(study["cases"]) - len(outcomes)),
@@ -1114,6 +1143,7 @@ def study_routes(
                 for case_id, outcome in sorted(outcomes.items())
             ],
             finance_outcome_coverage={
+                "enrolled_cases": len(study["cases"]),
                 "eligible_cases": len(study["cases"]),
                 "adjudicated_cases": len(outcomes),
                 "missing_cases": max(0, len(study["cases"]) - len(outcomes)),

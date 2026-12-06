@@ -24,6 +24,13 @@ Use this template for one partner-authorized, read-only study. Keep partner expo
 
 Record the source-system query, eligibility rule, cutoff timestamps, and consecutive sampling method in the protected protocol. Do not replace consecutive cases with a hand-picked sample.
 
+The VaultOps report's `finance_outcome_coverage.enrolled_cases` and
+`overall.score_denominator` describe only the cases enrolled in this service and
+the paired subset used for routing scores. They do not establish the source's
+eligible denominator or consecutive cohort completeness. The deprecated
+`eligible_cases` response field is only an alias for enrolled cases. Keep the
+source-system counts and reconciliation in the table below.
+
 | Stage | Count | Evidence reference / digest | Notes |
 |---|---:|---|---|
 | Source support records in declared window | | | |

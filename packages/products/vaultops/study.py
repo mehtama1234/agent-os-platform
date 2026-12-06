@@ -50,6 +50,7 @@ def summarize(rows):
         and r["incumbent_time"] is not None
         and r["vaultops_time"] is not None
     ]
+    paired_exceptions = sum(r["judgment"] == "review" for r in paired)
     time = None
     if timed:
 
@@ -76,10 +77,17 @@ def summarize(rows):
         uncertain=sum(r["judgment"] == "uncertain" for r in rows),
         missing_incumbent=sum(r["incumbent"] is None for r in rows),
         paired=len(paired),
+        score_denominator=len(paired),
+        unscored_cases=len(rows) - len(paired),
+        score_coverage=len(paired) / len(rows) if rows else None,
         incumbent=routing_score(paired, "incumbent"),
         vaultops=routing_score(paired, "vaultops"),
-        paired_exceptions=sum(r["judgment"] == "review" for r in paired),
+        paired_exceptions=paired_exceptions,
         timed_exceptions=len(timed),
+        untimed_exceptions=paired_exceptions - len(timed),
+        exception_time_coverage=(
+            len(timed) / paired_exceptions if paired_exceptions else None
+        ),
         time=time,
     )
 

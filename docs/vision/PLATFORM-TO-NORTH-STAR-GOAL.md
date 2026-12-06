@@ -774,6 +774,17 @@ hold outcomes. Static compilation, YAML parsing, header coverage, and
 `git diff --check` pass; tests were not run. This documents cache behavior only
 and does not change hosted purpose gates or evidence eligibility.
 
+**M5 cohort-report accounting:** VaultOps study statistics now expose the exact
+paired scoring denominator, unscored enrolled cases, score coverage, untimed
+review exceptions, and exception-time coverage. Finance coverage names the
+service count `enrolled_cases`; the legacy `eligible_cases` field remains as a
+deprecated alias with an explicit warning that it is not the upstream source
+denominator. The report template now requires the source-system eligible and
+consecutive-sampling counts separately. This improves accounting clarity but
+does not establish source completeness or reviewer-time evidence. Static Python
+compilation, OpenAPI YAML parsing, and `git diff --check` pass; tests were not
+run.
+
 **M3 product-artifact SQLite lifecycle parity:** standalone SQLite initialization
 now installs migrated delete guards for Closed-Loop cycles and Fast-Loop patches,
 plus immutable product-artifact tombstone guards. Direct deletion requires an

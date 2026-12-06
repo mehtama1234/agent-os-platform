@@ -8849,9 +8849,15 @@ components:
       title: FinanceOutcomeReceipt
     FinanceOutcomeCoverage:
       properties:
+        enrolled_cases:
+          type: integer
+          title: Enrolled Cases
+          description: Count of cases enrolled in the sealed study; this does not establish the upstream source-eligible denominator.
         eligible_cases:
           type: integer
           title: Eligible Cases
+          deprecated: true
+          description: Deprecated alias for enrolled_cases; not the upstream source-eligible denominator.
         adjudicated_cases:
           type: integer
           title: Adjudicated Cases
@@ -8861,6 +8867,7 @@ components:
       additionalProperties: false
       type: object
       required:
+      - enrolled_cases
       - eligible_cases
       - adjudicated_cases
       - missing_cases
@@ -8951,10 +8958,35 @@ components:
           type: integer
         paired:
           type: integer
+        score_denominator:
+          type: integer
+          description: Paired cases used to calculate incumbent and VaultOps routing scores.
+        unscored_cases:
+          type: integer
+          description: Enrolled cases excluded from paired routing scores.
+        score_coverage:
+          anyOf:
+          - maximum: 1.0
+            minimum: 0.0
+            type: number
+          - type: 'null'
+          title: Score Coverage
+          description: Paired score denominator divided by enrolled cases, or null for an empty cohort.
         paired_exceptions:
           type: integer
         timed_exceptions:
           type: integer
+        untimed_exceptions:
+          type: integer
+          description: Paired review exceptions missing incumbent or VaultOps handling time.
+        exception_time_coverage:
+          anyOf:
+          - maximum: 1.0
+            minimum: 0.0
+            type: number
+          - type: 'null'
+          title: Exception Time Coverage
+          description: Timed paired review exceptions divided by paired review exceptions, or null when none exist.
         incumbent:
           anyOf:
           - $ref: '#/components/schemas/StudyRoutingScore'
@@ -8975,8 +9007,13 @@ components:
       - uncertain
       - missing_incumbent
       - paired
+      - score_denominator
+      - unscored_cases
+      - score_coverage
       - paired_exceptions
       - timed_exceptions
+      - untimed_exceptions
+      - exception_time_coverage
       - incumbent
       - vaultops
       - time
