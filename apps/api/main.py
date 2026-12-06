@@ -73,6 +73,7 @@ from packages.products.vaultops.routing_eval import (
     freeze_routing_suite,
 )
 from packages.products.vaultops.shadow import ShadowInput
+from packages.products.vaultops.stripe_write_provider import StripeRefundProvider
 from .shadow_contract import (
     Decision,
     PilotError,
@@ -395,7 +396,17 @@ def create_app(url=None, access=None):
         closed_loop.configure_database(database_url)
         fast_loop.configure_database(database_url)
         forgeproof_pilot.configure_database(database_url)
-        vaultops_writes.reset_write_runtime(db_url=database_url)
+        vaultops_provider = None
+        stripe_write_key = os.getenv("VAULTOPS_STRIPE_RESTRICTED_KEY")
+        if stripe_write_key:
+            if runtime.environment not in {"staging", "production"}:
+                raise RuntimeError(
+                    "VAULTOPS_STRIPE_RESTRICTED_KEY is accepted only in staging or production"
+                )
+            vaultops_provider = StripeRefundProvider(stripe_write_key)
+        vaultops_writes.reset_write_runtime(
+            db_url=database_url, provider=vaultops_provider
+        )
         tito_proxy = None
         tito_upstream = os.getenv("TITO_UPSTREAM_URL")
         if tito_upstream:

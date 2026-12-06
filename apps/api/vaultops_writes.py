@@ -86,13 +86,22 @@ def live_recovery_provider_ready() -> bool:
     )
 
 
-def reset_write_runtime(db_url: str | None = None) -> None:
+def _provider_total_refunded_cents(charge_id: str) -> int | None:
+    """Avoid provider calls until a live adapter has independent qualification."""
+    if isinstance(_runtime.provider, ChaosRefundProvider) or live_recovery_provider_ready():
+        return _runtime.provider.total_refunded_cents(charge_id)
+    return None
+
+
+def reset_write_runtime(db_url: str | None = None, *, provider=None) -> None:
     """Reset runtime state (used by tests and operator reset endpoint)."""
     global _database_url
     if db_url is not None:
         _database_url = db_url
     _runtime.ledger = IntentLedger(db_url=_database_url)
-    _runtime.provider = ChaosRefundProvider(fault_mode="none")
+    _runtime.provider = (
+        provider if provider is not None else ChaosRefundProvider(fault_mode="none")
+    )
     _runtime.reconciler = WriteReconciler(ledger=_runtime.ledger, provider=_runtime.provider)
     _runtime.chaos_runs = 0
 
@@ -156,10 +165,10 @@ class ChaosSimulationRequest(BaseModel):
 def _summary_counts(tenant_id: str | None = None) -> dict[str, Any]:
     intents = _runtime.ledger.list_intents(tenant_id=tenant_id)
     by_status: dict[str, int] = {}
-    charges: dict[str, int] = {}
+    charges: dict[str, int | None] = {}
     for rec in intents:
         by_status[rec.status] = by_status.get(rec.status, 0) + 1
-        charges[rec.mandate.charge_id] = _runtime.provider.total_refunded_cents(rec.mandate.charge_id)
+        charges[rec.mandate.charge_id] = _provider_total_refunded_cents(rec.mandate.charge_id)
     return {
         "total": len(intents),
         "confirmed": by_status.get("confirmed", 0),
@@ -260,7 +269,7 @@ def make_router(
             "recovery": _runtime.ledger.get_recovery_telemetry(
                 record.mandate.tenant_id, record.intent_id
             ),
-            "provider_total_refunded_cents": _runtime.provider.total_refunded_cents(
+            "provider_total_refunded_cents": _provider_total_refunded_cents(
                 record.mandate.charge_id
             ),
         }
@@ -337,7 +346,7 @@ def make_router(
         enforced = _is_auth_enforced(request)
         return {
             "intent": result,
-            "provider_total_refunded_cents": _runtime.provider.total_refunded_cents(body.charge_id),
+            "provider_total_refunded_cents": _provider_total_refunded_cents(body.charge_id),
             "summary": _summary_counts(tenant_id=owner if enforced else None),
         }
 
@@ -371,7 +380,7 @@ def make_router(
         enforced = _is_auth_enforced(request)
         return {
             "intent": result,
-            "provider_total_refunded_cents": _runtime.provider.total_refunded_cents(
+            "provider_total_refunded_cents": _provider_total_refunded_cents(
                 record.mandate.charge_id
             ),
             "summary": _summary_counts(tenant_id=owner if enforced else None),

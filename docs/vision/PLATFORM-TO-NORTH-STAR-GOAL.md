@@ -225,6 +225,20 @@ External provider copies, backups, logs, and exports remain separate deletion
 gates. Keep hosted data routes fail-closed until the software matrix passes and
 external authority is independently verified.
 
+**VaultOps provider-recovery increment:** a bounded Stripe refund adapter is now
+available for staging/production configuration. Dispatch sends the durable
+idempotency key both as Stripe's request key and in refund metadata; readback
+scans only the exact charge with bounded pagination and reports absence as
+authoritative only when the scan is complete. The current adapter is USD-only
+because VaultOps stores refund amounts as cents. Every found response is checked
+against charge, amount, currency, merchant, and idempotency identity. The adapter
+is not configured in the current workspace and deliberately reports
+`hosted_write_qualified=false`; no external request or refund was made. Hosted
+write/recovery remains held at 503 until the account owner and operator verify
+restricted scopes, idempotency/readback behavior, timeout recovery, and kill
+control against a designated account, then review evidence for the deployed
+revision. This does not satisfy partner authorization or M5.
+
 **Additional M3 route-gate slice (ADR-040):** VaultOps write-intent reads,
 execution, reconciliation, chaos simulation, and reset now fail closed in
 staging and production until operations bind to exact source-purpose grants.

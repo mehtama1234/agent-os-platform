@@ -34,7 +34,7 @@ def _readback_binds_intent(response: dict[str, Any], record: Any) -> bool:
 class WriteReconciler:
     """Executes supervised refunds with durable idempotency and authoritative readback recovery."""
 
-    def __init__(self, ledger: IntentLedger, provider: ChaosRefundProvider) -> None:
+    def __init__(self, ledger: IntentLedger, provider: Any) -> None:
         self.ledger = ledger
         self.provider = provider
 
@@ -181,7 +181,9 @@ class WriteReconciler:
         """Resolve a claimed intent by provider readback before any idempotent retry."""
         mandate = record.mandate
         try:
-            readback = self.provider.get_refund(record.idempotency_key)
+            readback = self.provider.get_refund(
+                record.idempotency_key, charge_id=record.mandate.charge_id
+            )
         except ProviderError as exc:
             return self.ledger.update_status(
                 record.intent_id,
@@ -321,7 +323,9 @@ class WriteReconciler:
         if record is None:
             raise KeyError(f"Unknown intent_id: {intent_id}")
 
-        readback = self.provider.get_refund(record.idempotency_key)
+        readback = self.provider.get_refund(
+            record.idempotency_key, charge_id=record.mandate.charge_id
+        )
         readback_status = str(readback.get("status", "not_found"))
         readback_refund_id = readback.get("refund_id")
         is_stale = bool(readback.get("stale", False))

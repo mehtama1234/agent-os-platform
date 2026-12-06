@@ -116,9 +116,19 @@ class ChaosRefundProvider:
 
         return existing.to_dict()
 
-    def get_refund(self, idempotency_key: str) -> dict[str, Any]:
+    def get_refund(self, idempotency_key: str, *, charge_id: str | None = None) -> dict[str, Any]:
         """Authoritative GET readback by idempotency_key."""
         existing = self._refunds_by_idem.get(idempotency_key)
+        if existing is not None and charge_id is not None and existing.charge_id != charge_id:
+            return {
+                "found": False,
+                "authoritative": True,
+                "complete": True,
+                "refund_id": None,
+                "idempotency_key": idempotency_key,
+                "status": "not_found",
+                "stale": False,
+            }
         if existing is None:
             return {
                 "found": False,
