@@ -63,6 +63,9 @@ IMMUTABLE_DELETE_GUARDS = (
         "purpose_consent_use_tombstones",
         "purpose_consent_use_tombstones_immutable",
     ),
+    ("source_family_registrations", "source_family_registrations_append_only"),
+    ("source_family_members", "source_family_members_append_only"),
+    ("source_family_withdrawals", "source_family_withdrawals_append_only"),
 )
 
 

@@ -1030,3 +1030,11 @@ legacy reservations at adoption time, and the retention inventory, M4 runbook,
 and external-dependency plan now include this store. Static compilation and
 offline migration SQL generation, CLI help, Python compilation, and
 `git diff --check` pass; repository tests were not run.
+
+**M4 tenant offboarding append-only registry fix (working increment):**
+PostgreSQL tenant offboarding now includes the source-family registration,
+member, and withdrawal append-only triggers in its narrowly scoped, owner-
+confirmed disable/delete/re-enable transaction. This removes a failure when a
+tenant with registered source families is erased. The M4 runbook and data
+retention inventory describe the erasure boundary. Static compilation and
+whitespace checks pending; tests were not run.

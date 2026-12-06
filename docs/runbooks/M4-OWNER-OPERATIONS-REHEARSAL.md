@@ -354,9 +354,11 @@ Also inspect `tito_inactive_grant_payloads`: apply only after reviewing its
 candidate key digest, provider-response count, and lineage-review counts. The
 report must flag unbound TITO payloads rather than infer their source grants.
 Verify remaining tenant rows, revoked credentials, and restored immutability
-guards. Tenant offboarding removes purpose-use receipts and their tombstones
-inside its owner-confirmed transaction; external backups and copies require
-separate deletion evidence. Require a second operator to check evidence digests and scope. Record
+guards. Tenant offboarding removes purpose-use receipts and their tombstones,
+as well as append-only source-family registration/member/withdrawal rows, inside
+its owner-confirmed transaction; those guards are restored before commit.
+External backups and copies require separate deletion evidence. Require a second
+operator to check evidence digests and scope. Record
 the outcome for every stage, including failures and unresolved external owners.
 
 For an offline PostgreSQL tenant database, use
