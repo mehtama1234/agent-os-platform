@@ -13,6 +13,24 @@ from packages.products.vaultops.chaos_provider import (
 from packages.products.vaultops.intents import IntentLedger, WriteMandate
 
 
+def _readback_binds_intent(response: dict[str, Any], record: Any) -> bool:
+    """Require provider evidence to bind to the exact committed mandate."""
+    mandate = record.mandate
+    if response.get("idempotency_key") != record.idempotency_key:
+        return False
+    if response.get("found") is False:
+        return response.get("status") == "not_found"
+    return (
+        response.get("found") is True
+        and response.get("charge_id") == mandate.charge_id
+        and response.get("amount_cents") == mandate.amount_cents
+        and isinstance(response.get("amount_cents"), int)
+        and not isinstance(response.get("amount_cents"), bool)
+        and str(response.get("currency", "")).lower() == mandate.currency.lower()
+        and response.get("merchant_id") == mandate.merchant_id
+    )
+
+
 class WriteReconciler:
     """Executes supervised refunds with durable idempotency and authoritative readback recovery."""
 
@@ -83,6 +101,7 @@ class WriteReconciler:
         provider_refund_id = response.get("refund_id")
         has_verified_response = (
             response.get("authoritative") is True and response.get("complete") is True
+            and _readback_binds_intent(response, record)
         )
         if has_verified_response and provider_status == "succeeded" and not response.get("stale", False):
             updated = self.ledger.update_status(
@@ -174,13 +193,17 @@ class WriteReconciler:
 
         status = str(readback.get("status", "not_found"))
         refund_id = readback.get("refund_id")
-        if readback.get("authoritative") is not True or readback.get("complete") is not True:
+        if (
+            readback.get("authoritative") is not True
+            or readback.get("complete") is not True
+            or not _readback_binds_intent(readback, record)
+        ):
             return self.ledger.update_status(
                 record.intent_id,
                 "needs_operator_reconciliation",
                 provider_refund_id=refund_id,
                 provider_status="unverified_readback",
-                reason="Provider readback lacks explicit authoritative and complete evidence; recovery is held.",
+                reason="Provider readback is incomplete, non-authoritative, or not bound to the exact mandate; recovery is held.",
                 tenant_id=tenant_id,
             ).to_dict()
         if readback.get("stale"):
@@ -268,6 +291,7 @@ class WriteReconciler:
         if (
             response.get("authoritative") is True
             and response.get("complete") is True
+            and _readback_binds_intent(response, record)
             and provider_status == "succeeded"
             and not response.get("stale", False)
         ):
@@ -302,14 +326,18 @@ class WriteReconciler:
         readback_refund_id = readback.get("refund_id")
         is_stale = bool(readback.get("stale", False))
 
-        if readback.get("authoritative") is not True or readback.get("complete") is not True:
+        if (
+            readback.get("authoritative") is not True
+            or readback.get("complete") is not True
+            or not _readback_binds_intent(readback, record)
+        ):
             updated = self.ledger.update_status(
                 intent_id,
                 "needs_operator_reconciliation",
                 provider_refund_id=readback_refund_id,
                 provider_status="unverified_readback",
                 webhook_status=webhook_status,
-                reason="Provider readback lacks explicit authoritative and complete evidence; outcome remains unverified.",
+                reason="Provider readback is incomplete, non-authoritative, or not bound to the exact mandate; outcome remains unverified.",
                 tenant_id=record.mandate.tenant_id,
             )
             return updated.to_dict()
