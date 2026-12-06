@@ -305,10 +305,14 @@ remain in the minimized review inventory and block release. Review
 retention or grant deadlines require owner review and keep restore blocked.
 Review `tito_payload_quarantine`
 for turn counts and candidate/purged ID digests. Expired or withdrawn TITO
-purpose grants cause local turns and linked provider response payloads to be
-scrubbed while preserving request identity. Pending, unbound, or mismatched TITO
-lineage and orphan provider responses block restore for owner review. This report
-does not verify provider-side deletion.
+purpose grants and withdrawn source families cause local turns and linked
+provider response payloads to be scrubbed while preserving request identity.
+Review `withdrawn_family_candidate_count` alongside the total candidate count.
+The quarantine validates the family registration digest and exact
+source-reference/content-digest membership against the restored registry before
+purging. Pending, unbound, or mismatched TITO lineage and orphan provider
+responses block restore for owner review. This report does not verify
+provider-side deletion.
 Preserve the archive, manifest, and custody attestation under
 approved retention. The custody record is owner-attested; it does not
 independently verify remote encryption, access controls, retention enforcement,

@@ -1128,6 +1128,15 @@ caching, and reports unresolved provider calls for operator review. Hosted TITO
 routes remain held. Python compilation and whitespace checks passed; tests and
 provider/database exercises were not run.
 
+**M3 TITO restore quarantine (ADR-094):** PostgreSQL restore verification now
+accepts ADR-093 family-bound TITO lineage only when the stored registration
+digest and exact source-reference/content-digest membership match the restored
+family registry. It tombstones verified withdrawn-family turns, completion
+requests, and provider responses; mixed or malformed bindings and unresolved
+provider calls still block release for owner review. The report exposes a
+withdrawn-family candidate count. Python compilation and whitespace checks
+passed; tests and a live restore rehearsal were not run.
+
 **M3 VaultOps routing-history retention (ADR-091):** added a separate,
 tenant-specific owner horizon for aged routing events. Apply deletes only
 expired event rows and retains SHA-256 request-ID tombstones to prevent reuse;

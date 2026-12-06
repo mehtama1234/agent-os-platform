@@ -1485,7 +1485,7 @@ def _purge_restored_tito_payloads(
     tenant_ids: list[str],
     apply: bool,
 ) -> dict:
-    """Quarantine TITO payloads whose exact inference/provider/retention grants expired."""
+    """Quarantine TITO payloads with inactive grants or withdrawn source families."""
     tenants = sorted(set(tenant_ids))
     if not tenants:
         raise ValueError("at least one tenant is required for TITO restore quarantine")
@@ -1512,6 +1512,22 @@ def _purge_restored_tito_payloads(
             "SELECT tenant_id, grant_id FROM purpose_consent_withdrawals "
             "WHERE tenant_id = ANY(%s)", (tenants,),
         ).fetchall())
+        family_registrations = connection.execute(
+            "SELECT tenant_id, source_family_id, registration_sha256 "
+            "FROM source_family_registrations WHERE tenant_id = ANY(%s)",
+            (tenants,),
+        ).fetchall()
+        family_withdrawals = set(connection.execute(
+            "SELECT tenant_id, source_family_id FROM source_family_withdrawals "
+            "WHERE tenant_id = ANY(%s)",
+            (tenants,),
+        ).fetchall())
+        family_members = set(connection.execute(
+            "SELECT tenant_id, source_family_id, source_ref, source_sha256 "
+            "FROM source_family_members WHERE tenant_id = ANY(%s) "
+            "AND source_ref IS NOT NULL AND source_sha256 IS NOT NULL",
+            (tenants,),
+        ).fetchall())
         orphan_provider_calls = connection.execute(
             "SELECT p.tenant_id, p.request_id FROM tito_provider_calls p "
             "LEFT JOIN tito_completion_requests r ON r.tenant_id = p.tenant_id "
@@ -1526,9 +1542,17 @@ def _purge_restored_tito_payloads(
         ).fetchall()
 
     grant_by_id = {(row[0], row[1]): row[2:] for row in grants}
+    family_registration_by_id = {
+        (row[0], row[1]): row[2] for row in family_registrations
+    }
     request_by_key = {(row[0], row[1], row[2]): row for row in requests}
     expected_purposes = {"inference", "provider_processing", "retention"}
+    base_binding_fields = {"purpose", "grant_id", "source_ref", "source_sha256"}
+    family_binding_fields = base_binding_fields | {
+        "source_family_id", "family_registration_sha256"
+    }
     purge_candidates = []
+    withdrawn_family_candidates = 0
     review_keys = set()
     checked = 0
     for tenant, run_id, turn_index, payload, captured_at in turns:
@@ -1537,6 +1561,11 @@ def _purge_restored_tito_payloads(
         request = request_by_key.get(key)
         bindings = payload.get("purpose_grant_bindings") if isinstance(payload, dict) else None
         request_bindings = request[3] if request else None
+        binding_shapes = (
+            {frozenset(item) for item in bindings if isinstance(item, dict)}
+            if isinstance(bindings, list)
+            else set()
+        )
         if (
             not isinstance(bindings, list)
             or not isinstance(request_bindings, list)
@@ -1544,7 +1573,7 @@ def _purge_restored_tito_payloads(
             or len(bindings) != 3
             or any(
                 not isinstance(item, dict)
-                or set(item) != {"purpose", "grant_id", "source_ref", "source_sha256"}
+                or set(item) not in (base_binding_fields, family_binding_fields)
                 or item.get("purpose") not in expected_purposes
                 or not isinstance(item.get("grant_id"), str)
                 or not item["grant_id"]
@@ -1559,10 +1588,58 @@ def _purge_restored_tito_payloads(
             or len({item["grant_id"] for item in bindings}) != 3
             or len({item["source_ref"] for item in bindings}) != 1
             or len({item["source_sha256"] for item in bindings}) != 1
+            or binding_shapes not in (
+                {frozenset(base_binding_fields)},
+                {frozenset(family_binding_fields)},
+            )
+            or (
+                isinstance(payload, dict)
+                and payload.get("source_family_binding") is not None
+                and binding_shapes != {frozenset(family_binding_fields)}
+            )
         ):
             review_keys.add(key)
             continue
         inactive = False
+        family_withdrawn = False
+        if binding_shapes == {frozenset(family_binding_fields)}:
+            family_ids = {item.get("source_family_id") for item in bindings}
+            registration_hashes = {
+                item.get("family_registration_sha256") for item in bindings
+            }
+            family_binding = payload.get("source_family_binding")
+            source_ref = bindings[0]["source_ref"]
+            source_sha256 = bindings[0]["source_sha256"]
+            if (
+                len(family_ids) != 1
+                or len(registration_hashes) != 1
+                or not isinstance(next(iter(family_ids)), str)
+                or not next(iter(family_ids))
+                or not isinstance(next(iter(registration_hashes)), str)
+                or len(next(iter(registration_hashes))) != 64
+                or any(
+                    char not in "0123456789abcdef"
+                    for char in next(iter(registration_hashes))
+                )
+                or family_binding != {
+                    "source_family_id": next(iter(family_ids)),
+                    "family_registration_sha256": next(iter(registration_hashes)),
+                }
+                or family_registration_by_id.get((tenant, next(iter(family_ids))))
+                != next(iter(registration_hashes))
+                or any(
+                    char not in "0123456789abcdef"
+                    for char in family_registration_by_id.get(
+                        (tenant, next(iter(family_ids))), ""
+                    )
+                )
+                or (tenant, next(iter(family_ids)), source_ref, source_sha256)
+                not in family_members
+            ):
+                review_keys.add(key)
+                continue
+            family_withdrawn = (tenant, next(iter(family_ids))) in family_withdrawals
+            inactive = family_withdrawn
         for item in bindings:
             grant = grant_by_id.get((tenant, item["grant_id"]))
             if (
@@ -1588,6 +1665,8 @@ def _purge_restored_tito_payloads(
         else:
             if inactive:
                 purge_candidates.append((tenant, run_id, turn_index, captured_at, request[4]))
+                if family_withdrawn:
+                    withdrawn_family_candidates += 1
 
     for request in requests:
         tenant, run_id, turn_index, _bindings, _upstream, status, purged_at = request
@@ -1675,6 +1754,7 @@ def _purge_restored_tito_payloads(
         "tenant_count": len(tenants),
         "turns_checked": checked,
         "candidate_count": len(purge_candidates),
+        "withdrawn_family_candidate_count": withdrawn_family_candidates,
         "purged_count": len(purged_keys),
         "provider_calls_quarantined": provider_calls_quarantined,
         "lineage_review_candidate_count": len(review_keys),
