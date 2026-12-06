@@ -117,6 +117,7 @@ purpose_consent_uses = Table(
     Column("tenant_id", String, nullable=False),
     Column("use_id", String(32), nullable=False),
     Column("grant_id", String(32), nullable=False),
+    Column("source_family_id", String(256)),
     Column("operation", String(64), nullable=False),
     Column("snapshot_sha256", String(64), nullable=False),
     Column("authorized_at", String, nullable=False),
@@ -131,6 +132,11 @@ Index(
     "ix_purpose_consent_uses_grant",
     purpose_consent_uses.c.tenant_id,
     purpose_consent_uses.c.grant_id,
+)
+Index(
+    "ix_purpose_consent_uses_family",
+    purpose_consent_uses.c.tenant_id,
+    purpose_consent_uses.c.source_family_id,
 )
 purpose_consent_use_tombstones = Table(
     "purpose_consent_use_tombstones",
@@ -310,6 +316,7 @@ class PurposeConsentLedger:
         source_sha256: str,
         operation: str,
         snapshot_sha256: str,
+        source_family_id: str | None = None,
     ) -> bool:
         """Atomically authorize and durably record a minimized grant use."""
         from uuid import uuid4
@@ -338,14 +345,21 @@ class PurposeConsentLedger:
                 or record["source_sha256"] != source_sha256
             ):
                 return False
+            if source_family_id is not None and (
+                not isinstance(source_family_id, str)
+                or not source_family_id
+                or len(source_family_id) > 256
+            ):
+                return False
             conn.execute(
                 "INSERT INTO purpose_consent_uses "
-                "(tenant_id, use_id, grant_id, operation, snapshot_sha256, authorized_at, retention_until) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "(tenant_id, use_id, grant_id, source_family_id, operation, snapshot_sha256, authorized_at, retention_until) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     tenant,
                     uuid4().hex,
                     grant_id,
+                    source_family_id,
                     operation,
                     snapshot_sha256,
                     utc_stamp(now),
@@ -473,12 +487,13 @@ class PurposeConsentLedger:
                 for binding in ordered:
                     conn.execute(
                         "INSERT INTO purpose_consent_uses "
-                        "(tenant_id, use_id, grant_id, operation, snapshot_sha256, authorized_at, retention_until) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        "(tenant_id, use_id, grant_id, source_family_id, operation, snapshot_sha256, authorized_at, retention_until) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         (
                             tenant,
                             uuid4().hex,
                             binding["grant_id"],
+                            source_family_id,
                             operation,
                             snapshot_sha256,
                             now_stamp,
@@ -491,12 +506,46 @@ class PurposeConsentLedger:
         """Return minimized authorization receipts for audit and retention review."""
         with self.database.connect(tenant) as conn:
             rows = conn.execute(
-                "SELECT use_id, grant_id, operation, snapshot_sha256, authorized_at, retention_until "
+                "SELECT use_id, grant_id, source_family_id, operation, snapshot_sha256, authorized_at, retention_until "
                 "FROM purpose_consent_uses WHERE tenant_id = ? AND grant_id = ? "
                 "ORDER BY authorized_at, use_id",
                 (tenant, grant_id),
             ).fetchall()
         return [dict(row._mapping) for row in rows]
+
+    def list_family_uses(self, tenant: str, source_family_id: str) -> list[dict]:
+        """Return minimized, retained use receipts attributed to one source family."""
+        with self.database.connect(tenant) as conn:
+            rows = conn.execute(
+                "SELECT use_id, grant_id, operation, snapshot_sha256, authorized_at, retention_until "
+                "FROM purpose_consent_uses WHERE tenant_id = ? AND source_family_id = ? "
+                "ORDER BY authorized_at, use_id",
+                (tenant, source_family_id),
+            ).fetchall()
+        return [dict(row._mapping) for row in rows]
+
+    def family_use_summary(self, tenant: str, source_family_id: str) -> dict:
+        """Summarize attributed and legacy-unattributed CiteDesk use receipts."""
+        from hashlib import sha256
+
+        with self.database.connect(tenant) as conn:
+            family_rows = conn.execute(
+                "SELECT use_id FROM purpose_consent_uses "
+                "WHERE tenant_id = ? AND source_family_id = ? ORDER BY use_id",
+                (tenant, source_family_id),
+            ).fetchall()
+            legacy = conn.execute(
+                "SELECT COUNT(*) FROM purpose_consent_uses "
+                "WHERE tenant_id = ? AND source_family_id IS NULL "
+                "AND operation LIKE 'citedesk.%'",
+                (tenant,),
+            ).scalar_one()
+        use_ids = [row[0] for row in family_rows]
+        return {
+            "attributed_use_count": len(use_ids),
+            "attributed_use_ids_sha256": sha256("\n".join(use_ids).encode()).hexdigest(),
+            "legacy_unattributed_citedesk_use_count": int(legacy),
+        }
 
     def purge_expired_uses(self, tenant: str, *, now: datetime | None = None, apply: bool = False) -> dict:
         """Dry-run or purge expired use receipts; DB triggers preserve digest tombstones."""

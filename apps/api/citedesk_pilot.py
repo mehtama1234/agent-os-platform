@@ -374,6 +374,9 @@ def make_router(
             source_sha256=digest,
             operation=operation,
             snapshot_sha256=digest,
+            source_family_id=(scope.get("source_family_binding") or {}).get(
+                "source_family_id"
+            ),
         ):
             raise HTTPException(
                 status_code=403,
@@ -428,6 +431,7 @@ def make_router(
             source_sha256=digest,
             operation="citedesk.query",
             snapshot_sha256=digest,
+            source_family_id=(family_binding or {}).get("source_family_id"),
         ):
             raise HTTPException(
                 status_code=403,

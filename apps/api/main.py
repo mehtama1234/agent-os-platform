@@ -1374,6 +1374,9 @@ def create_app(url=None, access=None):
         )
         if registration is None:
             raise HTTPException(404, "Source family unavailable")
+        registration["purpose_use_receipts"] = purpose_consents.family_use_summary(
+            owner, source_family_id
+        )
         citedesk_purged = 0
         forgeproof_purged = 0
         tito_family_purge = {

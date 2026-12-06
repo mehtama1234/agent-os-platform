@@ -1178,5 +1178,16 @@ active routing state is unchanged. Malformed event metadata blocks that
 tenant's history purge for review. This makes old chronology unavailable and
 still needs account-owner horizon approval plus a controlled database
 rehearsal. Hosted routes remain gated; no external deletion evidence is implied.
+
+**M3 purpose-use family lineage (ADR-099, working increment):** CiteDesk
+query, policy, and grounding receipts carry the source-family identity after
+exact member checks; persisted-evidence receipts carry the family ID bound into
+the grant digest after active-registration checks. Attribution lasts for the
+configured receipt-retention period. Family withdrawal reports a count and
+digest of attributed receipts, plus a count of legacy CiteDesk receipts whose
+family cannot be reconstructed. No source payload or receipt IDs are returned.
+Existing receipts stay immutable; old familyless rows remain unattributed, and
+expiration tombstones remain digest-only. Migration graph, static compilation,
+and whitespace checks passed; tests were not run.
 Python compilation, CLI help, and whitespace checks passed; tests and a live
 database rehearsal were not run.
