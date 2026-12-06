@@ -913,13 +913,15 @@ digest-bound outcome for every case, export after maturity, then reconcile
 receipts with the protected economics ledger. These are implementation
 instructions only; no account, partner, or outcome evidence has been supplied.
 
-**M3 Closed-Loop authorization gate (ADR-079):** the route has tenant/source-
-family checks but no exact evaluation/retention binding for each run, and its
-refund workflow can execute before a result is persisted. The hosted route stays
-held. The implementation slice must add exact input-digest grants, a durable
-authorized execution intent before provider dispatch, grant-aware reads and
-withdrawal/expiry/restore tombstones. Source-family membership alone cannot
-clear this gate.
+**M3 Closed-Loop authorization gate (ADR-079):** repository implementation now
+binds the exact support and billing snapshots to registered VaultOps family
+members, requires evaluation and retention grants for both, commits a
+deterministic intent before provider dispatch, and rechecks authority before
+cycle persistence and reads. Grant/family withdrawal, expiry retention, and
+PostgreSQL restore quarantine purge or quarantine affected cycles and intents
+with digest-only tombstones and review state. Hosted routes remain held pending
+external owner authority, operational restore/recovery evidence, and the M5
+partner study; this implementation does not release them.
 
 **M3 Closed-Loop exact-purpose increment (commit `5b76421`):** requests tied to
 a registered source family now require two exact source snapshots and active
