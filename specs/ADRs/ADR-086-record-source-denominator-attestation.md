@@ -24,6 +24,12 @@ sealed results and exports. Hosted sealing requires the attestation and a
 different coordinator identity. Repeating the same submission is idempotent;
 revisions are append-audited by attestation digest.
 
+The stored record is accepted for sealing, reporting, and export only when its
+submission digest recomputes from the submitted coverage fields and its
+attestation digest recomputes from the complete attested record. This verifies
+internal digest consistency; it does not make the owner's assertion
+independently verifiable.
+
 The owner mapping must use a distinct named credential from reviewers and
 finance adjudicators. The owner cannot attest a study they enrolled, and the
 attesting owner cannot seal it.

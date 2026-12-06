@@ -656,6 +656,19 @@ def validate_source_coverage_attestation(value, enrolled_cases: int) -> dict | N
         != record.omitted_cases_after_eligibility
     ):
         return None
+    submitted_details = record.model_dump(
+        mode="json",
+        exclude={
+            "enrolled_cases",
+            "omitted_cases_after_eligibility",
+            "attested_by",
+            "attested_at",
+            "submission_sha256",
+            "attestation_sha256",
+        },
+    )
+    if digest(submitted_details) != record.submission_sha256:
+        return None
     payload = record.model_dump(mode="json", exclude={"attestation_sha256"})
     if digest(payload) != record.attestation_sha256:
         return None
