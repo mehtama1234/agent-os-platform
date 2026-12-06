@@ -2554,6 +2554,7 @@ def _verify_restored_source_family_split_quarantine(
     ) in citedesk_rows:
         if purged_at is not None and ciphertext is not None:
             review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
+            continue
         elif ciphertext is not None and authorization_digest is None:
             citedesk_candidates.append(
                 (
@@ -2562,6 +2563,7 @@ def _verify_restored_source_family_split_quarantine(
                     evaluation_grant_id, retention_grant_id, retention_until,
                 )
             )
+            continue
         elif ciphertext is not None and (
             not isinstance(authorization_digest, str)
             or len(authorization_digest) != 64
@@ -2569,6 +2571,7 @@ def _verify_restored_source_family_split_quarantine(
             or schema_version != "citedesk-evidence.v2"
         ):
             review_candidates.append((tenant_id, "citedesk_evidence", evidence_id))
+            continue
         elif ciphertext is not None:
             try:
                 evidence_deadline = datetime.fromisoformat(

@@ -1081,3 +1081,9 @@ candidate summary to read the explicit purge-reason field rather than the tuple'
 last field. This keeps the legacy count/digest aligned with the aggregate
 candidate report. Python compilation and whitespace checks passed; tests were
 not run.
+
+**M3 restore candidate exclusivity follow-up:** CiteDesk restore now ends
+processing after classifying legacy-unbound evidence for purge or malformed
+bindings for review. This prevents duplicate purge candidates and ensures
+review-only rows cannot also be scrubbed under a weaker classification. Python
+compilation and whitespace checks passed; tests were not run.
