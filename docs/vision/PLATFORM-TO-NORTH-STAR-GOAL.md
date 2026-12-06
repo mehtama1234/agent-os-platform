@@ -959,5 +959,8 @@ time window and cutoff, consecutive method, eligible case count, and omission
 reason counts before sealing. The API enforces that omission totals reconcile
 eligible minus enrolled cases, and seals only after the owner attestation exists
 with a distinct coordinator. Results and exports preserve that minimized
-attestation. This is repository-side accounting, not independently verified
-source completeness or partner authority; hosted study routes remain held.
+attestation. Stored records are accepted only when the submission digest
+recomputes from the submitted fields and the attestation digest recomputes from
+the complete record. This is repository-side accounting, not independently
+verified source completeness or partner authority; hosted study routes remain
+held.
