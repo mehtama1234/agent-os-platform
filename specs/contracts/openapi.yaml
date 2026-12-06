@@ -5056,6 +5056,12 @@ paths:
             X-VaultOps-Receipt-Lineage-Candidates-SHA256:
               schema:
                 type: string
+            X-Purpose-Bound-Runs-Purged:
+              schema:
+                type: integer
+            X-Purpose-Bound-Runs-Needs-Review:
+              schema:
+                type: integer
         '403':
           description: Configured purpose-grant authority required
           content:
@@ -5113,6 +5119,12 @@ paths:
             X-VaultOps-Receipt-Lineage-Candidates-SHA256:
               schema:
                 type: string
+            X-Purpose-Bound-Runs-Purged:
+              schema:
+                type: integer
+            X-Purpose-Bound-Runs-Needs-Review:
+              schema:
+                type: integer
         '422':
           description: Validation Error
           content:

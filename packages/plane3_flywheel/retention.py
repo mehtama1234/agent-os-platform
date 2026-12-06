@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 import os
+import re
 
 from sqlalchemy import bindparam, delete, insert, select, text, update
 
@@ -21,6 +22,7 @@ from packages.core.database import (
     closed_loop_intent_outcome_event_tombstones,
     fast_loop_patches,
     product_artifact_tombstones,
+    records,
     source_family_registrations,
     source_family_members,
     source_family_withdrawals,
@@ -30,6 +32,7 @@ from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
 from .artifact_tombstones import tombstone_digest
 from apps.api.purpose_consent import purpose_consent_grants, purpose_consent_withdrawals
+from packages.plane1_execution.tool_dispatch import digest
 
 
 def product_artifact_retention_deadline(tenant_id: str, *, now: datetime | None = None) -> str | None:
@@ -51,6 +54,243 @@ def product_artifact_retention_deadline(tenant_id: str, *, now: datetime | None 
     if current.tzinfo is None or current.utcoffset() is None:
         raise ValueError("retention time must include a timezone")
     return (current.astimezone(timezone.utc) + timedelta(days=days)).isoformat()
+
+
+async def purge_purpose_bound_runs(
+    engine,
+    tenant_id: str,
+    *,
+    source_family_id: str | None = None,
+    grant_id: str | None = None,
+    now: datetime | None = None,
+    apply: bool = False,
+) -> dict:
+    """Remove generic run payloads whose exact source authority is inactive or expired."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    current = current.astimezone(timezone.utc)
+    current_stamp = current.isoformat()
+    async with engine.connect() as conn:
+        await set_tenant_context(conn, tenant_id)
+        rows = (await conn.execute(
+            select(records.c.id, records.c.revision, records.c.document).where(
+                records.c.tenant == tenant_id
+            )
+        )).all()
+        registrations = set((await conn.execute(
+            select(source_family_registrations.c.source_family_id).where(
+                source_family_registrations.c.tenant_id == tenant_id
+            )
+        )).scalars().all())
+        withdrawn_families = set((await conn.execute(
+            select(source_family_withdrawals.c.source_family_id).where(
+                source_family_withdrawals.c.tenant_id == tenant_id
+            )
+        )).scalars().all())
+        members = (await conn.execute(
+            select(
+                source_family_members.c.source_family_id,
+                source_family_members.c.product,
+                source_family_members.c.source_ref,
+                source_family_members.c.source_sha256,
+            ).where(
+                source_family_members.c.tenant_id == tenant_id,
+                source_family_members.c.source_ref.is_not(None),
+                source_family_members.c.source_sha256.is_not(None),
+            )
+        )).all()
+        family_members = {
+            (row[0], row[1], row[2], row[3]) for row in members
+        }
+        grants = (await conn.execute(
+            select(purpose_consent_grants).where(
+                purpose_consent_grants.c.tenant_id == tenant_id
+            )
+        )).mappings().all()
+        grant_by_id = {row["grant_id"]: row for row in grants}
+        withdrawn_grants = set((await conn.execute(
+            select(purpose_consent_withdrawals.c.grant_id).where(
+                purpose_consent_withdrawals.c.tenant_id == tenant_id
+            )
+        )).scalars().all())
+
+    candidates = []
+    invalid_lineage = 0
+    for row in rows:
+        document = row.document
+        if isinstance(document, str):
+            try:
+                document = json.loads(document)
+            except json.JSONDecodeError:
+                continue
+        binding = document.get("purpose_binding") if isinstance(document, dict) else None
+        if binding is None:
+            continue
+        run = document.get("run") if isinstance(document, dict) else None
+        request = document.get("request") if isinstance(document, dict) else None
+        grants_in_binding = binding.get("grant_bindings") if isinstance(binding, dict) else None
+        if (
+            not isinstance(binding, dict)
+            or binding.get("schema_version") != "run-purpose-binding.v1"
+            or binding.get("tenant_id") != tenant_id
+            or not isinstance(run, dict)
+            or run.get("tenant_id") != tenant_id
+            or run.get("run_id") != row.id
+            or run.get("product") not in {"forgeproof", "vaultops", "citedesk", "scottystudio"}
+            or not isinstance(request, dict)
+            or request.get("tenant_id") != tenant_id
+            or request.get("product") != run.get("product")
+            or not isinstance(grants_in_binding, list)
+            or len(grants_in_binding) != 2
+            or not isinstance(binding.get("source_family_id"), str)
+            or not isinstance(binding.get("source_ref"), str)
+            or not isinstance(binding.get("source_sha256"), str)
+            or not isinstance(binding.get("snapshot_sha256"), str)
+            or not isinstance(binding.get("retention_until"), str)
+        ):
+            invalid_lineage += 1
+            continue
+        source_ref = binding["source_ref"]
+        source_sha256 = binding["source_sha256"]
+        family_id = binding["source_family_id"]
+        try:
+            snapshot_matches = digest(request) == binding["snapshot_sha256"]
+            deadline = datetime.fromisoformat(binding["retention_until"])
+        except (TypeError, ValueError):
+            invalid_lineage += 1
+            continue
+        if (
+            not snapshot_matches
+            or request.get("source_family_id") != family_id
+            or request.get("source_ref") != source_ref
+            or request.get("source_sha256") != source_sha256
+            or not re.fullmatch(r"[a-f0-9]{64}", source_sha256)
+            or not re.fullmatch(r"[a-f0-9]{64}", binding["snapshot_sha256"])
+            or deadline.tzinfo is None
+            or deadline.utcoffset() is None
+            or family_id not in registrations
+            or (family_id, run["product"], source_ref, source_sha256) not in family_members
+        ):
+            invalid_lineage += 1
+            continue
+        purposes = set()
+        grant_inactive = False
+        grant_ids = set()
+        for grant_binding in grants_in_binding:
+            if (
+                not isinstance(grant_binding, dict)
+                or set(grant_binding) != {"grant_id", "purpose", "source_ref", "source_sha256"}
+                or grant_binding.get("source_ref") != source_ref
+                or grant_binding.get("source_sha256") != source_sha256
+                or not isinstance(grant_binding.get("grant_id"), str)
+            ):
+                purposes = set()
+                break
+            grant_id_in_binding = grant_binding["grant_id"]
+            grant = grant_by_id.get(grant_id_in_binding)
+            if (
+                grant is None
+                or grant["purpose"] != grant_binding["purpose"]
+                or grant["source_ref"] != source_ref
+                or grant["source_sha256"] != source_sha256
+            ):
+                purposes = set()
+                break
+            purposes.add(grant_binding["purpose"])
+            grant_ids.add(grant_id_in_binding)
+            try:
+                grant_expiry = datetime.fromisoformat(grant["expires_at"])
+            except (TypeError, ValueError):
+                purposes = set()
+                break
+            if grant_expiry.tzinfo is None or grant_expiry.utcoffset() is None:
+                purposes = set()
+                break
+            grant_inactive |= (
+                grant_id_in_binding in withdrawn_grants
+                or grant_expiry.astimezone(timezone.utc) <= current
+            )
+        if purposes != {"evaluation", "retention"} or len(grant_ids) != 2:
+            invalid_lineage += 1
+            continue
+        family_inactive = family_id in withdrawn_families
+        retention_expired = deadline.astimezone(timezone.utc) <= current
+        if source_family_id is not None and (
+            family_id != source_family_id or not family_inactive
+        ):
+            continue
+        if grant_id is not None and (
+            grant_id not in grant_ids or not grant_inactive
+        ):
+            continue
+        if source_family_id is None and grant_id is None and not (
+            family_inactive or grant_inactive or retention_expired
+        ):
+            continue
+        if not (family_inactive or grant_inactive or retention_expired):
+            continue
+        record_digest = sha256(
+            json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+        candidates.append({
+            "run_id": row.id,
+            "revision": row.revision,
+            "source_family_id": family_id,
+            "record_digest": record_digest,
+        })
+
+    purged_ids = []
+    changed = 0
+    if apply:
+        for candidate in candidates:
+            async with engine.begin() as conn:
+                await set_tenant_context(conn, tenant_id)
+                current_row = (await conn.execute(
+                    select(records.c.revision, records.c.document).where(
+                        records.c.tenant == tenant_id,
+                        records.c.id == candidate["run_id"],
+                    ).with_for_update()
+                )).first()
+                if current_row is None or current_row.revision != candidate["revision"]:
+                    changed += 1
+                    continue
+                current_doc = current_row.document
+                current_digest = sha256(
+                    json.dumps(current_doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+                ).hexdigest()
+                if current_digest != candidate["record_digest"]:
+                    changed += 1
+                    continue
+                await conn.execute(insert(product_artifact_tombstones).values(
+                    tenant_id=tenant_id,
+                    artifact_kind="purpose_bound_runs",
+                    artifact_id=candidate["run_id"],
+                    payload_sha256=candidate["record_digest"],
+                    purged_at=current_stamp,
+                ))
+                deleted = await conn.execute(
+                    delete(records).where(
+                        records.c.tenant == tenant_id,
+                        records.c.id == candidate["run_id"],
+                        records.c.revision == candidate["revision"],
+                    )
+                )
+                if deleted.rowcount == 1:
+                    purged_ids.append(sha256(candidate["run_id"].encode()).hexdigest())
+                else:
+                    changed += 1
+    return {
+        "format": "purpose-bound-run-retention/v1",
+        "mode": "apply" if apply else "dry_run",
+        "tenant_sha256": sha256(tenant_id.encode()).hexdigest(),
+        "candidate_count": len(candidates),
+        "purged_count": len(purged_ids),
+        "purged_ids_sha256": sha256(json.dumps(sorted(purged_ids), separators=(",", ":")).encode()).hexdigest(),
+        "invalid_lineage_count": invalid_lineage,
+        "changed_during_purge": changed,
+        "status": "review_required" if invalid_lineage or changed else "complete",
+    }
 
 
 async def purge_closed_loop_outcome_evidence(

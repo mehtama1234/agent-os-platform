@@ -248,8 +248,10 @@ retention grants, an owner-configured retention deadline, and atomic minimized
 purpose-use receipts over the canonical request digest. Every generic run load
 rechecks the request digest, family member, grants, and deadline. Unlinked local
 synthetic runs remain available; hosted run/proxy routes remain held. Grant
-withdrawal/expiry tombstoning, scheduled payload deletion, and restore quarantine
-remain repository work.
+withdrawal and expiry now purge run payloads to digest tombstones through the
+source/grant withdrawal routes and owner-run retention job; database guards
+require inactive authority and prevent tombstoned ID reuse. Restore quarantine
+and external deletion evidence remain repository/external gates.
 External provider copies, backups, logs, and exports remain separate deletion
 gates. Keep hosted data routes fail-closed until the software matrix passes and
 external authority is independently verified.

@@ -53,6 +53,7 @@ from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.retention import (
     product_artifact_retention_deadline,
     purge_closed_loop_outcome_evidence,
+    purge_purpose_bound_runs,
 )
 from packages.plane3_flywheel.training_consent import (
     TrainingInvalidationStore,
@@ -1013,6 +1014,8 @@ def create_app(url=None, access=None):
                     "X-VaultOps-Grant-Bound-Receipts-Purged": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Needs-Review": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
+                    "X-Purpose-Bound-Runs-Purged": {"schema": {"type": "integer"}},
+                    "X-Purpose-Bound-Runs-Needs-Review": {"schema": {"type": "integer"}},
                 }
             },
             202: {
@@ -1032,6 +1035,8 @@ def create_app(url=None, access=None):
                     "X-VaultOps-Grant-Bound-Receipts-Purged": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Needs-Review": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
+                    "X-Purpose-Bound-Runs-Purged": {"schema": {"type": "integer"}},
+                    "X-Purpose-Bound-Runs-Needs-Review": {"schema": {"type": "integer"}},
                 },
             },
         },
@@ -1047,6 +1052,27 @@ def create_app(url=None, access=None):
         grant = purpose_consents.withdraw(owner, actor, grant_id, body.reason)
         if grant is None:
             raise HTTPException(404, "Purpose grant unavailable")
+        purpose_run_cleanup = None
+        if grant.get("purpose") in {"evaluation", "retention"} and grant.get("status") == "withdrawn":
+            try:
+                purpose_run_cleanup = await purge_purpose_bound_runs(
+                    journal.engine, owner, grant_id=grant_id, apply=True
+                )
+            except Exception:
+                logger.error("Purpose-bound run purge failed after grant withdrawal")
+                purpose_run_cleanup = {
+                    "purged_count": 0,
+                    "invalid_lineage_count": 1,
+                    "changed_during_purge": 0,
+                    "status": "review_required",
+                }
+            response.headers["X-Purpose-Bound-Runs-Purged"] = str(
+                purpose_run_cleanup["purged_count"]
+            )
+            response.headers["X-Purpose-Bound-Runs-Needs-Review"] = str(
+                purpose_run_cleanup["invalid_lineage_count"]
+                + purpose_run_cleanup["changed_during_purge"]
+            )
         if (
             grant.get("purpose") in {"inference", "provider_processing", "retention"}
             and grant.get("status") == "withdrawn"
@@ -1152,6 +1178,8 @@ def create_app(url=None, access=None):
             ]
             if study_cleanup["consent_bound_receipts_review_required"]:
                 response.status_code = 202
+            if purpose_run_cleanup and purpose_run_cleanup["status"] != "complete":
+                response.status_code = 202
         if grant.get("purpose") == "training" and grant.get("status") == "withdrawn":
             await scrub_training_jobs_for_revocation(
                 owner,
@@ -1248,6 +1276,24 @@ def create_app(url=None, access=None):
                 )
                 cleanup_failures.append(component)
                 return fallback
+
+        purpose_bound_run_purge = await attempt_cleanup(
+            "purpose_bound_runs",
+            lambda: purge_purpose_bound_runs(
+                journal.engine,
+                owner,
+                source_family_id=source_family_id,
+                apply=True,
+            ),
+            {"purged_count": 0, "invalid_lineage_count": 1, "changed_during_purge": 0, "status": "review_required"},
+        )
+        if purpose_bound_run_purge["status"] != "complete":
+            cleanup_failures.append("purpose_bound_runs_review")
+        registration["purpose_bound_runs_purged"] = purpose_bound_run_purge["purged_count"]
+        registration["purpose_bound_runs_lineage_review"] = (
+            purpose_bound_run_purge["invalid_lineage_count"]
+            + purpose_bound_run_purge["changed_during_purge"]
+        )
 
         if registration["status"] == "withdrawn" and citedesk_evidence_store is not None:
             citedesk_purged = await attempt_cleanup(

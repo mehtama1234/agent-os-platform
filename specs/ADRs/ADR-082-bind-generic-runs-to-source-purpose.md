@@ -23,6 +23,11 @@ authorization decision.
 - Persist the source, family, request digest, grant IDs, and retention deadline
   alongside the run document. Recheck the request digest, active family member,
   both grants, and retention deadline before every generic run load.
+- Purge linked run payloads to immutable digest tombstones after source-family
+  withdrawal, evaluation/retention grant withdrawal or expiry, or the recorded
+  retention deadline. The owner-run retention command supports dry-run and apply.
+- Guard database deletion and ID reuse so a purpose-bound run requires both a
+  tombstone and currently provable withdrawal or expiry.
 - Leave unlinked local synthetic runs available. Keep generic run and proxy
   routes held in staging and production.
 
@@ -31,6 +36,5 @@ authorization decision.
 - A linked run cannot be created or read after its source family or either
   purpose grant becomes inactive, and request mutation invalidates the binding.
 - Grant-use receipts are committed together or not at all.
-- Grant withdrawal/expiry tombstoning, scheduled payload deletion, restore
-  quarantine, and external-copy deletion remain separate lifecycle work. This
-  decision does not release hosted routes or verify external authority.
+- Restore quarantine and external-copy deletion remain separate lifecycle work.
+  This decision does not release hosted routes or verify external authority.

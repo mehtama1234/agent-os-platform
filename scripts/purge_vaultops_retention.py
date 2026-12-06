@@ -29,6 +29,7 @@ from packages.plane3_flywheel.retention import purge_expired_forgeproof_bundles
 from packages.plane3_flywheel.retention import (
     purge_expired_product_artifacts,
     purge_closed_loop_outcome_evidence,
+    purge_purpose_bound_runs,
 )
 
 
@@ -85,6 +86,11 @@ async def run_purge(
                     journal.engine,
                     tenant_id,
                     retention_days=product_artifact_retention_days.get(tenant_id),
+                    apply=apply,
+                )
+                report["purpose_bound_runs"] = await purge_purpose_bound_runs(
+                    journal.engine,
+                    tenant_id,
                     apply=apply,
                 )
                 report["closed_loop_outcome_evidence"] = await purge_closed_loop_outcome_evidence(
@@ -166,6 +172,7 @@ async def run_purge(
         or report.get("product_artifacts", {}).get("invalid_deadline_or_created_at", 0) > 0
         or report.get("product_artifacts", {}).get("lineage_review", {}).get("status")
         == "review_required"
+        or report.get("purpose_bound_runs", {}).get("status") == "review_required"
         or report.get("closed_loop_outcome_evidence", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("legacy_study_telemetry", {}).get("status")
@@ -188,6 +195,7 @@ async def run_purge(
             "legacy ForgeProof deadlines assigned only from explicit tenant retention policy",
             "ForgeProof bundles with source-linkage fields but missing exact v2 grant bindings listed for protected owner review",
             "expired Closed-Loop and Fast-Loop product artifacts deleted to immutable hash tombstones",
+            "generic source-bound run payloads purged after exact family/grant withdrawal or retention expiry, with digest tombstones",
             "legacy product artifact deadlines assigned only from explicit tenant retention policy",
             "Closed-Loop cycles with missing or malformed family bindings listed for protected owner review",
             "Closed-Loop outcome evidence purged to immutable digest tombstones after an approved per-tenant horizon or exact grant/family revocation",
