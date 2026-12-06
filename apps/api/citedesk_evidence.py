@@ -16,6 +16,7 @@ from packages.core.database import (
     PilotDatabase,
     citedesk_evidence,
     source_family_registrations,
+    source_family_members,
     source_family_withdrawals,
 )
 from packages.products.citedesk.corpus import VersionedCorpus, compute_sha256, parse_iso_timestamp
@@ -302,6 +303,19 @@ class CiteDeskEvidenceStore:
             ).scalar_one_or_none()
             if withdrawn is not None:
                 raise PermissionError("source family has been withdrawn")
+            member = connection.execute(
+                select(source_family_members.c.source_ref).where(
+                    source_family_members.c.tenant_id == tenant_id,
+                    source_family_members.c.source_family_id == source_family_id,
+                    source_family_members.c.product == "citedesk",
+                    source_family_members.c.source_ref == source_ref,
+                    source_family_members.c.source_sha256 == digest,
+                )
+            ).scalar_one_or_none()
+            if member is None:
+                raise PermissionError(
+                    "source snapshot does not match the registered CiteDesk family member"
+                )
             connection.execute(insert(citedesk_evidence).values(
                 tenant_id=tenant_id,
                 evidence_id=evidence_id,
@@ -403,6 +417,18 @@ class CiteDeskEvidenceStore:
         except Exception:
             record["unavailable_reason"] = "artifact_decryption_failed"
             return record
+        if (
+            not isinstance(payload, dict)
+            or payload.get("tenant_id") != tenant_id
+            or payload.get("evidence_id") != evidence_id
+            or payload.get("schema_version") != record["schema_version"]
+            or payload.get("source_ref") != record["source_ref"]
+            or payload.get("source_family_id") != record["source_family_id"]
+            or payload.get("source_sha256") != record["source_sha256"]
+        ):
+            record["payload_ciphertext"] = None
+            record["unavailable_reason"] = "artifact_metadata_mismatch"
+            return record
         with self._transaction(tenant_id) as connection:
             registered_family = connection.execute(
                 select(source_family_registrations.c.registration_sha256).where(
@@ -416,6 +442,15 @@ class CiteDeskEvidenceStore:
                     source_family_withdrawals.c.source_family_id == record["source_family_id"],
                 )
             ).scalar_one_or_none()
+            exact_member = connection.execute(
+                select(source_family_members.c.source_ref).where(
+                    source_family_members.c.tenant_id == tenant_id,
+                    source_family_members.c.source_family_id == record["source_family_id"],
+                    source_family_members.c.product == "citedesk",
+                    source_family_members.c.source_ref == record["source_ref"],
+                    source_family_members.c.source_sha256 == record["source_sha256"],
+                )
+            ).scalar_one_or_none()
         if registered_family is None:
             self.purge(tenant_id, evidence_id, "source_family_unregistered")
             record["payload_ciphertext"] = None
@@ -427,6 +462,10 @@ class CiteDeskEvidenceStore:
             record["payload_ciphertext"] = None
             record["purged_reason"] = "source_family_withdrawn"
             record["unavailable_reason"] = "source_family_withdrawn"
+            return record
+        if exact_member is None:
+            record["payload_ciphertext"] = None
+            record["unavailable_reason"] = "source_family_member_mismatch"
             return record
         record["payload"] = payload
         return record

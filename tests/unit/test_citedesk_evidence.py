@@ -50,6 +50,26 @@ async def _store(tmp_path):
     journal = Journal(url)
     await journal.open()
     consents = PurposeConsentLedger(url, retention_days={"tenant-a": 365})
+    family_registry = SourceFamilyRegistry(journal.engine)
+    source_digest = source_snapshot_digest(DOCS)
+    await family_registry.register(
+        "tenant-a",
+        "source-family-7",
+        authority_ref="synthetic-fixture",
+        authority_sha256="d" * 64,
+        registered_by="synthetic-operator",
+        members=[
+            {
+                "product": product,
+                "record_id": f"{product}-record",
+                "record_digest": "a" * 64,
+                "record_version": "v1",
+                "source_ref": "source-family-7" if product == "citedesk" else None,
+                "source_sha256": source_digest if product == "citedesk" else None,
+            }
+            for product in ("forgeproof", "vaultops", "citedesk", "scottystudio")
+        ],
+    )
     digest = evidence_authorization_digest(
         source_ref="source-family-7", source_family_id="source-family-7",
         as_of=AS_OF, documents=DOCS, claims=CLAIMS,

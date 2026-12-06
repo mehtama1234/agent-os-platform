@@ -2170,6 +2170,16 @@ def _verify_restored_source_family_split_quarantine(
         registered = set(connection.execute(
             registration_query, (selected_tenants,) if selected_tenants else None
         ).fetchall())
+        citedesk_member_query = (
+            "SELECT tenant_id, source_family_id, source_ref, source_sha256 "
+            "FROM source_family_members WHERE product = 'citedesk' "
+            "AND source_ref IS NOT NULL AND source_sha256 IS NOT NULL"
+        )
+        if selected_tenants:
+            citedesk_member_query += " AND tenant_id = ANY(%s)"
+        citedesk_family_members = set(connection.execute(
+            citedesk_member_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall())
         member_query = (
             "SELECT tenant_id, source_family_id, source_ref, source_sha256 "
             "FROM source_family_members WHERE product = 'vaultops' "
@@ -2445,7 +2455,7 @@ def _verify_restored_source_family_split_quarantine(
             receipt_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
         citedesk_query = (
-            "SELECT tenant_id, evidence_id, source_ref, source_family_id, receipt_sha256, "
+            "SELECT tenant_id, evidence_id, source_ref, source_sha256, source_family_id, receipt_sha256, "
             "payload_ciphertext, purged_at, authorization_sha256, schema_version, "
             "evaluation_grant_id, retention_grant_id, retention_until "
             "FROM citedesk_evidence"
@@ -2652,7 +2662,7 @@ def _verify_restored_source_family_split_quarantine(
             receipt_candidates.append((tenant_id, trajectory_id, receipt_id, receipt_digest))
 
     for (
-        tenant_id, evidence_id, source_ref, family_id, receipt_digest, ciphertext,
+        tenant_id, evidence_id, source_ref, source_digest, family_id, receipt_digest, ciphertext,
         purged_at, authorization_digest, schema_version, evaluation_grant_id,
         retention_grant_id, retention_until,
     ) in citedesk_rows:
@@ -2758,6 +2768,17 @@ def _verify_restored_source_family_split_quarantine(
                 (
                     tenant_id, evidence_id, family_id, receipt_digest,
                     authorization_digest, schema_version, "source_family_withdrawn",
+                    evaluation_grant_id, retention_grant_id, retention_until,
+                )
+            )
+        elif ciphertext is not None and (
+            tenant_id, family_id, source_ref, source_digest
+        ) not in citedesk_family_members:
+            citedesk_candidates.append(
+                (
+                    tenant_id, evidence_id, family_id, receipt_digest,
+                    authorization_digest, schema_version,
+                    "source_family_member_mismatch",
                     evaluation_grant_id, retention_grant_id, retention_until,
                 )
             )

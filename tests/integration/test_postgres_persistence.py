@@ -1077,20 +1077,55 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         forgeproof_consent_ledger = PurposeConsentLedger(app_url)
         forgeproof_source_ref = "pg-forgeproof-source"
         forgeproof_source_sha256 = "b" * 64
+        from apps.api.citedesk_evidence import source_snapshot_digest
+
+        citedesk_docs = [{
+            "doc_id": "pg-policy-v1",
+            "text": "Synthetic policy states a $40 cap.",
+            "effective_from": "2026-01-01T00:00:00Z",
+            "effective_until": "2027-01-01T00:00:00Z",
+        }]
+        citedesk_family_digest = source_snapshot_digest(citedesk_docs)
         asyncio.run(SourceFamilyRegistry(journal.engine).register(
             "tenant-a",
             "family-a",
             authority_ref="synthetic-forgeproof-family",
             authority_sha256="e" * 64,
             registered_by="operator-a",
-            members=[{
-                "product": "forgeproof",
-                "record_id": "pg-forgeproof-record",
-                "record_digest": forgeproof_source_sha256,
-                "record_version": "synthetic-v1",
-                "source_ref": forgeproof_source_ref,
-                "source_sha256": forgeproof_source_sha256,
-            }],
+            members=[
+                {
+                    "product": "forgeproof",
+                    "record_id": "pg-forgeproof-record",
+                    "record_digest": forgeproof_source_sha256,
+                    "record_version": "synthetic-v1",
+                    "source_ref": forgeproof_source_ref,
+                    "source_sha256": forgeproof_source_sha256,
+                },
+                {
+                    "product": "vaultops",
+                    "record_id": "pg-vaultops-record",
+                    "record_digest": "c" * 64,
+                    "record_version": "synthetic-v1",
+                    "source_ref": None,
+                    "source_sha256": None,
+                },
+                {
+                    "product": "citedesk",
+                    "record_id": "pg-citedesk-record",
+                    "record_digest": "d" * 64,
+                    "record_version": "citedesk-evidence.v2",
+                    "source_ref": "pg-citedesk-source",
+                    "source_sha256": citedesk_family_digest,
+                },
+                {
+                    "product": "scottystudio",
+                    "record_id": "pg-scottystudio-record",
+                    "record_digest": "f" * 64,
+                    "record_version": "run_journal:1",
+                    "source_ref": None,
+                    "source_sha256": None,
+                },
+            ],
         ))
         forgeproof_grants = {}
         for purpose in ("evaluation", "retention"):
@@ -1299,14 +1334,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
 
         from apps.api.citedesk_evidence import CiteDeskEvidenceStore, evidence_authorization_digest
         from packages.products.citedesk.corpus import compute_sha256
-        from apps.api.citedesk_evidence import source_snapshot_digest
 
-        citedesk_docs = [{
-            "doc_id": "pg-policy-v1",
-            "text": "Synthetic policy states a $40 cap.",
-            "effective_from": "2026-01-01T00:00:00Z",
-            "effective_until": "2027-01-01T00:00:00Z",
-        }]
         citedesk_claims = [{
             "claim": "Synthetic policy states a $40 cap.",
             "citations": [{

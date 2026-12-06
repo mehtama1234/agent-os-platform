@@ -315,8 +315,9 @@ restored runtime. Review the `source_family_split_quarantine` report for
 the candidate-ID digests for VaultOps studies and receipts. For VaultOps, inspect the
 `vaultops_study_retention_expired_candidates` and
 `vaultops_study_consent_invalid_candidates` counts as well as the study and
-receipt candidate-ID digests. Apply must tombstone unregistered/withdrawn-family
-CiteDesk ciphertext, verify ForgeProof source-family/purpose-grant withdrawal
+receipt candidate-ID digests. Apply must tombstone unregistered-family,
+withdrawn-family, or family-member-mismatched CiteDesk ciphertext, verify
+ForgeProof source-family/purpose-grant withdrawal
 tombstones, and verify VaultOps receipt tombstones and study deletion for
 withdrawn families, expired retention, or inactive receipt-bound grants before
 runtime access can be released. The study itself is deleted when retention has
@@ -329,7 +330,8 @@ malformed receipt deadlines require owner review and keep the restore blocked.
 It also tombstones legacy CiteDesk ciphertext without an exact operation digest
 before access release. Malformed operation bindings or schema/version conflicts
 remain in the minimized review inventory and block release. Review
-`citedesk_evidence_candidate_reasons`,
+`citedesk_evidence_candidate_reasons` (including
+`source_family_member_mismatch`),
 `citedesk_evidence_legacy_unbound_candidates`, and their ID digests; malformed
 retention or grant deadlines require owner review and keep restore blocked.
 Review `tito_payload_quarantine` in both the verifier output and the protected
