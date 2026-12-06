@@ -3908,20 +3908,58 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped Closed-Loop records.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 additionalProperties: true
                 type: object
                 title: Response Run Closed Loop V1 Platform Closed Loop Run Post
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Exact-purpose authorization or tenant scope is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted closed-loop records are disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -3979,20 +4017,58 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped Closed-Loop records.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 type: object
                 additionalProperties: true
                 title: Response List Cycles V1 Platform Closed Loop Cycles Get
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Exact-purpose authorization or tenant scope is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted closed-loop records are disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -4679,6 +4755,15 @@ components:
             minLength: 1
             maxLength: 256
           - type: 'null'
+        source_bindings:
+          anyOf:
+          - items:
+              additionalProperties:
+                type: string
+              type: object
+            type: array
+          - type: 'null'
+          title: Source Bindings
         merchant_id:
           type: string
           default: m_1

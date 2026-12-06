@@ -716,6 +716,15 @@ stays in the minimized review inventory. This reuses the owner-configured
 retention sweep; it does not change any tenant's retention period or hosted
 gate. Python compilation and import smoke checks plus `git diff --check` pass;
 tests were not run.
+
+**M3 Closed-Loop response privacy:** the shared API middleware now applies
+`Cache-Control: no-store` to Closed-Loop success responses and handled errors,
+including the hosted `503` hold. The OpenAPI route declarations and checked-in
+contract expose the header for `200`, `401`, `403`, `422`, and `503`, and the
+request contract now includes the exact source-binding input used by the grant
+gate. This closes a caching/contract visibility gap; it does not release the
+hosted routes. YAML parsing, Python compilation, and `git diff --check` pass;
+tests were not run.
 Provider operations already in flight still need settlement and local-cache
 reconciliation, so this change does not claim hosted revocation readiness or
 provider-side deletion.

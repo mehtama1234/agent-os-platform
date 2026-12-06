@@ -13,9 +13,37 @@ from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
 from .shadow_contract import PilotError
 
 HOSTED_PURPOSE_RESPONSES = {
+    200: {
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching tenant-scoped Closed-Loop records.",
+                "schema": {"type": "string", "const": "no-store"},
+            }
+        }
+    },
+    401: {
+        "model": PilotError,
+        "description": "Tenant credential required",
+        "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+    },
+    403: {
+        "model": PilotError,
+        "description": "Exact-purpose authorization or tenant scope is unavailable",
+        "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+    },
+    422: {
+        "description": "Validation Error",
+        "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+        "content": {
+            "application/json": {
+                "schema": {"$ref": "#/components/schemas/HTTPValidationError"}
+            }
+        },
+    },
     503: {
         "model": PilotError,
         "description": "Hosted closed-loop records are disabled until purpose-specific consent is enforced",
+        "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
     }
 }
 
