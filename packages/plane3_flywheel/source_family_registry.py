@@ -370,7 +370,10 @@ class SourceFamilyRegistry:
                 select(source_family_members).where(
                     source_family_members.c.tenant_id == tenant_id,
                     source_family_members.c.source_family_id == source_family_id,
-                ).order_by(source_family_members.c.product)
+                ).order_by(
+                    source_family_members.c.product,
+                    source_family_members.c.record_id,
+                )
             )
         ).mappings().all()
         withdrawal = (
