@@ -47,6 +47,7 @@ IMMUTABLE_DELETE_GUARDS = (
     ("product_artifact_tombstones", "product_artifact_tombstones_immutable_delete"),
     ("forgeproof_bundle_tombstones", "forgeproof_bundle_tombstones_immutable_delete"),
     ("vaultops_adjudication_tombstones", "vaultops_adjudication_tombstones_immutable_delete"),
+    ("vaultops_intent_tombstones", "vaultops_intent_tombstones_immutable"),
     (
         "vaultops_finance_outcome_tombstones",
         "vaultops_finance_outcome_tombstones_immutable_delete",

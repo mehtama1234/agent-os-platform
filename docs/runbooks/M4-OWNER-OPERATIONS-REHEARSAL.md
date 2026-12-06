@@ -274,8 +274,12 @@ applicable owner purge in dry-run mode first. Configure
 `--vaultops-recovery-retention-days TENANT=DAYS` only after the owner approves
 the horizon; without it, the combined report remains `not_configured`. This
 purges recovery-attempt telemetry only for terminal intents with expired leases
-and leaves refund intent/idempotency and charge-cap state intact. Review
-candidate counts and digest bindings. For VaultOps, also review
+and leaves refund intent/idempotency and charge-cap state intact. Configure
+`--vaultops-intent-retention-days TENANT=DAYS` only after separate accounting
+and legal approval. Its dry-run reports aged terminal payload candidates; apply
+replaces each payload with an immutable replay tombstone and preserves charge
+cap counters. Review candidate counts and digest bindings, and rehearse that the
+same claim returns 409 after purge. For VaultOps, also review
 `consent_bound_receipts_candidates` and its ID digest,
 `consent_bound_receipts_review_required`, and its review-candidate digest.
 Apply tombstones receipts bound to expired or withdrawn exact grants even when

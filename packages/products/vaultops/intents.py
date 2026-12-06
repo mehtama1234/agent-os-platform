@@ -16,6 +16,10 @@ ACTIVE_CAP_STATUSES = frozenset(
 )
 
 
+class IntentPurgedError(RuntimeError):
+    """A terminal intent was purged; its claim and idempotency key remain reserved."""
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -214,6 +218,21 @@ class IntentLedger:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS vaultops_intent_tombstones (
+                    tenant_id TEXT NOT NULL,
+                    intent_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    claim_key TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL,
+                    purged_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, intent_id),
+                    UNIQUE (tenant_id, idempotency_key),
+                    UNIQUE (tenant_id, claim_key)
+                )
+                """
+            )
 
     def claim_recovery_attempt(
         self,
@@ -405,14 +424,25 @@ class IntentLedger:
 
     def _persist_on_connection(self, conn, record: IntentRecord) -> None:
         claim_str, payload_json = self._payload(record)
-        conn.execute(
-            """
-            INSERT INTO vaultops_intents (intent_id, tenant_id, idempotency_key, claim_key, payload_json)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(tenant_id, intent_id) DO UPDATE SET payload_json = excluded.payload_json
-            """,
-            (record.intent_id, record.mandate.tenant_id, record.idempotency_key, claim_str, payload_json),
-        )
+        try:
+            conn.execute(
+                """
+                INSERT INTO vaultops_intents (intent_id, tenant_id, idempotency_key, claim_key, payload_json)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(tenant_id, intent_id) DO UPDATE SET payload_json = excluded.payload_json
+                """,
+                (record.intent_id, record.mandate.tenant_id, record.idempotency_key, claim_str, payload_json),
+            )
+        except Exception as exc:
+            self._raise_if_purged_identity(exc)
+            raise
+
+    @staticmethod
+    def _raise_if_purged_identity(exc: Exception) -> None:
+        if "retained no-replay tombstone" in str(exc):
+            raise IntentPurgedError(
+                "This claim has a retained no-replay tombstone; create a new authorized claim."
+            ) from exc
 
     def _insert_or_load(self, record: IntentRecord) -> tuple[IntentRecord, bool]:
         if self._database is None:
@@ -422,22 +452,35 @@ class IntentLedger:
 
     def _insert_record_on_connection(self, conn, record: IntentRecord) -> tuple[IntentRecord, bool]:
         claim_str, payload_json = self._payload(record)
-        inserted = conn.execute(
-            """
-            INSERT INTO vaultops_intents
-                (intent_id, tenant_id, idempotency_key, claim_key, payload_json)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT DO NOTHING
-            RETURNING intent_id
-            """,
-            (
-                record.intent_id,
-                record.mandate.tenant_id,
-                record.idempotency_key,
-                claim_str,
-                payload_json,
-            ),
+        tombstone = conn.execute(
+            "SELECT 1 FROM vaultops_intent_tombstones "
+            "WHERE tenant_id = ? AND (claim_key = ? OR idempotency_key = ?) LIMIT 1",
+            (record.mandate.tenant_id, claim_str, record.idempotency_key),
         ).fetchone()
+        if tombstone is not None:
+            raise IntentPurgedError(
+                "This claim has a retained no-replay tombstone; create a new authorized claim."
+            )
+        try:
+            inserted = conn.execute(
+                """
+                INSERT INTO vaultops_intents
+                    (intent_id, tenant_id, idempotency_key, claim_key, payload_json)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT DO NOTHING
+                RETURNING intent_id
+                """,
+                (
+                    record.intent_id,
+                    record.mandate.tenant_id,
+                    record.idempotency_key,
+                    claim_str,
+                    payload_json,
+                ),
+            ).fetchone()
+        except Exception as exc:
+            self._raise_if_purged_identity(exc)
+            raise
         if inserted is not None:
             return record, True
         existing = conn.execute(

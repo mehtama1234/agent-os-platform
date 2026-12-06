@@ -48,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "c0f071a22b33"
+SCHEMA_REVISION = "f01d9a7c2e46"
 
 metadata = MetaData()
 records = Table(
@@ -402,6 +402,20 @@ vaultops_recovery_attempts = Table(
     Column("last_outcome", String),
     Column("last_error_class", String),
     PrimaryKeyConstraint("tenant_id", "intent_id"),
+)
+
+vaultops_intent_tombstones = Table(
+    "vaultops_intent_tombstones",
+    metadata,
+    Column("tenant_id", String, nullable=False),
+    Column("intent_id", String, nullable=False),
+    Column("idempotency_key", String, nullable=False),
+    Column("claim_key", String, nullable=False),
+    Column("payload_sha256", String(64), nullable=False),
+    Column("purged_at", String(40), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "intent_id"),
+    UniqueConstraint("tenant_id", "idempotency_key"),
+    UniqueConstraint("tenant_id", "claim_key"),
 )
 
 tito_turns = Table(

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from packages.products.vaultops.chaos_provider import ChaosRefundProvider, VALID_FAULT_MODES
-from packages.products.vaultops.intents import IntentLedger, WriteMandate
+from packages.products.vaultops.intents import IntentLedger, IntentPurgedError, WriteMandate
 from packages.products.vaultops.reconciler import WriteReconciler
 
 NO_STORE_CONTROL_RESPONSE = {
@@ -342,7 +342,12 @@ def make_router(
             charge_amount_cents=body.charge_amount_cents,
         )
         _runtime.provider.set_fault_mode(body.fault_mode)
-        result = _runtime.reconciler.execute_refund(mandate=mandate, ticket_id=body.ticket_id, now=now)
+        try:
+            result = _runtime.reconciler.execute_refund(
+                mandate=mandate, ticket_id=body.ticket_id, now=now
+            )
+        except IntentPurgedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         enforced = _is_auth_enforced(request)
         return {
             "intent": result,

@@ -2,8 +2,8 @@
 
 The default mode is a dry run. Pass --apply only from the approved operations
 job after reviewing its output. This command does not delete backups or copies
-outside application stores. VaultOps recovery cleanup is restricted to stale
-attempt telemetry on terminal intents; refund intent and cap state is preserved.
+outside application stores. VaultOps intent cleanup preserves replay tombstones
+and cumulative charge-cap state.
 """
 
 from __future__ import annotations
@@ -22,7 +22,10 @@ from apps.api.tito_retention import (
 )
 from apps.api.vaultops_studies import purge_expired_studies
 from apps.api.telemetry import purge_legacy_study_telemetry
-from apps.api.vaultops_write_retention import purge_vaultops_recovery_attempts
+from apps.api.vaultops_write_retention import (
+    purge_vaultops_intents,
+    purge_vaultops_recovery_attempts,
+)
 from packages.core.database import Journal
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
@@ -47,6 +50,7 @@ async def run_purge(
     closed_loop_outcome_retention_days: dict[str, int] | None = None,
     legacy_study_telemetry_retention_days: dict[str, int] | None = None,
     vaultops_recovery_retention_days: dict[str, int] | None = None,
+    vaultops_intent_retention_days: dict[str, int] | None = None,
 ) -> dict:
     journal = Journal(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
@@ -58,6 +62,7 @@ async def run_purge(
     closed_loop_outcome_retention_days = closed_loop_outcome_retention_days or {}
     legacy_study_telemetry_retention_days = legacy_study_telemetry_retention_days or {}
     vaultops_recovery_retention_days = vaultops_recovery_retention_days or {}
+    vaultops_intent_retention_days = vaultops_intent_retention_days or {}
     reports = []
     try:
         await journal.open()
@@ -171,6 +176,19 @@ async def run_purge(
                             apply=apply,
                         )
                     )
+                intent_retention = vaultops_intent_retention_days.get(tenant_id)
+                if intent_retention is None:
+                    report["vaultops_intents"] = {
+                        "status": "not_configured",
+                        "detail": "Tenant-specific intent payload retention is required",
+                    }
+                else:
+                    report["vaultops_intents"] = await purge_vaultops_intents(
+                        journal.engine,
+                        tenant_id,
+                        retention_days=intent_retention,
+                        apply=apply,
+                    )
                 reports.append(report)
             except Exception as exc:
                 # Do not include database URLs, credentials, or row content in output.
@@ -204,6 +222,8 @@ async def run_purge(
         == "review_required"
         or report.get("vaultops_recovery_attempts", {}).get("status")
         in {"review_required", "not_configured"}
+        or report.get("vaultops_intents", {}).get("status")
+        in {"review_required", "not_configured"}
         for report in reports
     )
     return {
@@ -226,7 +246,8 @@ async def run_purge(
             "unbound or malformed TITO purpose lineage listed for review and left untouched",
             "successful local provider-call response payloads linked to expired TITO turns by exact upstream request ID",
             "unbound legacy VaultOps telemetry totals older than an explicit per-tenant horizon from migration time",
-            "terminal VaultOps recovery-attempt telemetry older than an explicit per-tenant horizon; pending intents, refund intents, idempotency records, and charge-cap counters are preserved",
+            "terminal VaultOps recovery-attempt telemetry older than an explicit per-tenant horizon",
+            "terminal VaultOps intent payloads older than an explicit per-tenant horizon, replaced with no-replay identity tombstones while charge-cap counters are preserved",
         ],
         "excluded_scope": [
             "other run_journal keys and application tables",
@@ -301,6 +322,12 @@ def main() -> int:
             "pending intent, idempotency, and charge-cap state is preserved."
         ),
     )
+    parser.add_argument(
+        "--vaultops-intent-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help="Approved per-tenant horizon for terminal VaultOps intent payloads; replay identity tombstones and charge-cap counters are retained.",
+    )
     args = parser.parse_args()
     raw_tenants = os.getenv("AGENT_TENANT_KEYS", "")
     database_url = os.getenv("DATABASE_URL", "")
@@ -355,6 +382,14 @@ def main() -> int:
             if tenant_id in recovery_retention:
                 parser.error("--vaultops-recovery-retention-days cannot repeat a tenant")
             recovery_retention[tenant_id] = int(raw_days)
+        intent_retention = {}
+        for item in args.vaultops_intent_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--vaultops-intent-retention-days must use TENANT=DAYS")
+            if tenant_id in intent_retention:
+                parser.error("--vaultops-intent-retention-days cannot repeat a tenant")
+            intent_retention[tenant_id] = int(raw_days)
         try:
             forgeproof_retention = json.loads(
                 os.getenv("FORGEPROOF_RETENTION_DAYS", "{}")
@@ -387,6 +422,7 @@ def main() -> int:
         or set(closed_loop_outcome_retention) - set(tenants)
         or set(legacy_telemetry_retention) - set(tenants)
         or set(recovery_retention) - set(tenants)
+        or set(intent_retention) - set(tenants)
     ):
         parser.error(
             "retention tenant keys must exist in AGENT_TENANT_KEYS"
@@ -404,6 +440,7 @@ def main() -> int:
                 closed_loop_outcome_retention_days=closed_loop_outcome_retention,
                 legacy_study_telemetry_retention_days=legacy_telemetry_retention,
                 vaultops_recovery_retention_days=recovery_retention,
+                vaultops_intent_retention_days=intent_retention,
             )
         )
     except Exception as exc:

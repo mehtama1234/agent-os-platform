@@ -167,6 +167,8 @@ Repo-only connector increment: the read-only Zendesk/Stripe import bundle now re
 
 Repo-only M4 rehearsal increment: `scripts.run_m4_synthetic_rehearsal` runs the selected connector/import, provisioning, SLO, kill/outbox, consent/withdrawal, retention, restore-quarantine, and pilot-smoke checks from one clean commit. It strips database/provider credentials from subprocesses and emits a mode-0600 evidence receipt outside the repository, bound to the commit and Alembic head. Its result explicitly leaves hosted readiness and external gates unassessed; the runbook records the required owner actions.
 
+Repo-only retention increment (ADR-089): aged terminal VaultOps intent payloads can now be purged to tenant-scoped immutable no-replay tombstones with an explicit per-tenant policy, while charge-cap counters remain intact. The dry-run/apply command is implemented but not scheduled; real PostgreSQL staging rehearsal, accounting/legal approval, and external-copy deletion evidence remain open.
+
 ### M5 — First externally verified delegation
 
 **Visionary bend:** move from a pilot kit that is safe to operate to one bounded workflow whose value and limits an outside operator can verify. The durable advantage is not more autonomous behavior. It is the ability to grant narrow authority, connect each decision to source evidence, confirm the real outcome, expose disagreement, and withdraw the grant without losing control.
