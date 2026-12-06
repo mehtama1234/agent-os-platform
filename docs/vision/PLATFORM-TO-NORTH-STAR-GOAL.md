@@ -1248,3 +1248,9 @@ credential-stripped environment and records only command/output digests. This
 binds migration-chain rendering to the rehearsal's commit and schema head
 without claiming DDL execution or live RLS evidence. Both offline renderers and
 static compilation passed; the full rehearsal was not run.
+
+**M4 Closed-Loop source-pair operator procedure:** updated the owner rehearsal
+for ADR-109's six-member VaultOps family shape. It now specifies the cohort
+member, exact support/billing source members, separate evaluation and retention
+grants, verifier matching, and the external evidence still required. Hosted
+Closed-Loop routes remain held; no partner or provider evidence is claimed.

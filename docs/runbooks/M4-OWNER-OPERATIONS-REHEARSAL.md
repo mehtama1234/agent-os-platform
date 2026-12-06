@@ -156,6 +156,22 @@ registry is an owner attestation; it does not prove source authority or
 provider export completeness. Never place source documents or agreement text
 in this repository or in the protected operations record.
 
+For a Closed-Loop VaultOps cycle, register the four product records plus two
+additional VaultOps source members. The four records include one VaultOps
+cohort member with no `source_ref` or `source_sha256`; the two additional
+members bind the support and billing snapshots. The source members' opaque
+references and SHA-256 values must match the exact exports used for the cycle;
+their record IDs, record digests, and versions identify the corresponding
+VaultOps records. Obtain
+separate active evaluation and retention grants for each exact support and
+billing snapshot. The verifier must resolve the four product records and
+match both VaultOps source bindings to the registered pair before accepting
+the cycle. A four-member family remains valid for workflows that do not use
+this source pair. Registration is an owner claim: verify provider scope,
+consecutive-cohort completeness, and purpose authority separately. Keep
+Closed-Loop hosted routes held until the owner rehearsal and external evidence
+gates are satisfied.
+
 ### 4. Verify service alert fire, delivery, recovery, and retry
 
 Configure tenant-approved `PILOT_SLO_THRESHOLDS` and an HTTPS receiver with an
