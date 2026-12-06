@@ -75,8 +75,15 @@ _logger = logging.getLogger(__name__)
 
 
 def live_recovery_provider_ready() -> bool:
-    """The chaos provider is a test fixture, never a production dispatcher."""
-    return not isinstance(_runtime.provider, ChaosRefundProvider)
+    """Require an explicitly qualified adapter, never just a non-simulator object."""
+    provider = _runtime.provider
+    return (
+        not isinstance(provider, ChaosRefundProvider)
+        and getattr(provider, "hosted_write_qualified", False) is True
+        and getattr(provider, "authoritative_readback", False) is True
+        and callable(getattr(provider, "create_refund", None))
+        and callable(getattr(provider, "get_refund", None))
+    )
 
 
 def reset_write_runtime(db_url: str | None = None) -> None:
