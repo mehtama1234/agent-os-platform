@@ -695,6 +695,16 @@ and common error responses, with runtime middleware covering all route
 responses. An owner-only mode-0600 export now maps pending run/turn/request IDs
 to local provider-call states without exposing them in the API response.
 Static Python compilation and `git diff --check` pass; tests were not run.
+
+**M3 Closed-Loop withdrawal reconciliation:** source-family withdrawal now
+transitions any family-bound `dispatching` intent to durable
+`review_required`, and marks completed execution intents `grant_revoked` as
+their cycle artifacts are purged. The withdrawal response includes a minimized
+count and digest for ambiguous provider outcomes, and keeps cleanup status at
+`review_required` until an operator reconciles those intents. This blocks
+replay after withdrawal without discarding evidence needed to resolve whether a
+provider action completed. Python compilation and whitespace checks pass;
+tests were not run.
 Provider operations already in flight still need settlement and local-cache
 reconciliation, so this change does not claim hosted revocation readiness or
 provider-side deletion.

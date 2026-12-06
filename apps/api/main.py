@@ -1294,12 +1294,25 @@ def create_app(url=None, access=None):
                 "lineage_review_candidate_ids_sha256"
             ],
         }
+        registration["closed_loop_execution_intent_review"] = {
+            "status": (
+                "review_required"
+                if closed_loop_purge.get("in_flight_intents_review_count", 0)
+                else "clear"
+            ),
+            "candidate_count": closed_loop_purge.get("in_flight_intents_review_count", 0),
+            "candidate_ids_sha256": closed_loop_purge.get(
+                "in_flight_intents_review_ids_sha256",
+                hashlib.sha256(b"[]").hexdigest(),
+            ),
+        }
         registration["withdrawal_cleanup_status"] = (
             "review_required"
             if cleanup_failures
             or trajectory_purge["status"] != "complete"
             or split_purge["status"] != "complete"
             or closed_loop_purge["lineage_review_candidate_count"]
+            or closed_loop_purge.get("in_flight_intents_review_count", 0)
             else "complete"
         )
         registration["withdrawal_cleanup_failed_components"] = sorted(

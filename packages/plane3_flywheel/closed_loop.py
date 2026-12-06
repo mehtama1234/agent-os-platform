@@ -627,12 +627,13 @@ class ClosedLoopOrchestrator:
     def purge_for_source_family(
         self, tenant_id: str, source_family_id: str
     ) -> dict[str, Any]:
-        """Purge bound cycles after withdrawal and report unbound cycles for review."""
+        """Purge withdrawn-family cycles and quarantine ambiguous execution intents."""
         if not isinstance(source_family_id, str) or not source_family_id.strip():
             raise ValueError("source_family_id is required")
         now = datetime.now(timezone.utc).isoformat()
         purged_ids = []
         review_ids = []
+        in_flight_review_ids = []
         with self._connect(tenant_id) as conn:
             lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
             registered = conn.execute(
@@ -647,6 +648,32 @@ class ClosedLoopOrchestrator:
             ).fetchone()
             if registered is None or withdrawn is None:
                 raise ValueError("Closed-Loop family purge requires a registered withdrawn family")
+
+            intents = conn.execute(
+                "SELECT cycle_id, status FROM closed_loop_execution_intents "
+                "WHERE tenant_id = ? AND source_family_id = ?",
+                (tenant_id, source_family_id),
+            ).fetchall()
+            for intent in intents:
+                if intent["status"] == "dispatching":
+                    changed = conn.execute(
+                        "UPDATE closed_loop_execution_intents SET status = 'review_required', "
+                        "updated_at = ? WHERE tenant_id = ? AND cycle_id = ? "
+                        "AND status = 'dispatching'",
+                        (now, tenant_id, intent["cycle_id"]),
+                    )
+                    if changed.rowcount != 1:
+                        raise RuntimeError(
+                            "Closed-Loop family withdrawal lost an execution intent race"
+                        )
+                    in_flight_review_ids.append(intent["cycle_id"])
+                elif intent["status"] == "completed":
+                    conn.execute(
+                        "UPDATE closed_loop_execution_intents SET status = 'grant_revoked', "
+                        "updated_at = ? WHERE tenant_id = ? AND cycle_id = ? "
+                        "AND status = 'completed'",
+                        (now, tenant_id, intent["cycle_id"]),
+                    )
 
             unbound = conn.execute(
                 "SELECT cycle_id FROM closed_loop_cycles "
@@ -700,6 +727,10 @@ class ClosedLoopOrchestrator:
             "lineage_review_candidate_count": len(review_ids),
             "lineage_review_candidate_ids_sha256": sha256(
                 json.dumps(sorted(review_ids), separators=(",", ":")).encode()
+            ).hexdigest(),
+            "in_flight_intents_review_count": len(in_flight_review_ids),
+            "in_flight_intents_review_ids_sha256": sha256(
+                json.dumps(sorted(in_flight_review_ids), separators=(",", ":")).encode()
             ).hexdigest(),
         }
 
