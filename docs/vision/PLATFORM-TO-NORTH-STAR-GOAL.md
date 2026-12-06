@@ -705,6 +705,17 @@ count and digest for ambiguous provider outcomes, and keeps cleanup status at
 replay after withdrawal without discarding evidence needed to resolve whether a
 provider action completed. Python compilation and whitespace checks pass;
 tests were not run.
+
+**M3 Closed-Loop grant-expiry retention:** the existing product-artifact sweep
+now validates each cycle's exact source-family member snapshots and grant
+bindings, then immediately purges cycles whose bound evaluation or retention
+grant is withdrawn or expired. It writes immutable artifact tombstones and
+marks the completed execution intent `grant_revoked`, even when the normal
+artifact retention deadline has not arrived. Malformed or unverifiable lineage
+stays in the minimized review inventory. This reuses the owner-configured
+retention sweep; it does not change any tenant's retention period or hosted
+gate. Python compilation and import smoke checks plus `git diff --check` pass;
+tests were not run.
 Provider operations already in flight still need settlement and local-cache
 reconciliation, so this change does not claim hosted revocation readiness or
 provider-side deletion.
@@ -762,10 +773,10 @@ reads recheck grant status, and grant withdrawal purges matching cycles to
 immutable ID-reuse tombstones while quarantining matching in-flight intents for
 review. Authenticated hosted run/read routes return `503` until the full
 lifecycle gate is cleared. Python compilation, migration-head resolution, and
-`git diff --check` pass; tests were not run. Remaining repository work includes
-grant-expiry purge/recovery, restore quarantine for execution intents and
-cycles, and complete source-family withdrawal reconciliation for in-flight
-work. This does not authorize a hosted release or establish partner evidence.
+`git diff --check` pass; tests were not run. At that increment, restore,
+withdrawal, and grant-expiry reconciliation remained open; subsequent M3
+increments below record the repository-side work. The hosted route remains
+held, and no partner evidence is implied.
 
 **M3 Closed-Loop restore quarantine:** PostgreSQL backup verification now checks
 each persisted cycle against the exact two VaultOps source-family members and
