@@ -193,6 +193,22 @@ def main() -> int:
 
     env = _safe_test_environment()
     stage_results = []
+    for hosted_environment in ("staging", "production"):
+        command = [
+            sys.executable,
+            "-m",
+            "scripts.audit_hosted_route_matrix",
+            "--environment",
+            hosted_environment,
+        ]
+        stage_results.append(
+            _stage_record(
+                f"hosted_route_matrix_{hosted_environment}",
+                command,
+                env,
+                scope=["live OpenAPI and checked-in contract parity", hosted_environment],
+            )
+        )
     for stage in STAGES:
         stage_results.append(
             _stage_record(

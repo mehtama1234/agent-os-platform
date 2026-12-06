@@ -1214,3 +1214,12 @@ purpose operations and prepare pairs, explicit tenant/control routes, and the
 single-record revoke/interrupt controls bypass the hold. A route added outside
 the reviewed surface cannot inherit hosted access. Python compilation and
 whitespace checks passed; tests were not run.
+
+**M3 hosted route contract matrix (ADR-103):** added a JSON audit that compares
+every live API operation with the checked-in contract and verifies held 503,
+no-store, and exact-purpose/prepare response declarations for staging and
+production. It found six stale run/job path aliases in the contract; removing
+them restored parity at 95/95 operations. The M4 synthetic rehearsal now
+captures audit exit status and output digests for both environments. Both
+matrix audits, static compilation, and whitespace checks passed; the rehearsal
+test suite was not run.
