@@ -1098,6 +1098,7 @@ sweep now accepts an explicit per-tenant horizon and dry-runs/applies cleanup of
 expired terminal release evaluations. Active releases and pending operations
 remain untouched and require review; purged evaluations retain compact
 no-reuse tombstones, while history and invalidation references are redacted.
-This does not expire the routing event chronology itself or change hosted route
-gates. Python compilation, CLI help, and whitespace checks passed; tests and a
-live database rehearsal were not run.
+The OpenAPI contract documents the `410` retention-expiry behavior. This does
+not expire the routing event chronology itself or change hosted route gates.
+Python compilation, CLI help, and whitespace checks passed; tests and a live
+database rehearsal were not run.

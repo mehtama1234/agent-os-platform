@@ -1192,7 +1192,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '410':
-          description: Release evaluation was purged after source revocation
+          description: Release evaluation payload was purged after retention expiry or source revocation
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'
@@ -1282,7 +1282,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '410':
-          description: Release evaluation was purged after source revocation
+          description: Release evaluation payload was purged after retention expiry or source revocation
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'

@@ -225,7 +225,12 @@ async def purge_expired_release_evaluations(
             if timestamp > cutoff:
                 continue
             evaluation_id = document.get("evaluation_id")
-            if not isinstance(evaluation_id, str) or row.id != "release-" + evaluation_id:
+            if (
+                not isinstance(evaluation_id, str)
+                or len(evaluation_id) != 32
+                or any(char not in "0123456789abcdef" for char in evaluation_id)
+                or row.id != "release-" + evaluation_id
+            ):
                 invalid_evaluation_metadata += 1
                 continue
             if document.get("status") == "pending":
