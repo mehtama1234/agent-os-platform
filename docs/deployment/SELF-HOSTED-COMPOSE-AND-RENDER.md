@@ -72,7 +72,20 @@ The blueprint also defines `agent-os-tito-shim`, a separately authenticated HTTP
 
 ### Tenant credential provisioning
 
-Generate a tenant credential bundle outside the repository with `python3 scripts/provision_tenant.py --tenant-id partner-one --operator Coordinator --operator Reviewer --operator PartnerOwner --release-operator Coordinator --cohort-source-owner PartnerOwner --output /secure/pilot-secrets/partner-one.json`. The command creates unique 32-byte URL-safe credentials, requires a named release operator, refuses to overwrite files, sets mode 0600, and prints no tokens. Merge `tenant_keys` into the protected `AGENT_TENANT_KEYS` map, `release_operators` into `VAULTOPS_RELEASE_OPERATORS`, and `cohort_source_owners` into `VAULTOPS_COHORT_SOURCE_OWNERS`; add reviewer names to `VAULTOPS_STUDY_REVIEWERS` only when an independent reviewer is approved. The source-coverage owner must also be added to `AGENT_TENANT_KEYS` and kept distinct from reviewers and finance adjudicators. Set `AGENT_PURPOSE_GRANTORS` to a tenant-to-operator-name mapping only after the partner's data authority has been recorded; its names must match entries in `AGENT_TENANT_KEYS`. That mapping authorizes grant ledger writes, but it does not establish legal authority or enable hosted data routes. Load the merged values through the deployment secret manager, validate hosted configuration, then securely delete the temporary file. The helper does not provision a tenant in Render or replace secret-store access control.
+Generate a tenant credential bundle outside the repository with `python3 scripts/provision_tenant.py --tenant-id partner-one --operator Coordinator --operator Reviewer --operator FinanceOwner --operator PartnerOwner --release-operator Coordinator --cohort-source-owner PartnerOwner --output /secure/pilot-secrets/partner-one.json`. The command creates unique 32-byte URL-safe credentials, requires a named release operator, refuses to overwrite files, sets mode 0600, and prints no tokens. Use `scripts.prepare_tenant_secret_config` below to merge the tenant keys and named release, source-coverage, reviewer, and finance-adjudicator roles into the approved maps. Set `AGENT_PURPOSE_GRANTORS` for a tenant only after the partner's data authority has been recorded; its names must match entries in `AGENT_TENANT_KEYS`. That mapping authorizes grant ledger writes, but it does not establish legal authority or enable hosted data routes. Upload the generated maps through the deployment secret manager, validate hosted configuration, then securely delete the temporary files. These helpers do not provision a tenant in Render or replace secret-store access control.
+
+To avoid hand-editing role maps, prepare an offline JSON payload for the supported role-map variables. For an initial tenant, omit `--existing-config`; for subsequent tenants, provide a protected JSON file containing the current values of `AGENT_TENANT_KEYS`, `VAULTOPS_RELEASE_OPERATORS`, `VAULTOPS_COHORT_SOURCE_OWNERS`, `VAULTOPS_STUDY_REVIEWERS`, `VAULTOPS_FINANCE_ADJUDICATORS`, and `AGENT_PURPOSE_GRANTORS`:
+
+```sh
+python3 -m scripts.prepare_tenant_secret_config \
+  --tenant-credentials /secure/pilot-secrets/partner-one.json \
+  --existing-config /secure/pilot-secrets/role-maps.json \
+  --reviewer Reviewer \
+  --finance-adjudicator FinanceOwner \
+  --output /secure/pilot-secrets/role-maps-next.json
+```
+
+The command validates unique credentials, provisioned role identities, and separation between routing reviewers, finance adjudicators, and source-coverage owners. It writes a new mode-0600 file and never prints tokens or overwrites the existing config. Upload the result through the approved secret-manager process, merge it with unrelated service secrets there, and securely remove the temporary local files. Purpose-grantor entries for a new tenant are intentionally omitted until the partner authority record is approved; the command does not create hosted tenants or call a secret manager.
 
 Before the first deploy, configure these service values in Render:
 

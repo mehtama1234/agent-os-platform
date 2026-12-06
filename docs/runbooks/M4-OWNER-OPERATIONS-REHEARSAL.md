@@ -71,7 +71,8 @@ accept partner records while authority, retention, and source scope are open.
 ### 2. Provision isolated tenant access
 
 Run the provisioning module from the operations host, writing new
-credentials into the approved secret location. Verify runtime and reviewer
+credentials into a protected temporary directory outside the repository.
+Verify runtime and reviewer
 credentials are distinct and that no generated value appears in terminal
 transcripts or repository files. Exercise one authorized tenant session and
 one wrong-tenant read/write.
@@ -80,13 +81,35 @@ one wrong-tenant read/write.
 python3 -m scripts.provision_tenant \
   --tenant-id "$PILOT_TENANT_ID" \
   --operator "$PILOT_OPERATOR_ID" \
+  --operator "$PILOT_REVIEWER_ID" \
+  --operator "$PILOT_FINANCE_ADJUDICATOR_ID" \
+  --operator "$PILOT_SOURCE_OWNER_ID" \
   --release-operator "$PILOT_RELEASE_OPERATOR_ID" \
+  --cohort-source-owner "$PILOT_SOURCE_OWNER_ID" \
   --output "$PILOT_CREDENTIALS_FILE"
+
+python3 -m scripts.prepare_tenant_secret_config \
+  --tenant-credentials "$PILOT_CREDENTIALS_FILE" \
+  --existing-config "$PILOT_ROLE_MAPS_FILE" \
+  --reviewer "$PILOT_REVIEWER_ID" \
+  --finance-adjudicator "$PILOT_FINANCE_ADJUDICATOR_ID" \
+  --output "$PILOT_ROLE_MAPS_NEXT_FILE"
 ```
 
-Expected result: authorized access works; cross-tenant access is denied; the
-wrong-tenant probe creates no state. Revoke and replace credentials before any
-real-data trial if any credential was exposed.
+The second command validates and emits only the supported role maps, outside
+the repository with mode 0600. Upload the output to the approved secret manager
+through its normal review process; merge unrelated service secrets there.
+Purpose grantors remain absent for a new tenant until written data authority is
+recorded. For an initial tenant with no existing role-map file, omit the
+`--existing-config` line. Set `PILOT_RELEASE_OPERATOR_ID` to one of the named
+operators generated above; keep the source owner, reviewer, and finance
+adjudicator identities distinct.
+
+Expected result: role identities are present in the tenant credential map,
+credentials are unique, and source owner, reviewer, and finance adjudicator
+are distinct. After secret upload, authorized access works; cross-tenant access
+is denied; the wrong-tenant probe creates no state. Revoke and replace
+credentials before any real-data trial if any credential was exposed.
 
 ### 3. Confirm read-only support and billing source boundaries
 
