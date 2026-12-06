@@ -282,6 +282,7 @@ def build_recovery_manifest(
                 "expired CiteDesk query-use rows and generated digest tombstones",
                 "purpose-bound generic run payloads purged for family/grant withdrawal or expiry",
                 "restored purpose-bound run lineage revalidated before restricted runtime access",
+                "expired Closed-Loop and Fast-Loop artifacts deleted to product-artifact tombstones",
             ],
             "intent_count": invariant_report["intent_count"],
             "recovery_attempt_count": invariant_report["recovery_attempt_count"],
@@ -362,6 +363,27 @@ def build_recovery_manifest(
             ),
             "closed_loop_cycles_purged": quarantine_report.get(
                 "closed_loop_cycles_purged", 0
+            ),
+            "closed_loop_retention_purged": quarantine_report.get(
+                "closed_loop_retention_purged", 0
+            ),
+            "closed_loop_retention_candidates": quarantine_report.get(
+                "closed_loop_retention_candidates", 0
+            ),
+            "fast_loop_patches_purged": quarantine_report.get(
+                "fast_loop_patches_purged", 0
+            ),
+            "fast_loop_patch_retention_candidates": quarantine_report.get(
+                "fast_loop_patch_retention_candidates", 0
+            ),
+            "product_artifact_retention_missing_policy": quarantine_report.get(
+                "product_artifact_retention_missing_policy", 0
+            ),
+            "product_artifact_retention_invalid_deadlines": quarantine_report.get(
+                "product_artifact_retention_invalid_deadlines", 0
+            ),
+            "product_artifact_retention_purged_ids_sha256": quarantine_report.get(
+                "product_artifact_retention_purged_ids_sha256"
             ),
             "closed_loop_outcome_events_purged": quarantine_report.get(
                 "closed_loop_outcome_events_purged", 0
@@ -450,6 +472,7 @@ def _tenant_fingerprint(
     quarantined_closed_loop_intent_ids: dict[str, set[str]] | None = None,
     quarantined_purpose_use_ids: dict[str, set[str]] | None = None,
     quarantined_purpose_run_ids: dict[str, set[str]] | None = None,
+    quarantined_product_artifact_ids: dict[str, dict[str, set[str]]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
     from psycopg import sql
@@ -500,6 +523,24 @@ def _tenant_fingerprint(
                             and row[1] == "purpose_bound_runs"
                             and row[2]
                             in (quarantined_purpose_run_ids or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        quarantined_artifact_ids = (quarantined_product_artifact_ids or {}).get(
+                            tenant_id, {}
+                        )
+                        if table_name in {"closed_loop_cycles", "fast_loop_patches"}:
+                            artifact_id_column = (
+                                "cycle_id" if table_name == "closed_loop_cycles" else "patch_id"
+                            )
+                            if row[columns.index(artifact_id_column)] in quarantined_artifact_ids.get(
+                                table_name, set()
+                            ):
+                                continue
+                        if (
+                            table_name == "product_artifact_tombstones"
+                            and len(row) > 2
+                            and row[1] in {"closed_loop_cycles", "fast_loop_patches"}
+                            and row[2] in quarantined_artifact_ids.get(row[1], set())
                         ):
                             continue
                         if (
@@ -1504,6 +1545,113 @@ def _purge_restored_purpose_bound_runs(
         "purpose_bound_run_invalid_lineage_count": sum(
             report["invalid_lineage_count"] for report in reports
         ),
+    }
+
+
+def _purge_restored_expired_product_artifacts(
+    admin_url: str,
+    database: str,
+    *,
+    tenant_ids: list[str],
+    apply: bool,
+) -> dict:
+    """Reconcile expired Closed-Loop and Fast-Loop artifacts before restore release."""
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from packages.plane3_flywheel.retention import purge_expired_product_artifacts
+    from apps.api.runtime_config import validate_product_artifact_retention_days
+
+    url = make_url(admin_url).set(drivername="postgresql+asyncpg", database=database)
+    engine = create_async_engine(url)
+    reports = []
+    quarantined_ids: dict[str, dict[str, set[str]]] = {}
+    try:
+        retention_policy = json.loads(os.getenv("PRODUCT_ARTIFACT_RETENTION_DAYS", "{}"))
+    except json.JSONDecodeError as exc:
+        raise ValueError("PRODUCT_ARTIFACT_RETENTION_DAYS must be valid JSON") from exc
+    validate_product_artifact_retention_days(retention_policy, tenant_ids)
+
+    async def purge_all():
+        try:
+            for tenant in sorted(set(tenant_ids)):
+                with _connect_pg(admin_url, database) as connection:
+                    before = set(connection.execute(
+                        "SELECT artifact_kind, artifact_id FROM product_artifact_tombstones "
+                        "WHERE tenant_id = %s AND artifact_kind = ANY(%s)",
+                        (tenant, ["closed_loop_cycles", "fast_loop_patches"]),
+                    ).fetchall())
+                report = await purge_expired_product_artifacts(
+                    engine,
+                    tenant,
+                    retention_days=retention_policy.get(tenant),
+                    apply=apply,
+                )
+                if apply and report["lineage_review"]["status"] == "review_required":
+                    raise RuntimeError(
+                        "restore quarantine found product artifacts requiring lineage review"
+                    )
+                if apply and report["purged_count"] != report["candidate_count"]:
+                    raise RuntimeError(
+                        "restore quarantine could not purge all expired product artifacts"
+                    )
+                with _connect_pg(admin_url, database) as connection:
+                    after = set(connection.execute(
+                        "SELECT artifact_kind, artifact_id FROM product_artifact_tombstones "
+                        "WHERE tenant_id = %s AND artifact_kind = ANY(%s)",
+                        (tenant, ["closed_loop_cycles", "fast_loop_patches"]),
+                    ).fetchall())
+                created = after - before
+                if apply and len(created) != report["purged_count"]:
+                    raise RuntimeError(
+                        "restore quarantine product-artifact tombstone count did not match purges"
+                    )
+                for kind, artifact_id in created:
+                    quarantined_ids.setdefault(tenant, {}).setdefault(kind, set()).add(
+                        artifact_id
+                    )
+                reports.append(report)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(purge_all())
+    by_kind = {
+        kind: sum(report["candidate_kinds"].get(kind, 0) for report in reports)
+        for kind in ("closed_loop_cycles", "fast_loop_patches")
+    }
+    purged_by_kind = {
+        kind: sum(
+            len(ids.get(kind, set())) for ids in quarantined_ids.values()
+        )
+        for kind in ("closed_loop_cycles", "fast_loop_patches")
+    }
+    purged_ids_digest = hashlib.sha256(
+        json.dumps(
+            sorted(
+                (
+                    hashlib.sha256(tenant.encode()).hexdigest(),
+                    kind,
+                    hashlib.sha256(artifact_id.encode()).hexdigest(),
+                )
+                for tenant, artifacts in quarantined_ids.items()
+                for kind, artifact_ids in artifacts.items()
+                for artifact_id in artifact_ids
+            ),
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+    return {
+        "closed_loop_retention_candidates": by_kind["closed_loop_cycles"],
+        "closed_loop_retention_purged": purged_by_kind["closed_loop_cycles"],
+        "fast_loop_patch_retention_candidates": by_kind["fast_loop_patches"],
+        "fast_loop_patches_purged": purged_by_kind["fast_loop_patches"],
+        "product_artifact_retention_missing_policy": sum(
+            report["missing_policy"] for report in reports
+        ),
+        "product_artifact_retention_invalid_deadlines": sum(
+            report["invalid_deadline_or_created_at"] for report in reports
+        ),
+        "product_artifact_retention_purged_ids_sha256": purged_ids_digest,
+        "quarantined_product_artifact_ids": quarantined_ids,
     }
 
 
@@ -3273,6 +3421,10 @@ def main() -> int:
                 args.admin_url, scratch, tenant_ids=tenants, apply=True
             )
             quarantine_report.update(purpose_run_quarantine)
+            product_artifact_quarantine = _purge_restored_expired_product_artifacts(
+                args.admin_url, scratch, tenant_ids=tenants, apply=True
+            )
+            quarantine_report.update(product_artifact_quarantine)
             lifecycle_report = _verify_restored_training_lifecycle(
                 args.admin_url, scratch
             )
@@ -3319,6 +3471,9 @@ def main() -> int:
                 ),
                 quarantined_purpose_run_ids=quarantine_report.get(
                     "quarantined_purpose_run_ids", {}
+                ),
+                quarantined_product_artifact_ids=quarantine_report.get(
+                    "quarantined_product_artifact_ids", {}
                 ),
             )
             _quarantine_scratch_access(
@@ -3367,6 +3522,9 @@ def main() -> int:
                 ),
                 quarantined_purpose_run_ids=quarantine_report.get(
                     "quarantined_purpose_run_ids", {}
+                ),
+                quarantined_product_artifact_ids=quarantine_report.get(
+                    "quarantined_product_artifact_ids", {}
                 ),
             )
             if restored_state != expected_state:

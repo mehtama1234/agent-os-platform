@@ -765,6 +765,15 @@ well-formed retention deadline and an existing tombstone; the patch ID reuse
 guard remains active. The optimizer uses only the frozen repository benchmark,
 so no customer source grant is inferred from it and hosted routes remain held.
 
+**M3 restore retention reconciliation:** PostgreSQL backup verification now
+applies the approved per-tenant product-artifact retention map to restored
+Closed-Loop and Fast-Loop rows before releasing scratch access. Expired rows are
+deleted to tombstones, tombstone counts must match deletions, and newly
+quarantined IDs are excluded from source/restore fingerprint parity. Missing
+tenant policy is reported for owner action; malformed policy, invalid lineage,
+or an incomplete purge keeps verification closed. Static compilation and
+`git diff --check` pass; tests were not run.
+
 **M3 Closed-Loop recovery link:** each persisted authorization intent now stores
 the exact VaultOps idempotency key before the provider call. The key links an
 ambiguous cycle to its durable VaultOps ledger intent after a process restart;
