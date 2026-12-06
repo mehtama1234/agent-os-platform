@@ -1275,3 +1275,11 @@ resolution whenever server verification is unavailable. This makes missing
 consent, stale lineage, and the unavailable verification context visible in
 cohort accounting without promoting submitted claims into evidence. No hosted
 release or external gate changes.
+
+**M4 external gate handoff:** the synthetic rehearsal receipt now enumerates
+the exact owner actions for hosted PostgreSQL deployment/recovery, deployed
+route and stop evidence, source authority/coverage, alert/on-call, deletion
+across external copies, conditional TITO and ForgeProof qualifications, and the
+partner study. Every gate remains `not_run`; provider capabilities are marked
+conditional on their workflow, and the synthetic receipt makes no readiness
+claim.

@@ -56,6 +56,50 @@ STAGES = (
     ),
 )
 SUMMARY = re.compile(r"(?P<summary>(?:\d+ (?:passed|failed|error|skipped|xfailed|xpassed|warning)s?[, ]*)+)")
+EXTERNAL_GATES = (
+    {
+        "gate": "hosted_postgres_deployment_and_recovery",
+        "status": "not_run",
+        "owner_action": "Account owner provisions an approved disposable PostgreSQL target with restricted service/operator roles; operator applies migrations and demonstrates forced RLS, cross-tenant denial, backup custody, and restore on the deployed revision.",
+    },
+    {
+        "gate": "deployed_route_and_stop_controls",
+        "status": "not_run",
+        "owner_action": "Account owner deploys the reviewed revision; operator captures live positive/negative route matrix results, no-store behavior, held-route denials, and stop/recovery/escalation evidence.",
+    },
+    {
+        "gate": "source_authority_and_coverage",
+        "status": "not_run",
+        "owner_action": "Account owner authorizes exact read-only provider scopes and supplies export/completeness evidence for the eligible and consecutive source populations, including extraction windows and freshness.",
+    },
+    {
+        "gate": "alert_receiver_and_on_call",
+        "status": "not_run",
+        "owner_action": "Account owner supplies an approved receiver and secret custody; named on-call owner acknowledges a live alert and records the stop/escalation and recovery exercise.",
+    },
+    {
+        "gate": "external_copy_deletion",
+        "status": "not_run",
+        "owner_action": "Account owner inventories source providers, backups, logs, exports, and derived artifacts; each custodian returns deletion or retention evidence and an independent reviewer reconciles it against the inventory.",
+    },
+    {
+        "gate": "exact_token_inference_qualification",
+        "status": "not_run",
+        "conditional": "Required only when a TITO learning workflow is proposed.",
+        "owner_action": "Operator pins the provider/model and records exact sampled token IDs/logprobs, retry and no-resample behavior, latency, cost, and retention evidence.",
+    },
+    {
+        "gate": "hostile_code_sandbox_qualification",
+        "status": "not_run",
+        "conditional": "Required only when ForgeProof executes untrusted code.",
+        "owner_action": "Operator runs an approved hostile-code qualification covering privilege, egress, credentials, resource limits, timeout, cleanup, identity, and artifact handling, with security signoff.",
+    },
+    {
+        "gate": "partner_study",
+        "status": "not_run",
+        "owner_action": "Partner owner authorizes purpose and retention terms and names an independent finance adjudicator; operator freezes the consecutive cohort and protocol, then records held-out baseline comparison, denominator, reviewer time, cost, deletion rehearsal, and continue/stop decision.",
+    },
+)
 
 
 def _run(args: list[str], env: dict[str, str], *, timeout: int = 900) -> tuple[int, str, str]:
@@ -164,12 +208,7 @@ def build_rehearsal_report(*, commit: str, branch: str, heads: list[str], stages
         "stages": stages,
         "repo_synthetic_status": "pass" if all(stage["status"] == "pass" for stage in stages) else "fail",
         "hosted_field_readiness": "not_assessed",
-        "external_gates": [
-            {"gate": "hosted_postgres_restore", "status": "not_run", "owner_action": "Account owner supplies an approved disposable PostgreSQL target and reviews archive custody."},
-            {"gate": "source_authority_and_coverage", "status": "not_run", "owner_action": "Account owner approves exact read-only scopes and proves consecutive-cohort completeness."},
-            {"gate": "alert_receiver_and_on_call", "status": "not_run", "owner_action": "Account owner supplies an approved receiver, secret custody, and named on-call acknowledgment."},
-            {"gate": "partner_study", "status": "not_run", "owner_action": "Partner authorizes the cohort, purpose, retention, and independent adjudicator."},
-        ],
+        "external_gates": [dict(gate) for gate in EXTERNAL_GATES],
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     canonical = json.dumps(report, sort_keys=True, separators=(",", ":"))
