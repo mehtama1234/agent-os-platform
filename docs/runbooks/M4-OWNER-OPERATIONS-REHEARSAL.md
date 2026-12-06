@@ -367,7 +367,10 @@ the outcome for every stage, including failures and unresolved external owners.
 For an offline PostgreSQL tenant database, use
 `python3 -m scripts.offboard_tenant --database DB --tenant TENANT` for a dry
 run. Apply only after the command's destructive prerequisites are true and the
-exact tenant ID is repeated for confirmation.
+exact tenant ID is repeated for confirmation. Before deleting, the command
+compares installed tenant-table `BEFORE DELETE` triggers with its explicit
+guard list and aborts if a trigger is unclassified or not enabled in normal
+origin mode.
 
 Expected result: application-side deletion is tenant-scoped and verifiable;
 provider, backup, log, export, and hosted storage deletion remain separate

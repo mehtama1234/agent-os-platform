@@ -1049,3 +1049,12 @@ their digest-preparation pairs are the only preparation exceptions, and
 persisted evidence remains held. Updated the execution roadmap to reflect
 ADRs-070/071 rather than its stale query-only summary. Static checks and tests
 were not run for this documentation-only reconciliation.
+
+**M4 offboarding guard inventory (working increment):** the PostgreSQL
+offboarding command now inventories installed `BEFORE DELETE` triggers on
+tenant tables before apply and aborts if any are absent from its explicit
+owner-erasure guard list or not enabled in normal origin mode. This converts
+the recent missing-trigger finding into a fail-closed check for future schema
+additions without changing a pre-existing disabled-trigger state. Python
+compilation and whitespace checks passed; database execution tests were not
+run.

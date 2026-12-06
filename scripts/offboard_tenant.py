@@ -153,6 +153,38 @@ def run_tenant_database_offboarding(
                 # offboarding transaction temporarily disables only their
                 # deletion guards and re-enables them before commit.
                 immutable_delete_guards = IMMUTABLE_DELETE_GUARDS
+                tenant_table_names = sorted(inventoried_tenant_tables)
+                installed_delete_guards = {
+                    (table, trigger): state
+                    for table, trigger, state in connection.execute(
+                        "SELECT c.relname, t.tgname, t.tgenabled FROM pg_trigger t "
+                        "JOIN pg_class c ON c.oid = t.tgrelid "
+                        "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                        "WHERE n.nspname = 'public' AND NOT t.tgisinternal "
+                        "AND c.relname = ANY(%s) AND (t.tgtype & 2) = 2 "
+                        "AND (t.tgtype & 8) = 8",
+                        (tenant_table_names,),
+                    ).fetchall()
+                }
+                unclassified_delete_guards = installed_delete_guards - set(
+                    immutable_delete_guards
+                )
+                if unclassified_delete_guards:
+                    raise RuntimeError(
+                        "tenant offboarding found unclassified BEFORE DELETE triggers: "
+                        f"{sorted(unclassified_delete_guards)}"
+                    )
+                unexpectedly_configured_guards = sorted(
+                    (table, trigger, state)
+                    for (table, trigger), state in installed_delete_guards.items()
+                    if state != "O"
+                )
+                if unexpectedly_configured_guards:
+                    raise RuntimeError(
+                        "tenant offboarding requires all BEFORE DELETE triggers "
+                        "to be enabled in origin mode: "
+                        f"{unexpectedly_configured_guards}"
+                    )
                 for table, trigger in immutable_delete_guards:
                     connection.execute(
                         sql.SQL("ALTER TABLE {} DISABLE TRIGGER {}").format(
