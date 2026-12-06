@@ -283,6 +283,7 @@ def build_recovery_manifest(
                 "purpose-bound generic run payloads purged for family/grant withdrawal or expiry",
                 "restored purpose-bound run lineage revalidated before restricted runtime access",
                 "expired Closed-Loop and Fast-Loop artifacts deleted to product-artifact tombstones",
+                "TITO turns, completion bindings, and provider responses quarantined for inactive grants or withdrawn families",
             ],
             "intent_count": invariant_report["intent_count"],
             "recovery_attempt_count": invariant_report["recovery_attempt_count"],
@@ -448,6 +449,20 @@ def build_recovery_manifest(
             "purpose_bound_run_purged_ids_sha256": quarantine_report.get(
                 "purpose_bound_run_purged_ids_sha256"
             ),
+            "tito_payload_quarantine": {
+                key: quarantine_report.get("tito_payload_quarantine", {}).get(key)
+                for key in (
+                    "status",
+                    "turns_checked",
+                    "candidate_count",
+                    "withdrawn_family_candidate_count",
+                    "purged_count",
+                    "provider_calls_quarantined",
+                    "lineage_review_candidate_count",
+                    "candidate_ids_sha256",
+                    "purged_ids_sha256",
+                )
+            },
             "lineage_review_candidate_count": quarantine_report.get(
                 "lineage_review_candidate_count", 0
             ),

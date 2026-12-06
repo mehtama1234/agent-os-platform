@@ -1145,6 +1145,13 @@ only selector digests, opaque request IDs, and local provider state and continue
 to mark external outcomes unverified. Python compilation, CLI help, and
 whitespace checks passed; tests and live provider reconciliation were not run.
 
+**M4 TITO restore evidence (ADR-096):** the protected PostgreSQL recovery
+manifest now retains the TITO quarantine status, checked/candidate/purged counts,
+withdrawn-family count, provider-response scrub count, lineage-review count, and
+candidate/purged identifier digests. Raw TITO identifiers remain excluded, and
+external deletion remains unverified. Python compilation and whitespace checks
+passed; tests and a live restore rehearsal were not run.
+
 **M3 VaultOps routing-history retention (ADR-091):** added a separate,
 tenant-specific owner horizon for aged routing events. Apply deletes only
 expired event rows and retains SHA-256 request-ID tombstones to prevent reuse;

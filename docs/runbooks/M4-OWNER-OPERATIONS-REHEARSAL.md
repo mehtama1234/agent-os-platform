@@ -307,8 +307,8 @@ remain in the minimized review inventory and block release. Review
 `citedesk_evidence_candidate_reasons`,
 `citedesk_evidence_legacy_unbound_candidates`, and their ID digests; malformed
 retention or grant deadlines require owner review and keep restore blocked.
-Review `tito_payload_quarantine`
-for turn counts and candidate/purged ID digests. Expired or withdrawn TITO
+Review `tito_payload_quarantine` in both the verifier output and the protected
+recovery manifest for turn counts and candidate/purged ID digests. Expired or withdrawn TITO
 purpose grants and withdrawn source families cause local turns and linked
 provider response payloads to be scrubbed while preserving request identity.
 Review `withdrawn_family_candidate_count` alongside the total candidate count.
