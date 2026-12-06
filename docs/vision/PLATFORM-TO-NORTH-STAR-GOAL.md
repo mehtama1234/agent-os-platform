@@ -1040,4 +1040,12 @@ found the purpose-bound `run_journal` deletion guard, which requires individual
 artifact tombstones and inactive authority; offboarding now disables it only
 inside the same whole-tenant transaction. This does not permit partial run
 purges. The M4 runbook and data retention inventory describe the erasure
-boundary. Static compilation and whitespace checks pending; tests were not run.
+boundary. Python compilation and whitespace checks passed; tests were not run.
+
+**M3 CiteDesk route-matrix reconciliation (working increment):** reviewed the
+registered CiteDesk operations against ADR-069 and the hosted gate coverage.
+Query, policy resolution, and grounding are classified as exact-grant routes;
+their digest-preparation pairs are the only preparation exceptions, and
+persisted evidence remains held. Updated the execution roadmap to reflect
+ADRs-070/071 rather than its stale query-only summary. Static checks and tests
+were not run for this documentation-only reconciliation.
