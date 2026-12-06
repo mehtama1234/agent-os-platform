@@ -28,6 +28,9 @@ authorization decision.
   retention deadline. The owner-run retention command supports dry-run and apply.
 - Guard database deletion and ID reuse so a purpose-bound run requires both a
   tombstone and currently provable withdrawal or expiry.
+- Revalidate restored purpose-bound run lineage in the isolated restore
+  quarantine before restricted runtime access is released; fail the rehearsal
+  when lineage is invalid or a tombstoned run ID is resurrected.
 - Leave unlinked local synthetic runs available. Keep generic run and proxy
   routes held in staging and production.
 
@@ -36,5 +39,5 @@ authorization decision.
 - A linked run cannot be created or read after its source family or either
   purpose grant becomes inactive, and request mutation invalidates the binding.
 - Grant-use receipts are committed together or not at all.
-- Restore quarantine and external-copy deletion remain separate lifecycle work.
-  This decision does not release hosted routes or verify external authority.
+- External-copy deletion remains separate lifecycle work. This decision does
+  not release hosted routes or verify external authority.

@@ -285,6 +285,12 @@ async def purge_purpose_bound_runs(
         "mode": "apply" if apply else "dry_run",
         "tenant_sha256": sha256(tenant_id.encode()).hexdigest(),
         "candidate_count": len(candidates),
+        "candidate_ids_sha256": sha256(
+            json.dumps(
+                sorted(sha256(item["run_id"].encode()).hexdigest() for item in candidates),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
         "purged_count": len(purged_ids),
         "purged_ids_sha256": sha256(json.dumps(sorted(purged_ids), separators=(",", ":")).encode()).hexdigest(),
         "invalid_lineage_count": invalid_lineage,

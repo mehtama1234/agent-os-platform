@@ -280,6 +280,8 @@ def build_recovery_manifest(
                 "CiteDesk and ForgeProof family-withdrawal rows excluded from source/restore comparison",
                 "Closed-Loop cycles deleted to product-artifact tombstones for source-family withdrawal",
                 "expired CiteDesk query-use rows and generated digest tombstones",
+                "purpose-bound generic run payloads purged for family/grant withdrawal or expiry",
+                "restored purpose-bound run lineage revalidated before restricted runtime access",
             ],
             "intent_count": invariant_report["intent_count"],
             "recovery_attempt_count": invariant_report["recovery_attempt_count"],
@@ -403,6 +405,18 @@ def build_recovery_manifest(
             "purpose_use_receipt_purged_ids_sha256": quarantine_report.get(
                 "purged_use_ids_sha256"
             ),
+            "purpose_bound_runs_purged": quarantine_report.get(
+                "purpose_bound_runs_purged", 0
+            ),
+            "purpose_bound_run_candidate_count": quarantine_report.get(
+                "purpose_bound_run_candidate_count", 0
+            ),
+            "purpose_bound_run_candidate_ids_sha256": quarantine_report.get(
+                "purpose_bound_run_candidate_ids_sha256"
+            ),
+            "purpose_bound_run_purged_ids_sha256": quarantine_report.get(
+                "purpose_bound_run_purged_ids_sha256"
+            ),
             "lineage_review_candidate_count": quarantine_report.get(
                 "lineage_review_candidate_count", 0
             ),
@@ -435,6 +449,7 @@ def _tenant_fingerprint(
     quarantined_vaultops_outcome_keys: dict[str, set[tuple[str, str]]] | None = None,
     quarantined_closed_loop_intent_ids: dict[str, set[str]] | None = None,
     quarantined_purpose_use_ids: dict[str, set[str]] | None = None,
+    quarantined_purpose_run_ids: dict[str, set[str]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
     from psycopg import sql
@@ -480,6 +495,14 @@ def _tenant_fingerprint(
                         ):
                             continue
                         if (
+                            table_name == "product_artifact_tombstones"
+                            and len(row) > 2
+                            and row[1] == "purpose_bound_runs"
+                            and row[2]
+                            in (quarantined_purpose_run_ids or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if (
                             table_name == "training_invalidations"
                             and len(row) > 2
                             and (row[1], row[2])
@@ -522,6 +545,13 @@ def _tenant_fingerprint(
                             and len(row) > 1
                             and row[1]
                             in (quarantined_vaultops_study_keys or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if (
+                            table_name == "run_journal"
+                            and len(row) > 1
+                            and row[1]
+                            in (quarantined_purpose_run_ids or {}).get(tenant_id, set())
                         ):
                             continue
                         if (
@@ -1388,6 +1418,92 @@ def _purge_restored_purpose_use_receipts(
         "invalid_or_missing_deadlines": invalid_deadlines,
         "missing_tombstones": missing_tombstones,
         "quarantined_purpose_use_ids": quarantined_ids,
+    }
+
+
+def _purge_restored_purpose_bound_runs(
+    admin_url: str,
+    database: str,
+    *,
+    tenant_ids: list[str],
+    apply: bool,
+) -> dict:
+    """Purge inactive/expired generic runs before restored runtime access is released."""
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from packages.plane3_flywheel.retention import purge_purpose_bound_runs
+
+    url = make_url(admin_url).set(drivername="postgresql+asyncpg", database=database)
+    engine = create_async_engine(url)
+    reports = []
+    quarantined_ids: dict[str, set[str]] = {}
+
+    async def purge_all():
+        try:
+            for tenant in sorted(set(tenant_ids)):
+                report = await purge_purpose_bound_runs(
+                    engine, tenant, apply=apply
+                )
+                if report["status"] == "review_required":
+                    raise RuntimeError(
+                        "restore quarantine found purpose-bound run lineage requiring owner review"
+                    )
+                with _connect_pg(admin_url, database) as connection:
+                    ids = {
+                        row[0]
+                        for row in connection.execute(
+                            "SELECT artifact_id FROM product_artifact_tombstones "
+                            "WHERE tenant_id = %s AND artifact_kind = 'purpose_bound_runs'",
+                            (tenant,),
+                        ).fetchall()
+                    }
+                    resurrected = connection.execute(
+                        "SELECT 1 FROM run_journal WHERE tenant = %s AND id = ANY(%s) LIMIT 1",
+                        (tenant, sorted(ids)),
+                    ).fetchone() if ids else None
+                if resurrected is not None:
+                    raise RuntimeError(
+                        "restore quarantine found a purpose-bound run ID already tombstoned"
+                    )
+                if ids:
+                    quarantined_ids[tenant] = ids
+                if apply and report["purged_count"] != report["candidate_count"]:
+                    raise RuntimeError(
+                        "restore quarantine could not purge all ineligible purpose-bound runs"
+                    )
+                reports.append(report)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(purge_all())
+    candidate_pairs = [
+        (report["tenant_sha256"], report["candidate_ids_sha256"])
+        for report in reports
+    ]
+    candidate_ids_digest = hashlib.sha256(
+        json.dumps(candidate_pairs, separators=(",", ":")).encode()
+    ).hexdigest()
+    purged_count = sum(report["purged_count"] for report in reports)
+    purged_ids_digest = hashlib.sha256(
+        json.dumps(
+            sorted(
+                (report["tenant_sha256"], report["purged_ids_sha256"])
+                for report in reports
+            ),
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+    return {
+        "purpose_bound_runs_purged": purged_count,
+        "purpose_bound_run_candidate_count": sum(
+            report["candidate_count"] for report in reports
+        ),
+        "purpose_bound_run_candidate_ids_sha256": candidate_ids_digest,
+        "purpose_bound_run_purged_ids_sha256": purged_ids_digest,
+        "quarantined_purpose_run_ids": quarantined_ids,
+        "purpose_bound_run_invalid_lineage_count": sum(
+            report["invalid_lineage_count"] for report in reports
+        ),
     }
 
 
@@ -3153,6 +3269,10 @@ def main() -> int:
             quarantine_report["purpose_use_receipts_purged"] = purpose_use_quarantine[
                 "purged"
             ]
+            purpose_run_quarantine = _purge_restored_purpose_bound_runs(
+                args.admin_url, scratch, tenant_ids=tenants, apply=True
+            )
+            quarantine_report.update(purpose_run_quarantine)
             lifecycle_report = _verify_restored_training_lifecycle(
                 args.admin_url, scratch
             )
@@ -3196,6 +3316,9 @@ def main() -> int:
                 ),
                 quarantined_purpose_use_ids=quarantine_report.get(
                     "quarantined_purpose_use_ids", {}
+                ),
+                quarantined_purpose_run_ids=quarantine_report.get(
+                    "quarantined_purpose_run_ids", {}
                 ),
             )
             _quarantine_scratch_access(
@@ -3241,6 +3364,9 @@ def main() -> int:
                 ),
                 quarantined_purpose_use_ids=quarantine_report.get(
                     "quarantined_purpose_use_ids", {}
+                ),
+                quarantined_purpose_run_ids=quarantine_report.get(
+                    "quarantined_purpose_run_ids", {}
                 ),
             )
             if restored_state != expected_state:
@@ -3323,6 +3449,7 @@ def main() -> int:
         f"{quarantine_report['release_stack_refs_removed']} active stack references removed, "
         f"{quarantine_report['withdrawn_family_split_count']} splits invalidated by source-family withdrawal, "
         f"{quarantine_report['purpose_use_receipts_purged']} expired query-use receipts purged, "
+        f"{quarantine_report.get('purpose_bound_runs_purged', 0)} inactive/expired generic runs purged, "
         "0 ineligible payloads exposed"
     )
     print(f"Archive: {args.output} ({args.output.stat().st_size} bytes, sha256 {checksum})")

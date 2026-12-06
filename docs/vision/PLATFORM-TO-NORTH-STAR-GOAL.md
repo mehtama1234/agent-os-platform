@@ -250,8 +250,9 @@ rechecks the request digest, family member, grants, and deadline. Unlinked local
 synthetic runs remain available; hosted run/proxy routes remain held. Grant
 withdrawal and expiry now purge run payloads to digest tombstones through the
 source/grant withdrawal routes and owner-run retention job; database guards
-require inactive authority and prevent tombstoned ID reuse. Restore quarantine
-and external deletion evidence remain repository/external gates.
+require inactive authority and prevent tombstoned ID reuse. The PostgreSQL
+restore rehearsal now purges and revalidates purpose-bound runs before runtime
+access release. External deletion evidence remains an external gate.
 External provider copies, backups, logs, and exports remain separate deletion
 gates. Keep hosted data routes fail-closed until the software matrix passes and
 external authority is independently verified.
