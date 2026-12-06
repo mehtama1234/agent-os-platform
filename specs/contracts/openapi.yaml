@@ -405,6 +405,51 @@ paths:
                 model_id:
                   type: string
                   default: mock-policy-v1
+                source_family_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                  description: Registered source family whose product member matches source_ref and source_sha256.
+                source_ref:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                  description: Opaque source identifier covered by both purpose grants.
+                source_sha256:
+                  type: string
+                  pattern: ^[a-f0-9]{64}$
+                evaluation_grant_id:
+                  type: string
+                  pattern: ^[a-f0-9]{32}$
+                retention_grant_id:
+                  type: string
+                  pattern: ^[a-f0-9]{32}$
+              dependentRequired:
+                source_family_id:
+                - source_ref
+                - source_sha256
+                - evaluation_grant_id
+                - retention_grant_id
+                source_ref:
+                - source_family_id
+                - source_sha256
+                - evaluation_grant_id
+                - retention_grant_id
+                source_sha256:
+                - source_family_id
+                - source_ref
+                - evaluation_grant_id
+                - retention_grant_id
+                evaluation_grant_id:
+                - source_family_id
+                - source_ref
+                - source_sha256
+                - retention_grant_id
+                retention_grant_id:
+                - source_family_id
+                - source_ref
+                - source_sha256
+                - evaluation_grant_id
       responses:
         '201':
           description: Run created

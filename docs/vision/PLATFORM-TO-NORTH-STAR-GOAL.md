@@ -240,7 +240,16 @@ reads, supervision actions, and event streams now receive `Cache-Control:
 no-store`; the same applies to proxy execution, scoring, and ablation. This
 prevents local and development caches from retaining tenant task/evidence
 payloads. Hosted routes remain held, and the generic run persistence lifecycle
-still needs exact-purpose binding, revocation, and retention reconciliation.
+still needs revocation tombstoning and retention reconciliation.
+
+**M3 generic run authorization (ADR-082):** source-linked run creation now
+requires the exact registered product-family member, active evaluation and
+retention grants, an owner-configured retention deadline, and atomic minimized
+purpose-use receipts over the canonical request digest. Every generic run load
+rechecks the request digest, family member, grants, and deadline. Unlinked local
+synthetic runs remain available; hosted run/proxy routes remain held. Grant
+withdrawal/expiry tombstoning, scheduled payload deletion, and restore quarantine
+remain repository work.
 External provider copies, backups, logs, and exports remain separate deletion
 gates. Keep hosted data routes fail-closed until the software matrix passes and
 external authority is independently verified.

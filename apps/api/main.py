@@ -50,7 +50,10 @@ from packages.plane3_flywheel.integrity_index import (
     receipt_payload,
 )
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
-from packages.plane3_flywheel.retention import purge_closed_loop_outcome_evidence
+from packages.plane3_flywheel.retention import (
+    product_artifact_retention_deadline,
+    purge_closed_loop_outcome_evidence,
+)
 from packages.plane3_flywheel.training_consent import (
     TrainingInvalidationStore,
     ProviderDeletionEvidenceStore,
@@ -1456,7 +1459,84 @@ def create_app(url=None, access=None):
         row = await journal.load(owner, key)
         if not row or (run and "run" not in row[1]):
             raise HTTPException(404, "Record unavailable")
+        if run and not await run_purpose_binding_active(owner, row[1]):
+            raise HTTPException(404, "Record unavailable")
         return row
+
+    async def run_purpose_binding_active(owner, document):
+        binding = document.get("purpose_binding") if isinstance(document, dict) else None
+        if binding is None:
+            return True
+        if (
+            not isinstance(binding, dict)
+            or binding.get("schema_version") != "run-purpose-binding.v1"
+            or binding.get("tenant_id") != owner
+            or not isinstance(binding.get("source_family_id"), str)
+            or not isinstance(binding.get("source_ref"), str)
+            or not isinstance(binding.get("source_sha256"), str)
+            or not isinstance(binding.get("snapshot_sha256"), str)
+            or not isinstance(binding.get("retention_until"), str)
+            or not isinstance(binding.get("grant_bindings"), list)
+        ):
+            return False
+        is_digest = lambda value: (
+            isinstance(value, str)
+            and len(value) == 64
+            and all(char in "0123456789abcdef" for char in value)
+        )
+        request = document.get("request")
+        if (
+            not is_digest(binding["source_sha256"])
+            or not is_digest(binding["snapshot_sha256"])
+            or not isinstance(request, dict)
+            or digest(request) != binding["snapshot_sha256"]
+            or request.get("source_family_id") != binding["source_family_id"]
+            or request.get("source_ref") != binding["source_ref"]
+            or request.get("source_sha256") != binding["source_sha256"]
+        ):
+            return False
+        try:
+            retention_until = datetime.fromisoformat(binding["retention_until"])
+        except (TypeError, ValueError):
+            return False
+        if (
+            retention_until.tzinfo is None
+            or retention_until.utcoffset() is None
+            or retention_until.astimezone(timezone.utc) <= datetime.now(timezone.utc)
+        ):
+            return False
+        run = document.get("run")
+        if not isinstance(run, dict) or run.get("tenant_id") != owner:
+            return False
+        if run.get("product") not in {"forgeproof", "vaultops", "citedesk", "scottystudio"}:
+            return False
+        grants = binding["grant_bindings"]
+        if (
+            len(grants) != 2
+            or {entry.get("purpose") for entry in grants if isinstance(entry, dict)}
+            != {"evaluation", "retention"}
+            or any(
+                not isinstance(entry, dict)
+                or set(entry) != {"grant_id", "purpose", "source_ref", "source_sha256"}
+                or entry.get("source_ref") != binding["source_ref"]
+                or entry.get("source_sha256") != binding["source_sha256"]
+                or not isinstance(entry.get("grant_id"), str)
+                or len(entry["grant_id"]) != 32
+                or any(char not in "0123456789abcdef" for char in entry["grant_id"])
+                for entry in grants
+            )
+            or len({entry["grant_id"] for entry in grants if isinstance(entry, dict)}) != 2
+        ):
+            return False
+        return purpose_consents.authorize_and_record_use_bundle(
+            owner,
+            grants,
+            source_family_id=binding["source_family_id"],
+            product=run["product"],
+            operation="supervised_run_read",
+            snapshot_sha256=binding["snapshot_sha256"],
+            record_use=False,
+        )
 
     @app.post("/v1/trajectories", status_code=201, responses=hosted_purpose_response)
     async def submit_trajectory(manifest: TrajectoryManifest, owner=Depends(tenant)):
@@ -2163,6 +2243,51 @@ def create_app(url=None, access=None):
             "fixture",
         ):
             raise HTTPException(422, "Unknown model or policy")
+        purpose_binding = None
+        if body.source_family_id is not None:
+            family = await source_family_registry.get(owner, body.source_family_id)
+            if family is None or family.get("status") != "active":
+                raise HTTPException(403, "An active registered source family is required")
+            if not any(
+                isinstance(member, dict)
+                and
+                member.get("product") == body.product
+                and member.get("source_ref") == body.source_ref
+                and member.get("source_sha256") == body.source_sha256
+                for member in family.get("members", [])
+            ):
+                raise HTTPException(403, "Run source does not match the registered family member")
+            retention_until = product_artifact_retention_deadline(owner)
+            if retention_until is None:
+                raise HTTPException(
+                    503,
+                    "Source-bound runs require an owner-configured product retention horizon.",
+                )
+            grant_bindings = [
+                {
+                    "grant_id": body.evaluation_grant_id,
+                    "purpose": "evaluation",
+                    "source_ref": body.source_ref,
+                    "source_sha256": body.source_sha256,
+                },
+                {
+                    "grant_id": body.retention_grant_id,
+                    "purpose": "retention",
+                    "source_ref": body.source_ref,
+                    "source_sha256": body.source_sha256,
+                },
+            ]
+            snapshot_sha256 = digest(body.model_dump(mode="json"))
+            purpose_binding = {
+                "schema_version": "run-purpose-binding.v1",
+                "tenant_id": owner,
+                "source_family_id": body.source_family_id,
+                "source_ref": body.source_ref,
+                "source_sha256": body.source_sha256,
+                "snapshot_sha256": snapshot_sha256,
+                "grant_bindings": grant_bindings,
+                "retention_until": retention_until,
+            }
         catalog, releases, _ = await tenant_catalog(
             journal, owner, ROOT / "skills", policy
         )
@@ -2200,6 +2325,8 @@ def create_app(url=None, access=None):
             turns=[],
             answers={},
             cap_hash=None,
+            purpose_binding=purpose_binding,
+            retention_until=(purpose_binding or {}).get("retention_until"),
         )
         if body.clarify_first or body.product in {"forgeproof", "vaultops"}:
             questions = PRODUCTS[body.product][0].clarification_questions(body.task)
@@ -2207,6 +2334,18 @@ def create_app(url=None, access=None):
                 doc,
                 "clarification_needed",
                 questions=[q.model_dump() for q in questions],
+            )
+        if purpose_binding is not None and not purpose_consents.authorize_and_record_use_bundle(
+            owner,
+            purpose_binding["grant_bindings"],
+            source_family_id=purpose_binding["source_family_id"],
+            product=body.product,
+            operation="supervised_run",
+            snapshot_sha256=purpose_binding["snapshot_sha256"],
+        ):
+            raise HTTPException(
+                403,
+                "Active exact-source evaluation and retention grants are required.",
             )
         await journal.create(owner, run.run_id, doc)
         if not doc["events"]:

@@ -354,6 +354,139 @@ class PurposeConsentLedger:
             )
         return True
 
+    def authorize_and_record_use_bundle(
+        self,
+        tenant: str,
+        bindings: list[dict[str, str]],
+        *,
+        source_family_id: str,
+        product: str,
+        operation: str,
+        snapshot_sha256: str,
+        record_use: bool = True,
+    ) -> bool:
+        """Atomically validate a grant bundle, optionally recording a use receipt."""
+        from uuid import uuid4
+
+        days = self.retention_days.get(tenant)
+        if record_use and (type(days) is not int or not 1 <= days <= 36500):
+            return False
+        required_purposes = {"evaluation", "retention"}
+        if (
+            not isinstance(source_family_id, str)
+            or not source_family_id
+            or len(source_family_id) > 256
+            or product not in {"forgeproof", "vaultops", "citedesk", "scottystudio"}
+            or not isinstance(bindings, list)
+            or len(bindings) != 2
+            or any(
+                not isinstance(binding, dict)
+                or set(binding) != {"grant_id", "purpose", "source_ref", "source_sha256"}
+                for binding in bindings
+            )
+        ):
+            return False
+        if any(
+            not isinstance(binding["grant_id"], str)
+            or len(binding["grant_id"]) != 32
+            or any(char not in "0123456789abcdef" for char in binding["grant_id"])
+            or binding["purpose"] not in required_purposes
+            or not isinstance(binding["source_ref"], str)
+            or not binding["source_ref"]
+            or not isinstance(binding["source_sha256"], str)
+            or len(binding["source_sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+            for binding in bindings
+        ):
+            return False
+        if (
+            {binding["purpose"] for binding in bindings} != required_purposes
+            or len({binding["grant_id"] for binding in bindings}) != 2
+            or len({(binding["source_ref"], binding["source_sha256"]) for binding in bindings}) != 1
+            or (record_use and (
+                not isinstance(operation, str)
+                or not operation
+                or len(operation) > 64
+            ))
+            or not isinstance(snapshot_sha256, str)
+            or len(snapshot_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in snapshot_sha256)
+        ):
+            return False
+
+        now = utc_now()
+        now_stamp = utc_stamp(now)
+        retention_until = (
+            utc_stamp(now + timedelta(days=days))
+            if record_use
+            else None
+        )
+        ordered = sorted(bindings, key=lambda binding: binding["grant_id"])
+        with self.database.connect(tenant) as conn:
+            lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
+            registration = conn.execute(
+                "SELECT source_family_id FROM source_family_registrations "
+                "WHERE tenant_id = ? AND source_family_id = ?" + lock,
+                (tenant, source_family_id),
+            ).fetchone()
+            withdrawal = conn.execute(
+                "SELECT 1 FROM source_family_withdrawals "
+                "WHERE tenant_id = ? AND source_family_id = ?",
+                (tenant, source_family_id),
+            ).fetchone()
+            member = conn.execute(
+                "SELECT 1 FROM source_family_members WHERE tenant_id = ? "
+                "AND source_family_id = ? AND product = ? AND source_ref = ? "
+                "AND source_sha256 = ?" + lock,
+                (
+                    tenant,
+                    source_family_id,
+                    product,
+                    bindings[0]["source_ref"],
+                    bindings[0]["source_sha256"],
+                ),
+            ).fetchone()
+            if registration is None or withdrawal is not None or member is None:
+                return False
+            for binding in ordered:
+                grant = conn.execute(
+                    "SELECT * FROM purpose_consent_grants "
+                    "WHERE tenant_id = ? AND grant_id = ?"
+                    + lock,
+                    (tenant, binding["grant_id"]),
+                ).fetchone()
+                withdrawal = conn.execute(
+                    "SELECT * FROM purpose_consent_withdrawals "
+                    "WHERE tenant_id = ? AND grant_id = ?",
+                    (tenant, binding["grant_id"]),
+                ).fetchone()
+                record = self._record(grant, withdrawal)
+                if (
+                    record is None
+                    or record["status"] != "active"
+                    or record["purpose"] != binding["purpose"]
+                    or record["source_ref"] != binding["source_ref"]
+                    or record["source_sha256"] != binding["source_sha256"]
+                ):
+                    return False
+            if record_use:
+                for binding in ordered:
+                    conn.execute(
+                        "INSERT INTO purpose_consent_uses "
+                        "(tenant_id, use_id, grant_id, operation, snapshot_sha256, authorized_at, retention_until) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            tenant,
+                            uuid4().hex,
+                            binding["grant_id"],
+                            operation,
+                            snapshot_sha256,
+                            now_stamp,
+                            retention_until,
+                        ),
+                    )
+        return True
+
     def list_uses(self, tenant: str, grant_id: str) -> list[dict]:
         """Return minimized authorization receipts for audit and retention review."""
         with self.database.connect(tenant) as conn:
