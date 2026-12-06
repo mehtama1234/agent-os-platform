@@ -211,6 +211,8 @@ The read-only VaultOps study does not depend on every platform capability. A hos
 
 Use the [M5 study report template](VAULTOPS-M5-STUDY-REPORT-TEMPLATE.md) to bind cohort accounting, the partner workflow, a pre-registered deterministic baseline, VaultOps results, error families, reviewer time, cost, operational rehearsals, and the final decision in one reviewable packet. The existing blinded API export covers only part of this packet.
 
+For recruitment, use the [private-use partner discovery tracker template](../partners/VAULTOPS-PARTNER-DISCOVERY-TRACKER-TEMPLATE.md) before the per-partner intake. It creates no partner lead or authorization evidence; all filled copies and contact records stay in the approved private operations workspace.
+
 ## Architectural constitution
 
 Keep existing release blockers: no raw credentials in sandboxes; pinned safety constraints survive compaction; prompt prefixes remain byte-stable; TITO preserves exact IDs and sampling logprobs; judges require supported calibrated reporting; high-impact actions show clear scope, bounded preview, and machine-verifiable evidence; every API route remains in OpenAPI parity.

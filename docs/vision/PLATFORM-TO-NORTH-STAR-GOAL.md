@@ -1307,3 +1307,9 @@ record actual evidence and review in a separate protected operations packet;
 the synthetic receipt continues to report `not_run` and
 `hosted_field_readiness: not_assessed` until deployed evidence supports a
 separate readiness decision.
+
+**M5 partner-acquisition readiness:** added a private-use discovery tracker
+template for the ten-introduction / three-qualified-business funnel, with
+qualification gates and the required handoff to the intake and study templates.
+It contains no candidate identities and does not represent outreach, partner
+interest, or authorization; those remain account-owner actions.
