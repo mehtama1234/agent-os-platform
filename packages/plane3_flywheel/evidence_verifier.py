@@ -37,7 +37,7 @@ from packages.products.forgeproof.pilot_cage import (
     ForgeProofPilotCage,
     PROOF_SCHEMA_VERSION,
 )
-from .trajectory_manifest import ProductEvidenceReference, TrajectoryManifest
+from .trajectory_manifest import PRODUCTS, ProductEvidenceReference, TrajectoryManifest
 from .vaultops_receipts import (
     VaultOpsReceiptStore,
     receipt_digest,
@@ -111,6 +111,19 @@ class TrajectoryEvidenceVerifier:
             if self.source_family_registry is not None
             else {"status": "unavailable", "reason": "source_family_registry_unavailable"}
         )
+        four_product_identities_match = (
+            len(checks) == len(PRODUCTS)
+            and {check.get("product") for check in checks} == PRODUCTS
+            and all(
+                check.get("record_integrity_status") == "matched"
+                and check.get("digest_matches") is True
+                and check.get("version_matches") is True
+                for check in checks
+            )
+        )
+        registered_family_members_match = (
+            source_family_resolution.get("status") == "verified_records_match"
+        )
         return {
             "trajectory_id": manifest.trajectory_id,
             "record_integrity_checks": checks,
@@ -118,6 +131,11 @@ class TrajectoryEvidenceVerifier:
             "forgeproof_bundle_integrity_verified": forgeproof_bundle_integrity_verified,
             "citedesk_evidence_integrity_verified": citedesk_evidence_integrity_verified,
             "source_family_resolution": source_family_resolution,
+            "four_product_record_identities_match": four_product_identities_match,
+            "registered_source_family_members_match": registered_family_members_match,
+            "cross_product_record_identity_match": (
+                four_product_identities_match and registered_family_members_match
+            ),
             # A single verified product record cannot admit a four-product trajectory.
             "independently_verified": False,
             "evaluation_eligible": False,

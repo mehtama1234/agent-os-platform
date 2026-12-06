@@ -1847,14 +1847,7 @@ def create_app(url=None, access=None):
             raise HTTPException(409, "Revoked trajectories cannot receive integrity receipts")
         manifest = TrajectoryManifest.model_validate(payload)
         report = await evidence_verifier.verify(owner, manifest)
-        checks = report.get("record_integrity_checks", [])
-        family_resolved = (
-            report.get("source_family_resolution", {}).get("status")
-            == "verified_records_match"
-        )
-        if len(checks) != 4 or any(
-            check.get("record_integrity_status") != "matched" for check in checks
-        ) or not family_resolved:
+        if not report.get("cross_product_record_identity_match", False):
             raise HTTPException(
                 409,
                 "Current four-product evidence and source-family verification failed",
@@ -1903,13 +1896,7 @@ def create_app(url=None, access=None):
                     == stored["receipt"]["record_integrity_checks"]
                     and latest["source_family_resolution"]
                     == stored["receipt"].get("source_family_resolution")
-                    and latest["source_family_resolution"].get("status")
-                    == "verified_records_match"
-                    and len(latest["record_integrity_checks"]) == 4
-                    and all(
-                        item.get("record_integrity_status") == "matched"
-                        for item in latest["record_integrity_checks"]
-                    )
+                    and latest["cross_product_record_identity_match"] is True
                 )
         return {
             **stored,

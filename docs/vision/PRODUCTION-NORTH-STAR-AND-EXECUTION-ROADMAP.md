@@ -171,6 +171,8 @@ M3 integrity follow-up: Fast-Loop now rejects a failure-family/product mismatch 
 
 M3 proposal-accounting follow-up: trajectory cost reports include the submitted proposal count and aggregated per-case exclusion reasons while keeping eligibility disabled and the verified-resolution denominator at zero without server-side evidence verification. Submitted costs remain engineering accounting only.
 
+M3 integrity receipt follow-up: receipt creation and currentness revalidation now consume the same verifier aggregate, which requires all four persisted product identities and the registered family members to match. This is cross-product record identity only; independent outcomes, external provenance, and evaluation/training eligibility remain open.
+
 Scoring exact-purpose increment (ADR-051): `/v1/evals/score` and supplied-body `/v1/skills/ablate` now require an active tenant evaluation grant over the canonical, default-applied request payload. Responses return the source binding and `no-store`; missing, changed, expired, withdrawn, wrong-purpose, and cross-tenant grants fail closed. The no-body ablation fixture remains synthetic and local. Both routes remain at 503 in staging/production; the grant is an operator attestation and does not establish external authority or enable promotion.
 
 TITO contextual-evaluation increment (ADR-052): custom train and holdout cases now require an active tenant evaluation grant bound to both normalized case sets and the learner seed. Dataset mixing with the fixed demo fixtures is rejected. The explicit synthetic demo path remains local and grant-free; every hosted TITO route remains at 503. This does not qualify an inference provider or authorize training.

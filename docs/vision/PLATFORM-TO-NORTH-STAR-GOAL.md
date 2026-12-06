@@ -1293,3 +1293,10 @@ payload digest)` binding, active training grant, checkpoint propagation,
 whole-job/release invalidation on linked-turn withdrawal or expiry, and
 review-only treatment for legacy unlinked captures. Run-ID equality alone is
 insufficient.
+
+**M3 cross-product identity aggregation:** the server verifier now emits one
+explicit match only when all four product record digests/versions match and the
+registered source-family membership resolves to those exact records. Integrity
+receipt creation and revalidation use this same aggregate; independent outcomes,
+external provenance, evaluation eligibility, and training eligibility remain
+unverified/false.
