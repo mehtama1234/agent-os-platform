@@ -756,3 +756,14 @@ lifecycle gate is cleared. Python compilation, migration-head resolution, and
 grant-expiry purge/recovery, restore quarantine for execution intents and
 cycles, and complete source-family withdrawal reconciliation for in-flight
 work. This does not authorize a hosted release or establish partner evidence.
+
+**M3 Closed-Loop restore quarantine:** PostgreSQL backup verification now checks
+each persisted cycle against the exact two VaultOps source-family members and
+the four evaluation/retention grant bindings. Cycles with known withdrawn or
+expired grants are purged to artifact tombstones; malformed lineage blocks
+restore release for owner review. Restored `dispatching` intents are changed to
+`grant_revoked` when their bound authority is inactive, or `review_required`
+when provider outcome remains ambiguous. An unresolved dispatch keeps runtime
+access closed until reconciled. The quarantine validator's previously
+unreachable grant/read block was also brought into the function's live scope.
+Static Python compilation and `git diff --check` pass; tests were not run.

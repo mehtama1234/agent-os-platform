@@ -367,6 +367,15 @@ def build_recovery_manifest(
             "closed_loop_cycle_candidate_ids_sha256": quarantine_report.get(
                 "closed_loop_cycle_candidate_ids_sha256"
             ),
+            "closed_loop_execution_intents_quarantined": quarantine_report.get(
+                "closed_loop_execution_intents_quarantined", 0
+            ),
+            "closed_loop_execution_intent_review_candidates": quarantine_report.get(
+                "closed_loop_execution_intent_review_candidates", 0
+            ),
+            "closed_loop_execution_intent_revoked_candidates": quarantine_report.get(
+                "closed_loop_execution_intent_revoked_candidates", 0
+            ),
             "closed_loop_unbound_candidate_count": quarantine_report.get(
                 "closed_loop_unbound_candidate_count", 0
             ),
@@ -415,6 +424,7 @@ def _tenant_fingerprint(
     quarantined_vaultops_study_keys: dict[str, set[str]] | None = None,
     quarantined_vaultops_receipt_keys: dict[str, set[tuple[str, str]]] | None = None,
     quarantined_vaultops_outcome_keys: dict[str, set[tuple[str, str]]] | None = None,
+    quarantined_closed_loop_intent_ids: dict[str, set[str]] | None = None,
     quarantined_purpose_use_ids: dict[str, set[str]] | None = None,
 ) -> dict:
     from psycopg.errors import InsufficientPrivilege
@@ -523,6 +533,13 @@ def _tenant_fingerprint(
                             and len(row) > 2
                             and (row[1], row[2])
                             in (quarantined_vaultops_outcome_keys or {}).get(tenant_id, set())
+                        ):
+                            continue
+                        if (
+                            table_name == "closed_loop_execution_intents"
+                            and len(row) > 1
+                            and row[1]
+                            in (quarantined_closed_loop_intent_ids or {}).get(tenant_id, set())
                         ):
                             continue
                         if (
@@ -1168,6 +1185,11 @@ def run_restored_training_job_purge(
     split_quarantine = _verify_restored_source_family_split_quarantine(
         admin_url, database, tenant_ids=tenants, apply=apply
     )
+    if apply and split_quarantine.get("closed_loop_execution_intent_review_candidates"):
+        raise RuntimeError(
+            "restore quarantine marked ambiguous Closed-Loop dispatches for review; "
+            "keep runtime access closed until each provider outcome is reconciled"
+        )
     purpose_use_quarantine = _purge_restored_purpose_use_receipts(
         admin_url, database, tenant_ids=tenants, apply=apply
     )
@@ -1183,6 +1205,7 @@ def run_restored_training_job_purge(
             "quarantined_vaultops_study_keys",
             "quarantined_vaultops_receipt_keys",
             "quarantined_vaultops_outcome_keys",
+            "quarantined_closed_loop_intent_ids",
         }
     }
     return {
@@ -1203,6 +1226,7 @@ def run_restored_training_job_purge(
                 or split_quarantine.get("vaultops_studies_purged", 0)
                 or split_quarantine.get("vaultops_receipts_purged", 0)
                 or split_quarantine.get("vaultops_finance_outcome_receipts_purged", 0)
+                or split_quarantine.get("closed_loop_execution_intents_quarantined", 0)
                 or purpose_use_quarantine["purged"]
             )
             else "clean"
@@ -1547,6 +1571,20 @@ def _verify_restored_source_family_split_quarantine(
         registered = set(connection.execute(
             registration_query, (selected_tenants,) if selected_tenants else None
         ).fetchall())
+        member_query = (
+            "SELECT tenant_id, source_family_id, source_ref, source_sha256 "
+            "FROM source_family_members WHERE product = 'vaultops' "
+            "AND source_ref IS NOT NULL AND source_sha256 IS NOT NULL"
+        )
+        if selected_tenants:
+            member_query += " AND tenant_id = ANY(%s)"
+        family_members = {}
+        for tenant_id, family_id, source_ref, source_sha256 in connection.execute(
+            member_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall():
+            family_members.setdefault((tenant_id, family_id), set()).add(
+                (source_ref, source_sha256)
+            )
         grant_withdrawal_query = (
             "SELECT tenant_id, grant_id FROM purpose_consent_withdrawals"
         )
@@ -1590,74 +1628,180 @@ def _verify_restored_source_family_split_quarantine(
                 return True
         return False
 
-        def receipt_grant_state(tenant_id, payload, study):
-            """Check receipt grant lineage against its sealed study and grant ledger."""
-            if not isinstance(payload, dict) or not isinstance(study, dict):
-                return None
-            source_bindings = study.get("source_bindings")
+    def closed_loop_grant_state(tenant_id, payload):
+        """Return active/inactive/unknown for a cycle's exact persisted grant bindings."""
+        if not isinstance(payload, dict):
+            return None
+        source_bindings = payload.get("source_bindings")
+        grants = payload.get("grant_bindings")
+        if (
+            not isinstance(source_bindings, list)
+            or len(source_bindings) != 2
+            or any(
+                not isinstance(source, dict)
+                or set(source) != {"source_ref", "source_sha256"}
+                or not isinstance(source.get("source_ref"), str)
+                or not source["source_ref"]
+                or len(source["source_ref"]) > 256
+                or not isinstance(source.get("source_sha256"), str)
+                or len(source["source_sha256"]) != 64
+                or any(char not in "0123456789abcdef" for char in source["source_sha256"])
+                for source in source_bindings
+            )
+            or len({(source["source_ref"], source["source_sha256"]) for source in source_bindings}) != 2
+            or not isinstance(grants, list)
+            or len(grants) != 4
+        ):
+            return None
+        expected = {
+            (purpose, source["source_ref"], source["source_sha256"])
+            for purpose in ("evaluation", "retention")
+            for source in source_bindings
+        }
+        observed = set()
+        grant_ids = []
+        for binding in grants:
             if (
-                not isinstance(source_bindings, list)
-                or len(source_bindings) != 2
+                not isinstance(binding, dict)
+                or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
+                or binding.get("purpose") not in {"evaluation", "retention"}
+                or not isinstance(binding.get("source_ref"), str)
+                or not isinstance(binding.get("source_sha256"), str)
+                or not isinstance(binding.get("grant_ids"), list)
+                or not binding["grant_ids"]
                 or any(
-                    not isinstance(binding, dict)
-                    or set(binding) != {"source_ref", "source_sha256"}
-                    or not isinstance(binding.get("source_ref"), str)
-                    or not binding["source_ref"]
-                    or not isinstance(binding.get("source_sha256"), str)
-                    or len(binding["source_sha256"]) != 64
-                    or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
-                    for binding in source_bindings
+                    not isinstance(grant_id, str)
+                    or len(grant_id) != 32
+                    or any(char not in "0123456789abcdef" for char in grant_id)
+                    for grant_id in binding["grant_ids"]
                 )
+                or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
             ):
                 return None
-            expected = {
-                (purpose, source["source_ref"], source["source_sha256"])
-                for purpose in ("evaluation", "retention")
-                for source in source_bindings
-            }
-            raw_bindings = payload.get("grant_bindings")
-            if not isinstance(raw_bindings, list) or not raw_bindings:
+            key = (binding["purpose"], binding["source_ref"], binding["source_sha256"])
+            if key in observed:
                 return None
-            normalized = []
-            observed = set()
-            for binding in raw_bindings:
-                if (
-                    not isinstance(binding, dict)
-                    or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
-                    or binding.get("purpose") not in {"evaluation", "retention"}
-                    or not isinstance(binding.get("source_ref"), str)
-                    or not isinstance(binding.get("source_sha256"), str)
-                    or not isinstance(binding.get("grant_ids"), list)
-                    or not binding["grant_ids"]
-                    or any(not isinstance(grant_id, str) for grant_id in binding["grant_ids"])
-                    or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
-                ):
-                    return None
-                key = (binding["purpose"], binding["source_ref"], binding["source_sha256"])
-                if key in observed:
-                    return None
-                observed.add(key)
-                normalized.extend((grant_id, *key) for grant_id in binding["grant_ids"])
-            if observed != expected or len({item[0] for item in normalized}) != len(normalized):
+            observed.add(key)
+            grant_ids.extend((grant_id, *key) for grant_id in binding["grant_ids"])
+        if observed != expected or len({item[0] for item in grant_ids}) != len(grant_ids):
+            return None
+        inactive = False
+        for grant_id, purpose, source_ref, source_sha256 in grant_ids:
+            grant = purpose_grants.get((tenant_id, grant_id))
+            if grant is None or grant[:3] != (purpose, source_ref, source_sha256):
                 return None
-            for grant_id, purpose, source_ref, source_sha256 in normalized:
-                grant = purpose_grants.get((tenant_id, grant_id))
-                if grant is None:
-                    return None
-                if (tenant_id, grant_id) in withdrawn_purpose_grants:
-                    return False
-                if grant[:3] != (purpose, source_ref, source_sha256):
-                    return None
-                try:
-                    expires_at = datetime.fromisoformat(grant[3])
-                except (TypeError, ValueError):
-                    return None
-                if expires_at.tzinfo is None or expires_at.utcoffset() is None:
-                    return None
-                if expires_at.astimezone(timezone.utc) <= now:
-                    return False
-            return True
+            if (tenant_id, grant_id) in withdrawn_purpose_grants:
+                inactive = True
+                continue
+            try:
+                expires_at = datetime.fromisoformat(grant[3])
+            except (TypeError, ValueError):
+                return None
+            if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+                return None
+            inactive = inactive or expires_at.astimezone(timezone.utc) <= now
+        return not inactive
 
+    intent_query = (
+        "SELECT tenant_id, cycle_id, source_bindings_json, grant_bindings_json, status "
+        "FROM closed_loop_execution_intents"
+    )
+    if selected_tenants:
+        intent_query += " WHERE tenant_id = ANY(%s)"
+    with _connect_pg(admin_url, database) as connection:
+        closed_loop_intents = connection.execute(
+            intent_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall()
+    intent_review_candidates = []
+    intent_grant_revoked_candidates = []
+
+    for tenant_id, cycle_id, sources_json, bindings_json, status in closed_loop_intents:
+        if status != "dispatching":
+            continue
+        try:
+            grant_state = closed_loop_grant_state(
+                tenant_id,
+                {
+                    "source_bindings": json.loads(sources_json),
+                    "grant_bindings": json.loads(bindings_json),
+                },
+            )
+        except (TypeError, json.JSONDecodeError):
+            grant_state = None
+        if grant_state is False:
+            intent_grant_revoked_candidates.append((tenant_id, cycle_id))
+        else:
+            intent_review_candidates.append((tenant_id, cycle_id))
+
+    def receipt_grant_state(tenant_id, payload, study):
+        """Check receipt grant lineage against its sealed study and grant ledger."""
+        if not isinstance(payload, dict) or not isinstance(study, dict):
+            return None
+        source_bindings = study.get("source_bindings")
+        if (
+            not isinstance(source_bindings, list)
+            or len(source_bindings) != 2
+            or any(
+                not isinstance(binding, dict)
+                or set(binding) != {"source_ref", "source_sha256"}
+                or not isinstance(binding.get("source_ref"), str)
+                or not binding["source_ref"]
+                or not isinstance(binding.get("source_sha256"), str)
+                or len(binding["source_sha256"]) != 64
+                or any(char not in "0123456789abcdef" for char in binding["source_sha256"])
+                for binding in source_bindings
+            )
+        ):
+            return None
+        expected = {
+            (purpose, source["source_ref"], source["source_sha256"])
+            for purpose in ("evaluation", "retention")
+            for source in source_bindings
+        }
+        raw_bindings = payload.get("grant_bindings")
+        if not isinstance(raw_bindings, list) or not raw_bindings:
+            return None
+        normalized = []
+        observed = set()
+        for binding in raw_bindings:
+            if (
+                not isinstance(binding, dict)
+                or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
+                or binding.get("purpose") not in {"evaluation", "retention"}
+                or not isinstance(binding.get("source_ref"), str)
+                or not isinstance(binding.get("source_sha256"), str)
+                or not isinstance(binding.get("grant_ids"), list)
+                or not binding["grant_ids"]
+                or any(not isinstance(grant_id, str) for grant_id in binding["grant_ids"])
+                or binding["grant_ids"] != sorted(set(binding["grant_ids"]))
+            ):
+                return None
+            key = (binding["purpose"], binding["source_ref"], binding["source_sha256"])
+            if key in observed:
+                return None
+            observed.add(key)
+            normalized.extend((grant_id, *key) for grant_id in binding["grant_ids"])
+        if observed != expected or len({item[0] for item in normalized}) != len(normalized):
+            return None
+        for grant_id, purpose, source_ref, source_sha256 in normalized:
+            grant = purpose_grants.get((tenant_id, grant_id))
+            if grant is None:
+                return None
+            if (tenant_id, grant_id) in withdrawn_purpose_grants:
+                return False
+            if grant[:3] != (purpose, source_ref, source_sha256):
+                return None
+            try:
+                expires_at = datetime.fromisoformat(grant[3])
+            except (TypeError, ValueError):
+                return None
+            if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+                return None
+            if expires_at.astimezone(timezone.utc) <= now:
+                return False
+        return True
+
+    with _connect_pg(admin_url, database) as connection:
         manifest_query = (
             "SELECT tenant_id, trajectory_id, manifest_sha256, manifest_json, purged_at "
             "FROM trajectory_manifests"
@@ -2204,11 +2348,40 @@ def _verify_restored_source_family_split_quarantine(
             closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
             review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
             continue
+        payload_sources = payload.get("source_bindings")
+        if (
+            not isinstance(payload_sources, list)
+            or len(payload_sources) != 2
+            or any(
+                not isinstance(source, dict)
+                or set(source) != {"source_ref", "source_sha256"}
+                or not isinstance(source.get("source_ref"), str)
+                or not source["source_ref"]
+                or not isinstance(source.get("source_sha256"), str)
+                or len(source["source_sha256"]) != 64
+                or any(char not in "0123456789abcdef" for char in source["source_sha256"])
+                for source in payload_sources
+            )
+            or family_members.get((tenant_id, family_id), set())
+            != {
+                (source.get("source_ref"), source.get("source_sha256"))
+                for source in payload_sources
+                if isinstance(source, dict)
+            }
+        ):
+            closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
+            review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
+            continue
         if (tenant_id, family_id) not in registered:
             closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
             review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
             continue
-        if (tenant_id, family_id) in withdrawn:
+        grant_state = closed_loop_grant_state(tenant_id, payload)
+        if grant_state is None:
+            closed_loop_lineage_review_candidates.append((tenant_id, cycle_id))
+            review_candidates.append((tenant_id, "closed_loop_cycle", cycle_id))
+            continue
+        if grant_state is False or (tenant_id, family_id) in withdrawn:
             closed_loop_candidates.append(
                 (
                     tenant_id,
@@ -2235,6 +2408,7 @@ def _verify_restored_source_family_split_quarantine(
     quarantined_vaultops_receipt_keys: dict[str, set[tuple[str, str]]] = {}
     quarantined_vaultops_outcome_keys: dict[str, set[tuple[str, str]]] = {}
     quarantined_closed_loop_ids: dict[str, set[str]] = {}
+    quarantined_closed_loop_intents: dict[str, set[str]] = {}
     if apply:
         from packages.plane3_flywheel.artifact_tombstones import tombstone_digest
 
@@ -2499,6 +2673,31 @@ def _verify_restored_source_family_split_quarantine(
                 ).fetchall()
                 if remaining:
                     raise RuntimeError("restore quarantine left withdrawn Closed-Loop cycles")
+            for status, candidates in (
+                ("grant_revoked", intent_grant_revoked_candidates),
+                ("review_required", intent_review_candidates),
+            ):
+                for tenant_id, cycle_id in candidates:
+                    updated = connection.execute(
+                        "UPDATE closed_loop_execution_intents SET status = %s, updated_at = %s "
+                        "WHERE tenant_id = %s AND cycle_id = %s AND status = 'dispatching'",
+                        (status, purged_at, tenant_id, cycle_id),
+                    )
+                    if updated.rowcount != 1:
+                        raise RuntimeError(
+                            "restore quarantine lost a Closed-Loop execution intent race"
+                        )
+                    quarantined_closed_loop_intents.setdefault(tenant_id, set()).add(cycle_id)
+            remaining_intents = connection.execute(
+                "SELECT tenant_id, cycle_id FROM closed_loop_execution_intents "
+                "WHERE status = 'dispatching'"
+                + (" AND tenant_id = ANY(%s)" if selected_tenants else ""),
+                (selected_tenants,) if selected_tenants else None,
+            ).fetchall()
+            if remaining_intents:
+                raise RuntimeError(
+                    "restore quarantine left ambiguous Closed-Loop execution intents"
+                )
             connection.commit()
 
     affected_digest = hashlib.sha256(
@@ -2593,6 +2792,20 @@ def _verify_restored_source_family_split_quarantine(
             ).encode()
         ).hexdigest(),
         "closed_loop_cycles_purged": sum(map(len, quarantined_closed_loop_ids.values())),
+        "closed_loop_execution_intents_quarantined": sum(
+            map(len, quarantined_closed_loop_intents.values())
+        ),
+        "quarantined_closed_loop_intent_ids": quarantined_closed_loop_intents,
+        "closed_loop_execution_intent_review_candidates": len(intent_review_candidates),
+        "closed_loop_execution_intent_review_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(intent_review_candidates), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "closed_loop_execution_intent_revoked_candidates": len(
+            intent_grant_revoked_candidates
+        ),
+        "closed_loop_execution_intent_revoked_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(intent_grant_revoked_candidates), separators=(",", ":")).encode()
+        ).hexdigest(),
         "closed_loop_cycle_candidates": len(closed_loop_candidates),
         "closed_loop_cycle_candidate_ids_sha256": hashlib.sha256(
             json.dumps(
@@ -2617,7 +2830,7 @@ def _verify_restored_source_family_split_quarantine(
         "lineage_review_candidate_ids_sha256": review_digest,
         "status": (
             "review_required"
-            if review_candidates
+            if review_candidates or intent_review_candidates
             else "purged"
             if apply
             and (
@@ -2630,6 +2843,7 @@ def _verify_restored_source_family_split_quarantine(
                 + len(quarantined_vaultops_receipt_keys)
                 + len(quarantined_vaultops_outcome_keys)
                 + len(quarantined_closed_loop_ids)
+                + len(quarantined_closed_loop_intents)
             ) > 0
             else "clean"
             if apply
@@ -2644,6 +2858,7 @@ def _verify_restored_source_family_split_quarantine(
         "quarantined_vaultops_study_keys": quarantined_vaultops_study_keys,
         "quarantined_vaultops_receipt_keys": quarantined_vaultops_receipt_keys,
         "quarantined_vaultops_outcome_keys": quarantined_vaultops_outcome_keys,
+        "quarantined_closed_loop_intent_ids": quarantined_closed_loop_intents,
     }
 
 
@@ -2843,6 +3058,9 @@ def main() -> int:
                 quarantined_vaultops_outcome_keys=quarantine_report.get(
                     "quarantined_vaultops_outcome_keys", {}
                 ),
+                quarantined_closed_loop_intent_ids=quarantine_report.get(
+                    "quarantined_closed_loop_intent_ids", {}
+                ),
                 quarantined_purpose_use_ids=quarantine_report.get(
                     "quarantined_purpose_use_ids", {}
                 ),
@@ -2884,6 +3102,9 @@ def main() -> int:
                 ),
                 quarantined_vaultops_outcome_keys=quarantine_report.get(
                     "quarantined_vaultops_outcome_keys", {}
+                ),
+                quarantined_closed_loop_intent_ids=quarantine_report.get(
+                    "quarantined_closed_loop_intent_ids", {}
                 ),
                 quarantined_purpose_use_ids=quarantine_report.get(
                     "quarantined_purpose_use_ids", {}
