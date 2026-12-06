@@ -135,12 +135,37 @@ NO_STORE_ROUTE_TEMPLATES = frozenset(
         "/v1/platform/slo",
     }
 )
+NO_STORE_ROUTE_PREFIXES = (
+    "/v1/source-families",
+    "/v1/consents/grants",
+    "/v1/operator/provider-deletion-evidence",
+    "/v1/trajectories",
+    "/v1/trajectory-splits",
+    "/v1/runs",
+    "/v1/rl/jobs",
+    "/v1/vaultops/studies",
+    "/v1/vaultops/shadow",
+    "/v1/vaultops/routing",
+    "/v1/vaultops/writes",
+    "/v1/tito",
+    "/v1/platform/closed-loop",
+    "/v1/flywheel/fast-loop",
+    "/v1/forgeproof/pilot",
+    "/v1/citedesk/pilot",
+)
 CACHE_CONTROL_NO_STORE_HEADER = {
     "Cache-Control": {
         "description": "Prevents caching tenant-scoped control or revocation state.",
         "schema": {"type": "string", "example": "no-store"},
     }
 }
+
+
+def route_requires_no_store(path: str, route_path: str | None = None) -> bool:
+    """Classify tenant-scoped data and control routes for runtime and OpenAPI."""
+    if route_path in NO_STORE_ROUTE_TEMPLATES:
+        return True
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in NO_STORE_ROUTE_PREFIXES)
 
 
 def hosted_purpose_consent_required(environment: str, method: str, path: str) -> bool:
@@ -814,21 +839,8 @@ def create_app(url=None, access=None):
                 return response
             response = await call_next(request)
             status_code = response.status_code
-            if request.url.path.startswith(
-                (
-                    "/v1/source-families/",
-                    "/v1/consents/grants",
-                    "/v1/operator/provider-deletion-evidence",
-                    "/v1/platform/closed-loop",
-                    "/v1/flywheel/fast-loop",
-                    "/v1/vaultops/studies",
-                    "/v1/citedesk/pilot",
-                    "/v1/tito",
-                )
-            ):
-                response.headers["Cache-Control"] = "no-store"
             route_path = getattr(request.scope.get("route"), "path", None)
-            if route_path in NO_STORE_ROUTE_TEMPLATES:
+            if route_requires_no_store(request.url.path, route_path):
                 response.headers["Cache-Control"] = "no-store"
             return response
         finally:
@@ -3008,6 +3020,29 @@ def create_app(url=None, access=None):
     frontend_dist = Path(__file__).resolve().parents[1] / "web" / "dist"
     if frontend_dist.is_dir():
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="web-console")
+
+    original_openapi = app.openapi
+
+    def openapi_with_no_store_response_headers():
+        schema = original_openapi()
+        schema.setdefault("components", {}).setdefault("headers", {})[
+            "CacheControlNoStore"
+        ] = {
+            "description": "Prevents caching tenant-scoped data or control state.",
+            "schema": {"type": "string", "const": "no-store"},
+        }
+        header_ref = {"$ref": "#/components/headers/CacheControlNoStore"}
+        for path, path_item in schema.get("paths", {}).items():
+            if not route_requires_no_store(path, path):
+                continue
+            for method, operation in path_item.items():
+                if method not in {"get", "post", "put", "patch", "delete"}:
+                    continue
+                for response in operation.get("responses", {}).values():
+                    response.setdefault("headers", {}).setdefault("Cache-Control", header_ref)
+        return schema
+
+    app.openapi = openapi_with_no_store_response_headers
     return app
 
 

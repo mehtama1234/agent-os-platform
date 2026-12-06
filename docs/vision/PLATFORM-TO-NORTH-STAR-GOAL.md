@@ -765,6 +765,15 @@ documented Fast-Loop response declares the header. This closes a local caching
 gap; hosted Fast-Loop records remain disabled because its fixed synthetic
 benchmark provides no customer-source lineage to authorize.
 
+**M3 tenant-data cache contract alignment:** the runtime and generated OpenAPI
+now share one no-store classifier for the source-family, consent, provider
+deletion, trajectory/split, run/RL, VaultOps, TITO, and four-product data routes.
+The checked-in contract declares the reusable no-store header on all 405
+responses across those routes, including validation, authorization, and hosted
+hold outcomes. Static compilation, YAML parsing, header coverage, and
+`git diff --check` pass; tests were not run. This documents cache behavior only
+and does not change hosted purpose gates or evidence eligibility.
+
 **M3 product-artifact SQLite lifecycle parity:** standalone SQLite initialization
 now installs migrated delete guards for Closed-Loop cycles and Fast-Loop patches,
 plus immutable product-artifact tombstone guards. Direct deletion requires an

@@ -50,18 +50,33 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '201':
           description: Persisted unverified proposal
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '403':
           description: Tenant mismatch
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '409':
           description: Trajectory ID already has different content
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Invalid trajectory metadata
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/trajectories/{trajectory_id}:
     get:
       summary: Read a tenant-scoped trajectory proposal
@@ -74,14 +89,23 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Unverified proposal
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: Trajectory unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/trajectories/{trajectory_id}/integrity:
     get:
       summary: Check persisted trajectory reference integrity
@@ -95,14 +119,23 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Record integrity results; unsupported references are unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: Trajectory unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/trajectories/{trajectory_id}/integrity/receipts:
     post:
       summary: Record Trajectory Integrity Receipt
@@ -121,19 +154,31 @@ paths:
       responses:
         '201':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema: {}
         '409':
           description: Current evidence failed or source-family authority changed before receipt persistence
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -161,19 +206,31 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema: {}
         '404':
           description: Integrity receipt unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -211,6 +268,9 @@ paths:
                 example: no-store
         '404':
           description: Trajectory unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/trajectory-splits:
     post:
       summary: Freeze a tenant's grouped trajectory split
@@ -244,20 +304,38 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '201':
           description: Frozen unverified split
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '403':
           description: Tenant mismatch
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: Trajectory unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '409':
           description: Split ID already has different assignments or a source family is withdrawn
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Invalid split request
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/trajectory-splits/{split_id}:
     get:
       summary: Read a tenant's frozen grouped trajectory split
@@ -270,14 +348,23 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Frozen unverified split; family withdrawal or trajectory revocation invalidates current verification
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: Split unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/session:
     get:
       summary: Read the current tenant, model and optional authenticated operator
@@ -333,6 +420,9 @@ paths:
                           pattern: ^[0-9a-f]{64}$
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
     post:
       summary: Exchange the Authorization header for an HTTP-only session cookie
       security:
@@ -357,6 +447,9 @@ paths:
                     type: string
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/runs:
     post:
       summary: Launch an agent run on one of the 4 vertical products
@@ -483,6 +576,9 @@ paths:
       responses:
         '200':
           description: Current run, available proof and proposed rule
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -508,6 +604,9 @@ paths:
                     pattern: ^[a-f0-9]{64}$
         '404':
           description: Run unavailable to this tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/runs/{run_id}/stream:
     get:
       summary: Server-Sent Events stream for live Post-IDE supervision
@@ -527,6 +626,9 @@ paths:
       responses:
         '200':
           description: text/event-stream matching sse-events.schema.json
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             text/event-stream:
               schema:
@@ -556,6 +658,9 @@ paths:
       responses:
         '200':
           description: Clarification accepted; run transitions to planning/running
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/runs/{run_id}/approve:
     post:
       summary: Approve, edit, or block a tool call paused by the runtime monitor
@@ -591,6 +696,9 @@ paths:
       responses:
         '200':
           description: Verdict recorded
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/proxy/execute:
     post:
       summary: Sandbox-only least-privilege credential proxy enforcing deterministic
@@ -861,18 +969,33 @@ paths:
       responses:
         '201':
           description: Tenant-local training result or request for more samples
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TrainingResult'
         '403':
           description: Requested tenant differs from the authenticated tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: A selected source is unavailable to this tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '409':
           description: Training requires an active purpose grant for each exact source digest
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -880,8 +1003,14 @@ paths:
         '422':
           description: Invalid job parameters or source evidence, incomplete sampling
             lineage, or incompatible training target
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '423':
           description: Model and learning work is stopped by tenant control
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/rl/kill-switch:
     get:
       summary: Read tenant model and learning stop control
@@ -921,6 +1050,9 @@ paths:
                 example: no-store
         '403':
           description: Named operator credential required; resuming requires a configured release operator
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/rl/jobs/{job_id}:
     get:
       summary: Retrieve a recorded training result
@@ -933,12 +1065,18 @@ paths:
       responses:
         '200':
           description: Tenant-local training result
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TrainingResult'
         '404':
           description: Training job unavailable to this tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/rl/jobs/{job_id}/interrupt:
     post:
       summary: Prevent an unfinished fresh rollout job from publishing a checkpoint
@@ -951,14 +1089,23 @@ paths:
       responses:
         '200':
           description: Interrupted receipt
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TrainingResult'
         '404':
           description: Training job unavailable to this tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '409':
           description: Training job advanced or is already terminal
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/vaultops/routing/state:
     get:
       summary: State
@@ -966,6 +1113,9 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -984,6 +1134,9 @@ paths:
                 $ref: '#/components/schemas/ReleaseState'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1004,48 +1157,72 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReleaseEvaluation'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Named release authority required for this tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Selected tenant record unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '410':
           description: Release evaluation was purged after source revocation
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, revision, grant or request identity conflict
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Sampler unavailable or hosted scoring is disabled until purpose-specific consent is enforced.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1070,42 +1247,63 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReleaseEvaluation'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Named release authority required for this tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Selected tenant record unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '410':
           description: Release evaluation was purged after source revocation
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted evaluation access is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1123,42 +1321,63 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReleaseState'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Named release authority required for this tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Selected tenant record unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, revision, grant or request identity conflict
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Checkpoint promotion is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1179,30 +1398,45 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/RoutingPrediction'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Exports must belong to the authenticated tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1229,6 +1463,9 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1246,18 +1483,27 @@ paths:
                 $ref: '#/components/schemas/ShadowReport'
         '401':
           description: Tenant credential required.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Export tenant or operator attribution differs from the credential.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1291,6 +1537,9 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1308,18 +1557,27 @@ paths:
                 const: no-store
         '401':
           description: Tenant credential required.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Export tenant or operator attribution differs from the credential.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Case absent from the supplied import.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1327,12 +1585,18 @@ paths:
         '409':
           description: Stale evidence, conflicting revision, or missing routing assessment
             for a match.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1364,6 +1628,9 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -1381,12 +1648,18 @@ paths:
                 const: no-store
         '401':
           description: Tenant credential required.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2713,6 +2986,9 @@ paths:
               schema: {}
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2763,6 +3039,9 @@ paths:
               schema: {}
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2813,6 +3092,9 @@ paths:
               schema: {}
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2865,6 +3147,9 @@ paths:
               schema: {}
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2886,17 +3171,26 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema: {}
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2918,11 +3212,17 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema: {}
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2953,6 +3253,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2961,8 +3264,14 @@ paths:
                 title: Response List Intents V1 Vaultops Writes Intents Get
         '503':
           description: Hosted purpose-specific consent is required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -2990,6 +3299,9 @@ paths:
                 additionalProperties: true
         '503':
           description: Durable controls are unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
     put:
       tags:
       - vaultops-writes
@@ -3029,10 +3341,19 @@ paths:
                 additionalProperties: true
         '403':
           description: Operator lacks authority to perform this control action
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Durable controls are unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3054,6 +3375,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3062,8 +3386,14 @@ paths:
                 title: Response Get Intent V1 Vaultops Writes Intents  Intent Id  Get
         '503':
           description: Hosted purpose-specific consent is required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3083,6 +3413,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3091,10 +3424,19 @@ paths:
                 title: Response Execute Refund V1 Vaultops Writes Execute Post
         '423':
           description: Refund dispatch is disabled by tenant control
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Hosted purpose-specific consent is required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3121,6 +3463,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3130,8 +3475,14 @@ paths:
                   Id  Reconcile Post
         '503':
           description: Hosted purpose-specific consent is required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3153,6 +3504,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3161,10 +3515,19 @@ paths:
                 title: Response Run Chaos Simulation V1 Vaultops Writes Chaos Post
         '423':
           description: Refund dispatch is disabled by tenant control
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Hosted purpose-specific consent is required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3178,6 +3541,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3186,6 +3552,9 @@ paths:
                 title: Response Reset Runtime V1 Vaultops Writes Reset Post
         '503':
           description: Hosted purpose-specific consent is required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/tito/turns:
     post:
       tags:
@@ -3214,16 +3583,28 @@ paths:
                 title: Response Record Tito Turn V1 Tito Turns Post
         '409':
           description: TITO run already contains this turn or the turn index is out of sequence
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '403':
           description: Active exact-source inference, provider-processing, and retention grants are required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3255,14 +3636,23 @@ paths:
                 type: object
         '403':
           description: Tenant does not own the requested source
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3289,12 +3679,18 @@ paths:
                 type: string
         '503':
           description: Hosted TITO data handling or provider qualification is unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3326,16 +3722,28 @@ paths:
                 type: object
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Provider contract validation failed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '502':
           description: Provider request failed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '409':
           description: TITO run already contains this turn or the turn index is out of sequence
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/tito/ingest:
     post:
       tags:
@@ -3365,16 +3773,28 @@ paths:
                 title: Response Ingest Upstream Response V1 Tito Ingest Post
         '409':
           description: TITO run already contains this turn or the turn index is out of sequence
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '403':
           description: Active exact-source inference, provider-processing, and retention grants are required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3406,14 +3826,23 @@ paths:
                 type: object
         '403':
           description: Tenant does not own the requested source
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3440,6 +3869,9 @@ paths:
                 title: Response List Tito Runs V1 Tito Runs Get
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3474,16 +3906,28 @@ paths:
                 title: Response Get Tito Run V1 Tito Runs  Run Id  Get
         '403':
           description: The selected TITO run belongs to another tenant or lacks active exact-source grants
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: The selected TITO run was not found for this tenant
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3506,6 +3950,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3515,12 +3962,18 @@ paths:
                   Evaluate Post
         '503':
           description: Hosted TITO data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3559,12 +4012,18 @@ paths:
                 example: no-store
         '403':
           description: Authenticated tenant mismatch
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3604,12 +4063,18 @@ paths:
                   Post
         '403':
           description: Exact active evaluation grant required for this query snapshot
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3647,12 +4112,18 @@ paths:
                 title: Response Prepare Query Snapshot V1 Citedesk Pilot Query Prepare Post
         '403':
           description: Authenticated tenant mismatch
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3691,12 +4162,18 @@ paths:
                   Post
         '403':
           description: Exact active evaluation grant required for this operation snapshot
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3735,12 +4212,18 @@ paths:
                 title: Response Verify Grounding V1 Citedesk Pilot Verify Post
         '403':
           description: Exact active evaluation grant required for this operation snapshot
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3779,12 +4262,18 @@ paths:
                   Prepare Post
         '403':
           description: Authenticated tenant mismatch
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3823,12 +4312,18 @@ paths:
                   Prepare Post
         '403':
           description: Authenticated tenant mismatch
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3852,6 +4347,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3862,12 +4360,18 @@ paths:
         '503':
           description: Hosted CiteDesk routes remain disabled pending external authority,
             retention, and deletion qualification
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3918,12 +4422,18 @@ paths:
         '503':
           description: Hosted CiteDesk routes remain disabled pending external authority,
             retention, and deletion qualification
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3950,6 +4460,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3960,12 +4473,18 @@ paths:
         '503':
           description: Hosted CiteDesk routes remain disabled pending external authority,
             retention, and deletion qualification
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3988,6 +4507,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -3998,12 +4520,18 @@ paths:
         '503':
           description: Hosted CiteDesk routes remain disabled pending external authority,
             retention, and deletion qualification
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4017,6 +4545,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4027,6 +4558,9 @@ paths:
         '503':
           description: Hosted CiteDesk routes remain disabled pending external authority,
             retention, and deletion qualification
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4476,6 +5010,9 @@ paths:
                 additionalProperties: true
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4562,6 +5099,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4570,6 +5110,9 @@ paths:
                 title: Response List Tasks V1 Forgeproof Pilot Tasks Get
         '503':
           description: Hosted purpose-specific consent is required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
       security:
       - TenantAuthorization: []
       - TenantSession: []
@@ -4588,6 +5131,9 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4596,10 +5142,19 @@ paths:
                 title: Response Verify Patch V1 Forgeproof Pilot Verify Post
         '503':
           description: Candidate execution is disabled until hosted sandbox qualification passes
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '403':
           description: An active exact-source evaluation or retention grant is required for linked runs
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '422':
           description: Validation error or incomplete source-family grant binding
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4628,8 +5183,14 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4638,6 +5199,9 @@ paths:
                 title: Response List Bundles V1 Forgeproof Pilot Bundles Get
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4900,6 +5464,9 @@ paths:
               schema: {}
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4933,6 +5500,9 @@ paths:
               schema: {}
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4969,6 +5539,9 @@ paths:
               schema: {}
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -4999,18 +5572,27 @@ paths:
                 $ref: '#/components/schemas/PurposeGrantRecord'
         '403':
           description: Configured purpose-grant authority required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Grant ID belongs to a different intent
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -5055,12 +5637,18 @@ paths:
                 $ref: '#/components/schemas/PurposeGrantList'
         '403':
           description: Configured purpose-grant authority required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -5092,18 +5680,27 @@ paths:
                 $ref: '#/components/schemas/PurposeGrantRecord'
         '403':
           description: Configured purpose-grant authority required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Purpose grant unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -5189,12 +5786,18 @@ paths:
                 type: integer
         '403':
           description: Configured purpose-grant authority required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Purpose grant unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -5252,6 +5855,9 @@ paths:
                 type: integer
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -5277,23 +5883,35 @@ paths:
       responses:
         '201':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema: {}
         '403':
           description: Configured purpose-grant authority required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Source-family ID is already bound
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -5311,23 +5929,35 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema: {}
         '403':
           description: Configured purpose-grant authority required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Source family unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
@@ -5357,28 +5987,46 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema: {}
         '403':
           description: Configured purpose-grant authority required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Source family unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
+  headers:
+    CacheControlNoStore:
+      description: Prevents caching tenant-scoped data or control state.
+      schema:
+        type: string
+        const: no-store
   securitySchemes:
     RunCapability:
       type: apiKey
