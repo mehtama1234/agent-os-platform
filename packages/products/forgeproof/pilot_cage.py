@@ -747,9 +747,20 @@ class ForgeProofPilotCage:
                 if family_withdrawn is not None:
                     raise PermissionError("source family has been withdrawn")
                 for binding in purpose_grant_bindings:
+                    # Serialize the final persistence check with grant withdrawal.
+                    # The ledger's withdraw() takes FOR UPDATE on this same row;
+                    # holding that lock through the bundle insert means a
+                    # withdrawal either prevents this insert or purges it after
+                    # the insert commits, never racing between check and write.
+                    grant_lock = (
+                        " FOR UPDATE"
+                        if self.db.engine.dialect.name == "postgresql"
+                        else ""
+                    )
                     grant = conn.execute(
                         "SELECT purpose, source_ref, source_sha256, expires_at "
-                        "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
+                        "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?"
+                        + grant_lock,
                         (tenant_id, binding["grant_id"]),
                     ).fetchone()
                     withdrawal = conn.execute(

@@ -21,6 +21,13 @@ each ID in the tenant's purpose-grant ledger and checks its exact purpose,
 source reference, digest, and active status before executing the candidate.
 Unlinked local synthetic runs may omit the source binding.
 
+Immediately before persistence, linked runs recheck both exact grants and hold
+PostgreSQL row locks on their grant records through the bundle insert. Grant
+withdrawal takes an update lock on the same records before writing its
+withdrawal and running the purge. This serializes the write against revocation:
+the run either fails its final check or commits first and is then visible to
+the withdrawal purge.
+
 New bundles use `forgeproof-proof.v2`. The canonical proof digest binds the
 source reference, digest, and purpose-grant bindings in addition to the v1
 identity fields. The trajectory verifier rechecks each exact grant on every
