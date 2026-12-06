@@ -1936,7 +1936,10 @@ def _verify_restored_source_family_split_quarantine(
         manifest_family_by_trajectory[(tenant_id, trajectory_id)] = family_id
         manifest_by_trajectory[(tenant_id, trajectory_id)] = payload
         canonical_manifest = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-        if hashlib.sha256(canonical_manifest.encode()).hexdigest() != manifest_digest:
+        digest_mismatch = (
+            hashlib.sha256(canonical_manifest.encode()).hexdigest() != manifest_digest
+        )
+        if digest_mismatch and (tenant_id, family_id) not in withdrawn:
             review_candidates.append((tenant_id, "trajectory", trajectory_id))
         if (tenant_id, family_id) in withdrawn:
             manifest_candidates.append((tenant_id, trajectory_id, manifest_digest))
@@ -1975,6 +1978,7 @@ def _verify_restored_source_family_split_quarantine(
                 "restore quarantine found inconsistent grouped split identity; keep application access closed"
             )
         families = set(split.train_source_families) | set(split.holdout_source_families)
+        withdrawn_split = any((tenant_id, family) in withdrawn for family in families)
         stale_lineage = False
         from packages.plane3_flywheel.trajectory_manifest import TrajectoryManifest
         from packages.plane3_flywheel.split_registry import freeze_grouped_split
@@ -2012,11 +2016,13 @@ def _verify_restored_source_family_split_quarantine(
             except (TypeError, ValueError):
                 stale_lineage = True
         if stale_lineage:
+            if withdrawn_split:
+                affected.append((tenant_id, split_id))
+                split_candidates.append((tenant_id, split_id, manifest_sha256))
+                continue
             review_candidates.append((tenant_id, "split", split_id))
             continue
-        if any(
-            (tenant_id, family) in withdrawn for family in families
-        ):
+        if withdrawn_split:
             affected.append((tenant_id, split_id))
             split_candidates.append((tenant_id, split_id, manifest_sha256))
 

@@ -26,6 +26,10 @@ the frozen split API until the scheduled purge ran.
   through this read path.
 - Preserve the existing fail-closed behavior for revoked trajectories and
   withdrawn source families.
+- During restore quarantine, recompute each v2 split against active manifests
+  before access release. A split bound to a withdrawn family is still scheduled
+  for purge if its lineage is stale; stale non-withdrawn splits remain owner
+  review candidates and keep access closed.
 
 ## Consequences
 
@@ -34,5 +38,7 @@ the frozen split API until the scheduled purge ran.
 - The bounded read adds one tenant-scoped query for up to 500 trajectories.
 - Legacy splits require owner review or expiry purge; the system does not invent
   missing digests or infer consent.
+- Restore cleanup can remove withdrawn split payloads even when a stale member
+  would otherwise require lineage review.
 - This is repository evidence only. It does not establish external source
   authority, held-out outcome validity, or hosted authorization.

@@ -230,7 +230,10 @@ split digest. Expired, missing, malformed, changed, revoked, or withdrawn
 members prevent return of the split payload. Legacy v1 splits without manifest
 digests return only a `lineage_review_required` status and minimized digest.
 Evaluation/training eligibility remains false and hosted split routes remain
-held; no tests or external source evidence were used to qualify the workflow.
+held. Restore quarantine revalidates the same v2 bindings before release and
+still schedules a withdrawn-family split for purge when its member lineage is
+stale; stale non-withdrawn splits block release for owner review. No tests or
+external source evidence were used to qualify the workflow.
 External provider copies, backups, logs, and exports remain separate deletion
 gates. Keep hosted data routes fail-closed until the software matrix passes and
 external authority is independently verified.
