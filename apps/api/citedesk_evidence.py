@@ -452,7 +452,13 @@ class CiteDeskEvidenceStore:
             )
         return result.rowcount == 1
 
-    def purge_expired(self, tenant_id: str, now: datetime | None = None) -> dict[str, Any]:
+    def purge_expired(
+        self,
+        tenant_id: str,
+        now: datetime | None = None,
+        *,
+        apply: bool = True,
+    ) -> dict[str, Any]:
         now = now or datetime.now(timezone.utc)
         with self._transaction(tenant_id) as connection:
             rows = connection.execute(
@@ -462,12 +468,29 @@ class CiteDeskEvidenceStore:
                     citedesk_evidence.c.retention_until <= now.isoformat(),
                 )
             ).mappings().all()
-        purged = [row["evidence_id"] for row in rows if self.purge(
-            tenant_id, row["evidence_id"], "retention_expired"
-        )]
-        return {"tenant_id": tenant_id, "purged_count": len(purged), "evidence_ids": purged}
+        candidates = sorted(row["evidence_id"] for row in rows)
+        purged = (
+            [
+                evidence_id
+                for evidence_id in candidates
+                if self.purge(tenant_id, evidence_id, "retention_expired")
+            ]
+            if apply
+            else []
+        )
+        return {
+            "tenant_id": tenant_id,
+            "mode": "apply" if apply else "dry_run",
+            "candidate_count": len(candidates),
+            "candidate_ids_sha256": hashlib.sha256("\n".join(candidates).encode()).hexdigest(),
+            "purged_count": len(purged),
+            "purged_ids_sha256": hashlib.sha256("\n".join(sorted(purged)).encode()).hexdigest(),
+            "evidence_ids": purged,
+        }
 
-    def purge_inactive_grants(self, tenant_id: str) -> dict[str, Any]:
+    def purge_inactive_grants(
+        self, tenant_id: str, *, apply: bool = True
+    ) -> dict[str, Any]:
         with self._transaction(tenant_id) as connection:
             rows = connection.execute(
                 select(
@@ -482,7 +505,7 @@ class CiteDeskEvidenceStore:
                     citedesk_evidence.c.payload_ciphertext.is_not(None),
                 )
             ).mappings().all()
-        purged = []
+        candidates = []
         for row in rows:
             reason = None
             if not row["authorization_sha256"]:
@@ -500,9 +523,27 @@ class CiteDeskEvidenceStore:
                 ) is None:
                     reason = self._grant_inactive_reason(grant, purpose)
                     break
-            if reason and self.purge(tenant_id, row["evidence_id"], reason):
-                purged.append(row["evidence_id"])
-        return {"tenant_id": tenant_id, "purged_count": len(purged), "evidence_ids": purged}
+            if reason:
+                candidates.append((row["evidence_id"], reason))
+        candidate_ids = sorted(evidence_id for evidence_id, _reason in candidates)
+        purged = (
+            [
+                evidence_id
+                for evidence_id, reason in candidates
+                if self.purge(tenant_id, evidence_id, reason)
+            ]
+            if apply
+            else []
+        )
+        return {
+            "tenant_id": tenant_id,
+            "mode": "apply" if apply else "dry_run",
+            "candidate_count": len(candidate_ids),
+            "candidate_ids_sha256": hashlib.sha256("\n".join(candidate_ids).encode()).hexdigest(),
+            "purged_count": len(purged),
+            "purged_ids_sha256": hashlib.sha256("\n".join(sorted(purged)).encode()).hexdigest(),
+            "evidence_ids": purged,
+        }
 
     def purge_for_grant(self, tenant_id: str, grant_id: str) -> int:
         with self._transaction(tenant_id) as connection:

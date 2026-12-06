@@ -1058,3 +1058,11 @@ the recent missing-trigger finding into a fail-closed check for future schema
 additions without changing a pre-existing disabled-trigger state. Python
 compilation and whitespace checks passed; database execution tests were not
 run.
+
+**M3 CiteDesk retention CLI (working increment):** the combined owner retention
+command now supports dry-run/apply cleanup of expired CiteDesk evidence and
+evidence with inactive exact grants. Reports contain counts and candidate/deleted
+ID digests rather than artifact identifiers; absence of the artifact key is an
+explicit unconfigured/review state. The API purge path keeps its existing
+apply-by-request behavior. Python compilation and whitespace checks passed;
+tests were not run.

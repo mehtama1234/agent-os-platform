@@ -294,6 +294,9 @@ evidenced.
 Run `python3 -m scripts.purge_vaultops_retention`,
 `python3 -m scripts.purge_purpose_consent_uses --tenant-id TENANT`, and each
 applicable owner purge in dry-run mode first. Configure
+`CITEDESK_ARTIFACT_KEY` from the protected secret store before running the
+combined retention command; it reports CiteDesk expiry and inactive-grant
+candidates by count and digest and refuses to treat an absent key as complete.
 `--vaultops-recovery-retention-days TENANT=DAYS` only after the owner approves
 the horizon; without it, the combined report remains `not_configured`. This
 purges recovery-attempt telemetry only for terminal intents with expired leases

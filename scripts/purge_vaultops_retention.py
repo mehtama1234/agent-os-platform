@@ -15,6 +15,7 @@ import json
 import os
 
 from apps.api.purpose_consent import PurposeConsentLedger
+from apps.api.citedesk_evidence import CiteDeskEvidenceStore
 from apps.api.shadow_reviews import purge_review_events
 from apps.api.tito_retention import (
     purge_expired_tito_turns,
@@ -56,6 +57,16 @@ async def run_purge(
 ) -> dict:
     journal = Journal(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
+    citedesk_artifact_key = os.environ.get("CITEDESK_ARTIFACT_KEY")
+    citedesk_evidence = None
+    citedesk_evidence_error = None
+    if citedesk_artifact_key:
+        try:
+            citedesk_evidence = CiteDeskEvidenceStore(
+                database_url, citedesk_artifact_key, purpose_consents
+            )
+        except Exception as exc:
+            citedesk_evidence_error = type(exc).__name__
     receipts = VaultOpsReceiptStore(journal.engine)
     review_event_retention_days = review_event_retention_days or {}
     tito_turn_retention_days = tito_turn_retention_days or {}
@@ -105,6 +116,39 @@ async def run_purge(
                     tenant_id,
                     apply=apply,
                 )
+                if citedesk_evidence_error:
+                    report["citedesk_evidence_expired"] = {
+                        "status": "review_required",
+                        "error": citedesk_evidence_error,
+                    }
+                    report["citedesk_evidence_inactive_grants"] = {
+                        "status": "review_required",
+                        "error": citedesk_evidence_error,
+                    }
+                elif citedesk_evidence is None:
+                    report["citedesk_evidence_expired"] = {
+                        "status": "not_configured",
+                        "detail": "CITEDESK_ARTIFACT_KEY is required to run the CiteDesk evidence purge",
+                    }
+                    report["citedesk_evidence_inactive_grants"] = {
+                        "status": "not_configured",
+                        "detail": "CITEDESK_ARTIFACT_KEY is required to run the CiteDesk evidence purge",
+                    }
+                else:
+                    for name, result in (
+                        (
+                            "citedesk_evidence_expired",
+                            citedesk_evidence.purge_expired(tenant_id, apply=apply),
+                        ),
+                        (
+                            "citedesk_evidence_inactive_grants",
+                            citedesk_evidence.purge_inactive_grants(
+                                tenant_id, apply=apply
+                            ),
+                        ),
+                    ):
+                        result.pop("evidence_ids", None)
+                        report[name] = result
                 report["vaultops_case_exposures"] = (
                     await purge_expired_vaultops_case_exposures(
                         journal.engine,
@@ -221,6 +265,10 @@ async def run_purge(
         or report.get("product_artifacts", {}).get("lineage_review", {}).get("status")
         == "review_required"
         or report.get("purpose_bound_runs", {}).get("status") == "review_required"
+        or report.get("citedesk_evidence_expired", {}).get("status")
+        in {"review_required", "not_configured"}
+        or report.get("citedesk_evidence_inactive_grants", {}).get("status")
+        in {"review_required", "not_configured"}
         or report.get("vaultops_case_exposures", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("closed_loop_outcome_evidence", {}).get("status")
@@ -250,6 +298,7 @@ async def run_purge(
             "ForgeProof bundles with source-linkage fields but missing exact v2 grant bindings listed for protected owner review",
             "expired Closed-Loop and Fast-Loop product artifacts deleted to immutable hash tombstones",
             "generic source-bound run payloads purged after exact family/grant withdrawal or retention expiry, with digest tombstones",
+            "expired or inactive-grant CiteDesk ciphertext scrubbed to existing evidence tombstones; candidate and deletion identities are digest-only in the report",
             "legacy product artifact deadlines assigned only from explicit tenant retention policy",
             "Closed-Loop cycles with missing or malformed family bindings listed for protected owner review",
             "Closed-Loop outcome evidence purged to immutable digest tombstones after an approved per-tenant horizon or exact grant/family revocation",
