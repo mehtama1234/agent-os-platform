@@ -331,7 +331,8 @@ class PurposeConsentLedger:
                 "LEFT JOIN purpose_consent_withdrawals w "
                 "ON w.tenant_id = g.tenant_id AND w.grant_id = g.grant_id "
                 "WHERE g.tenant_id = ? AND g.grant_id = ? AND g.purpose = ? "
-                "AND g.source_ref = ? AND g.source_sha256 = ? AND w.grant_id IS NULL)"
+                "AND g.source_ref = ? AND g.source_sha256 = ? "
+                "AND g.expires_at > ? AND w.grant_id IS NULL)"
             )
             guard_params.extend(
                 [
@@ -340,6 +341,7 @@ class PurposeConsentLedger:
                     binding["purpose"],
                     binding["source_ref"],
                     binding["source_sha256"],
+                    authorized_at,
                 ]
             )
         if source_family_id is not None:
@@ -411,7 +413,6 @@ class PurposeConsentLedger:
         days = self.retention_days.get(tenant)
         if type(days) is not int or not 1 <= days <= 36500:
             return False
-        now = utc_now()
         with self.database.connect(tenant) as conn:
             lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
             if source_family_id is not None:
@@ -478,6 +479,7 @@ class PurposeConsentLedger:
                 or record["source_sha256"] != source_sha256
             ):
                 return False
+            authorized_at = utc_stamp(utc_now())
             inserted = self._insert_use_receipts(
                 conn,
                 tenant,
@@ -492,8 +494,10 @@ class PurposeConsentLedger:
                 product=product,
                 operation=operation,
                 snapshot_sha256=snapshot_sha256,
-                authorized_at=utc_stamp(now),
-                retention_until=utc_stamp(now + timedelta(days=days)),
+                authorized_at=authorized_at,
+                retention_until=utc_stamp(
+                    datetime.fromisoformat(authorized_at) + timedelta(days=days)
+                ),
             )
             if inserted != 1:
                 return False
@@ -569,13 +573,6 @@ class PurposeConsentLedger:
         ):
             return False
 
-        now = utc_now()
-        now_stamp = utc_stamp(now)
-        retention_until = (
-            utc_stamp(now + timedelta(days=days))
-            if record_use
-            else None
-        )
         ordered = sorted(bindings, key=lambda binding: binding["grant_id"])
         with self.database.connect(tenant) as conn:
             lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
@@ -625,6 +622,7 @@ class PurposeConsentLedger:
                 ):
                     return False
             if record_use:
+                authorized_at = utc_stamp(utc_now())
                 inserted = self._insert_use_receipts(
                     conn,
                     tenant,
@@ -634,8 +632,10 @@ class PurposeConsentLedger:
                     product=product,
                     operation=operation,
                     snapshot_sha256=snapshot_sha256,
-                    authorized_at=now_stamp,
-                    retention_until=retention_until,
+                    authorized_at=authorized_at,
+                    retention_until=utc_stamp(
+                        datetime.fromisoformat(authorized_at) + timedelta(days=days)
+                    ),
                 )
                 if inserted != len(ordered):
                     return False

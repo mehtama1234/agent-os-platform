@@ -25,8 +25,9 @@ identify both digests and the product explicitly. Familyless synthetic local
 workflows remain supported without a product binding.
 
 Family withdrawal already locks the registration row before writing the
-immutable withdrawal record. In addition, the use writer repeats active-grant,
-active-family, and exact-member checks in the receipt `INSERT` statement. This
+immutable withdrawal record. In addition, the use writer repeats grant
+withdrawal/expiry, active-family, and exact-member checks in the receipt
+`INSERT` statement. This
 makes the write safe on SQLite, where `FOR UPDATE` is not enforced, and handles
 concurrent grant withdrawal as well as family withdrawal. A purpose bundle's
 receipts are inserted by one conditional statement, so it cannot leave a partial
@@ -40,7 +41,7 @@ inserting a receipt.
   has completed.
 - A family-bound purpose-use receipt cannot be attributed to an unregistered or
   mismatched product/source member.
-- A concurrent purpose-grant withdrawal cannot leave a late receipt, and a
+- A concurrent or expired purpose grant cannot leave a late receipt, and a
   bundled evaluation/retention use is all-or-nothing.
 - Persisted CiteDesk evidence records its evaluation and retention use through
   one atomic bundle, using the normalized source digest for member validation.

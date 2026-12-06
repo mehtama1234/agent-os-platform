@@ -1257,8 +1257,9 @@ Closed-Loop routes remain held; no partner or provider evidence is claimed.
 
 **M3 family-use/withdrawal serialization (ADR-111):** family-bound purpose-use
 receipts now lock the tenant family registration, verify the exact product
-member digest separately from the operation snapshot digest, and repeat grant,
-family, and member checks in the conditional receipt insert. Single and bundled
+member digest separately from the operation snapshot digest, and repeat
+unwithdrawn/unexpired grant, family, and member checks in the conditional
+receipt insert. Single and bundled
 use receipts now fail closed on concurrent grant/family withdrawal; bundled
 evaluation/retention receipts insert all-or-nothing. Persisted CiteDesk
 evidence now writes both purpose receipts through that atomic bundle and checks
