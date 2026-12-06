@@ -219,12 +219,16 @@ component failed before it could inventory candidates, its keyed digest is the
 fixed `cleanup_failure_candidate_ids_unavailable` marker digest, not an empty
 candidate set; retry the withdrawal to obtain a fresh inventory.
 For protected local reconciliation, export the exact request IDs and provider
-call states to approved custody with
-`python3 -m scripts.export_tito_withdrawal_worklist --tenant TENANT --grant-id GRANT_ID --out /secure/path/tito-withdrawal.json`.
+call states to approved custody with either
+`python3 -m scripts.export_tito_withdrawal_worklist --tenant TENANT --grant-id GRANT_ID --out /secure/path/tito-withdrawal.json`
+or, for source-family withdrawal,
+`python3 -m scripts.export_tito_withdrawal_worklist --tenant TENANT --source-family-id FAMILY_ID --out /secure/path/tito-withdrawal.json`.
 The command requires `APP_DATABASE_URL`, creates a mode-0600 file without
 overwriting, and prints only counts and digests. Keep the file out of Git and
 share it only with the named authorized operator; it does not authorize replay
-or prove external deletion.
+or prove external deletion. Worklist v2 includes unresolved dispatching,
+ambiguous, and abandoned-but-unreviewed provider calls even if their completion
+request was already tombstoned by family withdrawal.
 If the worklist includes an `ambiguous` call, keep retrying withdrawal only to
 refresh its review status; it must stay `202`/`review_required` while the call
 is unresolved. A named operator first records abandonment at
