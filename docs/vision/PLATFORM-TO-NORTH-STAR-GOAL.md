@@ -1152,6 +1152,14 @@ candidate/purged identifier digests. Raw TITO identifiers remain excluded, and
 external deletion remains unverified. Python compilation and whitespace checks
 passed; tests and a live restore rehearsal were not run.
 
+**M4 recovery-custody manifest validation (ADR-097):** new owner custody
+attestations require a v2 recovery manifest with consistent archive metadata,
+forced-RLS evidence, and a review-free TITO quarantine summary. The attestation
+binds the summary digest and reports only owner-attested custody; external
+deletion remains unverified. Existing manifest fixtures were updated for the
+v2 structure. Python compilation and whitespace checks passed; tests were not
+run.
+
 **M3 VaultOps routing-history retention (ADR-091):** added a separate,
 tenant-specific owner horizon for aged routing events. Apply deletes only
 expired event rows and retains SHA-256 request-ID tombstones to prevent reuse;

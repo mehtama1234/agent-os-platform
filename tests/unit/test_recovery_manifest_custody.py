@@ -12,8 +12,9 @@ def _fixture(tmp_path):
     archive.write_bytes(b"synthetic archive bytes")
     manifest = tmp_path / "restore.manifest.json"
     manifest.write_text(json.dumps({
-        "format": "agent-os-postgres-recovery-manifest/v1",
+        "format": "agent-os-postgres-recovery-manifest/v2",
         "archive": {
+            "file_name": archive.name,
             "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
             "bytes": archive.stat().st_size,
         },
@@ -22,6 +23,20 @@ def _fixture(tmp_path):
             "restricted_runtime_role_checked": True,
             "sanitized_tenant_fingerprints_matched": True,
             "scratch_database_removed": True,
+            "forced_rls_table_count": 1,
+        },
+        "restore_quarantine": {
+            "tito_payload_quarantine": {
+                "status": "clean",
+                "turns_checked": 0,
+                "candidate_count": 0,
+                "withdrawn_family_candidate_count": 0,
+                "purged_count": 0,
+                "provider_calls_quarantined": 0,
+                "lineage_review_candidate_count": 0,
+                "candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                "purged_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            }
         },
     }))
     return archive, manifest

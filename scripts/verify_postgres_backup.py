@@ -251,7 +251,7 @@ def build_recovery_manifest(
             "fingerprint_sha256": hashlib.sha256(canonical).hexdigest(),
         })
     return {
-        "format": "agent-os-postgres-recovery-manifest/v1",
+        "format": "agent-os-postgres-recovery-manifest/v2",
         "created_at": created_at,
         "source_database": source_database,
         "application_role": application_role,

@@ -281,7 +281,9 @@ checks, forced RLS, tenant fingerprints, quarantine behavior, and scratch
 database cleanup. Run `python3 -m scripts.register_recovery_manifest_custody`
 only after
 the account owner has placed the artifacts in approved storage and reviewed its
-controls.
+controls. The command accepts only the current v2 recovery manifest with a
+consistent, review-free TITO quarantine summary; older manifests must be
+regenerated before creating a new custody attestation.
 
 Expected result: quarantined training/release artifacts cannot be served by a
 restored runtime. Review the `source_family_split_quarantine` report for

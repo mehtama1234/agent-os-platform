@@ -13,8 +13,12 @@ import sys
 from scripts.import_vaultops_exports import write_private_manifest
 
 
-MANIFEST_FORMAT = "agent-os-postgres-recovery-manifest/v1"
+MANIFEST_FORMAT = "agent-os-postgres-recovery-manifest/v2"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _nonnegative_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 def _sha256(path: Path) -> tuple[str, int]:
@@ -34,9 +38,11 @@ def build_custody_attestation(
     created_at: str | None = None,
 ) -> dict:
     """Bind a local archive to a recovery manifest and owner custody assertions."""
-    if not owner_id or len(owner_id) > 128:
+    if not isinstance(owner_id, str) or not owner_id or len(owner_id) > 128:
         raise ValueError("owner ID must contain 1 to 128 characters")
-    if not SHA256.fullmatch(storage_reference_sha256):
+    if not isinstance(storage_reference_sha256, str) or not SHA256.fullmatch(
+        storage_reference_sha256
+    ):
         raise ValueError("storage reference must be a lowercase SHA-256 digest")
     if not encrypted_at_rest_confirmed or not access_control_reviewed:
         raise ValueError("encrypted storage and access-control review must be attested")
@@ -56,25 +62,80 @@ def build_custody_attestation(
         raise ValueError("recovery manifest is unreadable JSON") from None
     if not isinstance(manifest, dict) or manifest.get("format") != MANIFEST_FORMAT:
         raise ValueError("recovery manifest format is not supported")
-    verification = manifest.get("verification") or {}
+    verification = manifest.get("verification")
+    if not isinstance(verification, dict):
+        raise ValueError("recovery manifest verification section is malformed")
     if not all(verification.get(key) is True for key in (
         "archive_restored", "restricted_runtime_role_checked",
         "sanitized_tenant_fingerprints_matched", "scratch_database_removed",
     )):
         raise ValueError("recovery manifest does not record a successful restore rehearsal")
-    expected_archive = manifest.get("archive") or {}
+    if not _nonnegative_int(verification.get("forced_rls_table_count")) or not verification[
+        "forced_rls_table_count"
+    ]:
+        raise ValueError("recovery manifest has no verified forced-RLS table count")
+    restore_quarantine = manifest.get("restore_quarantine")
+    tito_quarantine = (
+        restore_quarantine.get("tito_payload_quarantine")
+        if isinstance(restore_quarantine, dict)
+        else None
+    )
+    if not isinstance(tito_quarantine, dict):
+        raise ValueError("recovery manifest is missing the TITO quarantine report")
+    tito_status = tito_quarantine.get("status")
+    if not isinstance(tito_status, str) or tito_status not in {"clean", "purged"}:
+        raise ValueError("TITO restore quarantine is unresolved")
+    for key in (
+        "turns_checked", "candidate_count", "withdrawn_family_candidate_count",
+        "purged_count", "provider_calls_quarantined", "lineage_review_candidate_count",
+    ):
+        if not _nonnegative_int(tito_quarantine.get(key)):
+            raise ValueError(f"TITO restore quarantine field {key} is malformed")
+    if tito_quarantine["lineage_review_candidate_count"] != 0:
+        raise ValueError("TITO restore quarantine still requires lineage review")
+    if (
+        tito_quarantine["candidate_count"] > tito_quarantine["turns_checked"]
+        or tito_quarantine["withdrawn_family_candidate_count"]
+        > tito_quarantine["candidate_count"]
+        or tito_quarantine["purged_count"] != tito_quarantine["candidate_count"]
+    ):
+        raise ValueError("TITO restore quarantine counts are inconsistent")
+    for key in ("candidate_ids_sha256", "purged_ids_sha256"):
+        if not isinstance(tito_quarantine.get(key), str) or not SHA256.fullmatch(
+            tito_quarantine[key]
+        ):
+            raise ValueError(f"TITO restore quarantine field {key} is malformed")
+    expected_archive = manifest.get("archive")
+    if not isinstance(expected_archive, dict):
+        raise ValueError("recovery manifest archive section is malformed")
+    if (
+        expected_archive.get("file_name") != archive_path.name
+        or not _nonnegative_int(expected_archive.get("bytes"))
+        or not isinstance(expected_archive.get("sha256"), str)
+        or not SHA256.fullmatch(expected_archive["sha256"])
+    ):
+        raise ValueError("recovery manifest archive identity is malformed")
     actual_archive_sha256, actual_archive_bytes = _sha256(archive_path)
-    if (expected_archive.get("sha256") != actual_archive_sha256
-            or expected_archive.get("bytes") != actual_archive_bytes):
+    if (expected_archive["sha256"] != actual_archive_sha256
+            or expected_archive["bytes"] != actual_archive_bytes):
         raise ValueError("archive does not match the recovery manifest")
 
     return {
-        "format": "agent-os-recovery-manifest-custody/v1",
+        "format": "agent-os-recovery-manifest-custody/v2",
         "created_at": created_at or datetime.now(timezone.utc).isoformat(),
         "owner_id": owner_id,
         "archive_sha256": actual_archive_sha256,
         "archive_bytes": actual_archive_bytes,
         "recovery_manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "tito_quarantine_status": tito_status,
+        "tito_quarantine_sha256": hashlib.sha256(
+            json.dumps(
+                tito_quarantine,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest(),
         "storage_reference_sha256": storage_reference_sha256,
         "retention_until": deadline.astimezone(timezone.utc).isoformat(),
         "encrypted_at_rest_owner_attested": True,

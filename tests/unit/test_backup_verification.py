@@ -1139,7 +1139,7 @@ def test_backup_script_restores_and_requires_scratch_database_cleanup(
     assert archive.read_bytes() == b"PGDMP"
     assert manifest_path.stat().st_mode & 0o777 == 0o600
     manifest = json.loads(manifest_path.read_text())
-    assert manifest["format"] == "agent-os-postgres-recovery-manifest/v1"
+    assert manifest["format"] == "agent-os-postgres-recovery-manifest/v2"
     assert manifest["archive"]["sha256"] == hashlib.sha256(b"PGDMP").hexdigest()
     assert manifest["verification"]["sanitized_tenant_fingerprints_matched"] is True
     assert len(manifest["verification"]["tenant_fingerprints"]) == 2

@@ -1536,7 +1536,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert archive.stat().st_size > 0
         assert recovery_manifest.stat().st_mode & 0o777 == 0o600
         manifest = json.loads(recovery_manifest.read_text())
-        assert manifest["format"] == "agent-os-postgres-recovery-manifest/v1"
+        assert manifest["format"] == "agent-os-postgres-recovery-manifest/v2"
         assert manifest["archive"]["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
         assert manifest["verification"]["sanitized_tenant_fingerprints_matched"] is True
         assert len(manifest["verification"]["tenant_fingerprints"]) == 2
