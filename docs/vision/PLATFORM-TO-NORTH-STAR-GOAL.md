@@ -1235,6 +1235,12 @@ production matrix audits again report 95/95 operations with no findings. This
 checks contract coverage only; hosted runtime behavior and external evidence
 remain unverified.
 
+**M3 route privacy-response coverage (ADR-110):** every response code on a
+no-store route must declare `Cache-Control` in both live and checked-in OpenAPI;
+the exact-purpose and preparation routes must also declare their 403 response.
+The staging and production audits pass these stricter checks without changing
+route classifications or releasing held operations.
+
 **M4 migration rendering in rehearsal (ADR-104):** the protected synthetic
 rehearsal now renders fresh SQLite and PostgreSQL Alembic DDL with a
 credential-stripped environment and records only command/output digests. This

@@ -183,6 +183,12 @@ def build_report(environment: str) -> dict[str, Any]:
             findings.append(
                 f"approved route is still declared held in live/contract OpenAPI: {method.upper()} {path}"
             )
+        if route_class in {"exact_purpose", "prepare_only"} and (
+            "403" not in live_responses or "403" not in contract_responses
+        ):
+            findings.append(
+                f"exact-purpose route lacks a declared 403 response: {method.upper()} {path}"
+            )
 
         operations = live["paths"][path][method]
         contract_operation = contract["paths"][path][method]
@@ -192,9 +198,7 @@ def build_report(environment: str) -> dict[str, Any]:
                 (contract_operation.get("responses", {}), "contract"),
             ):
                 for status, response in response_map.items():
-                    if status.startswith("2") and not response.get("headers", {}).get(
-                        "Cache-Control"
-                    ):
+                    if not response.get("headers", {}).get("Cache-Control"):
                         findings.append(
                             f"{label} no-store route missing cache-control response header: {method.upper()} {path} ({status})"
                         )
