@@ -727,3 +727,10 @@ contract declare the header across success, validation, authorization,
 retention, conflict, and hosted-hold responses. Static compilation, response
 header parity, and whitespace checks pass; tests were not run. This closes a
 local response-caching gap only; hosted study handling remains held.
+
+**M5 finance adjudication operations:** the VaultOps pilot runbook now records
+the distinct adjudicator setup and sequence: seal before independent review,
+fetch the enrolled snapshot without workflow predictions, submit one
+digest-bound outcome for every case, export after maturity, then reconcile
+receipts with the protected economics ledger. These are implementation
+instructions only; no account, partner, or outcome evidence has been supplied.
