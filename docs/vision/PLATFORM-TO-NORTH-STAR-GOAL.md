@@ -989,3 +989,11 @@ window where withdrawal cleanup could finish before a late bundle insert. ADR-04
 records the ordering. Python compilation and `git diff --check` passed; tests
 were not run. The hosted ForgeProof route remains held, and external authority,
 provider qualification, backup/export deletion, and partner evidence remain open.
+
+**M3 ForgeProof source-family membership (working increment):** direct linked
+verification now requires the exact source reference and digest to match a
+registered `forgeproof` family member before sandbox execution and at
+persistence. Family-only linked requests are rejected, closing a path that
+could attach a grant for one source to an unrelated registered family. Static
+compilation and whitespace checks pass; tests were not run. The hosted ForgeProof
+route remains held, and external authority and deletion evidence remain open.

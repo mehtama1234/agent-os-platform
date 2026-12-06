@@ -35,8 +35,10 @@ integrity read. A missing binding leaves purpose authority unavailable; an
 inactive or mismatched grant marks the bundle revoked. No client-declared
 family ID or grant ID is treated as proof by itself.
 
-The family mapping is still caller-declared and does not establish semantic
-cross-product causality or external source authenticity. Withdrawing either
+The API also requires the exact source reference and digest to be a registered
+`forgeproof` member of the supplied source family, both before execution and at
+persistence. The family mapping does not establish semantic cross-product
+causality or external source authenticity. Withdrawing either
 bound grant deletes the linked application bundle in the same tenant database
 and writes an immutable hash tombstone tagged `purpose_grant_withdrawn`. The
 database guard permits early deletion only when grant ID, purpose, source
@@ -76,6 +78,8 @@ remain readable under their tenant retention policy.
 1. A linked request without both exact active grants is rejected before sandbox
    execution.
 2. A valid synthetic linked request records both bindings in the proof digest.
+   A linked request whose exact source is not a registered ForgeProof family
+   member is rejected before execution and rechecked before persistence.
 3. The trajectory verifier reports active authority for a valid bundle and
    revoked authority after either grant is withdrawn or no longer matches.
 4. Unlinked local fixtures remain usable, while authority remains unavailable

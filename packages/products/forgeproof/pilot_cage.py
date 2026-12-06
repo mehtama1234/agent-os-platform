@@ -584,9 +584,11 @@ class ForgeProofPilotCage:
         if retention_days is None:
             raise ValueError("No approved ForgeProof retention policy is configured for this tenant")
         purpose_grant_bindings = purpose_grant_bindings or []
-        if source_ref is not None:
+        if source_family_id is not None or source_ref is not None:
             if (
                 source_family_id is None
+                or not isinstance(source_ref, str)
+                or not source_ref
                 or not isinstance(source_sha256, str)
                 or len(source_sha256) != 64
                 or any(char not in "0123456789abcdef" for char in source_sha256)
@@ -623,10 +625,22 @@ class ForgeProofPilotCage:
                     "WHERE tenant_id = ? AND source_family_id = ?",
                     (tenant_id, source_family_id),
                 ).fetchone()
+                source_member = None
+                if source_ref is not None:
+                    source_member = conn.execute(
+                        "SELECT 1 FROM source_family_members "
+                        "WHERE tenant_id = ? AND source_family_id = ? "
+                        "AND product = 'forgeproof' AND source_ref = ? AND source_sha256 = ?",
+                        (tenant_id, source_family_id, source_ref, source_sha256),
+                    ).fetchone()
             if registration is None:
                 raise PermissionError("source family must be registered before ForgeProof execution")
             if family_withdrawn is not None:
                 raise PermissionError("source family has been withdrawn")
+            if source_ref is not None and source_member is None:
+                raise PermissionError(
+                    "ForgeProof source reference and digest must match a registered family member"
+                )
 
         t0 = time.perf_counter()
         task = self._tasks[task_id]
@@ -746,6 +760,23 @@ class ForgeProofPilotCage:
                 ).fetchone()
                 if family_withdrawn is not None:
                     raise PermissionError("source family has been withdrawn")
+                if source_ref is not None:
+                    member_lock = (
+                        " FOR SHARE"
+                        if self.db.engine.dialect.name == "postgresql"
+                        else ""
+                    )
+                    source_member = conn.execute(
+                        "SELECT 1 FROM source_family_members "
+                        "WHERE tenant_id = ? AND source_family_id = ? "
+                        "AND product = 'forgeproof' AND source_ref = ? AND source_sha256 = ?"
+                        + member_lock,
+                        (tenant_id, source_family_id, source_ref, source_sha256),
+                    ).fetchone()
+                    if source_member is None:
+                        raise PermissionError(
+                            "ForgeProof source family member became unavailable before persistence"
+                        )
                 for binding in purpose_grant_bindings:
                     # Serialize the final persistence check with grant withdrawal.
                     # The ledger's withdraw() takes FOR UPDATE on this same row;
