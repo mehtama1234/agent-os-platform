@@ -1285,9 +1285,11 @@ conditional on their workflow, and the synthetic receipt makes no readiness
 claim. The receipt schema is v2 and gives each gate explicit owner and required
 evidence fields so external handoffs do not depend on interpreting prose.
 
-**Next repository-owned lifecycle gap:** standalone TITO captures do not yet
-have an exact durable edge to RL source manifests and checkpoints. Run-ID
-equality alone is insufficient. The retention inventory now specifies the
-required per-turn `(tenant, run, index, payload digest)` binding, active training
-grant, checkpoint propagation, whole-job/release invalidation on linked-turn
-withdrawal or expiry, and review-only treatment for legacy unlinked captures.
+**TITO training boundary:** the current RL endpoint consumes journal source
+records under separate exact training grants and does not read the standalone
+TITO capture table. Direct TITO-capture training therefore remains an open
+repository feature; if enabled, it needs a per-turn `(tenant, run, index,
+payload digest)` binding, active training grant, checkpoint propagation,
+whole-job/release invalidation on linked-turn withdrawal or expiry, and
+review-only treatment for legacy unlinked captures. Run-ID equality alone is
+insufficient.

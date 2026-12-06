@@ -35,9 +35,13 @@ This inventory maps the persistent evidence stores found in the repository. It d
 ## Open repository-owned lineage gap
 
 Standalone `tito_turns` captures and RL journal jobs currently have separate
-identities and retention paths. A matching tenant and `run_id` is not sufficient
-to prove that a training job consumed a particular captured turn. Before these
-captures can be used in a training source, the durable source manifest must bind
+identities and retention paths. The current RL job endpoint reads source
+records from the tenant journal and requires a separate exact training grant;
+it does not read the standalone `tito_turns` table. Thus these captures are not
+currently admitted directly into RL training. A matching tenant and `run_id` is
+not sufficient to prove that a future training job consumed a particular
+captured turn. Before these captures can be used as a training source, the
+durable source manifest must bind
 each exact `(tenant_id, run_id, turn_index, payload_sha256)` to the active
 training grant, and the produced checkpoint lineage must preserve that same
 reference set. Retention or withdrawal of any referenced turn must invalidate
