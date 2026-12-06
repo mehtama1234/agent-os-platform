@@ -690,6 +690,19 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                         )
                     )
             from tests.unit.test_trajectory_manifest import make_manifest
+            from tests.support.source_families import register_synthetic_source_family
+
+            for family_id in (
+                "support-case-family-1",
+                "pg-train-family",
+                "pg-holdout-family",
+                "pg-other-tenant-family",
+            ):
+                await register_synthetic_source_family(
+                    family_registry,
+                    "tenant-b" if family_id == "pg-other-tenant-family" else "tenant-a",
+                    family_id,
+                )
 
             trajectory = make_manifest(
                 "pg-trajectory-" + uuid4().hex, tenant_id="tenant-a"

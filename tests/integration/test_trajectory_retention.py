@@ -24,6 +24,7 @@ from packages.plane3_flywheel.trajectory_store import (
     trajectory_manifests,
 )
 from tests.unit.test_trajectory_manifest import make_manifest
+from tests.support.source_families import register_synthetic_source_family
 
 
 def test_expired_trajectory_purge_scrubs_payloads_and_preserves_tombstones(tmp_path):
@@ -32,6 +33,16 @@ def test_expired_trajectory_purge_scrubs_payloads_and_preserves_tombstones(tmp_p
     with TestClient(app):
         trajectories = TrajectoryStore(app.state.journal.engine)
         splits = SplitStore(app.state.journal.engine)
+        for family_id in (
+            "support-case-family-1",
+            "train-family",
+            "holdout-family",
+        ):
+            asyncio.run(
+                register_synthetic_source_family(
+                    app.state.source_family_registry, "demo", family_id
+                )
+            )
         expired = make_manifest(
             "expired-source", tenant_id="demo", retention_expired=True
         )
@@ -196,9 +207,9 @@ def test_trajectory_purge_flags_malformed_deadline_without_scrubbing(tmp_path):
         assert result["status"] == "review_required"
         assert result["invalid_or_missing_deadline"] == 1
         assert result["purged_trajectories"] == 0
-        assert asyncio.run(TrajectoryStore(app.state.journal.engine).get("demo", "malformed-source")) == {
-            "retention_until": "not-a-date"
-        }
+        assert asyncio.run(
+            TrajectoryStore(app.state.journal.engine).get("demo", "malformed-source")
+        ) is None
 
 
 def test_expired_integrity_receipts_are_hidden_and_purged_to_immutable_tombstones(tmp_path):

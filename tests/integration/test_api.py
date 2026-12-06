@@ -2212,7 +2212,16 @@ def test_vaultops_kill_switch_is_audited_tenant_scoped_and_role_gated(tmp_path, 
 
 
 def test_trajectory_proposals_persist_per_tenant_without_claiming_eligibility(api):
+    import asyncio
+
     from tests.unit.test_trajectory_manifest import make_manifest
+    from tests.support.source_families import register_synthetic_source_family
+
+    asyncio.run(register_synthetic_source_family(
+        api.app.state.source_family_registry,
+        "alpha",
+        "support-case-family-1",
+    ))
 
     body = make_manifest("trajectory-a", tenant_id="alpha").model_dump(mode="json")
     submitted = api.post("/v1/trajectories", json=body)
@@ -2527,7 +2536,16 @@ def test_source_family_withdrawal_purges_trajectory_and_split_payloads(tmp_path,
 
 
 def test_trajectory_revocation_blocks_future_training_and_revokes_published_job(api):
+    import asyncio
+
     from tests.unit.test_trajectory_manifest import make_manifest
+    from tests.support.source_families import register_synthetic_source_family
+
+    asyncio.run(register_synthetic_source_family(
+        api.app.state.source_family_registry,
+        "alpha",
+        "support-case-family-1",
+    ))
 
     run_path = launch(api, "citedesk")
     run_id = run_path.rsplit("/", 1)[1]
