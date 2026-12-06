@@ -1708,7 +1708,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -1819,7 +1819,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -1932,7 +1932,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2051,7 +2051,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2170,7 +2170,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2289,7 +2289,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2402,7 +2402,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2522,7 +2522,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2649,7 +2649,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2762,7 +2762,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2875,7 +2875,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role or source tenant mismatch
+          description: Study role, source tenant, or registered source family authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.

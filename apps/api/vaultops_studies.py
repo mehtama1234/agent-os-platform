@@ -639,7 +639,7 @@ def study_routes(
             },
             403: {
                 "model": PilotError,
-                "description": "Study role or source tenant mismatch",
+                "description": "Study role, source tenant, or registered source family authorization required",
                 "headers": NO_STORE_HEADERS,
             },
             404: {
@@ -851,7 +851,7 @@ def study_routes(
         try:
             async with journal.engine.begin() as connection:
                 await set_tenant_context(connection, owner)
-                await connection.execute(
+                registration = await connection.scalar(
                     select(source_family_registrations.c.registration_sha256)
                     .where(
                         source_family_registrations.c.tenant_id == owner,
@@ -859,6 +859,11 @@ def study_routes(
                         == body.protocol.cohort_ref,
                     ).with_for_update()
                 )
+                if consent_enforced and registration is None:
+                    raise HTTPException(
+                        403,
+                        "An active registered source family is required before hosted study enrollment",
+                    )
                 withdrawal = await connection.scalar(
                     select(source_family_withdrawals.c.withdrawal_sha256).where(
                         source_family_withdrawals.c.tenant_id == owner,

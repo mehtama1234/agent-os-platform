@@ -15,6 +15,7 @@ Use this template for one partner-authorized, read-only study. Keep partner expo
 - Evaluation grant IDs, exact source references, source digests, expiry:
 - Separate retention grant IDs, exact source references, approved deletion deadline:
 - Protocol version and digest (frozen before selection):
+- Registered source-family reference: (hosted enrollment requires an active registration; the registration is an owner claim, not independent proof of source authority)
 - Opened / sealed timestamps:
 - Held-out window and outcome maturity cutoff:
 - Live writes: `disabled` (required for this study)

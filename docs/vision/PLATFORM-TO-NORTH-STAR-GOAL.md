@@ -945,3 +945,10 @@ when provider outcome remains ambiguous. An unresolved dispatch keeps runtime
 access closed until reconciled. The quarantine validator's previously
 unreachable grant/read block was also brought into the function's live scope.
 Static Python compilation and `git diff --check` pass; tests were not run.
+
+**M3 hosted VaultOps study family gate (ADR-085):** staging and production
+enrollment now requires `cohort_ref` to resolve to a registered source family
+before the study is persisted, and rejects withdrawn families. Synthetic local
+enrollment remains available. This prevents hosted studies from entering a
+receipt lifecycle with a missing family record; it does not verify completeness,
+consecutive sampling, or external authority.
