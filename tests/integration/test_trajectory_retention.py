@@ -54,6 +54,10 @@ def test_expired_trajectory_purge_scrubs_payloads_and_preserves_tombstones(tmp_p
             holdout_trajectory_ids=("active-source",),
             train_source_families=("train-family",),
             holdout_source_families=("holdout-family",),
+            trajectory_manifest_sha256={
+                "expired-source": "d" * 64,
+                "active-source": "e" * 64,
+            },
             manifest_sha256="a" * 64,
         )
         asyncio.run(splits.put("demo", split))

@@ -149,6 +149,26 @@ class TrajectoryStore:
                 else None
             )
 
+    async def get_many(self, tenant_id: str, trajectory_ids: list[str]) -> dict[str, dict]:
+        """Read active manifests for one tenant without returning tombstoned payloads."""
+        if not trajectory_ids:
+            return {}
+        async with self.engine.connect() as connection:
+            await set_tenant_context(connection, tenant_id)
+            rows = (
+                await connection.execute(
+                    select(
+                        trajectory_manifests.c.trajectory_id,
+                        trajectory_manifests.c.manifest_json,
+                    ).where(
+                        trajectory_manifests.c.tenant_id == tenant_id,
+                        trajectory_manifests.c.trajectory_id.in_(trajectory_ids),
+                        trajectory_manifests.c.purged_at.is_(None),
+                    )
+                )
+            ).all()
+        return {row.trajectory_id: row.manifest_json for row in rows}
+
     async def get_withdrawal_tombstone(
         self, tenant_id: str, trajectory_id: str
     ) -> dict | None:

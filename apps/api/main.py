@@ -1691,29 +1691,86 @@ def create_app(url=None, access=None):
         payload = await splits.get(owner, split_id)
         if payload is None:
             raise HTTPException(404, "Split unavailable")
-        all_trajectory_ids = (
-            payload["train_trajectory_ids"] + payload["holdout_trajectory_ids"]
-        )
+        try:
+            split = GroupedSplit.model_validate(payload)
+        except (TypeError, ValueError):
+            return {
+                "status": "lineage_review_required",
+                "eligible_for_evaluation": False,
+                "eligible_for_training": False,
+                "split": None,
+                "revoked_trajectory_ids": [],
+                "revoked_source_family_ids": [],
+                "lineage_review_candidate_count": 1,
+                "lineage_review_candidate_ids_sha256": digest([owner, split_id]),
+            }
+        train_ids = list(split.train_trajectory_ids)
+        holdout_ids = list(split.holdout_trajectory_ids)
+        all_trajectory_ids = train_ids + holdout_ids
         revoked_ids = sorted(
             await trajectories.list_revoked(owner, all_trajectory_ids)
         )
-        split_families = set(payload["train_source_families"]) | set(
-            payload["holdout_source_families"]
-        )
+        split_families = set(split.train_source_families) | set(split.holdout_source_families)
         revoked_families = sorted(
             await source_family_registry.list_withdrawn(owner, split_families)
         )
+        current_manifests = await trajectories.get_many(owner, all_trajectory_ids)
+        missing_ids = sorted(set(all_trajectory_ids) - set(current_manifests))
+        expired_ids: list[str] = []
+        lineage_review_ids: set[str] = set(missing_ids)
+        manifest_models: list[TrajectoryManifest] = []
+        expected_family_by_id = {
+            **{trajectory_id: set(split.train_source_families) for trajectory_id in train_ids},
+            **{trajectory_id: set(split.holdout_source_families) for trajectory_id in holdout_ids},
+        }
+        current_time = datetime.now(timezone.utc)
+        for trajectory_id, document in current_manifests.items():
+            try:
+                manifest = TrajectoryManifest.model_validate(document)
+            except (TypeError, ValueError):
+                lineage_review_ids.add(trajectory_id)
+                continue
+            if manifest.tenant_id != owner or manifest.trajectory_id != trajectory_id:
+                lineage_review_ids.add(trajectory_id)
+                continue
+            if manifest.source_family_id not in expected_family_by_id[trajectory_id]:
+                lineage_review_ids.add(trajectory_id)
+            if manifest.retention_until <= current_time:
+                expired_ids.append(trajectory_id)
+            manifest_models.append(manifest)
+        if not missing_ids and not lineage_review_ids and not expired_ids:
+            try:
+                recomputed = freeze_grouped_split(
+                    tenant_id=owner,
+                    split_id=split_id,
+                    manifests=manifest_models,
+                    holdout_source_families=set(split.holdout_source_families),
+                )
+                if recomputed.model_dump(mode="json") != split.model_dump(mode="json"):
+                    lineage_review_ids.update(all_trajectory_ids)
+            except ValueError:
+                lineage_review_ids.update(all_trajectory_ids)
+        invalidated = bool(revoked_ids or revoked_families or expired_ids or lineage_review_ids)
+        status = (
+            "invalidated_by_revocation"
+            if revoked_ids or revoked_families
+            else "invalidated_by_retention"
+            if expired_ids
+            else "lineage_review_required"
+            if lineage_review_ids
+            else "frozen_unverified"
+        )
         return {
-            "status": (
-                "invalidated_by_revocation"
-                if revoked_ids or revoked_families
-                else "frozen_unverified"
-            ),
+            "status": status,
             "eligible_for_evaluation": False,
             "eligible_for_training": False,
-            "split": payload,
+            "split": None if invalidated else payload,
             "revoked_trajectory_ids": revoked_ids,
             "revoked_source_family_ids": revoked_families,
+            "expired_trajectory_count": len(expired_ids),
+            "expired_trajectory_ids_sha256": digest(sorted(expired_ids)),
+            "lineage_review_candidate_count": len(lineage_review_ids),
+            "lineage_review_candidate_ids_sha256": digest(sorted(lineage_review_ids)),
         }
 
     managers = json.loads(os.getenv("VAULTOPS_RELEASE_OPERATORS", "{}"))

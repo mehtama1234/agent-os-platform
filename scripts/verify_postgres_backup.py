@@ -1922,6 +1922,7 @@ def _verify_restored_source_family_split_quarantine(
     active_split_count = 0
     active_manifest_count = 0
     manifest_family_by_trajectory = {}
+    manifest_by_trajectory = {}
     for tenant_id, trajectory_id, manifest_digest, payload, purged_at in manifests:
         if purged_at is not None:
             if payload != {}:
@@ -1933,6 +1934,10 @@ def _verify_restored_source_family_split_quarantine(
             continue
         family_id = payload["source_family_id"]
         manifest_family_by_trajectory[(tenant_id, trajectory_id)] = family_id
+        manifest_by_trajectory[(tenant_id, trajectory_id)] = payload
+        canonical_manifest = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        if hashlib.sha256(canonical_manifest.encode()).hexdigest() != manifest_digest:
+            review_candidates.append((tenant_id, "trajectory", trajectory_id))
         if (tenant_id, family_id) in withdrawn:
             manifest_candidates.append((tenant_id, trajectory_id, manifest_digest))
 
@@ -1947,6 +1952,18 @@ def _verify_restored_source_family_split_quarantine(
         try:
             split = GroupedSplit.model_validate(payload)
         except (TypeError, ValueError):
+            # Older splits cannot prove current manifest identity. Still allow
+            # restore cleanup when their declared family side identifies a
+            # withdrawn family; otherwise quarantine them for owner review.
+            legacy_families = set()
+            if isinstance(payload, dict):
+                legacy_families = set(payload.get("train_source_families", [])) | set(
+                    payload.get("holdout_source_families", [])
+                )
+            if any((tenant_id, family) in withdrawn for family in legacy_families):
+                affected.append((tenant_id, split_id))
+                split_candidates.append((tenant_id, split_id, manifest_sha256))
+                continue
             review_candidates.append((tenant_id, "split", split_id))
             continue
         if (
@@ -1958,6 +1975,45 @@ def _verify_restored_source_family_split_quarantine(
                 "restore quarantine found inconsistent grouped split identity; keep application access closed"
             )
         families = set(split.train_source_families) | set(split.holdout_source_families)
+        stale_lineage = False
+        from packages.plane3_flywheel.trajectory_manifest import TrajectoryManifest
+        from packages.plane3_flywheel.split_registry import freeze_grouped_split
+        manifests_for_split = []
+        for trajectory_id, expected_digest in split.trajectory_manifest_sha256.items():
+            manifest_payload = manifest_by_trajectory.get((tenant_id, trajectory_id))
+            if manifest_payload is None:
+                stale_lineage = True
+                break
+            try:
+                manifest = TrajectoryManifest.model_validate(manifest_payload)
+            except (TypeError, ValueError):
+                stale_lineage = True
+                break
+            actual_digest = hashlib.sha256(
+                json.dumps(manifest_payload, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+            if (
+                actual_digest != expected_digest
+                or manifest.tenant_id != tenant_id
+                or manifest.retention_until <= now
+            ):
+                stale_lineage = True
+                break
+            manifests_for_split.append(manifest)
+        if not stale_lineage:
+            try:
+                recomputed = freeze_grouped_split(
+                    tenant_id=tenant_id,
+                    split_id=split_id,
+                    manifests=manifests_for_split,
+                    holdout_source_families=set(split.holdout_source_families),
+                )
+                stale_lineage = recomputed.model_dump(mode="json") != split.model_dump(mode="json")
+            except (TypeError, ValueError):
+                stale_lineage = True
+        if stale_lineage:
+            review_candidates.append((tenant_id, "split", split_id))
+            continue
         if any(
             (tenant_id, family) in withdrawn for family in families
         ):

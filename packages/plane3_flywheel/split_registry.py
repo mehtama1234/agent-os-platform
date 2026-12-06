@@ -14,13 +14,14 @@ from .trajectory_manifest import TrajectoryManifest
 class GroupedSplit(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_version: Literal["grouped-split.v1"] = "grouped-split.v1"
+    schema_version: Literal["grouped-split.v2"] = "grouped-split.v2"
     tenant_id: str = Field(min_length=1, max_length=256)
     split_id: str = Field(min_length=1, max_length=256)
     train_trajectory_ids: tuple[str, ...] = Field(min_length=1)
     holdout_trajectory_ids: tuple[str, ...] = Field(min_length=1)
     train_source_families: tuple[str, ...] = Field(min_length=1)
     holdout_source_families: tuple[str, ...] = Field(min_length=1)
+    trajectory_manifest_sha256: dict[str, str] = Field(min_length=2, max_length=500)
     manifest_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
 
     @model_validator(mode="after")
@@ -33,6 +34,15 @@ class GroupedSplit(BaseModel):
             raise ValueError("train trajectory IDs must be unique")
         if len(set(self.holdout_trajectory_ids)) != len(self.holdout_trajectory_ids):
             raise ValueError("holdout trajectory IDs must be unique")
+        expected_ids = set(self.train_trajectory_ids) | set(self.holdout_trajectory_ids)
+        if set(self.trajectory_manifest_sha256) != expected_ids:
+            raise ValueError("split must bind every trajectory to its manifest digest")
+        if any(
+            not isinstance(value, str) or len(value) != 64
+            or any(char not in "0123456789abcdef" for char in value)
+            for value in self.trajectory_manifest_sha256.values()
+        ):
+            raise ValueError("trajectory manifest digests must be lowercase SHA-256 values")
         return self
 
 
@@ -97,23 +107,36 @@ def freeze_grouped_split(
         )
         for manifest in manifests
     }
+    trajectory_manifest_sha256 = {
+        manifest.trajectory_id: sha256(
+            json.dumps(
+                manifest.model_dump(mode="json"),
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        for manifest in manifests
+    }
     canonical = json.dumps(
         {
-            "schema_version": "grouped-split.v1",
+            "schema_version": "grouped-split.v2",
             "tenant_id": tenant_id,
             "split_id": split_id,
             "assignments": dict(sorted(assignments.items())),
             "source_families": sorted(families),
+            "trajectory_manifest_sha256": dict(sorted(trajectory_manifest_sha256.items())),
         },
         sort_keys=True,
         separators=(",", ":"),
     ).encode()
     return GroupedSplit(
+        schema_version="grouped-split.v2",
         tenant_id=tenant_id,
         split_id=split_id,
         train_trajectory_ids=tuple(train_ids),
         holdout_trajectory_ids=tuple(holdout_ids),
         train_source_families=tuple(sorted(train_families)),
         holdout_source_families=tuple(sorted(holdout_source_families)),
+        trajectory_manifest_sha256=trajectory_manifest_sha256,
         manifest_sha256=sha256(canonical).hexdigest(),
     )

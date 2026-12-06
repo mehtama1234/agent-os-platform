@@ -221,6 +221,16 @@ unregistered or withdrawn families before execution when supplied, and purges
 matching cycles to product-artifact tombstones during family withdrawal and
 restore quarantine. Legacy unbound or inconsistent cycles remain owner-review
 candidates; the hosted Closed-Loop routes remain held.
+
+**M3 grouped-split lineage increment (ADR-080):** new `grouped-split.v2`
+artifacts bind the canonical digest of every included trajectory manifest.
+Split reads re-fetch all tenant-scoped manifests in one bounded query and
+revalidate their retention deadlines, family-side assignment, and recomputed
+split digest. Expired, missing, malformed, changed, revoked, or withdrawn
+members prevent return of the split payload. Legacy v1 splits without manifest
+digests return only a `lineage_review_required` status and minimized digest.
+Evaluation/training eligibility remains false and hosted split routes remain
+held; no tests or external source evidence were used to qualify the workflow.
 External provider copies, backups, logs, and exports remain separate deletion
 gates. Keep hosted data routes fail-closed until the software matrix passes and
 external authority is independently verified.
