@@ -1087,3 +1087,8 @@ processing after classifying legacy-unbound evidence for purge or malformed
 bindings for review. This prevents duplicate purge candidates and ensures
 review-only rows cannot also be scrubbed under a weaker classification. Python
 compilation and whitespace checks passed; tests were not run.
+
+**M3 restore report exposure follow-up:** surfaced CiteDesk purge-reason counts
+and legacy-unbound candidate counts/digests in the top-level restore report,
+matching the M4 operator runbook's review instructions. Python compilation and
+whitespace checks passed; restore execution was not run.

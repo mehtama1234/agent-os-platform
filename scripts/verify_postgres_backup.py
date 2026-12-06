@@ -273,7 +273,7 @@ def build_recovery_manifest(
                 "training invalidation rows added by restore quarantine",
                 "trajectory manifests and grouped splits scrubbed for family withdrawal",
                 "integrity receipts deleted for withdrawn families with hash tombstones retained",
-                "CiteDesk source evidence ciphertext scrubbed for withdrawn families",
+                "CiteDesk source evidence ciphertext scrubbed for expired retention, inactive exact grants, and unregistered or withdrawn families",
                 "ForgeProof bundles deleted to family-withdrawal tombstones",
                 "VaultOps adjudication receipts tombstoned and withdrawn-family studies purged",
                 "VaultOps study and receipt rows excluded from source/restore comparison",
@@ -330,6 +330,15 @@ def build_recovery_manifest(
             ),
             "citedesk_evidence_candidate_ids_sha256": quarantine_report.get(
                 "citedesk_evidence_candidate_ids_sha256"
+            ),
+            "citedesk_evidence_candidate_reasons": quarantine_report.get(
+                "citedesk_evidence_candidate_reasons", {}
+            ),
+            "citedesk_evidence_legacy_unbound_candidates": quarantine_report.get(
+                "citedesk_evidence_legacy_unbound_candidates", 0
+            ),
+            "citedesk_evidence_legacy_unbound_candidate_ids_sha256": quarantine_report.get(
+                "citedesk_evidence_legacy_unbound_candidate_ids_sha256"
             ),
             "forgeproof_bundles_purged": quarantine_report.get("forgeproof_bundles_purged", 0),
             "forgeproof_bundle_candidates": quarantine_report.get("forgeproof_bundle_candidates", 0),
