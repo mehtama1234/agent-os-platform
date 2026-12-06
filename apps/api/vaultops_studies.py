@@ -45,6 +45,14 @@ Note = Annotated[
 ]
 Seconds = Annotated[int, Field(strict=True, ge=0, le=8640000)]
 PREFIX = "blind-study-"
+NO_STORE_HEADERS = {
+    "Cache-Control": {
+        "description": "Prevents caching tenant-scoped study evidence and adjudications.",
+        "schema": {"type": "string", "const": "no-store"},
+    }
+}
+NO_STORE_200 = {200: {"headers": NO_STORE_HEADERS}}
+NO_STORE_201 = {201: {"headers": NO_STORE_HEADERS}}
 
 
 class HandlingTime(Source):
@@ -596,19 +604,44 @@ def study_routes(
         prefix="/v1/vaultops/studies",
         tags=["VaultOps blinded studies"],
         responses={
-            401: {"model": PilotError, "description": "Tenant credential required"},
+            401: {
+                "model": PilotError,
+                "description": "Tenant credential required",
+                "headers": NO_STORE_HEADERS,
+            },
             403: {
                 "model": PilotError,
                 "description": "Study role or source tenant mismatch",
+                "headers": NO_STORE_HEADERS,
             },
-            404: {"model": PilotError, "description": "Study unavailable"},
+            404: {
+                "model": PilotError,
+                "description": "Study unavailable",
+                "headers": NO_STORE_HEADERS,
+            },
             409: {
                 "model": PilotError,
                 "description": "Cohort, evidence or revision conflict",
+                "headers": NO_STORE_HEADERS,
+            },
+            410: {
+                "model": PilotError,
+                "description": "Study retention or source consent is unavailable",
+                "headers": NO_STORE_HEADERS,
             },
             503: {
                 "model": PilotError,
                 "description": "Hosted study data handling is disabled until purpose-specific consent is enforced",
+                "headers": NO_STORE_HEADERS,
+            },
+            422: {
+                "description": "Validation Error",
+                "headers": NO_STORE_HEADERS,
+                "content": {
+                    "application/json": {
+                        "schema": {"$ref": "#/components/schemas/HTTPValidationError"}
+                    }
+                },
             },
         },
     )
@@ -749,7 +782,7 @@ def study_routes(
             )
         return revision, study
 
-    @router.get("", response_model=StudyPage)
+    @router.get("", response_model=StudyPage, responses=NO_STORE_200)
     async def list_studies(after: StudyId | None = None, auth=Depends(named)):
         owner, _ = auth
         query = select(records.c.id, records.c.document["status"].as_string()).where(
@@ -777,7 +810,7 @@ def study_routes(
             studies=page, next_after=next_after
         )
 
-    @router.post("", status_code=201, response_model=StudyHeader)
+    @router.post("", status_code=201, response_model=StudyHeader, responses=NO_STORE_201)
     async def enroll(body: Enrollment, auth=Depends(coordinator)):
         owner, actor = auth
         require_study_grants(owner, source_bindings(body.snapshots))
@@ -821,17 +854,17 @@ def study_routes(
         await telemetry.increment("enrollment", owner, body.study_id)
         return summary(study, 0)
 
-    @router.get("/{study_id}", response_model=StudyHeader)
+    @router.get("/{study_id}", response_model=StudyHeader, responses=NO_STORE_200)
     async def status(study_id: StudyId, auth=Depends(named)):
         revision, study = await load(auth[0], study_id)
         return summary(study, revision)
 
-    @router.get("/{study_id}/telemetry", response_model=StudyTelemetry)
+    @router.get("/{study_id}/telemetry", response_model=StudyTelemetry, responses=NO_STORE_200)
     async def study_telemetry(study_id: StudyId, auth=Depends(coordinator)):
         await load(auth[0], study_id)
         return await telemetry.snapshot(auth[0], study_id)
 
-    @router.post("/{study_id}/evidence", response_model=StudyEvidence)
+    @router.post("/{study_id}/evidence", response_model=StudyEvidence, responses=NO_STORE_200)
     async def evidence(study_id: StudyId, body: ShadowInput, auth=Depends(reviewer)):
         owner, actor = auth
         revision, study = await independent_study(owner, actor, study_id)
@@ -871,6 +904,7 @@ def study_routes(
     @router.post(
         "/{study_id}/finance-evidence",
         response_model=FinanceOutcomeEvidence,
+        responses=NO_STORE_200,
     )
     async def finance_evidence(
         study_id: StudyId,
@@ -908,6 +942,7 @@ def study_routes(
         "/{study_id}/finance-outcomes/{case_id}",
         response_model=FinanceOutcomeReceipt,
         status_code=201,
+        responses=NO_STORE_201,
     )
     async def record_finance_outcome(
         study_id: StudyId,
@@ -956,7 +991,7 @@ def study_routes(
             raise HTTPException(409, str(exc)) from exc
         return {"case_id": case_id, **issued}
 
-    @router.post("/{study_id}/judgments", response_model=StudyEntry)
+    @router.post("/{study_id}/judgments", response_model=StudyEntry, responses=NO_STORE_200)
     async def judge(study_id: StudyId, body: Judgment, auth=Depends(reviewer)):
         owner, actor = auth
         # Concurrent reviewers on different cases may safely rebase their writes.
@@ -995,7 +1030,7 @@ def study_routes(
                 continue
         raise HTTPException(409, "Concurrent study updates. Retry the judgment.")
 
-    @router.post("/{study_id}/seal", response_model=StudyHeader)
+    @router.post("/{study_id}/seal", response_model=StudyHeader, responses=NO_STORE_200)
     async def seal(study_id: StudyId, body: Seal, auth=Depends(coordinator)):
         owner, actor = auth
         revision, study = await load(owner, study_id)
@@ -1027,7 +1062,7 @@ def study_routes(
         await telemetry.increment("seal", owner, study_id)
         return summary(study, revision + 1)
 
-    @router.get("/{study_id}/results", response_model=StudyResults)
+    @router.get("/{study_id}/results", response_model=StudyResults, responses=NO_STORE_200)
     async def report(study_id: StudyId, auth=Depends(coordinator)):
         owner, _ = auth
         _, study = await load(owner, study_id)
@@ -1057,7 +1092,7 @@ def study_routes(
             },
         )
 
-    @router.get("/{study_id}/export", response_model=StudyExport)
+    @router.get("/{study_id}/export", response_model=StudyExport, responses=NO_STORE_200)
     async def export(study_id: StudyId, auth=Depends(coordinator)):
         owner, _ = auth
         _, study = await load(owner, study_id)

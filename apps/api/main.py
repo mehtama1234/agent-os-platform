@@ -771,6 +771,7 @@ def create_app(url=None, access=None):
                     "/v1/source-families/",
                     "/v1/consents/grants",
                     "/v1/operator/provider-deletion-evidence",
+                    "/v1/vaultops/studies",
                     "/v1/citedesk/pilot",
                     "/v1/tito",
                 )

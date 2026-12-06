@@ -719,3 +719,11 @@ This proves local consistency only. Source authority, export authenticity,
 adjudicator independence, consecutive sampling, and operator cost evidence
 remain external or owner-attested gates. Python compilation, CLI help, and
 `git diff --check` pass; tests were not run for this increment.
+
+**M3 VaultOps study response privacy (ADR-078):** the shared middleware now
+applies `Cache-Control: no-store` to all study routes, including handled errors
+and finance-adjudication operations. The generated API and checked-in OpenAPI
+contract declare the header across success, validation, authorization,
+retention, conflict, and hosted-hold responses. Static compilation, response
+header parity, and whitespace checks pass; tests were not run. This closes a
+local response-caching gap only; hosted study handling remains held.

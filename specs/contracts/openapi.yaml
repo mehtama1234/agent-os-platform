@@ -1319,42 +1319,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyPage'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1376,42 +1430,96 @@ paths:
       responses:
         '201':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyHeader'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1435,42 +1543,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyHeader'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1500,42 +1662,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyEvidence'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1565,42 +1781,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyEntry'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1630,42 +1900,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyHeader'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1689,42 +2013,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyResults'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1755,42 +2133,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/FinanceOutcomeEvidence'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1828,42 +2260,96 @@ paths:
       responses:
         '201':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/FinanceOutcomeReceipt'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1887,42 +2373,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyTelemetry'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
@@ -1946,42 +2486,96 @@ paths:
       responses:
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StudyExport'
         '401':
           description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
           description: Study role or source tenant mismatch
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '404':
           description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '409':
           description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '503':
           description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
