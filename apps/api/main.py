@@ -1031,6 +1031,7 @@ def create_app(url=None, access=None):
                     "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
                     "X-Purpose-Bound-Runs-Purged": {"schema": {"type": "integer"}},
                     "X-Purpose-Bound-Runs-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-Cleanup-Needs-Review-Components": {"schema": {"type": "string"}},
                 }
             },
             202: {
@@ -1052,6 +1053,7 @@ def create_app(url=None, access=None):
                     "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
                     "X-Purpose-Bound-Runs-Purged": {"schema": {"type": "integer"}},
                     "X-Purpose-Bound-Runs-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-Cleanup-Needs-Review-Components": {"schema": {"type": "string"}},
                 },
             },
         },
@@ -1067,6 +1069,23 @@ def create_app(url=None, access=None):
         grant = purpose_consents.withdraw(owner, actor, grant_id, body.reason)
         if grant is None:
             raise HTTPException(404, "Purpose grant unavailable")
+        cleanup_failures = set()
+        unknown_candidates_digest = hashlib.sha256(
+            b"cleanup_failure_candidate_ids_unavailable"
+        ).hexdigest()
+
+        async def attempt_cleanup(component, operation, fallback):
+            try:
+                result = operation()
+                if hasattr(result, "__await__"):
+                    result = await result
+                return result
+            except Exception:
+                logger.error("Purpose-grant withdrawal cleanup failed for component %s", component)
+                cleanup_failures.add(component)
+                response.status_code = 202
+                return fallback
+
         purpose_run_cleanup = None
         if grant.get("purpose") in {"evaluation", "retention"} and grant.get("status") == "withdrawn":
             try:
@@ -1075,6 +1094,7 @@ def create_app(url=None, access=None):
                 )
             except Exception:
                 logger.error("Purpose-bound run purge failed after grant withdrawal")
+                cleanup_failures.add("purpose_bound_runs")
                 purpose_run_cleanup = {
                     "purged_count": 0,
                     "invalid_lineage_count": 1,
@@ -1092,12 +1112,22 @@ def create_app(url=None, access=None):
             grant.get("purpose") in {"inference", "provider_processing", "retention"}
             and grant.get("status") == "withdrawn"
         ):
-            tito_cleanup = await purge_tito_turns_for_inactive_grants(
-                journal.engine,
-                owner,
-                purpose_consents,
-                grant_id=grant_id,
-                apply=True,
+            tito_cleanup = await attempt_cleanup(
+                "tito",
+                lambda: purge_tito_turns_for_inactive_grants(
+                    journal.engine,
+                    owner,
+                    purpose_consents,
+                    grant_id=grant_id,
+                    apply=True,
+                ),
+                {
+                    "pending_completion_count": 1,
+                    "pending_completion_keys_sha256": unknown_candidates_digest,
+                    "ambiguous_provider_outcome_count": 1,
+                    "ambiguous_provider_outcome_keys_sha256": unknown_candidates_digest,
+                    "status": "review_required",
+                },
             )
             response.headers["X-TITO-Completion-Needs-Review"] = str(
                 tito_cleanup["pending_completion_count"]
@@ -1114,11 +1144,18 @@ def create_app(url=None, access=None):
             ]
             if tito_cleanup["status"] != "complete":
                 response.status_code = 202
+                cleanup_failures.add("tito")
         if citedesk_evidence_store is not None:
-            citedesk_evidence_store.purge_for_grant(owner, grant_id)
+            await attempt_cleanup(
+                "citedesk",
+                lambda: citedesk_evidence_store.purge_for_grant(owner, grant_id),
+                0,
+            )
         if grant.get("purpose") in {"evaluation", "retention"} and grant.get("status") == "withdrawn":
-            closed_loop_cleanup = closed_loop.get_orchestrator().purge_for_grant(
-                owner, grant_id
+            closed_loop_cleanup = await attempt_cleanup(
+                "closed_loop",
+                lambda: closed_loop.get_orchestrator().purge_for_grant(owner, grant_id),
+                {"purged_count": 0, "review_required_count": 1},
             )
             response.headers["X-Closed-Loop-Grant-Purged"] = str(
                 closed_loop_cleanup["purged_count"]
@@ -1126,18 +1163,18 @@ def create_app(url=None, access=None):
             response.headers["X-Closed-Loop-Grant-Needs-Review"] = str(
                 closed_loop_cleanup["review_required_count"]
             )
-            try:
-                outcome_cleanup = await purge_closed_loop_outcome_evidence(
+            outcome_cleanup = await attempt_cleanup(
+                "closed_loop_outcomes",
+                lambda: purge_closed_loop_outcome_evidence(
                     journal.engine, owner, retention_days=None, apply=True
-                )
-            except Exception:
-                logger.error("Closed-Loop outcome evidence purge failed after grant withdrawal")
-                outcome_cleanup = {
+                ),
+                {
                     "purged_events": 0,
                     "purged_event_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
                     "lineage_review_groups": 1,
                     "invalid_or_missing_timestamps": 0,
-                }
+                },
+            )
             response.headers["X-Closed-Loop-Outcome-Evidence-Purged"] = str(
                 outcome_cleanup.get("purged_events", 0)
             )
@@ -1154,33 +1191,59 @@ def create_app(url=None, access=None):
                 or outcome_cleanup.get("invalid_or_missing_timestamps", 0)
             ):
                 response.status_code = 202
+                if closed_loop_cleanup["review_required_count"]:
+                    cleanup_failures.add("closed_loop")
+                if (
+                    outcome_cleanup.get("lineage_review_groups", 0)
+                    or outcome_cleanup.get("invalid_or_missing_timestamps", 0)
+                ):
+                    cleanup_failures.add("closed_loop_outcomes")
         if (
             grant.get("purpose") in {"evaluation", "retention"}
             and grant.get("status") == "withdrawn"
         ):
-            review_cleanup = await purge_review_events_for_grant(
-                journal.engine,
-                owner,
-                grant_id=grant_id,
-                source_ref=grant["source_ref"],
-                source_sha256=grant["source_sha256"],
-                apply=True,
+            review_cleanup = await attempt_cleanup(
+                "review_events",
+                lambda: purge_review_events_for_grant(
+                    journal.engine,
+                    owner,
+                    grant_id=grant_id,
+                    source_ref=grant["source_ref"],
+                    source_sha256=grant["source_sha256"],
+                    apply=True,
+                ),
+                {"unbound_legacy_review_count": 1},
             )
             response.headers["X-Review-Events-Needs-Review"] = str(
                 review_cleanup["unbound_legacy_review_count"]
             )
-            forgeproof_pilot.get_cage().purge_for_grant(
-                owner, grant_id, purpose_consents
+            if review_cleanup["unbound_legacy_review_count"]:
+                response.status_code = 202
+                cleanup_failures.add("review_events")
+            await attempt_cleanup(
+                "forgeproof",
+                lambda: forgeproof_pilot.get_cage().purge_for_grant(
+                    owner, grant_id, purpose_consents
+                ),
+                0,
             )
-            study_cleanup = await purge_expired_studies(
-                journal,
-                owner,
-                purpose_consents=purpose_consents,
-                receipt_store=adjudication_receipts,
-                # Purge studies lacking any active exact-source grant first;
-                # the targeted pass below also removes receipts bound to this
-                # grant when a replacement grant keeps the study itself valid.
-                apply=True,
+            study_cleanup = await attempt_cleanup(
+                "vaultops",
+                lambda: purge_expired_studies(
+                    journal,
+                    owner,
+                    purpose_consents=purpose_consents,
+                    receipt_store=adjudication_receipts,
+                    # Purge studies lacking any active exact-source grant first;
+                    # the targeted pass below also removes receipts bound to this
+                    # grant when a replacement grant keeps the study itself valid.
+                    apply=True,
+                ),
+                {
+                    "consent_bound_receipts_purged": 0,
+                    "consent_bound_receipts_review_required": 1,
+                    "consent_bound_receipts_review_candidate_ids_sha256": unknown_candidates_digest,
+                },
             )
             response.headers["X-VaultOps-Grant-Bound-Receipts-Purged"] = str(
                 study_cleanup["consent_bound_receipts_purged"]
@@ -1193,13 +1256,23 @@ def create_app(url=None, access=None):
             ]
             if study_cleanup["consent_bound_receipts_review_required"]:
                 response.status_code = 202
+                cleanup_failures.add("vaultops")
             if purpose_run_cleanup and purpose_run_cleanup["status"] != "complete":
                 response.status_code = 202
+                cleanup_failures.add("purpose_bound_runs")
         if grant.get("purpose") == "training" and grant.get("status") == "withdrawn":
-            await scrub_training_jobs_for_revocation(
-                owner,
-                grant_id=grant_id,
-                reason="grant_withdrawn",
+            await attempt_cleanup(
+                "training_jobs",
+                lambda: scrub_training_jobs_for_revocation(
+                    owner,
+                    grant_id=grant_id,
+                    reason="grant_withdrawn",
+                ),
+                0,
+            )
+        if cleanup_failures:
+            response.headers["X-Cleanup-Needs-Review-Components"] = ",".join(
+                sorted(cleanup_failures)
             )
         return grant
 

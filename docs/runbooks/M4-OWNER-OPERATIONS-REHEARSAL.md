@@ -162,6 +162,15 @@ ambiguous or was abandoned; reconcile it with the named provider operator and
 repeat withdrawal after recording the resolution. If both counts are zero but
 status remains `review_required`, reconcile the reported lineage findings with
 the owner. Do not infer that zero counts prove provider-side deletion.
+Purpose withdrawal continues its independent local cleanup fanout when a store
+fails. If the response is `202`, inspect
+`X-Cleanup-Needs-Review-Components` and repeat the idempotent withdrawal request
+after resolving transient failures. Treat product review counts as unresolved
+even when a component is absent from that header; the header lists failed
+components, while product headers report lineage and in-flight review. If a
+component failed before it could inventory candidates, its keyed digest is the
+fixed `cleanup_failure_candidate_ids_unavailable` marker digest, not an empty
+candidate set; retry the withdrawal to obtain a fresh inventory.
 For protected local reconciliation, export the exact request IDs and provider
 call states to approved custody with
 `python3 -m scripts.export_tito_withdrawal_worklist --tenant TENANT --grant-id GRANT_ID --out /secure/path/tito-withdrawal.json`.

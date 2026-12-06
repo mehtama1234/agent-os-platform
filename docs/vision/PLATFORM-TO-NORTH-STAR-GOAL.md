@@ -766,6 +766,15 @@ responses. An owner-only mode-0600 export now maps pending run/turn/request IDs
 to local provider-call states without exposing them in the API response.
 Static Python compilation and `git diff --check` pass; tests were not run.
 
+**M3 purpose-withdrawal fanout recovery (ADR-084):** persisted grant withdrawal
+now attempts each applicable local cleanup component independently, so a failure
+in one product store does not prevent cleanup in the remaining stores. HTTP 202
+names failed or review-required components through
+`X-Cleanup-Needs-Review-Components`; per-product lineage counts and digests stay
+available. Repeating the idempotent withdrawal retries the fanout. This improves
+local recovery and observability, not scheduled retries or provider/offsite
+deletion evidence.
+
 **M3 Fast-Loop route privacy:** all `/v1/flywheel/fast-loop` responses now
 receive `Cache-Control: no-store`, including handled errors, alongside the
 existing hosted purpose hold. The OpenAPI contract declares the header for

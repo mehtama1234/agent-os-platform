@@ -5784,6 +5784,9 @@ paths:
             X-Purpose-Bound-Runs-Needs-Review:
               schema:
                 type: integer
+            X-Cleanup-Needs-Review-Components:
+              schema:
+                type: string
         '403':
           description: Configured purpose-grant authority required
           headers:
@@ -5853,6 +5856,9 @@ paths:
             X-Purpose-Bound-Runs-Needs-Review:
               schema:
                 type: integer
+            X-Cleanup-Needs-Review-Components:
+              schema:
+                type: string
         '422':
           description: Validation Error
           headers:
