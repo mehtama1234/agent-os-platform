@@ -28,6 +28,10 @@ IMMUTABLE_DELETE_GUARDS = (
     ("purpose_consent_grants", "purpose_consent_grants_immutable"),
     ("training_invalidations", "training_invalidations_immutable"),
     ("provider_deletion_evidence", "provider_deletion_evidence_immutable"),
+    (
+        "closed_loop_intent_outcome_events",
+        "closed_loop_intent_outcome_events_immutable",
+    ),
     ("trajectory_integrity_receipts", "trajectory_integrity_receipts_immutable"),
     (
         "trajectory_integrity_receipt_tombstones",

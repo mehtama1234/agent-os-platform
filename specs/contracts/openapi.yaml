@@ -3961,6 +3961,277 @@ paths:
       security:
       - TenantAuthorization: []
       - TenantSession: []
+  /v1/platform/closed-loop/operator/review-required/{cycle_id}/outcomes:
+    post:
+      tags:
+      - closed-loop
+      summary: Submit Outcome Attestation
+      operationId: submit_outcome_attestation_v1_platform_closed_loop_operator_review_required__cycle_id__outcomes_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: cycle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Cycle Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosedLoopOutcomeAttestationInput'
+      responses:
+        '201':
+          description: Outcome attestation recorded; provider remains unverified
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Submit Outcome Attestation V1 Platform Closed Loop Operator
+                  Review Required  Cycle Id  Outcomes Post
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '200':
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped Closed-Loop records.
+              schema:
+                type: string
+                const: no-store
+          description: OK
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Named tenant operator required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Invalid outcome evidence metadata
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '503':
+          description: Named operator authentication is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Intent or attestation state conflicts
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+  /v1/platform/closed-loop/operator/outcome-attestations/{submission_id}:
+    get:
+      tags:
+      - closed-loop
+      summary: Get Outcome Attestation
+      operationId: get_outcome_attestation_v1_platform_closed_loop_operator_outcome_attestations__submission_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      responses:
+        '200':
+          description: Digest-only attestation and review record; external outcome is
+            unverified
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Outcome Attestation V1 Platform Closed Loop Operator
+                  Outcome Attestations  Submission Id  Get
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Named tenant operator required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Named operator authentication is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Tenant-scoped submission not found
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+  /v1/platform/closed-loop/operator/outcome-attestations/{submission_id}/review:
+    post:
+      tags:
+      - closed-loop
+      summary: Review Outcome Attestation
+      operationId: review_outcome_attestation_v1_platform_closed_loop_operator_outcome_attestations__submission_id__review_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosedLoopOutcomeReviewInput'
+      responses:
+        '200':
+          description: Distinct reviewer decision recorded; intent remains held
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Review Outcome Attestation V1 Platform Closed Loop Operator
+                  Outcome Attestations  Submission Id  Review Post
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Named tenant operator required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Invalid or ineligible outcome review
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '503':
+          description: Named operator authentication is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Submission has already been reviewed
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
   /v1/platform/closed-loop/run:
     post:
       tags:
@@ -4880,6 +5151,44 @@ components:
       - amount_cents
       - as_of
       title: ClosedLoopRequest
+    ClosedLoopOutcomeAttestationInput:
+      properties:
+        outcome:
+          type: string
+          enum:
+          - provider_succeeded
+          - provider_absent
+          - provider_failed
+          - indeterminate
+          title: Outcome
+        evidence_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Evidence Sha256
+        reason_code:
+          type: string
+          pattern: ^[a-z0-9_]{1,64}$
+          title: Reason Code
+      type: object
+      required:
+      - outcome
+      - evidence_sha256
+      - reason_code
+      title: ClosedLoopOutcomeAttestationInput
+    ClosedLoopOutcomeReviewInput:
+      properties:
+        accepted:
+          type: boolean
+          title: Accepted
+        reason_code:
+          type: string
+          pattern: ^[a-z0-9_]{1,64}$
+          title: Reason Code
+      type: object
+      required:
+      - accepted
+      - reason_code
+      title: ClosedLoopOutcomeReviewInput
     RecordTurnRequest:
       properties:
         tenant_id:

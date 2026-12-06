@@ -705,9 +705,16 @@ Static compilation, Alembic head resolution, and `git diff --check` pass; tests
 were not run. A named-operator, tenant-scoped no-store inventory now joins each
 review-required execution intent to its VaultOps ledger row without returning
 the opaque idempotency key; provider outcomes remain `unverified`, and replay
-is always denied. Next add append-only outcome attestations and a distinct
-reviewer decision before any local resolution. Hosted product routes remain
-held.
+is always denied. Append-only outcome attestations now retain only an outcome
+code, evidence digest, bounded reason code, and named actor. A distinct
+operator must accept or reject the attestation; either decision leaves the
+execution intent `review_required`, preserves the no-replay guard, and reports
+external outcome as unverified. The PostgreSQL runtime schema guard now checks
+the current Alembic head instead of a superseded revision. Static compilation,
+Alembic head resolution, OpenAPI YAML parsing, and `git diff --check` pass;
+tests were not run. Next resolve retention and revocation treatment for the
+immutable evidence and add the provider-authoritative readback boundary.
+Hosted product routes remain held.
 
 **M3 Closed-Loop withdrawal reconciliation:** source-family or exact-purpose
 grant withdrawal now transitions affected `dispatching` intents to durable

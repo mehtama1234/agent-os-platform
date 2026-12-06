@@ -4,10 +4,12 @@ from __future__ import annotations
 from collections.abc import Callable
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
 from .shadow_contract import PilotError
@@ -49,6 +51,7 @@ HOSTED_PURPOSE_RESPONSES = {
 
 _orchestrator: ClosedLoopOrchestrator | None = None
 _database_url: str | None = None
+NO_STORE_HEADER = {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}}
 
 
 def _default_tenant() -> str:
@@ -96,6 +99,19 @@ class ClosedLoopRequest(BaseModel):
     approver: str = Field(default="Alex")
     fault_mode: str = Field(default="none")
     simulate_duplicate_ticket: bool = False
+
+
+class ClosedLoopOutcomeAttestationInput(BaseModel):
+    outcome: Literal[
+        "provider_succeeded", "provider_absent", "provider_failed", "indeterminate"
+    ]
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reason_code: str = Field(pattern=r"^[a-z0-9_]{1,64}$")
+
+
+class ClosedLoopOutcomeReviewInput(BaseModel):
+    accepted: bool
+    reason_code: str = Field(pattern=r"^[a-z0-9_]{1,64}$")
 
 
 def make_router(
@@ -227,6 +243,99 @@ def make_router(
             "provider_outcome": "unverified",
             "intents": items,
         }
+
+    @api.post(
+        "/operator/review-required/{cycle_id}/outcomes",
+        status_code=201,
+        responses={
+            201: {"description": "Outcome attestation recorded; provider remains unverified", "headers": NO_STORE_HEADER},
+            503: {"model": PilotError, "description": "Named operator authentication is unavailable", "headers": NO_STORE_HEADER},
+            403: {"model": PilotError, "description": "Named tenant operator required", "headers": NO_STORE_HEADER},
+            409: {"model": PilotError, "description": "Intent or attestation state conflicts", "headers": NO_STORE_HEADER},
+            422: {"description": "Invalid outcome evidence metadata", "headers": NO_STORE_HEADER},
+        },
+    )
+    def submit_outcome_attestation(
+        cycle_id: str,
+        body: ClosedLoopOutcomeAttestationInput,
+        response: Response,
+        auth=Depends(operator_auth or dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if operator_auth is None:
+            raise HTTPException(503, "Named operator authentication is unavailable")
+        owner, actor = auth
+        try:
+            return get_orchestrator().submit_outcome_attestation(
+                owner,
+                cycle_id=cycle_id,
+                event_id=uuid4().hex,
+                actor_id=actor,
+                outcome=body.outcome,
+                evidence_sha256=body.evidence_sha256,
+                reason_code=body.reason_code,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except IntegrityError as exc:
+            raise HTTPException(409, "Outcome attestation conflicts with existing review state") from exc
+
+    @api.get(
+        "/operator/outcome-attestations/{submission_id}",
+        responses={
+            200: {"description": "Digest-only attestation and review record; external outcome is unverified", "headers": NO_STORE_HEADER},
+            503: {"model": PilotError, "description": "Named operator authentication is unavailable", "headers": NO_STORE_HEADER},
+            403: {"model": PilotError, "description": "Named tenant operator required", "headers": NO_STORE_HEADER},
+            404: {"model": PilotError, "description": "Tenant-scoped submission not found", "headers": NO_STORE_HEADER},
+        },
+    )
+    def get_outcome_attestation(
+        submission_id: str,
+        response: Response,
+        auth=Depends(operator_auth or dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if operator_auth is None:
+            raise HTTPException(503, "Named operator authentication is unavailable")
+        owner, _actor = auth
+        result = get_orchestrator().get_outcome_attestation(owner, submission_id)
+        if result is None:
+            raise HTTPException(404, "Outcome attestation not found")
+        return result
+
+    @api.post(
+        "/operator/outcome-attestations/{submission_id}/review",
+        responses={
+            200: {"description": "Distinct reviewer decision recorded; intent remains held", "headers": NO_STORE_HEADER},
+            503: {"model": PilotError, "description": "Named operator authentication is unavailable", "headers": NO_STORE_HEADER},
+            403: {"model": PilotError, "description": "Named tenant operator required", "headers": NO_STORE_HEADER},
+            409: {"model": PilotError, "description": "Submission has already been reviewed", "headers": NO_STORE_HEADER},
+            422: {"description": "Invalid or ineligible outcome review", "headers": NO_STORE_HEADER},
+        },
+    )
+    def review_outcome_attestation(
+        submission_id: str,
+        body: ClosedLoopOutcomeReviewInput,
+        response: Response,
+        auth=Depends(operator_auth or dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if operator_auth is None:
+            raise HTTPException(503, "Named operator authentication is unavailable")
+        owner, actor = auth
+        try:
+            return get_orchestrator().review_outcome_attestation(
+                owner,
+                submission_id=submission_id,
+                event_id=uuid4().hex,
+                actor_id=actor,
+                accepted=body.accepted,
+                reason_code=body.reason_code,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except IntegrityError as exc:
+            raise HTTPException(409, "Outcome submission has already been reviewed") from exc
 
     return api
 

@@ -48,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "f39c1be602ad"
+SCHEMA_REVISION = "8a17c2d9e610"
 
 metadata = MetaData()
 records = Table(
@@ -96,6 +96,45 @@ closed_loop_execution_intents = Table(
     Column("updated_at", String(40), nullable=False),
     PrimaryKeyConstraint("tenant_id", "cycle_id"),
     UniqueConstraint("tenant_id", "request_sha256"),
+)
+
+closed_loop_intent_outcome_events = Table(
+    "closed_loop_intent_outcome_events",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("event_id", String(64), nullable=False),
+    Column("event_type", String(24), nullable=False),
+    Column("cycle_id", String(64)),
+    Column("submission_id", String(64)),
+    Column("outcome", String(32)),
+    Column("evidence_sha256", String(64)),
+    Column("actor_id", String(256), nullable=False),
+    Column("reason_code", String(64), nullable=False),
+    Column("recorded_at", String(40), nullable=False),
+    CheckConstraint(
+        "event_type IN ('submitted', 'review_accepted', 'review_rejected')",
+        name="ck_closed_loop_outcome_event_type",
+    ),
+    CheckConstraint(
+        "(event_type = 'submitted' AND cycle_id IS NOT NULL AND submission_id IS NULL "
+        "AND outcome IS NOT NULL "
+        "AND outcome IN ('provider_succeeded', 'provider_absent', 'provider_failed', 'indeterminate') "
+        "AND evidence_sha256 IS NOT NULL AND length(evidence_sha256) = 64) OR "
+        "(event_type IN ('review_accepted', 'review_rejected') AND cycle_id IS NULL "
+        "AND submission_id IS NOT NULL AND outcome IS NULL AND evidence_sha256 IS NULL)",
+        name="ck_closed_loop_outcome_event_shape",
+    ),
+    PrimaryKeyConstraint("tenant_id", "event_id"),
+    ForeignKeyConstraint(
+        ["tenant_id", "submission_id"],
+        ["closed_loop_intent_outcome_events.tenant_id", "closed_loop_intent_outcome_events.event_id"],
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "cycle_id"],
+        ["closed_loop_execution_intents.tenant_id", "closed_loop_execution_intents.cycle_id"],
+    ),
+    UniqueConstraint("tenant_id", "submission_id", name="uq_closed_loop_outcome_review"),
+    Index("ix_closed_loop_outcome_events_tenant_cycle", "tenant_id", "cycle_id"),
 )
 
 forgeproof_bundles = Table(

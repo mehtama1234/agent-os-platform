@@ -137,6 +137,35 @@ class ClosedLoopOrchestrator:
                 "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
                 "PRIMARY KEY (tenant_id, cycle_id), UNIQUE (tenant_id, request_sha256))"
             )
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS closed_loop_intent_outcome_events ("
+                "tenant_id TEXT NOT NULL, event_id TEXT NOT NULL, event_type TEXT NOT NULL "
+                "CHECK (event_type IN ('submitted','review_accepted','review_rejected')), "
+                "cycle_id TEXT, submission_id TEXT, outcome TEXT, evidence_sha256 TEXT, "
+                "actor_id TEXT NOT NULL, reason_code TEXT NOT NULL, recorded_at TEXT NOT NULL, "
+                "CHECK ((event_type = 'submitted' AND cycle_id IS NOT NULL "
+                "AND submission_id IS NULL AND outcome IS NOT NULL AND outcome IN "
+                "('provider_succeeded','provider_absent','provider_failed','indeterminate') "
+                "AND evidence_sha256 IS NOT NULL AND length(evidence_sha256) = 64) OR "
+                "(event_type IN ('review_accepted','review_rejected') AND cycle_id IS NULL "
+                "AND submission_id IS NOT NULL AND outcome IS NULL AND evidence_sha256 IS NULL)), "
+                "PRIMARY KEY (tenant_id, event_id), "
+                "FOREIGN KEY (tenant_id, submission_id) REFERENCES "
+                "closed_loop_intent_outcome_events (tenant_id, event_id), "
+                "FOREIGN KEY (tenant_id, cycle_id) REFERENCES "
+                "closed_loop_execution_intents (tenant_id, cycle_id), "
+                "UNIQUE (tenant_id, submission_id))"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS ix_closed_loop_outcome_events_tenant_cycle "
+                "ON closed_loop_intent_outcome_events (tenant_id, cycle_id)"
+            )
+            for action in ("UPDATE", "DELETE"):
+                conn.execute(
+                    f'''CREATE TRIGGER IF NOT EXISTS "closed_loop_outcome_events_immutable_{action.lower()}"
+                    BEFORE {action} ON "closed_loop_intent_outcome_events"
+                    BEGIN SELECT RAISE(ABORT, 'Closed-Loop outcome evidence is append-only'); END'''
+                )
             intent_columns = {
                 row[1] for row in conn.execute(
                     "PRAGMA table_info(closed_loop_execution_intents)"
@@ -637,9 +666,167 @@ class ClosedLoopOrchestrator:
                     "vaultops_intent_id": record.intent_id if record else None,
                     "provider_outcome": "unverified",
                     "replay_allowed": False,
+                    "operator_review_status": self._outcome_review_status(
+                        tenant_id, row["cycle_id"]
+                    ),
                 }
             )
         return results
+
+    @staticmethod
+    def _validate_outcome_evidence(actor_id, outcome, evidence_sha256, reason_code):
+        if not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256:
+            raise ValueError("a bounded named operator is required")
+        if outcome not in {
+            "provider_succeeded", "provider_absent", "provider_failed", "indeterminate"
+        }:
+            raise ValueError("unsupported provider outcome attestation")
+        if not isinstance(evidence_sha256, str) or re.fullmatch(r"[0-9a-f]{64}", evidence_sha256) is None:
+            raise ValueError("evidence_sha256 must be a lowercase SHA-256 digest")
+        if not isinstance(reason_code, str) or re.fullmatch(r"[a-z0-9_]{1,64}", reason_code) is None:
+            raise ValueError("reason_code must be a bounded lowercase code")
+
+    def submit_outcome_attestation(
+        self, tenant_id: str, *, cycle_id: str, event_id: str, actor_id: str,
+        outcome: str, evidence_sha256: str, reason_code: str,
+    ) -> dict[str, Any]:
+        self._validate_outcome_evidence(actor_id, outcome, evidence_sha256, reason_code)
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect(tenant_id) as conn:
+            lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
+            intent = conn.execute(
+                "SELECT status FROM closed_loop_execution_intents "
+                "WHERE tenant_id = ? AND cycle_id = ?" + lock,
+                (tenant_id, cycle_id),
+            ).fetchone()
+            if intent is None or intent["status"] != "review_required":
+                raise ValueError("only a review-required Closed-Loop intent accepts evidence")
+            reviews = conn.execute(
+                "SELECT submission.event_id, review.event_type AS review_type "
+                "FROM closed_loop_intent_outcome_events AS submission "
+                "LEFT JOIN closed_loop_intent_outcome_events AS review "
+                "ON review.tenant_id = submission.tenant_id "
+                "AND review.submission_id = submission.event_id "
+                "WHERE submission.tenant_id = ? AND submission.cycle_id = ? "
+                "AND submission.event_type = 'submitted' ORDER BY submission.recorded_at DESC",
+                (tenant_id, cycle_id),
+            ).fetchall()
+            if any(row["review_type"] is None for row in reviews):
+                raise ValueError("an outcome attestation is already awaiting review")
+            if any(row["review_type"] == "review_accepted" for row in reviews):
+                raise ValueError("an outcome attestation was already accepted")
+            conn.execute(
+                "INSERT INTO closed_loop_intent_outcome_events "
+                "(tenant_id, event_id, event_type, cycle_id, submission_id, outcome, "
+                "evidence_sha256, actor_id, reason_code, recorded_at) "
+                "VALUES (?, ?, 'submitted', ?, NULL, ?, ?, ?, ?, ?)",
+                (tenant_id, event_id, cycle_id, outcome, evidence_sha256, actor_id, reason_code, now),
+            )
+        return {
+            "submission_id": event_id,
+            "status": "evidence_submitted",
+            "external_outcome_verified": False,
+            "intent_status": "review_required",
+            "replay_allowed": False,
+        }
+
+    def review_outcome_attestation(
+        self, tenant_id: str, *, submission_id: str, event_id: str,
+        actor_id: str, accepted: bool, reason_code: str,
+    ) -> dict[str, Any]:
+        if not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256:
+            raise ValueError("a bounded named reviewer is required")
+        if not isinstance(reason_code, str) or re.fullmatch(r"[a-z0-9_]{1,64}", reason_code) is None:
+            raise ValueError("reason_code must be a bounded lowercase code")
+        with self._connect(tenant_id) as conn:
+            submission = conn.execute(
+                "SELECT actor_id, cycle_id FROM closed_loop_intent_outcome_events "
+                "WHERE tenant_id = ? AND event_id = ? AND event_type = 'submitted'",
+                (tenant_id, submission_id),
+            ).fetchone()
+            if submission is None:
+                raise ValueError("outcome submission was not found in this tenant")
+            if submission["actor_id"] == actor_id:
+                raise ValueError("outcome evidence requires a distinct reviewer")
+            intent = conn.execute(
+                "SELECT status FROM closed_loop_execution_intents "
+                "WHERE tenant_id = ? AND cycle_id = ?",
+                (tenant_id, submission["cycle_id"]),
+            ).fetchone()
+            if intent is None or intent["status"] != "review_required":
+                raise ValueError("execution intent is no longer eligible for local review")
+            exists = conn.execute(
+                "SELECT 1 FROM closed_loop_intent_outcome_events "
+                "WHERE tenant_id = ? AND submission_id = ?",
+                (tenant_id, submission_id),
+            ).fetchone()
+            if exists:
+                raise ValueError("outcome submission has already been reviewed")
+            conn.execute(
+                "INSERT INTO closed_loop_intent_outcome_events "
+                "(tenant_id, event_id, event_type, cycle_id, submission_id, outcome, "
+                "evidence_sha256, actor_id, reason_code, recorded_at) "
+                "VALUES (?, ?, ?, NULL, ?, NULL, NULL, ?, ?, ?)",
+                (
+                    tenant_id,
+                    event_id,
+                    "review_accepted" if accepted else "review_rejected",
+                    submission_id,
+                    actor_id,
+                    reason_code,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+        return {
+            "event_id": event_id,
+            "status": "evidence_review_accepted" if accepted else "evidence_review_rejected",
+            "external_outcome_verified": False,
+            "intent_status": "review_required",
+            "replay_allowed": False,
+        }
+
+    def get_outcome_attestation(self, tenant_id: str, submission_id: str) -> dict[str, Any] | None:
+        with self._connect(tenant_id) as conn:
+            row = conn.execute(
+                "SELECT event_id, cycle_id, outcome, evidence_sha256, actor_id, reason_code, recorded_at "
+                "FROM closed_loop_intent_outcome_events WHERE tenant_id = ? AND event_id = ? "
+                "AND event_type = 'submitted'",
+                (tenant_id, submission_id),
+            ).fetchone()
+            if row is None:
+                return None
+            review = conn.execute(
+                "SELECT event_type, actor_id, reason_code, recorded_at "
+                "FROM closed_loop_intent_outcome_events WHERE tenant_id = ? AND submission_id = ?",
+                (tenant_id, submission_id),
+            ).fetchone()
+        return {
+            **dict(row._mapping),
+            "review": dict(review._mapping) if review else None,
+            "external_outcome_verified": False,
+            "intent_status": "review_required",
+            "replay_allowed": False,
+        }
+
+    def _outcome_review_status(self, tenant_id: str, cycle_id: str) -> str:
+        with self._connect(tenant_id) as conn:
+            rows = conn.execute(
+                "SELECT review.event_type FROM closed_loop_intent_outcome_events AS submission "
+                "LEFT JOIN closed_loop_intent_outcome_events AS review "
+                "ON review.tenant_id = submission.tenant_id "
+                "AND review.submission_id = submission.event_id "
+                "WHERE submission.tenant_id = ? AND submission.cycle_id = ? "
+                "AND submission.event_type = 'submitted' ORDER BY submission.recorded_at DESC",
+                (tenant_id, cycle_id),
+            ).fetchall()
+        if not rows:
+            return "none"
+        latest = rows[0]["event_type"]
+        return {
+            None: "awaiting_review",
+            "review_accepted": "accepted_attestation",
+            "review_rejected": "rejected_attestation",
+        }[latest]
 
     def _grant_bindings_active(self, conn, tenant_id, source_bindings, bindings) -> bool:
         try:
