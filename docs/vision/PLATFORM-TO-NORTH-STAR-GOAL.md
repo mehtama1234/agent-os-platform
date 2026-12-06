@@ -1112,6 +1112,14 @@ retain their fixture path. This is an owner attestation, not proof of external
 source authority. Python compilation and `git diff --check` passed; tests and
 hosted database exercises were not run.
 
+**M4 CiteDesk source-family bootstrap:** added
+`scripts.digest_citedesk_source` for a protected local source file outside the
+repository. It emits only the normalized source digest and document count so an
+owner can register the exact CiteDesk family member before creating an
+operation grant. The M4 owner runbook now records the registration and
+prepare/grant/execute sequence. Python compilation, CLI help, and whitespace
+checks passed; tests and hosted database exercises were not run.
+
 **M3 VaultOps routing-history retention (ADR-091):** added a separate,
 tenant-specific owner horizon for aged routing events. Apply deletes only
 expired event rows and retains SHA-256 request-ID tombstones to prevent reuse;

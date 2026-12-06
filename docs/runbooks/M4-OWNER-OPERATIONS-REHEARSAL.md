@@ -131,6 +131,21 @@ duplicate, malformed, or stale source exports fail closed. The account owner
 must confirm the actual provider scopes and prove consecutive-cohort coverage
 before using partner records.
 
+For custom CiteDesk evaluation, keep the authorized source documents in a
+mode-0600 file outside the repository and compute the registry member digest
+locally with
+`python3 -m scripts.digest_citedesk_source /secure/path/citedesk-documents.json`.
+The command emits only a document count and normalized source digest. Use that
+digest with the same opaque `source_ref` when the configured purpose grantor
+registers the immutable source family at
+`POST /v1/source-families/{source_family_id}`. Then call the relevant
+CiteDesk `/query/prepare`, `/policy/resolve/prepare`, or `/verify/prepare` route
+with the family ID and exact documents. Create the evaluation grant from the
+returned operation digest, and execute with the same family and snapshot. The
+registry is an owner attestation; it does not prove source authority or
+provider export completeness. Never place source documents or agreement text
+in this repository or in the protected operations record.
+
 ### 4. Verify service alert fire, delivery, recovery, and retry
 
 Configure tenant-approved `PILOT_SLO_THRESHOLDS` and an HTTPS receiver with an
