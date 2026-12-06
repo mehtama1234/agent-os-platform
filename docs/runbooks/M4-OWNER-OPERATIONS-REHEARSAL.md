@@ -314,8 +314,14 @@ terminal evaluations that are not in the active routing stack and preserves a
 no-reuse tombstone. Expired active evaluations and pending provider operations
 remain intact and make the report `review_required`. The purge redacts matching
 evaluation references in routing history but retains its chronology; this
-command does not apply a separate expiry to history events. Review candidate
-and purged counts/digests before applying.
+command does not apply a separate expiry to history events. If the account owner
+has approved a distinct routing-history horizon, configure
+`--vaultops-routing-history-retention-days TENANT=DAYS` and review its dry-run
+separately. Applying that horizon removes aged history events but keeps
+hash-only request-ID tombstones so change IDs cannot be reused. It does not
+change the active stack. Malformed event metadata requires review and blocks
+that tenant's history purge. Review candidate and purged counts/digests before
+applying; the removed chronology cannot be reconstructed from application state.
 For VaultOps, also review
 `--vaultops-case-exposure-retention-days TENANT=DAYS` after the owner approves
 the no-resample horizon. The purge hashes candidate reservation identities and

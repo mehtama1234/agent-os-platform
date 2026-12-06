@@ -1102,3 +1102,13 @@ The OpenAPI contract documents the `410` retention-expiry behavior. This does
 not expire the routing event chronology itself or change hosted route gates.
 Python compilation, CLI help, and whitespace checks passed; tests and a live
 database rehearsal were not run.
+
+**M3 VaultOps routing-history retention (ADR-091):** added a separate,
+tenant-specific owner horizon for aged routing events. Apply deletes only
+expired event rows and retains SHA-256 request-ID tombstones to prevent reuse;
+active routing state is unchanged. Malformed event metadata blocks that
+tenant's history purge for review. This makes old chronology unavailable and
+still needs account-owner horizon approval plus a controlled database
+rehearsal. Hosted routes remain gated; no external deletion evidence is implied.
+Python compilation, CLI help, and whitespace checks passed; tests and a live
+database rehearsal were not run.

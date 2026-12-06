@@ -128,7 +128,7 @@ def clock():
 def empty_state():
     return dict(
         revision=0, stack=[], revoked_checkpoints=[], revoked_sources=[], history=[],
-        invalidations=[],
+        invalidations=[], history_tombstones=[],
     )
 
 
@@ -187,6 +187,13 @@ async def purge_expired_release_evaluations(
                 )
                 or not isinstance(state.get("history"), list)
                 or not isinstance(state.get("invalidations", []), list)
+                or not isinstance(state.get("history_tombstones", []), list)
+                or any(
+                    not isinstance(value, str)
+                    or len(value) != 64
+                    or any(char not in "0123456789abcdef" for char in value)
+                    for value in state.get("history_tombstones", [])
+                )
                 or any(not isinstance(event, dict) for event in state.get("history", []))
                 or any(not isinstance(event, dict) for event in state.get("invalidations", []))
             ):
@@ -334,6 +341,129 @@ async def purge_expired_release_evaluations(
         "invalid_or_missing_evaluation_metadata": invalid_evaluation_metadata,
         "routing_history_events_redacted": scrubbed_history if apply else 0,
         "state_malformed": state_invalid,
+    }
+
+
+async def purge_expired_release_history(
+    engine,
+    tenant_id: str,
+    *,
+    retention_days: int | None,
+    now: datetime | None = None,
+    apply: bool = False,
+) -> dict:
+    """Prune expired operator events but keep request-ID reuse tombstones."""
+    if retention_days is None:
+        return {
+            "status": "not_configured",
+            "mode": "apply" if apply else "dry_run",
+            "detail": "Tenant-specific VaultOps routing-history retention is required",
+        }
+    if type(retention_days) is not int or not 1 <= retention_days <= 36500:
+        return {
+            "status": "review_required",
+            "mode": "apply" if apply else "dry_run",
+            "error": "invalid_retention_days",
+        }
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("routing-history retention time must include a timezone")
+    current = current.astimezone(timezone.utc)
+    cutoff = current.timestamp() - retention_days * 86400
+    candidate_ids = []
+    candidate_event_count = 0
+    invalid_metadata = 0
+    state_malformed = False
+    purged_count = 0
+    added_tombstone_count = 0
+    async with engine.begin() as connection:
+        await set_tenant_context(connection, tenant_id)
+        state_row = (await connection.execute(
+            select(records.c.revision, records.c.document)
+            .where(records.c.tenant == tenant_id, records.c.id == KEY)
+            .with_for_update()
+        )).first()
+        if state_row:
+            state = state_row.document
+            tombstones = state.get("history_tombstones", []) if isinstance(state, dict) else None
+            if (
+                not isinstance(state, dict)
+                or type(state.get("revision")) is not int
+                or state.get("revision") != state_row.revision
+                or not isinstance(state.get("history"), list)
+                or not isinstance(tombstones, list)
+                or any(
+                    not isinstance(value, str)
+                    or len(value) != 64
+                    or any(char not in "0123456789abcdef" for char in value)
+                    for value in tombstones
+                )
+                or any(not isinstance(event, dict) for event in state.get("history", []))
+            ):
+                state_malformed = True
+            else:
+                candidates = []
+                for event_index, event in enumerate(state["history"]):
+                    try:
+                        event_time = datetime.fromisoformat(
+                            event["at"].replace("Z", "+00:00")
+                        )
+                        if event_time.tzinfo is None or event_time.utcoffset() is None:
+                            raise ValueError("history timestamp lacks timezone")
+                    except (KeyError, AttributeError, TypeError, ValueError):
+                        invalid_metadata += 1
+                        continue
+                    if event_time.astimezone(timezone.utc).timestamp() > cutoff:
+                        continue
+                    request_id = event.get("request_id")
+                    if (
+                        not isinstance(request_id, str)
+                        or len(request_id) != 32
+                        or any(char not in "0123456789abcdef" for char in request_id)
+                    ):
+                        invalid_metadata += 1
+                        continue
+                    request_hash = hashlib.sha256(request_id.encode()).hexdigest()
+                    candidates.append((event_index, request_id, request_hash))
+                candidate_ids = sorted({request_hash for _index, _request_id, request_hash in candidates})
+                candidate_event_count = len(candidates)
+                if apply and candidates and not invalid_metadata:
+                    candidate_indexes = {index for index, _request_id, _hash in candidates}
+                    state["history"] = [
+                        event
+                        for index, event in enumerate(state["history"])
+                        if index not in candidate_indexes
+                    ]
+                    added_tombstone_count = len(set(candidate_ids) - set(tombstones))
+                    state["history_tombstones"] = sorted(set(tombstones) | set(candidate_ids))
+                    state["revision"] += 1
+                    result = await connection.execute(
+                        update(records)
+                        .where(
+                            records.c.tenant == tenant_id,
+                            records.c.id == KEY,
+                            records.c.revision == state_row.revision,
+                        )
+                        .values(revision=state_row.revision + 1, document=state)
+                    )
+                    if result.rowcount != 1:
+                        raise RuntimeError("VaultOps routing-history purge lost a state race")
+                    purged_count = len(candidates)
+
+    status = "review_required" if invalid_metadata or state_malformed else "complete"
+    return {
+        "status": status,
+        "mode": "apply" if apply else "dry_run",
+        "retention_days": retention_days,
+        "cutoff": datetime.fromtimestamp(cutoff, timezone.utc).isoformat(),
+        "candidate_count": candidate_event_count,
+        "candidate_request_ids_sha256": hashlib.sha256(
+            "\n".join(candidate_ids).encode()
+        ).hexdigest(),
+        "pruned_events": purged_count,
+        "pruned_request_id_tombstones": added_tombstone_count,
+        "invalid_or_missing_event_metadata": invalid_metadata,
+        "state_malformed": state_malformed,
     }
 
 
@@ -764,6 +894,9 @@ def release_routes(
                 if event["intent"] == intent:
                     return state
                 raise HTTPException(409, "Release change ID belongs to another request")
+        request_hash = hashlib.sha256(body.request_id.encode()).hexdigest()
+        if request_hash in state.get("history_tombstones", []):
+            raise HTTPException(409, "Release change ID has expired and cannot be reused")
         revision = state["revision"]
         if body.expected_revision != revision:
             raise HTTPException(409, "Refresh the release state before changing it")
