@@ -356,7 +356,10 @@ report must flag unbound TITO payloads rather than infer their source grants.
 Verify remaining tenant rows, revoked credentials, and restored immutability
 guards. Tenant offboarding removes purpose-use receipts and their tombstones,
 as well as append-only source-family registration/member/withdrawal rows, inside
-its owner-confirmed transaction; those guards are restored before commit.
+its owner-confirmed transaction. It also temporarily disables the
+purpose-bound `run_journal` deletion guard for this full tenant erasure; this
+does not authorize partial run deletion. Those guards are restored before
+commit.
 External backups and copies require separate deletion evidence. Require a second
 operator to check evidence digests and scope. Record
 the outcome for every stage, including failures and unresolved external owners.

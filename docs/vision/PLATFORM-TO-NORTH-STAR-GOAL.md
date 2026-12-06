@@ -1035,6 +1035,9 @@ offline migration SQL generation, CLI help, Python compilation, and
 PostgreSQL tenant offboarding now includes the source-family registration,
 member, and withdrawal append-only triggers in its narrowly scoped, owner-
 confirmed disable/delete/re-enable transaction. This removes a failure when a
-tenant with registered source families is erased. The M4 runbook and data
-retention inventory describe the erasure boundary. Static compilation and
-whitespace checks pending; tests were not run.
+tenant with registered source families is erased. The trigger cross-check also
+found the purpose-bound `run_journal` deletion guard, which requires individual
+artifact tombstones and inactive authority; offboarding now disables it only
+inside the same whole-tenant transaction. This does not permit partial run
+purges. The M4 runbook and data retention inventory describe the erasure
+boundary. Static compilation and whitespace checks pending; tests were not run.
