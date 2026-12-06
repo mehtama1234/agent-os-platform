@@ -702,8 +702,12 @@ ambiguous cycle to its durable VaultOps ledger intent after a process restart;
 it does not establish provider outcome or permit replay. SQLite initialization,
 the shared SQLAlchemy schema, and migration `e271c4a8b913` include the column.
 Static compilation, Alembic head resolution, and `git diff --check` pass; tests
-were not run. Next build the tenant-scoped operator inventory and distinct
-review evidence flow for unresolved outcomes. Hosted routes remain held.
+were not run. A named-operator, tenant-scoped no-store inventory now joins each
+review-required execution intent to its VaultOps ledger row without returning
+the opaque idempotency key; provider outcomes remain `unverified`, and replay
+is always denied. Next add append-only outcome attestations and a distinct
+reviewer decision before any local resolution. Hosted product routes remain
+held.
 
 **M3 Closed-Loop withdrawal reconciliation:** source-family or exact-purpose
 grant withdrawal now transitions affected `dispatching` intents to durable

@@ -2601,7 +2601,9 @@ def create_app(url=None, access=None):
     app.include_router(citedesk_pilot.make_router(
         tenant, citedesk_evidence_store, purpose_consents
     ))
-    app.include_router(closed_loop.make_router(tenant, purpose_consents))
+    app.include_router(
+        closed_loop.make_router(tenant, purpose_consents, named_tenant_operator)
+    )
     app.include_router(forgeproof_pilot.make_router(tenant))
     app.include_router(fast_loop.make_router(tenant))
     frontend_dist = Path(__file__).resolve().parents[1] / "web" / "dist"

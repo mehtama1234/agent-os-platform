@@ -603,6 +603,44 @@ class ClosedLoopOrchestrator:
                 results.append(payload)
             return results
 
+    def list_review_required_intents(self, tenant_id: str) -> list[dict[str, Any]]:
+        """Return a minimized operator inventory; ledger presence is not provider proof."""
+        with self._connect(tenant_id) as conn:
+            rows = conn.execute(
+                "SELECT cycle_id, vaultops_idempotency_key, created_at, updated_at "
+                "FROM closed_loop_execution_intents "
+                "WHERE tenant_id = ? AND status = 'review_required' ORDER BY created_at",
+                (tenant_id,),
+            ).fetchall()
+
+        ledger = (
+            IntentLedger(db_url=self.db_url)
+            if self.db_url
+            else IntentLedger(db_path=self.db_path)
+        )
+        results = []
+        for row in rows:
+            record = (
+                ledger.get_by_idempotency_key(
+                    row["vaultops_idempotency_key"], tenant_id=tenant_id
+                )
+                if row["vaultops_idempotency_key"]
+                else None
+            )
+            results.append(
+                {
+                    "cycle_id": row["cycle_id"],
+                    "created_at": row["created_at"],
+                    "updated_at": row["updated_at"],
+                    "vaultops_ledger_lookup": "found" if record else "not_found",
+                    "vaultops_ledger_status": record.status if record else None,
+                    "vaultops_intent_id": record.intent_id if record else None,
+                    "provider_outcome": "unverified",
+                    "replay_allowed": False,
+                }
+            )
+        return results
+
     def _grant_bindings_active(self, conn, tenant_id, source_bindings, bindings) -> bool:
         try:
             normalized = self._normalize_grant_bindings(source_bindings, bindings)

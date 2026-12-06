@@ -3893,6 +3893,74 @@ paths:
       security:
       - TenantAuthorization: []
       - TenantSession: []
+  /v1/platform/closed-loop/operator/review-required:
+    get:
+      tags:
+      - closed-loop
+      summary: List Review Required
+      operationId: list_review_required_v1_platform_closed_loop_operator_review_required_get
+      responses:
+        '200':
+          description: Minimized tenant-scoped inventory; provider outcomes remain unverified
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response List Review Required V1 Platform Closed Loop Operator
+                  Review Required Get
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Named tenant operator required
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Named operator authentication is unavailable
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
   /v1/platform/closed-loop/run:
     post:
       tags:

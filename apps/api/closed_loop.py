@@ -101,6 +101,7 @@ class ClosedLoopRequest(BaseModel):
 def make_router(
     tenant_dep: Callable[..., Any] | None = None,
     purpose_consents=None,
+    operator_dep: Callable[..., Any] | None = None,
 ) -> APIRouter:
     """Create the Closed-Loop Pipeline router wired with an optional tenant auth dependency."""
     api = APIRouter(
@@ -109,6 +110,7 @@ def make_router(
         responses=HOSTED_PURPOSE_RESPONSES,
     )
     dep = tenant_dep or _default_tenant
+    operator_auth = operator_dep
 
     def exact_grant_bindings(owner: str, req: ClosedLoopRequest):
         if req.source_family_id is None:
@@ -190,6 +192,41 @@ def make_router(
         _require_tenant_match(request, tenant_id, owner)
         cycles = get_orchestrator().list_tenant_cycles(tenant_id=tenant_id)
         return {"tenant_id": tenant_id, "count": len(cycles), "cycles": cycles}
+
+    @api.get(
+        "/operator/review-required",
+        responses={
+            200: {
+                "description": "Minimized tenant-scoped inventory; provider outcomes remain unverified",
+                "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+            },
+            403: {
+                "model": PilotError,
+                "description": "Named tenant operator required",
+                "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+            },
+            503: {
+                "model": PilotError,
+                "description": "Named operator authentication is unavailable",
+                "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
+            },
+        },
+    )
+    def list_review_required(
+        response: Response,
+        auth=Depends(operator_auth or dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        if operator_auth is None:
+            raise HTTPException(503, "Named operator authentication is unavailable")
+        owner, _actor = auth
+        items = get_orchestrator().list_review_required_intents(owner)
+        return {
+            "tenant_id": owner,
+            "count": len(items),
+            "provider_outcome": "unverified",
+            "intents": items,
+        }
 
     return api
 
