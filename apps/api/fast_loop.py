@@ -29,7 +29,7 @@ HOSTED_PURPOSE_RESPONSES = {
     },
     403: {
         "model": PilotError,
-        "description": "Tenant scope or exact-purpose authorization is unavailable",
+        "description": "Cross-tenant access is denied",
         "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
     },
     422: {

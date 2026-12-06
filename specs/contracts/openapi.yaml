@@ -4692,7 +4692,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Tenant scope or exact-purpose authorization is unavailable
+          description: Cross-tenant access is denied
           headers:
             Cache-Control:
               schema:
@@ -4766,7 +4766,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Tenant scope or exact-purpose authorization is unavailable
+          description: Cross-tenant access is denied
           headers:
             Cache-Control:
               schema:
@@ -4846,7 +4846,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Tenant scope or exact-purpose authorization is unavailable
+          description: Cross-tenant access is denied
           headers:
             Cache-Control:
               schema:
