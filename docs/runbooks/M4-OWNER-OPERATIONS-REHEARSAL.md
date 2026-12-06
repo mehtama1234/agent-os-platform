@@ -66,6 +66,23 @@ mode first. Apply only after the approved operations review; each deletion
 leaves an immutable digest tombstone. Reconcile backups, logs, exports, and
 other external copies separately.
 
+### External gate handoff (receipt v2)
+
+The rehearsal receipt's `external_gates` array is an owner-action checklist, not
+a status ledger. For each gate, use `owner`, `owner_action`, and
+`evidence_required` to open a separate protected operations record with the
+accountable people, evidence references/digests, reviewer, and outcome. Keep
+receipt statuses at `not_run`; do not edit the receipt or its evidence digest to
+record external progress. The receipt remains `hosted_field_readiness: not_assessed`
+even after a checklist item is complete; a field-readiness
+decision must cite the actual independently reviewed evidence packet and
+deployed revision.
+
+The exact-token inference gate applies only if a TITO learning workflow is
+proposed. The hostile-code sandbox gate applies only if ForgeProof will execute
+untrusted code. Keep both conditional unless the corresponding workflow is in
+scope; their synthetic adapters do not count as provider qualification.
+
 ## Ordered rehearsal
 
 ### 1. Freeze target and actors

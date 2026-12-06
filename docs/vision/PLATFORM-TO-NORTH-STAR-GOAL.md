@@ -1300,3 +1300,10 @@ registered source-family membership resolves to those exact records. Integrity
 receipt creation and revalidation use this same aggregate; independent outcomes,
 external provenance, evaluation eligibility, and training eligibility remain
 unverified/false.
+
+**M4 external gate handoff procedure:** the owner runbook now explains that the
+receipt v2 gates are an immutable action checklist, not a status ledger. Owners
+record actual evidence and review in a separate protected operations packet;
+the synthetic receipt continues to report `not_run` and
+`hosted_field_readiness: not_assessed` until deployed evidence supports a
+separate readiness decision.
