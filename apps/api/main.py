@@ -960,6 +960,8 @@ def create_app(url=None, access=None):
                     "X-TITO-Provider-Outcome-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Provider-Outcome-Keys-SHA256": {"schema": {"type": "string"}},
                     "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
+                    "X-Closed-Loop-Grant-Purged": {"schema": {"type": "integer"}},
+                    "X-Closed-Loop-Grant-Needs-Review": {"schema": {"type": "integer"}},
                     "X-VaultOps-Grant-Bound-Receipts-Purged": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Needs-Review": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
@@ -974,6 +976,8 @@ def create_app(url=None, access=None):
                     "X-TITO-Provider-Outcome-Needs-Review": {"schema": {"type": "integer"}},
                     "X-TITO-Provider-Outcome-Keys-SHA256": {"schema": {"type": "string"}},
                     "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
+                    "X-Closed-Loop-Grant-Purged": {"schema": {"type": "integer"}},
+                    "X-Closed-Loop-Grant-Needs-Review": {"schema": {"type": "integer"}},
                     "X-VaultOps-Grant-Bound-Receipts-Purged": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Needs-Review": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
@@ -1030,6 +1034,8 @@ def create_app(url=None, access=None):
             response.headers["X-Closed-Loop-Grant-Needs-Review"] = str(
                 closed_loop_cleanup["review_required_count"]
             )
+            if closed_loop_cleanup["review_required_count"]:
+                response.status_code = 202
         if (
             grant.get("purpose") in {"evaluation", "retention"}
             and grant.get("status") == "withdrawn"

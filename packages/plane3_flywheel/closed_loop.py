@@ -758,7 +758,7 @@ class ClosedLoopOrchestrator:
                     affected = True
                 if affected:
                     conn.execute(
-                        "UPDATE closed_loop_execution_intents SET status = 'grant_revoked', "
+                        "UPDATE closed_loop_execution_intents SET status = 'review_required', "
                         "updated_at = ? WHERE tenant_id = ? AND cycle_id = ? "
                         "AND status = 'dispatching'",
                         (now, tenant_id, intent["cycle_id"]),

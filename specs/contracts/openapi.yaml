@@ -4548,6 +4548,12 @@ paths:
             X-TITO-Cleanup-Status:
               schema:
                 type: string
+            X-Closed-Loop-Grant-Purged:
+              schema:
+                type: integer
+            X-Closed-Loop-Grant-Needs-Review:
+              schema:
+                type: integer
             X-VaultOps-Grant-Bound-Receipts-Purged:
               schema:
                 type: integer
@@ -4582,6 +4588,12 @@ paths:
             X-TITO-Cleanup-Status:
               schema:
                 type: string
+            X-Closed-Loop-Grant-Purged:
+              schema:
+                type: integer
+            X-Closed-Loop-Grant-Needs-Review:
+              schema:
+                type: integer
             X-VaultOps-Grant-Bound-Receipts-Purged:
               schema:
                 type: integer

@@ -696,13 +696,14 @@ responses. An owner-only mode-0600 export now maps pending run/turn/request IDs
 to local provider-call states without exposing them in the API response.
 Static Python compilation and `git diff --check` pass; tests were not run.
 
-**M3 Closed-Loop withdrawal reconciliation:** source-family withdrawal now
-transitions any family-bound `dispatching` intent to durable
+**M3 Closed-Loop withdrawal reconciliation:** source-family or exact-purpose
+grant withdrawal now transitions affected `dispatching` intents to durable
 `review_required`, and marks completed execution intents `grant_revoked` as
-their cycle artifacts are purged. The withdrawal response includes a minimized
-count and digest for ambiguous provider outcomes, and keeps cleanup status at
-`review_required` until an operator reconciles those intents. This blocks
-replay after withdrawal without discarding evidence needed to resolve whether a
+their cycle artifacts are purged. The withdrawal responses include minimized
+counts and digests for ambiguous provider outcomes; grant withdrawal returns
+`202` when those outcomes need review. Source-family cleanup stays
+`review_required` until an operator reconciles the intent. This blocks replay
+after withdrawal without discarding evidence needed to resolve whether a
 provider action completed. Python compilation and whitespace checks pass;
 tests were not run.
 
