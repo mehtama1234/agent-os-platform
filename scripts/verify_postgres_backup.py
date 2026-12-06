@@ -1278,6 +1278,9 @@ def run_restored_training_job_purge(
     purpose_use_quarantine = _purge_restored_purpose_use_receipts(
         admin_url, database, tenant_ids=tenants, apply=apply
     )
+    tito_quarantine = _purge_restored_tito_payloads(
+        admin_url, database, tenant_ids=tenants, apply=apply
+    )
     safe_split_quarantine = {
         key: value
         for key, value in split_quarantine.items()
@@ -1300,6 +1303,7 @@ def run_restored_training_job_purge(
             "review_required"
             if purpose_use_quarantine["status"] == "review_required"
             or split_quarantine.get("status") == "review_required"
+            or tito_quarantine["status"] == "review_required"
             else "purged"
             if apply and (
                 purge_report["jobs_purged"]
@@ -1314,6 +1318,7 @@ def run_restored_training_job_purge(
                 or split_quarantine.get("closed_loop_execution_intents_quarantined", 0)
                 or split_quarantine.get("closed_loop_outcome_events_purged", 0)
                 or purpose_use_quarantine["purged"]
+                or tito_quarantine["purged_count"]
             )
             else "clean"
             if apply
@@ -1346,6 +1351,7 @@ def run_restored_training_job_purge(
             if key != "quarantined_purpose_use_ids"
         },
         "purpose_use_receipts_purged": purpose_use_quarantine["purged"],
+        "tito_payload_quarantine": tito_quarantine,
         "scope": [
             "run_journal training jobs with expired, withdrawn, or mismatched grants",
             "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
@@ -1360,6 +1366,7 @@ def run_restored_training_job_purge(
             "dependent VaultOps release evaluations, stack references, and sensitive history",
             "active grouped splits affected by tenant source-family withdrawals",
             "expired CiteDesk query authorization receipts with digest tombstones",
+            "TITO turn and provider payloads with withdrawn or expired exact-purpose grants",
         ],
         "excluded_scope": [
             "tenants not listed in --tenant",
@@ -1459,6 +1466,213 @@ def _purge_restored_purpose_use_receipts(
         "invalid_or_missing_deadlines": invalid_deadlines,
         "missing_tombstones": missing_tombstones,
         "quarantined_purpose_use_ids": quarantined_ids,
+    }
+
+
+def _purge_restored_tito_payloads(
+    admin_url: str,
+    database: str,
+    *,
+    tenant_ids: list[str],
+    apply: bool,
+) -> dict:
+    """Quarantine TITO payloads whose exact inference/provider/retention grants expired."""
+    tenants = sorted(set(tenant_ids))
+    if not tenants:
+        raise ValueError("at least one tenant is required for TITO restore quarantine")
+    now = datetime.now(timezone.utc)
+    with _connect_pg(admin_url, database) as connection:
+        turns = connection.execute(
+            "SELECT tenant_id, run_id, turn_index, payload, captured_at "
+            "FROM tito_turns WHERE tenant_id = ANY(%s) AND purged_at IS NULL "
+            "ORDER BY tenant_id, run_id, turn_index",
+            (tenants,),
+        ).fetchall()
+        requests = connection.execute(
+            "SELECT tenant_id, run_id, turn_index, purpose_grant_bindings, "
+            "upstream_request_id, status, purged_at FROM tito_completion_requests "
+            "WHERE tenant_id = ANY(%s) ORDER BY tenant_id, run_id, turn_index",
+            (tenants,),
+        ).fetchall()
+        grants = connection.execute(
+            "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at "
+            "FROM purpose_consent_grants WHERE tenant_id = ANY(%s)",
+            (tenants,),
+        ).fetchall()
+        withdrawn = set(connection.execute(
+            "SELECT tenant_id, grant_id FROM purpose_consent_withdrawals "
+            "WHERE tenant_id = ANY(%s)", (tenants,),
+        ).fetchall())
+        orphan_provider_calls = connection.execute(
+            "SELECT p.tenant_id, p.request_id FROM tito_provider_calls p "
+            "LEFT JOIN tito_completion_requests r ON r.tenant_id = p.tenant_id "
+            "AND r.upstream_request_id = p.request_id "
+            "LEFT JOIN tito_turns t ON t.tenant_id = r.tenant_id "
+            "AND t.run_id = r.run_id AND t.turn_index = r.turn_index "
+            "WHERE p.tenant_id = ANY(%s) AND p.response_payload IS NOT NULL "
+            "AND (r.status IS DISTINCT FROM 'succeeded' OR r.purged_at IS NOT NULL "
+            "OR t.purged_at IS NOT NULL OR t.run_id IS NULL)",
+            (tenants,),
+        ).fetchall()
+
+    grant_by_id = {(row[0], row[1]): row[2:] for row in grants}
+    request_by_key = {(row[0], row[1], row[2]): row for row in requests}
+    expected_purposes = {"inference", "provider_processing", "retention"}
+    purge_candidates = []
+    review_keys = set()
+    checked = 0
+    for tenant, run_id, turn_index, payload, captured_at in turns:
+        key = (tenant, run_id, turn_index)
+        checked += 1
+        request = request_by_key.get(key)
+        bindings = payload.get("purpose_grant_bindings") if isinstance(payload, dict) else None
+        request_bindings = request[3] if request else None
+        if (
+            not isinstance(bindings, list)
+            or not isinstance(request_bindings, list)
+            or bindings != request_bindings
+            or len(bindings) != 3
+            or any(
+                not isinstance(item, dict)
+                or set(item) != {"purpose", "grant_id", "source_ref", "source_sha256"}
+                or item.get("purpose") not in expected_purposes
+                or not isinstance(item.get("grant_id"), str)
+                or not item["grant_id"]
+                or not isinstance(item.get("source_ref"), str)
+                or not item["source_ref"]
+                or not isinstance(item.get("source_sha256"), str)
+                or len(item["source_sha256"]) != 64
+                or any(char not in "0123456789abcdef" for char in item["source_sha256"])
+                for item in bindings
+            )
+            or {item["purpose"] for item in bindings} != expected_purposes
+            or len({item["grant_id"] for item in bindings}) != 3
+            or len({item["source_ref"] for item in bindings}) != 1
+            or len({item["source_sha256"] for item in bindings}) != 1
+        ):
+            review_keys.add(key)
+            continue
+        inactive = False
+        for item in bindings:
+            grant = grant_by_id.get((tenant, item["grant_id"]))
+            if (
+                grant is None
+                or grant[:3] != (item["purpose"], item["source_ref"], item["source_sha256"])
+            ):
+                review_keys.add(key)
+                inactive = False
+                break
+            try:
+                deadline = datetime.fromisoformat(grant[3])
+            except (TypeError, ValueError):
+                review_keys.add(key)
+                inactive = False
+                break
+            if deadline.tzinfo is None or deadline.utcoffset() is None:
+                review_keys.add(key)
+                inactive = False
+                break
+            inactive = inactive or (tenant, item["grant_id"]) in withdrawn or (
+                deadline.astimezone(timezone.utc) <= now
+            )
+        else:
+            if inactive:
+                purge_candidates.append((tenant, run_id, turn_index, captured_at, request[4]))
+
+    for request in requests:
+        tenant, run_id, turn_index, _bindings, _upstream, status, purged_at = request
+        key = (tenant, run_id, turn_index)
+        if purged_at is None and status == "pending":
+            review_keys.add(key)
+    candidate_upstream_ids = {
+        (tenant, upstream_id)
+        for tenant, _run_id, _turn_index, _captured_at, upstream_id in purge_candidates
+    }
+    for tenant, request_id in orphan_provider_calls:
+        if (tenant, request_id) not in candidate_upstream_ids:
+            review_keys.add((tenant, "provider-call", request_id))
+
+    if apply and review_keys:
+        raise RuntimeError(
+            "restore quarantine found TITO payloads with unresolved purpose lineage; "
+            "keep application access closed"
+        )
+
+    purged_keys = []
+    provider_payloads_scrubbed = 0
+    purged_at = now.isoformat()
+    if apply:
+        with _connect_pg(admin_url, database) as connection:
+            for tenant, run_id, turn_index, captured_at, upstream_id in purge_candidates:
+                with connection.transaction():
+                    result = connection.execute(
+                        "UPDATE tito_turns SET payload = '{}'::json, purged_at = %s "
+                        "WHERE tenant_id = %s AND run_id = %s AND turn_index = %s "
+                        "AND captured_at = %s AND purged_at IS NULL",
+                        (purged_at, tenant, run_id, turn_index, captured_at),
+                    )
+                    if result.rowcount != 1:
+                        raise RuntimeError("restore quarantine lost a TITO turn race")
+                    provider = connection.execute(
+                        "UPDATE tito_provider_calls SET status = CASE "
+                        "WHEN status = 'succeeded' THEN 'expired' ELSE status END, "
+                        "response_payload = NULL, updated_at = %s "
+                        "WHERE tenant_id = %s AND request_id = %s "
+                        "AND response_payload IS NOT NULL",
+                        (purged_at, tenant, upstream_id),
+                    )
+                    provider_payloads_scrubbed += provider.rowcount or 0
+                    request_result = connection.execute(
+                        "UPDATE tito_completion_requests SET status = 'failed', "
+                        "purpose_grant_bindings = NULL, purged_at = %s, updated_at = %s "
+                        "WHERE tenant_id = %s AND run_id = %s AND turn_index = %s "
+                        "AND purged_at IS NULL AND status <> 'pending'",
+                        (purged_at, purged_at, tenant, run_id, turn_index),
+                    )
+                    if request_result.rowcount != 1:
+                        raise RuntimeError("restore quarantine lost a TITO request race")
+                purged_keys.append((tenant, run_id, turn_index))
+            for tenant, run_id, turn_index in purged_keys:
+                turn = connection.execute(
+                    "SELECT payload, purged_at FROM tito_turns WHERE tenant_id = %s "
+                    "AND run_id = %s AND turn_index = %s",
+                    (tenant, run_id, turn_index),
+                ).fetchone()
+                request = connection.execute(
+                    "SELECT status, purpose_grant_bindings, purged_at, upstream_request_id "
+                    "FROM tito_completion_requests WHERE tenant_id = %s "
+                    "AND run_id = %s AND turn_index = %s",
+                    (tenant, run_id, turn_index),
+                ).fetchone()
+                if (
+                    turn is None or turn[0] != {} or turn[1] is None
+                    or request is None or request[0] != "failed"
+                    or request[1] is not None or request[2] is None
+                ):
+                    raise RuntimeError("restore quarantine left TITO turn/request payloads accessible")
+                provider_remaining = connection.execute(
+                    "SELECT count(*) FROM tito_provider_calls WHERE tenant_id = %s "
+                    "AND request_id = %s AND response_payload IS NOT NULL",
+                    (tenant, request[3]),
+                ).fetchone()[0]
+                if provider_remaining:
+                    raise RuntimeError("restore quarantine left TITO provider payloads accessible")
+
+    return {
+        "status": "review_required" if review_keys else "purged" if apply and purged_keys else "clean" if apply else "dry_run_complete",
+        "mode": "apply" if apply else "dry_run",
+        "tenant_count": len(tenants),
+        "turns_checked": checked,
+        "candidate_count": len(purge_candidates),
+        "purged_count": len(purged_keys),
+        "provider_payloads_scrubbed": provider_payloads_scrubbed,
+        "lineage_review_candidate_count": len(review_keys),
+        "candidate_ids_sha256": hashlib.sha256(
+            json.dumps(sorted((a, b, c) for a, b, c, *_ in purge_candidates), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "purged_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(purged_keys), separators=(",", ":")).encode()
+        ).hexdigest(),
     }
 
 
@@ -3417,6 +3631,10 @@ def main() -> int:
             quarantine_report["purpose_use_receipts_purged"] = purpose_use_quarantine[
                 "purged"
             ]
+            tito_quarantine = _purge_restored_tito_payloads(
+                args.admin_url, scratch, tenant_ids=tenants, apply=True
+            )
+            quarantine_report["tito_payload_quarantine"] = tito_quarantine
             purpose_run_quarantine = _purge_restored_purpose_bound_runs(
                 args.admin_url, scratch, tenant_ids=tenants, apply=True
             )

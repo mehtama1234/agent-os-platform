@@ -245,7 +245,12 @@ It also tombstones legacy CiteDesk ciphertext without an exact operation digest
 before access release. Malformed operation bindings or schema/version conflicts
 remain in the minimized review inventory and block release. Review
 `citedesk_evidence_legacy_unbound_candidates` and its ID digest separately from
-the broader withdrawn-family candidate count.
+the broader withdrawn-family candidate count. Review `tito_payload_quarantine`
+for turn counts and candidate/purged ID digests. Expired or withdrawn TITO
+purpose grants cause local turns and linked provider response payloads to be
+scrubbed while preserving request identity. Pending, unbound, or mismatched TITO
+lineage and orphan provider responses block restore for owner review. This report
+does not verify provider-side deletion.
 Preserve the archive, manifest, and custody attestation under
 approved retention. The custody record is owner-attested; it does not
 independently verify remote encryption, access controls, retention enforcement,

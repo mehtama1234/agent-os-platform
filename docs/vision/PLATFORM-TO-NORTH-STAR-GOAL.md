@@ -209,6 +209,16 @@ exports. Evaluation/retention grant withdrawal replaces matching decision
 payloads with digest-only tombstones and keeps the hosted legacy shadow routes
 held. Unbound legacy events remain owner-review candidates. This closes a local
 revocation fanout gap, not the broader hosted route matrix.
+
+**M3 TITO restore quarantine (ADR-083):** the owner-operated PostgreSQL restore
+purge now revalidates TITO turn bindings against the exact inference,
+provider-processing, and retention grants. Expired or withdrawn turns are
+scrubbed with no-resample identities retained, and linked successful provider
+response payloads are cleared atomically. Unbound or inconsistent lineage,
+pending completions, and orphan provider responses require owner review and keep
+restored runtime access closed. This closes local restore reconciliation only;
+provider, backup, log, and export deletion evidence remains open.
+
 Recent request-time checks now cover CiteDesk supplied-document evaluation,
 scoring/ablation payloads, TITO contextual evaluation cases, and TITO provider
 completion dispatch. TITO completion, turn capture, and upstream ingestion now
