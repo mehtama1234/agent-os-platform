@@ -1509,7 +1509,8 @@ def _purge_restored_tito_payloads(
             "AND r.upstream_request_id = p.request_id "
             "LEFT JOIN tito_turns t ON t.tenant_id = r.tenant_id "
             "AND t.run_id = r.run_id AND t.turn_index = r.turn_index "
-            "WHERE p.tenant_id = ANY(%s) AND p.response_payload IS NOT NULL "
+            "WHERE p.tenant_id = ANY(%s) "
+            "AND (p.status = 'succeeded' OR p.response_payload IS NOT NULL) "
             "AND (r.status IS DISTINCT FROM 'succeeded' OR r.purged_at IS NOT NULL "
             "OR t.purged_at IS NOT NULL OR t.run_id IS NULL)",
             (tenants,),
@@ -1599,7 +1600,7 @@ def _purge_restored_tito_payloads(
         )
 
     purged_keys = []
-    provider_payloads_scrubbed = 0
+    provider_calls_quarantined = 0
     purged_at = now.isoformat()
     if apply:
         with _connect_pg(admin_url, database) as connection:
@@ -1618,10 +1619,10 @@ def _purge_restored_tito_payloads(
                         "WHEN status = 'succeeded' THEN 'expired' ELSE status END, "
                         "response_payload = NULL, updated_at = %s "
                         "WHERE tenant_id = %s AND request_id = %s "
-                        "AND response_payload IS NOT NULL",
+                        "AND (status = 'succeeded' OR response_payload IS NOT NULL)",
                         (purged_at, tenant, upstream_id),
                     )
-                    provider_payloads_scrubbed += provider.rowcount or 0
+                    provider_calls_quarantined += provider.rowcount or 0
                     request_result = connection.execute(
                         "UPDATE tito_completion_requests SET status = 'failed', "
                         "purpose_grant_bindings = NULL, purged_at = %s, updated_at = %s "
@@ -1652,7 +1653,8 @@ def _purge_restored_tito_payloads(
                     raise RuntimeError("restore quarantine left TITO turn/request payloads accessible")
                 provider_remaining = connection.execute(
                     "SELECT count(*) FROM tito_provider_calls WHERE tenant_id = %s "
-                    "AND request_id = %s AND response_payload IS NOT NULL",
+                    "AND request_id = %s AND (status = 'succeeded' "
+                    "OR response_payload IS NOT NULL)",
                     (tenant, request[3]),
                 ).fetchone()[0]
                 if provider_remaining:
@@ -1665,7 +1667,7 @@ def _purge_restored_tito_payloads(
         "turns_checked": checked,
         "candidate_count": len(purge_candidates),
         "purged_count": len(purged_keys),
-        "provider_payloads_scrubbed": provider_payloads_scrubbed,
+        "provider_calls_quarantined": provider_calls_quarantined,
         "lineage_review_candidate_count": len(review_keys),
         "candidate_ids_sha256": hashlib.sha256(
             json.dumps(sorted((a, b, c) for a, b, c, *_ in purge_candidates), separators=(",", ":")).encode()
