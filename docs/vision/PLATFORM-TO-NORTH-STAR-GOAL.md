@@ -981,3 +981,11 @@ consistent outcomes. Pending, orphaned, or malformed records remain for review. 
 intent payloads, idempotency state, and charge-cap counters are preserved;
 their retention still needs accounting/legal and provider-readback policy.
 Hosted write qualification and external-copy deletion remain unverified.
+
+**M3 ForgeProof withdrawal serialization (commit `82107c8`):** the final
+exact-grant recheck now locks each PostgreSQL grant row through proof-bundle
+persistence, sharing the update lock used by grant withdrawal. This removes the
+window where withdrawal cleanup could finish before a late bundle insert. ADR-049
+records the ordering. Python compilation and `git diff --check` passed; tests
+were not run. The hosted ForgeProof route remains held, and external authority,
+provider qualification, backup/export deletion, and partner evidence remain open.
