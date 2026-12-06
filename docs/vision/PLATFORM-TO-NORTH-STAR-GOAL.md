@@ -696,6 +696,15 @@ responses. An owner-only mode-0600 export now maps pending run/turn/request IDs
 to local provider-call states without exposing them in the API response.
 Static Python compilation and `git diff --check` pass; tests were not run.
 
+**M3 Closed-Loop recovery link:** each persisted authorization intent now stores
+the exact VaultOps idempotency key before the provider call. The key links an
+ambiguous cycle to its durable VaultOps ledger intent after a process restart;
+it does not establish provider outcome or permit replay. SQLite initialization,
+the shared SQLAlchemy schema, and migration `e271c4a8b913` include the column.
+Static compilation, Alembic head resolution, and `git diff --check` pass; tests
+were not run. Next build the tenant-scoped operator inventory and distinct
+review evidence flow for unresolved outcomes. Hosted routes remain held.
+
 **M3 Closed-Loop withdrawal reconciliation:** source-family or exact-purpose
 grant withdrawal now transitions affected `dispatching` intents to durable
 `review_required`, and marks completed execution intents `grant_revoked` as

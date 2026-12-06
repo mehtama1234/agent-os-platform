@@ -131,11 +131,22 @@ class ClosedLoopOrchestrator:
                 "tenant_id TEXT NOT NULL, cycle_id TEXT NOT NULL, "
                 "request_sha256 TEXT NOT NULL, source_family_id TEXT, "
                 "source_bindings_json TEXT NOT NULL, grant_bindings_json TEXT NOT NULL, "
+                "vaultops_idempotency_key TEXT, "
                 "status TEXT NOT NULL CHECK (status IN "
                 "('dispatching','completed','review_required','grant_revoked')), "
                 "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
                 "PRIMARY KEY (tenant_id, cycle_id), UNIQUE (tenant_id, request_sha256))"
             )
+            intent_columns = {
+                row[1] for row in conn.execute(
+                    "PRAGMA table_info(closed_loop_execution_intents)"
+                ).fetchall()
+            }
+            if "vaultops_idempotency_key" not in intent_columns:
+                conn.execute(
+                    "ALTER TABLE closed_loop_execution_intents "
+                    "ADD COLUMN vaultops_idempotency_key TEXT"
+                )
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS ix_closed_loop_execution_intents_tenant_status "
                 "ON closed_loop_execution_intents (tenant_id, status)"
@@ -209,29 +220,11 @@ class ClosedLoopOrchestrator:
             json.dumps(request_snapshot, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
         cycle_id = f"cyc_{request_sha256[:32]}"
-        existing = self._begin_execution_intent(
-            tenant_id,
-            cycle_id,
-            request_sha256,
-            source_family_id,
-            source_bindings,
-            grant_bindings,
-        )
-        if existing is not None:
-            return existing
-
-        # 1. CiteDesk: Resolve governing policy revision for `as_of` with pinned SHA-256
+        # Resolve policy and construct the exact VaultOps mandate before persisting
+        # the dispatch intent, so the durable intent can point to the ledger record
+        # even if the process exits during the provider call.
         policy = self.citedesk.resolve_governing_policy(topic="refund_cap", as_of=as_of)
         cap_cents = _extract_cap_cents(policy["span"])
-
-        # 2. VaultOps: Bind pinned cap to durable SQLite-backed IntentLedger & execute
-        ledger = (
-            IntentLedger(db_url=self.db_url)
-            if self.db_url
-            else IntentLedger(db_path=self.db_path)
-        )
-        provider = ChaosRefundProvider(fault_mode=fault_mode)
-        reconciler = WriteReconciler(ledger=ledger, provider=provider)
         mandate = WriteMandate(
             tenant_id=tenant_id,
             merchant_id=merchant_id,
@@ -243,7 +236,26 @@ class ClosedLoopOrchestrator:
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
             approver=approver,
         )
+        existing = self._begin_execution_intent(
+            tenant_id,
+            cycle_id,
+            request_sha256,
+            source_family_id,
+            source_bindings,
+            grant_bindings,
+            mandate.idempotency_key(),
+        )
+        if existing is not None:
+            return existing
 
+        # 2. VaultOps: Bind pinned cap to durable SQLite-backed IntentLedger & execute
+        ledger = (
+            IntentLedger(db_url=self.db_url)
+            if self.db_url
+            else IntentLedger(db_path=self.db_path)
+        )
+        provider = ChaosRefundProvider(fault_mode=fault_mode)
+        reconciler = WriteReconciler(ledger=ledger, provider=provider)
         exec_primary = reconciler.execute_refund(mandate=mandate, ticket_id=ticket_id)
         exec_duplicate = None
         if simulate_duplicate_ticket:
@@ -468,7 +480,7 @@ class ClosedLoopOrchestrator:
 
     def _begin_execution_intent(
         self, tenant_id, cycle_id, request_sha256, source_family_id,
-        source_bindings, grant_bindings,
+        source_bindings, grant_bindings, vaultops_idempotency_key,
     ):
         now = datetime.now(timezone.utc).isoformat()
         sources_json = json.dumps(source_bindings, sort_keys=True, separators=(",", ":"))
@@ -549,8 +561,8 @@ class ClosedLoopOrchestrator:
             conn.execute(
                 "INSERT INTO closed_loop_execution_intents "
                 "(tenant_id, cycle_id, request_sha256, source_family_id, source_bindings_json, "
-                "grant_bindings_json, status, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, 'dispatching', ?, ?)",
+                "grant_bindings_json, vaultops_idempotency_key, status, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 'dispatching', ?, ?)",
                 (
                     tenant_id,
                     cycle_id,
@@ -558,6 +570,7 @@ class ClosedLoopOrchestrator:
                     source_family_id,
                     sources_json,
                     grants_json,
+                    vaultops_idempotency_key,
                     now,
                     now,
                 ),

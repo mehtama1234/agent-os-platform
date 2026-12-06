@@ -90,6 +90,7 @@ closed_loop_execution_intents = Table(
     Column("source_family_id", String(256)),
     Column("source_bindings_json", Text, nullable=False),
     Column("grant_bindings_json", Text, nullable=False),
+    Column("vaultops_idempotency_key", String(128)),
     Column("status", String(32), nullable=False),
     Column("created_at", String(40), nullable=False),
     Column("updated_at", String(40), nullable=False),
