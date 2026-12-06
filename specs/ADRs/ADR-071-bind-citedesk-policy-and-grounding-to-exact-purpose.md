@@ -19,7 +19,9 @@ resolution and grounding verification. Each returns a canonical digest over
 its operation inputs and normalized source documents. Policy digests include
 topic, `as_of`, optional case ID, and documents; grounding digests include the
 complete claims and documents. Supplied documents are bounded to 100 entries,
-and request fields have explicit size limits.
+and request fields have explicit size limits. The normalized grounding claim
+snapshot is capped at 2 MB before canonical hashing on both preparation and
+execution paths.
 
 Both execution routes require a tenant-scoped active evaluation grant bound to
 the exact source reference and prepared digest when caller-supplied documents

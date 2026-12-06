@@ -1013,3 +1013,10 @@ registered `forgeproof` family member. The four-product evidence verifier
 reports the same mismatch before counting bundle integrity. Static compilation
 and `git diff --check` pass; tests were not run. Hosted ForgeProof remains held;
 provider qualification, external deletion, and partner evidence remain open.
+
+**M3 CiteDesk preparation bounds (working increment):** grounding preparation
+and execution now cap the canonical claim snapshot at 2 MB before digesting;
+the same check runs on both sides of grant creation. This bounds oversized
+claim payload work on the narrowly released, authenticated preparation path.
+Static compilation and `git diff --check` pass; tests were not run. Hosted data
+authority and partner evidence remain unverified.

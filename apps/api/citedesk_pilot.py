@@ -108,6 +108,8 @@ _DEFAULT_POLICY_DOCUMENTS: list[dict[str, Any]] = [
     },
 ]
 
+MAX_EVALUATION_CLAIMS_BYTES = 2_000_000
+
 
 def _default_tenant() -> str:
     return "demo"
@@ -268,6 +270,17 @@ def make_router(
             if not isinstance(req.documents, list):
                 raise ValueError("supplied documents must be a list of source documents")
             documents = normalize_source_documents(req.documents)
+            if "claims" in scope:
+                claims_bytes = json.dumps(
+                    scope["claims"],
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                if len(claims_bytes) > MAX_EVALUATION_CLAIMS_BYTES:
+                    raise ValueError(
+                        "the claim snapshot must be at most 2 MB"
+                    )
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return documents, evaluation_snapshot_digest(
