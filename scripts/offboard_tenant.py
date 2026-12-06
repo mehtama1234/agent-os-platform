@@ -30,7 +30,11 @@ IMMUTABLE_DELETE_GUARDS = (
     ("provider_deletion_evidence", "provider_deletion_evidence_immutable"),
     (
         "closed_loop_intent_outcome_events",
-        "closed_loop_intent_outcome_events_immutable",
+        "closed_loop_intent_outcome_events_retention_delete",
+    ),
+    (
+        "closed_loop_intent_outcome_event_tombstones",
+        "closed_loop_intent_outcome_event_tombstones_immutable",
     ),
     ("trajectory_integrity_receipts", "trajectory_integrity_receipts_immutable"),
     (

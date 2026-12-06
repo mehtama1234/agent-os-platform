@@ -17,6 +17,8 @@ from packages.core.database import (
     forgeproof_bundle_tombstones,
     closed_loop_cycles,
     closed_loop_execution_intents,
+    closed_loop_intent_outcome_events,
+    closed_loop_intent_outcome_event_tombstones,
     fast_loop_patches,
     product_artifact_tombstones,
     source_family_registrations,
@@ -27,6 +29,7 @@ from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION
 from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
 from .artifact_tombstones import tombstone_digest
+from apps.api.purpose_consent import purpose_consent_grants, purpose_consent_withdrawals
 
 
 def product_artifact_retention_deadline(tenant_id: str, *, now: datetime | None = None) -> str | None:
@@ -48,6 +51,260 @@ def product_artifact_retention_deadline(tenant_id: str, *, now: datetime | None 
     if current.tzinfo is None or current.utcoffset() is None:
         raise ValueError("retention time must include a timezone")
     return (current.astimezone(timezone.utc) + timedelta(days=days)).isoformat()
+
+
+async def purge_closed_loop_outcome_evidence(
+    engine,
+    tenant_id: str,
+    *,
+    retention_days: int | None,
+    apply: bool = False,
+) -> dict:
+    """Purge expired or inactive-authority Closed-Loop attestations to immutable tombstones."""
+    from collections import defaultdict
+
+    from sqlalchemy import delete, insert, select
+
+    from packages.core.database import set_tenant_context
+
+    if retention_days is not None and (type(retention_days) is not int or not 1 <= retention_days <= 36500):
+        return {"status": "review_required", "error": "invalid_retention_days"}
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=retention_days) if retention_days is not None else None
+    invalid_timestamps = 0
+    lineage_review_count = 0
+    expired_candidates = []
+    revoked_candidates = []
+    with engine.begin() as connection:
+        await set_tenant_context(connection, tenant_id)
+        intent_query = select(closed_loop_execution_intents).where(
+            closed_loop_execution_intents.c.tenant_id == tenant_id
+        )
+        if apply:
+            intent_query = intent_query.with_for_update()
+        intents = (await connection.execute(intent_query)).mappings().all()
+        events_query = select(closed_loop_intent_outcome_events).where(
+            closed_loop_intent_outcome_events.c.tenant_id == tenant_id
+        )
+        if apply:
+            events_query = events_query.with_for_update()
+        events = (await connection.execute(events_query)).mappings().all()
+        if not events:
+            return {
+                "format": "closed-loop-outcome-evidence-retention/v1",
+                "mode": "apply" if apply else "dry_run",
+                "status": "not_configured" if retention_days is None else "complete",
+                "retention_days": retention_days,
+                "candidate_groups": 0,
+                "candidate_events": 0,
+                "purged_events": 0,
+                "revoked_groups": 0,
+                "invalid_or_missing_timestamps": 0,
+                "lineage_review_groups": 0,
+            }
+        grants = (await connection.execute(
+            select(purpose_consent_grants).where(purpose_consent_grants.c.tenant_id == tenant_id)
+        )).mappings().all()
+        grant_by_id = {row["grant_id"]: row for row in grants}
+        withdrawn_grants = set((await connection.execute(
+            select(purpose_consent_withdrawals.c.grant_id).where(
+                purpose_consent_withdrawals.c.tenant_id == tenant_id
+            )
+        )).scalars().all())
+        withdrawn_families = set((await connection.execute(
+            select(source_family_withdrawals.c.source_family_id).where(
+                source_family_withdrawals.c.tenant_id == tenant_id
+            )
+        )).scalars().all())
+        registered_families = set((await connection.execute(
+            select(source_family_registrations.c.source_family_id).where(
+                source_family_registrations.c.tenant_id == tenant_id
+            )
+        )).scalars().all())
+
+        intent_by_cycle = {row["cycle_id"]: row for row in intents}
+        event_by_id = {row["event_id"]: row for row in events}
+        events_by_cycle = defaultdict(list)
+        for event in events:
+            cycle_id = event["cycle_id"]
+            if cycle_id is None and event["submission_id"]:
+                parent = event_by_id.get(event["submission_id"])
+                cycle_id = parent["cycle_id"] if parent else None
+            if cycle_id is None:
+                lineage_review_count += 1
+                continue
+            events_by_cycle[cycle_id].append(event)
+
+        def grant_state(intent):
+            if intent is None:
+                return None
+            family_id = intent["source_family_id"]
+            if family_id and family_id in withdrawn_families:
+                return True
+            try:
+                bindings = json.loads(intent["grant_bindings_json"])
+                sources = json.loads(intent["source_bindings_json"])
+            except (TypeError, json.JSONDecodeError):
+                return None
+            if not isinstance(bindings, list) or not isinstance(sources, list):
+                return None
+            if not family_id:
+                return None
+            if family_id not in registered_families or len(sources) != 2:
+                return None
+            if any(
+                not isinstance(source, dict)
+                or set(source) != {"source_ref", "source_sha256"}
+                or not isinstance(source["source_ref"], str)
+                or not source["source_ref"]
+                or not isinstance(source["source_sha256"], str)
+                or len(source["source_sha256"]) != 64
+                or any(char not in "0123456789abcdef" for char in source["source_sha256"])
+                for source in sources
+            ):
+                return None
+            expected = {
+                (purpose, source["source_ref"], source["source_sha256"])
+                for purpose in ("evaluation", "retention") for source in sources
+            }
+            observed = set()
+            grant_ids = []
+            for binding in bindings:
+                if (
+                    not isinstance(binding, dict)
+                    or set(binding) != {"purpose", "source_ref", "source_sha256", "grant_ids"}
+                    or not isinstance(binding.get("purpose"), str)
+                    or not isinstance(binding.get("source_ref"), str)
+                    or not isinstance(binding.get("source_sha256"), str)
+                    or not isinstance(binding.get("grant_ids"), list)
+                    or not binding["grant_ids"]
+                ):
+                    return None
+                key = (binding["purpose"], binding["source_ref"], binding["source_sha256"])
+                if key not in expected or key in observed:
+                    return None
+                observed.add(key)
+                ids = binding["grant_ids"]
+                if any(
+                    not isinstance(grant_id, str)
+                    or len(grant_id) != 32
+                    or any(char not in "0123456789abcdef" for char in grant_id)
+                    for grant_id in ids
+                ):
+                    return None
+                if ids != sorted(set(ids)):
+                    return None
+                grant_ids.extend((grant_id, key) for grant_id in ids)
+            if observed != expected or len({item[0] for item in grant_ids}) != len(grant_ids):
+                return None
+            inactive = False
+            for grant_id, key in grant_ids:
+                if grant_id in withdrawn_grants:
+                    inactive = True
+                    continue
+                grant = grant_by_id.get(grant_id)
+                if grant is None:
+                    return None
+                if (grant["purpose"], grant["source_ref"], grant["source_sha256"]) != key:
+                    return None
+                try:
+                    expires = datetime.fromisoformat(grant["expires_at"])
+                except (TypeError, ValueError):
+                    return None
+                if expires.tzinfo is None or expires.utcoffset() is None:
+                    return None
+                if expires.astimezone(timezone.utc) <= now:
+                    inactive = True
+            return inactive
+
+        for cycle_id, group in events_by_cycle.items():
+            revoked = grant_state(intent_by_cycle.get(cycle_id))
+            if revoked is True:
+                revoked_candidates.append((cycle_id, group))
+                continue
+            if retention_days is None:
+                if revoked is None:
+                    lineage_review_count += 1
+                continue
+            timestamps = []
+            for event in group:
+                try:
+                    recorded = datetime.fromisoformat(event["recorded_at"])
+                except (TypeError, ValueError):
+                    invalid_timestamps += 1
+                    timestamps = []
+                    break
+                if recorded.tzinfo is None or recorded.utcoffset() is None:
+                    invalid_timestamps += 1
+                    timestamps = []
+                    break
+                timestamps.append(recorded.astimezone(timezone.utc))
+            if timestamps and max(timestamps) <= cutoff:
+                expired_candidates.append((cycle_id, group))
+            elif revoked is None:
+                lineage_review_count += 1
+
+        candidates = [(cycle, group, "grant_revoked", None) for cycle, group in revoked_candidates]
+        candidates += [(cycle, group, "retention_expired", retention_days) for cycle, group in expired_candidates]
+        purged_event_ids = []
+        for cycle_id, group, reason, days in candidates:
+            if not apply:
+                continue
+            purge_time = now.isoformat()
+            for event in group:
+                payload = {
+                    key: event[key]
+                    for key in (
+                        "event_id", "event_type", "cycle_id", "submission_id", "outcome",
+                        "evidence_sha256", "actor_id", "reason_code", "recorded_at",
+                    )
+                }
+                payload_sha256 = sha256(
+                    json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+                ).hexdigest()
+                await connection.execute(insert(closed_loop_intent_outcome_event_tombstones).values(
+                    tenant_id=tenant_id,
+                    event_id=event["event_id"],
+                    payload_sha256=payload_sha256,
+                    purge_reason=reason,
+                    retention_days=days,
+                    purged_at=purge_time,
+                ))
+            ordered = sorted(group, key=lambda event: event["event_type"] == "submitted")
+            for event in ordered:
+                result = await connection.execute(delete(closed_loop_intent_outcome_events).where(
+                    closed_loop_intent_outcome_events.c.tenant_id == tenant_id,
+                    closed_loop_intent_outcome_events.c.event_id == event["event_id"],
+                    closed_loop_intent_outcome_events.c.recorded_at == event["recorded_at"],
+                ))
+                if result.rowcount != 1:
+                    raise RuntimeError("Closed-Loop outcome evidence changed during purge")
+                purged_event_ids.append(event["event_id"])
+
+    candidate_event_ids = [event["event_id"] for _, group, _, _ in candidates for event in group]
+    return {
+        "format": "closed-loop-outcome-evidence-retention/v1",
+        "mode": "apply" if apply else "dry_run",
+        "status": (
+            "review_required" if invalid_timestamps or lineage_review_count
+            else "not_configured" if retention_days is None
+            else "complete"
+        ),
+        "retention_days": retention_days,
+        "candidate_groups": len(candidates),
+        "candidate_events": len(candidate_event_ids),
+        "candidate_event_ids_sha256": sha256(
+            json.dumps(sorted(candidate_event_ids), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "purged_events": len(purged_event_ids),
+        "purged_event_ids_sha256": sha256(
+            json.dumps(sorted(purged_event_ids), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "revoked_groups": len(revoked_candidates),
+        "expired_groups": len(expired_candidates),
+        "invalid_or_missing_timestamps": invalid_timestamps,
+        "lineage_review_groups": lineage_review_count,
+    }
 
 
 def _closed_loop_grant_state(

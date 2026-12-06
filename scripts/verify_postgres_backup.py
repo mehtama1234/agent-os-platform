@@ -361,6 +361,15 @@ def build_recovery_manifest(
             "closed_loop_cycles_purged": quarantine_report.get(
                 "closed_loop_cycles_purged", 0
             ),
+            "closed_loop_outcome_events_purged": quarantine_report.get(
+                "closed_loop_outcome_events_purged", 0
+            ),
+            "closed_loop_outcome_event_candidate_groups": quarantine_report.get(
+                "closed_loop_outcome_event_candidate_groups", 0
+            ),
+            "closed_loop_outcome_event_review_groups": quarantine_report.get(
+                "closed_loop_outcome_event_review_groups", 0
+            ),
             "closed_loop_cycle_candidates": quarantine_report.get(
                 "closed_loop_cycle_candidates", 0
             ),
@@ -1190,6 +1199,11 @@ def run_restored_training_job_purge(
             "restore quarantine marked ambiguous Closed-Loop dispatches for review; "
             "keep runtime access closed until each provider outcome is reconciled"
         )
+    if apply and split_quarantine.get("closed_loop_outcome_event_review_groups"):
+        raise RuntimeError(
+            "restore quarantine found Closed-Loop outcome evidence with unverifiable lineage; "
+            "keep runtime access closed until reviewed"
+        )
     purpose_use_quarantine = _purge_restored_purpose_use_receipts(
         admin_url, database, tenant_ids=tenants, apply=apply
     )
@@ -1227,6 +1241,7 @@ def run_restored_training_job_purge(
                 or split_quarantine.get("vaultops_receipts_purged", 0)
                 or split_quarantine.get("vaultops_finance_outcome_receipts_purged", 0)
                 or split_quarantine.get("closed_loop_execution_intents_quarantined", 0)
+                or split_quarantine.get("closed_loop_outcome_events_purged", 0)
                 or purpose_use_quarantine["purged"]
             )
             else "clean"
@@ -2700,6 +2715,16 @@ def _verify_restored_source_family_split_quarantine(
                 )
             connection.commit()
 
+    outcome_tenants = selected_tenants
+    if outcome_tenants is None:
+        with _connect_pg(admin_url, database) as connection:
+            outcome_tenants = [row[0] for row in connection.execute(
+                "SELECT DISTINCT tenant_id FROM closed_loop_intent_outcome_events ORDER BY tenant_id"
+            ).fetchall()]
+    outcome_evidence_reports = _purge_restored_closed_loop_outcome_evidence(
+        admin_url, database, outcome_tenants, apply=apply
+    )
+
     affected_digest = hashlib.sha256(
         json.dumps(sorted(affected), separators=(",", ":")).encode()
     ).hexdigest()
@@ -2795,6 +2820,15 @@ def _verify_restored_source_family_split_quarantine(
         "closed_loop_execution_intents_quarantined": sum(
             map(len, quarantined_closed_loop_intents.values())
         ),
+        "closed_loop_outcome_events_purged": sum(
+            report.get("purged_events", 0) for report in outcome_evidence_reports
+        ),
+        "closed_loop_outcome_event_candidate_groups": sum(
+            report.get("candidate_groups", 0) for report in outcome_evidence_reports
+        ),
+        "closed_loop_outcome_event_review_groups": sum(
+            report.get("lineage_review_groups", 0) for report in outcome_evidence_reports
+        ),
         "quarantined_closed_loop_intent_ids": quarantined_closed_loop_intents,
         "closed_loop_execution_intent_review_candidates": len(intent_review_candidates),
         "closed_loop_execution_intent_review_ids_sha256": hashlib.sha256(
@@ -2830,21 +2864,28 @@ def _verify_restored_source_family_split_quarantine(
         "lineage_review_candidate_ids_sha256": review_digest,
         "status": (
             "review_required"
-            if review_candidates or intent_review_candidates
+            if review_candidates or intent_review_candidates or any(
+                report.get("lineage_review_groups", 0)
+                or report.get("invalid_or_missing_timestamps", 0)
+                for report in outcome_evidence_reports
+            )
             else "purged"
             if apply
             and (
-                len(quarantined_trajectory_ids)
-                + len(quarantined_split_ids)
-                + len(quarantined_receipt_ids)
-                + len(quarantined_citedesk_ids)
-                + len(quarantined_forgeproof_ids)
-                + len(quarantined_vaultops_study_keys)
-                + len(quarantined_vaultops_receipt_keys)
-                + len(quarantined_vaultops_outcome_keys)
-                + len(quarantined_closed_loop_ids)
-                + len(quarantined_closed_loop_intents)
-            ) > 0
+                (
+                    len(quarantined_trajectory_ids)
+                    + len(quarantined_split_ids)
+                    + len(quarantined_receipt_ids)
+                    + len(quarantined_citedesk_ids)
+                    + len(quarantined_forgeproof_ids)
+                    + len(quarantined_vaultops_study_keys)
+                    + len(quarantined_vaultops_receipt_keys)
+                    + len(quarantined_vaultops_outcome_keys)
+                    + len(quarantined_closed_loop_ids)
+                    + len(quarantined_closed_loop_intents)
+                ) > 0
+                or sum(report.get("purged_events", 0) for report in outcome_evidence_reports) > 0
+            )
             else "clean"
             if apply
             else "dry_run_complete"
@@ -2860,6 +2901,36 @@ def _verify_restored_source_family_split_quarantine(
         "quarantined_vaultops_outcome_keys": quarantined_vaultops_outcome_keys,
         "quarantined_closed_loop_intent_ids": quarantined_closed_loop_intents,
     }
+
+
+def _purge_restored_closed_loop_outcome_evidence(
+    admin_url: str, database: str, tenant_ids: list[str], *, apply: bool
+) -> list[dict]:
+    """Reconcile withdrawn/expired outcome attestations before restore access release."""
+    if not tenant_ids:
+        return []
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from packages.plane3_flywheel.retention import purge_closed_loop_outcome_evidence
+
+    url = make_url(admin_url).set(drivername="postgresql+asyncpg", database=database)
+    engine = create_async_engine(url)
+
+    async def purge_all():
+        reports = []
+        try:
+            for tenant_id in sorted(set(tenant_ids)):
+                reports.append(await purge_closed_loop_outcome_evidence(
+                    engine,
+                    tenant_id,
+                    retention_days=None,
+                    apply=apply,
+                ))
+        finally:
+            await engine.dispose()
+        return reports
+
+    return asyncio.run(purge_all())
 
 
 class _RollbackProbe(Exception):

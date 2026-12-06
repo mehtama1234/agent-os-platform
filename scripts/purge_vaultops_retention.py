@@ -26,7 +26,10 @@ from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
 from packages.plane3_flywheel.retention import purge_expired_trajectory_artifacts
 from packages.plane3_flywheel.retention import purge_expired_integrity_receipts
 from packages.plane3_flywheel.retention import purge_expired_forgeproof_bundles
-from packages.plane3_flywheel.retention import purge_expired_product_artifacts
+from packages.plane3_flywheel.retention import (
+    purge_expired_product_artifacts,
+    purge_closed_loop_outcome_evidence,
+)
 
 
 async def run_purge(
@@ -38,6 +41,7 @@ async def run_purge(
     tito_turn_retention_days: dict[str, int] | None = None,
     forgeproof_retention_days: dict[str, int] | None = None,
     product_artifact_retention_days: dict[str, int] | None = None,
+    closed_loop_outcome_retention_days: dict[str, int] | None = None,
     legacy_study_telemetry_retention_days: dict[str, int] | None = None,
 ) -> dict:
     journal = Journal(database_url)
@@ -47,6 +51,7 @@ async def run_purge(
     tito_turn_retention_days = tito_turn_retention_days or {}
     forgeproof_retention_days = forgeproof_retention_days or {}
     product_artifact_retention_days = product_artifact_retention_days or {}
+    closed_loop_outcome_retention_days = closed_loop_outcome_retention_days or {}
     legacy_study_telemetry_retention_days = legacy_study_telemetry_retention_days or {}
     reports = []
     try:
@@ -80,6 +85,12 @@ async def run_purge(
                     journal.engine,
                     tenant_id,
                     retention_days=product_artifact_retention_days.get(tenant_id),
+                    apply=apply,
+                )
+                report["closed_loop_outcome_evidence"] = await purge_closed_loop_outcome_evidence(
+                    journal.engine,
+                    tenant_id,
+                    retention_days=closed_loop_outcome_retention_days.get(tenant_id),
                     apply=apply,
                 )
                 legacy_telemetry_retention = legacy_study_telemetry_retention_days.get(tenant_id)
@@ -155,6 +166,8 @@ async def run_purge(
         or report.get("product_artifacts", {}).get("invalid_deadline_or_created_at", 0) > 0
         or report.get("product_artifacts", {}).get("lineage_review", {}).get("status")
         == "review_required"
+        or report.get("closed_loop_outcome_evidence", {}).get("status")
+        in {"review_required", "not_configured"}
         or report.get("legacy_study_telemetry", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("legacy_shadow_audit", {}).get("status")
@@ -177,6 +190,7 @@ async def run_purge(
             "expired Closed-Loop and Fast-Loop product artifacts deleted to immutable hash tombstones",
             "legacy product artifact deadlines assigned only from explicit tenant retention policy",
             "Closed-Loop cycles with missing or malformed family bindings listed for protected owner review",
+            "Closed-Loop outcome evidence purged to immutable digest tombstones after an approved per-tenant horizon or exact grant/family revocation",
             "tenant vaultops_review_events rows older than an explicitly configured per-tenant cutoff",
             "expired tenant TITO turns scrubbed to no-resample tombstones using an explicit per-tenant cutoff",
             "TITO turn/provider payloads scrubbed when exact inference, provider-processing, or retention grants are withdrawn or expired",
@@ -234,6 +248,12 @@ def main() -> int:
         help="Approved tenant retention for Closed-Loop and Fast-Loop artifacts; may be repeated.",
     )
     parser.add_argument(
+        "--closed-loop-outcome-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help="Approved per-tenant horizon for Closed-Loop outcome evidence; withdrawn or expired exact grants purge immediately.",
+    )
+    parser.add_argument(
         "--legacy-study-telemetry-retention-days",
         action="append",
         metavar="TENANT=DAYS",
@@ -272,6 +292,14 @@ def main() -> int:
             if tenant_id in product_retention:
                 parser.error("--product-artifact-retention-days cannot repeat a tenant")
             product_retention[tenant_id] = int(raw_days)
+        closed_loop_outcome_retention = {}
+        for item in args.closed_loop_outcome_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--closed-loop-outcome-retention-days must use TENANT=DAYS")
+            if tenant_id in closed_loop_outcome_retention:
+                parser.error("--closed-loop-outcome-retention-days cannot repeat a tenant")
+            closed_loop_outcome_retention[tenant_id] = int(raw_days)
         legacy_telemetry_retention = {}
         for item in args.legacy_study_telemetry_retention_days or []:
             tenant_id, separator, raw_days = item.partition("=")
@@ -309,6 +337,7 @@ def main() -> int:
         or set(tito_retention) - set(tenants)
         or set(forgeproof_retention) - set(tenants)
         or set(product_retention) - set(tenants)
+        or set(closed_loop_outcome_retention) - set(tenants)
         or set(legacy_telemetry_retention) - set(tenants)
     ):
         parser.error(
@@ -324,6 +353,7 @@ def main() -> int:
                 tito_turn_retention_days=tito_retention,
                 forgeproof_retention_days=forgeproof_retention,
                 product_artifact_retention_days=product_retention,
+                closed_loop_outcome_retention_days=closed_loop_outcome_retention,
                 legacy_study_telemetry_retention_days=legacy_telemetry_retention,
             )
         )

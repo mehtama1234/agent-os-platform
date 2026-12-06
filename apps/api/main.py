@@ -50,6 +50,7 @@ from packages.plane3_flywheel.integrity_index import (
     receipt_payload,
 )
 from packages.plane3_flywheel.vaultops_receipts import VaultOpsReceiptStore
+from packages.plane3_flywheel.retention import purge_closed_loop_outcome_evidence
 from packages.plane3_flywheel.training_consent import (
     TrainingInvalidationStore,
     ProviderDeletionEvidenceStore,
@@ -962,6 +963,9 @@ def create_app(url=None, access=None):
                     "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
                     "X-Closed-Loop-Grant-Purged": {"schema": {"type": "integer"}},
                     "X-Closed-Loop-Grant-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-Closed-Loop-Outcome-Evidence-Purged": {"schema": {"type": "integer"}},
+                    "X-Closed-Loop-Outcome-Evidence-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-Closed-Loop-Outcome-Evidence-IDs-SHA256": {"schema": {"type": "string"}},
                     "X-VaultOps-Grant-Bound-Receipts-Purged": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Needs-Review": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
@@ -978,6 +982,9 @@ def create_app(url=None, access=None):
                     "X-TITO-Cleanup-Status": {"schema": {"type": "string"}},
                     "X-Closed-Loop-Grant-Purged": {"schema": {"type": "integer"}},
                     "X-Closed-Loop-Grant-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-Closed-Loop-Outcome-Evidence-Purged": {"schema": {"type": "integer"}},
+                    "X-Closed-Loop-Outcome-Evidence-Needs-Review": {"schema": {"type": "integer"}},
+                    "X-Closed-Loop-Outcome-Evidence-IDs-SHA256": {"schema": {"type": "string"}},
                     "X-VaultOps-Grant-Bound-Receipts-Purged": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Needs-Review": {"schema": {"type": "integer"}},
                     "X-VaultOps-Receipt-Lineage-Candidates-SHA256": {"schema": {"type": "string"}},
@@ -1034,7 +1041,33 @@ def create_app(url=None, access=None):
             response.headers["X-Closed-Loop-Grant-Needs-Review"] = str(
                 closed_loop_cleanup["review_required_count"]
             )
-            if closed_loop_cleanup["review_required_count"]:
+            try:
+                outcome_cleanup = await purge_closed_loop_outcome_evidence(
+                    journal.engine, owner, retention_days=None, apply=True
+                )
+            except Exception:
+                logger.error("Closed-Loop outcome evidence purge failed after grant withdrawal")
+                outcome_cleanup = {
+                    "purged_events": 0,
+                    "purged_event_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                    "lineage_review_groups": 1,
+                    "invalid_or_missing_timestamps": 0,
+                }
+            response.headers["X-Closed-Loop-Outcome-Evidence-Purged"] = str(
+                outcome_cleanup.get("purged_events", 0)
+            )
+            response.headers["X-Closed-Loop-Outcome-Evidence-Needs-Review"] = str(
+                outcome_cleanup.get("lineage_review_groups", 0)
+                + outcome_cleanup.get("invalid_or_missing_timestamps", 0)
+            )
+            response.headers["X-Closed-Loop-Outcome-Evidence-IDs-SHA256"] = outcome_cleanup.get(
+                "purged_event_ids_sha256", hashlib.sha256(b"[]").hexdigest()
+            )
+            if (
+                closed_loop_cleanup["review_required_count"]
+                or outcome_cleanup.get("lineage_review_groups", 0)
+                or outcome_cleanup.get("invalid_or_missing_timestamps", 0)
+            ):
                 response.status_code = 202
         if (
             grant.get("purpose") in {"evaluation", "retention"}
@@ -1248,6 +1281,18 @@ def create_app(url=None, access=None):
                     "lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
                 },
             )
+            closed_loop_outcome_purge = await attempt_cleanup(
+                "closed_loop_outcome_evidence",
+                lambda: purge_closed_loop_outcome_evidence(
+                    journal.engine, owner, retention_days=None, apply=True
+                ),
+                {
+                    "status": "review_required",
+                    "purged_events": 0,
+                    "purged_event_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                    "lineage_review_groups": 1,
+                },
+            )
         else:
             training_jobs_purged = 0
             integrity_receipts_purged = 0
@@ -1260,6 +1305,12 @@ def create_app(url=None, access=None):
                 "purged_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
                 "lineage_review_candidate_count": 0,
                 "lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            }
+            closed_loop_outcome_purge = {
+                "status": "complete",
+                "purged_events": 0,
+                "purged_event_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                "lineage_review_groups": 0,
             }
         registration["citedesk_evidence_payloads_purged"] = citedesk_purged
         registration["forgeproof_bundles_purged"] = forgeproof_purged
@@ -1313,6 +1364,21 @@ def create_app(url=None, access=None):
                 hashlib.sha256(b"[]").hexdigest(),
             ),
         }
+        registration["closed_loop_outcome_evidence"] = {
+            "status": (
+                "review_required"
+                if closed_loop_outcome_purge.get("lineage_review_groups", 0)
+                or closed_loop_outcome_purge.get("invalid_or_missing_timestamps", 0)
+                else "purged_or_clear"
+            ),
+            "purged_count": closed_loop_outcome_purge.get("purged_events", 0),
+            "purged_event_ids_sha256": closed_loop_outcome_purge.get(
+                "purged_event_ids_sha256", hashlib.sha256(b"[]").hexdigest()
+            ),
+            "lineage_review_count": closed_loop_outcome_purge.get(
+                "lineage_review_groups", 0
+            ),
+        }
         registration["withdrawal_cleanup_status"] = (
             "review_required"
             if cleanup_failures
@@ -1320,6 +1386,8 @@ def create_app(url=None, access=None):
             or split_purge["status"] != "complete"
             or closed_loop_purge["lineage_review_candidate_count"]
             or closed_loop_purge.get("in_flight_intents_review_count", 0)
+            or closed_loop_outcome_purge.get("lineage_review_groups", 0)
+            or closed_loop_outcome_purge.get("invalid_or_missing_timestamps", 0)
             else "complete"
         )
         registration["withdrawal_cleanup_failed_components"] = sorted(

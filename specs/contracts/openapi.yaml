@@ -4865,6 +4865,10 @@ paths:
       responses:
         '200':
           description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurposeGrantRecord'
           headers:
             Cache-Control:
               schema:
@@ -4893,6 +4897,15 @@ paths:
             X-Closed-Loop-Grant-Needs-Review:
               schema:
                 type: integer
+            X-Closed-Loop-Outcome-Evidence-Purged:
+              schema:
+                type: integer
+            X-Closed-Loop-Outcome-Evidence-Needs-Review:
+              schema:
+                type: integer
+            X-Closed-Loop-Outcome-Evidence-IDs-SHA256:
+              schema:
+                type: string
             X-VaultOps-Grant-Bound-Receipts-Purged:
               schema:
                 type: integer
@@ -4902,10 +4915,18 @@ paths:
             X-VaultOps-Receipt-Lineage-Candidates-SHA256:
               schema:
                 type: string
+        '403':
+          description: Configured purpose-grant authority required
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PurposeGrantRecord'
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Purpose grant unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '202':
           description: Grant is withdrawn; dependent cleanup remains under review
           headers:
@@ -4933,6 +4954,15 @@ paths:
             X-Closed-Loop-Grant-Needs-Review:
               schema:
                 type: integer
+            X-Closed-Loop-Outcome-Evidence-Purged:
+              schema:
+                type: integer
+            X-Closed-Loop-Outcome-Evidence-Needs-Review:
+              schema:
+                type: integer
+            X-Closed-Loop-Outcome-Evidence-IDs-SHA256:
+              schema:
+                type: string
             X-VaultOps-Grant-Bound-Receipts-Purged:
               schema:
                 type: integer
@@ -4942,18 +4972,6 @@ paths:
             X-VaultOps-Receipt-Lineage-Candidates-SHA256:
               schema:
                 type: string
-        '403':
-          description: Configured purpose-grant authority required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PilotError'
-        '404':
-          description: Purpose grant unavailable
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PilotError'
         '422':
           description: Validation Error
           content:
@@ -5039,8 +5057,12 @@ paths:
   /v1/source-families/{source_family_id}/withdraw:
     post:
       summary: Withdraw Source Family
-      description: Withdraw a source family, purge linked CiteDesk evidence, ForgeProof bundles, trajectory manifests, splits and integrity receipts, VaultOps studies/receipts, and verified ScottyStudio runs, and report purge counts plus minimized lineage-review counts.
+      description: Withdraw a source family, purge linked product evidence and derived
+        artifacts, and report minimized lineage-review counts.
       operationId: withdraw_source_family_v1_source_families__source_family_id__withdraw_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
       parameters:
       - name: source_family_id
         in: path

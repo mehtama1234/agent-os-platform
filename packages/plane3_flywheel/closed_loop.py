@@ -157,14 +157,57 @@ class ClosedLoopOrchestrator:
                 "UNIQUE (tenant_id, submission_id))"
             )
             conn.execute(
+                "CREATE TABLE IF NOT EXISTS closed_loop_intent_outcome_event_tombstones ("
+                "tenant_id TEXT NOT NULL, event_id TEXT NOT NULL, payload_sha256 TEXT NOT NULL, "
+                "purge_reason TEXT NOT NULL CHECK (purge_reason IN "
+                "('retention_expired','grant_revoked')), retention_days INTEGER, "
+                "purged_at TEXT NOT NULL, CHECK (length(payload_sha256) = 64 AND "
+                "((purge_reason = 'retention_expired' AND retention_days BETWEEN 1 AND 36500) OR "
+                "(purge_reason = 'grant_revoked' AND retention_days IS NULL))), "
+                "PRIMARY KEY (tenant_id, event_id))"
+            )
+            conn.execute(
                 "CREATE INDEX IF NOT EXISTS ix_closed_loop_outcome_events_tenant_cycle "
                 "ON closed_loop_intent_outcome_events (tenant_id, cycle_id)"
             )
+            conn.execute(
+                "DROP TRIGGER IF EXISTS closed_loop_outcome_events_immutable_update"
+            )
+            conn.execute(
+                "DROP TRIGGER IF EXISTS closed_loop_outcome_events_immutable_delete"
+            )
+            conn.execute(
+                "DROP TRIGGER IF EXISTS closed_loop_intent_outcome_events_immutable_delete"
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "closed_loop_intent_outcome_events_immutable_update"
+                BEFORE UPDATE ON "closed_loop_intent_outcome_events"
+                BEGIN SELECT RAISE(ABORT, 'Closed-Loop outcome evidence is immutable'); END'''
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "closed_loop_intent_outcome_events_no_reuse"
+                BEFORE INSERT ON "closed_loop_intent_outcome_events"
+                WHEN EXISTS (SELECT 1 FROM closed_loop_intent_outcome_event_tombstones t
+                             WHERE t.tenant_id = NEW.tenant_id AND t.event_id = NEW.event_id)
+                BEGIN SELECT RAISE(ABORT, 'Closed-Loop outcome event ID is tombstoned'); END'''
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "closed_loop_intent_outcome_events_retention_delete"
+                BEFORE DELETE ON "closed_loop_intent_outcome_events"
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM closed_loop_intent_outcome_event_tombstones t
+                    WHERE t.tenant_id = OLD.tenant_id AND t.event_id = OLD.event_id
+                      AND ((t.purge_reason = 'retention_expired' AND t.retention_days BETWEEN 1 AND 36500
+                            AND julianday(OLD.recorded_at) <= julianday(t.purged_at) - t.retention_days)
+                        OR t.purge_reason = 'grant_revoked')
+                )
+                BEGIN SELECT RAISE(ABORT, 'Closed-Loop outcome event tombstone or eligibility is required'); END'''
+            )
             for action in ("UPDATE", "DELETE"):
                 conn.execute(
-                    f'''CREATE TRIGGER IF NOT EXISTS "closed_loop_outcome_events_immutable_{action.lower()}"
-                    BEFORE {action} ON "closed_loop_intent_outcome_events"
-                    BEGIN SELECT RAISE(ABORT, 'Closed-Loop outcome evidence is append-only'); END'''
+                    f'''CREATE TRIGGER IF NOT EXISTS "closed_loop_intent_outcome_event_tombstones_immutable_{action.lower()}"
+                    BEFORE {action} ON "closed_loop_intent_outcome_event_tombstones"
+                    BEGIN SELECT RAISE(ABORT, 'Closed-Loop outcome tombstones are immutable'); END'''
                 )
             intent_columns = {
                 row[1] for row in conn.execute(

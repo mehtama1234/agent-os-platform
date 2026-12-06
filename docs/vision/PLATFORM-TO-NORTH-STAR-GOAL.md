@@ -709,12 +709,14 @@ is always denied. Append-only outcome attestations now retain only an outcome
 code, evidence digest, bounded reason code, and named actor. A distinct
 operator must accept or reject the attestation; either decision leaves the
 execution intent `review_required`, preserves the no-replay guard, and reports
-external outcome as unverified. The PostgreSQL runtime schema guard now checks
-the current Alembic head instead of a superseded revision. Static compilation,
-Alembic head resolution, OpenAPI YAML parsing, and `git diff --check` pass;
-tests were not run. Next resolve retention and revocation treatment for the
-immutable evidence and add the provider-authoritative readback boundary.
-Hosted product routes remain held.
+external outcome as unverified. Outcome events now have immutable digest
+tombstones, exact grant/family revocation cleanup, and per-tenant approved
+retention through the owner purge command; family and grant withdrawal
+fan-out immediately purges bound events. Restore quarantine also purges
+revoked/expired evidence and holds access on unverifiable lineage. The
+PostgreSQL runtime schema guard tracks the current Alembic head. Account-owner
+retention horizons remain unconfigured, and provider readback remains
+unattested. Hosted product routes remain held.
 
 **M3 Closed-Loop withdrawal reconciliation:** source-family or exact-purpose
 grant withdrawal now transitions affected `dispatching` intents to durable

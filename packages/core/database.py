@@ -48,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "8a17c2d9e610"
+SCHEMA_REVISION = "b71c5d92a406"
 
 metadata = MetaData()
 records = Table(
@@ -135,6 +135,28 @@ closed_loop_intent_outcome_events = Table(
     ),
     UniqueConstraint("tenant_id", "submission_id", name="uq_closed_loop_outcome_review"),
     Index("ix_closed_loop_outcome_events_tenant_cycle", "tenant_id", "cycle_id"),
+)
+
+closed_loop_intent_outcome_event_tombstones = Table(
+    "closed_loop_intent_outcome_event_tombstones",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("event_id", String(64), nullable=False),
+    Column("payload_sha256", String(64), nullable=False),
+    Column("purge_reason", String(32), nullable=False),
+    Column("retention_days", Integer),
+    Column("purged_at", String(40), nullable=False),
+    CheckConstraint(
+        "purge_reason IN ('retention_expired', 'grant_revoked')",
+        name="ck_closed_loop_outcome_tombstone_reason",
+    ),
+    CheckConstraint(
+        "length(payload_sha256) = 64 AND "
+        "((purge_reason = 'retention_expired' AND retention_days BETWEEN 1 AND 36500) OR "
+        "(purge_reason = 'grant_revoked' AND retention_days IS NULL))",
+        name="ck_closed_loop_outcome_tombstone_shape",
+    ),
+    PrimaryKeyConstraint("tenant_id", "event_id"),
 )
 
 forgeproof_bundles = Table(
