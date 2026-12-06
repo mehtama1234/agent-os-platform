@@ -734,3 +734,11 @@ fetch the enrolled snapshot without workflow predictions, submit one
 digest-bound outcome for every case, export after maturity, then reconcile
 receipts with the protected economics ledger. These are implementation
 instructions only; no account, partner, or outcome evidence has been supplied.
+
+**M3 Closed-Loop authorization gate (ADR-079):** the route has tenant/source-
+family checks but no exact evaluation/retention binding for each run, and its
+refund workflow can execute before a result is persisted. The hosted route stays
+held. The implementation slice must add exact input-digest grants, a durable
+authorized execution intent before provider dispatch, grant-aware reads and
+withdrawal/expiry/restore tombstones. Source-family membership alone cannot
+clear this gate.
