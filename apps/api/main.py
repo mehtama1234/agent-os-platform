@@ -820,6 +820,7 @@ def create_app(url=None, access=None):
                     "/v1/consents/grants",
                     "/v1/operator/provider-deletion-evidence",
                     "/v1/platform/closed-loop",
+                    "/v1/flywheel/fast-loop",
                     "/v1/vaultops/studies",
                     "/v1/citedesk/pilot",
                     "/v1/tito",

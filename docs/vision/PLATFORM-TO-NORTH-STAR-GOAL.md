@@ -751,6 +751,13 @@ responses. An owner-only mode-0600 export now maps pending run/turn/request IDs
 to local provider-call states without exposing them in the API response.
 Static Python compilation and `git diff --check` pass; tests were not run.
 
+**M3 Fast-Loop route privacy:** all `/v1/flywheel/fast-loop` responses now
+receive `Cache-Control: no-store`, including handled errors, alongside the
+existing hosted purpose hold. The OpenAPI contract declares the header for
+success and hosted-hold responses. This closes a local caching gap; hosted
+Fast-Loop records remain disabled until exact-purpose authorization and its
+lifecycle evidence are complete.
+
 **M3 Closed-Loop recovery link:** each persisted authorization intent now stores
 the exact VaultOps idempotency key before the provider call. The key links an
 ambiguous cycle to its durable VaultOps ledger intent after a process restart;

@@ -13,9 +13,24 @@ from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
 from .shadow_contract import PilotError
 
 HOSTED_PURPOSE_RESPONSES = {
+    200: {
+        "description": "Fast-Loop data response",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching tenant-scoped Fast-Loop state.",
+                "schema": {"type": "string", "const": "no-store"},
+            }
+        },
+    },
     503: {
         "model": PilotError,
         "description": "Hosted Fast-Loop records are disabled until purpose-specific consent is enforced",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching hosted purpose-gate state.",
+                "schema": {"type": "string", "const": "no-store"},
+            }
+        },
     }
 }
 
