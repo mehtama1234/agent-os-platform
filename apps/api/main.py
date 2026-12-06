@@ -120,6 +120,27 @@ HOSTED_ROUTE_PREPARATION_ONLY = frozenset(
         ("POST", "/v1/citedesk/pilot/verify/prepare"),
     }
 )
+HOSTED_ROUTE_CONTROL_ALLOWLIST = frozenset(
+    {
+        ("GET", "/v1/session"),
+        ("POST", "/v1/session"),
+        ("GET", "/v1/platform/slo"),
+        ("GET", "/v1/consents/grants"),
+        ("POST", "/v1/consents/grants"),
+        ("GET", "/v1/consents/grants/{grant_id}"),
+        ("POST", "/v1/consents/grants/{grant_id}/withdraw"),
+        ("POST", "/v1/source-families/{source_family_id}"),
+        ("GET", "/v1/source-families/{source_family_id}"),
+        ("POST", "/v1/source-families/{source_family_id}/withdraw"),
+        ("POST", "/v1/operator/provider-deletion-evidence"),
+        ("GET", "/v1/operator/provider-deletion-evidence/{submission_id}"),
+        ("POST", "/v1/operator/provider-deletion-evidence/{submission_id}/review"),
+        ("GET", "/v1/rl/kill-switch"),
+        ("PUT", "/v1/rl/kill-switch"),
+        ("GET", "/v1/vaultops/writes/kill-switch"),
+        ("PUT", "/v1/vaultops/writes/kill-switch"),
+    }
+)
 NO_STORE_ROUTE_TEMPLATES = frozenset(
     {
         "/v1/runs",
@@ -184,6 +205,7 @@ def hosted_purpose_consent_required(environment: str, method: str, path: str) ->
         (method, path) in HOSTED_SYNTHETIC_ROUTES
         or (method, path) in HOSTED_ROUTE_EXACT_PURPOSE_CONTROLS
         or (method, path) in HOSTED_ROUTE_PREPARATION_ONLY
+        or (method, path) in HOSTED_ROUTE_CONTROL_ALLOWLIST
     ):
         return False
 
@@ -233,10 +255,10 @@ def hosted_purpose_consent_required(environment: str, method: str, path: str) ->
         )
     ):
         return True
-    return (method, path) in {
-        ("POST", "/v1/skills/ablate"),
-        ("POST", "/v1/evals/score"),
-    }
+    # New API operations are held until they are explicitly classified above
+    # or covered by an exact-purpose exception. A new route outside today's
+    # prefixes must never become hosted-accessible by default.
+    return True
 from .telemetry import PilotTelemetry
 from .service_telemetry import ServiceTelemetry, evaluate_slo
 from .service_slo_alerts import ServiceSloAlertDispatcher

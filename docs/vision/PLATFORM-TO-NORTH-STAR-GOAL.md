@@ -1207,3 +1207,10 @@ a connection. The generated script contains the RLS statements for review;
 live migration, restricted-role checks, and restore verification remain
 separate evidence gates. Static checks and both offline dialect renderings
 passed; tests were not run.
+
+**M3 hosted route default (ADR-102):** staging and production now hold API
+operations by default. Only the synthetic CiteDesk fixture, its three exact-
+purpose operations and prepare pairs, explicit tenant/control routes, and the
+single-record revoke/interrupt controls bypass the hold. A route added outside
+the reviewed surface cannot inherit hosted access. Python compilation and
+whitespace checks passed; tests were not run.
