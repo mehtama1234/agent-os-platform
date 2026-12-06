@@ -915,7 +915,8 @@ instructions only; no account, partner, or outcome evidence has been supplied.
 
 **M3 Closed-Loop authorization gate (ADR-079):** repository implementation now
 binds the exact support and billing snapshots to registered VaultOps family
-members, requires evaluation and retention grants for both, commits a
+members (ADR-109 extends the family with one cohort record and two source
+members), requires evaluation and retention grants for both, commits a
 deterministic intent before provider dispatch, and rechecks authority before
 cycle persistence and reads. Grant/family withdrawal, expiry retention, and
 PostgreSQL restore quarantine purge or quarantine affected cycles and intents

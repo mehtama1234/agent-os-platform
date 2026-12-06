@@ -51,12 +51,33 @@ class SourceFamilyRegistrationInput(BaseModel):
 
     authority_ref: str = Field(min_length=1, max_length=512)
     authority_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    members: list[SourceFamilyMemberInput] = Field(min_length=4, max_length=4)
+    members: list[SourceFamilyMemberInput] = Field(min_length=4, max_length=6)
 
     @model_validator(mode="after")
-    def require_one_member_per_product(self):
-        if {member.product for member in self.members} != PRODUCTS:
-            raise ValueError("source-family registration requires one member per product")
+    def require_valid_product_membership(self):
+        counts = {
+            product: sum(member.product == product for member in self.members)
+            for product in PRODUCTS
+        }
+        if any(counts[product] != 1 for product in PRODUCTS - {"vaultops"}):
+            raise ValueError("source-family registration requires a base member for every product")
+        if counts["vaultops"] not in {1, 3}:
+            raise ValueError(
+                "VaultOps source-family membership requires one cohort member or one cohort plus two source members"
+            )
+        if counts["vaultops"] == 3:
+            vaultops = [member for member in self.members if member.product == "vaultops"]
+            if (
+                sum(member.source_ref is None for member in vaultops) != 1
+                or sum(member.source_ref is not None for member in vaultops) != 2
+                or len({
+                    (member.source_ref, member.source_sha256)
+                    for member in vaultops if member.source_ref is not None
+                }) != 2
+            ):
+                raise ValueError(
+                    "extended VaultOps source-family membership requires one cohort member and two exact source members"
+                )
         if len({(member.product, member.record_id) for member in self.members}) != len(self.members):
             raise ValueError("source-family member record references must be unique")
         return self
@@ -77,8 +98,10 @@ def _canonical(value: dict) -> str:
 
 
 def normalize_members(members: list[dict]) -> list[dict]:
-    if not isinstance(members, list) or len(members) != len(PRODUCTS):
-        raise ValueError("source-family registration requires exactly four product members")
+    if not isinstance(members, list) or len(members) not in {len(PRODUCTS), len(PRODUCTS) + 2}:
+        raise ValueError(
+            "source-family registration requires four product members and optionally two VaultOps source members"
+        )
     normalized = []
     for member in members:
         if not isinstance(member, dict) or set(member) != {
@@ -114,11 +137,31 @@ def normalize_members(members: list[dict]) -> list[dict]:
             "source_ref": source_ref,
             "source_sha256": source_digest,
         })
-    if {member["product"] for member in normalized} != PRODUCTS:
-        raise ValueError("source-family registration requires one member per product")
+    product_counts = {product: sum(member["product"] == product for member in normalized) for product in PRODUCTS}
+    if set(product_counts) != PRODUCTS or any(
+        product_counts[product] != 1 for product in PRODUCTS - {"vaultops"}
+    ):
+        raise ValueError("source-family registration requires a base member for every product")
+    if product_counts["vaultops"] not in {1, 3}:
+        raise ValueError(
+            "VaultOps source-family membership requires one cohort member or one cohort plus two source members"
+        )
+    if product_counts["vaultops"] == 3:
+        vaultops = [member for member in normalized if member["product"] == "vaultops"]
+        if (
+            sum(member["source_ref"] is None for member in vaultops) != 1
+            or sum(member["source_ref"] is not None for member in vaultops) != 2
+            or len({
+                (member["source_ref"], member["source_sha256"])
+                for member in vaultops if member["source_ref"] is not None
+            }) != 2
+        ):
+            raise ValueError(
+                "extended VaultOps source-family membership requires one cohort member and two exact source members"
+            )
     if len({(member["product"], member["record_id"]) for member in normalized}) != len(normalized):
         raise ValueError("source-family member record references must be unique")
-    return sorted(normalized, key=lambda item: item["product"])
+    return sorted(normalized, key=lambda item: (item["product"], item["record_id"]))
 
 
 class SourceFamilyRegistry:
@@ -472,7 +515,34 @@ class SourceFamilyRegistry:
             )}
             for member in registered["members"]
         ])
-        if actual != claimed:
+        if len(claimed) == len(PRODUCTS):
+            claimed_core = claimed
+            source_members = []
+        else:
+            claimed_core = [
+                member for member in claimed
+                if member["product"] != "vaultops" or member["source_ref"] is None
+            ]
+            source_members = [
+                member for member in claimed
+                if member["product"] == "vaultops" and member["source_ref"] is not None
+            ]
+        resolved_sources = next(
+            (check.get("source_bindings") for check in checks if check.get("product") == "vaultops"),
+            None,
+        )
+        source_member_bindings = {
+            (member["source_ref"], member["source_sha256"]) for member in source_members
+        }
+        resolved_source_bindings = {
+            (binding.get("source_ref"), binding.get("source_sha256"))
+            for binding in resolved_sources
+            if isinstance(binding, dict)
+        } if isinstance(resolved_sources, list) else set()
+        if (
+            actual != claimed_core
+            or (source_members and source_member_bindings != resolved_source_bindings)
+        ):
             return {
                 "status": "claim_mismatch",
                 "reason": "source_family_member_mismatch",

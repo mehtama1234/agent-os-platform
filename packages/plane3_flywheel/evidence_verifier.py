@@ -892,4 +892,8 @@ class TrajectoryEvidenceVerifier:
         result["source_snapshot_sha256"] = receipt["snapshot_sha256"]
         result["study_revision"] = receipt["study_revision"]
         result["source_family_id"] = receipt["source_family_id"]
+        result["source_bindings"] = [
+            {"source_ref": source_ref, "source_sha256": source_sha256}
+            for source_ref, source_sha256 in sorted(sources)
+        ]
         return result

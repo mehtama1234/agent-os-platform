@@ -29,6 +29,12 @@ owner-attested authority reference. Every member must resolve to a persisted
 tenant-owned product record and its values must match the server-loaded record.
 Evidence submission must not create or silently change registry membership.
 
+Each family contains one base record for each product. VaultOps may additionally
+include exactly two source-member records, one for the support export and one for
+the billing export, alongside its base cohort record. Those two records anchor
+the exact inputs used by Closed-Loop; purpose grants still authorize evaluation
+and retention separately for each source.
+
 The registration and membership rows are append-only. A changed source
 snapshot, product record, or cohort definition requires a new registration
 revision or family ID. Revocation invalidates dependent trajectory receipts and
@@ -61,8 +67,11 @@ ineligible and are reported for owner review.
   operations. The trajectory verifier resolves the claim against all four
   server-loaded product record identities and reports `verified_records_match`
   only when every product, record ID, digest, version, and available exact
-  source identity matches. This proves persisted record identity only; it does
-  not establish outside authority or affect evaluation/training eligibility.
+  source identity matches. For the extended VaultOps family, its base record
+  must match the verified receipt and the two source-member records must match
+  that receipt's support and billing snapshots. This proves persisted record
+  identity only; it does not establish outside authority or affect
+  evaluation/training eligibility.
 - ADR-057 makes concurrent exact retries of immutable registration and
   withdrawal intents idempotent after a uniqueness race; conflicting claims and
   duplicate cross-family member assignments still fail.

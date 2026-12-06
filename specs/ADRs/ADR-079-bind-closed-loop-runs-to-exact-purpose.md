@@ -17,9 +17,12 @@ replace exact-purpose consent for that operation.
 ## Decision
 
 - Bind the exact VaultOps support and billing export references and digests to
-  the registered source-family members. Require active `evaluation` and
-  `retention` grants for each source, and bind their grant IDs to the canonical
-  per-run request digest and durable execution intent.
+  two source entries in the registered family, alongside its VaultOps cohort
+  record. Require active `evaluation` and `retention` grants for each source,
+  and bind their grant IDs to the canonical per-run request digest and durable
+  execution intent.
+- The family registry represents this as one base member per product plus two
+  additional VaultOps source members, as specified by ADR-109.
 - Commit the intent before provider dispatch. Revalidate the source family and
   grants before persisting a result; if authority changes after dispatch, keep
   the outcome under operator review and prohibit replay.

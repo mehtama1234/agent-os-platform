@@ -10183,7 +10183,7 @@ components:
           items:
             $ref: '#/components/schemas/SourceFamilyMemberInput'
           type: array
-          maxItems: 4
+          maxItems: 6
           minItems: 4
           title: Members
       additionalProperties: false
