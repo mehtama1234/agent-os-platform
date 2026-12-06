@@ -1223,3 +1223,10 @@ them restored parity at 95/95 operations. The M4 synthetic rehearsal now
 captures audit exit status and output digests for both environments. Both
 matrix audits, static compilation, and whitespace checks passed; the rehearsal
 test suite was not run.
+
+**M4 migration rendering in rehearsal (ADR-104):** the protected synthetic
+rehearsal now renders fresh SQLite and PostgreSQL Alembic DDL with a
+credential-stripped environment and records only command/output digests. This
+binds migration-chain rendering to the rehearsal's commit and schema head
+without claiming DDL execution or live RLS evidence. Both offline renderers and
+static compilation passed; the full rehearsal was not run.

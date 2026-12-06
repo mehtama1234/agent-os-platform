@@ -193,6 +193,25 @@ def main() -> int:
 
     env = _safe_test_environment()
     stage_results = []
+    for dialect in ("sqlite", "postgresql"):
+        command = [
+            sys.executable,
+            "-m",
+            "alembic",
+            "-x",
+            f"offline_dialect={dialect}",
+            "upgrade",
+            "head",
+            "--sql",
+        ]
+        stage_results.append(
+            _stage_record(
+                f"fresh_offline_schema_{dialect}",
+                command,
+                env,
+                scope=["fresh offline Alembic DDL rendering", dialect],
+            )
+        )
     for hosted_environment in ("staging", "production"):
         command = [
             sys.executable,

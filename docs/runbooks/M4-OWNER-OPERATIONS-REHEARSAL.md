@@ -30,13 +30,14 @@ provider documentation, or a dashboard screenshot.
 ## Repo-only synthetic rehearsal
 
 Run the local M4 check set from a clean worktree after reviewing the target
-commit. The runner executes source-import, tenant provisioning, SLO, kill and
-outbox, purpose withdrawal, retention, restore-quarantine, and pilot dry-run
-checks. It strips database and provider credentials from test subprocesses,
-audits staging and production route classifications against the checked-in
-OpenAPI contract, stores only each command/output digest and a short test
-summary, and writes a new mode-0600 receipt outside the repository. The
-standalone route matrix can also be reviewed as JSON:
+commit. The runner renders fresh SQLite and PostgreSQL migration DDL, audits
+staging and production route classifications against the checked-in OpenAPI
+contract, then runs source-import, tenant provisioning, SLO, kill and outbox,
+purpose withdrawal, retention, restore-quarantine, and pilot dry-run checks. It
+strips database and provider credentials from test subprocesses, stores only
+each command/output digest and a short test summary, and writes a new
+mode-0600 receipt outside the repository. The standalone route matrix can also
+be reviewed as JSON:
 
 ```sh
 python3 -m scripts.audit_hosted_route_matrix --environment staging \
