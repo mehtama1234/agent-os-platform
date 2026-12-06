@@ -1254,3 +1254,11 @@ for ADR-109's six-member VaultOps family shape. It now specifies the cohort
 member, exact support/billing source members, separate evaluation and retention
 grants, verifier matching, and the external evidence still required. Hosted
 Closed-Loop routes remain held; no partner or provider evidence is claimed.
+
+**M3 family-use/withdrawal serialization (ADR-111):** family-bound purpose-use
+receipts now lock the tenant family registration, verify the exact product
+member, and check withdrawal state in the same transaction as grant validation
+and receipt insertion. CiteDesk family withdrawal and late query/evidence-use
+receipts therefore serialize at the registration row. This closes an
+application-store race; hosted gates and external evidence requirements do not
+change. `git diff --check` passed; tests were not run.

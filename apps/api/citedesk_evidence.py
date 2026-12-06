@@ -253,6 +253,7 @@ class CiteDeskEvidenceStore:
                 operation="citedesk.evidence.persist",
                 snapshot_sha256=expected_authorization_digest,
                 source_family_id=source_family_id,
+                product="citedesk",
             ):
                 raise PermissionError("active exact-purpose grant and audit retention are required")
 

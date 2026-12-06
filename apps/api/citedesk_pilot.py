@@ -377,6 +377,11 @@ def make_router(
             source_family_id=(scope.get("source_family_binding") or {}).get(
                 "source_family_id"
             ),
+            product=(
+                "citedesk"
+                if (scope.get("source_family_binding") or {}).get("source_family_id")
+                else None
+            ),
         ):
             raise HTTPException(
                 status_code=403,
@@ -432,6 +437,7 @@ def make_router(
             operation="citedesk.query",
             snapshot_sha256=digest,
             source_family_id=(family_binding or {}).get("source_family_id"),
+            product="citedesk" if family_binding is not None else None,
         ):
             raise HTTPException(
                 status_code=403,

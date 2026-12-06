@@ -317,8 +317,9 @@ class PurposeConsentLedger:
         operation: str,
         snapshot_sha256: str,
         source_family_id: str | None = None,
+        product: str | None = None,
     ) -> bool:
-        """Atomically authorize and durably record a minimized grant use."""
+        """Authorize and record use under the exact source-family and grant state."""
         from uuid import uuid4
 
         days = self.retention_days.get(tenant)
@@ -327,6 +328,40 @@ class PurposeConsentLedger:
         now = utc_now()
         with self.database.connect(tenant) as conn:
             lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
+            if source_family_id is not None:
+                if (
+                    not isinstance(source_family_id, str)
+                    or not source_family_id
+                    or len(source_family_id) > 256
+                    or product not in {
+                        "forgeproof", "vaultops", "citedesk", "scottystudio"
+                    }
+                ):
+                    return False
+                registration = conn.execute(
+                    "SELECT 1 FROM source_family_registrations "
+                    "WHERE tenant_id = ? AND source_family_id = ?" + lock,
+                    (tenant, source_family_id),
+                ).fetchone()
+                family_withdrawal = conn.execute(
+                    "SELECT 1 FROM source_family_withdrawals "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant, source_family_id),
+                ).fetchone()
+                member = conn.execute(
+                    "SELECT 1 FROM source_family_members WHERE tenant_id = ? "
+                    "AND source_family_id = ? AND product = ? AND source_ref = ? "
+                    "AND source_sha256 = ?" + lock,
+                    (tenant, source_family_id, product, source_ref, source_sha256),
+                ).fetchone()
+                if (
+                    registration is None
+                    or family_withdrawal is not None
+                    or member is None
+                ):
+                    return False
+            elif product is not None:
+                return False
             grant = conn.execute(
                 "SELECT * FROM purpose_consent_grants "
                 "WHERE tenant_id = ? AND grant_id = ?" + lock,
@@ -343,12 +378,6 @@ class PurposeConsentLedger:
                 or record["purpose"] != purpose
                 or record["source_ref"] != source_ref
                 or record["source_sha256"] != source_sha256
-            ):
-                return False
-            if source_family_id is not None and (
-                not isinstance(source_family_id, str)
-                or not source_family_id
-                or len(source_family_id) > 256
             ):
                 return False
             conn.execute(
