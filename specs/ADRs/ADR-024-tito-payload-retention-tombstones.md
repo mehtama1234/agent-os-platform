@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (repo-only implementation)
 - **Date:** 2026-12-05
-- **Related:** ADR-009, ADR-017, ADR-019, ADR-020
+- **Related:** ADR-009, ADR-017, ADR-019, ADR-020, ADR-083, ADR-094, ADR-096, ADR-097
 
 ## Context
 
@@ -37,8 +37,10 @@ period and provider-side deletion are separate policy decisions.
   erasure. Derived journal jobs/checkpoints, external provider copies, logs,
   backups, and exports remain separate lifecycle gates.
 - Owners must set a policy-approved horizon for each tenant and run the purge after
-  restore before serving traffic. Restore-time quarantine is not implemented by
-  this ADR.
+  restore before serving traffic. Restore-time quarantine is outside this ADR's
+  scope; ADR-083 adds restore quarantine for TITO payloads, ADR-094 covers
+  withdrawn-family TITO payloads, and ADR-096/097 bind the quarantine results to
+  recovery custody evidence.
 - Hosted data-purpose routes remain fail-closed. The feature does not create
   training consent or qualify an inference provider.
 - Timestamps are ingestion/capture times, not the upstream model's time.
