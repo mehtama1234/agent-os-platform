@@ -2080,6 +2080,20 @@ def _verify_restored_source_family_split_quarantine(
             family_members.setdefault((tenant_id, family_id), set()).add(
                 (source_ref, source_sha256)
             )
+        forgeproof_member_query = (
+            "SELECT tenant_id, source_family_id, source_ref, source_sha256 "
+            "FROM source_family_members WHERE product = 'forgeproof' "
+            "AND source_ref IS NOT NULL AND source_sha256 IS NOT NULL"
+        )
+        if selected_tenants:
+            forgeproof_member_query += " AND tenant_id = ANY(%s)"
+        forgeproof_family_members = {}
+        for tenant_id, family_id, source_ref, source_sha256 in connection.execute(
+            forgeproof_member_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall():
+            forgeproof_family_members.setdefault((tenant_id, family_id), set()).add(
+                (source_ref, source_sha256)
+            )
         grant_withdrawal_query = (
             "SELECT tenant_id, grant_id FROM purpose_consent_withdrawals"
         )
@@ -2592,6 +2606,15 @@ def _verify_restored_source_family_split_quarantine(
             or not family_id.strip()
             or len(family_id) > 256
             or (tenant_id, family_id) not in registered
+        ):
+            forgeproof_lineage_review_candidates.append((tenant_id, bundle_id))
+            review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))
+            continue
+        if (
+            not isinstance(source_ref, str)
+            or not isinstance(source_sha, str)
+            or (source_ref, source_sha)
+            not in forgeproof_family_members.get((tenant_id, family_id), set())
         ):
             forgeproof_lineage_review_candidates.append((tenant_id, bundle_id))
             review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))

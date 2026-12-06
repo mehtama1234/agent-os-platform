@@ -751,10 +751,23 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
             statements.append(statement)
             if statement.startswith("UPDATE citedesk_evidence") and _args:
                 citedesk_purge_parameters.append(_args[0])
-            if "FROM forgeproof_bundles AS b" in statement:
+            if "FROM forgeproof_bundles" in statement and "payload_json" in statement:
                 if forgeproof_purged:
                     return Result([])
-                return Result([("tenant-a", "bundle-a", "e" * 64, "family-withdrawn")])
+                return Result([(
+                    "tenant-a", "bundle-a", "e" * 64,
+                    json.dumps({
+                        "proof_schema_version": "forgeproof-proof.v2",
+                        "source_family_id": "family-withdrawn",
+                        "source_ref": "synthetic-source",
+                        "source_sha256": "f" * 64,
+                        "purpose_grant_bindings": [],
+                    }),
+                )])
+            if "FROM source_family_members WHERE product = 'forgeproof'" in statement:
+                return Result([(
+                    "tenant-a", "family-withdrawn", "synthetic-source", "f" * 64
+                )])
             if "FROM forgeproof_bundle_tombstones" in statement:
                 return Result([("bundle-a", "e" * 64, "family-withdrawn", "source_family_withdrawn")])
             if "WHERE id LIKE 'blind-study-'" in statement:

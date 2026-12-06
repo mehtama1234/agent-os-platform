@@ -997,3 +997,12 @@ persistence. Family-only linked requests are rejected, closing a path that
 could attach a grant for one source to an unrelated registered family. Static
 compilation and whitespace checks pass; tests were not run. The hosted ForgeProof
 route remains held, and external authority and deletion evidence remain open.
+
+**M3 ForgeProof family-member reconciliation (working increment):** the owner
+retention report now checks the exact `forgeproof` family member against each
+bundle's source reference and digest. PostgreSQL restore quarantine applies the
+same check and places mismatches in owner review, blocking restore release.
+Synthetic fixtures now supply explicit member registrations for linked records.
+Static Python compilation and `git diff --check` pass; tests were not run.
+External authority, scheduled purge, offsite deletion, hosted qualification, and
+the M5 study remain open.

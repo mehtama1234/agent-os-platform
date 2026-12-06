@@ -1064,6 +1064,21 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         forgeproof_consent_ledger = PurposeConsentLedger(app_url)
         forgeproof_source_ref = "pg-forgeproof-source"
         forgeproof_source_sha256 = "b" * 64
+        asyncio.run(SourceFamilyRegistry(journal.engine).register(
+            "tenant-a",
+            "family-a",
+            authority_ref="synthetic-forgeproof-family",
+            authority_sha256="e" * 64,
+            registered_by="operator-a",
+            members=[{
+                "product": "forgeproof",
+                "record_id": "pg-forgeproof-record",
+                "record_digest": forgeproof_source_sha256,
+                "record_version": "synthetic-v1",
+                "source_ref": forgeproof_source_ref,
+                "source_sha256": forgeproof_source_sha256,
+            }],
+        ))
         forgeproof_grants = {}
         for purpose in ("evaluation", "retention"):
             grant_id = uuid4().hex
@@ -1116,9 +1131,29 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert forgeproof_withdrawal_tombstone["proof_sha256"] == linked_proof["proof_sha256"]
         assert forgeproof_withdrawal_tombstone["purge_reason"] == "purpose_grant_withdrawn"
         assert hidden_forgeproof_tombstone is None
+        replacement_bindings = []
+        for purpose in ("evaluation", "retention"):
+            grant_id = uuid4().hex
+            forgeproof_consent_ledger.create("tenant-a", "operator-a", {
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": forgeproof_source_ref,
+                "source_sha256": forgeproof_source_sha256,
+                "agreement_ref": "synthetic-postgres-forgeproof-replacement",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+            })
+            replacement_bindings.append({
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": forgeproof_source_ref,
+                "source_sha256": forgeproof_source_sha256,
+            })
         proof = cage.verify_patch(
             "tenant-a", task["task_id"], task["clean_fix_code"],
             source_family_id="family-a",
+            source_ref=forgeproof_source_ref,
+            source_sha256=forgeproof_source_sha256,
+            purpose_grant_bindings=replacement_bindings,
         )
         assert proof["verified"] is True
         expired_bundle_id = "fpb_expired-" + uuid4().hex

@@ -1025,6 +1025,7 @@ async def purge_expired_forgeproof_bundles(
                 family_ids.add(family_id)
     registered_family_ids: set[str] = set()
     withdrawn_family_ids: set[str] = set()
+    forgeproof_family_members: set[tuple[str, str, str]] = set()
     if family_ids:
         family_id_list = sorted(family_ids)
         async with engine.connect() as conn:
@@ -1043,6 +1044,22 @@ async def purge_expired_forgeproof_bundles(
                         source_family_withdrawals.c.source_family_id.in_(family_id_batch),
                     )
                 )).scalars().all())
+            forgeproof_family_members.update(
+                (row[0], row[1], row[2])
+                for row in (await conn.execute(
+                    select(
+                        source_family_members.c.source_family_id,
+                        source_family_members.c.source_ref,
+                        source_family_members.c.source_sha256,
+                    ).where(
+                        source_family_members.c.tenant_id == tenant_id,
+                        source_family_members.c.product == "forgeproof",
+                        source_family_members.c.source_family_id.in_(family_id_list),
+                        source_family_members.c.source_ref.is_not(None),
+                        source_family_members.c.source_sha256.is_not(None),
+                    )
+                )).all()
+            )
 
     candidates = []
     invalid_deadline = 0
@@ -1091,6 +1108,9 @@ async def purge_expired_forgeproof_bundles(
             and len(source_family_id) <= 256
             and source_family_id in registered_family_ids
             and source_family_id not in withdrawn_family_ids
+            and isinstance(source_ref, str)
+            and isinstance(source_sha256, str)
+            and (source_family_id, source_ref, source_sha256) in forgeproof_family_members
         )
         if has_linkage_fields and (
             payload.get("proof_schema_version") != PROOF_SCHEMA_VERSION
@@ -1107,6 +1127,14 @@ async def purge_expired_forgeproof_bundles(
                 review_reason = "source_family_unregistered"
             elif source_family_id in withdrawn_family_ids:
                 review_reason = "source_family_withdrawal_unreconciled"
+            elif (
+                isinstance(source_family_id, str)
+                and source_family_id in registered_family_ids
+                and isinstance(source_ref, str)
+                and isinstance(source_sha256, str)
+                and (source_family_id, source_ref, source_sha256) not in forgeproof_family_members
+            ):
+                review_reason = "source_family_member_mismatch"
             else:
                 review_reason = "exact_source_grant_binding_missing_or_unsupported"
             lineage_review_candidates.append({

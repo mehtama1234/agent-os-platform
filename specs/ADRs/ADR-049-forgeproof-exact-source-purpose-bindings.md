@@ -37,8 +37,10 @@ family ID or grant ID is treated as proof by itself.
 
 The API also requires the exact source reference and digest to be a registered
 `forgeproof` member of the supplied source family, both before execution and at
-persistence. The family mapping does not establish semantic cross-product
-causality or external source authenticity. Withdrawing either
+persistence. Retention review and PostgreSQL restore quarantine apply the same
+member check; mismatches are reported for owner review and block restore release
+rather than being treated as valid lineage. The family mapping does not establish
+semantic cross-product causality or external source authenticity. Withdrawing either
 bound grant deletes the linked application bundle in the same tenant database
 and writes an immutable hash tombstone tagged `purpose_grant_withdrawn`. The
 database guard permits early deletion only when grant ID, purpose, source

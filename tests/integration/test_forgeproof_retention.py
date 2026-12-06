@@ -12,6 +12,8 @@ from packages.core.database import (
     Journal,
     forgeproof_bundle_tombstones,
     forgeproof_bundles,
+    source_family_members,
+    source_family_registrations,
     set_tenant_context,
 )
 from packages.plane3_flywheel.retention import purge_expired_forgeproof_bundles
@@ -25,6 +27,27 @@ def test_forgeproof_retention_purge_is_tenant_scoped_and_tombstoned(tmp_path):
         journal = Journal(database_url)
         await journal.open()
         now = datetime.now(timezone.utc)
+        async with journal.engine.begin() as connection:
+            await set_tenant_context(connection, "tenant-a")
+            await connection.execute(insert(source_family_registrations).values(
+                tenant_id="tenant-a",
+                source_family_id="family-v2",
+                authority_ref="synthetic-fixture",
+                authority_sha256="a" * 64,
+                registered_by="fixture-operator",
+                registered_at=now.isoformat(),
+                registration_sha256="b" * 64,
+            ))
+            await connection.execute(insert(source_family_members).values(
+                tenant_id="tenant-a",
+                source_family_id="family-v2",
+                product="forgeproof",
+                record_id="synthetic-source-record",
+                record_digest="f" * 64,
+                record_version="v1",
+                source_ref="synthetic-source",
+                source_sha256="f" * 64,
+            ))
         rows = [
             ("expired", "tenant-a", "a" * 64, (now - timedelta(days=1)).isoformat()),
             ("active", "tenant-a", "b" * 64, (now + timedelta(days=1)).isoformat()),

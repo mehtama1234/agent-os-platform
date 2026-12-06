@@ -322,7 +322,7 @@ read, so receipts bound to a withdrawn grant are not returned. For
 ForgeProof, inspect `forgeproof_bundles.lineage_review.candidates` and record
 each opaque bundle ID, proof digest, schema version, and source-family digest
 in the protected operations record. The inventory also includes partial source
-bindings, unregistered families, and malformed payloads; those rows remain unavailable for product
+bindings, unregistered families, exact source/member mismatches, and malformed payloads; those rows remain unavailable for product
 reads until resolved. Reconcile v1/unbound bundles with the account owner; do
 not infer a grant from their family ID. Apply only against
 the explicitly approved tenant and target after the owner has confirmed the
