@@ -146,7 +146,8 @@ def load_default_question() -> str:
 
 
 def query_snapshot_digest(
-    *, question: str, documents: list[dict[str, Any]], max_hops: int
+    *, question: str, documents: list[dict[str, Any]], max_hops: int,
+    source_family_binding: dict[str, str] | None = None,
 ) -> str:
     """Bind evaluation authorization to the exact query prompt, corpus, and bounds."""
     payload = {
@@ -155,6 +156,8 @@ def query_snapshot_digest(
         "documents": documents,
         "max_hops": max_hops,
     }
+    if source_family_binding is not None:
+        payload["source_family_binding"] = source_family_binding
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -184,6 +187,7 @@ class MultiHopQueryRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=4096)
     documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
     max_hops: int = Field(default=4, ge=1, le=8)
 
@@ -191,6 +195,7 @@ class MultiHopQueryRequest(BaseModel):
 class CiteDeskQueryPrepareRequest(BaseModel):
     tenant_id: str | None = None
     source_ref: str = Field(min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     question: str = Field(..., min_length=1, max_length=4096)
     documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
     max_hops: int = Field(default=4, ge=1, le=8)
@@ -203,6 +208,7 @@ class PolicyResolveRequest(BaseModel):
     case_id: str | None = Field(default=None, max_length=256)
     documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
 
 
@@ -211,12 +217,14 @@ class VerifyGroundingRequest(BaseModel):
     claims: list[dict[str, Any]] = Field(..., max_length=1000)
     documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
 
 
 class PolicyResolvePrepareRequest(BaseModel):
     tenant_id: str | None = None
     source_ref: str = Field(..., min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     topic: str = Field(..., min_length=1, max_length=256)
     as_of: str = Field(..., min_length=1, max_length=128)
     case_id: str | None = Field(default=None, max_length=256)
@@ -226,6 +234,7 @@ class PolicyResolvePrepareRequest(BaseModel):
 class VerifyGroundingPrepareRequest(BaseModel):
     tenant_id: str | None = None
     source_ref: str = Field(..., min_length=1, max_length=256)
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     claims: list[dict[str, Any]] = Field(..., max_length=1000)
     documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
 
@@ -256,6 +265,7 @@ def make_router(
     tenant_dep: Callable[..., Any] | None = None,
     evidence_store: CiteDeskEvidenceStore | None = None,
     purpose_consents=None,
+    source_family_registry=None,
 ) -> APIRouter:
     """Create the CiteDesk Pilot router wired with an optional tenant auth dependency."""
     api = APIRouter(
@@ -263,6 +273,54 @@ def make_router(
         tags=["citedesk-pilot"],
     )
     dep = tenant_dep or _default_tenant
+
+    async def registered_source_binding(
+        req, owner: str, request: Request, documents: list[dict[str, Any]]
+    ) -> dict[str, str] | None:
+        """Bind hosted custom CiteDesk inputs to an active registered family member."""
+        family_id = getattr(req, "source_family_id", None)
+        source_ref = getattr(req, "source_ref", None)
+        hosted = getattr(getattr(request.app.state, "runtime", None), "environment", "development") in {
+            "staging", "production"
+        }
+        if family_id is None:
+            if hosted:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Hosted custom CiteDesk documents require an active registered source family",
+                )
+            return None
+        if source_family_registry is None or not source_ref:
+            raise HTTPException(status_code=503, detail="CiteDesk source-family registry is not configured")
+        try:
+            normalized = normalize_source_documents(documents)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        family = await source_family_registry.get(owner, family_id)
+        source_digest = source_snapshot_digest(normalized)
+        member = next(
+            (
+                item for item in (family or {}).get("members", [])
+                if item.get("product") == "citedesk"
+            ),
+            None,
+        )
+        if (
+            family is None
+            or family.get("status") != "active"
+            or member is None
+            or member.get("source_ref") != source_ref
+            or member.get("source_sha256") != source_digest
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="CiteDesk documents do not match an active registered source-family member",
+            )
+        return {
+            "source_family_id": family_id,
+            "registration_sha256": family["registration_sha256"],
+            "source_sha256": source_digest,
+        }
 
     def evaluation_snapshot(req, operation: str, scope: dict[str, Any]):
         """Normalize source rows and digest every input consumed by one operation."""
@@ -334,7 +392,7 @@ def make_router(
             for document in load_default_pilot_corpus().all_documents()
         ]
 
-    def authorize_query(req, owner: str):
+    async def authorize_query(req, owner: str, request: Request):
         """Require exact prompt/corpus scope except for the fixed synthetic demo."""
         if (
             req.documents is None
@@ -353,8 +411,14 @@ def make_router(
                 status_code=503, detail="CiteDesk purpose consent is not configured"
             )
         documents = query_snapshot(req)
+        family_binding = (
+            await registered_source_binding(req, owner, request, documents)
+            if req.documents is not None
+            else None
+        )
         digest = query_snapshot_digest(
-            question=req.question, documents=documents, max_hops=req.max_hops
+            question=req.question, documents=documents, max_hops=req.max_hops,
+            source_family_binding=family_binding,
         )
         if not purpose_consents.authorize_and_record_use(
             owner,
@@ -425,7 +489,7 @@ def make_router(
             },
         },
     )
-    def prepare_query_snapshot(
+    async def prepare_query_snapshot(
         req: CiteDeskQueryPrepareRequest,
         request: Request,
         response: Response,
@@ -436,6 +500,11 @@ def make_router(
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
         documents = query_snapshot(req)
+        family_binding = (
+            await registered_source_binding(req, owner, request, documents)
+            if req.documents is not None
+            else None
+        )
         return {
             "tenant_id": owner if _is_auth_enforced(request) else req.tenant_id,
             "source_ref": req.source_ref,
@@ -443,9 +512,11 @@ def make_router(
                 question=req.question,
                 documents=documents,
                 max_hops=req.max_hops,
+                source_family_binding=family_binding,
             ),
             "document_count": len(documents),
             "purpose_grants_required": ["evaluation"],
+            **({"source_family_id": req.source_family_id} if family_binding else {}),
         }
 
     @api.post(
@@ -465,7 +536,7 @@ def make_router(
             },
         },
     )
-    def query_multihop_provenance(
+    async def query_multihop_provenance(
         req: MultiHopQueryRequest,
         request: Request,
         response: Response,
@@ -475,7 +546,7 @@ def make_router(
         response.headers["Cache-Control"] = "no-store"
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
-        documents, digest = authorize_query(req, owner)
+        documents, digest = await authorize_query(req, owner, request)
         corpus = _corpus_from_override(documents)
         engine = MultiHopProvenanceEngine(corpus=corpus)
         result = engine.answer_with_citations(question=req.question, max_hops=req.max_hops)
@@ -483,10 +554,12 @@ def make_router(
             result["tenant_id"] = owner
         if digest is not None:
             result.update(source_ref=req.source_ref, source_sha256=digest, purpose="evaluation")
+            if req.source_family_id is not None and req.documents is not None:
+                result["source_family_id"] = req.source_family_id
         return result
 
     @api.post("/policy/resolve/prepare", responses=PREPARATION_RESPONSES)
-    def prepare_policy_resolution(
+    async def prepare_policy_resolution(
         req: PolicyResolvePrepareRequest,
         request: Request,
         response: Response,
@@ -496,7 +569,12 @@ def make_router(
         response.headers["Cache-Control"] = "no-store"
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
+        family_binding = await registered_source_binding(
+            req, owner, request, req.documents
+        )
         scope = {"topic": req.topic, "as_of": req.as_of, "case_id": req.case_id}
+        if family_binding is not None:
+            scope["source_family_binding"] = family_binding
         _documents, digest = evaluation_snapshot(
             req, "citedesk.policy.resolve", scope
         )
@@ -506,10 +584,11 @@ def make_router(
             "source_sha256": digest,
             "document_count": len(req.documents),
             "purpose_grants_required": ["evaluation"],
+            "source_family_id": req.source_family_id,
         }
 
     @api.post("/policy/resolve", responses=EXACT_EVALUATION_RESPONSES)
-    def resolve_governing_policy(
+    async def resolve_governing_policy(
         req: PolicyResolveRequest,
         request: Request,
         response: Response,
@@ -519,12 +598,20 @@ def make_router(
         response.headers["Cache-Control"] = "no-store"
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
+        family_binding = (
+            await registered_source_binding(req, owner, request, req.documents)
+            if req.documents is not None
+            else None
+        )
+        scope = {"topic": req.topic, "as_of": req.as_of, "case_id": req.case_id}
+        if family_binding is not None:
+            scope["source_family_binding"] = family_binding
         documents, digest = authorized_documents(
             req,
             owner,
             request,
             operation="citedesk.policy.resolve",
-            scope={"topic": req.topic, "as_of": req.as_of, "case_id": req.case_id},
+            scope=scope,
         )
         corpus = _corpus_from_override(documents)
         engine = MultiHopProvenanceEngine(corpus=corpus)
@@ -541,10 +628,12 @@ def make_router(
             resolved["tenant_id"] = owner
         if digest is not None:
             resolved.update(source_ref=req.source_ref, source_sha256=digest, purpose="evaluation")
+            if req.source_family_id is not None and req.documents is not None:
+                resolved["source_family_id"] = req.source_family_id
         return resolved
 
     @api.post("/verify/prepare", responses=PREPARATION_RESPONSES)
-    def prepare_grounding_verification(
+    async def prepare_grounding_verification(
         req: VerifyGroundingPrepareRequest,
         request: Request,
         response: Response,
@@ -554,9 +643,13 @@ def make_router(
         response.headers["Cache-Control"] = "no-store"
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
-        _documents, digest = evaluation_snapshot(
-            req, "citedesk.verify", {"claims": req.claims}
+        family_binding = await registered_source_binding(
+            req, owner, request, req.documents
         )
+        scope = {"claims": req.claims}
+        if family_binding is not None:
+            scope["source_family_binding"] = family_binding
+        _documents, digest = evaluation_snapshot(req, "citedesk.verify", scope)
         return {
             "tenant_id": owner if _is_auth_enforced(request) else req.tenant_id,
             "source_ref": req.source_ref,
@@ -564,10 +657,11 @@ def make_router(
             "document_count": len(req.documents),
             "claim_count": len(req.claims),
             "purpose_grants_required": ["evaluation"],
+            "source_family_id": req.source_family_id,
         }
 
     @api.post("/verify", responses=EXACT_EVALUATION_RESPONSES)
-    def verify_grounding(
+    async def verify_grounding(
         req: VerifyGroundingRequest,
         request: Request,
         response: Response,
@@ -577,12 +671,20 @@ def make_router(
         response.headers["Cache-Control"] = "no-store"
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
+        family_binding = (
+            await registered_source_binding(req, owner, request, req.documents)
+            if req.documents is not None
+            else None
+        )
+        scope = {"claims": req.claims}
+        if family_binding is not None:
+            scope["source_family_binding"] = family_binding
         documents, digest = authorized_documents(
             req,
             owner,
             request,
             operation="citedesk.verify",
-            scope={"claims": req.claims},
+            scope=scope,
         )
         corpus_docs: Any = documents if documents is not None else load_default_pilot_corpus()
         result = verify_claim_grounding(claims=req.claims, corpus_docs=corpus_docs)
@@ -590,6 +692,8 @@ def make_router(
             result["tenant_id"] = owner
         if digest is not None:
             result.update(source_ref=req.source_ref, source_sha256=digest, purpose="evaluation")
+            if req.source_family_id is not None and req.documents is not None:
+                result["source_family_id"] = req.source_family_id
         return result
 
     @api.post("/evidence/prepare", responses=HOSTED_PURPOSE_RESPONSE)

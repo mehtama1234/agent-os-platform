@@ -3102,7 +3102,7 @@ def create_app(url=None, access=None):
     app.include_router(vaultops_writes.make_router(tenant, write_controls, managers))
     app.include_router(tito_gateway.make_router(tenant))
     app.include_router(citedesk_pilot.make_router(
-        tenant, citedesk_evidence_store, purpose_consents
+        tenant, citedesk_evidence_store, purpose_consents, source_family_registry
     ))
     app.include_router(
         closed_loop.make_router(tenant, purpose_consents, named_tenant_operator)

@@ -1103,6 +1103,15 @@ not expire the routing event chronology itself or change hosted route gates.
 Python compilation, CLI help, and whitespace checks passed; tests and a live
 database rehearsal were not run.
 
+**M3 CiteDesk source-family binding (ADR-092):** custom hosted query, policy,
+and grounding operations now require an active tenant-registered family whose
+CiteDesk member matches the source reference and normalized document digest.
+The registration digest is part of the exact operation-grant snapshot, and
+execution rechecks current family status. Fixed synthetic corpus workflows
+retain their fixture path. This is an owner attestation, not proof of external
+source authority. Python compilation and `git diff --check` passed; tests and
+hosted database exercises were not run.
+
 **M3 VaultOps routing-history retention (ADR-091):** added a separate,
 tenant-specific owner horizon for aged routing events. Apply deletes only
 expired event rows and retains SHA-256 request-ID tombstones to prevent reuse;

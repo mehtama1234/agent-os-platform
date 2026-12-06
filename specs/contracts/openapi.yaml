@@ -6416,6 +6416,13 @@ components:
             minLength: 1
           - type: 'null'
           title: Source Ref
+        source_family_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Family Id
         evaluation_grant_id:
           anyOf:
           - type: string
@@ -6445,6 +6452,13 @@ components:
           maxLength: 256
           minLength: 1
           title: Source Ref
+        source_family_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Family Id
         question:
           type: string
           maxLength: 4096
@@ -6511,6 +6525,13 @@ components:
             minLength: 1
           - type: 'null'
           title: Source Ref
+        source_family_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Family Id
         evaluation_grant_id:
           anyOf:
           - type: string
@@ -6554,6 +6575,13 @@ components:
             minLength: 1
           - type: 'null'
           title: Source Ref
+        source_family_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Family Id
         evaluation_grant_id:
           anyOf:
           - type: string
@@ -6577,6 +6605,13 @@ components:
           maxLength: 256
           minLength: 1
           title: Source Ref
+        source_family_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Family Id
         topic:
           type: string
           maxLength: 256
@@ -6620,6 +6655,13 @@ components:
           maxLength: 256
           minLength: 1
           title: Source Ref
+        source_family_id:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Source Family Id
         claims:
           items:
             additionalProperties: true
