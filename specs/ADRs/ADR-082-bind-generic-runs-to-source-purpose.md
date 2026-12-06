@@ -31,6 +31,9 @@ authorization decision.
 - Revalidate restored purpose-bound run lineage in the isolated restore
   quarantine before restricted runtime access is released; fail the rehearsal
   when lineage is invalid or a tombstoned run ID is resurrected.
+- Revalidate the same run purpose binding when a generic run is consumed as a
+  training source, so a still-active training grant cannot outlive the source
+  run's own evaluation/retention authority.
 - Leave unlinked local synthetic runs available. Keep generic run and proxy
   routes held in staging and production.
 

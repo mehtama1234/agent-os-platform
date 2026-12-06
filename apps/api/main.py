@@ -360,6 +360,8 @@ def create_app(url=None, access=None):
         current = await journal.load(owner, source.get("run_id", ""))
         if current is None:
             return "source_missing"
+        if not await run_purpose_binding_active(owner, current[1]):
+            return "source_purpose_inactive"
         if training_source_digest(current[1]) != source.get("source_sha256"):
             return "source_changed"
         return None
