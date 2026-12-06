@@ -52,10 +52,10 @@ HOSTED_PURPOSE_RESPONSES = {
         },
     }
 }
-FAST_LOOP_PROPOSAL_RESPONSES = {
+FAST_LOOP_INVALID_REQUEST_RESPONSES = {
     400: {
         "model": PilotError,
-        "description": "Fast-Loop proposal input is unsupported",
+        "description": "Fast-Loop request does not match supported catalog or model identities",
         "headers": {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}},
     }
 }
@@ -120,7 +120,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     )
     dep = tenant_dep or _default_tenant
 
-    @api.post("/propose", responses=FAST_LOOP_PROPOSAL_RESPONSES)
+    @api.post("/propose", responses=FAST_LOOP_INVALID_REQUEST_RESPONSES)
     def propose_patch(
         req: ProposeRequest,
         request: Request,
@@ -137,18 +137,21 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @api.post("/prune")
+    @api.post("/prune", responses=FAST_LOOP_INVALID_REQUEST_RESPONSES)
     def prune_patches(
         req: PruneRequest,
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         tenant_id = _resolve_tenant(request, req.tenant_id, owner)
-        return get_optimizer().prune_for_model_upgrade(
-            tenant_id=tenant_id,
-            upgraded_model=req.upgraded_model,
-            min_marginal_lift=req.min_marginal_lift,
-        )
+        try:
+            return get_optimizer().prune_for_model_upgrade(
+                tenant_id=tenant_id,
+                upgraded_model=req.upgraded_model,
+                min_marginal_lift=req.min_marginal_lift,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @api.get("/patches")
     def list_patches(

@@ -32,6 +32,11 @@ while leaving a derived Closed-Loop cycle readable after hosted access resumed.
   before runtime release. Reject release when unbound or inconsistent Closed-Loop
   lineage needs owner review. Preserve cycle IDs in the product tombstone to
   prevent reuse.
+- Cycle reads recheck that the stored family ID matches the row, the family is
+  still registered and active, the exact VaultOps source snapshots still match
+  its registered members, and every bound purpose grant remains active. This
+  keeps a failed or incomplete withdrawal cleanup from making stale cycle data
+  readable through the local API path.
 - Keep the hosted Closed-Loop route family held. This software binding does not
   establish external source authority, purpose consent, approved retention, or
   deletion of backups and provider copies.

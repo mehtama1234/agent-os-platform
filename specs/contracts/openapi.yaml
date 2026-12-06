@@ -5354,7 +5354,7 @@ paths:
                 type: object
                 title: Response Propose Patch V1 Flywheel Fast Loop Propose Post
         '400':
-          description: Fast-Loop proposal input is unsupported
+          description: Fast-Loop request does not match supported catalog or model identities
           headers:
             Cache-Control:
               schema:
@@ -5438,6 +5438,17 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Prune Patches V1 Flywheel Fast Loop Prune Post
+        '400':
+          description: Fast-Loop request does not match supported catalog or model identities
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
         '401':
           description: Tenant credential required
           headers:

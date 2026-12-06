@@ -231,6 +231,10 @@ PATCH_CATALOG: dict[str, CandidatePatchSpec] = {
     ),
 }
 
+SUPPORTED_MODEL_IDS = frozenset(HELDOUT_BENCHMARK[0].base_predictions).intersection(
+    *(frozenset(case.base_predictions) for case in HELDOUT_BENCHMARK[1:])
+)
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -241,13 +245,14 @@ def _predict_suite(
     active_patch_ids: list[str],
 ) -> list[tuple[str, ...]]:
     """Deterministically evaluate the held-out suite for `base_model` + active patches."""
+    if not isinstance(base_model, str) or base_model not in SUPPORTED_MODEL_IDS:
+        raise ValueError(f"Unknown model identity {base_model!r}; evaluation would be ungrounded")
     spec_by_id = {spec.patch_id: spec for spec in PATCH_CATALOG.values()}
     active_specs = [spec_by_id[pid] for pid in active_patch_ids if pid in spec_by_id]
 
     predictions: list[tuple[str, ...]] = []
     for case in HELDOUT_BENCHMARK:
-        # Default unknown models to model-v1 baseline behavior unless explicitly model-v2
-        base_pred = case.base_predictions.get(base_model, case.base_predictions["model-v1"])
+        base_pred = case.base_predictions[base_model]
         merged = set(base_pred)
         for spec in active_specs:
             if case.case_id in spec.overrides:
@@ -398,6 +403,14 @@ class FastLoopHarnessOptimizer:
             )
 
         spec = PATCH_CATALOG[failure_family]
+        if product != spec.product:
+            raise ValueError(
+                f"failure family {failure_family!r} belongs to product {spec.product!r}"
+            )
+        if not isinstance(base_model, str) or base_model not in SUPPORTED_MODEL_IDS:
+            raise ValueError(
+                f"Unknown model identity {base_model!r}; expected one of {sorted(SUPPORTED_MODEL_IDS)}"
+            )
         proposal_id = f"prop_{uuid4().hex[:12]}"
 
         baseline_preds = _predict_suite(base_model=base_model, active_patch_ids=[])
@@ -519,6 +532,10 @@ class FastLoopHarnessOptimizer:
         min_marginal_lift: float = 0.02,
     ) -> dict[str, Any]:
         """Run leave-one-out ablation on all active patches for `tenant_id` under `upgraded_model`."""
+        if not isinstance(upgraded_model, str) or upgraded_model not in SUPPORTED_MODEL_IDS:
+            raise ValueError(
+                f"Unknown model identity {upgraded_model!r}; expected one of {sorted(SUPPORTED_MODEL_IDS)}"
+            )
         active_rows = self._get_active_patch_rows(tenant_id)
         active_ids = [row["patch_id"] for row in active_rows]
 

@@ -671,7 +671,7 @@ class ClosedLoopOrchestrator:
     def list_tenant_cycles(self, tenant_id: str) -> list[dict[str, Any]]:
         with self._connect(tenant_id) as conn:
             rows = conn.execute(
-                "SELECT payload_json FROM closed_loop_cycles WHERE tenant_id = ? "
+                "SELECT source_family_id, payload_json FROM closed_loop_cycles WHERE tenant_id = ? "
                 "AND (retention_until IS NULL OR retention_until > ?) ORDER BY created_at DESC",
                 (tenant_id, datetime.now(timezone.utc).isoformat()),
             ).fetchall()
@@ -685,6 +685,47 @@ class ClosedLoopOrchestrator:
                     continue
                 bindings = payload.get("grant_bindings", [])
                 sources = payload.get("source_bindings", [])
+                family_id = payload.get("source_family_id")
+                if row["source_family_id"] != family_id:
+                    continue
+                if family_id is not None:
+                    lock = " FOR SHARE" if self.database.engine.dialect.name == "postgresql" else ""
+                    registered = conn.execute(
+                        "SELECT 1 FROM source_family_registrations "
+                        "WHERE tenant_id = ? AND source_family_id = ?" + lock,
+                        (tenant_id, family_id),
+                    ).fetchone()
+                    withdrawn = conn.execute(
+                        "SELECT 1 FROM source_family_withdrawals "
+                        "WHERE tenant_id = ? AND source_family_id = ?",
+                        (tenant_id, family_id),
+                    ).fetchone()
+                    try:
+                        normalized_sources = self._normalize_source_bindings(sources)
+                        members = conn.execute(
+                            "SELECT source_ref, source_sha256 FROM source_family_members "
+                            "WHERE tenant_id = ? AND source_family_id = ? AND product = 'vaultops' "
+                            "AND source_ref IS NOT NULL AND source_sha256 IS NOT NULL",
+                            (tenant_id, family_id),
+                        ).fetchall()
+                        registered_sources = {
+                            (member["source_ref"], member["source_sha256"])
+                            for member in members
+                        }
+                    except (TypeError, ValueError):
+                        continue
+                    if (
+                        registered is None
+                        or withdrawn is not None
+                        or registered_sources
+                        != {
+                            (source["source_ref"], source["source_sha256"])
+                            for source in normalized_sources
+                        }
+                    ):
+                        continue
+                elif bindings or sources:
+                    continue
                 if bindings and not self._grant_bindings_active(
                     conn, tenant_id, sources, bindings
                 ):
@@ -895,7 +936,7 @@ class ClosedLoopOrchestrator:
             normalized = self._normalize_grant_bindings(source_bindings, bindings)
         except (TypeError, ValueError):
             return False
-        lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
+        lock = " FOR SHARE" if self.database.engine.dialect.name == "postgresql" else ""
         for binding in normalized:
             for grant_id in binding["grant_ids"]:
                 grant = conn.execute(

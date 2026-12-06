@@ -13,6 +13,7 @@ Implement a persistent, tenant-isolated **Fast-Loop Automated Harness Optimizer*
 
 1. **Frozen Held-Out Evaluation & Terminal-Excluded Macro-MCC Gate (`propose_and_gate`):**
    - Evaluates baseline vs. candidate `SKILL.md` rules across a deterministic held-out benchmark spanning three cross-product failure families (`falsy_zero_coercion` on `forgeproof`, `stale_policy_cap` on `vaultops`, `rubber_stamp_bypass` on `citedesk`), clean negative controls, and terminal-failure cases (`terminal_crash`).
+   - A failure-family proposal must name its catalogued product, and every evaluation/pruning model ID must exist in the frozen benchmark. Unknown models are rejected rather than scored against `model-v1` defaults.
    - Computes `baseline_mcc` and `candidate_mcc` via `packages.plane2_verification.macro_mcc.score_macro_mcc` with terminal exclusion on `terminal_crash`.
    - Promotes a candidate patch **only** when `candidate_pass_rate > baseline_pass_rate`, `candidate_mcc >= baseline_mcc`, and `regressions == 0`. Harmful patches (e.g., `rubber_stamp_bypass`) are rejected (`promoted=False`, `regressions > 0`) and never written to active patches.
 
