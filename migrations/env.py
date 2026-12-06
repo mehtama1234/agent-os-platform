@@ -13,8 +13,21 @@ target_metadata = metadata
 
 
 def run_migrations_offline():
+    x_args = context.get_x_argument(as_dictionary=True)
+    offline_dialect = x_args.get("offline_dialect")
+    url = config.get_main_option("sqlalchemy.url")
+    if offline_dialect is not None:
+        if offline_dialect == "sqlite":
+            url = "sqlite://"
+        elif offline_dialect == "postgresql":
+            # Offline mode renders SQL only; this URL is never connected to.
+            url = "postgresql+psycopg://offline:offline@localhost/offline"
+        else:
+            raise ValueError(
+                "offline_dialect must be sqlite or postgresql"
+            )
     context.configure(
-        url=config.get_main_option("sqlalchemy.url"),
+        url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},

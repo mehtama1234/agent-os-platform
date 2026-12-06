@@ -12,6 +12,12 @@ The API and React console share one container image. The image runs as UID 10001
 
 The database has no published host port. The migration role owns the schema and grants access to a separate role with `NOSUPERUSER`, `NOBYPASSRLS`, `NOINHERIT`, and no role memberships. The migration runner fails if the runtime role owns the database, a schema object, or a function; the runtime role cannot create in `public` or modify `alembic_version`. The API receives only its restricted `DATABASE_URL`; migration credentials are confined to the one-shot migration container. After a schema change, run step 3 before step 4.
 
+To review a fresh PostgreSQL schema script without connecting to a database,
+run `alembic -x offline_dialect=postgresql upgrade head --sql`. This renders
+PostgreSQL-specific DDL, including RLS statements, but does not execute or
+qualify it. It assumes a fresh database; apply migrations online against the
+actual database using step 3.
+
 ### VaultOps refund stop control
 
 `GET /v1/vaultops/writes/kill-switch` returns the tenant's current dispatch state and recent audit events. Any named tenant operator can stop new refund dispatch with `PUT /v1/vaultops/writes/kill-switch`, setting `disabled` to `true` and supplying a reason. Re-enabling requires an operator named in that tenant's `VAULTOPS_RELEASE_OPERATORS` mapping. The durable state and audit events are tenant isolated by PostgreSQL RLS. While stopped, new refund dispatch and outbox retries are held, while provider readback remains available; a provider request already submitted may finish.

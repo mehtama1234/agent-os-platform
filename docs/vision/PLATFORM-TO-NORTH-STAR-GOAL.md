@@ -1200,3 +1200,10 @@ existing databases. `alembic upgrade head --sql`, static compilation, migration
 head inspection, and whitespace checks passed. This is not PostgreSQL RLS
 evidence or an offline upgrade script for an existing database; tests were not
 run.
+
+**M4 PostgreSQL offline DDL rendering (ADR-101):** Alembic now accepts
+`-x offline_dialect=postgresql` to render fresh PostgreSQL DDL without opening
+a connection. The generated script contains the RLS statements for review;
+live migration, restricted-role checks, and restore verification remain
+separate evidence gates. Static checks and both offline dialect renderings
+passed; tests were not run.
