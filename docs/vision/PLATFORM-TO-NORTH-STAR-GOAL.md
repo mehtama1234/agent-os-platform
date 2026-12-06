@@ -1074,3 +1074,10 @@ or expired. Malformed retention or grant deadlines enter the minimized review
 inventory and block access release. The quarantine report includes counts by
 purge reason without exposing evidence IDs. Python compilation and whitespace
 checks passed; restore database execution was not run.
+
+**M3 restore report consistency follow-up:** after expanding CiteDesk restore
+candidate bindings for exact compare-and-scrub, corrected the legacy-unbound
+candidate summary to read the explicit purge-reason field rather than the tuple's
+last field. This keeps the legacy count/digest aligned with the aggregate
+candidate report. Python compilation and whitespace checks passed; tests were
+not run.

@@ -3374,7 +3374,7 @@ def _verify_restored_source_family_split_quarantine(
     ).hexdigest()
     legacy_citedesk_candidates = [
         candidate for candidate in citedesk_candidates
-        if candidate[-1] == "legacy_snapshot_unbound"
+        if candidate[6] == "legacy_snapshot_unbound"
     ]
     review_digest = hashlib.sha256(
         json.dumps(sorted(review_candidates), separators=(",", ":")).encode()
