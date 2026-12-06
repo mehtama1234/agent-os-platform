@@ -408,12 +408,24 @@ paths:
       responses:
         '201':
           description: Run created
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentRun'
         '503':
           description: ForgeProof runs are disabled until hosted sandbox qualification passes
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
   /v1/runs/{run_id}:
     get:
       summary: Retrieve a supervised run and its proof
@@ -569,12 +581,24 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Action executed or paused/blocked by policy engine
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
   /v1/evals/score:
     post:
       summary: Score multi-family validator predictions with terminal-exclusion macro-MCC
@@ -621,8 +645,20 @@ paths:
       responses:
         '200':
           description: Per-family MCC, macro_mcc, macro_accuracy, and support flags
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -677,8 +713,20 @@ paths:
       responses:
         '200':
           description: Skill ablation report
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -2597,12 +2645,24 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema: {}
@@ -2635,12 +2695,24 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema: {}
@@ -2673,12 +2745,24 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema: {}
@@ -2713,12 +2797,24 @@ paths:
       responses:
         '503':
           description: Hosted data-purpose operation is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '200':
           description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped control or revocation state.
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema: {}

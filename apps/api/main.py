@@ -115,6 +115,14 @@ HOSTED_ROUTE_PREPARATION_ONLY = frozenset(
 )
 NO_STORE_ROUTE_TEMPLATES = frozenset(
     {
+        "/v1/runs",
+        "/v1/runs/{key}",
+        "/v1/runs/{key}/clarify",
+        "/v1/runs/{key}/approve",
+        "/v1/runs/{key}/stream",
+        "/v1/proxy/execute",
+        "/v1/evals/score",
+        "/v1/skills/ablate",
         "/v1/trajectories/{trajectory_id}/revoke",
         "/v1/rl/jobs/{key}/interrupt",
         "/v1/rl/kill-switch",
@@ -729,6 +737,12 @@ def create_app(url=None, access=None):
         503: {
             "model": PilotError,
             "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
+        }
+    }
+    hosted_sensitive_purpose_response = {
+        503: {
+            **hosted_purpose_response[503],
+            "headers": CACHE_CONTROL_NO_STORE_HEADER,
         }
     }
 
@@ -2131,7 +2145,10 @@ def create_app(url=None, access=None):
         "/v1/runs",
         status_code=201,
         response_model=AgentRun,
-        responses=hosted_purpose_response,
+        responses={
+            **hosted_sensitive_purpose_response,
+            201: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+        },
     )
     async def launch(body: RunRequest, owner=Depends(tenant)):
         if owner != body.tenant_id:
@@ -2224,7 +2241,13 @@ def create_app(url=None, access=None):
         doc["lease_until"] = 0
         await journal.save(owner, doc["run"]["run_id"], revision, doc)
 
-    @app.get("/v1/runs/{key}", responses=hosted_purpose_response)
+    @app.get(
+        "/v1/runs/{key}",
+        responses={
+            **hosted_sensitive_purpose_response,
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+        },
+    )
     async def read_run(key: str, owner=Depends(tenant)):
         _, doc = await load(owner, key)
         return {
@@ -2234,7 +2257,13 @@ def create_app(url=None, access=None):
             "training_source_sha256": training_source_digest(doc),
         }
 
-    @app.post("/v1/runs/{key}/clarify", responses=hosted_purpose_response)
+    @app.post(
+        "/v1/runs/{key}/clarify",
+        responses={
+            **hosted_sensitive_purpose_response,
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+        },
+    )
     async def clarify(key: str, body: Clarification, owner=Depends(tenant)):
         revision, doc = await load(owner, key)
         recovering = (
@@ -2252,7 +2281,13 @@ def create_app(url=None, access=None):
         await execute(doc, owner, revision)
         return doc["run"]
 
-    @app.post("/v1/runs/{key}/approve", responses=hosted_purpose_response)
+    @app.post(
+        "/v1/runs/{key}/approve",
+        responses={
+            **hosted_sensitive_purpose_response,
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+        },
+    )
     async def review(key: str, body: Approval, owner=Depends(tenant)):
         revision, doc = await load(owner, key)
         if doc.get("artifacts", {}).get("review") == body.model_dump():
@@ -2264,7 +2299,13 @@ def create_app(url=None, access=None):
         await journal.save(owner, key, revision, doc)
         return doc["run"]
 
-    @app.get("/v1/runs/{key}/stream", responses=hosted_purpose_response)
+    @app.get(
+        "/v1/runs/{key}/stream",
+        responses={
+            **hosted_sensitive_purpose_response,
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+        },
+    )
     async def stream(
         key: str,
         request: Request,
@@ -2287,17 +2328,29 @@ def create_app(url=None, access=None):
         return StreamingResponse(
             events(),
             media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
 
-    @app.post("/v1/proxy/execute", responses=hosted_purpose_response)
+    @app.post(
+        "/v1/proxy/execute",
+        responses={
+            **hosted_sensitive_purpose_response,
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+        },
+    )
     async def proxy(
         body: ProxyCall, x_run_token: str = Header(), x_tenant_id: str = Header()
     ):
         _, doc = await load(x_tenant_id, body.run_id)
         return execute_preview(doc, x_run_token, body)
 
-    @app.post("/v1/evals/score", responses=hosted_purpose_response)
+    @app.post(
+        "/v1/evals/score",
+        responses={
+            **hosted_sensitive_purpose_response,
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+        },
+    )
     def score(body: EvaluationRequest, response: Response, owner=Depends(tenant)):
         payload, binding = authorize_evaluation_request(
             owner, body, response, purpose_consents
@@ -2309,7 +2362,13 @@ def create_app(url=None, access=None):
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/v1/skills/ablate", responses=hosted_purpose_response)
+    @app.post(
+        "/v1/skills/ablate",
+        responses={
+            **hosted_sensitive_purpose_response,
+            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
+        },
+    )
     async def ablation(
         response: Response,
         body: Ablation | None = None,

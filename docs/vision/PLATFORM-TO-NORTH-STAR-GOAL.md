@@ -234,6 +234,13 @@ held. Restore quarantine revalidates the same v2 bindings before release and
 still schedules a withdrawn-family split for purge when its member lineage is
 stale; stale non-withdrawn splits block release for owner review. No tests or
 external source evidence were used to qualify the workflow.
+
+**M3 supervised-run response privacy (ADR-081):** generic agent run creation,
+reads, supervision actions, and event streams now receive `Cache-Control:
+no-store`; the same applies to proxy execution, scoring, and ablation. This
+prevents local and development caches from retaining tenant task/evidence
+payloads. Hosted routes remain held, and the generic run persistence lifecycle
+still needs exact-purpose binding, revocation, and retention reconciliation.
 External provider copies, backups, logs, and exports remain separate deletion
 gates. Keep hosted data routes fail-closed until the software matrix passes and
 external authority is independently verified.
