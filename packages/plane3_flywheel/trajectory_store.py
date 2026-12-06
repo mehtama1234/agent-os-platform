@@ -57,6 +57,11 @@ trajectory_revocations = Table(
 )
 
 
+def _manifest_checksum(payload: dict) -> str:
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 class TrajectoryStore:
     """Store claims as proposals; this store does not establish their truth."""
 
@@ -67,8 +72,7 @@ class TrajectoryStore:
         if manifest.tenant_id != tenant_id:
             raise PermissionError("trajectory tenant must match authenticated tenant")
         payload = manifest.model_dump(mode="json")
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-        checksum = hashlib.sha256(canonical.encode()).hexdigest()
+        checksum = _manifest_checksum(payload)
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
             registration = await connection.execute(
@@ -113,6 +117,11 @@ class TrajectoryStore:
             if row is not None:
                 if row.purged_at is not None:
                     raise Conflict("expired trajectory IDs are tombstoned and cannot be reused")
+                if (
+                    not isinstance(row.manifest_json, dict)
+                    or _manifest_checksum(row.manifest_json) != row.manifest_sha256
+                ):
+                    raise Conflict("stored trajectory failed digest validation")
                 if row.manifest_sha256 != checksum:
                     raise Conflict("trajectory ID already has different submitted content")
                 return row.manifest_json
@@ -136,6 +145,7 @@ class TrajectoryStore:
             await set_tenant_context(connection, tenant_id)
             result = await connection.execute(
                 select(
+                    trajectory_manifests.c.manifest_sha256,
                     trajectory_manifests.c.manifest_json,
                     trajectory_manifests.c.purged_at,
                 ).where(
@@ -147,6 +157,8 @@ class TrajectoryStore:
             if row is None or row.purged_at is not None:
                 return None
             if not isinstance(row.manifest_json, dict):
+                return None
+            if _manifest_checksum(row.manifest_json) != row.manifest_sha256:
                 return None
             family_id = row.manifest_json.get("source_family_id")
             if not isinstance(family_id, str) or not family_id:
@@ -181,6 +193,7 @@ class TrajectoryStore:
                 await connection.execute(
                     select(
                         trajectory_manifests.c.trajectory_id,
+                        trajectory_manifests.c.manifest_sha256,
                         trajectory_manifests.c.manifest_json,
                     ).where(
                         trajectory_manifests.c.tenant_id == tenant_id,
@@ -216,6 +229,7 @@ class TrajectoryStore:
         return {
             row.trajectory_id: row.manifest_json for row in rows
             if isinstance(row.manifest_json, dict)
+            and _manifest_checksum(row.manifest_json) == row.manifest_sha256
             and row.manifest_json.get("source_family_id") in active - withdrawn
         }
 

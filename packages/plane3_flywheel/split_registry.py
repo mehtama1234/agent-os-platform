@@ -63,6 +63,45 @@ class FreezeSplitRequest(BaseModel):
         return self
 
 
+def _split_manifest_checksum(
+    *,
+    tenant_id: str,
+    split_id: str,
+    assignments: dict[str, str],
+    source_families: set[str],
+    trajectory_manifest_sha256: dict[str, str],
+) -> str:
+    canonical = json.dumps(
+        {
+            "schema_version": "grouped-split.v2",
+            "tenant_id": tenant_id,
+            "split_id": split_id,
+            "assignments": dict(sorted(assignments.items())),
+            "source_families": sorted(source_families),
+            "trajectory_manifest_sha256": dict(sorted(trajectory_manifest_sha256.items())),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode()
+    return sha256(canonical).hexdigest()
+
+
+def grouped_split_manifest_checksum(split: GroupedSplit) -> str:
+    """Recompute the frozen split digest from its persisted assignments."""
+    assignments = {
+        **{trajectory_id: "train" for trajectory_id in split.train_trajectory_ids},
+        **{trajectory_id: "holdout" for trajectory_id in split.holdout_trajectory_ids},
+    }
+    families = set(split.train_source_families) | set(split.holdout_source_families)
+    return _split_manifest_checksum(
+        tenant_id=split.tenant_id,
+        split_id=split.split_id,
+        assignments=assignments,
+        source_families=families,
+        trajectory_manifest_sha256=split.trajectory_manifest_sha256,
+    )
+
+
 def freeze_grouped_split(
     *,
     tenant_id: str,
@@ -117,18 +156,6 @@ def freeze_grouped_split(
         ).hexdigest()
         for manifest in manifests
     }
-    canonical = json.dumps(
-        {
-            "schema_version": "grouped-split.v2",
-            "tenant_id": tenant_id,
-            "split_id": split_id,
-            "assignments": dict(sorted(assignments.items())),
-            "source_families": sorted(families),
-            "trajectory_manifest_sha256": dict(sorted(trajectory_manifest_sha256.items())),
-        },
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode()
     return GroupedSplit(
         schema_version="grouped-split.v2",
         tenant_id=tenant_id,
@@ -138,5 +165,11 @@ def freeze_grouped_split(
         train_source_families=tuple(sorted(train_families)),
         holdout_source_families=tuple(sorted(holdout_source_families)),
         trajectory_manifest_sha256=trajectory_manifest_sha256,
-        manifest_sha256=sha256(canonical).hexdigest(),
+        manifest_sha256=_split_manifest_checksum(
+            tenant_id=tenant_id,
+            split_id=split_id,
+            assignments=assignments,
+            source_families=families,
+            trajectory_manifest_sha256=trajectory_manifest_sha256,
+        ),
     )

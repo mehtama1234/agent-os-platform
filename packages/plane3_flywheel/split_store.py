@@ -14,7 +14,7 @@ from packages.core.database import (
     source_family_withdrawals,
 )
 from .artifact_tombstones import tombstone_digest
-from .split_registry import GroupedSplit
+from .split_registry import GroupedSplit, grouped_split_manifest_checksum
 
 
 metadata = MetaData()
@@ -76,6 +76,17 @@ class SplitStore:
             if row is not None:
                 if row.purged_at is not None:
                     raise Conflict("expired split IDs are tombstoned and cannot be reused")
+                try:
+                    stored = GroupedSplit.model_validate(row.split_json)
+                except (TypeError, ValueError) as exc:
+                    raise Conflict("stored split failed digest validation") from exc
+                if (
+                    stored.tenant_id != tenant_id
+                    or stored.split_id != split.split_id
+                    or stored.manifest_sha256 != row.manifest_sha256
+                    or grouped_split_manifest_checksum(stored) != row.manifest_sha256
+                ):
+                    raise Conflict("stored split failed digest validation")
                 if row.manifest_sha256 != split.manifest_sha256:
                     raise Conflict("split ID already has different frozen assignments")
                 return row.split_json
@@ -99,6 +110,7 @@ class SplitStore:
             await set_tenant_context(connection, tenant_id)
             result = await connection.execute(
                 select(
+                    trajectory_splits.c.manifest_sha256,
                     trajectory_splits.c.split_json,
                     trajectory_splits.c.purged_at,
                 ).where(
@@ -112,9 +124,18 @@ class SplitStore:
             document = row.split_json
             if not isinstance(document, dict):
                 return None
-            families = set(document.get("train_source_families", ())) | set(
-                document.get("holdout_source_families", ())
-            )
+            try:
+                split = GroupedSplit.model_validate(document)
+            except (TypeError, ValueError):
+                return None
+            if (
+                split.tenant_id != tenant_id
+                or split.split_id != split_id
+                or split.manifest_sha256 != row.manifest_sha256
+                or grouped_split_manifest_checksum(split) != row.manifest_sha256
+            ):
+                return None
+            families = set(split.train_source_families) | set(split.holdout_source_families)
             if not families:
                 return None
             registered = set((await connection.execute(
