@@ -308,6 +308,15 @@ and legal approval. Its dry-run reports aged terminal payload candidates; apply
 replaces each payload with an immutable replay tombstone and preserves charge
 cap counters. Review candidate counts and digest bindings, and rehearse that the
 same claim returns 409 after purge. For VaultOps, also review
+`--vaultops-release-retention-days TENANT=DAYS` only after the owner approves
+the release-evaluation horizon. Dry-run first; apply scrubs only expired
+terminal evaluations that are not in the active routing stack and preserves a
+no-reuse tombstone. Expired active evaluations and pending provider operations
+remain intact and make the report `review_required`. The purge redacts matching
+evaluation references in routing history but retains its chronology; this
+command does not apply a separate expiry to history events. Review candidate
+and purged counts/digests before applying.
+For VaultOps, also review
 `--vaultops-case-exposure-retention-days TENANT=DAYS` after the owner approves
 the no-resample horizon. The purge hashes candidate reservation identities and
 uses compare-and-delete; once expired, a case may enter a later evaluation.

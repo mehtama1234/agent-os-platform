@@ -1092,3 +1092,12 @@ compilation and whitespace checks passed; tests were not run.
 and legacy-unbound candidate counts/digests in the top-level restore report,
 matching the M4 operator runbook's review instructions. Python compilation and
 whitespace checks passed; restore execution was not run.
+
+**M3 VaultOps release-evaluation retention (ADR-090):** the owner retention
+sweep now accepts an explicit per-tenant horizon and dry-runs/applies cleanup of
+expired terminal release evaluations. Active releases and pending operations
+remain untouched and require review; purged evaluations retain compact
+no-reuse tombstones, while history and invalidation references are redacted.
+This does not expire the routing event chronology itself or change hosted route
+gates. Python compilation, CLI help, and whitespace checks passed; tests and a
+live database rehearsal were not run.

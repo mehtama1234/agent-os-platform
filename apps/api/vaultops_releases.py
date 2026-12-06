@@ -1,6 +1,7 @@
 """Tenant-local, read-only routing releases. The rules queue remains the recovery path."""
 
 from datetime import datetime, timezone
+import hashlib
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -129,6 +130,206 @@ def empty_state():
         revision=0, stack=[], revoked_checkpoints=[], revoked_sources=[], history=[],
         invalidations=[],
     )
+
+
+async def purge_expired_release_evaluations(
+    engine,
+    tenant_id: str,
+    *,
+    retention_days: int | None,
+    now: datetime | None = None,
+    apply: bool = False,
+) -> dict:
+    """Scrub expired terminal evaluations while preserving active releases and IDs."""
+    if retention_days is None:
+        return {
+            "status": "not_configured",
+            "mode": "apply" if apply else "dry_run",
+            "detail": "Tenant-specific VaultOps release retention is required",
+        }
+    if type(retention_days) is not int or not 1 <= retention_days <= 36500:
+        return {
+            "status": "review_required",
+            "mode": "apply" if apply else "dry_run",
+            "error": "invalid_retention_days",
+        }
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("release retention time must include a timezone")
+    current = current.astimezone(timezone.utc)
+    cutoff = current.timestamp() - retention_days * 86400
+    candidates = []
+    active_expired = 0
+    pending_expired = 0
+    invalid_evaluation_metadata = 0
+    state_invalid = False
+    scrubbed_history = 0
+    async with engine.begin() as connection:
+        await set_tenant_context(connection, tenant_id)
+        state_row = (await connection.execute(
+            select(records.c.revision, records.c.document)
+            .where(records.c.tenant == tenant_id, records.c.id == KEY)
+            .with_for_update()
+        )).first()
+        state = state_row.document if state_row else None
+        active_ids = set()
+        if state_row:
+            if (
+                not isinstance(state, dict)
+                or type(state.get("revision")) is not int
+                or state["revision"] < 0
+                or state["revision"] != state_row.revision
+                or not isinstance(state.get("stack"), list)
+                or any(
+                    not isinstance(ref, dict)
+                    or not isinstance(ref.get("evaluation_id"), str)
+                    for ref in state.get("stack", [])
+                )
+                or not isinstance(state.get("history"), list)
+                or not isinstance(state.get("invalidations", []), list)
+                or any(not isinstance(event, dict) for event in state.get("history", []))
+                or any(not isinstance(event, dict) for event in state.get("invalidations", []))
+            ):
+                state_invalid = True
+            else:
+                active_ids = {
+                    ref.get("evaluation_id")
+                    for ref in state["stack"]
+                    if isinstance(ref, dict) and isinstance(ref.get("evaluation_id"), str)
+                }
+        rows = (await connection.execute(
+            select(records.c.id, records.c.revision, records.c.document)
+            .where(
+                records.c.tenant == tenant_id,
+                records.c.id.like("release-%"),
+            )
+            .order_by(records.c.id)
+            .with_for_update()
+        )).all()
+        for row in rows:
+            document = row.document
+            if isinstance(document, dict) and document.get("payload_purged"):
+                continue
+            if not isinstance(document, dict):
+                invalid_evaluation_metadata += 1
+                continue
+            created_at = document.get("created_at")
+            try:
+                created = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+                if created.tzinfo is None or created.utcoffset() is None:
+                    raise ValueError("release evaluation timestamp lacks timezone")
+                timestamp = created.astimezone(timezone.utc).timestamp()
+            except (AttributeError, TypeError, ValueError, OverflowError):
+                invalid_evaluation_metadata += 1
+                continue
+            if timestamp > cutoff:
+                continue
+            evaluation_id = document.get("evaluation_id")
+            if not isinstance(evaluation_id, str) or row.id != "release-" + evaluation_id:
+                invalid_evaluation_metadata += 1
+                continue
+            if document.get("status") == "pending":
+                pending_expired += 1
+            elif document.get("status") not in {"eligible", "rejected"}:
+                invalid_evaluation_metadata += 1
+            elif evaluation_id in active_ids:
+                active_expired += 1
+            else:
+                candidates.append((row, evaluation_id, document))
+
+        blocked_by_state = state_invalid and bool(candidates)
+        if apply and not blocked_by_state:
+            purged_ids = {evaluation_id for _row, evaluation_id, _doc in candidates}
+            purged_at = current.isoformat()
+            for row, evaluation_id, document in candidates:
+                tombstone = {
+                    "evaluation_id": evaluation_id,
+                    "tenant_id": tenant_id,
+                    "status": "purged",
+                    "payload_purged": True,
+                    "payload_purged_at": purged_at,
+                    "purge_reason_code": "retention_expired",
+                    "release_payload_sha256": digest(document),
+                }
+                result = await connection.execute(
+                    update(records)
+                    .where(
+                        records.c.tenant == tenant_id,
+                        records.c.id == row.id,
+                        records.c.revision == row.revision,
+                    )
+                    .values(revision=row.revision + 1, document=tombstone)
+                )
+                if result.rowcount != 1:
+                    raise RuntimeError("VaultOps release retention lost an evaluation race")
+            if purged_ids:
+                if state_row:
+                    for event in state["history"]:
+                        changed = False
+                        target = event.get("target_id")
+                        if isinstance(target, str) and target in purged_ids:
+                            event["target_id"] = "sha256:" + digest(target)
+                            event["target_redacted"] = True
+                            event["reason"] = "retention_expired"
+                            changed = True
+                        active_id = event.get("active")
+                        if isinstance(active_id, str) and active_id in purged_ids:
+                            event["active"] = None
+                            changed = True
+                        if changed:
+                            scrubbed_history += 1
+                    for invalidation in state.get("invalidations", []):
+                        evaluation_id = invalidation.get("evaluation_id")
+                        if isinstance(evaluation_id, str) and evaluation_id in purged_ids:
+                            invalidation["evaluation_id"] = "sha256:" + digest(evaluation_id)
+                    state["revision"] += 1
+                    result = await connection.execute(
+                        update(records)
+                        .where(
+                            records.c.tenant == tenant_id,
+                            records.c.id == KEY,
+                            records.c.revision == state_row.revision,
+                        )
+                        .values(revision=state_row.revision + 1, document=state)
+                    )
+                    if result.rowcount != 1:
+                        raise RuntimeError("VaultOps release retention lost a state race")
+                else:
+                    # Materialize a revision so a concurrently loaded empty state
+                    # cannot promote one of the just-purged evaluations afterward.
+                    state = empty_state()
+                    state["revision"] = 1
+                    await connection.execute(
+                        insert(records).values(
+                            tenant=tenant_id,
+                            id=KEY,
+                            revision=1,
+                            document=state,
+                        )
+                    )
+
+    candidate_ids = sorted(evaluation_id for _row, evaluation_id, _doc in candidates)
+    purged_ids = candidate_ids if apply and not blocked_by_state else []
+    status = (
+        "review_required"
+        if invalid_evaluation_metadata or pending_expired or active_expired or blocked_by_state or state_invalid
+        else "complete"
+    )
+    return {
+        "status": status,
+        "mode": "apply" if apply else "dry_run",
+        "retention_days": retention_days,
+        "cutoff": datetime.fromtimestamp(cutoff, timezone.utc).isoformat(),
+        "candidate_count": len(candidate_ids),
+        "candidate_ids_sha256": hashlib.sha256("\n".join(candidate_ids).encode()).hexdigest(),
+        "purged_count": len(purged_ids),
+        "purged_ids_sha256": hashlib.sha256("\n".join(purged_ids).encode()).hexdigest(),
+        "active_expired_retained": active_expired,
+        "pending_expired_retained": pending_expired,
+        "invalid_or_missing_evaluation_metadata": invalid_evaluation_metadata,
+        "routing_history_events_redacted": scrubbed_history if apply else 0,
+        "state_malformed": state_invalid,
+    }
 
 
 async def scrub_release_artifacts_for_job(journal, tenant_id: str, job_id: str, reason: str) -> None:
@@ -377,7 +578,7 @@ def release_routes(
         "/evaluations",
         responses={
             **change_errors,
-            410: {"model": PilotError, "description": "Release evaluation was purged after source revocation"},
+            410: {"model": PilotError, "description": "Release evaluation payload was purged after retention expiry or source revocation"},
             503: {
                 "model": PilotError,
                 "description": "Sampler unavailable or hosted scoring is disabled until purpose-specific consent is enforced.",
@@ -455,7 +656,7 @@ def release_routes(
             existing = await record(owner, key)
         version, attempt = existing
         if attempt.get("payload_purged"):
-            raise HTTPException(410, "Release evaluation payload was purged after source revocation")
+            raise HTTPException(410, "Release evaluation payload was purged after retention expiry or source revocation")
         if attempt["intent"] != identity:
             raise HTTPException(409, "Evaluation ID belongs to another request")
         if attempt["status"] != "pending":
@@ -524,7 +725,7 @@ def release_routes(
         "/evaluations/{evaluation_id}",
         responses={
             **manager_errors,
-            410: {"model": PilotError, "description": "Release evaluation was purged after source revocation"},
+            410: {"model": PilotError, "description": "Release evaluation payload was purged after retention expiry or source revocation"},
             503: {
                 "model": PilotError,
                 "description": "Hosted evaluation access is disabled until purpose-specific consent is enforced",
@@ -539,7 +740,7 @@ def release_routes(
         response.headers["Cache-Control"] = "no-store"
         evaluation = (await record(auth[0], "release-" + evaluation_id))[1]
         if evaluation.get("payload_purged"):
-            raise HTTPException(410, "Release evaluation payload was purged after source revocation")
+            raise HTTPException(410, "Release evaluation payload was purged after retention expiry or source revocation")
         return evaluation
 
     @router.post("/changes", response_model=ReleaseState, responses=change_errors)
