@@ -182,6 +182,27 @@ def test_linked_bundle_reads_recheck_exact_active_purpose_grants(tmp_path, monke
         db_path=tmp_path / "forgeproof-linked-list.sqlite3",
         retention_days_by_tenant={tenant_id: 30},
     )
+    with cage._connect(tenant_id) as connection:
+        connection.execute(
+            "INSERT INTO source_family_registrations "
+            "(tenant_id, source_family_id, authority_ref, authority_sha256, "
+            "registered_by, registered_at, registration_sha256) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                tenant_id, "family-synthetic", "fixture-authority", "b" * 64,
+                "fixture-operator", "2026-01-01T00:00:00+00:00", "c" * 64,
+            ),
+        )
+        connection.execute(
+            "INSERT INTO source_family_members "
+            "(tenant_id, source_family_id, product, record_id, record_digest, "
+            "record_version, source_ref, source_sha256) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                tenant_id, "family-synthetic", "forgeproof", "synthetic-source",
+                source_sha256, "v1", source_ref, source_sha256,
+            ),
+        )
     task = cage.list_tasks()[0]
     cage.verify_patch(
         tenant_id,
