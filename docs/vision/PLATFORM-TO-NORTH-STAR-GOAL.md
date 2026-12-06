@@ -973,3 +973,11 @@ and contribute costs without implying finance adjudication. The study and ledger
 limits now align at 128 source-eligible cases. Omitted row identities, external
 authority, adjudicator independence, and submitted costs remain unverified; the
 hosted gate stays closed.
+
+**M3 VaultOps recovery telemetry retention (ADR-088):** the owner-run purge now
+supports an explicit tenant horizon for recovery-attempt metadata, selecting
+only old records attached to terminal intents with expired leases and
+consistent outcomes. Pending, orphaned, or malformed records remain for review. Refund
+intent payloads, idempotency state, and charge-cap counters are preserved;
+their retention still needs accounting/legal and provider-readback policy.
+Hosted write qualification and external-copy deletion remain unverified.

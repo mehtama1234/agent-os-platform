@@ -270,8 +270,12 @@ evidenced.
 
 Run `python3 -m scripts.purge_vaultops_retention`,
 `python3 -m scripts.purge_purpose_consent_uses --tenant-id TENANT`, and each
-applicable owner purge in dry-run mode first. Review candidate counts and
-digest bindings. For VaultOps, also review
+applicable owner purge in dry-run mode first. Configure
+`--vaultops-recovery-retention-days TENANT=DAYS` only after the owner approves
+the horizon; without it, the combined report remains `not_configured`. This
+purges recovery-attempt telemetry only for terminal intents with expired leases
+and leaves refund intent/idempotency and charge-cap state intact. Review
+candidate counts and digest bindings. For VaultOps, also review
 `consent_bound_receipts_candidates` and its ID digest,
 `consent_bound_receipts_review_required`, and its review-candidate digest.
 Apply tombstones receipts bound to expired or withdrawn exact grants even when
