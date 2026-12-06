@@ -1020,3 +1020,13 @@ the same check runs on both sides of grant creation. This bounds oversized
 claim payload work on the narrowly released, authenticated preparation path.
 Static compilation and `git diff --check` pass; tests were not run. Hosted data
 authority and partner evidence remain unverified.
+
+**M3 case-exposure retention (working increment):** tenant-local VaultOps
+no-resample reservations now record an adoption/creation timestamp. The owner
+purge accepts an explicit per-tenant horizon and compare-deletes only expired
+reservations, allowing reuse only after that approved period; unconfigured
+policy and malformed timestamps remain unresolved. A migration timestamps
+legacy reservations at adoption time, and the retention inventory, M4 runbook,
+and external-dependency plan now include this store. Static compilation and
+offline migration SQL generation, CLI help, Python compilation, and
+`git diff --check` pass; repository tests were not run.

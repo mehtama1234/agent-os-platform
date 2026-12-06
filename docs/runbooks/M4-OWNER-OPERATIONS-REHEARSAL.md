@@ -303,6 +303,11 @@ and legal approval. Its dry-run reports aged terminal payload candidates; apply
 replaces each payload with an immutable replay tombstone and preserves charge
 cap counters. Review candidate counts and digest bindings, and rehearse that the
 same claim returns 409 after purge. For VaultOps, also review
+`--vaultops-case-exposure-retention-days TENANT=DAYS` after the owner approves
+the no-resample horizon. The purge hashes candidate reservation identities and
+uses compare-and-delete; once expired, a case may enter a later evaluation.
+Confirm that the chosen horizon meets the study's contamination-prevention
+period before applying. For VaultOps, also review
 `consent_bound_receipts_candidates` and its ID digest,
 `consent_bound_receipts_review_required`, and its review-candidate digest.
 Apply tombstones receipts bound to expired or withdrawn exact grants even when

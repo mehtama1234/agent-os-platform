@@ -23,6 +23,7 @@ from packages.core.database import (
     fast_loop_patches,
     product_artifact_tombstones,
     records,
+    vaultops_case_exposures,
     source_family_registrations,
     source_family_members,
     source_family_withdrawals,
@@ -1512,4 +1513,90 @@ async def purge_expired_trajectory_artifacts(
         "invalid_or_missing_split_lineage": invalid_split,
         "changed_during_purge": changed,
         "mode": "apply" if apply else "dry_run",
+    }
+
+
+async def purge_expired_vaultops_case_exposures(
+    engine,
+    tenant_id: str,
+    *,
+    retention_days: int | None = None,
+    now: datetime | None = None,
+    apply: bool = False,
+) -> dict:
+    """Expire tenant-local no-resample reservations under an approved horizon."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("purge time must include a timezone")
+    current = current.astimezone(timezone.utc)
+    if retention_days is not None and (
+        type(retention_days) is not int or not 1 <= retention_days <= 36500
+    ):
+        raise ValueError("VaultOps case-exposure retention days must be between 1 and 36500")
+
+    async with engine.connect() as conn:
+        await set_tenant_context(conn, tenant_id)
+        rows = (await conn.execute(
+            select(
+                vaultops_case_exposures.c.family,
+                vaultops_case_exposures.c.created_at,
+            ).where(vaultops_case_exposures.c.tenant == tenant_id)
+        )).all()
+
+    candidates: list[tuple[str, str]] = []
+    invalid_created_at = 0
+    missing_policy = len(rows) if retention_days is None else 0
+    if retention_days is not None:
+        for row in rows:
+            try:
+                created_at = datetime.fromisoformat(row.created_at)
+                if created_at.tzinfo is None or created_at.utcoffset() is None:
+                    raise ValueError("exposure creation time has no timezone")
+            except (TypeError, ValueError):
+                invalid_created_at += 1
+                continue
+            deadline = created_at.astimezone(timezone.utc) + timedelta(days=retention_days)
+            if deadline <= current:
+                candidates.append((row.family, row.created_at))
+
+    purged: list[str] = []
+    changed = 0
+    if apply:
+        for family, created_at in candidates:
+            async with engine.begin() as conn:
+                await set_tenant_context(conn, tenant_id)
+                deleted = await conn.execute(
+                    delete(vaultops_case_exposures).where(
+                        vaultops_case_exposures.c.tenant == tenant_id,
+                        vaultops_case_exposures.c.family == family,
+                        vaultops_case_exposures.c.created_at == created_at,
+                    ).returning(vaultops_case_exposures.c.family)
+                )
+                if deleted.scalar_one_or_none() is None:
+                    changed += 1
+                else:
+                    purged.append(family)
+
+    hash_ids = lambda values: sha256(
+        json.dumps(sorted(values), separators=(",", ":")).encode()
+    ).hexdigest()
+    return {
+        "status": (
+            "review_required"
+            if invalid_created_at or changed
+            else "not_configured"
+            if missing_policy
+            else "complete"
+        ),
+        "tenant_id": tenant_id,
+        "mode": "apply" if apply else "dry_run",
+        "scanned": len(rows),
+        "retention_days": retention_days,
+        "expired_candidates": len(candidates),
+        "candidate_family_ids_sha256": hash_ids([family for family, _ in candidates]),
+        "purged": len(purged),
+        "purged_family_ids_sha256": hash_ids(purged),
+        "missing_policy": missing_policy,
+        "invalid_created_at": invalid_created_at,
+        "changed_during_purge": changed,
     }

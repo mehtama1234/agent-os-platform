@@ -48,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "f01d9a7c2e46"
+SCHEMA_REVISION = "2a4c6e8b0d1f"
 
 metadata = MetaData()
 records = Table(
@@ -58,6 +58,15 @@ records = Table(
     Column("id", String, primary_key=True),
     Column("revision", Integer, nullable=False),
     Column("document", JSON, nullable=False),
+)
+
+vaultops_case_exposures = Table(
+    "vaultops_case_exposures",
+    metadata,
+    Column("tenant", String, nullable=False),
+    Column("family", String, nullable=False),
+    Column("created_at", String(40)),
+    PrimaryKeyConstraint("tenant", "family"),
 )
 
 closed_loop_cycles = Table(

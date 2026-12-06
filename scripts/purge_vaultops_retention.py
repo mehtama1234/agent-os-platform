@@ -22,6 +22,7 @@ from apps.api.tito_retention import (
 )
 from apps.api.vaultops_studies import purge_expired_studies
 from apps.api.telemetry import purge_legacy_study_telemetry
+from packages.plane3_flywheel.retention import purge_expired_vaultops_case_exposures
 from apps.api.vaultops_write_retention import (
     purge_vaultops_intents,
     purge_vaultops_recovery_attempts,
@@ -51,6 +52,7 @@ async def run_purge(
     legacy_study_telemetry_retention_days: dict[str, int] | None = None,
     vaultops_recovery_retention_days: dict[str, int] | None = None,
     vaultops_intent_retention_days: dict[str, int] | None = None,
+    vaultops_case_exposure_retention_days: dict[str, int] | None = None,
 ) -> dict:
     journal = Journal(database_url)
     purpose_consents = PurposeConsentLedger(database_url)
@@ -63,6 +65,7 @@ async def run_purge(
     legacy_study_telemetry_retention_days = legacy_study_telemetry_retention_days or {}
     vaultops_recovery_retention_days = vaultops_recovery_retention_days or {}
     vaultops_intent_retention_days = vaultops_intent_retention_days or {}
+    vaultops_case_exposure_retention_days = vaultops_case_exposure_retention_days or {}
     reports = []
     try:
         await journal.open()
@@ -101,6 +104,14 @@ async def run_purge(
                     journal.engine,
                     tenant_id,
                     apply=apply,
+                )
+                report["vaultops_case_exposures"] = (
+                    await purge_expired_vaultops_case_exposures(
+                        journal.engine,
+                        tenant_id,
+                        retention_days=vaultops_case_exposure_retention_days.get(tenant_id),
+                        apply=apply,
+                    )
                 )
                 report["closed_loop_outcome_evidence"] = await purge_closed_loop_outcome_evidence(
                     journal.engine,
@@ -210,6 +221,8 @@ async def run_purge(
         or report.get("product_artifacts", {}).get("lineage_review", {}).get("status")
         == "review_required"
         or report.get("purpose_bound_runs", {}).get("status") == "review_required"
+        or report.get("vaultops_case_exposures", {}).get("status")
+        in {"review_required", "not_configured"}
         or report.get("closed_loop_outcome_evidence", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("legacy_study_telemetry", {}).get("status")
@@ -248,6 +261,7 @@ async def run_purge(
             "unbound legacy VaultOps telemetry totals older than an explicit per-tenant horizon from migration time",
             "terminal VaultOps recovery-attempt telemetry older than an explicit per-tenant horizon",
             "terminal VaultOps intent payloads older than an explicit per-tenant horizon, replaced with no-replay identity tombstones while charge-cap counters are preserved",
+            "tenant VaultOps case exposure reservations older than an explicit per-tenant horizon; after expiry the no-resample reservation is removed",
         ],
         "excluded_scope": [
             "other run_journal keys and application tables",
@@ -328,6 +342,12 @@ def main() -> int:
         metavar="TENANT=DAYS",
         help="Approved per-tenant horizon for terminal VaultOps intent payloads; replay identity tombstones and charge-cap counters are retained.",
     )
+    parser.add_argument(
+        "--vaultops-case-exposure-retention-days",
+        action="append",
+        metavar="TENANT=DAYS",
+        help="Approved per-tenant horizon for case-family no-resample reservations; may be repeated.",
+    )
     args = parser.parse_args()
     raw_tenants = os.getenv("AGENT_TENANT_KEYS", "")
     database_url = os.getenv("DATABASE_URL", "")
@@ -390,6 +410,14 @@ def main() -> int:
             if tenant_id in intent_retention:
                 parser.error("--vaultops-intent-retention-days cannot repeat a tenant")
             intent_retention[tenant_id] = int(raw_days)
+        case_exposure_retention = {}
+        for item in args.vaultops_case_exposure_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id.strip() or not raw_days.isdigit():
+                parser.error("--vaultops-case-exposure-retention-days must use TENANT=DAYS")
+            if tenant_id in case_exposure_retention:
+                parser.error("--vaultops-case-exposure-retention-days cannot repeat a tenant")
+            case_exposure_retention[tenant_id] = int(raw_days)
         try:
             forgeproof_retention = json.loads(
                 os.getenv("FORGEPROOF_RETENTION_DAYS", "{}")
@@ -423,6 +451,7 @@ def main() -> int:
         or set(legacy_telemetry_retention) - set(tenants)
         or set(recovery_retention) - set(tenants)
         or set(intent_retention) - set(tenants)
+        or set(case_exposure_retention) - set(tenants)
     ):
         parser.error(
             "retention tenant keys must exist in AGENT_TENANT_KEYS"
@@ -441,6 +470,7 @@ def main() -> int:
                 legacy_study_telemetry_retention_days=legacy_telemetry_retention,
                 vaultops_recovery_retention_days=recovery_retention,
                 vaultops_intent_retention_days=intent_retention,
+                vaultops_case_exposure_retention_days=case_exposure_retention,
             )
         )
     except Exception as exc:

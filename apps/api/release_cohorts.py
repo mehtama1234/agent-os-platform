@@ -1,21 +1,19 @@
 """Reserve tenant-local case families before a model sees evaluation inputs."""
 
+from datetime import datetime, timezone
+
 from fastapi import HTTPException
-from sqlalchemy import Column, String, Table, insert, select
+from sqlalchemy import insert, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from packages.core.database import metadata, records, set_tenant_context
+from packages.core.database import (
+    records,
+    set_tenant_context,
+    vaultops_case_exposures as exposures,
+)
 from packages.plane1_execution.tool_dispatch import digest
 from .shadow_reviews import events
-
-exposures = Table(
-    "vaultops_case_exposures",
-    metadata,
-    Column("tenant", String, primary_key=True),
-    Column("family", String, primary_key=True),
-)
-
 
 def families(report, *, require_independent):
     keys = set()
@@ -42,6 +40,7 @@ def families(report, *, require_independent):
 
 
 async def reserve(engine, owner, report, *, attempt=None):
+    now = datetime.now(timezone.utc)
     keys = families(report, require_independent=attempt is not None)
     constructor = sqlite_insert if engine.dialect.name == "sqlite" else postgres_insert
     async with engine.begin() as conn:
@@ -123,7 +122,10 @@ async def reserve(engine, owner, report, *, attempt=None):
         for start in range(0, len(keys), 200):
             chunk = keys[start : start + 200]
             stmt = constructor(exposures).values(
-                [dict(tenant=owner, family=k) for k in chunk]
+                [
+                    dict(tenant=owner, family=k, created_at=now.isoformat())
+                    for k in chunk
+                ]
             )
             added = await conn.scalars(
                 stmt.on_conflict_do_nothing().returning(exposures.c.family)
