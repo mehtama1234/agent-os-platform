@@ -33,6 +33,8 @@ services:
         sync: false
       - key: VAULTOPS_STUDY_REVIEWERS
         sync: false
+      - key: VAULTOPS_COHORT_SOURCE_OWNERS
+        sync: false
       - key: VAULTOPS_RELEASE_OPERATORS
         sync: false
       - key: AGENT_PURPOSE_GRANTORS

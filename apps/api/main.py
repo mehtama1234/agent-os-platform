@@ -554,6 +554,24 @@ def create_app(url=None, access=None):
             raise ValueError(
                 "Finance adjudicators must use separate identities from routing reviewers"
             )
+    source_coverage_owners = parse_json_mapping(
+        os.getenv("VAULTOPS_COHORT_SOURCE_OWNERS", "{}"),
+        "VAULTOPS_COHORT_SOURCE_OWNERS",
+    )
+    validate_reviewer_config(
+        tokens,
+        source_coverage_owners,
+        role_name="source coverage owner",
+        setting_name="VAULTOPS_COHORT_SOURCE_OWNERS",
+    )
+    for owner, coverage_owners in source_coverage_owners.items():
+        if set(coverage_owners) & (
+            set(blind_reviewers.get(owner, []))
+            | set(finance_adjudicators.get(owner, []))
+        ):
+            raise ValueError(
+                "Source coverage owners must use separate identities from routing reviewers and finance adjudicators"
+            )
     source_family_registry = SourceFamilyRegistry(journal.engine)
     evidence_verifier = TrajectoryEvidenceVerifier(
         journal.engine,
@@ -2060,6 +2078,7 @@ def create_app(url=None, access=None):
             purpose_consents,
             adjudication_receipts,
             finance_adjudicators,
+            source_coverage_owners,
         )
     )
 

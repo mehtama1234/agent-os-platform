@@ -1708,7 +1708,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -1819,7 +1819,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -1932,7 +1932,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2051,7 +2051,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2170,7 +2170,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2289,7 +2289,127 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '404':
+          description: Study unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '409':
+          description: Cohort, evidence or revision conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '410':
+          description: Study retention or source consent is unavailable
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '503':
+          description: Hosted study data handling is disabled until purpose-specific consent is enforced
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/vaultops/studies/{study_id}/source-coverage:
+    post:
+      tags:
+      - VaultOps blinded studies
+      summary: Attest Source Coverage
+      operationId: attest_source_coverage_v1_vaultops_studies__study_id__source_coverage_post
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: study_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+          title: Study Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCoverageSubmission'
+      responses:
+        '200':
+          description: Successful Response
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceCoverageAttestation'
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped study evidence and adjudications.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2402,7 +2522,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2522,7 +2642,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2649,7 +2769,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2762,7 +2882,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -2875,7 +2995,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PilotError'
         '403':
-          description: Study role, source tenant, or registered source family authorization required
+          description: Study role, tenant, or configured source authorization required
           headers:
             Cache-Control:
               description: Prevents caching tenant-scoped study evidence and adjudications.
@@ -8878,6 +8998,159 @@ components:
       - adjudicated_cases
       - missing_cases
       title: FinanceOutcomeCoverage
+    OmittedCaseCount:
+      properties:
+        reason:
+          type: string
+          enum:
+          - source_join_unmatched
+          - required_fields_missing
+          - source_import_failure
+          - other_predeclared
+          title: Reason
+        count:
+          type: integer
+          maximum: 1000000.0
+          minimum: 1.0
+          title: Count
+      additionalProperties: false
+      type: object
+      required:
+      - reason
+      - count
+      title: OmittedCaseCount
+    SourceCoverageSubmission:
+      properties:
+        source_query_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Source Query Sha256
+        evidence_manifest_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Evidence Manifest Sha256
+        source_window_start:
+          type: string
+          format: date-time
+          title: Source Window Start
+        source_window_end:
+          type: string
+          format: date-time
+          title: Source Window End
+        source_cutoff:
+          type: string
+          format: date-time
+          title: Source Cutoff
+        eligible_cases:
+          type: integer
+          maximum: 1000000.0
+          minimum: 1.0
+          title: Eligible Cases
+        selection_method:
+          type: string
+          const: consecutive
+          title: Selection Method
+        omitted_cases_by_reason:
+          items:
+            $ref: '#/components/schemas/OmittedCaseCount'
+          type: array
+          maxItems: 16
+          title: Omitted Cases By Reason
+        expected_revision:
+          type: integer
+          minimum: 0.0
+          title: Expected Revision
+      additionalProperties: false
+      type: object
+      required:
+      - source_query_sha256
+      - evidence_manifest_sha256
+      - source_window_start
+      - source_window_end
+      - source_cutoff
+      - eligible_cases
+      - selection_method
+      - omitted_cases_by_reason
+      - expected_revision
+      title: SourceCoverageSubmission
+    SourceCoverageAttestation:
+      properties:
+        source_query_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Source Query Sha256
+        evidence_manifest_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Evidence Manifest Sha256
+        source_window_start:
+          type: string
+          format: date-time
+          title: Source Window Start
+        source_window_end:
+          type: string
+          format: date-time
+          title: Source Window End
+        source_cutoff:
+          type: string
+          format: date-time
+          title: Source Cutoff
+        eligible_cases:
+          type: integer
+          maximum: 1000000.0
+          minimum: 1.0
+          title: Eligible Cases
+        selection_method:
+          type: string
+          const: consecutive
+          title: Selection Method
+        omitted_cases_by_reason:
+          items:
+            $ref: '#/components/schemas/OmittedCaseCount'
+          type: array
+          maxItems: 16
+          title: Omitted Cases By Reason
+        enrolled_cases:
+          type: integer
+          title: Enrolled Cases
+        omitted_cases_after_eligibility:
+          type: integer
+          title: Omitted Cases After Eligibility
+        attested_by:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Attested By
+        attested_at:
+          type: string
+          format: date-time
+          title: Attested At
+        submission_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Submission Sha256
+        attestation_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Attestation Sha256
+      additionalProperties: false
+      type: object
+      required:
+      - source_query_sha256
+      - evidence_manifest_sha256
+      - source_window_start
+      - source_window_end
+      - source_cutoff
+      - eligible_cases
+      - selection_method
+      - omitted_cases_by_reason
+      - enrolled_cases
+      - omitted_cases_after_eligibility
+      - attested_by
+      - attested_at
+      - submission_sha256
+      - attestation_sha256
+      title: SourceCoverageAttestation
     StudyResults:
       properties:
         study_id:
@@ -8917,6 +9190,10 @@ components:
         finance_outcome_coverage:
           anyOf:
           - $ref: '#/components/schemas/FinanceOutcomeCoverage'
+          - type: 'null'
+        source_coverage:
+          anyOf:
+          - $ref: '#/components/schemas/SourceCoverageAttestation'
           - type: 'null'
       additionalProperties: false
       type: object
@@ -9253,6 +9530,18 @@ components:
           items:
             $ref: '#/components/schemas/StudyResultCase'
           type: array
+        finance_outcomes:
+          items:
+            $ref: '#/components/schemas/FinanceOutcomeReceipt'
+          type: array
+        finance_outcome_coverage:
+          anyOf:
+          - $ref: '#/components/schemas/FinanceOutcomeCoverage'
+          - type: 'null'
+        source_coverage:
+          anyOf:
+          - $ref: '#/components/schemas/SourceCoverageAttestation'
+          - type: 'null'
         exported_at:
           type: string
           format: date-time

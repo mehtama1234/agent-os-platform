@@ -952,3 +952,12 @@ before the study is persisted, and rejects withdrawn families. Synthetic local
 enrollment remains available. This prevents hosted studies from entering a
 receipt lifecycle with a missing family record; it does not verify completeness,
 consecutive sampling, or external authority.
+
+**M5 source denominator accounting (ADR-086):** a separately configured partner
+source-coverage owner can now record the source query/evidence-manifest digests,
+time window and cutoff, consecutive method, eligible case count, and omission
+reason counts before sealing. The API enforces that omission totals reconcile
+eligible minus enrolled cases, and seals only after the owner attestation exists
+with a distinct coordinator. Results and exports preserve that minimized
+attestation. This is repository-side accounting, not independently verified
+source completeness or partner authority; hosted study routes remain held.

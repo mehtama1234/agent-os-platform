@@ -213,6 +213,69 @@ def validate_live_env(
         "reviewer_count": reviewer_count,
     }
 
+    raw_coverage_owners = env.get("VAULTOPS_COHORT_SOURCE_OWNERS", "").strip()
+    coverage_owners_ok = True
+    coverage_owner_count = 0
+    coverage_owners: dict[str, Any] = {}
+    if raw_coverage_owners:
+        try:
+            coverage_owners = parse_json_mapping(
+                raw_coverage_owners, "VAULTOPS_COHORT_SOURCE_OWNERS"
+            )
+        except ValueError as exc:
+            coverage_owners_ok = False
+            errors.append(str(exc))
+        else:
+            for owner, names in coverage_owners.items():
+                if (
+                    not isinstance(names, list)
+                    or any(not isinstance(name, str) for name in names)
+                    or len(names) != len(set(names))
+                ):
+                    coverage_owners_ok = False
+                    errors.append(
+                        f"VAULTOPS_COHORT_SOURCE_OWNERS['{owner}'] must be a list of unique operator names"
+                    )
+                    continue
+                coverage_owner_count += len(names)
+            if coverage_owners_ok and tokens:
+                try:
+                    validate_reviewer_config(
+                        tokens,
+                        coverage_owners,
+                        role_name="source coverage owner",
+                        setting_name="VAULTOPS_COHORT_SOURCE_OWNERS",
+                    )
+                except ValueError as exc:
+                    coverage_owners_ok = False
+                    errors.append(str(exc))
+            elif coverage_owners_ok and not tokens:
+                coverage_owners_ok = False
+                errors.append(
+                    "VAULTOPS_COHORT_SOURCE_OWNERS requires valid AGENT_TENANT_KEYS"
+                )
+            for owner, names in coverage_owners.items():
+                if set(names) & set(reviewers.get(owner, [])):
+                    coverage_owners_ok = False
+                    errors.append(
+                        f"Source coverage owner credentials for tenant '{owner}' must be separate from routing reviewers"
+                    )
+    elif mode == "live":
+        coverage_owners_ok = False
+        errors.append(
+            "VAULTOPS_COHORT_SOURCE_OWNERS is required for hosted M5 study sealing"
+        )
+    else:
+        warnings.append(
+            "VAULTOPS_COHORT_SOURCE_OWNERS is not set; source denominator attestation is unavailable"
+        )
+
+    checks["cohort_source_owners"] = {
+        "ok": coverage_owners_ok,
+        "configured_tenants": len(coverage_owners),
+        "owner_count": coverage_owner_count,
+    }
+
     # 4. VAULTOPS_STUDY_RETENTION_DAYS & VAULTOPS_AUDIT_PAGE_SIZE
     retention_raw = env.get("VAULTOPS_STUDY_RETENTION_DAYS", "90").strip()
     page_size_raw = env.get("VAULTOPS_AUDIT_PAGE_SIZE", "100").strip()
@@ -383,19 +446,23 @@ async def _run_dry_run_smoke_async() -> dict[str, Any]:
     tenant_id = "pilot-tenant"
     coord_token = f"coord_{secrets.token_urlsafe(24)}"
     rev_token = f"rev_{secrets.token_urlsafe(24)}"
+    source_owner_token = f"source_{secrets.token_urlsafe(24)}"
     access = {
         tenant_id: {
             "pilot-coordinator": coord_token,
             "independent-reviewer": rev_token,
+            "partner-source-owner": source_owner_token,
         }
     }
     reviewers = {tenant_id: ["independent-reviewer"]}
+    source_coverage_owners = {tenant_id: ["partner-source-owner"]}
 
     managed_vars = (
         "AGENT_ENV",
         "AGENT_POLICY",
         "AGENT_TENANT_KEYS",
         "VAULTOPS_STUDY_REVIEWERS",
+        "VAULTOPS_COHORT_SOURCE_OWNERS",
         "VAULTOPS_STUDY_RETENTION_DAYS",
         "VAULTOPS_AUDIT_PAGE_SIZE",
         "DATABASE_URL",
@@ -414,6 +481,9 @@ async def _run_dry_run_smoke_async() -> dict[str, Any]:
             os.environ["AGENT_POLICY"] = "mock"
             os.environ["AGENT_TENANT_KEYS"] = json.dumps(access)
             os.environ["VAULTOPS_STUDY_REVIEWERS"] = json.dumps(reviewers)
+            os.environ["VAULTOPS_COHORT_SOURCE_OWNERS"] = json.dumps(
+                source_coverage_owners
+            )
             os.environ["VAULTOPS_STUDY_RETENTION_DAYS"] = "90"
             os.environ["VAULTOPS_AUDIT_PAGE_SIZE"] = "100"
             os.environ["DATABASE_URL"] = db_url

@@ -178,9 +178,15 @@ def validate_slo_alert_webhooks(webhooks, tenant_ids, threshold_tenants=None):
             raise ValueError("PILOT_SLO_ALERT_WEBHOOKS URLs must be clean HTTPS URLs")
 
 
-def validate_reviewer_config(tokens, reviewers):
+def validate_reviewer_config(
+    tokens,
+    reviewers,
+    *,
+    role_name="independent reviewer",
+    setting_name="VAULTOPS_STUDY_REVIEWERS",
+):
     if not isinstance(reviewers, dict):
-        raise ValueError("VAULTOPS_STUDY_REVIEWERS must map tenants to named reviewers")
+        raise ValueError(f"{setting_name} must map tenants to named {role_name}s")
     all_credentials = [
         key
         for grant in tokens.values()
@@ -199,7 +205,7 @@ def validate_reviewer_config(tokens, reviewers):
             )
         ):
             raise ValueError(
-                "Each independent reviewer needs a distinct named tenant credential"
+                f"Each {role_name} needs a distinct named tenant credential"
             )
 
 

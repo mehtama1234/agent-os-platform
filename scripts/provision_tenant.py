@@ -13,7 +13,12 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
-def build_payload(tenant_id: str, operators: list[str], release_operators: list[str]):
+def build_payload(
+    tenant_id: str,
+    operators: list[str],
+    release_operators: list[str],
+    cohort_source_owners: list[str] | None = None,
+):
     if not IDENTIFIER.fullmatch(tenant_id):
         raise ValueError("Tenant ID must be 1–64 safe letters, digits, dots, underscores, or hyphens")
     if not operators or len(operators) != len(set(operators)):
@@ -24,12 +29,20 @@ def build_payload(tenant_id: str, operators: list[str], release_operators: list[
         raise ValueError("At least one unique release operator is required")
     if not set(release_operators).issubset(operators):
         raise ValueError("Release operators must also be provisioned tenant operators")
+    cohort_source_owners = cohort_source_owners or []
+    if (
+        len(cohort_source_owners) != len(set(cohort_source_owners))
+        or any(not IDENTIFIER.fullmatch(name) for name in cohort_source_owners)
+        or not set(cohort_source_owners).issubset(operators)
+    ):
+        raise ValueError("Cohort source owners must be unique provisioned tenant operators")
     return {
         "tenant_id": tenant_id,
         "tenant_keys": {
             name: secrets.token_urlsafe(32) for name in operators
         },
         "release_operators": release_operators,
+        "cohort_source_owners": cohort_source_owners,
     }
 
 
@@ -63,6 +76,13 @@ def main(argv=None) -> int:
         "--release-operator", action="append", required=True, dest="release_operators"
     )
     parser.add_argument(
+        "--cohort-source-owner",
+        action="append",
+        default=[],
+        dest="cohort_source_owners",
+        help="Named tenant operator authorized to attest the M5 source denominator",
+    )
+    parser.add_argument(
         "--output",
         required=True,
         type=Path,
@@ -70,7 +90,12 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        payload = build_payload(args.tenant_id, args.operators, args.release_operators)
+        payload = build_payload(
+            args.tenant_id,
+            args.operators,
+            args.release_operators,
+            args.cohort_source_owners,
+        )
         path = write_secret_file(args.output, payload)
     except (OSError, ValueError) as exc:
         print(f"Provisioning failed: {exc}", file=sys.stderr)

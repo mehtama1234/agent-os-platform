@@ -46,6 +46,16 @@ source-system counts and reconciliation in the table below.
 
 Attach normalized source digests and the import manifest fingerprint. Record any mismatch between eligible, imported, adjudicated, and mature counts; explain every difference. A gap without a source-backed explanation makes the result inconclusive.
 
+The API can preserve a separate `source_coverage` attestation before sealing.
+The configured partner source-coverage owner records the source query digest,
+protected evidence-manifest digest, source window, eligible count, and reason
+counts for every post-eligibility omission. Omission counts must equal eligible
+cases minus enrolled cases, and the coordinator must be a different identity
+when sealing. The API labels this `attested_by`; it does not validate partner
+exports or independently prove query completeness, consecutive selection, or
+the claimed denominator. Keep the protected source evidence and independent
+review outside the API, and report a missing attestation as `not_available`.
+
 ## 3. Frozen comparisons
 
 The exact same held-out eligible cases must be scored for each track. Freeze policy versions, input fields, and thresholds before outcomes are opened.

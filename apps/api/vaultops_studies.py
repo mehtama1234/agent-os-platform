@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
@@ -83,6 +83,51 @@ class Protocol(Source):
     eligibility: Note
     cohort_ref: Identifier
     observations: list[Observation] = Field(min_length=1, max_length=128)
+
+
+class OmittedCaseCount(Source):
+    reason: Literal[
+        "source_join_unmatched",
+        "required_fields_missing",
+        "source_import_failure",
+        "other_predeclared",
+    ]
+    count: int = Field(strict=True, ge=1, le=1_000_000)
+
+
+class SourceCoverageDetails(Source):
+    source_query_sha256: Fingerprint
+    evidence_manifest_sha256: Fingerprint
+    source_window_start: AwareDatetime
+    source_window_end: AwareDatetime
+    source_cutoff: AwareDatetime
+    eligible_cases: int = Field(strict=True, ge=1, le=1_000_000)
+    selection_method: Literal["consecutive"]
+    omitted_cases_by_reason: list[OmittedCaseCount] = Field(max_length=16)
+
+    @model_validator(mode="after")
+    def validate_source_window_and_reasons(self):
+        if self.source_window_start >= self.source_window_end:
+            raise ValueError("source_window_start must precede source_window_end")
+        if self.source_cutoff < self.source_window_end:
+            raise ValueError("source_cutoff must be at or after source_window_end")
+        reasons = [item.reason for item in self.omitted_cases_by_reason]
+        if len(reasons) != len(set(reasons)):
+            raise ValueError("omission reasons must be unique")
+        return self
+
+
+class SourceCoverageSubmission(SourceCoverageDetails):
+    expected_revision: int = Field(strict=True, ge=0)
+
+
+class SourceCoverageAttestation(SourceCoverageDetails):
+    enrolled_cases: int
+    omitted_cases_after_eligibility: int
+    attested_by: Identifier
+    attested_at: JournalTimestamp
+    submission_sha256: Fingerprint
+    attestation_sha256: Fingerprint
 
 
 class Enrollment(Source):
@@ -295,6 +340,7 @@ class StudyResults(Source):
     cases: list[StudyResultCase]
     finance_outcomes: list[FinanceOutcomeReceipt] = Field(default_factory=list)
     finance_outcome_coverage: FinanceOutcomeCoverage | None = None
+    source_coverage: SourceCoverageAttestation | None = None
 
 
 class StudyExport(StudyResults):
@@ -569,6 +615,53 @@ def summary(study, revision):
     )
 
 
+def source_coverage_submission_digest(submission: SourceCoverageSubmission) -> str:
+    return digest(submission.model_dump(mode="json", exclude={"expected_revision"}))
+
+
+def create_source_coverage_attestation(
+    submission: SourceCoverageSubmission, enrolled_cases: int, actor: str
+) -> dict:
+    omitted_cases = sum(item.count for item in submission.omitted_cases_by_reason)
+    if submission.eligible_cases < enrolled_cases:
+        raise HTTPException(422, "Eligible case count cannot be lower than enrolled cases")
+    if omitted_cases != submission.eligible_cases - enrolled_cases:
+        raise HTTPException(
+            422,
+            "Omission reason counts must reconcile eligible and enrolled cases",
+        )
+    values = submission.model_dump(mode="json", exclude={"expected_revision"})
+    values.update(
+        enrolled_cases=enrolled_cases,
+        omitted_cases_after_eligibility=omitted_cases,
+        attested_by=actor,
+        attested_at=stamp(),
+        submission_sha256=source_coverage_submission_digest(submission),
+    )
+    values["attestation_sha256"] = digest(values)
+    return SourceCoverageAttestation.model_validate(values).model_dump(mode="json")
+
+
+def validate_source_coverage_attestation(value, enrolled_cases: int) -> dict | None:
+    if value is None:
+        return None
+    try:
+        record = SourceCoverageAttestation.model_validate(value)
+    except Exception:
+        return None
+    if (
+        record.enrolled_cases != enrolled_cases
+        or record.omitted_cases_after_eligibility != record.eligible_cases - enrolled_cases
+        or sum(item.count for item in record.omitted_cases_by_reason)
+        != record.omitted_cases_after_eligibility
+    ):
+        return None
+    payload = record.model_dump(mode="json", exclude={"attestation_sha256"})
+    if digest(payload) != record.attestation_sha256:
+        return None
+    return record.model_dump(mode="json")
+
+
 def new_study(owner, actor, body, fingerprint, identity):
     report = identified_report(owner, body.snapshots)
     if not 1 <= len(report["cases"]) <= 128:
@@ -627,6 +720,7 @@ def study_routes(
     purpose_consents=None,
     receipt_store: VaultOpsReceiptStore | None = None,
     finance_adjudicators=None,
+    source_coverage_owners=None,
 ):
     router = APIRouter(
         prefix="/v1/vaultops/studies",
@@ -639,7 +733,7 @@ def study_routes(
             },
             403: {
                 "model": PilotError,
-                "description": "Study role, source tenant, or registered source family authorization required",
+                "description": "Study role, tenant, or configured source authorization required",
                 "headers": NO_STORE_HEADERS,
             },
             404: {
@@ -709,6 +803,17 @@ def study_routes(
                 403,
                 "A separately configured finance adjudicator credential is required",
             )
+        return owner, actor
+
+    def source_coverage_owner(
+        request: Request,
+        response: Response,
+        owner=Depends(identify),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        actor = getattr(request.state, "operator", None)
+        if actor not in (source_coverage_owners or {}).get(owner, []):
+            raise HTTPException(403, "Configured source coverage owner credential required")
         return owner, actor
 
     consent_enforced = runtime.environment in {"staging", "production"}
@@ -886,6 +991,55 @@ def study_routes(
             return summary(study, revision)
         await telemetry.increment("enrollment", owner, body.study_id)
         return summary(study, 0)
+
+    @router.post(
+        "/{study_id}/source-coverage",
+        response_model=SourceCoverageAttestation,
+        responses=NO_STORE_200,
+    )
+    async def attest_source_coverage(
+        study_id: StudyId,
+        body: SourceCoverageSubmission,
+        auth=Depends(source_coverage_owner),
+    ):
+        owner, actor = auth
+        revision, study = await load(owner, study_id)
+        if study.get("status") != "open":
+            raise HTTPException(409, "Source coverage must be attested before sealing")
+        if actor == study.get("enrolled_by"):
+            raise HTTPException(403, "Source coverage owner must be distinct from the coordinator")
+        current_value = study.get("source_coverage")
+        if current_value is not None:
+            current = validate_source_coverage_attestation(
+                current_value, len(study.get("cases", {}))
+            )
+            if current is None:
+                raise HTTPException(409, "Stored source coverage attestation requires owner review")
+            if (
+                current["attested_by"] == actor
+                and current["submission_sha256"]
+                == source_coverage_submission_digest(body)
+            ):
+                return current
+        if revision != body.expected_revision:
+            raise HTTPException(409, "Refresh the study revision before recording source coverage")
+        attestation = create_source_coverage_attestation(
+            body, len(study.get("cases", {})), actor
+        )
+        study["source_coverage"] = attestation
+        study.setdefault("source_coverage_history", []).append(
+            {
+                "submission_sha256": attestation["submission_sha256"],
+                "attestation_sha256": attestation["attestation_sha256"],
+                "attested_by": actor,
+                "attested_at": attestation["attested_at"],
+            }
+        )
+        try:
+            await journal.save(owner, PREFIX + study_id, revision, study)
+        except Conflict as exc:
+            raise HTTPException(409, "Study changed while source coverage was being recorded") from exc
+        return attestation
 
     @router.get("/{study_id}", response_model=StudyHeader, responses=NO_STORE_200)
     async def status(study_id: StudyId, auth=Depends(named)):
@@ -1075,6 +1229,15 @@ def study_routes(
             return summary(study, revision)
         if study["status"] != "open" or revision != body.expected_revision:
             raise HTTPException(409, "Refresh the cohort counts before sealing")
+        source_coverage = validate_source_coverage_attestation(
+            study.get("source_coverage"), len(study.get("cases", {}))
+        )
+        if study.get("source_coverage") is not None and source_coverage is None:
+            raise HTTPException(409, "Stored source coverage attestation requires owner review")
+        if consent_enforced and source_coverage is None:
+            raise HTTPException(409, "Partner source coverage must be attested before sealing")
+        if source_coverage and actor == source_coverage["attested_by"]:
+            raise HTTPException(403, "Coordinator sealing must be distinct from the source coverage owner")
         study.update(
             status="sealed",
             sealed_by=actor,
@@ -1104,6 +1267,11 @@ def study_routes(
                 409,
                 "Seal the cohort before comparing either workflow with the judgments",
             )
+        source_coverage = validate_source_coverage_attestation(
+            study.get("source_coverage"), len(study.get("cases", {}))
+        )
+        if study.get("source_coverage") is not None and source_coverage is None:
+            raise HTTPException(409, "Stored source coverage attestation requires owner review")
         receipts = await receipt_store.list_for_study(owner, study_id) if receipt_store else {}
         outcomes = (
             await receipt_store.list_finance_outcomes_for_study(owner, study_id)
@@ -1124,6 +1292,7 @@ def study_routes(
                 "adjudicated_cases": len(outcomes),
                 "missing_cases": max(0, len(study["cases"]) - len(outcomes)),
             },
+            source_coverage=source_coverage,
         )
 
     @router.get("/{study_id}/export", response_model=StudyExport, responses=NO_STORE_200)
@@ -1134,6 +1303,11 @@ def study_routes(
             raise HTTPException(
                 409, "Seal the cohort before exporting its derived report"
             )
+        source_coverage = validate_source_coverage_attestation(
+            study.get("source_coverage"), len(study.get("cases", {}))
+        )
+        if study.get("source_coverage") is not None and source_coverage is None:
+            raise HTTPException(409, "Stored source coverage attestation requires owner review")
         receipts = await receipt_store.list_for_study(owner, study_id) if receipt_store else {}
         outcomes = (
             await receipt_store.list_finance_outcomes_for_study(owner, study_id)
@@ -1153,6 +1327,7 @@ def study_routes(
                 "adjudicated_cases": len(outcomes),
                 "missing_cases": max(0, len(study["cases"]) - len(outcomes)),
             },
+            source_coverage=source_coverage,
         )
         digest_value = digest(report)
         await telemetry.increment("export", owner, study_id)
