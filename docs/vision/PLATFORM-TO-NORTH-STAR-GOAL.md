@@ -1178,6 +1178,8 @@ active routing state is unchanged. Malformed event metadata blocks that
 tenant's history purge for review. This makes old chronology unavailable and
 still needs account-owner horizon approval plus a controlled database
 rehearsal. Hosted routes remain gated; no external deletion evidence is implied.
+Python compilation, CLI help, and whitespace checks passed; tests and a live
+database rehearsal were not run.
 
 **M3 purpose-use family lineage (ADR-099, working increment):** CiteDesk
 query, policy, and grounding receipts carry the source-family identity after
@@ -1189,5 +1191,12 @@ family cannot be reconstructed. No source payload or receipt IDs are returned.
 Existing receipts stay immutable; old familyless rows remain unattributed, and
 expiration tombstones remain digest-only. Migration graph, static compilation,
 and whitespace checks passed; tests were not run.
-Python compilation, CLI help, and whitespace checks passed; tests and a live
-database rehearsal were not run.
+
+**M4 fresh offline schema generation (ADR-100):** Alembic can now emit a
+reviewable fresh SQLite schema script without introspecting its mock
+connection. The fresh baseline creates tenant-scoped Closed-Loop and
+ForgeProof keys directly; legacy online migrations retain reflection to repair
+existing databases. `alembic upgrade head --sql`, static compilation, migration
+head inspection, and whitespace checks passed. This is not PostgreSQL RLS
+evidence or an offline upgrade script for an existing database; tests were not
+run.

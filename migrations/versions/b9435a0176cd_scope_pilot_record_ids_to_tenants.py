@@ -1,6 +1,6 @@
 """Scope closed-loop and ForgeProof record IDs to their tenant."""
 
-from alembic import op
+from alembic import context, op
 import sqlalchemy as sa
 
 revision = "b9435a0176cd"
@@ -28,6 +28,10 @@ def _scope_primary_key(table: str, record_column: str) -> None:
 
 
 def upgrade() -> None:
+    # The updated fresh offline base schema has tenant-scoped primary keys.
+    # Existing online installations still reflect and repair legacy keys.
+    if context.is_offline_mode():
+        return
     _scope_primary_key("closed_loop_cycles", "cycle_id")
     _scope_primary_key("forgeproof_bundles", "bundle_id")
 

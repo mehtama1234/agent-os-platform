@@ -1,6 +1,6 @@
 """Scope VaultOps identity and idempotency constraints to the tenant."""
 
-from alembic import op
+from alembic import context, op
 import sqlalchemy as sa
 
 revision = "7a8d90c12f31"
@@ -10,6 +10,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # The fresh offline base schema already uses the tenant-scoped constraints.
+    # Legacy online databases still require reflection and the repair below.
+    if context.is_offline_mode():
+        return
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     unique_constraints = inspector.get_unique_constraints("vaultops_intents")
