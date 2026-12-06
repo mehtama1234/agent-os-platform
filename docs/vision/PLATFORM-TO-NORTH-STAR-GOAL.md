@@ -758,6 +758,13 @@ success and hosted-hold responses. This closes a local caching gap; hosted
 Fast-Loop records remain disabled until exact-purpose authorization and its
 lifecycle evidence are complete.
 
+**M3 Fast-Loop SQLite lifecycle parity:** standalone SQLite initialization now
+installs the migrated delete guard for Fast-Loop patches and immutable
+product-artifact tombstone guards. Direct deletion requires an elapsed,
+well-formed retention deadline and an existing tombstone; the patch ID reuse
+guard remains active. The optimizer uses only the frozen repository benchmark,
+so no customer source grant is inferred from it and hosted routes remain held.
+
 **M3 Closed-Loop recovery link:** each persisted authorization intent now stores
 the exact VaultOps idempotency key before the provider call. The key links an
 ambiguous cycle to its durable VaultOps ledger intent after a process restart;

@@ -349,6 +349,25 @@ class FastLoopHarnessOptimizer:
                 )
                 BEGIN SELECT RAISE(ABORT, 'product artifact ID is tombstoned and cannot be reused'); END'''
             )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "fast_loop_patches_retention_delete"
+                BEFORE DELETE ON "fast_loop_patches"
+                WHEN OLD.retention_until IS NULL OR
+                  julianday(OLD.retention_until) IS NULL OR
+                  julianday(OLD.retention_until) > julianday('now') OR NOT EXISTS (
+                    SELECT 1 FROM product_artifact_tombstones t
+                    WHERE t.tenant_id = OLD.tenant_id
+                      AND t.artifact_kind = 'fast_loop_patches'
+                      AND t.artifact_id = OLD.patch_id
+                  )
+                BEGIN SELECT RAISE(ABORT, 'Fast-Loop patch requires expiry and tombstone'); END'''
+            )
+            for action in ("UPDATE", "DELETE"):
+                conn.execute(
+                    f'''CREATE TRIGGER IF NOT EXISTS "product_artifact_tombstones_immutable_{action.lower()}"
+                    BEFORE {action} ON "product_artifact_tombstones"
+                    BEGIN SELECT RAISE(ABORT, 'product artifact tombstones are immutable'); END'''
+                )
 
     def _get_active_patch_rows(self, tenant_id: str) -> list[Any]:
         with self._connect(tenant_id) as conn:
