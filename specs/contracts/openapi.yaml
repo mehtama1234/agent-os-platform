@@ -106,6 +106,15 @@ paths:
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/trajectories/{trajectory_id}/integrity:
     get:
       summary: Check persisted trajectory reference integrity
@@ -133,6 +142,15 @@ paths:
               $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: Trajectory unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'
@@ -271,6 +289,15 @@ paths:
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/trajectory-splits:
     post:
       summary: Freeze a tenant's grouped trajectory split
@@ -362,6 +389,15 @@ paths:
               $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: Split unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'
@@ -564,6 +600,15 @@ paths:
               schema:
                 type: string
                 example: no-store
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/proxy/execute:
     post:
       summary: Sandbox-only least-privilege credential proxy enforcing deterministic
@@ -617,6 +662,15 @@ paths:
               schema:
                 type: string
                 example: no-store
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/evals/score:
     post:
       summary: Score multi-family validator predictions with terminal-exclusion macro-MCC
@@ -681,6 +735,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/skills/ablate:
     post:
       summary: Run positive + near-miss trigger tests and held-out MCC delta for SKILL.md
@@ -749,6 +812,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
   /v1/rl/jobs:
     post:
       summary: Launch Action-Masked SFT or Bounded-Staleness Async GRPO over verified
@@ -915,6 +987,15 @@ paths:
                 example: no-store
         '403':
           description: Named operator credential required; resuming requires a configured release operator
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'
@@ -3541,6 +3622,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '400':
+          description: Bad Request
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Unauthorized
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Not Found
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '410':
+          description: Gone
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '429':
+          description: Too Many Requests
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '500':
+          description: Internal Server Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '502':
+          description: Bad Gateway
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
   /v1/tito/turns/prepare:
     post:
       tags:
@@ -3589,6 +3726,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '400':
+          description: Bad Request
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Unauthorized
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Not Found
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '409':
+          description: Conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '410':
+          description: Gone
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '429':
+          description: Too Many Requests
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '500':
+          description: Internal Server Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '502':
+          description: Bad Gateway
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
   /v1/tito/completions/prepare:
     post:
       tags:
@@ -3627,6 +3828,78 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '400':
+          description: Bad Request
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Unauthorized
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '403':
+          description: Forbidden
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Not Found
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '409':
+          description: Conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '410':
+          description: Gone
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '429':
+          description: Too Many Requests
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '500':
+          description: Internal Server Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '502':
+          description: Bad Gateway
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
   /v1/tito/completions:
     post:
       tags:
@@ -3676,6 +3949,62 @@ paths:
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'
+        '400':
+          description: Bad Request
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Unauthorized
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '403':
+          description: Forbidden
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Not Found
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '410':
+          description: Gone
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '429':
+          description: Too Many Requests
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '500':
+          description: Internal Server Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
   /v1/tito/ingest:
     post:
       tags:
@@ -3731,6 +4060,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '400':
+          description: Bad Request
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Unauthorized
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Not Found
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '410':
+          description: Gone
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '429':
+          description: Too Many Requests
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '500':
+          description: Internal Server Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '502':
+          description: Bad Gateway
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
   /v1/tito/ingest/prepare:
     post:
       tags:
@@ -3779,6 +4164,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '400':
+          description: Bad Request
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Unauthorized
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Not Found
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '409':
+          description: Conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '410':
+          description: Gone
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '429':
+          description: Too Many Requests
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '500':
+          description: Internal Server Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '502':
+          description: Bad Gateway
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
   /v1/tito/runs:
     get:
       tags:
@@ -3808,6 +4257,86 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+        '400':
+          description: Bad Request
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Unauthorized
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '403':
+          description: Forbidden
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Not Found
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '409':
+          description: Conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '410':
+          description: Gone
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '422':
+          description: Unprocessable Entity
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '429':
+          description: Too Many Requests
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '500':
+          description: Internal Server Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '502':
+          description: Bad Gateway
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
   /v1/tito/runs/{run_id}:
     get:
       tags:
@@ -3864,6 +4393,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '400':
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+          description: Bad Request
+        '401':
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+          description: Unauthorized
+        '409':
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+          description: Conflict
+        '410':
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+          description: Gone
+        '429':
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+          description: Too Many Requests
+        '500':
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+          description: Internal Server Error
+        '502':
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+          description: Bad Gateway
   /v1/tito/contextual-learner/evaluate:
     post:
       tags:
@@ -3910,6 +4495,78 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '400':
+          description: Bad Request
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Unauthorized
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '403':
+          description: Forbidden
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Not Found
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '409':
+          description: Conflict
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '410':
+          description: Gone
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '429':
+          description: Too Many Requests
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '500':
+          description: Internal Server Error
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
+        '502':
+          description: Bad Gateway
+          headers:
+            Cache-Control:
+              description: Prevents caching tenant-scoped TITO responses.
+              schema:
+                type: string
+                example: no-store
   /v1/citedesk/pilot/corpus:
     get:
       tags:

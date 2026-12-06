@@ -154,6 +154,12 @@ def build_report(environment: str) -> dict[str, Any]:
 
         live_responses = live["paths"][path][method].get("responses", {})
         contract_responses = contract["paths"][path][method].get("responses", {})
+        undocumented_live_responses = sorted(set(live_responses) - set(contract_responses))
+        if undocumented_live_responses:
+            findings.append(
+                "live response code missing from contract: "
+                f"{method.upper()} {path} ({', '.join(undocumented_live_responses)})"
+            )
         if held and (
             "503" not in live_responses or "503" not in contract_responses
         ):

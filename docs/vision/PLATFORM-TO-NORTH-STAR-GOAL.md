@@ -1224,6 +1224,14 @@ captures audit exit status and output digests for both environments. Both
 matrix audits, static compilation, and whitespace checks passed; the rehearsal
 test suite was not run.
 
+**M3 response-code contract coverage (ADR-108):** the route audit previously
+reported 95/95 operation parity while missing 81 live response declarations
+across 18 operations. Added those live response codes to the contract and
+extended the audit to reject future undocumented live responses. Staging and
+production matrix audits again report 95/95 operations with no findings. This
+checks contract coverage only; hosted runtime behavior and external evidence
+remain unverified.
+
 **M4 migration rendering in rehearsal (ADR-104):** the protected synthetic
 rehearsal now renders fresh SQLite and PostgreSQL Alembic DDL with a
 credential-stripped environment and records only command/output digests. This
