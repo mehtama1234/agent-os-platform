@@ -239,6 +239,13 @@ restricted scopes, idempotency/readback behavior, timeout recovery, and kill
 control against a designated account, then review evidence for the deployed
 revision. This does not satisfy partner authorization or M5.
 
+**VaultOps reporting correction:** the shadow scorecard's one-vs-rest MCC and
+accuracy are now named `routing_metrics`, not `calibration`. The UI explicitly
+states that probability calibration is not measured because the current router
+emits no confidence score. Held-out outcome adjudication and calibrated
+probability reporting remain open M3 gates; this prevents the current binary
+classifier metric from being presented as calibration evidence.
+
 **Additional M3 route-gate slice (ADR-040):** VaultOps write-intent reads,
 execution, reconciliation, chaos simulation, and reset now fail closed in
 staging and production until operations bind to exact source-purpose grants.

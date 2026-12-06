@@ -107,7 +107,7 @@ class RoutingFamilies(Source):
     review: FamilyScore
 
 
-class RoutingCalibration(Source):
+class RoutingMetrics(Source):
     per_family: RoutingFamilies
     macro_mcc: float
     macro_accuracy: float
@@ -120,7 +120,7 @@ class PilotScorecard(Source):
     needs_review: int
     scored: int
     total: int
-    calibration: RoutingCalibration | None
+    routing_metrics: RoutingMetrics | None
 
 
 class ShadowReport(Source):

@@ -50,8 +50,10 @@ interface Report {
   scorecard: Record<Outcome, number> & {
     scored: number;
     total: number;
-    calibration: {
+    routing_metrics: {
       macro_mcc: number;
+      macro_accuracy: number;
+      constant_predictions: boolean;
       per_family: { review: { insufficient_support: boolean } };
     } | null;
   };
@@ -409,15 +411,22 @@ export function ShadowPilot({
                 </strong>{" "}
                 against the latest operator assessment for this evidence.
               </p>
-              {score.calibration && (
+              {score.routing_metrics && (
                 <p>
                   Agreement {Math.round((100 * score.agreed) / score.scored)}% (
                   {score.agreed}/{score.scored}){" · "}Routing MCC{" "}
-                  {score.calibration.macro_mcc.toFixed(2)}
-                  {score.calibration.per_family.review.insufficient_support &&
-                    " · Only one operator routing class observed"}
+                  {score.routing_metrics.macro_mcc.toFixed(2)}{" · "}
+                  Routing accuracy {Math.round(score.routing_metrics.macro_accuracy * 100)}%
+                  {score.routing_metrics.per_family.review.insufficient_support &&
+                    " · Only one adjudicated routing class observed"}
+                  {score.routing_metrics.constant_predictions &&
+                    " · Router prediction was constant across cases"}
                 </p>
               )}
+              <p>
+                Probability calibration: not measured. The current router emits a discrete
+                review/match decision without a confidence score.
+              </p>
               <div
                 className="shadow-switch"
                 role="group"

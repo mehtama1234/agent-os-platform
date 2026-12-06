@@ -267,7 +267,7 @@ def test_pilot_scores_latest_assessment_for_current_evidence_only(tmp_path):
 
         first = report()
         assert first["scorecard"] == dict(
-            agreed=0, wrong=0, needs_review=4, scored=0, total=4, calibration=None
+            agreed=0, wrong=0, needs_review=4, scored=0, total=4, routing_metrics=None
         )
         flagged = [c for c in first["cases"] if c["disposition"] == "review"]
         matched = next(c for c in first["cases"] if c["disposition"] == "matched")
@@ -283,7 +283,7 @@ def test_pilot_scores_latest_assessment_for_current_evidence_only(tmp_path):
             score["needs_review"],
             score["scored"],
         ) == (1, 2, 1, 3)
-        assert score["calibration"]["macro_mcc"] == -0.5
+        assert score["routing_metrics"]["macro_mcc"] == -0.5
         missed = next(c for c in current["cases"] if c["case_id"] == matched["case_id"])
         assert missed["queue_state"] == "review"
         assert missed["assessment"]["detail"] == "Missed exception."

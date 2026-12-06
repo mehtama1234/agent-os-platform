@@ -6117,15 +6117,15 @@ components:
           $ref: '#/components/schemas/ReleaseSuite'
         candidate:
           anyOf:
-          - $ref: '#/components/schemas/RoutingCalibration'
+          - $ref: '#/components/schemas/RoutingMetrics'
           - type: 'null'
         rules:
           anyOf:
-          - $ref: '#/components/schemas/RoutingCalibration'
+          - $ref: '#/components/schemas/RoutingMetrics'
           - type: 'null'
         incumbent_score:
           anyOf:
-          - $ref: '#/components/schemas/RoutingCalibration'
+          - $ref: '#/components/schemas/RoutingMetrics'
           - type: 'null'
         decisions:
           anyOf:
@@ -6692,9 +6692,9 @@ components:
                   type: number
                   maximum: 0
         incumbent:
-          $ref: '#/components/schemas/RoutingCalibration'
+          $ref: '#/components/schemas/RoutingMetrics'
         candidate:
-          $ref: '#/components/schemas/RoutingCalibration'
+          $ref: '#/components/schemas/RoutingMetrics'
       allOf:
       - if:
           properties:
@@ -7019,9 +7019,9 @@ components:
           type: integer
         total:
           type: integer
-        calibration:
+        routing_metrics:
           anyOf:
-          - $ref: '#/components/schemas/RoutingCalibration'
+          - $ref: '#/components/schemas/RoutingMetrics'
           - type: 'null'
       additionalProperties: false
       type: object
@@ -7031,7 +7031,7 @@ components:
       - needs_review
       - scored
       - total
-      - calibration
+      - routing_metrics
     ReconciledCase:
       properties:
         case_id:
@@ -7301,7 +7301,7 @@ components:
       required:
       - entries
       - next_before
-    RoutingCalibration:
+    RoutingMetrics:
       properties:
         per_family:
           $ref: '#/components/schemas/RoutingFamilies'

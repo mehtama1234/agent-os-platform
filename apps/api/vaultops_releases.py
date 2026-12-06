@@ -21,7 +21,7 @@ from packages.products.vaultops.routing_eval import (
 from packages.products.vaultops.shadow import ShadowInput, Source
 from .release_cohorts import reserve
 from .shadow_reviews import events, identified_report
-from .shadow_contract import PilotError, Routing, RoutingCalibration
+from .shadow_contract import PilotError, Routing, RoutingMetrics
 
 KEY = "vaultops-routing-state"
 Id = Annotated[str, Field(pattern="^[a-f0-9]{32}$")]
@@ -101,9 +101,9 @@ class ReleaseEvaluation(BaseModel):
     reference: ReleaseRef
     incumbent: ReleaseRef | None
     suite: ReleaseSuite
-    candidate: RoutingCalibration | None = None
-    rules: RoutingCalibration | None = None
-    incumbent_score: RoutingCalibration | None = None
+    candidate: RoutingMetrics | None = None
+    rules: RoutingMetrics | None = None
+    incumbent_score: RoutingMetrics | None = None
     decisions: dict[str, DecisionTrace] | None = None
     incumbent_decisions: dict[str, DecisionTrace] | None = None
 

@@ -259,10 +259,10 @@ def score_cases(cases):
         counts[outcome] += 1
 
     # Routing is one binary decision. There are no subordinate error families.
-    calibration = (
+    routing_metrics = (
         score_macro_mcc(["review"], "review", labels, predictions) if labels else None
     )
-    return dict(**counts, scored=len(labels), total=len(cases), calibration=calibration)
+    return dict(**counts, scored=len(labels), total=len(cases), routing_metrics=routing_metrics)
 
 
 class ReviewStore:
