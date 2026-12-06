@@ -138,6 +138,10 @@ def verify_handoff(export: dict[str, Any], ledger: dict[str, Any]) -> dict[str, 
             raise ValueError("Economics adjudication_ref must equal the exported receipt digest")
         if case["outcome"] != receipt["outcome"]:
             raise ValueError("Economics outcome does not match its finance receipt")
+    economics_summary = {
+        key: value for key, value in economics.items() if key != "case_evidence"
+    }
+    economics_summary["case_evidence_rows"] = len(economics["case_evidence"])
 
     return {
         "format": "vaultops-finance-receipt-economics-handoff.v1",
@@ -147,7 +151,7 @@ def verify_handoff(export: dict[str, Any], ledger: dict[str, Any]) -> dict[str, 
         "eligible_cases": len(eligible_case_ids),
         "finance_receipts_matched": len(receipt_by_case),
         "operator_attested_outcome_labels_matched": len(ledger_cases),
-        "economics": economics,
+        "economics": economics_summary,
         "limitations": [
             "This command does not authenticate who produced the export or ledger.",
             "Receipt matching does not prove source authority or adjudicator independence.",
