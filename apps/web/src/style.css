@@ -375,6 +375,146 @@ dt {
   border-radius: 4px;
   padding: 8px;
 }
+.governance-link {
+  margin-left: auto;
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.governance-route {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 28px;
+}
+.governance-route > .card {
+  max-width: 560px;
+  margin: 8vh auto;
+}
+.governance-session {
+  margin: 0 0 12px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.governance-page {
+  display: grid;
+  gap: 16px;
+}
+.governance-page .heading {
+  margin: 0;
+}
+.governance-callout,
+.governance-cleanup-result {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  background: var(--paper);
+  line-height: 1.55;
+}
+.governance-error {
+  padding: 10px 14px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+}
+.governance-notice {
+  color: #26724e;
+  font-weight: 600;
+}
+.governance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+.governance-grid label,
+.governance-page label,
+.governance-login label {
+  display: grid;
+  gap: 6px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.governance-page input,
+.governance-page select,
+.governance-page textarea {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--bg);
+}
+.governance-page textarea {
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+}
+.governance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 12px 0 18px;
+}
+.governance-page button {
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--paper);
+}
+.governance-page button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.governance-page button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.governance-list,
+.cleanup-history {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.governance-list article,
+.cleanup-history article,
+.governance-subpanel {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.governance-list article p,
+.cleanup-history article p {
+  margin: 7px 0;
+  font-size: 13px;
+}
+.governance-subpanel {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+.governance-subpanel pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: 12px;
+  background: var(--bg);
+  font-size: 11px;
+}
+.cleanup-history code,
+.governance-list code,
+.governance-subpanel code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .governance-route {
+    padding: 16px;
+  }
+  .governance-grid {
+    grid-template-columns: 1fr;
+  }
+  .governance-link {
+    font-size: 11px;
+  }
+}
 @media (max-width: 850px) {
   header {
     height: 54px;
