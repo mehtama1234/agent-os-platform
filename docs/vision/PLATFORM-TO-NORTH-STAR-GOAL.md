@@ -3263,6 +3263,17 @@ posture, `69/101 held · fail-closed`, and M4/M5 status), a keyboard-first `⌘K
 viewport/theme Playwright E2E projects (`apps/web/e2e/console_v2.spec.ts`).
 Hosted route holds (`503`) and external M4/M5 field gates remain unchanged.
 
+**ADR-262 `signal-desk-ui` (`86c6dbc7`) component & operator board adoption (2026-12-07):**
+Upgrades the pinned self-contained source snapshot in `apps/web/src/signal-desk-ui/`
+from `e9efdd91` to `86c6dbc7` (42 zero-external-dep files covering tokens,
+`Button`, `StatusTag`, `Cards`, `Dialog`, `IconButton`, `admin/ConsentLedgerTable`,
+`agent/Approve`, and `apps/ConflictBoard`), upgrades `TrustStatusBar.tsx` to
+native Signal Desk primitives, and mounts lazy-loaded `SignalDeskBoards.tsx`
+(Consent Ledger, Scoped Approval Diff, and Side-by-Side Conflict Picker) in
+ScottyStudio with 4-viewport Playwright E2E (`apps/web/e2e/signal_desk_boards.spec.ts`).
+Hosted `503` route holds and external M4/M5 field gates remain unchanged.
+
+
 
 
 

@@ -1,0 +1,69 @@
+/* Board: Fields (Text field · states), FbBanners (inline field message), PtButtons (pitch field). */
+.sd-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.sd-field__label{font:600 var(--text-15)/1.3 var(--font-label);color:var(--ink);padding:0}
+[data-theme="pitch"] .sd-field__label{font-size:var(--text-14);letter-spacing:.02em}
+.sd-field__hint{margin:0;font-size:var(--text-14);line-height:1.4;color:var(--muted)}
+.sd-field__error{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:var(--text-14);line-height:1.4;color:var(--hold)}
+.sd-field__confirm{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:var(--text-14);line-height:1.4;color:var(--ink)}
+.sd-field__error .sd-icon,.sd-field__confirm .sd-icon{margin-top:2px}
+.sd-input{box-sizing:border-box;width:100%;min-height:var(--target-min);padding:10px 12px;border:var(--stroke-board) solid var(--control-border);border-radius:var(--radius);background:var(--field);color:var(--ink);font:400 var(--text-body-16)/1.4 var(--font-body);margin:0}
+.sd-input::placeholder{color:var(--muted);opacity:1}
+.sd-input:hover,.sd-input[data-force="hover"]{border-color:var(--ink)}
+.sd-input:focus-visible,.sd-input[data-force="focus"]{outline:var(--ring);outline-offset:2px;border-color:var(--ink)}
+.sd-input.is-invalid{border-color:var(--hold);border-width:2px}
+.sd-input[readonly]{background:var(--sand);border-style:dashed;border-color:var(--line-strong)}
+.sd-input:disabled{background:var(--sand);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+.sd-textarea{resize:vertical;min-height:88px}
+.sd-input-wrap,.sd-select-wrap{position:relative;display:flex;align-items:center}
+.sd-input-wrap .sd-icon{position:absolute;inset-inline-start:11px;color:var(--muted);pointer-events:none}
+.sd-input--search{padding-inline-start:36px}
+.sd-select{appearance:none;-webkit-appearance:none;padding-inline-end:40px;cursor:pointer}
+.sd-select-wrap .sd-icon{position:absolute;inset-inline-end:12px;pointer-events:none;color:var(--ink)}
+.sd-fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;min-width:0}
+.sd-fieldset>.sd-field__label{margin-bottom:4px}
+
+.sd-check{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;min-height:var(--target-min)}
+.sd-check__label{font-size:var(--text-body-16);line-height:1.35;color:var(--ink);cursor:pointer;padding:10px 0}
+.sd-check__hint{grid-column:2;margin-top:-8px;padding-bottom:6px}
+/* Board: DqCheckbox (decision B). The kit draws the checkbox and radio on the real input: appearance none, a 2 px
+   control-border box (square in pitch through --radius-inner, round radio), tick and dot drawn in CSS (no data image, so
+   a strict page policy cannot block them), mixed as a bar, error as a red double edge. ::after widens the hit area to 44 px. */
+.sd-check__box{appearance:none;-webkit-appearance:none;position:relative;box-sizing:border-box;flex:none;display:inline-grid;place-content:center;width:20px;height:20px;margin:0;border:2px solid var(--control-border);border-radius:var(--radius-inner);background:var(--field);color:var(--on-primary);cursor:pointer;vertical-align:middle}
+.sd-check__box::before{content:"";box-sizing:border-box;width:12px;height:10px;background:currentColor;clip-path:polygon(14% 44%,0 65%,40% 100%,100% 18%,84% 0,40% 62%);opacity:0}
+.sd-check__box::after{content:"";position:absolute;inset:-12px}
+.sd-check__box:checked,.sd-check__box[type="checkbox"]:indeterminate{background:var(--primary);border-color:var(--primary)}
+.sd-check__box:checked::before{opacity:1}
+.sd-check__box[type="checkbox"]:indeterminate::before{opacity:1;width:10px;height:2px;clip-path:none}
+.sd-check__box:hover:not(:disabled):not(:checked):not([type="checkbox"]:indeterminate),.sd-check__box[data-force="hover"]{border-color:var(--ink);background:var(--hover-fill)}
+.sd-check__box:focus-visible,.sd-check__box[data-force="focus"]{outline:var(--ring);outline-offset:3px}
+.sd-check__box:disabled,.sd-check__box[type="checkbox"]:disabled{border-style:dashed;border-color:var(--line-strong);background:var(--disabled-fill);color:var(--muted);cursor:not-allowed}
+.sd-check__box[type][aria-invalid="true"],.sd-fieldset--invalid .sd-check__box[type]{border-color:var(--hold);box-shadow:0 0 0 1px var(--hold)}
+.sd-radio{border-radius:var(--radius-disc)}
+.sd-radio::before{width:8px;height:8px;border-radius:var(--radius-disc);clip-path:none}
+@media (forced-colors:active){
+  .sd-check__box{forced-color-adjust:none;border-color:CanvasText;background:Canvas;color:HighlightText}
+  .sd-check__box:checked,.sd-check__box[type="checkbox"]:indeterminate{background:Highlight;border-color:Highlight}
+  .sd-check__box:disabled{border-color:GrayText;background:Canvas;color:GrayText}
+  .sd-check__box:disabled:checked,.sd-check__box[type="checkbox"]:disabled:indeterminate{border-color:GrayText;background:Canvas}
+  .sd-check__box:focus-visible{outline-color:Highlight}
+}
+.sd-check input:disabled+.sd-check__label{color:var(--muted);cursor:not-allowed}
+
+.sd-switch__track{appearance:none;-webkit-appearance:none;position:relative;box-sizing:border-box;width:44px;height:26px;margin:0;border-radius:var(--radius-pill);border:var(--stroke-board) solid var(--control-border);background:var(--paper);cursor:pointer;flex:none}
+.sd-switch__track::before{content:'';position:absolute;top:3px;inset-inline-start:3px;width:17px;height:17px;border-radius:var(--radius-disc);background:var(--control-border)}
+.sd-switch__track:checked{background:var(--primary);border-color:var(--primary)}
+.sd-switch__track:checked::before{inset-inline-start:21px;background:var(--on-primary)}
+.sd-switch__track:focus-visible{outline:var(--ring);outline-offset:3px}
+.sd-switch__track:disabled{border-style:dashed;cursor:not-allowed}
+@media (prefers-reduced-motion:no-preference){.sd-switch__track::before{transition:inset-inline-start var(--motion-fast) ease}}
+
+.sd-errsum{box-sizing:border-box;display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border:2px solid var(--hold);border-radius:var(--radius);background:var(--hold-wash);color:var(--ink)}
+.sd-errsum:focus-visible{outline:var(--ring);outline-offset:3px}
+.sd-errsum__body{min-width:0}
+.sd-errsum__title{margin:0 0 4px;font:600 var(--text-18)/1.3 var(--font-display)}
+.sd-errsum__list{margin:0;padding-inline-start:20px;font-size:var(--text-body-15);line-height:1.5}
+.sd-errsum__list a{color:var(--hold);text-underline-offset:3px;min-height:var(--target-min)}
+.sd-errsum__list a:focus-visible{outline:var(--ring);outline-offset:2px}
+/* Density (LxDensity): with data-density set, a one-line field is 44, 48 or 56 px tall and its text 14, 16 or 17 px. */
+[data-density] .sd-input:not(.sd-textarea){min-height:var(--density-field);padding-block:0;font-size:calc(var(--density-c) * var(--text-body-14) + var(--density-m) * var(--text-body-16) + var(--density-s) * var(--text-body-17))}
+[data-density] .sd-textarea{font-size:calc(var(--density-c) * var(--text-body-14) + var(--density-m) * var(--text-body-16) + var(--density-s) * var(--text-body-17))}

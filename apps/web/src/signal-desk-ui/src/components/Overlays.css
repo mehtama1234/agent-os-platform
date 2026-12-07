@@ -1,0 +1,82 @@
+/* Boards: FbDialog (dialog · phone sheet · tooltip), RpFrame (open the detail), BlkFAQ (accordion). */
+.sd-lock{overflow:hidden}
+.sd-scrim{position:fixed;inset:0;z-index:var(--z-dialog);background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
+.sd-scrim--contained{position:absolute}
+.sd-scrim--sheet{align-items:flex-end;padding:0}
+.sd-dialog{box-sizing:border-box;width:min(440px,100%);background:var(--paper);color:var(--ink);border-top:var(--stroke-edge-research) solid var(--edge);border-radius:var(--radius);padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.sd-dialog__title{margin:0;font:600 var(--text-22)/1.2 var(--font-display);letter-spacing:var(--title-tracking);text-wrap:balance}
+.sd-dialog__text{font-size:var(--text-body-16);line-height:1.45;text-wrap:pretty}
+/* A dialog is never taller than the window less 32 px: its body scrolls, its title and buttons stay (RsZoom200). */
+.sd-dialog{max-height:calc(100dvh - 32px)}
+.sd-dialog__text{min-height:0;overflow-y:auto;padding:4px;margin:-4px}
+.sd-dialog__text>p{margin:0}
+.sd-dialog__actions{display:flex;justify-content:flex-end;gap:10px;margin-top:4px;flex-wrap:wrap}
+.sd-sheet{box-sizing:border-box;width:100%;background:var(--paper);color:var(--ink);border-radius:12px 12px 0 0;border-top:var(--stroke-board) solid var(--line-strong);padding:10px 16px 18px;display:flex;flex-direction:column;gap:12px}
+[data-theme="pitch"] .sd-sheet{border-radius:0}
+/* Dark paper sits 1.4:1 on the dark scrim, so dark dialogs and sheets carry a control-border edge (ThDialogs). */
+[data-theme="research-dark"] .sd-dialog{border:var(--stroke-board) solid var(--control-border);border-top:var(--stroke-edge-research) solid var(--edge)}
+[data-theme="research-dark"] .sd-sheet{border:var(--stroke-board) solid var(--control-border);border-bottom:0}
+.sd-sheet .sd-dialog__title{font-size:var(--text-21)}
+.sd-sheet .sd-dialog__actions{flex-direction:column;gap:12px;margin-top:0}
+.sd-sheet .sd-btn--lg{min-height:48px}
+.sd-sheet__handle{align-self:center;width:44px;height:5px;border-radius:3px;background:var(--line-strong)}
+
+.sd-tipwrap{position:relative;display:inline-flex}
+.sd-tip{display:none;position:absolute;bottom:calc(100% + 10px);left:50%;translate:calc(-50% + var(--sd-dx)) 0;box-sizing:border-box;width:250px;max-width:calc(100vw - 32px);background:var(--tooltip);color:var(--on-tooltip);padding:10px 12px;border-radius:var(--radius);font:400 var(--text-14)/1.4 var(--font-body);z-index:var(--z-float)}
+.sd-tip.is-open{display:block}
+.sd-tip.is-below{bottom:auto;top:calc(100% + 10px)}
+/* Placement (DpOverlays): a floating layer slides along the screen edge to stay 16 px inside. place.ts measures it and
+   sets data-sd-dx in 8 px steps (the popover and hover card too); these rules turn the step into --sd-dx, so no style attribute is ever written. */
+:where(.sd-tip){--sd-dx:0px}
+[data-sd-dx="-160"]{--sd-dx:-160px}[data-sd-dx="-152"]{--sd-dx:-152px}[data-sd-dx="-144"]{--sd-dx:-144px}[data-sd-dx="-136"]{--sd-dx:-136px}[data-sd-dx="-128"]{--sd-dx:-128px}[data-sd-dx="-120"]{--sd-dx:-120px}[data-sd-dx="-112"]{--sd-dx:-112px}[data-sd-dx="-104"]{--sd-dx:-104px}[data-sd-dx="-96"]{--sd-dx:-96px}[data-sd-dx="-88"]{--sd-dx:-88px}[data-sd-dx="-80"]{--sd-dx:-80px}[data-sd-dx="-72"]{--sd-dx:-72px}[data-sd-dx="-64"]{--sd-dx:-64px}[data-sd-dx="-56"]{--sd-dx:-56px}[data-sd-dx="-48"]{--sd-dx:-48px}[data-sd-dx="-40"]{--sd-dx:-40px}[data-sd-dx="-32"]{--sd-dx:-32px}[data-sd-dx="-24"]{--sd-dx:-24px}[data-sd-dx="-16"]{--sd-dx:-16px}[data-sd-dx="-8"]{--sd-dx:-8px}[data-sd-dx="8"]{--sd-dx:8px}[data-sd-dx="16"]{--sd-dx:16px}[data-sd-dx="24"]{--sd-dx:24px}[data-sd-dx="32"]{--sd-dx:32px}[data-sd-dx="40"]{--sd-dx:40px}[data-sd-dx="48"]{--sd-dx:48px}[data-sd-dx="56"]{--sd-dx:56px}[data-sd-dx="64"]{--sd-dx:64px}[data-sd-dx="72"]{--sd-dx:72px}[data-sd-dx="80"]{--sd-dx:80px}[data-sd-dx="88"]{--sd-dx:88px}[data-sd-dx="96"]{--sd-dx:96px}[data-sd-dx="104"]{--sd-dx:104px}[data-sd-dx="112"]{--sd-dx:112px}[data-sd-dx="120"]{--sd-dx:120px}[data-sd-dx="128"]{--sd-dx:128px}[data-sd-dx="136"]{--sd-dx:136px}[data-sd-dx="144"]{--sd-dx:144px}[data-sd-dx="152"]{--sd-dx:152px}[data-sd-dx="160"]{--sd-dx:160px}
+.sd-tip :focus-visible{outline:3px solid var(--ring-on-inverse);outline-offset:2px}
+
+.sd-details{background:var(--paper);border:var(--stroke-board) solid var(--line-strong);border-radius:var(--radius);color:var(--ink)}
+.sd-details__summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:var(--target-min);padding:0 14px;cursor:pointer;font:600 var(--text-15)/1.2 var(--font-label);border-radius:var(--radius)}
+.sd-details__summary::-webkit-details-marker{display:none}
+.sd-details__summary:hover{background:var(--hover-fill)}
+.sd-details__summary:focus-visible{outline:var(--ring);outline-offset:2px}
+.sd-details__body{padding:0 14px 12px;font-size:var(--text-body-15);line-height:1.45}
+.sd-details__body>p{margin:0}
+
+.sd-acc{box-sizing:border-box;background:var(--paper);border:var(--stroke-board) solid var(--line);border-radius:var(--radius)}
+.sd-acc__item{border-bottom:var(--stroke-board) solid var(--line)}
+.sd-acc__item:last-child{border-bottom:0}
+.sd-acc__h{margin:0}
+.sd-acc__q{box-sizing:border-box;width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 16px;background:transparent;border:0;border-radius:var(--radius-inner);text-align:start;cursor:pointer;color:var(--ink);font:600 var(--text-17)/1.3 var(--font-display)}
+.sd-acc__q:hover,.sd-acc__q[data-force="hover"]{background:var(--hover-fill)}
+.sd-acc__q:focus-visible,.sd-acc__q[data-force="focus"]{outline:var(--ring);outline-offset:-3px}
+.sd-acc__q.is-on{background:var(--selected-fill)}
+.sd-acc__pm{flex:none;width:30px;height:30px;border-radius:var(--radius-disc);border:var(--stroke-board) solid var(--ink);box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.sd-acc__q.is-on .sd-acc__pm{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.sd-acc__a{margin:0;padding:2px 16px 14px;font-size:var(--text-body-15);line-height:1.45;color:var(--ink);background:var(--selected-fill)}
+.sd-acc__a>p{margin:0}
+
+.sd-acc__status{margin:6px 0 0;font:500 var(--text-13)/1.3 var(--font-label);color:var(--muted)}
+.sd-acc-states{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:12px}
+.sd-acc-states__one{display:flex;flex-direction:column;gap:4px}
+.sd-acc-states__q{border:var(--stroke-board) solid var(--line);background:var(--paper)}
+.sd-acc-states__w{font:500 var(--text-13)/1.3 var(--font-label);color:var(--muted)}
+/* Floating layers carry one soft shadow (DqShadows); pitch sets it to none. */
+.sd-dialog,.sd-sheet,.sd-tip{box-shadow:var(--shadow-float)}
+/* Entry motion (DqOverlayMotion): a floating layer arrives with a short rise and a fade, at most 14 px and 200 ms,
+   and its scrim only fades; an answer settles 4 px. A layer leaves at once. With reduced motion it is there at once. */
+@media (prefers-reduced-motion:no-preference){
+  .sd-scrim{animation:sd-scrim-in var(--motion-quick) var(--ease-enter)}
+  .sd-dialog{animation:sd-rise-8 var(--motion-standard) var(--ease-enter)}
+  .sd-sheet{animation:sd-rise-14 var(--motion-standard) var(--ease-enter)}
+  .sd-tip.is-open{animation:sd-tip-in var(--motion-quick) var(--ease-enter)}
+  .sd-acc__a,.sd-details[open]>.sd-details__body{animation:sd-settle-4 var(--motion-quick) var(--ease-enter)}
+  .sd-acc__pm{transition:background-color var(--motion-quick) var(--ease-enter),border-color var(--motion-quick) var(--ease-enter),color var(--motion-quick) var(--ease-enter)}
+  @keyframes sd-scrim-in{from{background-color:transparent}}
+  @keyframes sd-rise-8{from{opacity:0;translate:0 8px}}
+  @keyframes sd-rise-14{from{opacity:0;translate:0 14px}}
+  @keyframes sd-tip-in{from{opacity:0;translate:calc(-50% + var(--sd-dx)) 4px}}
+  @keyframes sd-settle-4{from{opacity:0;translate:0 -4px}}
+}
+
+/* The FAQ as BrLanding draws it: opt-in; the default look is unchanged. */
+.sd-acc--drawn .sd-acc__q{min-height:44px;padding:8px 14px;font-size:var(--text-15);line-height:1.25}
+.sd-acc--drawn .sd-acc__pm{width:26px;height:26px}
+.sd-acc--drawn .sd-acc__q.is-on .sd-acc__pm{background:transparent;color:var(--ink);border-color:var(--ink)}
+.sd-acc--drawn .sd-acc__a{padding:2px 14px 10px}

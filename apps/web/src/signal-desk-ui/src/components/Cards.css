@@ -1,0 +1,101 @@
+/* Board: DdCards (cards · finding card · list rows), PtCards (pitch). */
+.sd-card{box-sizing:border-box;position:relative;background:var(--paper);border:var(--stroke-board) solid var(--card-line);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:8px;color:var(--ink);min-width:0}
+.sd-card__title{margin:0;font:600 var(--text-18)/1.25 var(--font-display);letter-spacing:var(--title-tracking);text-wrap:balance;color:var(--ink)}
+.sd-card__link{color:inherit;text-decoration:none}
+/* Whole-card link: the title link stretches over the card. */
+.sd-card__link::after{content:'';position:absolute;inset:0;border-radius:var(--radius)}
+.sd-card__link:focus-visible{outline:none}
+.sd-card--link:hover,.sd-card--link[data-force="hover"]{background:var(--hover-fill);border-color:var(--card-line-hover)}
+.sd-card--link:hover .sd-card__link,.sd-card--link[data-force="hover"] .sd-card__link{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.sd-card--link:has(.sd-card__link:focus-visible),.sd-card[data-force="focus"]{outline:var(--ring);outline-offset:3px}
+.sd-card.is-selected{background:var(--selected-fill);border-color:var(--selected-line)}
+.sd-card__body{font-size:var(--text-14);line-height:1.45;text-wrap:pretty;color:var(--muted)}
+.sd-card__body>p{margin:0}
+.sd-card__cta{display:inline-flex;align-items:center;gap:6px;min-height:var(--target-min);font:600 var(--text-14)/1 var(--font-label);letter-spacing:.02em;color:var(--link);text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
+.sd-card--link:hover .sd-card__cta,.sd-card--link[data-force="hover"] .sd-card__cta{color:var(--link-hover)}
+.sd-card__selected{display:inline-flex;align-items:center;gap:6px;font:600 var(--text-13)/1 var(--font-label);letter-spacing:.06em;text-transform:uppercase;color:var(--rust-dark)}
+.sd-card--finding{border-top:var(--stroke-edge-research) solid var(--edge)}
+.sd-card--finding.is-selected{border-top-color:var(--selected-line)}
+.sd-card__top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sd-card__area{display:flex;align-items:center;gap:8px;min-width:0}
+.sd-card__mark,.sd-card__tag{display:flex;flex-direction:column}
+/* Links inside a whole-card link would sit under the overlay; raise any that must stay separate. */
+.sd-card .sd-card__raise{position:relative;z-index:1}
+[data-theme="pitch"] .sd-card{border-color:var(--ink)}
+[data-theme="pitch"] .sd-card__title{font-weight:400;font-size:var(--text-22);line-height:1.15}
+[data-theme="pitch"] .sd-card--link:hover{background:var(--selected-fill)}
+
+.sd-rows{display:flex;flex-direction:column;gap:8px}
+.sd-row{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-height:60px;padding-block:8px 8px;padding-inline:12px 8px;background:var(--paper);border:var(--stroke-board) solid var(--card-line);border-radius:var(--radius)}
+/* Hover is a 2 px rule plus the underlined title, never a fill alone (dark fill 1.14:1, pitch 1.08:1; FpDarkFront, FpPitchFront). */
+.sd-row:hover,.sd-row[data-force="hover"]{background:var(--hover-fill);border-color:var(--card-line-hover);box-shadow:inset 0 -2px 0 var(--hover-rule)}
+/* Selected: a tick plus a 2 px selected-line edge; the fill is extra. */
+.sd-row.is-selected{background:var(--selected-fill);border:2px solid var(--selected-line);padding-block:7.5px;padding-inline:11.5px 7.5px}
+.sd-row__tick{flex:none;color:var(--ink)}
+.sd-row__text{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.sd-row__title{font:600 var(--text-body-15)/1.3 var(--font-body);color:var(--ink);text-decoration:none;align-self:flex-start;border-radius:2px;position:relative;z-index:1}
+.sd-row__title::before{content:'';position:absolute;inset-inline-start:0;inset-inline-end:0;top:-12px;bottom:-12px}
+.sd-row:hover .sd-row__title,.sd-row[data-force="hover"] .sd-row__title{text-decoration:underline;text-underline-offset:3px}
+.sd-row__title:focus-visible,.sd-row[data-force="focus"] .sd-row__title{outline:var(--ring);outline-offset:3px}
+.sd-row__meta{font:500 var(--text-13)/1.2 var(--font-label);color:var(--muted)}
+.sd-row.is-selected .sd-row__meta{color:var(--rust-dark)}
+/* Pitch advantage cards: a numbered ring, one dark ring icon, chips naming what sits under the card. */
+.sd-card__marks{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sd-card__num{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:var(--stroke-board) solid var(--ink);font:600 var(--text-15)/1 var(--font-label);color:var(--ink)}
+.sd-card__icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--primary);color:var(--on-primary)}
+.sd-card__chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.sd-card__chip{font:500 var(--text-13)/1.2 var(--font-label);color:var(--ink);border:var(--stroke-hair) solid var(--control-border);padding:4px 8px;border-radius:var(--radius-inner);background:var(--paper)}
+[data-theme="pitch"] .sd-card__chip{border-radius:0}
+.sd-card__note{margin:0;display:inline-flex;gap:6px;align-items:center;font:600 var(--text-13)/1.3 var(--font-label);color:var(--ink)}
+
+/* Long titles and gaps (SxText, SxMissing). Titles clamp at 3 lines; links in them break at any letter. */
+.sd-card__title{overflow-wrap:anywhere}
+.sd-card__title.is-clamped{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sd-card__full{box-sizing:border-box;align-self:flex-start;min-height:var(--target-min);padding:0 4px;margin:-8px -4px 0;border:0;background:transparent;color:var(--link);font:600 var(--text-14)/1.2 var(--font-label);text-decoration:underline;text-underline-offset:3px;cursor:pointer;border-radius:var(--radius-inner)}
+.sd-card__full:hover{color:var(--link-hover);text-decoration-thickness:2px}
+.sd-card__full:focus-visible{outline:var(--ring);outline-offset:2px}
+.sd-card__slots{margin:0;display:flex;flex-wrap:wrap;gap:2px 12px;font:500 var(--text-14)/1.35 var(--font-label);color:var(--ink);min-width:0}
+.sd-card__slot{min-width:0;overflow-wrap:anywhere}
+.sd-card__slotlabel{color:var(--muted)}
+.sd-card__slots .sd-link{position:relative;z-index:1}
+
+/* Figure card (VaCard B): the figure leads, drawn to scale, with its tag; then the title; the limit on a sand footer. */
+.sd-card--figure{gap:7px;padding:12px 16px 12px}
+.sd-card__fig{font:400 var(--text-52)/.95 var(--font-display);letter-spacing:var(--display-tracking);color:var(--ink);font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere}
+.sd-card__nofig{box-sizing:border-box;display:flex;align-items:center;min-height:50px;padding:4px 10px;border:var(--stroke-tag) dashed var(--control-border);border-radius:var(--radius-inner)}
+.sd-card__nofig .sd-gap{font-size:var(--text-16);color:var(--ink);white-space:normal}
+.sd-card__measures{font-size:var(--text-body-15);line-height:1.4;color:var(--ink)}
+.sd-card__line{margin:0;font-size:var(--text-body-15);line-height:1.4;color:var(--muted)}
+.sd-card__measures.is-lead{font:600 var(--text-20)/1.25 var(--font-display)}
+.sd-card--figure .sd-card__title{margin-top:2px}
+.sd-card__limit{margin:auto -16px -12px;padding:8px 16px 10px;background:var(--sand);border-top:var(--stroke-hair) solid var(--line);border-end-start-radius:var(--radius-inner);border-end-end-radius:var(--radius-inner);font-size:var(--text-14);line-height:1.4;color:var(--ink)}
+.sd-card__limitlabel{display:block;font:600 var(--text-13)/1.3 var(--font-label);letter-spacing:.04em;text-transform:uppercase}
+[data-theme="pitch"] .sd-card__limit{border-radius:0}
+.sd-card__kicker{margin:0;font:500 var(--text-13)/1.3 var(--font-label);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+/* Colour and edge changes take the MiStates timings: rest 160 ms (the way back), hover 120, press 80; focus is instant. */
+@media (prefers-reduced-motion:no-preference){.sd-card--link,.sd-row,.sd-card__cta{transition:var(--state-transition)}.sd-card--link:hover,.sd-row:hover,.sd-card--link:hover .sd-card__cta{transition-duration:var(--motion-quick)}.sd-card--link:active,.sd-row:active{transition-duration:var(--motion-press)}}
+/* Density (LxDensity): with data-density set, card padding, gap, title and line follow it. */
+[data-density] .sd-card{padding:var(--density-card);gap:var(--density-gap)}
+[data-density] .sd-card__title{font-size:calc(var(--density-c) * var(--text-18) + var(--density-m) * var(--text-20) + var(--density-s) * var(--text-22))}
+[data-density] :is(.sd-card__line,.sd-card__body){font-size:calc(var(--density-c) * var(--text-body-14) + var(--density-m) * var(--text-body-16) + var(--density-s) * var(--text-body-17))}
+
+/* Snug card: 12 px inside, for cards set in a tight row or a phone (PtCards drawing). */
+.sd-card--snug{padding:12px}
+
+/* Pitch advantage cards (numbered ring + icon): a 4 px espresso top edge; selected turns the edge and the ring rust, with the tick line. */
+[data-theme="pitch"] .sd-card:has(.sd-card__marks){border-top:4px solid var(--ink)}
+[data-theme="pitch"] .sd-card.is-selected:has(.sd-card__marks){background:var(--paper);border:2px solid var(--selected-line);border-top-width:4px}
+[data-theme="pitch"] .sd-card.is-selected .sd-card__num{background:var(--selected-line);border-color:var(--selected-line);color:var(--on-primary)}
+/* Research dark: a 4 px peach top edge on every card. */
+[data-theme="research-dark"] .sd-card--link{border-top:4px solid var(--peach)}
+
+/* PtCards: card text at 16 px, a warm hover, a 28 px ring (opt in with sd-card--ptc, sd-card--ptcfour) */
+.sd-card--ptc .sd-card__body{font-size:var(--text-body-16);line-height:1.45}
+.sd-card--ptcfour .sd-card__body{color:var(--ink)}
+.sd-card--ptc[data-force="hover"]{background:var(--selected-fill)}
+.sd-card--ptc .sd-card__cta{font:400 var(--text-body-16)/1 var(--font-body)}
+.sd-card--ptc .sd-card__num{width:28px;height:28px;font-size:var(--text-14)}
+
+/* The drawn look (DkComponents, opt in with drawn): tighter, the title wrapped on the words, with a peach top edge. */
+.sd-card--drawn{padding:11px 16px;gap:6px 8px;border-top:4px solid var(--rust)}
+.sd-card--drawn .sd-card__title{text-wrap:wrap}

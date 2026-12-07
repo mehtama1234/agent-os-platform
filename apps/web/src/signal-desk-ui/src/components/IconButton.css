@@ -1,0 +1,14 @@
+/* Boards: Main (icon button), DdCards (list-row action), FbBanners (dismiss), FbDialog (help). */
+.sd-ibtn{box-sizing:border-box;flex:none;width:var(--target-min);height:var(--target-min);padding:0;border-radius:var(--radius);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);background:var(--paper);border:var(--stroke-board) solid var(--control-border)}
+.sd-ibtn:hover,.sd-ibtn[data-force="hover"]{background:var(--hover-fill)}
+.sd-ibtn:focus-visible,.sd-ibtn[data-force="focus"]{outline:var(--ring);outline-offset:2px}
+.sd-ibtn:disabled{cursor:not-allowed;color:var(--muted);border-style:dashed;border-color:var(--line)}
+.sd-ibtn--round{border-radius:var(--radius-disc)}
+.sd-ibtn--plain{border-color:transparent;background:transparent}
+.sd-ibtn--onDark{border-color:transparent;background:transparent;color:var(--on-espresso)}
+.sd-ibtn--onDark:hover{background:var(--primary-hover)}
+[data-theme="research-dark"] .sd-ibtn--onDark:hover{background:var(--active-fill)}
+.sd-ibtn--onDark:focus-visible{outline-color:var(--on-espresso)}
+.sd-ibtn[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+/* Colour and edge changes take the MiStates timings: rest 160 ms (the way back), hover 120, press 80; focus is instant. */
+@media (prefers-reduced-motion:no-preference){.sd-ibtn{transition:var(--state-transition)}.sd-ibtn:hover,.sd-ibtn:disabled{transition-duration:var(--motion-quick)}.sd-ibtn:active{transition-duration:var(--motion-press)}}

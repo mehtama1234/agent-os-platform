@@ -1,0 +1,134 @@
+/* Boards: Tags (status tags · key figure · read-this-first), DdBadges, PtTags (pitch). */
+.sd-tag{box-sizing:border-box;display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:var(--radius-pill);font:600 var(--text-13)/1 var(--font-label);letter-spacing:var(--tag-tracking);text-transform:var(--tag-case);color:var(--ink);border:var(--stroke-tag) solid var(--ink);background:var(--paper);white-space:nowrap;align-self:flex-start;vertical-align:middle}
+.sd-tag--company{background:var(--tag-company);border-color:var(--tag-company-line);color:var(--on-tag-company)}
+.sd-tag--reading{border-style:dashed;border-color:var(--muted)}
+.sd-tag--proposal{border-style:dashed;border-color:var(--rust);color:var(--rust-dark);background:var(--peach-soft)}
+.sd-tag--illustrative{border-style:dotted;border-color:var(--muted);color:var(--muted);background:transparent}
+.sd-tag--dark{background:transparent;border-color:var(--band-accent);color:var(--on-band)}
+/* Pitch tags stay pill-shaped; company report is a dark fill there (the tag-company tokens). */
+[data-theme="pitch"] .sd-tag{min-height:24px;border-width:var(--stroke-board)}
+[data-theme="pitch"] .sd-tag--reading{background:transparent}
+[data-theme="pitch"] .sd-tag--proposal{border-style:solid}
+
+.sd-badge{box-sizing:border-box;display:inline-flex;align-items:center;font:600 var(--text-13)/1 var(--font-label);vertical-align:middle}
+.sd-badge--count{justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:var(--radius-pill);background:var(--primary);color:var(--on-primary);font-variant-numeric:tabular-nums}
+.sd-badge--outline{background:var(--paper);color:var(--ink);border:var(--stroke-board) solid var(--line-strong)}
+.sd-badge--inverse{background:var(--page);color:var(--espresso)}
+[data-theme="research-dark"] .sd-badge--inverse{background:var(--ink);color:var(--espresso)}
+.sd-badge--new{height:24px;padding:0 8px;border-radius:var(--radius-inner);background:var(--peach-soft);color:var(--rust-dark);border:var(--stroke-tag) solid var(--rust);letter-spacing:.06em;text-transform:uppercase}
+.sd-badge--changed{background:transparent;border-style:dashed}
+.sd-badge--status{gap:7px;height:28px;padding:0 10px;border-radius:var(--radius-inner);background:var(--paper);border:1px solid var(--line);color:var(--ink);letter-spacing:.04em}
+.sd-badge__dot{width:9px;height:9px;border-radius:var(--radius-disc);flex:none;background:var(--mark-1);box-sizing:border-box}
+.sd-badge--checking .sd-badge__dot{background:transparent;border:var(--stroke-board) solid var(--rust)}
+.sd-badge--hold{background:var(--hold-wash);border-color:var(--hold);color:var(--hold)}
+
+.sd-keyfig{box-sizing:border-box;background:var(--paper);border:var(--stroke-board) solid var(--line);border-radius:var(--radius);padding:18px 20px;display:flex;flex-direction:column;gap:12px;color:var(--ink);min-width:0}
+.sd-keyfig--lg,.sd-keyfig--md{border-top:var(--stroke-edge-research) solid var(--edge)}
+.sd-keyfig__head{display:flex;flex-direction:column;gap:10px}
+.sd-keyfig__value{font:400 var(--text-44)/1 var(--font-display);letter-spacing:var(--display-tracking);font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere;min-width:0}
+/* A long number switches to a word; the full digits sit under it, wrapping at any digit, never off the card. */
+.sd-keyfig__full{font:500 var(--text-14)/1.35 var(--font-label);color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+/* No value: a dashed slot the same height as the number, with the reason. */
+.sd-keyfig__slot{box-sizing:border-box;display:flex;align-items:center;min-height:44px;padding:4px 10px;border:var(--stroke-tag) dashed var(--control-border);border-radius:var(--radius-inner)}
+.sd-keyfig--lg .sd-keyfig__slot{min-height:64px}
+.sd-keyfig--sm .sd-keyfig__slot{min-height:30px}
+.sd-keyfig__slot .sd-gap{font-size:var(--text-16);color:var(--ink);white-space:normal}
+.sd-keyfig--lg .sd-keyfig__value{font-size:var(--text-64)}
+.sd-keyfig__text{font-size:var(--text-body-16);line-height:1.4;max-width:380px}
+.sd-keyfig--lg .sd-keyfig__text{font-size:var(--text-body-17)}
+.sd-keyfig--sm .sd-keyfig__head{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sd-keyfig--sm .sd-keyfig__value{font-size:var(--text-30)}
+.sd-keyfig--sm .sd-keyfig__text{font-size:var(--text-body-15);line-height:1.35}
+.sd-keyfig__foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sd-keyfig__note{font-size:var(--text-14);line-height:1.4;color:var(--muted)}
+@media (max-width:480px){.sd-keyfig--lg .sd-keyfig__value{font-size:var(--text-48)}}
+
+.sd-stats{box-sizing:border-box;margin:0;display:flex;align-items:stretch;background:var(--paper);border:var(--stroke-board) solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.sd-stats__cell{display:flex;flex-direction:column;gap:6px;padding:0 20px;border-inline-start:1px solid var(--line);min-width:0;flex:1}
+.sd-stats__cell:first-child{border-inline-start:0;padding-inline-start:0}
+.sd-stats__label{order:2;font-size:var(--text-14);line-height:1.35;color:var(--ink)}
+.sd-stats__value{order:1;margin:0;font:400 var(--text-34)/1 var(--font-display);font-variant-numeric:lining-nums}
+.sd-stats__tag{order:3;margin:0;display:flex}
+@media (max-width:719px){
+  .sd-stats{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding:14px}
+  .sd-stats__cell{padding:0;border-inline-start:0}
+  .sd-stats__cell:nth-child(n+3){border-top:1px solid var(--line);padding-top:10px}
+  .sd-stats__value{font-size:var(--text-28)}
+}
+.sd-stats.sd-stats--phone{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding:14px}
+.sd-stats--phone .sd-stats__cell{padding:0;border-inline-start:0}
+.sd-stats--phone .sd-stats__cell:nth-child(n+3){border-top:1px solid var(--line);padding-top:10px}
+.sd-stats--phone .sd-stats__value{font-size:var(--text-28)}
+
+.sd-note{box-sizing:border-box;display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:var(--radius);background:var(--paper);border:var(--stroke-board) solid var(--line-strong);color:var(--ink)}
+.sd-note__body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sd-note__title{margin:0;font:500 var(--text-13)/1.3 var(--font-label);letter-spacing:.06em;text-transform:uppercase;color:var(--rust-dark)}
+.sd-note__text{font-size:var(--text-body-16);line-height:1.45}
+.sd-note__text>p{margin:0}
+.sd-note__text>p+p{margin-top:8px}
+.sd-note--read{border-color:var(--ink);border-top:var(--stroke-edge-research) solid var(--edge)}
+.sd-note--read .sd-note__title{color:var(--ink)}
+.sd-note--limit{background:var(--sand);border-style:dashed;border-color:var(--rust)}
+.sd-note__icon{color:var(--rust-dark);margin-top:1px}
+
+.sd-prov{margin:0;font:500 var(--text-14)/1.45 var(--font-label);color:var(--muted)}
+.sd-prov--rule{border-top:1px solid var(--line);padding-top:10px}
+.sd-prov a{color:var(--link);text-underline-offset:3px}
+.sd-prov a:focus-visible{outline:var(--ring);outline-offset:2px}
+.sd-prov--dark{color:var(--footer-heading)}
+.sd-prov--dark a{color:var(--band-accent)}
+.sd-prov--dark a:focus-visible{outline-color:var(--on-band)}
+
+/* Gap marks (SxMissing): each gap keeps its own mark and its word. Not checked is a dashed ring everywhere. */
+.sd-gap{display:inline-flex;align-items:center;gap:6px;font:500 var(--text-14)/1.3 var(--font-label);color:var(--muted);vertical-align:middle}
+.sd-gap__mark{flex:none;box-sizing:border-box;display:inline-block}
+.sd-gap--notStated .sd-gap__mark{width:16px;height:0;border-top:2px dotted var(--muted)}
+.sd-gap--notChecked .sd-gap__mark{width:12px;height:12px;border:var(--stroke-board) dashed var(--muted);border-radius:50%}
+.sd-gap--notRecorded .sd-gap__mark{width:16px;height:12px;border:var(--stroke-tag) dashed var(--muted);border-radius:2px}
+.sd-gap--noSource .sd-gap__mark{width:12px;height:12px;border:var(--stroke-board) solid var(--rust-dark);border-radius:2px}
+.sd-gap--noSource{color:var(--rust-dark)}
+/* Filled: a gap that stands alone in a row or a plate (not inside a sentence or a table cell) sits on sand. */
+.sd-gap--filled{align-self:flex-start;background:var(--sand);border-radius:var(--radius-research);padding:3px 7px;color:var(--ink);font-size:var(--text-13)}
+
+/* Key figure, note layout (VaKeyFigure C): number and tag lead, a small mark beside them, then the three-row note. */
+.sd-keyfig--note{gap:10px;padding:14px 16px}
+.sd-keyfig__lead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;min-width:0}
+.sd-keyfig--note .sd-keyfig__head{gap:6px;min-width:0}
+.sd-keyfig--md.sd-keyfig--note .sd-keyfig__value{font-size:var(--text-52);line-height:.95}
+.sd-keyfig__mark{flex:none;max-width:100%;padding-bottom:4px}
+.sd-keyfig__ledger{margin:0;border-top:var(--stroke-board) solid var(--ink);font-size:var(--text-14);line-height:1.4}
+.sd-keyfig__row{display:grid;grid-template-columns:minmax(6.5rem,auto) minmax(0,1fr);border-bottom:1px solid var(--line)}
+.sd-keyfig__row:last-child{border-bottom:0}
+.sd-keyfig__row dt{margin:0;padding:6px 8px 6px 0;font:600 var(--text-13)/1.4 var(--font-label);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+.sd-keyfig__row dd{margin:0;padding:6px 0;min-width:0;overflow-wrap:anywhere;color:var(--ink)}
+.sd-keyfig__row.is-limit{background:var(--sand);border-bottom:0}
+.sd-keyfig__row.is-limit dt{padding-inline-start:8px}
+.sd-keyfig--note .sd-keyfig__note{margin:0}
+@media (max-width:480px){.sd-keyfig--md.sd-keyfig--note .sd-keyfig__value{font-size:var(--text-44)}}
+
+/* A figure drawn to scale (VaBand, VaCard, VaKeyFigure): a track from 0, never cropped. */
+.sd-fbar{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sd-fbar__track{display:block;box-sizing:border-box;height:12px;border:var(--stroke-board) solid var(--ink);border-radius:3px;background:var(--paper);overflow:hidden}
+.sd-fbar__svg{display:block}
+.sd-fbar__fill{fill:var(--unit)}
+.sd-fbar__axis{display:flex;justify-content:space-between;font:500 var(--text-13)/1.2 var(--font-label);color:var(--muted);font-variant-numeric:tabular-nums}
+.sd-fbar--band .sd-fbar__track{height:18px}
+.sd-fbar--mark{width:90px}
+.sd-fbar--mark .sd-fbar__track{height:10px}
+.sd-fbar--mark{gap:2px}
+
+/* FigureLabel: kind · how sure · as of, one quiet line */
+.sd-figlabel{font:500 var(--text-13)/1.3 var(--font-label);color:var(--muted)}
+.sd-figlabel--dark{color:var(--on-band-muted)}
+/* Forced colours: the dark theme's inverse badge would put two dark tokens together; it reads as plain text. */
+@media (forced-colors:active){[data-theme="research-dark"] .sd-badge--inverse{background:Canvas;color:CanvasText}}
+
+/* StatStrip as rows: figure, what it counts and its tag on one line (opt in with sd-stats--rows) */
+.sd-stats.sd-stats--rows{display:block;padding:0;border:0;border-top:4px solid var(--espresso);border-radius:0;background:transparent}
+.sd-stats--rows .sd-stats__cell{display:grid;grid-template-columns:4.6rem minmax(0,1fr) auto;align-items:center;gap:0 8px;padding:2px 0;border-inline-start:0;border-top:var(--stroke-hair) solid var(--line)}
+.sd-stats--rows .sd-stats__cell:first-child{border-top:0;padding-inline-start:0}
+.sd-stats--rows .sd-stats__label{font-size:var(--text-body-15)}
+/* A key figure with no frame of its own, on a card that already has one (opt in with sd-keyfig--bare). */
+.sd-keyfig--bare{background:none;border:0;padding:0;gap:0}
+.sd-keyfig--sm.sd-keyfig--bare .sd-keyfig__value{font-size:var(--text-44)}
+.sd-keyfig--sm.sd-keyfig--bare .sd-keyfig__text{font-size:var(--text-body-16)}
