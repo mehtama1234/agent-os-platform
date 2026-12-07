@@ -19,6 +19,7 @@ import { ForgeProofPilot } from "./ForgeProofPilot";
 import { FastLoopStudio } from "./FastLoopStudio";
 import { Button } from "./signal-desk-ui/src/components/Button";
 import { PublicLanding } from "./Landing";
+import { GovernanceControls } from "./GovernanceControls";
 
 const products = [
   {
@@ -168,6 +169,7 @@ function WorkspaceApp() {
         </div>
         <span className="header-divider">/</span>
         <span>Supervision</span>
+        <a className="governance-link" href="/workspace/governance">Governance controls</a>
         <Button
           className="theme"
           variant="quiet"
@@ -400,8 +402,44 @@ function WorkspaceApp() {
 }
 
 function App() {
+  if (window.location.pathname === "/workspace/governance") return <GovernancePage />;
   if (window.location.pathname === "/workspace") return <WorkspaceApp />;
   return <PublicLanding />;
+}
+
+function GovernancePage() {
+  const [session, setSession] = useState<{ tenant_id: string; operator?: string } | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api("session").then(setSession).catch(() => setSession(null)).finally(() => setChecking(false));
+  }, []);
+  return <>
+    <header><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Governance controls</span><a className="governance-link" href="/workspace">Back to workspace</a></header>
+    <main className="governance-route">
+      {checking ? <p>Opening governance controls…</p> : session ? <>
+        <p className="governance-session">Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}</p>
+        <GovernanceControls />
+      </> : <section className="card governance-login"><h1>Sign in to manage governance</h1>
+        <p>A configured tenant purpose-grant authority is required. The backend checks that role for each operation.</p>
+        {error && <p role="alert">{error}</p>}
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const token = String(new FormData(event.currentTarget).get("token") || "");
+          setBusy(true); setError("");
+          try {
+            await api("session", {}, { Authorization: `Bearer ${token}` });
+            setSession(await api("session"));
+          } catch (cause) { setError(cause instanceof Error ? cause.message : "Sign in failed"); }
+          finally { setBusy(false); }
+        }}>
+          <label>Workspace credential<input name="token" type="password" autoComplete="current-password" required /></label>
+          <Button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+        </form>
+      </section>}
+    </main>
+  </>;
 }
 
 createRoot(document.getElementById("root")!).render(
