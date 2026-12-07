@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ApprovalInterruptModal,
@@ -11,17 +11,40 @@ import "./style.css";
 import { ShadowPilot } from "./ShadowPilot";
 import { BlindStudy } from "./BlindStudy";
 import { FreshRollouts } from "./FreshRollouts";
-import { WriteRecovery } from "./WriteRecovery";
-import { TitoGateway } from "./TitoGateway";
-import { CiteDeskPilot } from "./CiteDeskPilot";
-import { ClosedLoop } from "./ClosedLoop";
-import { ForgeProofPilot } from "./ForgeProofPilot";
-import { FastLoopStudio } from "./FastLoopStudio";
-import { DecisionReplay } from "./DecisionReplay";
 import { Button } from "./signal-desk-ui/src/components/Button";
 import { PublicLanding } from "./Landing";
-import { GovernanceControls } from "./GovernanceControls";
-import { PlatformOperations } from "./PlatformOperations";
+import { TrustStatusBar } from "./TrustStatusBar";
+import { CommandPalette, type PaletteAction } from "./CommandPalette";
+import { PanelBoundary } from "./PanelBoundary";
+import { ReliabilityGauges } from "./ReliabilityGauges";
+
+const WriteRecovery = lazy(() =>
+  import("./WriteRecovery").then((m) => ({ default: m.WriteRecovery })),
+);
+const TitoGateway = lazy(() =>
+  import("./TitoGateway").then((m) => ({ default: m.TitoGateway })),
+);
+const CiteDeskPilot = lazy(() =>
+  import("./CiteDeskPilot").then((m) => ({ default: m.CiteDeskPilot })),
+);
+const ClosedLoop = lazy(() =>
+  import("./ClosedLoop").then((m) => ({ default: m.ClosedLoop })),
+);
+const ForgeProofPilot = lazy(() =>
+  import("./ForgeProofPilot").then((m) => ({ default: m.ForgeProofPilot })),
+);
+const FastLoopStudio = lazy(() =>
+  import("./FastLoopStudio").then((m) => ({ default: m.FastLoopStudio })),
+);
+const DecisionReplay = lazy(() =>
+  import("./DecisionReplay").then((m) => ({ default: m.DecisionReplay })),
+);
+const GovernanceControls = lazy(() =>
+  import("./GovernanceControls").then((m) => ({ default: m.GovernanceControls })),
+);
+const PlatformOperations = lazy(() =>
+  import("./PlatformOperations").then((m) => ({ default: m.PlatformOperations })),
+);
 
 const products = [
   {
@@ -158,6 +181,54 @@ function WorkspaceApp() {
       sessionStorage.setItem("runs", JSON.stringify(next));
       setRuns(next);
     });
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+  const paletteActions: PaletteAction[] = useMemo(
+    () => [
+      ...products.map((item, i) => ({
+        id: "workspace-" + item.id,
+        label: item.name + " — " + item.domain,
+        group: "Workspaces",
+        keywords: item.id + " " + item.title,
+        run: () => select(i),
+      })),
+      {
+        id: "nav-governance",
+        label: "Governance Controls & Purpose Grants",
+        group: "Governance",
+        keywords: "consent grant revoke kill switch",
+        run: () => {
+          window.location.href = "/workspace/governance";
+        },
+      },
+      {
+        id: "nav-operations",
+        label: "Platform Operations & SLO Telemetry",
+        group: "Operations",
+        keywords: "slo alerts telemetry",
+        run: () => {
+          window.location.href = "/workspace/operations";
+        },
+      },
+      {
+        id: "toggle-theme",
+        label: dark ? "Switch to Light Theme" : "Switch to Dark Theme",
+        group: "Appearance",
+        keywords: "theme dark light",
+        run: () => setDark((d) => !d),
+      },
+    ],
+    [dark],
+  );
   if (!session && !login) return <main aria-busy="true">Opening workspace…</main>;
   if (session?.study_role === "reviewer") {
     return <main className="blind-workspace"><h1>VaultOps</h1>
@@ -183,6 +254,17 @@ function WorkspaceApp() {
           {dark ? "Use light theme" : "Use dark theme"}
         </Button>
       </header>
+      <TrustStatusBar
+        tenant={session?.tenant_id || "demo"}
+        operator={session?.operator}
+        role={session?.study_role}
+        onOpenPalette={() => setPaletteOpen(true)}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        actions={paletteActions}
+      />
       <div className="shell">
         <nav aria-label="Product workspaces">
           <small>Workspaces</small>
@@ -346,38 +428,69 @@ function WorkspaceApp() {
           {p.id === "forgeproof" && (
             <details className="card" style={{ marginTop: "1rem" }} open>
               <summary><strong>ForgeProof Live Sandbox &amp; Anti-Reward-Hacking Cage (ADR-014)</strong></summary>
-              <ForgeProofPilot tenant={session?.tenant_id} />
+              <PanelBoundary name="ForgeProof Pilot">
+                <Suspense fallback={<p>Loading ForgeProof sandbox…</p>}>
+                  <ForgeProofPilot tenant={session?.tenant_id} />
+                </Suspense>
+              </PanelBoundary>
             </details>
           )}
           {p.id === "vaultops" && (
             <details className="card" style={{ marginTop: "1rem" }}>
               <summary><strong>Live Write &amp; Chaos Recovery Queue (ADR-008)</strong></summary>
-              <WriteRecovery tenant={session?.tenant_id} />
+              <PanelBoundary name="VaultOps Write Recovery">
+                <Suspense fallback={<p>Loading Write Recovery…</p>}>
+                  <WriteRecovery tenant={session?.tenant_id} />
+                </Suspense>
+              </PanelBoundary>
             </details>
           )}
           {p.id === "citedesk" && (
             <details className="card" style={{ marginTop: "1rem" }} open>
               <summary><strong>Policy-Provenance Evidence Dossier (ADR-010)</strong></summary>
-              <CiteDeskPilot />
+              <PanelBoundary name="CiteDesk Pilot">
+                <Suspense fallback={<p>Loading CiteDesk dossier…</p>}>
+                  <CiteDeskPilot />
+                </Suspense>
+              </PanelBoundary>
             </details>
           )}
           {p.id === "scottystudio" && (
             <>
+              <PanelBoundary name="Reliability Gauges">
+                <ReliabilityGauges />
+              </PanelBoundary>
               <details className="card" style={{ marginTop: "1rem" }} open>
                 <summary><strong>TITO Capture Gateway &amp; Contextual Learner (ADR-009)</strong></summary>
-                <TitoGateway />
+                <PanelBoundary name="TITO Gateway">
+                  <Suspense fallback={<p>Loading TITO Gateway…</p>}>
+                    <TitoGateway />
+                  </Suspense>
+                </PanelBoundary>
               </details>
               <details className="card" style={{ marginTop: "1rem" }} open>
                 <summary><strong>Cross-Product Closed-Loop Pipeline (ADR-011)</strong></summary>
-                <ClosedLoop tenant={session?.tenant_id} />
+                <PanelBoundary name="Closed-Loop Pipeline">
+                  <Suspense fallback={<p>Loading Closed-Loop Pipeline…</p>}>
+                    <ClosedLoop tenant={session?.tenant_id} />
+                  </Suspense>
+                </PanelBoundary>
               </details>
               <details className="card" style={{ marginTop: "1rem" }} open>
                 <summary><strong>Fast-Loop Harness Optimizer &amp; Model-Upgrade Pruning (ADR-015)</strong></summary>
-                <FastLoopStudio tenant={session?.tenant_id} />
+                <PanelBoundary name="Fast-Loop Studio">
+                  <Suspense fallback={<p>Loading Fast-Loop Studio…</p>}>
+                    <FastLoopStudio tenant={session?.tenant_id} />
+                  </Suspense>
+                </PanelBoundary>
               </details>
               <details className="card" style={{ marginTop: "1rem" }} open>
                 <summary><strong>Executive Decision Replay &amp; OTel Trace (ADR-256/259)</strong></summary>
-                <DecisionReplay tenant={session?.tenant_id} />
+                <PanelBoundary name="Decision Replay">
+                  <Suspense fallback={<p>Loading Decision Replay…</p>}>
+                    <DecisionReplay tenant={session?.tenant_id} />
+                  </Suspense>
+                </PanelBoundary>
               </details>
             </>
           )}
@@ -428,7 +541,11 @@ function OperationsPage() {
     <main className="governance-route">
       {checking ? <p>Opening operations…</p> : session ? <>
         <p className="governance-session">Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}</p>
-        <PlatformOperations operator={session.operator} releaseManager={!!session.can_manage_routing} />
+        <PanelBoundary name="Platform Operations">
+          <Suspense fallback={<p>Loading platform operations…</p>}>
+            <PlatformOperations operator={session.operator} releaseManager={!!session.can_manage_routing} />
+          </Suspense>
+        </PanelBoundary>
       </> : <section className="card governance-login"><h1>Sign in to view operations</h1>
         <p>A tenant credential is required to read tenant-scoped telemetry and controls.</p>
         {error && <p role="alert">{error}</p>}
@@ -467,7 +584,11 @@ function GovernancePage() {
     <main className="governance-route">
       {checking ? <p>Opening governance controls…</p> : session?.can_manage_governance === true ? <>
         <p className="governance-session">Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}</p>
-        <GovernanceControls />
+        <PanelBoundary name="Governance Controls">
+          <Suspense fallback={<p>Loading governance controls…</p>}>
+            <GovernanceControls />
+          </Suspense>
+        </PanelBoundary>
       </> : session ? <section className="card governance-login" role="status">
         <h1>Purpose grant authority required</h1>
         <p>Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}, but this credential is not configured to manage governance. Ask the tenant owner to assign the purpose-grant role. The backend continues to enforce this role for every operation.</p>
