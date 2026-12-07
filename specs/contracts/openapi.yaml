@@ -2942,7 +2942,8 @@ paths:
               $ref: '#/components/headers/CacheControlNoStore'
           content:
             application/json:
-              schema: {}
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
         '401':
           description: Tenant credential required.
           content:
@@ -9503,6 +9504,67 @@ components:
       - product
       - task
       title: RunRequest
+    SessionResponse:
+      description: Tenant session state and UI capabilities; writes are checked again per endpoint.
+      properties:
+        can_manage_governance:
+          type: boolean
+          default: false
+          title: Can Manage Governance
+        can_manage_routing:
+          type: boolean
+          default: false
+          title: Can Manage Routing
+        model_id:
+          type: string
+          title: Model Id
+        operator:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Operator
+        skills:
+          items:
+            $ref: '#/components/schemas/SessionSkill'
+          type: array
+          title: Skills
+        study_role:
+          anyOf:
+          - type: string
+            enum:
+            - reviewer
+            - coordinator
+          - type: 'null'
+          title: Study Role
+        tenant_id:
+          type: string
+          title: Tenant Id
+      type: object
+      required:
+      - tenant_id
+      - model_id
+      title: SessionResponse
+    SessionSkill:
+      properties:
+        description:
+          type: string
+          title: Description
+        name:
+          type: string
+          title: Name
+        sha256:
+          type: string
+          title: Sha256
+        slug:
+          type: string
+          title: Slug
+      type: object
+      required:
+      - slug
+      - name
+      - description
+      - sha256
+      title: SessionSkill
     Seal:
       properties:
         expected_revision:

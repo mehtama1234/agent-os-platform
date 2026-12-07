@@ -36,3 +36,25 @@ test("purpose grant lifecycle stays connected to the tenant governance API", asy
   await expect(history).toContainText("Result digest:");
   expect(failures).toEqual([]);
 });
+
+test("governance controls stay hidden from a signed-in non-grantor", async ({ page }) => {
+  const protectedRequests: string[] = [];
+  await page.setExtraHTTPHeaders({ Authorization: "Bearer e2e-demo-observer" });
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/v1/consents/grants") || path.startsWith("/v1/source-families")) {
+      protectedRequests.push(path);
+    }
+  });
+  const sessionResponse = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/v1/session" && response.request().method() === "GET",
+  );
+
+  await page.goto("/workspace/governance");
+  await expect(page.getByRole("heading", { name: "Purpose grant authority required" })).toBeVisible();
+  await expect(page.getByText("Signed in to demo · Observer, but this credential is not configured to manage governance.")).toBeVisible();
+  const session = await (await sessionResponse).json();
+  expect(session.can_manage_governance).toBe(false);
+  await expect(page.getByRole("button", { name: "Create purpose grant" })).toHaveCount(0);
+  expect(protectedRequests).toEqual([]);
+});

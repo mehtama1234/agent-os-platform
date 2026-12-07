@@ -3150,3 +3150,10 @@ platform home and four product pages now lead into the existing authenticated
 `/workspace` console. The static server supports browser deep links while
 retaining API 404 behavior under `/v1`. The pages describe implemented product
 flows and do not imply hosted qualification or external M5 acceptance.
+
+**ADR-248 governance UI role disclosure (2026-12-07):** the no-store session
+response reports whether the named operator has the configured purpose-grantor
+role, and the governance page hides controls unless that capability is
+explicitly true. The backend still enforces the role on each operation. API,
+OpenAPI, desktop/mobile, theme, and real-API lifecycle tests cover the change;
+this does not establish external authority or field readiness.

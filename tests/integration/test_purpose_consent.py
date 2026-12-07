@@ -49,6 +49,22 @@ def grant_body(grant_id="a" * 32, **overrides):
     } | overrides
 
 
+def test_session_reports_governance_capability_for_authenticated_operator(consent_client):
+    owner = consent_client.get(
+        "/v1/session",
+        headers={"Authorization": "Bearer tenant-a-owner-token-long-enough"},
+    )
+    analyst = consent_client.get(
+        "/v1/session",
+        headers={"Authorization": "Bearer tenant-b-analyst-token-long-enough"},
+    )
+
+    assert owner.status_code == analyst.status_code == 200
+    assert owner.headers["cache-control"] == analyst.headers["cache-control"] == "no-store"
+    assert owner.json()["can_manage_governance"] is True
+    assert analyst.json()["can_manage_governance"] is False
+
+
 def create_withdrawn_grant_for_cleanup(ledger, grant_id: str):
     grant = grant_body(grant_id)
     grant["expires_at"] = datetime.now(timezone.utc) + timedelta(days=7)
@@ -549,7 +565,7 @@ def test_purpose_consent_openapi_contract_matches_generated_schema(tmp_path):
         return value
 
     for path in generated["paths"]:
-        if path.startswith("/v1/consents/grants"):
+        if path.startswith("/v1/consents/grants") or path == "/v1/session":
             assert without_titles(contract["paths"][path]) == without_titles(
                 generated["paths"][path]
             )
@@ -559,6 +575,8 @@ def test_purpose_consent_openapi_contract_matches_generated_schema(tmp_path):
         "PurposeGrantRecord",
         "PurposeGrantWithdrawal",
         "PurposeGrantWithdrawalRecord",
+        "SessionResponse",
+        "SessionSkill",
     ):
         assert without_titles(contract["components"]["schemas"][name]) == without_titles(
             generated["components"]["schemas"][name]
