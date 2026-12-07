@@ -840,13 +840,13 @@ class PilotDatabase:
                 isolation_level=isolation_level
             )
             try:
-                with raw_connection.begin() as connection:
+                with raw_connection.begin():
                     if tenant_id:
-                        connection.execute(
+                        raw_connection.execute(
                             text("SELECT set_config('app.tenant_id', :tenant_id, true)"),
                             {"tenant_id": tenant_id},
                         )
-                    yield _CompatConnection(connection)
+                    yield _CompatConnection(raw_connection)
             finally:
                 raw_connection.close()
             return
