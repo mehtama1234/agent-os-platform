@@ -1,0 +1,25 @@
+# MCP, WebMCP, and Progressive Skills — Clean Companion Writeup
+
+> **Domain:** `google-advent-of-agents` · **Fundamental Limit:** `information` · **Status:** `draft_awaiting_meaning_review`
+
+## 1. Plain-Language Takeaway
+**Puzzle:** Why does handing an assistant a giant wall of manuals and web pages make it pick the wrong tool when a neat menu and on-demand guides work?
+
+Loading every manual and messy web page at once creates clutter that hides the right action. A clean tool menu with clear labels lets the assistant load detailed guides only when needed, after a safety check scans them first. This answer changes when an assistant only ever uses two fixed local actions with short rules.
+
+## 2. 5-Rung Why-Ladder
+1. **What changed:** Tool integrations moved from brittle HTML scraping and hardcoded URLs to typed MCP/WebMCP manifests (`/.well-known/mcp.json`, `navigator.modelContext`), while long system prompts moved to progressively disclosed `SKILL.md` modules vetted by CI skill scanning and Agent Registry.
+2. **Why it helps:** Typed schemas give the model exact parameter names instead of noisy webpage markup, progressive disclosure loads only the skill instructions matching the active task, and CI scanning strips hidden prompt injections before skills enter the registry.
+3. **Why that matters:** Packing dozens of tool definitions and full manuals into every prompt crowds out task information and raises mis-selection errors; typed menus and on-demand guides keep the context window focused on exact, verified information.
+4. **Simple picture:** Think of a repair shop with a labeled pegboard of tools and a tabbed binder where you open only the brake chapter when fixing brakes, after a manager inspects new pages for bad instructions.
+5. **What would disprove it:** Compare an agent given 50 full manuals plus raw HTML pages against the same agent using typed WebMCP schemas and progressive `SKILL.md` loading; if tool-call validity and token cost are identical, progressive menus add no benefit.
+
+## 3. Analogy & Where It Breaks
+- **Familiar example:** A pilot uses a short index card to locate the exact emergency checklist tab rather than reading the entire aircraft manual from page one during a flight.
+- **Where it breaks:** An aircraft manual is locked and pre-printed before takeoff, whereas remote WebMCP manifests and third-party skills can change online and smuggle malicious instructions unless schemas are pinned and scanned in CI.
+
+## 4. Active-Recall Transfer Check
+- **Scenario:** A company lets its internal coding assistant auto-download community workflow markdown files from public GitHub repos at runtime without scanning them or pinning versions.
+- **Question:** *What security failure can occur even if the company's own code is clean, and what gate is missing?*
+- **Strong answer:** Predicts that a modified public markdown guide can smuggle hidden prompt injections or data-exfiltration tool calls into the agent's context, and names CI/CD skill scanning, schema/version pinning, and publishing only vetted skills to an internal registry.
+- **Common misconception:** Assumes markdown guides are passive documentation and cannot alter agent tool behavior.

@@ -1,0 +1,138 @@
+[
+  {
+    "lecture": "lecture01",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture01.pdf",
+    "pdf_sha256": "c0640befa48fcf8cd7c7a52e25f09849c80ffee70dbaf2a8869f5087265a1125",
+    "pages": 71,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture01.md",
+    "digest_sha256": "0600c1c9f64a663b8a2f4604bd6abd6d2fe5cbc0b71ba8dbbf6abb1068c6851b"
+  },
+  {
+    "lecture": "lecture02",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture02.pdf",
+    "pdf_sha256": "2c0a2253011428b32fcb3663fd0a1a8259be1205ad52f62cd811457be01871c4",
+    "pages": 176,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture02.md",
+    "digest_sha256": "aa03149f6d859ae4455556fe6c4815e684228fae0a7f13461e461c0b8ca91226"
+  },
+  {
+    "lecture": "lecture03",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture03.pdf",
+    "pdf_sha256": "7122e4166f03337c4ff9763646506fd25b30979c076b7649fa7fb07117bf5fab",
+    "pages": 63,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture03.md",
+    "digest_sha256": "5aedf68902af9d7b7316cbb13d3189b64c580ff38ab1afde946581928187374e"
+  },
+  {
+    "lecture": "lecture04",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture04.pdf",
+    "pdf_sha256": "96ddc3339edb615ff7a8623a88b89db10de1a0acdf0c9a5d3919d9f78a2e4716",
+    "pages": 68,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture04.md",
+    "digest_sha256": "df0ae74c91fcc86d30ea207f09a5f3bdf23629eff0982d6436dd5616d824c62b"
+  },
+  {
+    "lecture": "lecture05",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture05.pdf",
+    "pdf_sha256": "51c0176f7956e88339e083c5a404d45fea56af66a5c320aff6e1affd1a454055",
+    "pages": 132,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture05.md",
+    "digest_sha256": "36752a523dbf6acdc33cd0d722658101c27c97706b993615b355df31dcdbe0b5"
+  },
+  {
+    "lecture": "lecture06",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture06.pdf",
+    "pdf_sha256": "a2eea4d443d8667bbfdbb972af52ff00f41d9769b8f3e41ab08c61016aa85133",
+    "pages": 86,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture06.md",
+    "digest_sha256": "1b3c270673075443ff20dd12735be8f7976cd0dc76d66517da57a3cffbaa74d4"
+  },
+  {
+    "lecture": "lecture07",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture07.pdf",
+    "pdf_sha256": "1864e30c516a18a61decf47f0f99958e5d97a14bff32f2cb49beacb668b0f1ed",
+    "pages": 103,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture07.md",
+    "digest_sha256": "c613bc5b5840fa06284ff9666414486d8d73619b5a5e2e10a5d51644f706b38c"
+  },
+  {
+    "lecture": "lecture08",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture08.pdf",
+    "pdf_sha256": "ea66373b66d2697e7258143372109469227fe95b153d8f7ae9041599c47730c9",
+    "pages": 92,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture08.md",
+    "digest_sha256": "2c57a4be7ea00d4d74308d2dfb22dcaadee24b5be2c621e6073e37e313bd15d2"
+  },
+  {
+    "lecture": "lecture09",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture09.pdf",
+    "pdf_sha256": "f2e56f94091f79d314f1e1650a30fc1c15f55059777fafdfa80bb5ba7f4b8606",
+    "pages": 125,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture09.md",
+    "digest_sha256": "690164213dd2efff2d38881f60c60be2e8eebe9140a3fd8a6319dab2dd0e87e8"
+  },
+  {
+    "lecture": "lecture10",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture10.pdf",
+    "pdf_sha256": "500eacde6b67f9120073db8e78f5834e9799914dd122c6c1a2070c0be14e8d14",
+    "pages": 64,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture10.md",
+    "digest_sha256": "4fb029833993f8f8d86fc1df6c095b07217ce979f1388dc45d57b03d6e17cafb"
+  },
+  {
+    "lecture": "lecture11",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture11.pdf",
+    "pdf_sha256": "d6886d3a58c86e65414ee9060d930f28cc050f735026791f6eef168b838223e6",
+    "pages": 75,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture11.md",
+    "digest_sha256": "6462f208dee83dfbea25682a670196f81830cfe189a1d0d402d2477606a723da"
+  },
+  {
+    "lecture": "lecture12",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture12.pdf",
+    "pdf_sha256": "53e43ffd6d51e0350910f6c09ba5158ca6898e57f8b857b40d2b8dddeab75ee3",
+    "pages": 70,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture12.md",
+    "digest_sha256": "5b946c02ff73db7aabe6adb2e0f5835fd791a106a465b9f3cd98f8440466499f"
+  },
+  {
+    "lecture": "lecture13",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture13.pdf",
+    "pdf_sha256": "d5c3b6da37e0651c2467d886fae68435d9f59b285e07ac6ae868c43f969fe114",
+    "pages": 71,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture13.md",
+    "digest_sha256": "14ef7619874f6905a81a46534dd0e933716a289891a779dc7a490f00f913dbcd"
+  },
+  {
+    "lecture": "lecture15",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture15.pdf",
+    "pdf_sha256": "545ac41688dbea919ca471c93ba3dbf89ee71f85fcfd19d0a4ad65fc073f950e",
+    "pages": 88,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture15.md",
+    "digest_sha256": "afe349d75409602e08d30e5b95e09ffc7d4b4a1c37bbd457cc27edc4376c8de5"
+  },
+  {
+    "lecture": "lecture17",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture17.pdf",
+    "pdf_sha256": "ac04e7032abd2ba9b0393eb179e83154545dffaa3106bdd21667f74c1be974ad",
+    "pages": 64,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture17.md",
+    "digest_sha256": "7fbd1f77ef481bb3f0290468c8045f1f9709e685f731558559a0c39e925f8f2f"
+  },
+  {
+    "lecture": "lecture18",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture18.pdf",
+    "pdf_sha256": "a9ab8fb0915bd28afa986714d54eed3801257b92ded755383a4cb01acd235334",
+    "pages": 84,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture18.md",
+    "digest_sha256": "2e0a90906e201f2afe3eba7e916f79172fd92680475e2c908a9755d1a163c37b"
+  },
+  {
+    "lecture": "lecture19",
+    "url": "https://web.stanford.edu/class/cs329z/slides/lecture19.pdf",
+    "pdf_sha256": "b0777ad378190f389b23c5a6fba1595fa3f4114e7b437dd2f2152f810191de6f",
+    "pages": 59,
+    "digest_path": "knowledge/stanford-cs329z/slides-digests/lecture19.md",
+    "digest_sha256": "44392d49d7ec363960aa9f256153d21765d8d2fdf5d008197673a6f4176f55b2"
+  }
+]

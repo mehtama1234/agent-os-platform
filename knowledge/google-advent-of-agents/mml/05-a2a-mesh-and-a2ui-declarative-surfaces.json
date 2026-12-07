@@ -1,0 +1,116 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:05-a2a-mesh-and-a2ui-declarative-surfaces",
+  "kind": "domain_synthesis",
+  "domain_id": "google-advent-of-agents",
+  "title": "Why should assistants share typed cards and screen blueprints instead of raw chat text?",
+  "question_and_purpose": "When several helpers and a person must work together across different apps, why does plain chat text break down?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "directory",
+    "envelope",
+    "sidecar",
+    "blueprint",
+    "screen",
+    "rules"
+  ],
+  "layer_1_plain_answer": "Plain chat hides what each helper can do and forces people to read walls of text. A shared directory and a standard envelope let helpers in different languages hand off work cleanly, while a sidecar carries extra details without breaking old rules. For people, streaming a screen blueprint lets the host app draw safe buttons and tables itself. This answer changes when one small helper only talks to one person with a short text reply.",
+  "answer_changing_condition": "Skip multi-agent envelopes and declarative screen blueprints when a single standalone helper only needs one local tool and a short plain-text reply, where protocol setup adds overhead without cross-team handoffs or rich UI state.",
+  "why_ladder": {
+    "what_changed": "Agents stop exchanging unstructured prose or bespoke glue code and instead adopt Agent2Agent (A2A) with sidecar extensions for cross-framework handoffs, plus A2UI streaming declarative JSONL payloads that host apps render natively.",
+    "why_it_helps": "Separating agent discovery, typed task envelopes, optional sidecar metadata, and declarative UI descriptions preserves machine-readable structure across language boundaries without letting an untrusted model execute arbitrary frontend code.",
+    "why_that_matters": "It removes the information loss created when capabilities, schemas, and interactive UI state are flattened into ambiguous chat paragraphs across heterogeneous frameworks such as Python LangGraph orchestrators and Go ADK services.",
+    "fundamental_limit": "information",
+    "simple_picture": "Instead of shouting a complex shipping order across a noisy warehouse, workers attach a standard packing slip with an optional customs pouch and hand the customer a printed form to check boxes on.",
+    "disproof_test": "If two teams running different agent frameworks can discover each other, exchange custom domain fields without breaking older clients, and render interactive micro-apps safely using only raw unstructured chat text with zero schema errors, the information-plane explanation is disproved."
+  },
+  "familiar_situation": {
+    "example": "A restaurant kitchen using standard printed order tickets between stations (grill, pastry, expediter) and giving diners a structured menu card rather than asking waiters to shout free-form essays.",
+    "what_analogy_does_not_preserve": "Human cooks can ask a quick clarifying question when a paper ticket is smudged, whereas automated cross-language agent services and UI renderers fail immediately or misroute actions if a field schema or component type is malformed."
+  },
+  "concepts": [
+    {
+      "word": "directory",
+      "meaning": "A shared registry where helpers advertise what tasks they can accept and how to reach them."
+    },
+    {
+      "word": "envelope",
+      "meaning": "A fixed message format that lets helpers written in different languages delegate tasks predictably."
+    },
+    {
+      "word": "sidecar",
+      "meaning": "An optional attachment carrying team-specific data without breaking helpers that only read the core envelope."
+    },
+    {
+      "word": "blueprint",
+      "meaning": "A structured description of buttons, fields, and layout streamed line by line instead of executable code."
+    },
+    {
+      "word": "screen",
+      "meaning": "The native interactive surface drawn by the host application from the streamed blueprint."
+    },
+    {
+      "word": "rules",
+      "meaning": "Shared contract boundaries separating tool calls, agent handoffs, payments, and UI rendering."
+    }
+  ],
+  "relationships": [
+    "Registering helpers in a central directory turns isolated endpoints into a discoverable cross-team mesh.",
+    "Attaching custom data in a sidecar preserves backward compatibility while letting specialized workflows pass extra fields.",
+    "Streaming a declarative blueprint decouples UI intent from rendering so the host enforces styling and script safety."
+  ],
+  "mechanism": [
+    "Register each agent, tool server, and endpoint in a shared registry (Gemini Enterprise / Agent Registry) so callers can discover capabilities at runtime.",
+    "Exchange cross-framework tasks over A2A 1.0 (for example, bridging a Python LangGraph orchestrator and a Go ADK service), carrying custom domain metadata in A2A Extensions sidecars.",
+    "Stream interactive responses to the user as A2UI JSONL payloads so the host application renders native micro-app components without executing model-generated scripts."
+  ],
+  "boundary": "Protocol layers add schema negotiation, registry upkeep, and client renderer contracts; for a single local script returning a brief text summary, A2A and A2UI add ceremony without solving a real cross-boundary information bottleneck.",
+  "precise_terms": [
+    {
+      "term": "A2A (Agent2Agent Protocol)",
+      "plain_anchor": "the standard cross-framework envelope for discovering agents and delegating tasks across languages"
+    },
+    {
+      "term": "A2A Extensions (Sidecar pattern)",
+      "plain_anchor": "an optional sidecar carrying custom domain data without breaking older A2A clients"
+    },
+    {
+      "term": "A2UI (Agent-to-User Interface)",
+      "plain_anchor": "streaming declarative JSONL screen blueprints that the host app renders natively"
+    },
+    {
+      "term": "Six-Protocol Stack (MCP, A2A, UCP, AP2, A2UI, AG-UI)",
+      "plain_anchor": "separate rules for tools, agent handoffs, commerce, payment mandates, declarative UI, and app lifecycle"
+    },
+    {
+      "term": "Agent Registry / Gemini Enterprise",
+      "plain_anchor": "the shared organizational directory for discovering and governing agents and tools"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/google-advent-of-agents/research/deep-surveys/05-a2a-mesh-and-a2ui-declarative-surfaces.md",
+    "source_sha256": "34551d0e72c13129fcd91d8be886929f9fa87acbac8629117470ccce70e05839",
+    "inspection_scope": "selected_sections_read",
+    "source_spans": [
+      "seasons/season-1-index.md (sha256: 1b3a8d1c6f9cbb1673461faf8c07089cc2e3ec9779758b82887e7078cc9859aa) — Days 14, 15, 16, 19, 20, 24",
+      "seasons/season-2-index.md (sha256: 3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011) — Days 21, 28, 31",
+      "seasons/season-3-index.md (sha256: 5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437) — Days 18, 31"
+    ],
+    "what_proof_does_not_establish": "Does not establish quantitative latency or throughput benchmarks for A2A 1.0 or JSONL A2UI versus direct gRPC/REST or plain markdown streaming, because the inspected season indices summarize architecture and capabilities without benchmark tables."
+  },
+  "challenge": "Why not just have the agent output raw HTML and JavaScript directly into the chat window? That mixes untrusted model output with executable client code and breaks host styling; A2UI keeps the model restricted to declarative JSONL blueprints rendered by the host's trusted components.",
+  "transfer": {
+    "scenario": "A logistics company has a Python routing planner, a Go warehouse inventory service, and a mobile app where drivers need interactive pickup checklists rather than chat paragraphs. One engineer proposes having all three exchange free-form markdown and letting the planner emit raw HTML for the mobile screen.",
+    "question": "What information and safety failures will appear, and which two protocol planes prevent them?"
+  },
+  "rubric": {
+    "strong": "Identifies that free-form markdown drops typed task contracts between Python and Go (requiring A2A with sidecar extensions for custom shipment fields) and that raw HTML mixes untrusted generation with client execution (requiring A2UI declarative JSONL rendered natively by the mobile host).",
+    "partial": "Suggests using a structured JSON API between services and native UI components on mobile, but omits backward-compatible sidecar extensions or fails to distinguish agent-to-agent handoffs from declarative UI rendering.",
+    "misconception": "Assumes a single stronger language model can reliably parse markdown between services and write safe frontend HTML/JS on the fly without protocol separation."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

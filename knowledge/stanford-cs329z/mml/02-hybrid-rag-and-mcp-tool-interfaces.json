@@ -1,0 +1,112 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:02-hybrid-rag-and-mcp-tool-interfaces",
+  "kind": "domain_synthesis",
+  "domain_id": "stanford-cs329z",
+  "title": "Why does an AI that searches by meaning still miss an exact error code or call the wrong tool?",
+  "question_and_purpose": "Why does a meaning-based search engine miss an exact error code, and why can a helper still misuse a tool even with a standard menu?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "search",
+    "exact",
+    "meaning",
+    "menu",
+    "trust"
+  ],
+  "layer_1_plain_answer": "One search method alone has a blind spot. Searching by meaning misses exact codes like part numbers, while exact word search misses rephrased questions. Blending both lists and handing the helper a clean tool menu with strict trust checks fixes missing facts and bad calls. The answer changes if every query uses exact tags or if the stored index is already stale, because no search blend can recover missing or outdated facts.",
+  "answer_changing_condition": "If the underlying index is stale, lacks access-control filtering, or omits the needed document entirely, combining sparse and dense search or standardizing tool menus cannot recover the missing truth.",
+  "why_ladder": {
+    "what_changed": "Modern agent retrieval pairs sparse keyword scoring (BM25) with dense or token-level late-interaction retrieval (DPR, ColBERT) via Reciprocal Rank Fusion and contextualized chunks, while replacing per-API fine-tuning with runtime JSON schemas and Model Context Protocol (MCP) discovery (`tools/list`, `tools/call`) with separated inbound and outbound auth.",
+    "why_it_helps": "Sparse matching preserves exact rare literals (error codes, IDs) while dense vectors match paraphrases, and fusing their rank positions removes fragile score-scale mismatches; meanwhile, runtime MCP schemas let any model discover tool names, required fields, and types on demand without retraining weights per API.",
+    "why_that_matters": "An agent cannot answer or act beyond the evidence and contract visible at query time: missing recall, stale chunks, permission leaks, or ambiguous tool schemas cap correctness before generation even begins.",
+    "fundamental_limit": "information",
+    "simple_picture": "Finding a spare car part works fastest when you can search both by the exact stamped serial number and by a plain description like 'left rear brake light', then order from a parts counter that prints a checklist of required fitment fields before accepting the order.",
+    "disproof_test": "Evaluate dense-only retrieval, BM25-only retrieval, and RRF hybrid retrieval on a mixed benchmark of rare error-code lookups and paraphrased policy questions; if a single retriever matches hybrid recall on both slices without losing coverage, the complementary-information claim is false."
+  },
+  "familiar_situation": {
+    "example": "A hospital librarian using both an exact-code catalog (for drug serial codes) and a topic index (for symptom descriptions), paired with a standardized lab-order form that lists required patient fields and checks staff badges before running a test.",
+    "what_analogy_does_not_preserve": "A human librarian usually stops and asks when two records contradict each other or when a requester lacks clearance, whereas an LLM reader can silently blend conflicting retrieved chunks, hallucinate a citation, or follow malicious instructions hidden inside retrieved text."
+  },
+  "concepts": [
+    {
+      "word": "search",
+      "meaning": "Fetching external passages or records on demand instead of relying on frozen training memory."
+    },
+    {
+      "word": "exact",
+      "meaning": "Word-for-word matching that catches rare IDs, names, and error codes."
+    },
+    {
+      "word": "meaning",
+      "meaning": "Vector similarity matching that connects paraphrases and synonyms."
+    },
+    {
+      "word": "menu",
+      "meaning": "A runtime list of available tools with typed input fields (such as an MCP server)."
+    },
+    {
+      "word": "trust",
+      "meaning": "Checking permissions, freshness, and repeated-run consistency before acting on retrieved text or tool calls."
+    }
+  ],
+  "relationships": [
+    "Combining sparse exact matching with dense meaning matching via rank fusion closes each retriever's blind spot without requiring per-corpus score calibration.",
+    "Prepending document-level context to chunks prevents orphaned sentences from losing entity and date identity during retrieval.",
+    "Exposing tools via a standard runtime protocol decouples model updates from API updates, while separating agent tokens from backend credentials limits blast radius."
+  ],
+  "mechanism": [
+    "Split documents into context-preserving chunks (via contextual retrieval or late chunking) and index them in both a sparse BM25 index and a dense or late-interaction index.",
+    "At query time, run both retrievers and merge ranked positions using Reciprocal Rank Fusion (k=60), optionally reranking a small shortlist.",
+    "Discover external actions dynamically via MCP `tools/list`, validate typed arguments against `inputSchema`, and execute via `tools/call` behind separate inbound and outbound auth tokens.",
+    "Evaluate end-to-end reliability with irrelevance detection (refusing when no tool fits) and `pass^k` across repeated trials."
+  ],
+  "boundary": "Hybrid retrieval and MCP schemas still fail when the underlying index is stale, when retrieved text contains indirect prompt injections, when a user lacks permission for a retrieved chunk, or when a tool schema accepts syntactically valid types with semantically wrong domain values.",
+  "precise_terms": [
+    {
+      "term": "Reciprocal Rank Fusion (RRF)",
+      "plain_anchor": "merging two search result lists by their rank order rather than raw scores"
+    },
+    {
+      "term": "ColBERT Late Interaction",
+      "plain_anchor": "comparing individual word vectors at query time to stay fast while keeping fine detail"
+    },
+    {
+      "term": "Contextual Retrieval",
+      "plain_anchor": "attaching a short document header to every chunk before indexing so it keeps its meaning"
+    },
+    {
+      "term": "Model Context Protocol (MCP)",
+      "plain_anchor": "one shared runtime tool menu (`tools/list`, `tools/call`) any agent host can plug into"
+    },
+    {
+      "term": "pass^k Reliability",
+      "plain_anchor": "checking whether a tool-using agent succeeds on every single retry, not just once"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/stanford-cs329z/research/deep-surveys/02-hybrid-rag-and-mcp-tool-interfaces.md",
+    "source_sha256": "80a618f439653fa6e2aaa573665f30661bcbe99dfe45f7b2df249bcde1837678",
+    "inspection_scope": "selected_sections_read",
+    "source_spans": [
+      "knowledge/stanford-cs329z/slides-digests/lecture03.md (Slides 16-63)",
+      "knowledge/stanford-cs329z/slides-digests/lecture04.md (Slides 4-68)",
+      "arXiv:2005.11401 (RAG), arXiv:2004.04906 (DPR), arXiv:2004.12832 (ColBERT), arXiv:2302.04761 (Toolformer), arXiv:2305.15334 (Gorilla)"
+    ],
+    "what_proof_does_not_establish": "Standardized MCP schemas and RRF fusion do not guarantee permission enforcement or immunity to indirect prompt injection; cited MS MARCO latency comparisons come from 2020 hardware generations."
+  },
+  "challenge": "A developer might ask why not skip hybrid search and just use a cross-encoder on every document. Because cross-encoders must jointly process every query-document pair at query time (10,700 ms per 1k passages in Khattab & Zaharia 2020), they cannot scan large corpora within interactive latency budgets.",
+  "transfer": {
+    "scenario": "An airline support agent uses a vector-only search index over last month's policy PDFs and calls a single MCP refund tool that accepts any string for `booking_ref` without checking whether the caller owns that reservation.",
+    "question": "Predict two ways this system will fail in live customer support, and name the missing guards."
+  },
+  "rubric": {
+    "strong": "Predicts missed exact booking/fare codes (vector-only blind spot), stale policy answers, and unauthorized refunds (missing access-control/auth scoping); prescribes hybrid BM25+dense RRF retrieval over freshly synced permission-filtered indexes plus server-side ownership checks and `pass^k` testing.",
+    "partial": "Identifies stale PDFs or refund security risk without connecting vector-only search to missed exact codes or missing schema/auth checks.",
+    "misconception": "Assumes wrapping the refund API in MCP automatically makes tool calls safe and accurate."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

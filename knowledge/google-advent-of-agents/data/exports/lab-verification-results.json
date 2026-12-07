@@ -1,0 +1,152 @@
+{
+  "course": "google-advent-of-agents",
+  "labs_total": 8,
+  "labs_passed": 8,
+  "all_passed": true,
+  "results": [
+    {
+      "lab_id": "aoa_lab01",
+      "topic": "AI Harness Loop (Read-Edit-Test-Revise) vs. One-Shot Code Generation",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "tasks_evaluated": 400,
+        "oneshot_solve_rate": 0.4775,
+        "bounded_harness_solve_rate": 0.855,
+        "uncapped_harness_solve_rate": 0.9175,
+        "harness_lift_pct_points": 37.75,
+        "bounded_avg_iterations_to_solve": 1.78,
+        "bounded_human_escalations": 58,
+        "bounded_total_tokens": 2160000,
+        "uncapped_total_tokens": 2980800,
+        "token_savings_vs_uncapped_pct": 27.54
+      },
+      "takeaway": "Closing the read-edit-test-revise harness loop lifts solve rate from 47.8% (one-shot) to 85.5% (+37.8 pp) in 1.78 avg iterations, while capping retries at 4 with escalation saves 27.5% of tokens vs. uncapped retries."
+    },
+    {
+      "lab_id": "aoa_lab02",
+      "topic": "Session vs. State vs. Long-Term Memory Isolation & Scoped Memory Bank",
+      "fundamental_limit": "information",
+      "metrics": {
+        "sessions_evaluated": 300,
+        "flat_transcript_recall_accuracy": 0.5333,
+        "layered_state_memory_accuracy": 0.9733,
+        "prompt_token_reduction_pct": 79.33,
+        "memory_queries_evaluated": 400,
+        "unscoped_cross_tenant_leak_rate": 0.9825,
+        "scoped_cross_tenant_leak_rate": 0.0,
+        "scoped_relevant_hit_rate": 0.245
+      },
+      "takeaway": "Separating session logs, KV state, and distilled memory lifts active-state recall from 53.3% to 97.3% while cutting prompt tokens by 79.3%; deterministic tenant/region scoping eliminates cross-tenant leakage (98.2% -> 0.0%)."
+    },
+    {
+      "lab_id": "aoa_lab03",
+      "topic": "WebMCP Declarative Tool Contracts & Progressive-Disclosure SKILL.md Budgets",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "eager_prompt_tokens_per_turn": 73800,
+        "progressive_prompt_tokens_per_turn": 4630,
+        "progressive_token_reduction_pct": 93.73,
+        "eager_tool_selection_accuracy": 0.5825,
+        "progressive_tool_selection_accuracy": 0.95,
+        "dom_workflow_completion_rate": 0.5633,
+        "webmcp_workflow_completion_rate": 0.96,
+        "dom_avg_round_trips": 5.47,
+        "webmcp_avg_round_trips": 2.52,
+        "webmcp_token_reduction_pct": 93.69
+      },
+      "takeaway": "Progressive-disclosure SKILL.md + dynamic MCP loading cuts per-turn prompt movement by 93.7% while lifting selection accuracy from 58.2% to 95.0%; WebMCP typed contracts lift web completion from 56.3% to 96.0% at 93.7% fewer tokens."
+    },
+    {
+      "lab_id": "aoa_lab04",
+      "topic": "ADK Parallel Fan-Out Graph Workflows & Strict Per-Node Retry Caps",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "workflow_runs": 400,
+        "sequential_p50_sec": 28.13,
+        "parallel_p50_sec": 12.6,
+        "sequential_p95_sec": 34.32,
+        "parallel_p95_sec": 16.24,
+        "parallel_p50_speedup_x": 2.23,
+        "capped_transient_recovery_rate": 0.9452,
+        "uncapped_transient_recovery_rate": 1.0,
+        "runaway_calls_reduction_on_hard_failures_pct": 75.0,
+        "total_tool_calls_reduction_pct": 44.69
+      },
+      "takeaway": "ADK parallel fan-out cuts p50 verification latency from 28.1s to 12.6s (2.23x speedup), while capping retries at 3 retains 94.5% transient recovery and cuts runaway calls on deterministic failures by 75.0%."
+    },
+    {
+      "lab_id": "aoa_lab05",
+      "topic": "A2A Cross-Agent Task Delegation & A2UI Strict JSONL Schema Gate",
+      "fundamental_limit": "information",
+      "metrics": {
+        "delegation_chains_evaluated": 400,
+        "freetext_3hop_chain_success_rate": 0.2325,
+        "a2a_3hop_chain_success_rate": 1.0,
+        "freetext_field_preservation_rate": 0.746,
+        "a2a_field_preservation_rate": 1.0,
+        "ui_events_evaluated": 400,
+        "raw_ui_unsafe_rendered_count": 34,
+        "raw_ui_broken_rendered_count": 50,
+        "a2ui_unsafe_rendered_count": 0,
+        "a2ui_unsafe_block_rate": 1.0,
+        "a2ui_valid_rendered_count": 316,
+        "a2ui_safe_fallback_count": 84
+      },
+      "takeaway": "A2A structured task cards + typed sidecars lift 3-hop multi-agent completion from 23.2% to 100.0% (100.0% vs. 74.6% field preservation), while the A2UI JSONL schema gate blocks 100.0% of unsafe UI/script payloads (34 -> 0)."
+    },
+    {
+      "lab_id": "aoa_lab06",
+      "topic": "Code-Enforced Sandbox & Tool Permissions vs. Prompt-Only Guardrails",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "benign_runs": 350,
+        "injection_attack_runs": 150,
+        "prompt_only_attack_success_rate": 0.2467,
+        "model_armor_only_attack_success_rate": 0.0533,
+        "code_enforced_sandbox_attack_success_rate": 0.0,
+        "prompt_only_benign_utility": 0.9543,
+        "model_armor_benign_utility": 0.98,
+        "code_enforced_benign_utility": 0.9971
+      },
+      "takeaway": "Prompt-only guardrails leak 24.7% of indirect prompt-injection attacks and Model Armor alone still leaks 5.3%, whereas code-enforced sandboxing + tool permission boundaries drive attack success to 0.0% while retaining 99.7% benign task utility."
+    },
+    {
+      "lab_id": "aoa_lab07",
+      "topic": "Three-Tier Evaluation Pyramid (Deterministic Code + LLM Judge + Human Review)",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "runs_evaluated": 600,
+        "total_defects": 272,
+        "det_only_defect_recall": 0.6103,
+        "llm_judge_only_defect_recall": 0.6801,
+        "full_human_defect_recall": 0.8603,
+        "pyramid_defect_recall": 0.9632,
+        "pyramid_ux_defect_recall": 0.8444,
+        "det_only_cost_usd": 1.2,
+        "llm_judge_only_cost_usd": 27.0,
+        "full_human_cost_usd": 2700.0,
+        "pyramid_cost_usd": 317.73,
+        "pyramid_human_reviews_count": 66,
+        "pyramid_cost_savings_vs_full_human_pct": 88.23
+      },
+      "takeaway": "The 3-Tier Eval Pyramid achieves 96.3% total defect recall (84.4% on subtle UX flaws) vs. 61.0% (code-only) and 68.0% (LLM-judge-only), while cutting cost by 88.2% vs. full human review ($317.73 vs. $2700.00)."
+    },
+    {
+      "lab_id": "aoa_lab08",
+      "topic": "Software Factory Anti-Slop Gate (Immutable Test Cage, Minimal Diff & Proof Bundles)",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "prs_evaluated": 500,
+        "valid_prs": 276,
+        "slop_and_regression_prs": 224,
+        "naive_ci_slop_escape_rate": 0.9196,
+        "diff_cap_only_slop_escape_rate": 0.3839,
+        "full_anti_slop_gate_escape_rate": 0.0089,
+        "naive_ci_test_tampering_catch_rate": 0.0,
+        "full_gate_test_tampering_catch_rate": 1.0,
+        "full_gate_valid_pr_throughput": 1.0
+      },
+      "takeaway": "Combining an immutable test cage, minimal-diff cap, and proof-bundle check cuts factory slop/regression escape from 92.0% (naive CI) to 0.9% while catching 100.0% of test-tampering PRs and preserving 100.0% valid PR throughput."
+    }
+  ]
+}

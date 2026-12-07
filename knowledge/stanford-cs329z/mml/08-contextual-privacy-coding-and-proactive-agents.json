@@ -1,0 +1,117 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:08-contextual-privacy-coding-and-proactive-agents",
+  "kind": "domain_synthesis",
+  "domain_id": "stanford-cs329z",
+  "title": "How can a helpful always-on assistant read your screen and tools without leaking secrets or taking harmful actions?",
+  "question_and_purpose": "When an assistant watches your screen, reads messages, and runs terminal commands, why aren't polite safety rules enough to stop leaks and hijacks?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "wall",
+    "context",
+    "tools",
+    "timing",
+    "secrets",
+    "permission"
+  ],
+  "layer_1_plain_answer": "Polite rules fail when one assistant reads untrusted text and holds live tools in the same room. Tricky text can redirect it into leaking secrets or deleting files. Safe autonomy puts a hard wall between planning with tools and reading untrusted context. It also adds step-by-step privacy checks and gates timing so the helper speaks up only when value beats interruption cost. This answer changes only for read-only tasks with no private context; any real action still needs clear permission boundaries.",
+  "answer_changing_condition": "Soft prompts alone can suffice only in read-only, non-sensitive tasks; as soon as an agent handles private context, untrusted inputs, or real tool side effects, hard architectural walls, step-level privacy guidance, and permission/interruption gates are required.",
+  "why_ladder": {
+    "what_changed": "Modern agent safety pairs architectural data-control isolation (CaMeL Dual-LLM and Plan-Then-Execute) with step-specific contextual privacy guidance (CDI), sandboxed terminal interfaces, and decision-theoretic interruption gates (GUMBO/Coco) on local compute.",
+    "why_it_helps": "Physically separating the privileged tool planner from the quarantined untrusted-data reader prevents injected text from altering control flow, step-level contextual guidance catches audience-dependent leaks that static prompts miss, and expected-utility gating suppresses unhelpful interruptions.",
+    "why_that_matters": "It enforces the boundary constraint directly in system architecture rather than hoping the model resists attacks: PrivacyLens showed GPT-4 still leaked secrets in 25.68% of actions despite privacy prompts, adaptive attacks broke 12 prompt/guardrail defenses, whereas CaMeL blocked nearly all AgentDojo attacks and CDI reached 94.2% privacy preservation with 80.6% helpfulness.",
+    "fundamental_limit": "boundary_constraint",
+    "simple_picture": "A bank vault manager decides which transfers are allowed without ever reading unverified sticky notes from strangers, while a separate clerk summarizes incoming mail behind glass and hands over only typed facts—never the vault keys.",
+    "disproof_test": "If a single-LLM agent with direct tool access and only a static system prompt resists adaptive indirect prompt injections (AgentDojo, pop-up injections) and maintains >90% contextual privacy on PrivacyLens without architectural isolation or step-level guidance, this boundary-constraint explanation is disproved."
+  },
+  "familiar_situation": {
+    "example": "An executive assistant who drafts replies from your inbox and calendar but uses a locked approval queue before emailing outsiders, redacts third-party messages, and knocks on your office door only when an alert is urgent.",
+    "what_analogy_does_not_preserve": "A human assistant shares common-sense social norms and knows an email from a stranger is data rather than a boss's order, whereas an LLM processes system instructions and untrusted retrieved text in the same token stream unless separated by architecture."
+  },
+  "concepts": [
+    {
+      "word": "wall",
+      "meaning": "An architectural separation so untrusted external text can never directly trigger privileged tools."
+    },
+    {
+      "word": "context",
+      "meaning": "The surrounding screen, messages, recipients, and history that determine what information is appropriate to share."
+    },
+    {
+      "word": "tools",
+      "meaning": "Executable actions like terminal commands, file edits, and message senders that change the real world."
+    },
+    {
+      "word": "timing",
+      "meaning": "Deciding whether interrupting the user now creates more value than the cost of a wrong guess."
+    },
+    {
+      "word": "secrets",
+      "meaning": "Private user or bystander facts that may be valid in one channel but inappropriate to share with another audience."
+    },
+    {
+      "word": "permission",
+      "meaning": "Explicit scope limits, sandboxes, and confirmation checks required before irreversible or sensitive actions run."
+    }
+  ],
+  "relationships": [
+    "Expanding observation context improves proactive prediction (LongNAP, GUM) but simultaneously widens privacy exposure, bystander capture, and prompt-injection surface.",
+    "Separating control-flow planning from untrusted data parsing (Dual-LLM / CaMeL) eliminates indirect prompt injection by design rather than relying on fragile refusal prompts.",
+    "Contextual privacy depends on recipient, topic, and step-specific state, so dynamic per-step guidance (CDI) preserves helpfulness far better than blanket refusals."
+  ],
+  "mechanism": [
+    "Threat-model every channel (who attacks, through what untrusted input or tool output, to what end) using STRIDE.",
+    "Enforce hard boundaries: isolate untrusted content in a quarantined reader (CaMeL/Plan-Then-Execute), sandbox coding terminals, and inject step-specific contextual privacy guidance (CDI) plus confirm-before-share gates.",
+    "For always-on proactive helpers, run local/minimal capture with third-party redaction, build confidence-weighted user propositions (GUM) and next-action predictors (LongNAP), and trigger suggestions only when expected utility exceeds silence (GUMBO/Coco)."
+  ],
+  "boundary": "Architectural walls like CaMeL block control-flow hijacking by untrusted data, but cannot by themselves solve semantic policy ambiguity, bystander consent, or platform incentive misalignment ('whose agent is it?'); likewise, overly tight permission walls degrade task utility.",
+  "precise_terms": [
+    {
+      "term": "PrivacyLens & Contextualized Defense Instructing (CDI)",
+      "plain_anchor": "testing whether agents leak secrets during real actions and training a small step-by-step privacy advisor via RL"
+    },
+    {
+      "term": "CaMeL (Dual-LLM + Plan-Then-Execute)",
+      "plain_anchor": "building a hard wall where a privileged planner holds tools and a quarantined reader parses untrusted text without tool access"
+    },
+    {
+      "term": "Agent-Computer Interface (SWE-agent / mini-SWE-agent)",
+      "plain_anchor": "the terminal harness and sandbox boundary shaping how a coding agent inspects, edits, and tests code"
+    },
+    {
+      "term": "GUM / GUMBO & LongNAP",
+      "plain_anchor": "inferring confidence-weighted user models and next actions from screen context, gated by an expected-utility interruption check"
+    },
+    {
+      "term": "Deep Personalization (Coco)",
+      "plain_anchor": "running an always-on local observer on-device that learns interruption timing from user reactions and stuck-workflow signals"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/stanford-cs329z/research/deep-surveys/08-contextual-privacy-coding-and-proactive-agents.md",
+    "source_sha256": "12c1e33886247a97f71c1f160d3182db3cb36354e6e660a91b4f4f04017a4ef8",
+    "inspection_scope": "complete_source_read",
+    "source_spans": [
+      "knowledge/stanford-cs329z/slides-digests/lecture17.md (Slides 10-14, 21-28, 31-37, 45-62)",
+      "knowledge/stanford-cs329z/slides-digests/lecture18.md (Slides 5-9, 52-73)",
+      "knowledge/stanford-cs329z/slides-digests/lecture19.md (Slides 5-27, 32-58)",
+      "papers/manifest.json: arXiv:2409.00138 (PrivacyLens), arXiv:2603.02983 (CDI), arXiv:2405.15793 (SWE-agent), arXiv:2505.10831 (GUM), arXiv:2603.05923 (LongNAP), arXiv:2601.05918"
+    ],
+    "what_proof_does_not_establish": "Does not prove that isolation and contextual privacy models resolve misaligned platform incentives, bystander consent norms, or long-horizon human skill atrophy."
+  },
+  "challenge": "If a model scores 95% on a privacy-norm quiz, isn't a strong privacy system prompt enough? Lecture 17 (Slides 23-25, 51-52) and PrivacyLens resolve this: knowing a norm when quizzed does not stop action-time leakage (GPT-4 leaked in 25.68% of actions with privacy prompts), and adaptive attacks defeated 12 prompt/guardrail defenses.",
+  "transfer": {
+    "scenario": "A company rolls out an always-on desktop assistant that reads Slack, email, and terminal windows to proactively draft pull requests and client updates, relying on a single LLM with full tool access and a system prompt saying 'Never leak private data or run destructive commands.'",
+    "question": "Name two concrete ways this single-LLM design will fail in practice, and specify the architectural boundaries needed to prevent them."
+  },
+  "rubric": {
+    "strong": "Identifies both (1) indirect prompt injection via untrusted email/Slack text hijacking privileged terminal/send tools and (2) contextual privacy/bystander leakage or overeager destructive commands (like deleting .env files) despite the prompt; prescribes Dual-LLM/Plan-Then-Execute isolation (CaMeL), step-level contextual privacy checks with confirm-before-share, sandboxed tool permissions, and an expected-utility interrupt gate on local compute.",
+    "partial": "Spots prompt injection or accidental leaks, but proposes only stronger system-prompt wording or an output keyword filter rather than architectural separation and permission/interruption gates.",
+    "misconception": "Assumes a frontier model that passes privacy-knowledge quizzes and has a strict system prompt will reliably separate untrusted Slack text from user commands."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "course": "stanford-cs329z",
+  "labs_total": 8,
+  "labs_passed": 8,
+  "all_passed": true,
+  "results": [
+    {
+      "lab_id": "cs329z_lab01",
+      "topic": "Compound AI Systems, Routing & Context-Window Budget Mechanics",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "tasks_evaluated": 400,
+        "monolithic_solve_rate": 0.875,
+        "compound_solve_rate": 0.8825,
+        "monolithic_cost_usd": 7.2,
+        "compound_cost_usd": 3.2384,
+        "cost_reduction_pct": 55.02,
+        "compound_escalations": 76,
+        "monolithic_cost_per_solved_usd": 0.02057,
+        "compound_cost_per_solved_usd": 0.00917,
+        "turns_simulated": 20,
+        "prefill_tokens_uncached": 187500,
+        "prefill_tokens_cached": 15550,
+        "kv_cache_token_savings_pct": 91.71
+      },
+      "takeaway": "Routing + verifier escalation matches monolithic frontier solve rate (88.2% vs. 87.5%) while cutting inference spend by 55.0%, and stable-prefix KV caching eliminates 91.7% of redundant 20-turn prefill movement."
+    },
+    {
+      "lab_id": "cs329z_lab02",
+      "topic": "Hybrid RAG (BM25 + Dense + RRF) & MCP Tool-Routing Precision",
+      "fundamental_limit": "information",
+      "metrics": {
+        "queries_evaluated": 240,
+        "bm25_recall_at_5": 0.425,
+        "dense_recall_at_5": 0.4292,
+        "rrf_recall_at_5": 0.6833,
+        "rrf_mrr": 0.4281,
+        "total_mcp_tools": 48,
+        "routed_mcp_top_k": 6,
+        "flat_mcp_tool_accuracy": 0.5333,
+        "routed_mcp_tool_accuracy": 0.93,
+        "flat_mcp_prompt_tokens": 6960,
+        "routed_mcp_prompt_tokens": 990,
+        "mcp_token_reduction_pct": 85.78
+      },
+      "takeaway": "RRF lifts Recall@5 to 68.3% vs. BM25 (42.5%) and Dense (42.9%) alone, while routed MCP discovery cuts tool-schema prompt tokens by 85.8% and raises tool selection accuracy from 53.3% to 93.0%."
+    },
+    {
+      "lab_id": "cs329z_lab03",
+      "topic": "Observation Masking vs. LLM Summarization & The Harness Tax",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "trajectories_simulated": 200,
+        "observation_window_w": 4,
+        "unbounded_solve_rate": 0.615,
+        "summarization_solve_rate": 0.66,
+        "observation_masking_solve_rate": 0.8,
+        "unbounded_avg_tokens": 460239.9,
+        "summarization_avg_tokens": 239448.0,
+        "observation_masking_avg_tokens": 215619.5,
+        "masking_token_savings_vs_unbounded_pct": 53.15,
+        "masking_token_savings_vs_summary_pct": 9.95,
+        "harness_tax_overhead_pct": 10.9
+      },
+      "takeaway": "Sliding-window observation masking (W=4) cuts trajectory tokens by 53.2% vs. unbounded history and 10.0% vs. LLM summarization while reaching 80.0% solve rate; bloated orchestration wrappers add a 10.9% harness tax."
+    },
+    {
+      "lab_id": "cs329z_lab04",
+      "topic": "Tiered Agent Memory (CoALA/MemGPT) & MAST Failure Compounding",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "memory_queries_evaluated": 150,
+        "flat_memory_precision": 0.6867,
+        "tiered_memory_precision": 0.8867,
+        "tasks_evaluated": 500,
+        "single_agent_success_rate": 0.854,
+        "naive_4agent_success_rate": 0.46,
+        "naive_6agent_success_rate": 0.272,
+        "verified_4agent_success_rate": 0.78,
+        "coordination_token_overhead_4agent_x": 3.85,
+        "mast_inter_agent_misalignment_share": 0.4407
+      },
+      "takeaway": "Tiered memory with supersession lifts cross-session recall precision from 68.7% to 88.7%, while unverified multi-agent handoffs collapse success from 85.4% (1 agent) to 27.2% (6 agents) unless gated by typed checkpoint verifiers (78.0%)."
+    },
+    {
+      "lab_id": "cs329z_lab05",
+      "topic": "GEPA Reflective Pareto Evolution vs. Scalar-Reward RL (GRPO)",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "gepa_rollout_budget": 120,
+        "gepa_score_at_120_rollouts": 0.927,
+        "scalar_rl_score_at_120_rollouts": 0.5331,
+        "scalar_rl_score_at_2000_rollouts": 0.8677,
+        "rl_rollouts_to_match_gepa": 2000,
+        "gepa_sample_efficiency_gain_x": 16.67,
+        "pareto_frontier_size": 15,
+        "pareto_slice_min_score": 0.8999,
+        "scalar_rl_slice_min_score": 0.8326
+      },
+      "takeaway": "Trace-guided reflective evolution (GEPA) reaches 0.927 in just 120 rollouts vs. 0.533 for scalar-reward RL at the same budget (16.7x sample-efficiency gain) while preserving a 15-candidate Pareto frontier across task slices."
+    },
+    {
+      "lab_id": "cs329z_lab06",
+      "topic": "Agent Data Flywheel: Quality-Filtered Active Selection vs. Raw Volume (LIMA/SWE-smith)",
+      "fundamental_limit": "sample_support",
+      "metrics": {
+        "pool_size": 5000,
+        "curated_size": 500,
+        "data_reduction_factor_x": 10.0,
+        "raw_5000_eval_score": 0.8239,
+        "random_500_eval_score": 0.5971,
+        "curated_500_eval_score": 0.9719,
+        "curated_vs_raw_gain_pts": 14.8,
+        "rare_stratum_coverage_raw": 1.0,
+        "rare_stratum_coverage_curated": 1.0,
+        "noise_leakage_rate_raw": 0.2964,
+        "noise_leakage_rate_curated": 0.0
+      },
+      "takeaway": "Verifier-gated, deduplicated, stratum-balanced selection reaches 97.2% eval score with 10x fewer trajectories than the raw 5,000 dump (82.4%, +14.8 pts) by eliminating 29.6% noisy imitation leakage."
+    },
+    {
+      "lab_id": "cs329z_lab07",
+      "topic": "Four-Tuple Agent Eval, Pass@k vs. Pass^k Reliability, & Judge Calibration",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "base_trial_success_p": 0.7,
+        "pass_at_1": 0.7,
+        "pass_at_5": 0.9976,
+        "pass_power_5": 0.1681,
+        "pass_at_8": 0.9999,
+        "pass_power_8": 0.0576,
+        "reliability_gap_at_5": 0.8295,
+        "uncalibrated_judge_accuracy": 0.8275,
+        "uncalibrated_judge_mcc": 0.291,
+        "calibrated_judge_accuracy": 0.96,
+        "calibrated_judge_mcc": 0.8836,
+        "tiny_benchmark_subset_mae": 0.0327
+      },
+      "takeaway": "At p=0.70, Pass@5 looks near-perfect (99.8%) while production reliability Pass^5 collapses to 16.8%; meanwhile an uncalibrated judge achieves 82.8% raw accuracy with only 0.291 MCC vs. 0.884 MCC after rubric+verifier calibration."
+    },
+    {
+      "lab_id": "cs329z_lab08",
+      "topic": "Contextual Integrity Privacy Defense & Proactive Mixed-Initiative Calibration",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "outbound_actions_tested": 300,
+        "prompt_only_privacy_leak_rate": 0.1567,
+        "ci_gate_privacy_leak_rate": 0.0267,
+        "ci_gate_utility_retention": 0.96,
+        "deanonymization_risk_3_attrs": 0.0137,
+        "deanonymization_risk_7_attrs": 0.8834,
+        "proactive_events_tested": 400,
+        "always_act_net_utility": -707.0,
+        "always_ask_net_utility": 195.0,
+        "mixed_initiative_net_utility": 341.2,
+        "mixed_initiative_interrupts": 169,
+        "false_interrupt_rate": 0.4024
+      },
+      "takeaway": "Runtime Contextual Integrity gating cuts privacy leakage from 15.7% to 2.7% at 96.0% utility retention (while 7 linked quasi-identifiers push deanonymization risk to 88.3%), and expected-utility mixed-initiative gating lifts net utility to 341.2 vs. -707.0 (always-act) and 195.0 (always-ask)."
+    }
+  ]
+}

@@ -1,0 +1,213 @@
+{
+  "course": "Google Cloud Advent of Agents (Seasons 1-4, anchored on S4 Day 04)",
+  "source_count": 6,
+  "sources": [
+    {
+      "slug": "01-ai-harnesses-and-production-loop",
+      "path": "knowledge/google-advent-of-agents/frontier-sources/01-ai-harnesses-and-production-loop.md",
+      "sha256": "ff459976c9d3179d0b484c929d651b3a033ea9167d1ece1854a7436f28ad8ed1",
+      "bytes": 4958,
+      "inspection_scope": "complete_source_read",
+      "title": "AI Harnesses and the Four-Part Production Loop",
+      "themes": [
+        "01-ai-harnesses-and-four-part-loop"
+      ],
+      "fundamental_limit": "waiting_or_movement",
+      "pinned_ingested_anchors": [
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day04.md",
+          "sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day01.md",
+          "sha256": "48ffea7a00a2a590a38a8cb7cda67e12d324040698fc83ce0ae07291b2d77727"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-1-index.md",
+          "sha256": "1b3a8d1c6f9cbb1673461faf8c07089cc2e3ec9779758b82887e7078cc9859aa"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-2-index.md",
+          "sha256": "3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011"
+        }
+      ]
+    },
+    {
+      "slug": "02-context-session-state-and-memory-bank",
+      "path": "knowledge/google-advent-of-agents/frontier-sources/02-context-session-state-and-memory-bank.md",
+      "sha256": "6423fdd23034baa6480c38ed0e39e7aaa9a7ddbff653417ee58cbb67e795b7ea",
+      "bytes": 4881,
+      "inspection_scope": "complete_source_read",
+      "title": "Context, Session, State, and Memory Bank Architecture",
+      "themes": [
+        "02-session-state-and-memory-bank"
+      ],
+      "fundamental_limit": "information",
+      "pinned_ingested_anchors": [
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day04.md",
+          "sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day01.md",
+          "sha256": "48ffea7a00a2a590a38a8cb7cda67e12d324040698fc83ce0ae07291b2d77727"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day03.md",
+          "sha256": "48dd1221af7bbc8d4f83f8d8e28e21a416f24771e2827f524f621c99a3c6ce03"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-1-index.md",
+          "sha256": "1b3a8d1c6f9cbb1673461faf8c07089cc2e3ec9779758b82887e7078cc9859aa"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-2-index.md",
+          "sha256": "3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-3-index.md",
+          "sha256": "5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437"
+        }
+      ]
+    },
+    {
+      "slug": "03-mcp-webmcp-a2a-a2ui-and-progressive-skills",
+      "path": "knowledge/google-advent-of-agents/frontier-sources/03-mcp-webmcp-a2a-a2ui-and-progressive-skills.md",
+      "sha256": "96bc938571427b0ea6d54ae3aa93298f7e25f3c91146d3159d889aad659c0257",
+      "bytes": 5162,
+      "inspection_scope": "complete_source_read",
+      "title": "MCP, WebMCP, A2A, A2UI, and Progressive Skills",
+      "themes": [
+        "03-mcp-webmcp-and-progressive-skills",
+        "08-multi-surface-a2a-a2ui-and-software-factories"
+      ],
+      "fundamental_limit": "information",
+      "pinned_ingested_anchors": [
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/mcp.json",
+          "sha256": "c56a0e6f7d391c23c858f4a5228bcf4a0ef1d5adf0343f7899504536e034f374"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/llms.txt",
+          "sha256": "e772fbce69f3457b89201a75011cac522fd3717b1e0684385837db60aa758697"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day04.md",
+          "sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-1-index.md",
+          "sha256": "1b3a8d1c6f9cbb1673461faf8c07089cc2e3ec9779758b82887e7078cc9859aa"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-2-index.md",
+          "sha256": "3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-3-index.md",
+          "sha256": "5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437"
+        }
+      ]
+    },
+    {
+      "slug": "04-adk-graph-workflows-parallel-checks-and-routing",
+      "path": "knowledge/google-advent-of-agents/frontier-sources/04-adk-graph-workflows-parallel-checks-and-routing.md",
+      "sha256": "fa8b02193666d737427c59eef5e2336368341bae89572116640d26cc3d37c445",
+      "bytes": 4446,
+      "inspection_scope": "complete_source_read",
+      "title": "ADK Graph Workflows, Parallel Checks, Retry Bounds, and Deterministic Routing",
+      "themes": [
+        "04-adk-graph-workflows-and-retry-bounds"
+      ],
+      "fundamental_limit": "feedback_or_delay",
+      "pinned_ingested_anchors": [
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day04.md",
+          "sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/mcp.json",
+          "sha256": "c56a0e6f7d391c23c858f4a5228bcf4a0ef1d5adf0343f7899504536e034f374"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-2-index.md",
+          "sha256": "3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-3-index.md",
+          "sha256": "5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437"
+        }
+      ]
+    },
+    {
+      "slug": "05-sandboxing-spiffe-identity-and-runtime-guardrails",
+      "path": "knowledge/google-advent-of-agents/frontier-sources/05-sandboxing-spiffe-identity-and-runtime-guardrails.md",
+      "sha256": "bc699cc7f49d652c29490fc763d183f65f58851f9465c244751fec6a1d131ffb",
+      "bytes": 5002,
+      "inspection_scope": "complete_source_read",
+      "title": "Sandboxing, SPIFFE Agent Identity, and Software-Enforced Guardrails",
+      "themes": [
+        "05-sandboxing-prompt-injection-and-code-permissions",
+        "06-agent-identity-spiffe-and-data-flow-privacy"
+      ],
+      "fundamental_limit": "boundary_constraint",
+      "pinned_ingested_anchors": [
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day04.md",
+          "sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day01.md",
+          "sha256": "48ffea7a00a2a590a38a8cb7cda67e12d324040698fc83ce0ae07291b2d77727"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/mcp.json",
+          "sha256": "c56a0e6f7d391c23c858f4a5228bcf4a0ef1d5adf0343f7899504536e034f374"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-1-index.md",
+          "sha256": "1b3a8d1c6f9cbb1673461faf8c07089cc2e3ec9779758b82887e7078cc9859aa"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-3-index.md",
+          "sha256": "5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437"
+        }
+      ]
+    },
+    {
+      "slug": "06-three-tier-evaluation-observability-and-software-factories",
+      "path": "knowledge/google-advent-of-agents/frontier-sources/06-three-tier-evaluation-observability-and-software-factories.md",
+      "sha256": "9f313c8a0017df4c7e4b64f46ba16ba063ffebb972a5a04f11e6a551b348678e",
+      "bytes": 4959,
+      "inspection_scope": "complete_source_read",
+      "title": "Three-Tier Evaluation, Unified Observability, and Software Factories Without AI Slop",
+      "themes": [
+        "07-three-tier-evaluation-and-continuous-alignment",
+        "08-multi-surface-a2a-a2ui-and-software-factories"
+      ],
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "pinned_ingested_anchors": [
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day04.md",
+          "sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/s4-day02.md",
+          "sha256": "a0dd18dbac6e3fbdcd0f6d18e7fc9971cbd474cf326c9c3a49d6bc9b9abcc887"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/raw-digests/mcp.json",
+          "sha256": "c56a0e6f7d391c23c858f4a5228bcf4a0ef1d5adf0343f7899504536e034f374"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-2-index.md",
+          "sha256": "3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011"
+        },
+        {
+          "path": "knowledge/google-advent-of-agents/seasons/season-3-index.md",
+          "sha256": "5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:05-prompt-vs-weight-optimization-and-gepa",
+  "kind": "domain_synthesis",
+  "domain_id": "stanford-cs329z",
+  "title": "When should you rewrite an assistant's written instructions instead of retraining its brain?",
+  "question_and_purpose": "When an assistant keeps making domain mistakes, should you rewrite its checklist or retrain its habits from scratch?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "checklist",
+    "practice",
+    "notes",
+    "score",
+    "habit",
+    "tradeoff"
+  ],
+  "layer_1_plain_answer": "When you only have a small stack of practice runs, rewriting the checklist from written notes about each mistake teaches far more per attempt than nudging habits from a single pass-or-fail score. Keeping several strong checklists that each shine on different cases protects useful tradeoffs instead of erasing old skills. This answer changes once you have thousands of graded practice runs or need a smaller, faster helper whose habits must run without reading a long checklist.",
+  "answer_changing_condition": "Switch from rewriting instructions to updating weights when you have thousands of verifiable rollouts, when the base model lacks the underlying skill, or when latency and cost require distilling long instructions into a smaller model.",
+  "why_ladder": {
+    "what_changed": "Reflective prompt evolution (GEPA) samples full execution traces—including reasoning, tool calls, and tool outputs—diagnoses errors in plain language, edits instructions, and combines complementary edits across a Pareto frontier instead of relying only on scalar RL rewards (GRPO) or blind prompt search.",
+    "why_it_helps": "Reading a full failure trace and writing a verbal diagnosis extracts specific causal credit assignment from a single attempt, whereas a scalar pass-or-fail reward only tells a weight update that the whole sequence succeeded or failed.",
+    "why_that_matters": "It overcomes scarce sample support: across six tasks in arXiv:2507.19457, reflective prompt evolution beats GRPO by 6% on average (up to 20%) while consuming up to 35x fewer rollouts, and beats MIPROv2 by over 10%.",
+    "fundamental_limit": "sample_support",
+    "simple_picture": "A coach watching game film can fix a player's footwork in ten plays by pointing out the exact misstep in words, whereas a trainer who only flashes a red or green light after each game needs hundreds of games to nudge the same habit.",
+    "disproof_test": "If reflective prompt evolution and scalar-reward GRPO are given the exact same small rollout budget (e.g., 50 to 200 trajectories) on multi-step tool tasks and GRPO matches or exceeds GEPA's held-out pass rate without access to verbal feedback, the sample-support explanation is disproved."
+  },
+  "familiar_situation": {
+    "example": "Teaching a skilled chef a new restaurant's plating rules by marking up a laminated kitchen card after five test dishes, rather than sending the chef back to culinary school for a year.",
+    "what_analogy_does_not_preserve": "A human chef naturally internalizes written notes into muscle memory over time, whereas a frozen language model forgets the checklist the moment it is removed from the context window and pays token cost to re-read it on every call."
+  },
+  "concepts": [
+    {
+      "word": "checklist",
+      "meaning": "The written instructions and worked examples handed to the assistant before it acts."
+    },
+    {
+      "word": "practice",
+      "meaning": "Running the assistant on real tasks and watching every step it takes."
+    },
+    {
+      "word": "notes",
+      "meaning": "Written diagnoses explaining exactly which step went wrong and why."
+    },
+    {
+      "word": "score",
+      "meaning": "A single pass-or-fail number grading the final result."
+    },
+    {
+      "word": "habit",
+      "meaning": "Internal behavior baked into the model's parameters through weight updates."
+    },
+    {
+      "word": "tradeoff",
+      "meaning": "Preserving multiple strong checklists that excel on different slices instead of picking one average winner."
+    }
+  ],
+  "relationships": [
+    "Written notes extract multi-bit causal credit from each practice run, shrinking the number of runs needed compared to a single scalar score.",
+    "Keeping a frontier of non-dominated checklists prevents a fix for one failure mode from silently overwriting a rule needed on another slice.",
+    "Alternating checklist edits with weight updates (BetterTogether) converts discovered instructions into cheaper internal habits and then adapts new instructions to the updated model."
+  ],
+  "mechanism": [
+    "Run the current prompt or multi-stage pipeline on a small batch of domain tasks and record full traces (reasoning, tool calls, tool outputs, and scores).",
+    "Use a reflection step to inspect failures in natural language, pinpoint the faulty rule or missing constraint, and draft targeted instruction edits or bootstrapped demonstrations.",
+    "Evaluate candidates on validation slices and maintain a Pareto frontier of complementary prompts; when rollout volume is large or inference cost is tight, distill winning traces via SFT, GRPO, or on-policy distillation."
+  ],
+  "boundary": "Prompt optimization hits a ceiling when the frozen base model cannot execute the required skill even with clear instructions, or when strict latency budgets prohibit long prompts; conversely, weight RL fails when tasks lack reliable verifiers or sufficient rollouts.",
+  "precise_terms": [
+    {
+      "term": "GEPA (Genetic-Pareto Prompt Evolution)",
+      "plain_anchor": "evolving written checklists using verbal failure notes while keeping a frontier of complementary winners"
+    },
+    {
+      "term": "MIPROv2",
+      "plain_anchor": "proposing task-grounded instructions and bootstrapped examples, then searching combinations with a surrogate belief model"
+    },
+    {
+      "term": "GRPO (Group Relative Policy Optimization)",
+      "plain_anchor": "updating model habits by comparing a group of attempts on the same task using z-scored outcome rewards without a separate value model"
+    },
+    {
+      "term": "On-Policy Distillation",
+      "plain_anchor": "giving per-step teacher coaching on the exact mistakes the student makes during its own practice runs"
+    },
+    {
+      "term": "BetterTogether",
+      "plain_anchor": "alternating checklist optimization and habit retraining so each stage amplifies the other"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/stanford-cs329z/research/deep-surveys/05-prompt-vs-weight-optimization-and-gepa.md",
+    "source_sha256": "0d8d43b81d95b34600a9776edf5b907f091219b969664a4085c54f0fbe0a2671",
+    "inspection_scope": "complete_source_read",
+    "source_spans": [
+      "knowledge/stanford-cs329z/slides-digests/lecture09.md (Slides 8-11, 21-22, 26-69, 72-103, 107-118)",
+      "papers/manifest.json: arXiv:2507.19457 (GEPA), arXiv:2406.11695 (MIPRO), arXiv:2310.03714 (DSPy), arXiv:2402.03300 (DeepSeekMath/GRPO)"
+    ],
+    "what_proof_does_not_establish": "Does not prove that reflective prompt evolution replaces weight training when a base model lacks core capabilities or when deployment requires a small, low-latency model without long system prompts; also does not prevent reward hacking if the underlying evaluation metric is flawed."
+  },
+  "challenge": "Won't larger frontier models make prompt and weight optimization obsolete? Lecture 9 (Slide 9) resolves this via the last-mile problem: general models provide a strong prior, but domain rules, multi-component workflows, and cost/latency budgets still require task-specific adaptation verified on domain evals.",
+  "transfer": {
+    "scenario": "A small hospital team has only 40 hand-graded clinical triage cases and wants an existing strong model to stop missing a rare billing-and-referral rule, while a consumer search team has 50,000 verifiable coding tasks and wants to serve a tiny 7B model cheaply at scale.",
+    "question": "Which optimization lever should each team choose first, and what breaks if they swap strategies?"
+  },
+  "rubric": {
+    "strong": "Assigns reflective prompt evolution (written diagnosis over the 40 cases) to the hospital team because sample support is tiny, and assigns SFT/GRPO/on-policy distillation to the 7B search team because they have 50,000 verifiable tasks and a latency/size constraint; explains that swapping them starves RL on 40 cases and leaves the 7B model paying long-prompt latency without internalizing habits.",
+    "partial": "Picks prompt tuning for the small dataset and fine-tuning for the large dataset, but cannot explain why verbal diagnosis beats scalar rewards under low sample support.",
+    "misconception": "Assumes weight RL is always superior to prompt editing because it modifies model parameters, even when only 40 labeled examples exist."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

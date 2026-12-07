@@ -1,0 +1,128 @@
+{
+  "root_folder_id": "1QJhgTUV1xJFXwEN8HOiIeI6eON80WCmu",
+  "subfolder_id": "1T7zx2vKeBAPzVvGI2nefFotyd9DTOZ3E",
+  "files": {
+    "01-ai-harnesses-and-four-part-loop-clean-writeup.md": {
+      "id": "1tebByMvGEKuVcoJEg3FO5uo_6OKI0esPKAAR5dwXUz4",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:23:45+00:00"
+    },
+    "01-ai-harnesses-and-four-part-loop-notebooklm-source.md": {
+      "id": "1scqyBRa-jIwqC7SVNhfn5ib7jJ4zVJd1mSCkYGheQJo",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:23:48+00:00"
+    },
+    "02-session-state-and-memory-bank-clean-writeup.md": {
+      "id": "1yrvoDv67-yV47a_p7qK1TIy-ebknZrf1gtK94ZRgvVs",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:23:51+00:00"
+    },
+    "02-session-state-and-memory-bank-notebooklm-source.md": {
+      "id": "1IHzQK_URQXMr5yA2mD3YvmXvh_LpvKNUQ8VmFj-hEt0",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:23:54+00:00"
+    },
+    "03-mcp-webmcp-and-progressive-skills-clean-writeup.md": {
+      "id": "1hCew48qPSEuG0jWLAnINdmFcA-iFaW6UqdeVp9UJ9Cs",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:23:56+00:00"
+    },
+    "03-mcp-webmcp-and-progressive-skills-notebooklm-source.md": {
+      "id": "1yoW3cXKsWKaRefFCdFOutrJFRnA0D7AiKb-Xedt8vBE",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:23:59+00:00"
+    },
+    "04-adk-graph-workflows-and-retry-bounds-clean-writeup.md": {
+      "id": "1y75gn7_hwOeMABXSu4oMpEvLACTEaMPR9WDJBIgIb6Q",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:02+00:00"
+    },
+    "04-adk-graph-workflows-and-retry-bounds-notebooklm-source.md": {
+      "id": "1w_OqGlIUcE9xQH2MoKxEglO0lYS4jqulsjU-oAN_5rM",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:05+00:00"
+    },
+    "05-a2a-mesh-and-a2ui-declarative-surfaces-clean-writeup.md": {
+      "id": "1CaLxcUPmVoMA6Xk0jcTmc__2j79h_lk-GvCJmHkQmDw",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:08+00:00"
+    },
+    "05-a2a-mesh-and-a2ui-declarative-surfaces-notebooklm-source.md": {
+      "id": "1R8LiAQViA0U2RvE237ORK--9-a9LNrhbKoyfpfN8XMU",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:10+00:00"
+    },
+    "06-code-enforced-sandboxes-and-obsidian-governance-clean-writeup.md": {
+      "id": "1sL9WiLvBqNqCRHUEzXl3BeI8_JLAP5LgDmuHVl-KTQg",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:13+00:00"
+    },
+    "06-code-enforced-sandboxes-and-obsidian-governance-notebooklm-source.md": {
+      "id": "1KsFfLmQ2poec-uudLZWvnU7B5PjKn5Rl5CgPwuKb12k",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:16+00:00"
+    },
+    "07-three-tier-agent-evaluation-pyramid-clean-writeup.md": {
+      "id": "1RPfWLcEuOukOg0gHB_pePZbSg1CdgjJI8gg57OMfBVY",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:18+00:00"
+    },
+    "07-three-tier-agent-evaluation-pyramid-notebooklm-source.md": {
+      "id": "1Rvxs9ntXeJbW1rUCORTbJlA08ea2BBA8SySGVjD1C8M",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:21+00:00"
+    },
+    "08-software-factories-and-production-deployment-clean-writeup.md": {
+      "id": "1H81CAlaGrevN6RXv2SQHdTRFM2g_wgoHrK7hcQlY8bw",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:24+00:00"
+    },
+    "08-software-factories-and-production-deployment-notebooklm-source.md": {
+      "id": "19GEyB6_Qld_fvnF80Nk8Ft42hVc-zEXDPyuvZwGri-g",
+      "as_gdoc": true,
+      "updated_at": "2026-12-05T05:24:27+00:00"
+    },
+    "01-ai-harnesses-and-four-part-loop-podcast-prompt.txt": {
+      "id": "1vKDqPGbwqXIGoj4Tc2TWWWmY1-Y7dZUE",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T05:24:27+00:00"
+    },
+    "02-session-state-and-memory-bank-podcast-prompt.txt": {
+      "id": "1aHVl8pcYwU_2HU6Wt7zFoQ99ax0Dr_2C",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T05:24:28+00:00"
+    },
+    "03-mcp-webmcp-and-progressive-skills-podcast-prompt.txt": {
+      "id": "1_EtBPVtJz59ahpztGXBqrHBo6nm5m-AL",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T05:24:29+00:00"
+    },
+    "04-adk-graph-workflows-and-retry-bounds-podcast-prompt.txt": {
+      "id": "1HrCOvb7DAwqOrt8MyrMStZiXDmpax3WJ",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T05:24:29+00:00"
+    },
+    "05-a2a-mesh-and-a2ui-declarative-surfaces-podcast-prompt.txt": {
+      "id": "15UlBUIoUHDgMBkY9oEvJ0jzHCkt4V1zg",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T05:24:30+00:00"
+    },
+    "06-code-enforced-sandboxes-and-obsidian-governance-podcast-prompt.txt": {
+      "id": "19dGl1ye1bZ2d913cPx8m16BTiR37akq4",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T05:24:31+00:00"
+    },
+    "07-three-tier-agent-evaluation-pyramid-podcast-prompt.txt": {
+      "id": "1RY66KASTZeK3YWbPCg7XMni2BhjynHkN",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T05:24:31+00:00"
+    },
+    "08-software-factories-and-production-deployment-podcast-prompt.txt": {
+      "id": "1QNijs2PiYssvy8Fxme31TaE6AGZbbNzh",
+      "as_gdoc": false,
+      "updated_at": "2026-12-05T05:24:32+00:00"
+    }
+  },
+  "subfolder_url": "https://drive.google.com/drive/folders/1T7zx2vKeBAPzVvGI2nefFotyd9DTOZ3E",
+  "updated_at": "2026-12-05T05:24:32+00:00"
+}

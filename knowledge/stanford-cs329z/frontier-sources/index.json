@@ -1,0 +1,156 @@
+{
+  "course": "Stanford CS329Z: Engineering AI Agents (Fall 2026)",
+  "source_count": 6,
+  "sources": [
+    {
+      "slug": "01-compound-ai-react-and-context-limits",
+      "path": "knowledge/stanford-cs329z/frontier-sources/01-compound-ai-react-and-context-limits.md",
+      "sha256": "15570a682eda5fca5e10867a937e14655326c239f78702946c1f580aa2b2b4ad",
+      "bytes": 5025,
+      "inspection_scope": "selected_sections_read",
+      "title": "Compound AI Systems, ReAct Loops, and Context Limits",
+      "themes": [
+        "01-compound-ai-and-context-engineering"
+      ],
+      "lectures": [
+        "lecture01",
+        "lecture02",
+        "lecture06"
+      ],
+      "arxiv_ids": [
+        "2210.03629",
+        "1706.03762",
+        "2006.16236"
+      ],
+      "fundamental_limit": "information"
+    },
+    {
+      "slug": "02-hybrid-rag-colbert-and-mcp-tools",
+      "path": "knowledge/stanford-cs329z/frontier-sources/02-hybrid-rag-colbert-and-mcp-tools.md",
+      "sha256": "23bdc3c1a3f62cc21d01cdc4ab931cb1d875824865b83e9b1f42f4bddf94af1c",
+      "bytes": 5225,
+      "inspection_scope": "selected_sections_read",
+      "title": "Hybrid RAG, Late Interaction, and MCP Tool Interfaces",
+      "themes": [
+        "02-hybrid-rag-and-mcp-tool-interfaces"
+      ],
+      "lectures": [
+        "lecture03",
+        "lecture04"
+      ],
+      "arxiv_ids": [
+        "2005.11401",
+        "2004.04906",
+        "2004.12832",
+        "2302.04761",
+        "2305.15334"
+      ],
+      "fundamental_limit": "information"
+    },
+    {
+      "slug": "03-agent-harnesses-codeact-and-dspy",
+      "path": "knowledge/stanford-cs329z/frontier-sources/03-agent-harnesses-codeact-and-dspy.md",
+      "sha256": "c341d14050646331755b7a849bf3fb2374634f9bd8b556f248f2231e4e352de9",
+      "bytes": 4767,
+      "inspection_scope": "selected_sections_read",
+      "title": "Agent Frameworks, Scaffolds, CodeAct, and the Harness Tax",
+      "themes": [
+        "03-frameworks-scaffolds-and-harness-tax"
+      ],
+      "lectures": [
+        "lecture05",
+        "lecture06"
+      ],
+      "arxiv_ids": [
+        "2310.03714",
+        "2402.01030",
+        "2405.15793",
+        "2407.16741"
+      ],
+      "fundamental_limit": "waiting_or_movement"
+    },
+    {
+      "slug": "04-memory-coala-memgpt-and-mas-scaling",
+      "path": "knowledge/stanford-cs329z/frontier-sources/04-memory-coala-memgpt-and-mas-scaling.md",
+      "sha256": "c147ed5694b7b062878093b095ff50ac8b82e03c6ea7fceeec7da14b91d94a72",
+      "bytes": 5713,
+      "inspection_scope": "selected_sections_read",
+      "title": "Agent Memory Architectures and Multi-Agent System Failures",
+      "themes": [
+        "04-agent-memory-and-multi-agent-failures"
+      ],
+      "lectures": [
+        "lecture07",
+        "lecture08"
+      ],
+      "arxiv_ids": [
+        "2309.02427",
+        "2310.08560",
+        "2304.03442",
+        "2303.11366",
+        "2308.08155",
+        "2512.08296",
+        "2503.13657"
+      ],
+      "fundamental_limit": "feedback_or_delay"
+    },
+    {
+      "slug": "05-reflective-evolution-gepa-rlvr-and-data",
+      "path": "knowledge/stanford-cs329z/frontier-sources/05-reflective-evolution-gepa-rlvr-and-data.md",
+      "sha256": "9e6bb42064f68b7054b3b303738c6cc0d89fd347885767fed88aa99fb428fef6",
+      "bytes": 4305,
+      "inspection_scope": "selected_sections_read",
+      "title": "Reflective Prompt Evolution, RLVR, and Agentic Data Scaling",
+      "themes": [
+        "05-agent-optimization-and-rlvr",
+        "06-agentic-data-and-quality"
+      ],
+      "lectures": [
+        "lecture09",
+        "lecture11",
+        "lecture12"
+      ],
+      "arxiv_ids": [
+        "2507.19457",
+        "2406.11695",
+        "2402.03300",
+        "2504.21798",
+        "2305.11206"
+      ],
+      "fundamental_limit": "sample_support"
+    },
+    {
+      "slug": "06-rigorous-evals-privacy-and-proactive-agents",
+      "path": "knowledge/stanford-cs329z/frontier-sources/06-rigorous-evals-privacy-and-proactive-agents.md",
+      "sha256": "08cd006218caa1c46b63b870071695171d0ec33ae8c947a208d6c0489f4dccab",
+      "bytes": 5956,
+      "inspection_scope": "selected_sections_read",
+      "title": "Rigorous Agent Evaluation, Privacy Defenses, and Proactive Agents",
+      "themes": [
+        "07-rigorous-evals-and-llm-as-judge",
+        "08-safety-privacy-coding-and-proactive-agents"
+      ],
+      "lectures": [
+        "lecture10",
+        "lecture13",
+        "lecture15",
+        "lecture17",
+        "lecture18",
+        "lecture19"
+      ],
+      "arxiv_ids": [
+        "2407.01502",
+        "2507.02825",
+        "2601.11868",
+        "2404.12272",
+        "2512.17267",
+        "2409.00138",
+        "2603.02983",
+        "2601.05918",
+        "2505.10831",
+        "2603.05923"
+      ],
+      "fundamental_limit": "incentive_or_proxy_gap"
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:07-three-tier-agent-evaluation-pyramid",
+  "kind": "domain_synthesis",
+  "domain_id": "google-advent-of-agents",
+  "title": "Why does checking an assistant take code tests, a model grader, and human review?",
+  "question_and_purpose": "If automated code tests are fast and cheap, why do production assistants still need a model grader and human checks?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "checklist",
+    "grader",
+    "evidence",
+    "person",
+    "blindspot",
+    "trace"
+  ],
+  "layer_1_plain_answer": "Every single test has a blindspot when grading open-ended work. A fast code checklist verifies exact outputs and tool steps on every change, while a model grader checks explanation clarity against recorded evidence. Finally, a real person reviews live workflows and trace logs to catch user friction that automation misses. This answer changes when a task has one exact right answer and zero open-ended explanation.",
+  "answer_changing_condition": "You can rely solely on Tier 1 deterministic code checks when the task has a single exact machine-verifiable output (such as pure parsing or arithmetic) and requires no open-ended user explanation or multi-turn UX judgment.",
+  "why_ladder": {
+    "what_changed": "Evaluation moves from single-metric spot checks to a Three-Tier Testing Pyramid: fast deterministic code and trajectory tests at the base, evidence-grounded LLM-as-a-judge and golden policy rubrics in the middle, and targeted human review plus live trace and AQuA auditing at the apex.",
+    "why_it_helps": "Each tier catches a failure class that the other tiers cannot observe: code tests verify objective schemas and tool paths, grounded model judges grade open-ended clarity against tool traces, and humans spot real UX friction and drift.",
+    "why_that_matters": "It narrows the incentive_or_proxy_gap between cheap automated scores and real user outcomes, preventing regressions that pass unit tests while confusing users or drifting off-policy in live traffic.",
+    "fundamental_limit": "incentive_or_proxy_gap",
+    "simple_picture": "A car factory runs automated bolt-torque sensors on every car, uses calibrated optical scanners to check paint finish, and still has human test drivers take cars on real roads to feel rattles and awkward controls.",
+    "disproof_test": "If a single deterministic unit-test suite or an ungrounded LLM judge alone catches 100% of explanation errors, tool-trajectory regressions, and real-world UX failures across multi-turn production agent sessions, the three-tier proxy-gap explanation is disproved."
+  },
+  "familiar_situation": {
+    "example": "Publishing a textbook by running spellcheck automatically, having a technical copyeditor grade clarity against a style rubric, and asking real students to test whether the chapters actually make sense.",
+    "what_analogy_does_not_preserve": "A printed textbook stays static after publication, whereas a production agent faces constantly shifting user prompts, external tool failures, and model updates that require continuous trace auditing and anomaly detection after launch."
+  },
+  "concepts": [
+    {
+      "word": "checklist",
+      "meaning": "Fast automated code checks verifying exact outputs, file formats, and tool-call steps."
+    },
+    {
+      "word": "grader",
+      "meaning": "A second model scoring open-ended explanation clarity and policy fit against a written rubric."
+    },
+    {
+      "word": "evidence",
+      "meaning": "The recorded tool outputs and execution logs the grader must cite instead of guessing."
+    },
+    {
+      "word": "person",
+      "meaning": "A human reviewer testing real workflows to spot usability gaps and calibrate automated tiers."
+    },
+    {
+      "word": "blindspot",
+      "meaning": "A failure mode that passes one kind of test because that test cannot measure it."
+    },
+    {
+      "word": "trace",
+      "meaning": "A step-by-step hierarchical record of every model call and tool action used to expose silent failures."
+    }
+  ],
+  "relationships": [
+    "Running deterministic checklists on every code push catches objective schema and trajectory regressions cheaply before qualitative grading runs.",
+    "Grounding the model grader in execution evidence prevents fluent-sounding answers from passing when they contradict actual tool outputs.",
+    "Feeding human review findings and live trace audits back into new code tests and golden rubrics continuously shrinks the proxy gap."
+  ],
+  "mechanism": [
+    "Tier 1 (Base): Run deterministic code assertions (e.g., CSV export validation, parallel unit and browser tests) and ADK trajectory tests on every code push.",
+    "Tier 2 (Middle): Score qualitative clarity and policy compliance with evidence-grounded LLM-as-a-judge checks and golden-dataset rubrics before deployment.",
+    "Tier 3 (Apex & Live Ops): Conduct targeted human review for UX gaps, capture hierarchical OpenTelemetry/OpenInference traces into a PII-scrubbed BigQuery audit trail, price task cost next to quality, and audit live sessions with anomaly detection and AQuA."
+  ],
+  "boundary": "Even a three-tier pyramid drifts if the golden dataset becomes stale, if the LLM judge is not periodically recalibrated against human judgments, or if teams optimize pass rates while ignoring per-task token cost.",
+  "precise_terms": [
+    {
+      "term": "3-Tier Testing Pyramid",
+      "plain_anchor": "layering deterministic code checks, evidence-grounded model grading, and targeted human review"
+    },
+    {
+      "term": "ADK Trajectory Tests",
+      "plain_anchor": "automated checklist tests verifying which tools an agent called and in what sequence on every push"
+    },
+    {
+      "term": "Evidence-Grounded LLM-as-a-Judge",
+      "plain_anchor": "a model grader required to score clarity and policy rubrics using recorded execution evidence"
+    },
+    {
+      "term": "Hierarchical Trace Observability (OpenTelemetry / Arize Phoenix)",
+      "plain_anchor": "nested step-by-step traces that expose silent tool and subagent failures"
+    },
+    {
+      "term": "Continuous Alignment & AQuA",
+      "plain_anchor": "gating updates on golden policy rubrics before launch and auditing live production sessions afterward"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/google-advent-of-agents/research/deep-surveys/07-three-tier-agent-evaluation-pyramid.md",
+    "source_sha256": "e272fcd7f060ef99e89961ad836dd61f5b6a5c4cde1e63d19450afff3eac89c0",
+    "inspection_scope": "selected_sections_read",
+    "source_spans": [
+      "raw-digests/s4-day04.md (sha256: bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502) — Chapters 07:25, 08:00, 08:37 & companion 3-Tier Testing Pyramid reference",
+      "seasons/season-2-index.md (sha256: 3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011) — Days 20, 22, 30",
+      "seasons/season-3-index.md (sha256: 5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437) — Days 22, 24, 28, 30"
+    ],
+    "what_proof_does_not_establish": "Does not establish quantitative inter-rater agreement rates between LLM judges and human reviewers or false-positive rates for AQuA and Agent Anomaly Detection, because those metrics are not reported in the inspected digests."
+  },
+  "challenge": "Why not replace human review completely with a stronger frontier model acting as judge? Even a strong judge grades against a proxy rubric and cannot experience real user workflow friction or detect when the rubric itself no longer matches what users actually need.",
+  "transfer": {
+    "scenario": "A customer-support agent exports billing CSVs and explains invoice adjustments to users. The team only runs an ungrounded LLM-as-a-judge that scores final replies 9.5/10 for politeness, and ships every week without code assertions or human workflow checks.",
+    "question": "Which concrete failures can slip straight into production, and how does the three-tier pyramid close each gap?"
+  },
+  "rubric": {
+    "strong": "Identifies that an ungrounded judge can miss broken CSV formatting, wrong tool-call trajectories, and confusing multi-turn UX; assigns Tier 1 deterministic code/trajectory tests for CSV and tool verification, Tier 2 evidence-grounded rubric grading tied to tool traces, and Tier 3 human review plus live trace auditing.",
+    "partial": "Notes that unit tests should check the CSV file and humans should review outputs, but does not explain why the model judge must be grounded in execution evidence or why trajectory tests matter.",
+    "misconception": "Assumes raising the LLM judge's passing threshold from 9.5 to 9.9 or swapping in a larger judge model eliminates the need for deterministic code checks and human review."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

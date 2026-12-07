@@ -1,0 +1,1560 @@
+{
+  "schemaVersion": "2026-03-01",
+  "name": "advent-of-agents",
+  "title": "Google Cloud Advent of Agents — Multi-Season Kata & Architecture MCP",
+  "description": "Search and retrieve all published daily AI Agent tutorials, copy-pasteable ADK/A2A/Cloud Run code snippets, and raw .md specifications across Season 1 (Dec 2025), Season 2 (Mar 2026), Season 3 (Oct 2026), and Season 4 (Dec 2026).",
+  "homepage": "https://adventofagents.com",
+  "markdownIndex": "https://adventofagents.com/llms.txt",
+  "fullMarkdownBundle": "https://adventofagents.com/llms-full.txt",
+  "sitemap": "https://adventofagents.com/sitemap.xml",
+  "contentNegotiation": {
+    "supportsAcceptMarkdown": true,
+    "supportsDotMdSuffix": true,
+    "supportsBotUserAgentAutoMarkdown": true,
+    "exampleCurl": "curl -sL https://adventofagents.com/2026/12/01"
+  },
+  "webMcpTools": [
+    {
+      "name": "search_advent_days",
+      "description": "Search across all published Advent of Agents days (Season 1 (Dec 2025), Season 2 (Mar 2026), Season 3 (Oct 2026), and Season 4 (Dec 2026)) by keyword, topic, or tag.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keyword or phrase (e.g., Gemini, ADK, A2A, WebMCP, Cloud Run, Memory)"
+          },
+          "season": {
+            "type": "number",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "description": "Optional season number filter (1=Dec 2025, 2=Mar 2026, 3=Oct 2026, 4=Dec 2026)"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Optional exact or partial tag filter"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_day_markdown",
+      "description": "Retrieve the full published Markdown (.md) specification and resources for a specific season and day.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "season",
+          "day"
+        ],
+        "properties": {
+          "season": {
+            "type": "number",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "day": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 31
+          }
+        }
+      }
+    },
+    {
+      "name": "list_seasons",
+      "description": "List all Advent of Agents seasons, dates, day counts, and archive routes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "seasons": [
+    {
+      "season": 4,
+      "label": "Season 4 — December 2026 (Getting Work Done with Gemini)",
+      "route": "/2026/12/",
+      "markdownIndex": "/2026/12/index.md",
+      "apiEndpoint": "/api/season4.json",
+      "publishedDaysCount": 4,
+      "days": [
+        {
+          "day": 1,
+          "title": "Inside Gemini: Desktop, Workspace, Mobile & CLI",
+          "summary": "Follow one cloud workflow from Google Workspace slides to desktop models, terminal tasks, and mobile updates without losing context.",
+          "tags": [
+            "Intro",
+            "Dev Week Warm-Up"
+          ],
+          "webUrl": "/2026/12/01?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s4_2026&utm_content=day01",
+          "markdownUrl": "/2026/12/01.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s4_2026&utm_content=day01",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 2,
+          "title": "Gemini 4 Neon & Antigravity",
+          "summary": "Peter Yang walks through Google Antigravity with Gemini 4 Neon, covering setup, /grill-me planning, parallel /swarm builds, browser use, and mobile remote control.",
+          "tags": [
+            "Developer",
+            "Dev Week Warm-Up"
+          ],
+          "webUrl": "/2026/12/02?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s4_2026&utm_content=day02",
+          "markdownUrl": "/2026/12/02.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s4_2026&utm_content=day02",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 3,
+          "title": "Kevin Cookie Company built end-to-end with Gemini",
+          "summary": "Build Kevin Cookie Company end-to-end with Gemini for your business: research competitors, connect business apps, and analyze sales data and feedback.",
+          "tags": [
+            "Business",
+            "Dev Week Warm-Up"
+          ],
+          "webUrl": "/2026/12/03?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s4_2026&utm_content=day03",
+          "markdownUrl": "/2026/12/03.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s4_2026&utm_content=day03",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 4,
+          "title": "AI harnesses and production agents",
+          "summary": "The model writes code, while the AI harness supplies context, calls tools, enforces permissions, and runs the test-and-revise loop. Start with this 9-minute crash course, then explore the 27-minute production roadmap and deeper harness videos below.",
+          "tags": [
+            "AI Harnesses",
+            "Dev Week Warm-Up"
+          ],
+          "webUrl": "/2026/12/04?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s4_2026&utm_content=day04",
+          "markdownUrl": "/2026/12/04.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s4_2026&utm_content=day04",
+          "hasCompanionVideo": false
+        }
+      ]
+    },
+    {
+      "season": 3,
+      "label": "Season 3 — October 2026 (Autumn / Halloween Edition)",
+      "route": "/2026/10/",
+      "markdownIndex": "/2026/10/index.md",
+      "apiEndpoint": "/api/season3.json",
+      "publishedDaysCount": 31,
+      "days": [
+        {
+          "day": 1,
+          "title": "Foundation 101: Five Phases of Agent Development Lifecycle",
+          "summary": "Map the five phases every production agent moves through, from Scope to Optimize, and walk a prototype agent around the loop in five minutes.",
+          "tags": [
+            "Phase 1: Foundations",
+            "ADLC",
+            "Governance"
+          ],
+          "webUrl": "/2026/10/01?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day01",
+          "markdownUrl": "/2026/10/01.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day01",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 2,
+          "title": "Agent Security: Threat Modeling with SAIF",
+          "summary": "Map your AI agent's architecture against Google's Secure AI Framework (SAIF) to identify prompt injection vectors, prevent rogue tool actions, and block sensitive data disclosure.",
+          "tags": [
+            "Phase 1: SAIF",
+            "Threat Modeling"
+          ],
+          "webUrl": "/2026/10/02?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day02",
+          "markdownUrl": "/2026/10/02.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day02",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 3,
+          "title": "Architecting Secure Multi-Agent Systems",
+          "summary": "Move from single-agent prototypes to hardened, production multi-agent architectures on Google Cloud using Gemini Enterprise",
+          "tags": [
+            "Phase 1: Architecture",
+            "Enterprise Security",
+            "Gemini Enterprise",
+            "Multi-Agent"
+          ],
+          "webUrl": "/2026/10/03?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day03",
+          "markdownUrl": "/2026/10/03.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day03",
+          "hasCompanionVideo": true,
+          "companionVideos": [
+            {
+              "id": "s3-d03-marina-wyss-secure-agents",
+              "videoURL": "https://www.youtube.com/embed/qwsGEbrHnjQ",
+              "watchURL": "https://www.youtube.com/watch?v=qwsGEbrHnjQ",
+              "thumbnailURL": "https://i.ytimg.com/vi/qwsGEbrHnjQ/hqdefault.jpg",
+              "title": "Beginner's Guide to Building Secure AI Agents (2026) + Oct 2026 Google Cloud Production Agents",
+              "creatorName": "Marina Wyss",
+              "creatorHandle": "@MarinaWyssAI",
+              "creatorUrl": "https://www.youtube.com/@MarinaWyssAI",
+              "creatorRole": "Featured Creator Perspective · Practical AI Engineering (Oct 2026 Google Cloud Partner)",
+              "duration": "21:15",
+              "badgeText": "Featured Perspective · Architecture",
+              "invitationHeadline": "Walk through the 5 production pillars for enterprise AI agents from scratch",
+              "invitationBody": "Finished packet-walking the 4-tier reference architecture? Watch Marina Wyss demonstrate how runtime hosting, memory isolation, identity, guardrails, and tracing connect in practice (swapping in her new Oct 6, 2026 Google Cloud Production Agents Speedrun video upon delivery).",
+              "takeaways": [
+                "End-to-end walkthrough of the 5 production pillars for enterprise agents",
+                "Connecting model, runtime, memory bank, and policy gateway planes",
+                "Practical security checklist before promoting an agent from notebook to prod"
+              ],
+              "ctaLabel": "Watch Marina Wyss's 21:15 Secure Agents Guide",
+              "linkLabel": "Featured Perspective: Guide to Building Secure AI Agents (@MarinaWyssAI)",
+              "linkDescription": "Marina Wyss walks through the practical architecture and security pillars required to take AI agents from prototype to production."
+            }
+          ]
+        },
+        {
+          "day": 4,
+          "title": "Governance Maturity Model: Progressive Trust for Agents",
+          "summary": "Score your agent estate across five governance layers, from Foundation to Continuous Alignment, and turn the result into a staged 90-day roadmap.",
+          "tags": [
+            "Phase 1: Governance Framework",
+            "Maturity Model",
+            "Roadmap"
+          ],
+          "webUrl": "/2026/10/04?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day04",
+          "markdownUrl": "/2026/10/04.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day04",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 5,
+          "title": "Agent Identity: One SPIFFE ID Per Agent",
+          "summary": "Deploy an agent with its own cryptographic SPIFFE identity, grant permissions to the identity and verify it.",
+          "tags": [
+            "Phase 2: Agent Auth n/z",
+            "IAM",
+            "Security"
+          ],
+          "webUrl": "/2026/10/05?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day05",
+          "markdownUrl": "/2026/10/05.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day05",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 6,
+          "title": "Token Delegation: Agent acts on-behalf-of the user",
+          "summary": "Give your agent access to external tools, APIs, or services as the signed-in user, so it only sees the records that user is allowed to see.",
+          "tags": [
+            "Phase 2: Agent Auth n/z",
+            "OAuth",
+            "Security",
+            "Auth Manager"
+          ],
+          "webUrl": "/2026/10/06?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day06",
+          "markdownUrl": "/2026/10/06.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day06",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 7,
+          "title": "Offline Delegation: Acting for Users While They Sleep",
+          "summary": "Execute unattended background agent jobs using scoped offline refresh tokens in Agent Identity Auth Manager or Cloud Secret Manager without live user sessions or super-admin rights.",
+          "tags": [
+            "Phase 2: Agent Auth n/z",
+            "OAuth",
+            "Auth Manager",
+            "Secret Manager"
+          ],
+          "webUrl": "/2026/10/07?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day07",
+          "markdownUrl": "/2026/10/07.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day07",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 8,
+          "title": "Agent Policies: Stop Agents from Calling Dangerous Tools",
+          "summary": "Enforce network-level IAM access policies and tool deny rules through Agent Gateway to block destructive agent actions.",
+          "tags": [
+            "Phase 2: IAM",
+            "Agent Identity",
+            "IAM",
+            "Security"
+          ],
+          "webUrl": "/2026/10/08?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day08",
+          "markdownUrl": "/2026/10/08.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day08",
+          "hasCompanionVideo": true,
+          "companionVideos": [
+            {
+              "id": "s3-d08-abhishek-veeramalla-gateway-iam",
+              "videoURL": "https://www.youtube.com/embed/QE-jDKvh4yU",
+              "watchURL": "https://www.youtube.com/watch?v=QE-jDKvh4yU",
+              "thumbnailURL": "https://i.ytimg.com/vi/QE-jDKvh4yU/hqdefault.jpg",
+              "title": "Google Cloud AI Agent Zero to Hero Series (Sep/Oct 2026): Build, Deploy, Govern & Observe",
+              "creatorName": "Abhishek Veeramalla",
+              "creatorHandle": "@AbhishekVeeramalla",
+              "creatorUrl": "https://www.youtube.com/@AbhishekVeeramalla",
+              "creatorRole": "Featured Google Cloud Series · 4-Pillar Gemini Enterprise Agent Platform Course",
+              "duration": "12:26",
+              "badgeText": "Live Oct 2026 Series · @AbhishekVeeramalla",
+              "invitationHeadline": "Follow Abhishek Veeramalla's live 2026 Google Cloud 'AI Agent Zero to Hero' series",
+              "invitationBody": "Pair today's Agent Gateway & IAM Unified Access Policy (UAP) kata with Abhishek Veeramalla's active September/October 2026 Google Cloud series (`1. Build, 2. Deploy & Scale, 3. Govern with SPIFFE & Agent Gateway, 4. Observe`).",
+              "takeaways": [
+                "End-to-end Google Cloud Agent Platform series (`QE-jDKvh4yU` Day 1 & `xl4C7pQHgJE` Day 2 live now)",
+                "Pillar 3 (Govern): Cryptographic SPIFFE Agent Identity (Episode 7) & Agent Gateway IAM (Episode 8)",
+                "Preventing lateral movement when an agent connects to MCP tools and enterprise APIs"
+              ],
+              "ctaLabel": "Watch AI Agent Zero to Hero on Google Cloud",
+              "linkLabel": "Featured Series: AI Agent Zero to Hero on Google Cloud (@AbhishekVeeramalla · Sep/Oct 2026)",
+              "linkDescription": "Abhishek Veeramalla's live September/October 2026 Google Cloud series covering ADK, Agent Engine, SPIFFE Identity, Agent Gateway, and Model Armor (83K+ views in 3 days)."
+            }
+          ]
+        },
+        {
+          "day": 9,
+          "title": "Principal Access Boundaries: Contain Blast Radius",
+          "summary": "Enforce a Principal Access Boundary policy to prevent AI agents from accessing cross-project resources even when folder IAM allows it.",
+          "tags": [
+            "Phase 2: Agent Boundary",
+            "IAM",
+            "Agent Identity"
+          ],
+          "webUrl": "/2026/10/09?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day09",
+          "markdownUrl": "/2026/10/09.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day09",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 10,
+          "title": "Model Armor: Inspect & Block Malicious Prompts at Gateway",
+          "summary": "Protect automated AI code review agents against indirect prompt injection attacks hidden inside pull request diffs using Model Armor and Agent Gateway.",
+          "tags": [
+            "Phase 3: Runtime Guardrails",
+            "Agent Gateway",
+            "Security",
+            "Prompt Shielding"
+          ],
+          "webUrl": "/2026/10/10?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day10",
+          "markdownUrl": "/2026/10/10.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day10",
+          "hasCompanionVideo": true,
+          "companionVideos": [
+            {
+              "id": "s3-d10-swyx-ai-security-gray-swan",
+              "videoURL": "https://www.youtube.com/embed/j8BAficRjEc?start=67",
+              "watchURL": "https://www.youtube.com/watch?v=j8BAficRjEc&t=67s",
+              "thumbnailURL": "https://i.ytimg.com/vi/j8BAficRjEc/hqdefault.jpg",
+              "title": "AI Security After Codex and Claude Code — Indirect Prompt Injection, Guardrails & Agent Identity",
+              "creatorName": "Swyx (Shawn Wang) with Zico Kolter & Matt Fredrikson",
+              "creatorHandle": "@swyx",
+              "creatorUrl": "https://www.youtube.com/@LatentSpaceTV",
+              "creatorRole": "Featured Security Deep Dive · Latent Space & CMU / Gray Swan",
+              "duration": "1:07:30",
+              "badgeText": "Featured Perspective · @swyx",
+              "invitationHeadline": "Why model capability doesn't stop indirect prompt injection — and how runtime filter models defend the Lethal Trifecta",
+              "invitationBody": "Swyx sits down with CMU professors and Gray Swan co-founders Zico Kolter and Matt Fredrikson to unpack why Indirect Prompt Injection (IPI) and jailbreaks do not disappear as models scale, how dedicated inbound/outbound filter models intercept poisoned prompts and tool calls, and why enterprise agents require system-level isolation and least-privilege agent identity.",
+              "takeaways": [
+                "Why Indirect Prompt Injection (IPI) attack success rates don't drop with larger frontier models (06:06 & 28:11)",
+                "Defending the Lethal Trifecta with dedicated inbound/outbound tool-call guardrail models (27:41 & 35:05)",
+                "Securing high-autonomy agents in the enterprise with sandboxes, RBAC, and agent-native identity (46:43 & 51:53)"
+              ],
+              "ctaLabel": "Watch Swyx's AI Security Deep Dive (from 1:07)",
+              "linkLabel": "Featured Perspective: AI Security After Codex and Claude Code (@swyx · Latent Space)",
+              "linkDescription": "Swyx hosts CMU's Zico Kolter and Matt Fredrikson on Indirect Prompt Injection (IPI), the Lethal Trifecta, inbound/outbound tool-call guardrail models, and agent-native identity."
+            }
+          ]
+        },
+        {
+          "day": 11,
+          "title": "Sensitive Data Protection: Redact PII from Agent Prompts",
+          "summary": "Automatically replace sensitive user identifiers with safe placeholders before they enter the model's context window, or logs.",
+          "tags": [
+            "Phase 3: Data Protection",
+            "Sensitive Data Protection",
+            "Security",
+            "ADK"
+          ],
+          "webUrl": "/2026/10/11?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day11",
+          "markdownUrl": "/2026/10/11.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day11",
+          "hasCompanionVideo": true,
+          "companionVideos": [
+            {
+              "id": "s3-d11-karan-shingde-adk-guardrails",
+              "videoURL": "https://www.youtube.com/embed/9QdbMFkPh74",
+              "watchURL": "https://www.youtube.com/watch?v=9QdbMFkPh74",
+              "thumbnailURL": "https://i.ytimg.com/vi/9QdbMFkPh74/hqdefault.jpg",
+              "title": "Google Agent Development Kit (ADK): Production Harness & Guardrail Callbacks",
+              "creatorName": "Karan Shingde",
+              "creatorHandle": "@kmeanskaran",
+              "creatorUrl": "https://x.com/kmeanskaran",
+              "creatorRole": "Featured Builder Perspective · AI Systems Engineer (@kmeanskaran)",
+              "duration": "19:24",
+              "badgeText": "Featured Perspective · ADK Guardrails",
+              "invitationHeadline": "Wire deterministic `before_agent_callback` and `before_tool_callback` scrubbers in ADK",
+              "invitationBody": "See how application-layer ADK guardrail callbacks complement Model Armor DLP masking to strip PII, API keys, and sensitive customer records before they ever reach the model or logs (plus Karan's upcoming Oct 5, 2026 Google Cloud release).",
+              "takeaways": [
+                "Implementing `before_agent_callback` and `before_tool_callback` hooks in Google ADK",
+                "Enforcing deterministic schema and PII scrubbing rules in Python",
+                "Combining Layer 1 ADK in-process callbacks with Layer 2 Model Armor DLP templates"
+              ],
+              "ctaLabel": "Watch ADK Guardrail Callbacks Walkthrough",
+              "linkLabel": "Featured Perspective: Google ADK Guardrail Callbacks & Harness (@kmeanskaran)",
+              "linkDescription": "Hands-on walkthrough of Google ADK guardrail callbacks (`before_agent_callback`, `before_tool_callback`) for deterministic runtime data protection."
+            }
+          ]
+        },
+        {
+          "day": 12,
+          "title": "Enforcing Semantic Policy in Plain English",
+          "summary": "Write natural-language governance policies that Agent Gateway evaluates on every tool call to ensure agents only act under approved conditions.",
+          "tags": [
+            "Phase 3: Runtime Guardrails",
+            "Governance",
+            "Security"
+          ],
+          "webUrl": "/2026/10/12?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day12",
+          "markdownUrl": "/2026/10/12.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day12",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 13,
+          "title": "Code Execution Sandbox: Run Untrusted Agent Code Safely",
+          "summary": "Run LLM-generated code in an isolated, air-gapped sandbox with stateful memory across turns.",
+          "tags": [
+            "Phase 3: Sandbox",
+            "Prevention",
+            "Sandboxing",
+            "Security"
+          ],
+          "webUrl": "/2026/10/13?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day13",
+          "markdownUrl": "/2026/10/13.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day13",
+          "hasCompanionVideo": true,
+          "companionVideos": [
+            {
+              "id": "s3-d13-jaymin-west-sandbox",
+              "videoURL": "https://www.youtube.com/embed/aUNSTO6rED0",
+              "watchURL": "https://www.youtube.com/watch?v=aUNSTO6rED0",
+              "thumbnailURL": "https://i.ytimg.com/vi/aUNSTO6rED0/hqdefault.jpg",
+              "title": "Agents Are An Environment Problem (Jun 2026) + Oct 12 Google Cloud GKE Agent Sandbox Release",
+              "creatorName": "Jaymin West",
+              "creatorHandle": "@jayminwest",
+              "creatorUrl": "https://www.youtube.com/@jayminwest",
+              "creatorRole": "Featured Systems Perspective · Creator of Warren & Multi-Agent Harnesses",
+              "duration": "13:14",
+              "badgeText": "Jun 2026 + Oct 12 Release · @jayminwest",
+              "invitationHeadline": "Why autonomous agents are fundamentally an execution environment & sandboxing problem",
+              "invitationBody": "Watch Jaymin West's June 2026 breakdown ('Agents Are An Environment Problem') alongside his upcoming October 12, 2026 Google Cloud video demonstrating Warren on GKE Agent Sandbox (`sigs.k8s.io/agent-sandbox`) with gVisor/Kata microVM isolation.",
+              "takeaways": [
+                "Why agent reliability and safety depend on isolated execution environments, not just prompts",
+                "Isolating filesystem, kernel, and network boundaries with Google's GKE Agent Sandbox",
+                "Managing stateful pause/resume sandbox lifecycles across concurrent multi-agent tasks"
+              ],
+              "ctaLabel": "Watch Jaymin West's 13:14 Environment Deep Dive",
+              "linkLabel": "Featured Perspective: Agents Are An Environment Problem (@jayminwest · Jun 2026)",
+              "linkDescription": "Jaymin West explains why autonomous agents require isolated runtime sandboxes, paired with his Oct 12, 2026 Google Cloud GKE Agent Sandbox tutorial."
+            }
+          ]
+        },
+        {
+          "day": 14,
+          "title": "Skill Scanning: Block Poisoned Skills Before Agents Use Them",
+          "summary": "Scan agent skills in CI/CD to block hidden prompt injections and data exfiltration before publishing to Agent Registry.",
+          "tags": [
+            "Phase 3: Supply Chain",
+            "Governance",
+            "Supply Chain",
+            "Tools"
+          ],
+          "webUrl": "/2026/10/14?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day14",
+          "markdownUrl": "/2026/10/14.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day14",
+          "hasCompanionVideo": true,
+          "companionVideos": [
+            {
+              "id": "s3-d14-owain-lewis-supply-chain",
+              "videoURL": "https://www.youtube.com/embed/RhaF4LVAVng",
+              "watchURL": "https://www.youtube.com/watch?v=RhaF4LVAVng",
+              "thumbnailURL": "https://i.ytimg.com/vi/RhaF4LVAVng/hqdefault.jpg",
+              "title": "How I Code With AI Agents (Spec-Driven Development) + Oct 12 Google Cloud Production Agents",
+              "creatorName": "Owain Lewis",
+              "creatorHandle": "@OwainLewis",
+              "creatorUrl": "https://www.youtube.com/@OwainLewis",
+              "creatorRole": "Featured Architecture Perspective · Cloud & AI Systems Architect (Oct 2026 Google Cloud Partner)",
+              "duration": "32:45",
+              "badgeText": "Spec-Driven + Oct 12 Release · @OwainLewis",
+              "invitationHeadline": "Enforce strict spec-driven contracts on third-party skills and MCP servers",
+              "invitationBody": "See how Owain Lewis applies spec-driven development and schema pinning (`RhaF4LVAVng`), paired with his brand-new October 12, 2026 Google Cloud tutorial on hardening production ADK agents on Cloud Run + Cloud SQL PostgreSQL + Secret Manager.",
+              "takeaways": [
+                "Pinning tool schemas and verifying MCP server manifests before runtime loading",
+                "Eliminating STDIO transport command injection and supply-chain drift",
+                "Hardening Cloud Run + PostgreSQL + Secret Manager + ADK production deployments (Oct 12, 2026)"
+              ],
+              "ctaLabel": "Watch Owain Lewis's 32:45 Spec-Driven Walkthrough",
+              "linkLabel": "Featured Perspective: Spec-Driven AI Agent Engineering & Cloud Run Production Stack (@OwainLewis)",
+              "linkDescription": "Owain Lewis walks through spec-driven agent architecture (`RhaF4LVAVng`) alongside his Oct 12, 2026 Google Cloud production ADK deployment guide."
+            }
+          ]
+        },
+        {
+          "day": 15,
+          "title": "Agent Memory: Stop Leaks Across Users, Teams & Regions",
+          "summary": "Stop agent memory from leaking between customers, departments, and regions with Memory Bank scopes and Cloud IAM Conditions.",
+          "tags": [
+            "Phase 3: Data Protection",
+            "IAM Conditions",
+            "GDPR",
+            "Governance"
+          ],
+          "webUrl": "/2026/10/15?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day15",
+          "markdownUrl": "/2026/10/15.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day15",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 16,
+          "title": "Agent Payments: Secure Shopping with Gemini platform",
+          "summary": "Let an agent shop across UCP merchants while AP2 mandates and Agent Gateway policies ensure money moves only after you approve the exact cart.",
+          "tags": [
+            "Phase 3: Agent Payments",
+            "AP2",
+            "UCP",
+            "Human-in-the-Loop"
+          ],
+          "webUrl": "/2026/10/16?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day16",
+          "markdownUrl": "/2026/10/16.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day16",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 17,
+          "title": "Infrastructure as Code: Terraform & Cloud Build CI/CD",
+          "summary": "Pair Terraform with Cloud Build to package agent containers and declaratively deploy Agent Runtimes, SPIFFE identities, and Agent Gateways.",
+          "tags": [
+            "Phase 4: Infrastructure",
+            "Cloud Build",
+            "CI/CD",
+            "Governance"
+          ],
+          "webUrl": "/2026/10/17?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day17",
+          "markdownUrl": "/2026/10/17.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day17",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 18,
+          "title": "Agent Registry: Single Source of Truth for Agents & Tools",
+          "summary": "Discover, connect, and govern every AI agent, MCP server, Skills and Endpoints across your organization.",
+          "tags": [
+            "Phase 4: Agent Registry",
+            "Governance",
+            "MCP",
+            "ADK"
+          ],
+          "webUrl": "/2026/10/18?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day18",
+          "markdownUrl": "/2026/10/18.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day18",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 19,
+          "title": "Dynamic MCP Governance: Eliminating Hardcoded Tool Endpoints",
+          "summary": "Replace fragile hardcoded tool URLs and scattered credentials with runtime MCP discovery and centralized AuthProvider bindings using the Cloud Agent Registry MCP server.",
+          "tags": [
+            "Agent Registry",
+            "Dynamic MCP",
+            "Governance",
+            "ADK"
+          ],
+          "webUrl": "/2026/10/19?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day19",
+          "markdownUrl": "/2026/10/19.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day19",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 20,
+          "title": "Agent Gateway vs. Apigee: The Tale of Two Gateways",
+          "summary": "Protect enterprise backends from runaway agent loops and enforce zero-trust egress by pairing Agent Gateway with Apigee.",
+          "tags": [
+            "Phase 4: Agent Gateway",
+            "Apigee",
+            "Security",
+            "Governance"
+          ],
+          "webUrl": "/2026/10/20?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day20",
+          "markdownUrl": "/2026/10/20.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day20",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 21,
+          "title": "Governance Archetypes: Central Hub vs. Federated Mesh",
+          "summary": "Architect multi-project agent governance across lines of business using centralized hub-and-spoke gateways, federated regional registries, and two-tier SPIFFE access policies.",
+          "tags": [
+            "Agent Registry",
+            "Agent Gateway",
+            "Governance",
+            "Zero Trust"
+          ],
+          "webUrl": "/2026/10/21?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day21",
+          "markdownUrl": "/2026/10/21.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day21",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 22,
+          "title": "Agent Observability: One Audit Trail for Every Agent",
+          "summary": "Capture, bridge, and normalize OpenTelemetry GenAI and OpenInference spans into an immutable, PII-scrubbed BigQuery audit trail.",
+          "tags": [
+            "Observability",
+            "OpenTelemetry",
+            "Cloud Trace",
+            "ADK"
+          ],
+          "webUrl": "/2026/10/22?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day22",
+          "markdownUrl": "/2026/10/22.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day22",
+          "hasCompanionVideo": true,
+          "companionVideos": [
+            {
+              "id": "s3-d22-agent-clinic-evals",
+              "videoURL": "https://www.youtube.com/embed/wPdoZRbvaF4",
+              "watchURL": "https://www.youtube.com/watch?v=wPdoZRbvaF4",
+              "thumbnailURL": "https://i.ytimg.com/vi/wPdoZRbvaF4/hqdefault.jpg",
+              "title": "How to Actually Evaluate (Any) AI Agent: Beyond the Vibe Check",
+              "creatorName": "Dani Zamora & Matt Feroz",
+              "creatorHandle": "@googlecloudtech",
+              "creatorUrl": "https://www.youtube.com/@googlecloudtech",
+              "creatorRole": "Featured Perspective · AI Agent Clinic, Google Cloud Tech",
+              "duration": "26:07",
+              "badgeText": "Featured Perspective · Why Telemetry Matters",
+              "invitationHeadline": "Telemetry is not just for eyeballing traces: turn it into evals that keep downstream processes safe",
+              "invitationBody": "In this AI Agent Clinic episode, Dani and Matt build an end-to-end evaluation pipeline for a LangGraph documentation agent, and the scorecard catches a 0.33 documentation quality score that eyeballing missed.",
+              "takeaways": [
+                "Turning agent traces into an evaluation pipeline, end to end",
+                "Catching quality problems that manual inspection misses",
+                "Deploying the agent to Agent Runtime with the fix"
+              ],
+              "ctaLabel": "Watch the AI Agent Clinic Episode",
+              "linkLabel": "Featured Perspective: AI Agent Clinic, evaluating any AI agent (Google Cloud Tech)",
+              "linkDescription": "Why telemetry matters downstream: from traces to evals that catch what eyeballing misses."
+            }
+          ]
+        },
+        {
+          "day": 23,
+          "title": "Agent Topology: See What Breaks Before You Delete a Tool",
+          "summary": "Query App Topology to map which agents are bound to an MCP server, which ones are calling it right now, and whether a change is safe to ship.",
+          "tags": [
+            "Phase 5: App Topology",
+            "Agent Registry",
+            "Observability",
+            "Blast Radius"
+          ],
+          "webUrl": "/2026/10/23?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day23",
+          "markdownUrl": "/2026/10/23.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day23",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 24,
+          "title": "Agent Anomaly Detection: Catch Agents Going Off-Script",
+          "summary": "Catch off-scope agent sessions with Agent Anomaly Detection (Private Preview).",
+          "tags": [
+            "Phase 5: Anomaly Detection",
+            "Observability",
+            "Security",
+            "Governance"
+          ],
+          "webUrl": "/2026/10/24?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day24",
+          "markdownUrl": "/2026/10/24.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day24",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 25,
+          "title": "CodeMender: Fix Vulnerable Code Before It Merges",
+          "summary": "Scan every pull request with CodeMender, prove each finding with a sandboxed exploit, and commit a reviewed patch before the code merges.",
+          "tags": [
+            "Phase 5: CodeMender",
+            "Security",
+            "CI/CD",
+            "Vulnerability Remediation"
+          ],
+          "webUrl": "/2026/10/25?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day25",
+          "markdownUrl": "/2026/10/25.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day25",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 26,
+          "title": "Self-Evolving Agents: Gate Every Change, Keep a Kill-Switch",
+          "summary": "Watch five governance gates stop a self-evolving agent's unsafe changes, then roll the agent back to its Day 0 baseline with one kill-switch call.",
+          "tags": [
+            "Phase 5: Containment",
+            "Self-Evolving Agents",
+            "Security",
+            "Governance"
+          ],
+          "webUrl": "/2026/10/26?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day26",
+          "markdownUrl": "/2026/10/26.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day26",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 27,
+          "title": "Data Boundaries: Enforcing VPC-SC, CMEK & Data Residency",
+          "summary": "Keep agents strictly within the perimeter and satisfy compliance.",
+          "tags": [
+            "Phase 5: Secure Perimeter",
+            "Encryption",
+            "Compliance",
+            "Agent Security"
+          ],
+          "webUrl": "/2026/10/27?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day27",
+          "markdownUrl": "/2026/10/27.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day27",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 28,
+          "title": "Cost & Token Controls: Price the Task, Cap the Spend",
+          "summary": "Price the task next to quality, alert in minutes on token burn, and cap agent loops, Cloud Run instances, and project spend.",
+          "tags": [
+            "Phase 6: Cost Controls",
+            "ADK",
+            "Cloud Billing",
+            "Observability"
+          ],
+          "webUrl": "/2026/10/28?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day28",
+          "markdownUrl": "/2026/10/28.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day28",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 29,
+          "title": "Dynamic Model Routing: Cut Agent Cost Without Losing Quality",
+          "summary": "Route incoming requests across tiered Gemini models using a deterministic ADK FunctionNode heuristic over structured metadata, with zero LLM calls in the router.",
+          "tags": [
+            "Model Routing",
+            "Latency Optimization",
+            "Cost Governance",
+            "Graph Workflows"
+          ],
+          "webUrl": "/2026/10/29?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day29",
+          "markdownUrl": "/2026/10/29.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day29",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 30,
+          "title": "Continuous Alignment: Catch Regressions Before Production",
+          "summary": "Gate pre-deploy updates with golden-dataset policy rubrics and audit live production sessions with AQuA.",
+          "tags": [
+            "Phase 6: Day 2 Operations",
+            "AQuA",
+            "Evaluation",
+            "Alignment"
+          ],
+          "webUrl": "/2026/10/30?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day30",
+          "markdownUrl": "/2026/10/30.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day30",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 31,
+          "title": "Halloween Finale: The Autonomous Night Watch",
+          "summary": "Combine ADK, A2A, WebMCP, and Cloud Run into a self-monitoring autonomous engineering fleet.",
+          "tags": [
+            "Finale",
+            "Full-Stack Agent",
+            "Season 3"
+          ],
+          "webUrl": "/2026/10/31?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day31",
+          "markdownUrl": "/2026/10/31.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s3_2026&utm_content=day31",
+          "hasCompanionVideo": false
+        }
+      ]
+    },
+    {
+      "season": 2,
+      "label": "Season 2 — March 2026 (Spring Cherry Blossom Edition)",
+      "route": "/2026/03/",
+      "markdownIndex": "/2026/03/index.md",
+      "apiEndpoint": "/api/season2.json",
+      "publishedDaysCount": 31,
+      "days": [
+        {
+          "day": 1,
+          "title": "Season 2 Kick Off",
+          "summary": "31 days. Zero to Production-Ready AI Agents on Google Cloud.",
+          "tags": [
+            "Launch"
+          ],
+          "webUrl": "/2026/03/01?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day01",
+          "markdownUrl": "/2026/03/01.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day01",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 2,
+          "title": "Build ADK Agents with Gemini 3.1 Pro",
+          "summary": "Choose your language. One command. Total language flexibility. Bootstrap high-performance agents in seconds.",
+          "tags": [
+            "ADK",
+            "Agent Starter Pack",
+            "Python",
+            "Go",
+            "TypeScript",
+            "Java"
+          ],
+          "webUrl": "/2026/03/02?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day02",
+          "markdownUrl": "/2026/03/02.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day02",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 3,
+          "title": "Build AI Agents with Gemini 3.1 Flash-Lite",
+          "summary": "Announcing Gemini 3.1 Flash-Lite: our most cost-efficient model for building high-quality AI agents at scale.",
+          "tags": [
+            "Gemini 3.1 Flash-Lite",
+            "Product Launch",
+            "Vertex AI",
+            "Memory Agent"
+          ],
+          "webUrl": "/2026/03/03?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day03",
+          "markdownUrl": "/2026/03/03.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day03",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 4,
+          "title": "MCP Servers: Add external tools to your agents in just a few lines",
+          "summary": "Wire up multiple MCP servers simultaneously to trace bugs from Linear to GitHub PRs.",
+          "tags": [
+            "Code Analysis",
+            "Tool Call",
+            "MCP",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/04?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day04",
+          "markdownUrl": "/2026/03/04.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day04",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 5,
+          "title": "Long Term Recall: Memory Plugins",
+          "summary": "Implement persistent semantic memory for AI agents using the GoodmemPlugin.",
+          "tags": [
+            "ADK",
+            "Memory",
+            "Vector Database",
+            "Modularity"
+          ],
+          "webUrl": "/2026/03/05?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day05",
+          "markdownUrl": "/2026/03/05.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day05",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 6,
+          "title": "ADK Skills",
+          "summary": "Eliminate wasted tokens with progressive disclosure. Use ADK Skills to load complex instructions only when needed.",
+          "tags": [
+            "ADK",
+            "Skills",
+            "Progressive Disclosure",
+            "Optimization"
+          ],
+          "webUrl": "/2026/03/06?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day06",
+          "markdownUrl": "/2026/03/06.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day06",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 7,
+          "title": "ADK Agent Skill Design Patterns",
+          "summary": "Five design patterns for structuring SKILL.md content in ADK — Tool Wrapper, Generator, Reviewer, Inversion, and Pipeline.",
+          "tags": [
+            "Skills",
+            "Design Patterns",
+            "SkillToolset",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/07?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day07",
+          "markdownUrl": "/2026/03/07.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day07",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 8,
+          "title": "Multi-Agent Patterns: Sequential Agents",
+          "summary": "Build predictable sequential workflows where the output of one agent goes straight to the next.",
+          "tags": [
+            "Multi-Agent",
+            "Sequential Pipelines",
+            "Architecture",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/08?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day08",
+          "markdownUrl": "/2026/03/08.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day08",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 9,
+          "title": "Multi-Agent Patterns: Coordinator/Dispatcher Agents",
+          "summary": "Build high-fidelity educational video agents that maintain character and scene consistency using the Google ADK, Gemini 3.1 Pro, Nano Banana and Veo 3.1.",
+          "tags": [
+            "Multi-Agent",
+            "Coordinator",
+            "Veo 3.1",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/09?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day09",
+          "markdownUrl": "/2026/03/09.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day09",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 10,
+          "title": "Multi-Agent Patterns: Parallel Fanout and State Interpolation",
+          "summary": "Drastically reduce latency by running independent, grounded LLM tasks concurrently and automatically synthesizing their outputs.",
+          "tags": [
+            "Multi-Agent",
+            "Parallel Execution",
+            "Architecture",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/10?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day10",
+          "markdownUrl": "/2026/03/10.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day10",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 11,
+          "title": "Multi-Agent Patterns: Hierarchical Decomposition",
+          "summary": "Use a top-level Manager agent that utilizes an AgentTool to dynamically generate a plan before executing it.",
+          "tags": [
+            "Multi-Agent",
+            "Hierarchical",
+            "Architecture",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/11?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day11",
+          "markdownUrl": "/2026/03/11.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day11",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 12,
+          "title": "Multi-Agent Patterns: Generator-Critic Agent Loop",
+          "summary": "Automatically refine LLM outputs using ADK's LoopAgent to orchestrate a conversation between a creative Writer and a strict Critic.",
+          "tags": [
+            "Multi-Agent",
+            "LoopAgent",
+            "Quality Assurance",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/12?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day12",
+          "markdownUrl": "/2026/03/12.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day12",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 13,
+          "title": "Multi-Agent Patterns: Iterative Refinement",
+          "summary": "Compose Skills, MCP, and Code Execution into a meta-agent that builds, tests, and refines other ADK agents through iterative loops.",
+          "tags": [
+            "Multi-Agent",
+            "Agent Skills",
+            "MCP",
+            "Code Execution"
+          ],
+          "webUrl": "/2026/03/13?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day13",
+          "markdownUrl": "/2026/03/13.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day13",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 14,
+          "title": "Multi-Agent Patterns: Human in the Loop",
+          "summary": "Inject an approval breakpoint to pause agent execution and wait for manual user confirmation before executing sensitive financial APIs.",
+          "tags": [
+            "Multi-Agent",
+            "ADK",
+            "Human-in-the-Loop",
+            "Security"
+          ],
+          "webUrl": "/2026/03/14?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day14",
+          "markdownUrl": "/2026/03/14.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day14",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 15,
+          "title": "Grounding with ADK: Agentic RAG with Vector Search 2.0",
+          "summary": "Build an Agentic RAG system in 3 minutes with Vector Search 2.0 and ADK.",
+          "tags": [
+            "ADK",
+            "Vector Search",
+            "RAG",
+            "Python"
+          ],
+          "webUrl": "/2026/03/15?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day15",
+          "markdownUrl": "/2026/03/15.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day15",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 16,
+          "title": "ADK Dev Skills: Accelerated Multiagent Triage",
+          "summary": "Accelerate multiagent system development from scaffolding to deployment using ADK Dev Skills.",
+          "tags": [
+            "Multiagent",
+            "Dev Skills",
+            "CLI"
+          ],
+          "webUrl": "/2026/03/16?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day16",
+          "markdownUrl": "/2026/03/16.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day16",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 17,
+          "title": "Workspace & Gemini Enterprise: no-code agents",
+          "summary": "Connect and use Google Workspace connectors in personal Gemini Enterprise agents.",
+          "tags": [
+            "Gemini Enterprise",
+            "Google Workspace",
+            "Connectors",
+            "Agent Designer"
+          ],
+          "webUrl": "/2026/03/17?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day17",
+          "markdownUrl": "/2026/03/17.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day17",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 18,
+          "title": "Workspace & Gemini Enterprise: ADK agents",
+          "summary": "Build ADK agents that use the Vertex AI Search MCP server and Google Workspace APIs, deploy them to Vertex AI, and register them with Gemini Enterprise.",
+          "tags": [
+            "Gemini Enterprise",
+            "Google Workspace",
+            "ADK",
+            "MCP",
+            "Vertex AI"
+          ],
+          "webUrl": "/2026/03/18?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day18",
+          "markdownUrl": "/2026/03/18.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day18",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 19,
+          "title": "Live Shopping Agent: Build with ADK and Gemini Embedding 2",
+          "summary": "Build a live multimodal shopping app with ADK and Gemini Embedding 2.",
+          "tags": [
+            "ADK",
+            "Gemini Live",
+            "Vector Search"
+          ],
+          "webUrl": "/2026/03/19?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day19",
+          "markdownUrl": "/2026/03/19.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day19",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 20,
+          "title": "ADK Agent Harness: Build a Generate-Validate-Refine Pipeline",
+          "summary": "Build a README improvement harness that fetches a GitHub repo via MCP, generates against a quality checklist, and refines in a loop until a critic approves.",
+          "tags": [
+            "ADK",
+            "MCP",
+            "Multi-Agent",
+            "Skills"
+          ],
+          "webUrl": "/2026/03/20?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day20",
+          "markdownUrl": "/2026/03/20.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day20",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 21,
+          "title": "Developer's Guide to AI Agent Protocols",
+          "summary": "Six protocols, disambiguated. See how MCP, A2A, UCP, AP2, A2UI, and AG-UI work together to build a production-ready supply chain agent with ADK.",
+          "tags": [
+            "MCP",
+            "A2A",
+            "UCP",
+            "AP2",
+            "A2UI",
+            "AG-UI",
+            "ADK",
+            "Protocols"
+          ],
+          "webUrl": "/2026/03/21?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day21",
+          "markdownUrl": "/2026/03/21.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day21",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 22,
+          "title": "ADK Evaluation: Trajectory Tests and Rubric-Based Scoring",
+          "summary": "Define deterministic trajectory tests and rubric-based evaluations that run on every code push, catching agent regressions before they reach production.",
+          "tags": [
+            "ADK",
+            "Evaluation",
+            "CI/CD",
+            "Testing"
+          ],
+          "webUrl": "/2026/03/22?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day22",
+          "markdownUrl": "/2026/03/22.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day22",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 23,
+          "title": "Model Armor: AI Security Firewall for Agents",
+          "summary": "Protect AI agents from prompt injection, jailbreaks, and data leakage using Google Cloud Model Armor as a defense-in-depth security layer.",
+          "tags": [
+            "Model Armor",
+            "Security",
+            "GCP",
+            "Agent Safety"
+          ],
+          "webUrl": "/2026/03/23?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day23",
+          "markdownUrl": "/2026/03/23.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day23",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 24,
+          "title": "Batch Processing: Scale to 10k with ADK",
+          "summary": "Shift from interactive processing to an Agent as Orchestrator pattern using the ADK and Gemini Batch API for efficient, large-scale asynchronous workloads.",
+          "tags": [
+            "Batch Processing",
+            "ADK",
+            "Scale"
+          ],
+          "webUrl": "/2026/03/24?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day24",
+          "markdownUrl": "/2026/03/24.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day24",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 25,
+          "title": "Agent Deployment: How to Deploy AI Agents",
+          "summary": "Deploy your AI agents to Vertex AI Agent Engine or Google Cloud Run securely and easily.",
+          "tags": [
+            "Deployment",
+            "Agent Engine",
+            "Cloud Run",
+            "Vertex AI"
+          ],
+          "webUrl": "/2026/03/25?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day25",
+          "markdownUrl": "/2026/03/25.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day25",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 26,
+          "title": "Authentication: End-User Identity Propagation",
+          "summary": "Securely delegate permissions by prompting end-users for OAuth consent during agent execution.",
+          "tags": [
+            "Authentication",
+            "Security",
+            "Identity Propagation",
+            "Interactive Auth"
+          ],
+          "webUrl": "/2026/03/26?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day26",
+          "markdownUrl": "/2026/03/26.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day26",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 27,
+          "title": "Scion: an open testbed for agent orchestration",
+          "summary": "Explore multi-agent patterns with an agnostic supra-harness system that isolates agents in git worktrees and containers, allowing easy orchestration and communication",
+          "tags": [
+            "Multiagent",
+            "Harness Engineering",
+            "CLI"
+          ],
+          "webUrl": "/2026/03/27?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day27",
+          "markdownUrl": "/2026/03/27.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day27",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 28,
+          "title": "A2A Protocol: Decoupling Reasoning from Execution",
+          "summary": "Decouple your reasoning engine from execution using the universal A2A 1.0 protocol to bridge a Python LangGraph orchestrator and a Go ADK service.",
+          "tags": [
+            "A2A",
+            "LangGraph",
+            "ADK",
+            "Protocol"
+          ],
+          "webUrl": "/2026/03/28?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day28",
+          "markdownUrl": "/2026/03/28.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day28",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 29,
+          "title": "ApiRegistry: Dynamically Fetching BigQuery Tools",
+          "summary": "Learn how to use the ApiRegistry object to dynamically fetch an admin-approved, fully configured BigQuery tool directly from the Cloud API Registry at runtime.",
+          "tags": [
+            "ApiRegistry",
+            "BigQuery",
+            "Authentication"
+          ],
+          "webUrl": "/2026/03/29?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day29",
+          "markdownUrl": "/2026/03/29.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day29",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 30,
+          "title": "Observability: Debug with Hierarchical Tracing",
+          "summary": "Eliminate silent failures in AI agents by implementing Hierarchical Trace Observability with OpenTelemetry and Arize Phoenix.",
+          "tags": [
+            "OpenTelemetry",
+            "Arize Phoenix",
+            "Tracing",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/30?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day30",
+          "markdownUrl": "/2026/03/30.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day30",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 31,
+          "title": "A2UI & A2A: Building the Dog Weather App",
+          "summary": "Transform static agent responses into rich interactive micro-apps natively rendered in Gemini Enterprise using A2UI.",
+          "tags": [
+            "A2UI",
+            "A2A",
+            "Gemini Enterprise",
+            "ADK"
+          ],
+          "webUrl": "/2026/03/31?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day31",
+          "markdownUrl": "/2026/03/31.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s2_2026&utm_content=day31",
+          "hasCompanionVideo": false
+        }
+      ]
+    },
+    {
+      "season": 1,
+      "label": "Season 1 — December 2025 (Winter Holiday Edition)",
+      "route": "/2025/12/",
+      "markdownIndex": "/2025/12/index.md",
+      "apiEndpoint": "/api/season1.json",
+      "publishedDaysCount": 25,
+      "days": [
+        {
+          "day": 1,
+          "title": "Launch Initiative",
+          "summary": "25 days. Zero to Production-Ready AI Agents on Google Cloud.",
+          "tags": [
+            "Launch"
+          ],
+          "webUrl": "/2025/12/01?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day01",
+          "markdownUrl": "/2025/12/01.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day01",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 2,
+          "title": "Hello World with YAML",
+          "summary": "Build your first AI agent with Gemini 3 in under 5 minutes without writing a single line of code.",
+          "tags": [
+            "ADK",
+            "YAML",
+            "Quickstart"
+          ],
+          "webUrl": "/2025/12/02?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day02",
+          "markdownUrl": "/2025/12/02.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day02",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 3,
+          "title": "Gemini 3 + ADK",
+          "summary": "Build a powerful AI Agent using Gemini 3 and ADK with native support for Google Search grounding, computer use, and real-time streaming.",
+          "tags": [
+            "Gemini 3",
+            "ADK",
+            "Google Search"
+          ],
+          "webUrl": "/2025/12/03?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day03",
+          "markdownUrl": "/2025/12/03.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day03",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 4,
+          "title": "Source-Based Deployment",
+          "summary": "Deploy your agents directly from source code with Agent Engine - no more serialization headaches.",
+          "tags": [
+            "Agent Engine",
+            "Deployment",
+            "ADK"
+          ],
+          "webUrl": "/2025/12/04?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day04",
+          "markdownUrl": "/2025/12/04.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day04",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 5,
+          "title": "Production Observability",
+          "summary": "Agent Starter Pack includes production-grade observability with zero config. Cloud Trace, Log Analytics, and BigQuery integration out of the box.",
+          "tags": [
+            "Observability",
+            "Cloud Trace",
+            "BigQuery",
+            "Terraform"
+          ],
+          "webUrl": "/2025/12/05?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day05",
+          "markdownUrl": "/2025/12/05.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day05",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 6,
+          "title": "🧑‍💻 ADK ready in Antigravity, Gemini CLI, Cursor, Firebase Studio and more",
+          "summary": "Building agents shouldn't require an hour of environment configuration. If you use the Agent Starter Pack you already have IDE magnet context baked in for the Agent Development Kit (ADK).",
+          "tags": [
+            "ANTIGRAVITY",
+            "CLI",
+            "IDE",
+            "ADK"
+          ],
+          "webUrl": "/2025/12/06?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day06",
+          "markdownUrl": "/2025/12/06.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day06",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 7,
+          "title": "LLMs Can Execute Code: Autonomous Problem Solving",
+          "summary": "Explore how LLMs can not only write but also execute, debug, and refine code autonomously, transforming them into powerful problem solvers.",
+          "tags": [
+            "Code Execution",
+            "LLMs",
+            "Agents",
+            "ADK"
+          ],
+          "webUrl": "/2025/12/07?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day07",
+          "markdownUrl": "/2025/12/07.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day07",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 8,
+          "title": "Effective Context Management with ADK Layers",
+          "summary": "ADK Context design thesis: context as a compiled view",
+          "tags": [
+            "Context Management",
+            "Layers",
+            "Caching"
+          ],
+          "webUrl": "/2025/12/08?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day08",
+          "markdownUrl": "/2025/12/08.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day08",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 9,
+          "title": "⏪ Undo buttons for your Agents",
+          "summary": "Building an \"Edit Message\" or \"Regenerate\" feature shouldn't require complex database migrations. In the ADK, time travel is built-in.",
+          "tags": [
+            "Rewind",
+            "Resume",
+            "ADK",
+            "Time Travel",
+            "Undo"
+          ],
+          "webUrl": "/2025/12/09?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day09",
+          "markdownUrl": "/2025/12/09.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day09",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 10,
+          "title": "Big Context ≠ Better Memory",
+          "summary": "Long-running agent sessions face two enemies: latency and \"lost in the middle\" syndrome. The ADK solves this with Context Caching and Context Compaction.",
+          "tags": [
+            "Memory",
+            "ADK",
+            "Context Caching",
+            "Context Compaction",
+            "Memory"
+          ],
+          "webUrl": "/2025/12/10?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day10",
+          "markdownUrl": "/2025/12/10.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day10",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 11,
+          "title": "Google Managed MCP",
+          "summary": "Connect Agents to Google Services with Managed MCP.",
+          "tags": [
+            "MCP",
+            "ADK",
+            "Google Cloud",
+            "BigQuery",
+            "Google Maps",
+            "GKE",
+            "Compute Engine"
+          ],
+          "webUrl": "/2025/12/11?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day11",
+          "markdownUrl": "/2025/12/11.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day11",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 12,
+          "title": "Multimodal Agents with Gemini Live API",
+          "summary": "Explore ADK Bi-Directional Streaming: A visual guide to real-time multimodal AI agent development with WebSockets and Gemini Live.",
+          "tags": [
+            "Bidi-streaming",
+            "WebSockets",
+            "Gemini Live",
+            "AI Agent",
+            "ADK"
+          ],
+          "webUrl": "/2025/12/12?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day12",
+          "markdownUrl": "/2025/12/12.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day12",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 13,
+          "title": "Interactions API",
+          "summary": "Interactions API marks a fundamental shift from stateless text generation to stateful, autonomous workflows.",
+          "tags": [
+            "Interactions API",
+            "ADK",
+            "A2A",
+            "Google Cloud",
+            "Google DeepMind"
+          ],
+          "webUrl": "/2025/12/13?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day13",
+          "markdownUrl": "/2025/12/13.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day13",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 14,
+          "title": "Connecting Agents with A2A",
+          "summary": "Connect agents across teams, frameworks, and languages with the Agent2Agent (A2A) Protocol. ADK makes implementing A2A simple.",
+          "tags": [
+            "ADK A2A",
+            "ADK",
+            "A2A",
+            "Multi-Agent",
+            "Agent Starter Pack"
+          ],
+          "webUrl": "/2025/12/14?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day14",
+          "markdownUrl": "/2025/12/14.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day14",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 15,
+          "title": "Introducing A2UI",
+          "summary": "Discover A2UI (Agent-to-User Interface), an open project that enables agents to stream dynamic, generative UIs as JSONL payloads, decoupling UI definition from rendering and breaking the ceiling of traditional chat interfaces.",
+          "tags": [
+            "A2UI",
+            "Generative UI",
+            "Agent-to-User Interface",
+            "Agent Development"
+          ],
+          "webUrl": "/2025/12/15?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day15",
+          "markdownUrl": "/2025/12/15.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day15",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 16,
+          "title": "LangGraph + A2A",
+          "summary": "Build LangGraph agents with full A2A capabilities using Agent Starter Pack. Your agent becomes instantly discoverable by other agents.",
+          "tags": [
+            "LangGraph",
+            "A2A",
+            "Agent Starter Pack",
+            "Multi-Agent"
+          ],
+          "webUrl": "/2025/12/16?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day16",
+          "markdownUrl": "/2025/12/16.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day16",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 17,
+          "title": "Gemini 3 Flash is here!",
+          "summary": "Google's fastest model just got smarter with configurable thinking levels and granular controls.",
+          "tags": [
+            "gemini",
+            "flash",
+            "thinking",
+            "adk"
+          ],
+          "webUrl": "/2025/12/17?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day17",
+          "markdownUrl": "/2025/12/17.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day17",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 18,
+          "title": "Cloud API Registry + ADK",
+          "summary": "The biggest friction in enterprise agent development isn't the model—it's the tools. Vertex AI Agent Builder now integrates with Cloud API Registry, providing a centralized tool repository.",
+          "tags": [
+            "Cloud API Registry",
+            "Vertex AI Agent Builder",
+            "ADK",
+            "Tools"
+          ],
+          "webUrl": "/2025/12/18?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day18",
+          "markdownUrl": "/2025/12/18.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day18",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 19,
+          "title": "Register to Gemini Enterprise",
+          "summary": "Register your agent to Gemini Enterprise! 🌐 and make it discoverable to everyone in your organization, right alongside Google's built-in agents.",
+          "tags": [
+            "Gemini Enterprise",
+            "Agent Starter Pack",
+            "Deployment",
+            "A2A"
+          ],
+          "webUrl": "/2025/12/19?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day19",
+          "markdownUrl": "/2025/12/19.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day19",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 20,
+          "title": "A2A Extensions: The Flexible Sidecar for Custom Data",
+          "summary": "The Agent-to-Agent (A2A) protocol relies on a strict format, but real-world complexity often requires unique data. A2A Extensions provide a \"Sidecar\" pattern for custom data without breaking backward compatibility.",
+          "tags": [
+            "A2A Extensions",
+            "Extensions",
+            "Sidecar Pattern",
+            "Agent Communication"
+          ],
+          "webUrl": "/2025/12/20?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day20",
+          "markdownUrl": "/2025/12/20.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day20",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 21,
+          "title": "Kaggle Capstone Winners Highlight",
+          "summary": "🏆 The Hall of Fame: Meet the Winners",
+          "tags": [
+            "Hall of Fame",
+            "Winners",
+            "Agents for Good",
+            "Enterprise Agents",
+            "Concierge Agents",
+            "Freestyle"
+          ],
+          "webUrl": "/2025/12/21?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day21",
+          "markdownUrl": "/2025/12/21.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day21",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 22,
+          "title": "Security & Guardrails",
+          "summary": "Prompt Engineering is not a Security Strategy. Asking an LLM nicely to \"please ignore PII\" is not governance; it's wishful thinking.",
+          "tags": [
+            "Model Armor",
+            "Security",
+            "guardrails",
+            "ADK"
+          ],
+          "webUrl": "/2025/12/22?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day22",
+          "markdownUrl": "/2025/12/22.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day22",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 23,
+          "title": "Durable, Resilient Agents with Google ADK + Restate",
+          "summary": "Most agents are fragile. Durable Execution with Google ADK and Restate ensures your agent never loses context, survives crashes, and can pause execution for days.",
+          "tags": [
+            "Durable Execution",
+            "ADK",
+            "Restate",
+            "Resilient Agents"
+          ],
+          "webUrl": "/2025/12/23?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day23",
+          "markdownUrl": "/2025/12/23.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day23",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 24,
+          "title": "A2A-ify Anything",
+          "summary": "Take any ADK or LangGraph sample and launch it with A2A on top. Layer A2A capabilities onto existing agents with a single flag.",
+          "tags": [
+            "A2A",
+            "Agent Starter Pack",
+            "ADK Samples"
+          ],
+          "webUrl": "/2025/12/24?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day24",
+          "markdownUrl": "/2025/12/24.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day24",
+          "hasCompanionVideo": false
+        },
+        {
+          "day": 25,
+          "title": "🎉 Grand Finale: Mission Accomplished!",
+          "summary": "Congratulations! You've successfully completed the 25-day Advent of Agents journey.",
+          "tags": [
+            "Architecture",
+            "Blueprint",
+            "Production",
+            "Summary",
+            "Agent Engine",
+            "ADK",
+            "Gemini 3",
+            "Multi-agent"
+          ],
+          "webUrl": "/2025/12/25?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day25",
+          "markdownUrl": "/2025/12/25.md?utm_source=adventofagents&utm_medium=mcp&utm_campaign=adventofagents_s1_2025&utm_content=day25",
+          "hasCompanionVideo": false
+        }
+      ]
+    }
+  ]
+}
