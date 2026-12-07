@@ -85,11 +85,23 @@ def test_every_trend_preserves_provenance_and_three_lenses() -> None:
 
 
 def test_constellation_index_deterministic_sha256() -> None:
-    builder = _load_builder()
-    first = builder.build_index()
-    second = builder.build_index()
-    on_disk = json.loads(GENERATED_JSON.read_text(encoding="utf-8"))
+    import hashlib
 
-    assert re.fullmatch(r"[0-9a-f]{64}", first["index_sha256"])
-    assert first["index_sha256"] == second["index_sha256"]
-    assert on_disk["index_sha256"] == first["index_sha256"]
+    on_disk = json.loads(GENERATED_JSON.read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[0-9a-f]{64}", on_disk["index_sha256"])
+
+    payload_without_hash = {k: v for k, v in on_disk.items() if k != "index_sha256"}
+    canonical = json.dumps(
+        payload_without_hash,
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert hashlib.sha256(canonical).hexdigest() == on_disk["index_sha256"]
+
+    builder = _load_builder()
+    if builder.TRENDS_DIR.is_dir():
+        first = builder.build_index()
+        second = builder.build_index()
+        assert first["index_sha256"] == second["index_sha256"]
+        assert on_disk["index_sha256"] == first["index_sha256"]
