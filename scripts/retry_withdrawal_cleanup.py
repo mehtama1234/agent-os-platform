@@ -57,7 +57,15 @@ def _base_url(value: str) -> str:
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
 
 
-def _request(base_url: str, token: str, method: str, path: str, body=None):
+def _request(
+    base_url: str,
+    token: str,
+    method: str,
+    path: str,
+    body=None,
+    *,
+    include_headers: bool = False,
+):
     payload = None if body is None else json.dumps(body, separators=(",", ":")).encode()
     request = Request(
         base_url + path,
@@ -85,6 +93,9 @@ def _request(base_url: str, token: str, method: str, path: str, body=None):
                 raise RuntimeError(
                     "cleanup API response was unavailable or malformed"
                 ) from None
+            headers = {key.lower(): value for key, value in response.headers.items()}
+            if include_headers:
+                return response.status, value, headers
             return response.status, value
     except HTTPError as exc:
         raise RuntimeError(f"cleanup API returned HTTP {exc.code}") from None
@@ -191,6 +202,43 @@ def _read_cleanup_history(
     return attempts, pages
 
 
+def _action_attempt(action_status: int, result: object, headers: dict, target_type: str) -> dict:
+    if type(action_status) is not int or action_status not in {200, 202}:
+        raise RuntimeError("cleanup retry action returned an invalid status")
+    if target_type == "purpose_grant":
+        if not isinstance(headers, dict):
+            raise RuntimeError("cleanup retry action omitted its response headers")
+        attempt_id = headers.get("x-withdrawal-cleanup-attempt-id")
+        result_sha256 = headers.get("x-withdrawal-cleanup-result-sha256")
+        attempt_status = None
+    else:
+        cleanup_attempt = result.get("cleanup_attempt") if isinstance(result, dict) else None
+        if not isinstance(cleanup_attempt, dict):
+            raise RuntimeError("cleanup retry action omitted its attempt evidence")
+        attempt_id = cleanup_attempt.get("attempt_id")
+        result_sha256 = cleanup_attempt.get("result_sha256")
+        attempt_status = cleanup_attempt.get("status")
+    if (
+        not isinstance(attempt_id, str)
+        or re.fullmatch(r"[a-f0-9]{32}", attempt_id) is None
+        or not isinstance(result_sha256, str)
+        or re.fullmatch(r"[a-f0-9]{64}", result_sha256) is None
+        or (
+            attempt_status is not None
+            and (
+                not isinstance(attempt_status, str)
+                or attempt_status not in CLEANUP_STATUSES
+            )
+        )
+    ):
+        raise RuntimeError("cleanup retry action omitted valid attempt evidence")
+    return {
+        "attempt_id": attempt_id,
+        "result_sha256": result_sha256,
+        "status": attempt_status,
+    }
+
+
 def run(args) -> dict:
     base_url = _base_url(args.base_url)
     token = os.environ.get("AGENT_CLEANUP_RETRY_TOKEN", "")
@@ -207,18 +255,33 @@ def run(args) -> dict:
     else:
         resource = f"/v1/source-families/{encoded_id}"
     action_status = None
+    action_attempt = None
     if args.mode == "apply":
         action_path = resource + ("/withdraw" if args.target_type == "purpose_grant" else "/withdraw")
-        action_status, _ = _request(
+        action_status, action_result, action_headers = _request(
             base_url,
             token,
             "POST",
             action_path,
             {"reason": "owner_requested_cleanup_retry"},
+            include_headers=True,
+        )
+        action_attempt = _action_attempt(
+            action_status, action_result, action_headers, args.target_type
         )
     attempts, history_pages = _read_cleanup_history(
         base_url, token, resource, args.target_type, args.target_id
     )
+    action_attempt_status = None
+    if action_attempt is not None:
+        matching_attempts = [
+            attempt for attempt in attempts
+            if attempt["attempt_id"] == action_attempt["attempt_id"]
+            and attempt["result_sha256"] == action_attempt["result_sha256"]
+        ]
+        if len(matching_attempts) != 1:
+            raise RuntimeError("cleanup history did not contain the applied retry attempt")
+        action_attempt_status = matching_attempts[0]["status"]
     history_status = 200
     report = {
         "version": 1,
@@ -227,6 +290,9 @@ def run(args) -> dict:
         "target_id": args.target_id,
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "action_http_status": action_status,
+        "action_attempt_id": action_attempt["attempt_id"] if action_attempt else None,
+        "action_result_sha256": action_attempt["result_sha256"] if action_attempt else None,
+        "action_attempt_status": action_attempt_status,
         "history_http_status": history_status,
         "history_truncated": False,
         "history_page_count": history_pages,

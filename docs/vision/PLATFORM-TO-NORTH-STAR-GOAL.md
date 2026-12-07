@@ -3126,3 +3126,11 @@ reports a complete history after the retrieved count matches the snapshot.
 OpenAPI, the owner runbook, and static retention pins now describe this path.
 This closes the local 20-entry operator visibility gap; it does not replace
 restore reconciliation or external provider deletion evidence.
+
+**ADR-245 retry-to-ledger reconciliation (2026-12-07):** apply mode in the
+cleanup retry CLI now captures the immutable attempt ID and event digest from
+the withdrawal response, then requires exactly one matching record in the
+fully paginated ledger snapshot before it writes a report. A successful HTTP
+status without durable matching history is an error. Reports include the
+reconciled attempt ID, digest, and ledger status; this verifies local recording
+only and does not attest to deletion outside the platform.
