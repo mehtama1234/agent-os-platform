@@ -3211,4 +3211,35 @@ vs. runtime DB roles) plus a fail-closed mode-0600 M4 artifact inventory CLI
 (`scripts/collect_m4_evidence.py`) that always keeps `m4_field_gate_cleared: false`
 until external owner artifacts and distinct-reviewer signatures exist.
 
+**ADR-256 W3C OpenTelemetry span recorder and cryptographic decision-replay bundle (2026-12-07):**
+Adds pure-stdlib W3C TraceContext/OTLP-JSON span recording
+(`packages/core/otel_trace.py`) with fail-closed secret-attribute redaction and
+a cryptographic 5-link executive decision-replay bundle
+(`packages/plane4_surface/decision_replay.py`) binding source span, policy,
+privacy audit, verifier proof, human approval, and trace ID while pinning
+`evidence_class: "repository_local_only"` and `external_m5_acceptance: "not_established"`.
+
+**ADR-257 vLLM/SGLang HTTPS TITO proxy adapter and hardened MicroVM sandbox runner (2026-12-07):**
+Adds an HTTPS-only vLLM/SGLang TITO capture response parser
+(`packages/plane2_verification/vllm_tito_proxy.py`, rejecting string-only or
+missing-logprob payloads) and a fail-closed container/MicroVM isolation builder
+and red-team policy matrix (`packages/plane1_execution/microvm_sandbox.py`,
+enforcing `--network=none`, `--read-only`, `--cap-drop=ALL`, non-root
+`10001:10001`, zero host env passthrough). Both pin `live_*_qualification: false`
+until owner-provisioned live qualification is completed.
+
+**ADR-258 trace-guided GEPA Pareto prompt evolution engine (2026-12-07):**
+Adds `packages/plane3_flywheel/gepa_evolver.py`, performing deterministic
+reflective prompt mutation and multi-objective Pareto-frontier selection gated
+directly by ADR-253 (`Pass^k`, calibrated Macro-MCC judge, defect recall, and
+zero regressions) while pinning `external_m5_acceptance: "not_established"` and
+`hosted_release_authorized: false`.
+
+**ADR-259 executive decision-replay UI component (2026-12-07):**
+Adds the read-only Signal Desk–styled `apps/web/src/DecisionReplay.tsx`
+component displaying the 5-link cryptographic replay chain, OTel span latency
+and KV-cache breakdown, and an explicit repository/synthetic preview banner
+without relaxing any hosted `503` route hold.
+
+
 
