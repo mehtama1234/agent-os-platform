@@ -504,7 +504,166 @@ dt {
 .governance-subpanel code {
   overflow-wrap: anywhere;
 }
+.ops-page {
+  display: grid;
+  gap: 18px;
+}
+.ops-page .heading {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin: 0;
+}
+.ops-page .heading h1 {
+  margin-bottom: 0;
+}
+.ops-window {
+  display: grid;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--sub);
+  font-size: 12px;
+}
+.ops-window select {
+  min-width: 130px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--bg);
+}
+.ops-boundary,
+.ops-caption {
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ops-section {
+  display: grid;
+  gap: 14px;
+}
+.ops-section-heading,
+.ops-control-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ops-section-heading h2,
+.ops-control-heading h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+.ops-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.ops-metric {
+  display: grid;
+  gap: 7px;
+  min-height: 95px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.ops-metric strong {
+  font-size: 20px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.ops-metric span {
+  color: var(--sub);
+  font-size: 12px;
+}
+.ops-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ops-ok,
+.ops-enabled {
+  color: #26724e;
+}
+.ops-firing,
+.ops-stopped {
+  color: var(--accent);
+}
+.ops-unconfigured,
+.ops-unknown {
+  color: var(--sub);
+}
+.ops-violations {
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+}
+.ops-violations ul {
+  margin-bottom: 0;
+}
+.ops-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ops-control {
+  display: grid;
+  gap: 12px;
+}
+.ops-control p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ops-control label {
+  display: grid;
+  gap: 6px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.ops-control textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--bg);
+}
+.ops-control button {
+  justify-self: start;
+}
+.ops-notice {
+  color: #26724e;
+  font-weight: 600;
+}
 @media (max-width: 650px) {
+  .workspace-header,
+  .control-header {
+    height: auto;
+    min-height: 54px;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 8px 12px;
+  }
+  .workspace-header .governance-link[href="/workspace/governance"] {
+    display: none;
+  }
+  .workspace-header .governance-link,
+  .control-header .governance-link {
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .workspace-header .theme {
+    margin-left: auto;
+  }
   .governance-route {
     padding: 16px;
   }
@@ -513,6 +672,19 @@ dt {
   }
   .governance-link {
     font-size: 11px;
+  }
+  .ops-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ops-controls {
+    grid-template-columns: 1fr;
+  }
+  .ops-page .heading {
+    align-items: start;
+    flex-wrap: wrap;
+  }
+  .ops-window {
+    margin-left: 0;
   }
 }
 @media (max-width: 850px) {

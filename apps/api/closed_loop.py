@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import os
 from pathlib import Path
+from threading import Lock
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -51,6 +52,7 @@ HOSTED_PURPOSE_RESPONSES = {
 
 _orchestrator: ClosedLoopOrchestrator | None = None
 _database_url: str | None = None
+_orchestrator_lock = Lock()
 NO_STORE_HEADER = {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}}
 
 
@@ -86,21 +88,24 @@ def _require_tenant_match(request: Request, tenant_id: str, owner: str) -> None:
 
 def get_orchestrator() -> ClosedLoopOrchestrator:
     global _orchestrator
-    if _orchestrator is None:
-        db_path = Path(os.getenv("CLOSED_LOOP_DB", "agent-os-closed-loop.sqlite3"))
-        _orchestrator = ClosedLoopOrchestrator(db_path=db_path, db_url=_database_url)
-    return _orchestrator
+    with _orchestrator_lock:
+        if _orchestrator is None:
+            db_path = Path(os.getenv("CLOSED_LOOP_DB", "agent-os-closed-loop.sqlite3"))
+            _orchestrator = ClosedLoopOrchestrator(db_path=db_path, db_url=_database_url)
+        return _orchestrator
 
 
 def configure_database(db_url: str | None) -> None:
     global _database_url, _orchestrator
-    _database_url = db_url
-    _orchestrator = None
+    with _orchestrator_lock:
+        _database_url = db_url
+        _orchestrator = None
 
 
 def set_orchestrator(orch: ClosedLoopOrchestrator) -> None:
     global _orchestrator
-    _orchestrator = orch
+    with _orchestrator_lock:
+        _orchestrator = orch
 
 
 class ClosedLoopRequest(BaseModel):

@@ -20,6 +20,7 @@ import { FastLoopStudio } from "./FastLoopStudio";
 import { Button } from "./signal-desk-ui/src/components/Button";
 import { PublicLanding } from "./Landing";
 import { GovernanceControls } from "./GovernanceControls";
+import { PlatformOperations } from "./PlatformOperations";
 
 const products = [
   {
@@ -163,13 +164,14 @@ function WorkspaceApp() {
   }
   return (
     <>
-      <header>
+      <header className="workspace-header">
         <div className="brand">
           <i aria-hidden="true">∷</i> Agent OS
         </div>
         <span className="header-divider">/</span>
         <span>Supervision</span>
         <a className="governance-link" href="/workspace/governance">Governance controls</a>
+        <a className="governance-link" href="/workspace/operations">Operations</a>
         <Button
           className="theme"
           variant="quiet"
@@ -403,8 +405,44 @@ function WorkspaceApp() {
 
 function App() {
   if (window.location.pathname === "/workspace/governance") return <GovernancePage />;
+  if (window.location.pathname === "/workspace/operations") return <OperationsPage />;
   if (window.location.pathname === "/workspace") return <WorkspaceApp />;
   return <PublicLanding />;
+}
+
+function OperationsPage() {
+  const [session, setSession] = useState<{ tenant_id: string; operator?: string; can_manage_routing?: boolean } | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api("session").then(setSession).catch(() => setSession(null)).finally(() => setChecking(false));
+  }, []);
+  return <>
+    <header className="control-header"><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Operations</span><a className="governance-link" href="/workspace/governance">Governance</a><a className="governance-link" href="/workspace">Workspace</a></header>
+    <main className="governance-route">
+      {checking ? <p>Opening operations…</p> : session ? <>
+        <p className="governance-session">Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}</p>
+        <PlatformOperations operator={session.operator} releaseManager={!!session.can_manage_routing} />
+      </> : <section className="card governance-login"><h1>Sign in to view operations</h1>
+        <p>A tenant credential is required to read tenant-scoped telemetry and controls.</p>
+        {error && <p role="alert">{error}</p>}
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const token = String(new FormData(event.currentTarget).get("token") || "");
+          setBusy(true); setError("");
+          try {
+            await api("session", {}, { Authorization: `Bearer ${token}` });
+            setSession(await api("session"));
+          } catch (cause) { setError(cause instanceof Error ? cause.message : "Sign in failed"); }
+          finally { setBusy(false); }
+        }}>
+          <label>Workspace credential<input name="token" type="password" autoComplete="current-password" required /></label>
+          <Button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+        </form>
+      </section>}
+    </main>
+  </>;
 }
 
 function GovernancePage() {
@@ -416,7 +454,7 @@ function GovernancePage() {
     api("session").then(setSession).catch(() => setSession(null)).finally(() => setChecking(false));
   }, []);
   return <>
-    <header><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Governance controls</span><a className="governance-link" href="/workspace">Back to workspace</a></header>
+    <header className="control-header"><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Governance controls</span><a className="governance-link" href="/workspace/operations">Operations</a><a className="governance-link" href="/workspace">Back to workspace</a></header>
     <main className="governance-route">
       {checking ? <p>Opening governance controls…</p> : session ? <>
         <p className="governance-session">Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}</p>

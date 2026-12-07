@@ -1,11 +1,40 @@
 """End-to-end integration tests for ADR-011 Cross-Product Closed Loop (CiteDesk -> VaultOps -> ScottyStudio)."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
+from time import sleep
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import apps.api.closed_loop as closed_loop_api
 from apps.api.closed_loop import router as closed_loop_router, set_orchestrator
 from packages.plane3_flywheel.closed_loop import ClosedLoopOrchestrator
+
+
+def test_concurrent_first_requests_share_one_orchestrator(monkeypatch, tmp_path):
+    """Concurrent API requests must not race separate schema initializers."""
+    created = 0
+    count_lock = Lock()
+
+    class SlowOrchestrator:
+        def __init__(self, *, db_path, db_url):
+            nonlocal created
+            with count_lock:
+                created += 1
+            sleep(0.02)
+
+    monkeypatch.setattr(closed_loop_api, "_orchestrator", None)
+    monkeypatch.setattr(closed_loop_api, "_database_url", None)
+    monkeypatch.setattr(closed_loop_api, "ClosedLoopOrchestrator", SlowOrchestrator)
+    monkeypatch.setenv("CLOSED_LOOP_DB", str(tmp_path / "concurrent.sqlite3"))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        instances = list(pool.map(lambda _: closed_loop_api.get_orchestrator(), range(8)))
+
+    assert created == 1
+    assert all(instance is instances[0] for instance in instances)
 
 
 def test_temporal_policy_governs_vaultops_cap_and_feeds_tito_flywheel(tmp_path):
