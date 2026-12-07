@@ -622,8 +622,20 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
     : SYNTHETIC_REPLAY_CHAIN_SHA256;
   const totalTraceMsForBars = Math.max(activeSummary.totalDurationMs, 0.001);
 
-  const activeLink =
-    activeLinks.find((link) => link.id === selectedLinkId) ?? activeLinks[0];
+  const rawSelectedIndex = activeLinks.findIndex(
+    (link) => link.id === selectedLinkId,
+  );
+  const selectedIndex = rawSelectedIndex >= 0 ? rawSelectedIndex : 0;
+  const maxStepIndex = Math.max(activeLinks.length - 1, 0);
+  const activeLink = activeLinks[selectedIndex] ?? activeLinks[0];
+
+  const selectByIndex = (nextIndex: number) => {
+    const clamped = Math.min(Math.max(nextIndex, 0), maxStepIndex);
+    const target = activeLinks[clamped];
+    if (target) {
+      setSelectedLinkId(target.id);
+    }
+  };
 
   return (
     <section
@@ -754,6 +766,121 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
           </div>
         </div>
       </div>
+
+      <section
+        className="card"
+        aria-label="Decision Replay Time Scrubber"
+      >
+        <div className="section-title">
+          <div>
+            <small>Time-Travel Decision Replay · Scrub Turns t=0..{maxStepIndex}</small>
+            <h3>Time-Travel Timeline Scrubber</h3>
+          </div>
+          <span
+            className="verdict"
+            data-testid="replay-scrubber-turn-badge"
+            aria-live="polite"
+          >
+            Turn t={selectedIndex} / {maxStepIndex}
+          </span>
+        </div>
+
+        <div
+          className="actions"
+          style={{
+            marginTop: "0.75rem",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "0.75rem",
+          }}
+        >
+          <button
+            type="button"
+            disabled={selectedIndex <= 0}
+            onClick={() => selectByIndex(selectedIndex - 1)}
+          >
+            Prev Step
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={maxStepIndex}
+            step={1}
+            value={selectedIndex}
+            onChange={(e) => selectByIndex(Number(e.target.value))}
+            aria-label="Decision Replay Timeline Scrubber"
+            style={{ flex: "1 1 180px", minWidth: "120px" }}
+          />
+          <button
+            type="button"
+            disabled={selectedIndex >= maxStepIndex}
+            onClick={() => selectByIndex(selectedIndex + 1)}
+          >
+            Next Step
+          </button>
+        </div>
+
+        <p style={{ marginTop: "0.5rem", fontSize: "0.875rem" }}>
+          <strong>t={selectedIndex}</strong> · {activeLink.label} (
+          {activeLink.plane}) — {activeLink.status}
+        </p>
+
+        {selectedIndex === 2 && (
+          <div
+            role="region"
+            aria-label="Before and After Privacy Redaction Diff"
+            style={{
+              marginTop: "0.75rem",
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: "0.75rem",
+            }}
+          >
+            <div
+              style={{
+                padding: "0.75rem",
+                borderRadius: "6px",
+                border: "1px solid var(--line)",
+                background: "var(--bg)",
+                minWidth: 0,
+              }}
+            >
+              <small>Before · Inbound Synthetic Payload</small>
+              <pre
+                className="font-mono text-xs break-all"
+                style={{
+                  margin: "0.5rem 0 0",
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                }}
+              >{`Authorization: Bearer synth_placeholder_token_not_a_secret_0000
+customer_email: synthetic.customer@example.invalid`}</pre>
+            </div>
+            <div
+              style={{
+                padding: "0.75rem",
+                borderRadius: "6px",
+                border: "1px solid var(--line)",
+                background: "var(--bg)",
+                minWidth: 0,
+              }}
+            >
+              <small>After · ADR-249/252 Privacy Redaction Output</small>
+              <pre
+                className="font-mono text-xs break-all"
+                style={{
+                  margin: "0.5rem 0 0",
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                }}
+              >{`Authorization: Bearer [REDACTED:bearer_token]
+customer_email: [REDACTED:pii_email]
+egress_mode: digest-only (0 raw secret leaks)`}</pre>
+            </div>
+          </div>
+        )}
+      </section>
 
       <div
         className="card"

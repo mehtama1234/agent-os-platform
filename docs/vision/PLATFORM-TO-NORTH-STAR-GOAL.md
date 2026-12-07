@@ -3273,6 +3273,19 @@ native Signal Desk primitives, and mounts lazy-loaded `SignalDeskBoards.tsx`
 ScottyStudio with 4-viewport Playwright E2E (`apps/web/e2e/signal_desk_boards.spec.ts`).
 Hosted `503` route holds and external M4/M5 field gates remain unchanged.
 
+**ADR-263 unified `/library` 5-course studio and time-travel decision replay (2026-12-07):**
+Adds a build-time static knowledge indexer (`scripts/build_knowledge_index.py` →
+`apps/web/src/generated/knowledge-index.json`, indexing 5 courses, 43 validated
+MML briefs, and 16 deterministic Zero-GPU labs), mounts the lazy-loaded
+Signal Desk `/library` route (`apps/web/src/KnowledgeLibrary.tsx` with 4-plane
+filtering, 3-layer MML + revealable transfer rubrics, Zero-GPU labs, and
+Durable Laws vs. Hacks matrix), upgrades `DecisionReplay.tsx` with a turn-by-turn
+timeline scrubber and synthetic privacy redaction diff, and verifies both across
+4 viewport/theme Playwright E2E projects (`apps/web/e2e/knowledge_library.spec.ts`).
+No hosted API routes are modified; hosted `503` holds and external M4/M5 gates
+remain unchanged.
+
+
 
 
 
