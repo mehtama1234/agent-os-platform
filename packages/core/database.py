@@ -48,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "b8c5d7a2e641"
+SCHEMA_REVISION = "c4d9a7e21b60"
 
 metadata = MetaData()
 records = Table(
@@ -75,6 +75,8 @@ purpose_withdrawal_cleanup_attempts = Table(
     Column("completed_components_json", String, nullable=False),
     Column("failed_components_json", String, nullable=False),
     Column("result_sha256", String(64), nullable=False),
+    Column("retention_until", String(40)),
+    Column("target_scope_sha256", String(64)),
     PrimaryKeyConstraint("tenant_id", "attempt_id", "event_type"),
     CheckConstraint("target_type IN ('purpose_grant', 'source_family')", name="ck_withdrawal_cleanup_target_type"),
     CheckConstraint("event_type IN ('started', 'finished')", name="ck_withdrawal_cleanup_event_type"),
@@ -86,6 +88,23 @@ purpose_withdrawal_cleanup_attempts = Table(
         "(event_type = 'finished' AND status IN ('complete', 'review_required', 'failed') "
         "AND completed_at IS NOT NULL)",
         name="ck_withdrawal_cleanup_event_shape",
+    ),
+)
+
+purpose_withdrawal_cleanup_attempt_tombstones = Table(
+    "purpose_withdrawal_cleanup_attempt_tombstones",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("attempt_id", String(32), nullable=False),
+    Column("target_type", String(32), nullable=False),
+    Column("target_scope_sha256", String(64), nullable=False),
+    Column("started_result_sha256", String(64), nullable=False),
+    Column("finished_result_sha256", String(64), nullable=False),
+    Column("purged_at", String(40), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "attempt_id"),
+    Index(
+        "ix_withdrawal_cleanup_tombstone_scope",
+        "tenant_id", "target_type", "target_scope_sha256", "attempt_id",
     ),
 )
 
@@ -815,7 +834,22 @@ class PilotDatabase:
         self.engine = engine
 
     @contextmanager
-    def connect(self, tenant_id: str | None = None):
+    def connect(self, tenant_id: str | None = None, *, isolation_level: str | None = None):
+        if isolation_level and self.engine.dialect.name == "postgresql":
+            raw_connection = self.engine.connect().execution_options(
+                isolation_level=isolation_level
+            )
+            try:
+                with raw_connection.begin():
+                    if tenant_id:
+                        raw_connection.execute(
+                            text("SELECT set_config('app.tenant_id', :tenant_id, true)"),
+                            {"tenant_id": tenant_id},
+                        )
+                    yield _CompatConnection(raw_connection)
+            finally:
+                raw_connection.close()
+            return
         with self.engine.begin() as connection:
             if self.engine.dialect.name == "sqlite":
                 connection.exec_driver_sql("PRAGMA busy_timeout=30000")

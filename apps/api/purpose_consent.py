@@ -30,6 +30,7 @@ from packages.core.database import (
 )
 from packages.plane3_flywheel.source_family_registry import source_family_source_authorized
 from packages.plane3_flywheel.withdrawal_cleanup import (
+    WITHDRAWAL_CLEANUP_SCHEMA_REVISIONS,
     cleanup_component_lists_valid,
     cleanup_event_timestamps_valid,
     insert_start_event,
@@ -95,6 +96,7 @@ def _decode_cleanup_history_cursor(
     if not isinstance(payload, dict) or set(payload) != {
         "version", "scope_sha256", "before_started_at", "before_attempt_id",
         "snapshot_started_at", "snapshot_attempt_id", "snapshot_count",
+        "snapshot_purged_count", "snapshot_purged_attempt_ids_sha256",
     }:
         raise InvalidGrant("cleanup-history cursor is invalid")
     if (
@@ -112,6 +114,10 @@ def _decode_cleanup_history_cursor(
         )
         or type(payload["snapshot_count"]) is not int
         or not 1 <= payload["snapshot_count"] <= 1_000_000_000
+        or type(payload["snapshot_purged_count"]) is not int
+        or not 0 <= payload["snapshot_purged_count"] <= 1_000_000_000
+        or not isinstance(payload["snapshot_purged_attempt_ids_sha256"], str)
+        or re.fullmatch(r"[a-f0-9]{64}", payload["snapshot_purged_attempt_ids_sha256"]) is None
     ):
         raise InvalidGrant("cleanup-history cursor is invalid")
     canonical = _encode_cleanup_history_cursor(payload)
@@ -210,6 +216,8 @@ class WithdrawalCleanupAttemptHistory(BaseModel):
     history_truncated: bool
     next_cursor: str | None
     snapshot_count: int
+    purged_attempt_count: int
+    purged_attempt_ids_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
 class PurposeGrantList(BaseModel):
@@ -369,9 +377,10 @@ def purpose_grant_intent_matches(row) -> bool:
 class PurposeConsentLedger:
     """Stores grant attestations without storing agreement text or source records."""
 
-    def __init__(self, url: str, retention_days: dict[str, int] | None = None):
+    def __init__(self, url: str, retention_days: dict[str, int] | None = None, cleanup_retention_days: dict[str, int] | None = None):
         self.database = PilotDatabase(url)
         self.retention_days = dict(retention_days or {})
+        self.cleanup_retention_days = dict(cleanup_retention_days or {})
 
     def begin_cleanup_attempt(
         self, tenant: str, *, target_type: str, target_id: str
@@ -388,7 +397,15 @@ class PurposeConsentLedger:
         ):
             raise InvalidGrant("cleanup attempt identity is invalid")
         with self.database.connect(tenant) as conn:
-            return insert_start_event(conn, tenant, target_type, target_id)
+            retention_until = None
+            days = self.cleanup_retention_days.get(tenant)
+            if type(days) is int and 1 <= days <= 36500:
+                retention_until = utc_stamp(utc_now() + timedelta(days=days))
+            scope_sha256 = sha256(f"{target_type}\0{target_id}".encode("utf-8")).hexdigest()
+            return insert_start_event(
+                conn, tenant, target_type, target_id,
+                retention_until=retention_until, target_scope_sha256=scope_sha256,
+            )
 
     def record_cleanup_attempt(
         self,
@@ -448,7 +465,7 @@ class PurposeConsentLedger:
         with self.database.connect(tenant) as conn:
             lock = " FOR UPDATE" if self.database.engine.dialect.name == "postgresql" else ""
             started_row = conn.execute(
-                "SELECT target_type, target_id, schema_revision, started_at, status "
+                "SELECT target_type, target_id, schema_revision, started_at, status, retention_until, target_scope_sha256 "
                 "FROM purpose_withdrawal_cleanup_attempts "
                 "WHERE tenant_id = ? AND attempt_id = ? AND event_type = 'started'" + lock,
                 (tenant, attempt_id),
@@ -457,7 +474,7 @@ class PurposeConsentLedger:
                 started_row is None
                 or started_row["target_type"] != target_type
                 or started_row["target_id"] != target_id
-                or started_row["schema_revision"] != SCHEMA_REVISION
+                or started_row["schema_revision"] not in WITHDRAWAL_CLEANUP_SCHEMA_REVISIONS
                 or started_row["started_at"] != report["started_at"]
                 or started_row["status"] != "running"
             ):
@@ -465,8 +482,8 @@ class PurposeConsentLedger:
             conn.execute(
                 "INSERT INTO purpose_withdrawal_cleanup_attempts "
                 "(tenant_id, attempt_id, event_type, target_type, target_id, schema_revision, status, started_at, "
-                "completed_at, completed_components_json, failed_components_json, result_sha256) "
-                "VALUES (?, ?, 'finished', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "completed_at, completed_components_json, failed_components_json, result_sha256, retention_until, target_scope_sha256) "
+                "VALUES (?, ?, 'finished', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     tenant,
                     attempt_id,
@@ -479,6 +496,8 @@ class PurposeConsentLedger:
                     json.dumps(completed, separators=(",", ":")),
                     json.dumps(failed, separators=(",", ":")),
                     result_sha256,
+                    started_row["retention_until"],
+                    started_row["target_scope_sha256"],
                 ),
             )
         return {**report, "result_sha256": result_sha256}
@@ -555,13 +574,33 @@ class PurposeConsentLedger:
             "SELECT attempt_id, started_at, snapshot_count FROM page_keys "
             "ORDER BY started_at DESC, attempt_id DESC"
         )
-        with self.database.connect(tenant) as conn:
+        with self.database.connect(
+            tenant,
+            isolation_level=(
+                "REPEATABLE READ"
+                if self.database.engine.dialect.name == "postgresql"
+                else None
+            ),
+        ) as conn:
+            target_scope_sha256 = sha256(f"{target_type}\0{target_id}".encode("utf-8")).hexdigest()
+            purged_ids = [
+                row["attempt_id"] for row in conn.execute(
+                    "SELECT attempt_id FROM purpose_withdrawal_cleanup_attempt_tombstones "
+                    "WHERE tenant_id = ? AND target_type = ? AND target_scope_sha256 = ? "
+                    "ORDER BY attempt_id",
+                    (tenant, target_type, target_scope_sha256),
+                ).fetchall()
+            ]
+            purged_attempt_count = len(purged_ids)
+            purged_attempt_ids_sha256 = sha256("\n".join(purged_ids).encode("utf-8")).hexdigest()
             page_rows = conn.execute(page_query, tuple(query_params)).fetchall()
             attempt_rows = page_rows[:limit]
             has_more = len(page_rows) > limit
             snapshot_count = int(page_rows[0]["snapshot_count"]) if page_rows else 0
             if decoded_cursor is not None and (
                 not page_rows or snapshot_count != decoded_cursor["snapshot_count"]
+                or purged_attempt_count != decoded_cursor["snapshot_purged_count"]
+                or purged_attempt_ids_sha256 != decoded_cursor["snapshot_purged_attempt_ids_sha256"]
             ):
                 raise CleanupHistoryChanged(
                     "cleanup history changed during paginated review"
@@ -605,7 +644,7 @@ class PurposeConsentLedger:
                     and row["target_type"] in {"purpose_grant", "source_family"}
                     and isinstance(row["target_id"], str)
                     and bool(row["target_id"])
-                    and row["schema_revision"] == SCHEMA_REVISION
+                    and row["schema_revision"] in WITHDRAWAL_CLEANUP_SCHEMA_REVISIONS
                     and (
                         (row["event_type"] == "started"
                          and row["status"] == "running"
@@ -706,6 +745,8 @@ class PurposeConsentLedger:
                     else snapshot_row["attempt_id"]
                 ),
                 "snapshot_count": snapshot_count,
+                "snapshot_purged_count": purged_attempt_count,
+                "snapshot_purged_attempt_ids_sha256": purged_attempt_ids_sha256,
             }
             next_cursor = _encode_cleanup_history_cursor(payload)
         return {
@@ -713,6 +754,8 @@ class PurposeConsentLedger:
             "history_truncated": next_cursor is not None,
             "next_cursor": next_cursor,
             "snapshot_count": snapshot_count,
+            "purged_attempt_count": purged_attempt_count,
+            "purged_attempt_ids_sha256": purged_attempt_ids_sha256,
         }
 
     def list_cleanup_attempts(
@@ -753,6 +796,84 @@ class PurposeConsentLedger:
         # This also fails closed if a concurrent attempt is inserted between
         # the bounded page read and this count query.
         return total > listed_count
+
+    def purge_expired_cleanup_attempts(
+        self, tenant: str, *, now: datetime | None = None, apply: bool = False
+    ) -> dict:
+        """Purge only expired, digest-valid completed pairs under explicit policy."""
+        current = now or utc_now()
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("purge time must include a timezone")
+        current = current.astimezone(timezone.utc)
+        days = self.cleanup_retention_days.get(tenant)
+        if type(days) is not int or not 1 <= days <= 36500:
+            return {"tenant_id": tenant, "mode": "apply" if apply else "dry_run", "status": "not_configured", "candidate_count": 0, "purged_count": 0}
+        from packages.plane3_flywheel.withdrawal_cleanup import audit_cleanup_attempt_rows
+
+        with self.database.connect(tenant) as conn:
+            raw = conn.execute(
+                "SELECT * FROM purpose_withdrawal_cleanup_attempts WHERE tenant_id = ? ORDER BY attempt_id, event_type",
+                (tenant,),
+            ).fetchall()
+            groups: dict[str, list] = {}
+            for row in raw:
+                groups.setdefault(row["attempt_id"], []).append(row)
+            candidates = []
+            review_count = 0
+            unconfigured_count = 0
+            for attempt_id, rows in groups.items():
+                start = next((r for r in rows if r["event_type"] == "started"), None)
+                finish = next((r for r in rows if r["event_type"] == "finished"), None)
+                audit = audit_cleanup_attempt_rows(rows)
+                if start is None or finish is None or audit["status"] != "clean" or finish["status"] != "complete":
+                    review_count += 1
+                    continue
+                expected_scope = sha256(
+                    f"{start['target_type']}\0{start['target_id']}".encode("utf-8")
+                ).hexdigest()
+                if (
+                    start["retention_until"] is None
+                    or finish["retention_until"] != start["retention_until"]
+                    or start["target_scope_sha256"] != expected_scope
+                    or finish["target_scope_sha256"] != expected_scope
+                ):
+                    unconfigured_count += 1
+                    continue
+                try:
+                    deadline = datetime.fromisoformat(start["retention_until"])
+                    if deadline.tzinfo is None or deadline.utcoffset() is None:
+                        raise ValueError("deadline lacks timezone")
+                except (TypeError, ValueError, OverflowError):
+                    review_count += 1
+                    continue
+                if deadline.astimezone(timezone.utc) <= current:
+                    candidates.append((attempt_id, start, finish))
+            purged = []
+            if apply:
+                for attempt_id, start, finish in candidates:
+                    conn.execute(
+                        "INSERT INTO purpose_withdrawal_cleanup_attempt_tombstones "
+                        "(tenant_id, attempt_id, target_type, target_scope_sha256, started_result_sha256, finished_result_sha256, purged_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (tenant, attempt_id, start["target_type"], start["target_scope_sha256"], start["result_sha256"], finish["result_sha256"], utc_stamp(current)),
+                    )
+                    deleted = conn.execute(
+                        "DELETE FROM purpose_withdrawal_cleanup_attempts WHERE tenant_id = ? AND attempt_id = ? AND retention_until = ?",
+                        (tenant, attempt_id, start["retention_until"]),
+                    )
+                    if deleted.rowcount != 2:
+                        raise CleanupHistoryChanged("cleanup attempt changed during retention purge")
+                    purged.append(attempt_id)
+        def hash_ids(ids: list[str]) -> str:
+            return sha256("\n".join(sorted(ids)).encode("utf-8")).hexdigest()
+        return {
+            "tenant_id": tenant, "mode": "apply" if apply else "dry_run",
+            "status": "review_required" if review_count else "complete",
+            "candidate_count": len(candidates), "purged_count": len(purged),
+            "review_required_count": review_count, "unconfigured_deadline_count": unconfigured_count,
+            "candidate_attempt_ids_sha256": hash_ids([x[0] for x in candidates]),
+            "purged_attempt_ids_sha256": hash_ids(purged),
+        }
 
     @staticmethod
     def _record(row, withdrawal=None) -> dict:

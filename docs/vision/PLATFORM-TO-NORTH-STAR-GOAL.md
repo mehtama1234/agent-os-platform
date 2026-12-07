@@ -3134,3 +3134,13 @@ fully paginated ledger snapshot before it writes a report. A successful HTTP
 status without durable matching history is an error. Reports include the
 reconciled attempt ID, digest, and ledger status; this verifies local recording
 only and does not attest to deletion outside the platform.
+
+**ADR-246 owner-configured cleanup-history retention (2026-12-07):** the
+cleanup ledger now accepts only explicit per-tenant audit horizons. New events
+carry a deadline and opaque target-scope digest; legacy records with no
+deadline remain immutable. The owner purge path removes only expired,
+digest-verified completed pairs and retains immutable digest-only tombstones.
+Paginated history reports and cursor-binds the purged count and identity digest.
+No hosted default is set, and account-owner approval remains necessary before
+configuring the policy. M4/M5 evidence gates remain closed pending real,
+independently reviewed field evidence.

@@ -526,11 +526,15 @@ async def run_purge(
     vaultops_case_exposure_retention_days: dict[str, int] | None = None,
     vaultops_release_retention_days: dict[str, int] | None = None,
     vaultops_routing_history_retention_days: dict[str, int] | None = None,
+    purpose_withdrawal_cleanup_retention_days: dict[str, int] | None = None,
 ) -> dict:
     journal = Journal(database_url)
     tito_training_sources = TitoTrainingSourceStore(PilotDatabase(database_url))
     training_invalidations = TrainingInvalidationStore(database_url)
-    purpose_consents = PurposeConsentLedger(database_url)
+    purpose_withdrawal_cleanup_retention_days = purpose_withdrawal_cleanup_retention_days or {}
+    purpose_consents = PurposeConsentLedger(
+        database_url, cleanup_retention_days=purpose_withdrawal_cleanup_retention_days
+    )
     citedesk_artifact_key = os.environ.get("CITEDESK_ARTIFACT_KEY")
     citedesk_evidence = None
     citedesk_evidence_error = None
@@ -721,6 +725,9 @@ async def run_purge(
                     now=retention_now,
                     apply=apply,
                 )
+                report["purpose_withdrawal_cleanup_history"] = purpose_consents.purge_expired_cleanup_attempts(
+                    tenant_id, now=retention_now, apply=apply
+                )
                 hold_tito_purges = (
                     apply and report["tito_training_jobs"]["status"] == "review_required"
                 )
@@ -873,6 +880,8 @@ async def run_purge(
         == "review_required"
         or report.get("purpose_use_receipts", {}).get("status")
         == "review_required"
+        or report.get("purpose_withdrawal_cleanup_history", {}).get("status")
+        == "review_required"
         or report.get("vaultops_recovery_attempts", {}).get("status")
         in {"review_required", "not_configured"}
         or report.get("vaultops_intents", {}).get("status")
@@ -900,6 +909,7 @@ async def run_purge(
             "unbound or malformed TITO purpose lineage listed for review and left untouched",
             "TITO-derived training jobs and local release artifacts scrubbed when exact source authorization, purpose-use receipts, outcome verification, or retention expires",
             "expired purpose-use authorization receipts purged only after dependent TITO training jobs and releases have been scrubbed",
+            "expired, integrity-checked completed cleanup-event pairs purged only under explicit per-tenant policy and retained as immutable digest-only tombstones; legacy and unresolved attempts remain",
             "TITO jobs whose finance outcome cannot be revalidated because owner reviewer maps are missing are reported for review and preserved",
             "successful local provider-call response payloads linked to expired TITO turns by exact upstream request ID",
             "unbound legacy VaultOps telemetry totals older than an explicit per-tenant horizon from migration time",
@@ -950,6 +960,10 @@ def main() -> int:
             "Approved per-tenant retention for legacy shadow audit events; may be repeated. "
             "Without a tenant value, that audit store is reported as not configured."
         ),
+    )
+    parser.add_argument(
+        "--purpose-withdrawal-cleanup-retention-days", action="append", metavar="TENANT=DAYS",
+        help="Owner-approved per-tenant cleanup audit horizon; must match API PURPOSE_WITHDRAWAL_CLEANUP_RETENTION_DAYS.",
     )
     parser.add_argument(
         "--tito-turn-retention-days",
@@ -1028,6 +1042,17 @@ def main() -> int:
             if tenant_id in audit_retention:
                 parser.error("--review-event-retention-days cannot repeat a tenant")
             audit_retention[tenant_id] = int(raw_days)
+        cleanup_history_retention = {}
+        for item in args.purpose_withdrawal_cleanup_retention_days or []:
+            tenant_id, separator, raw_days = item.partition("=")
+            if not separator or not tenant_id or not raw_days or not raw_days.isdigit():
+                parser.error("--purpose-withdrawal-cleanup-retention-days must use TENANT=DAYS")
+            if tenant_id in cleanup_history_retention:
+                parser.error("--purpose-withdrawal-cleanup-retention-days cannot repeat a tenant")
+            days = int(raw_days)
+            if not 1 <= days <= 36500:
+                parser.error("--purpose-withdrawal-cleanup-retention-days must be from 1 to 36500 days")
+            cleanup_history_retention[tenant_id] = days
         tito_retention = {}
         for item in args.tito_turn_retention_days or []:
             tenant_id, separator, raw_days = item.partition("=")
@@ -1126,6 +1151,7 @@ def main() -> int:
         parser.error("AGENT_TENANT_KEYS must define at least one tenant")
     if (
         set(audit_retention) - set(tenants)
+        or set(cleanup_history_retention) - set(tenants)
         or set(tito_retention) - set(tenants)
         or set(forgeproof_retention) - set(tenants)
         or set(product_retention) - set(tenants)
@@ -1164,6 +1190,7 @@ def main() -> int:
                 vaultops_case_exposure_retention_days=case_exposure_retention,
                 vaultops_release_retention_days=release_retention,
                 vaultops_routing_history_retention_days=routing_history_retention,
+                purpose_withdrawal_cleanup_retention_days=cleanup_history_retention,
             )
         )
     except Exception as exc:

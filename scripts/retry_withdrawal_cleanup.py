@@ -135,12 +135,14 @@ def _read_cleanup_history(
     resource: str,
     target_type: str,
     target_id: str,
-) -> tuple[list[dict], int]:
+) -> tuple[list[dict], int, int, str]:
     attempts: list[dict] = []
     seen_ids: set[str] = set()
     seen_cursors: set[str] = set()
     cursor = None
     snapshot_count = None
+    purged_count = None
+    purged_ids_sha256 = None
     pages = 0
     while True:
         pages += 1
@@ -160,12 +162,21 @@ def _read_cleanup_history(
             or not isinstance(history.get("snapshot_count"), int)
             or isinstance(history.get("snapshot_count"), bool)
             or not 0 <= history["snapshot_count"] <= MAX_HISTORY_ATTEMPTS
+            or type(history.get("purged_attempt_count")) is not int
+            or not 0 <= history["purged_attempt_count"] <= MAX_HISTORY_ATTEMPTS
+            or not isinstance(history.get("purged_attempt_ids_sha256"), str)
+            or re.fullmatch(r"[a-f0-9]{64}", history["purged_attempt_ids_sha256"]) is None
         ):
             raise RuntimeError("cleanup API returned an invalid attempt history")
         if snapshot_count is None:
             snapshot_count = history["snapshot_count"]
         elif history["snapshot_count"] != snapshot_count:
             raise RuntimeError("cleanup API history snapshot changed during pagination")
+        if purged_count is None:
+            purged_count = history["purged_attempt_count"]
+            purged_ids_sha256 = history["purged_attempt_ids_sha256"]
+        elif history["purged_attempt_count"] != purged_count or history["purged_attempt_ids_sha256"] != purged_ids_sha256:
+            raise RuntimeError("cleanup API purged-history snapshot changed during pagination")
         page_attempts = history["attempts"]
         if len(page_attempts) > HISTORY_PAGE_SIZE:
             raise RuntimeError("cleanup API returned an oversized history page")
@@ -199,7 +210,7 @@ def _read_cleanup_history(
         cursor = next_cursor
     if snapshot_count is None or len(attempts) != snapshot_count:
         raise RuntimeError("cleanup API history did not match its snapshot count")
-    return attempts, pages
+    return attempts, pages, purged_count, purged_ids_sha256
 
 
 def _action_attempt(action_status: int, result: object, headers: dict, target_type: str) -> dict:
@@ -269,7 +280,7 @@ def run(args) -> dict:
         action_attempt = _action_attempt(
             action_status, action_result, action_headers, args.target_type
         )
-    attempts, history_pages = _read_cleanup_history(
+    attempts, history_pages, purged_attempt_count, purged_attempt_ids_sha256 = _read_cleanup_history(
         base_url, token, resource, args.target_type, args.target_id
     )
     action_attempt_status = None
@@ -297,6 +308,8 @@ def run(args) -> dict:
         "history_truncated": False,
         "history_page_count": history_pages,
         "snapshot_attempt_count": len(attempts),
+        "purged_attempt_count": purged_attempt_count,
+        "purged_attempt_ids_sha256": purged_attempt_ids_sha256,
         "attempts": attempts,
     }
     return report
@@ -321,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     statuses = [item["status"] for item in report["attempts"]]
     if report["history_truncated"]:
         status = "review_required"
-    elif not statuses:
+    elif not statuses and report["purged_attempt_count"] == 0:
         status = "no_attempts"
     elif all(
         item == "complete" for item in statuses
@@ -330,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         status = "review_required"
     print(
-        f"mode={report['mode']} status={status} attempts={len(statuses)} "
+        f"mode={report['mode']} status={status} attempts={len(statuses)} purged={report['purged_attempt_count']} "
         f"report_sha256={digest}"
     )
     return 0 if status in {"complete", "no_attempts"} else 1
