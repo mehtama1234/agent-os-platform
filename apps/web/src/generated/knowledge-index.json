@@ -1,0 +1,2791 @@
+{
+  "schema_version": "knowledge-library/v1",
+  "evidence_class": "repository_local_only",
+  "external_m5_acceptance": "not_established",
+  "courses": [
+    {
+      "slug": "cmu-11768",
+      "name": "CMU 11-768: AI Agents",
+      "term": "Fall 2026",
+      "instructors": "Graham Neubig & Daniel Fried",
+      "plane_focus": "Planes 1–3 · Agents, Sandboxes & Async RL",
+      "packet_count": 8,
+      "lab_count": 0
+    },
+    {
+      "slug": "stanford-cs146s",
+      "name": "Stanford CS146S: Modern Software Dev",
+      "term": "Fall 2026",
+      "instructors": "Stanford CS",
+      "plane_focus": "Planes 1 & 4 · Software Factories & MCP",
+      "packet_count": 15,
+      "lab_count": 0
+    },
+    {
+      "slug": "stanford-cs329a",
+      "name": "Stanford CS329A: Self-Improving Agents",
+      "term": "2026",
+      "instructors": "Stanford CS",
+      "plane_focus": "Planes 2 & 3 · Process Supervision & Verifiers",
+      "packet_count": 4,
+      "lab_count": 0
+    },
+    {
+      "slug": "stanford-cs329z",
+      "name": "Stanford CS329Z: Engineering AI Agents",
+      "term": "Fall 2026",
+      "instructors": "Diyi Yang, Michael Ryan & John Yang",
+      "plane_focus": "Planes 1–4 · Harnesses, GEPA, 4-Tuple Evals & Privacy",
+      "packet_count": 8,
+      "lab_count": 8
+    },
+    {
+      "slug": "google-advent-of-agents",
+      "name": "Google Cloud Advent of Agents (S1–S4)",
+      "term": "Dec 2025 – Dec 2026",
+      "instructors": "Google Cloud DevRel (91 Days)",
+      "plane_focus": "Planes 1–4 · ADK, WebMCP, A2A, A2UI & 3-Tier Pyramid",
+      "packet_count": 8,
+      "lab_count": 8
+    }
+  ],
+  "total_packets": 43,
+  "total_labs": 16,
+  "packets": [
+    {
+      "id": "domain_synthesis:agent-evals-sandboxing-and-monitoring",
+      "slug": "agent-evals-sandboxing-and-monitoring",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why do rubber-stamp judges score high accuracy and prompt rules fail to contain agents?",
+      "fundamental_limit": "boundary_constraint",
+      "plane": "Plane 1 · Execution & Security",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "b580c80a73f61fd10ab734f02be0a896b6b966511e257d8b09a80702faa5976e",
+      "why_ladder": {
+        "what_changed": "Evaluation moved from raw accuracy to terminal-exclusion macro-MCC over full trajectories, while safety moved outside prompts into ephemeral OS sandboxes, least-privilege credential proxies, and runtime tool-call monitors.",
+        "why_it_helps": "Macro-MCC scores constant rubber-stamp judges at 0.000 regardless of class imbalance, while external sandboxes, scoped credentials, and monitors physically block unsafe commands even when the model is tricked or forgets a rule.",
+        "why_that_matters": "It enforces real boundary_constraint containment around irreversible side effects while preventing uncalibrated judges from masking silent agent failures.",
+        "simple_picture": "Giving a valet a valet-only key with a speed limiter instead of a sticky note, and testing a smoke alarm with real smoke instead of counting quiet days as 99% accuracy.",
+        "disproof_test": "If raw accuracy cleanly separated constant rubber-stamp judges from sharp error detectors on imbalanced runs, and if system-prompt rules alone achieved 0% violation rates under prompt injection and compaction, macro-MCC and sandboxes would be unnecessary."
+      },
+      "layer_1": {
+        "question": "Why can a blind agent judge get eighty percent accuracy, and why is a 'be careful' prompt never a real security fence?",
+        "everyday_words": [
+          "fence",
+          "keys",
+          "watch",
+          "rare",
+          "blind"
+        ],
+        "plain_answer": "When failures are rare, a blind judge that stamps 'good' on every run earns high accuracy while missing every bug—only a balanced hit-and-miss score exposes it. Likewise, written safety rules vanish or get tricked during long runs. Real safety needs a physical fence, minimal keys, and an active watch layer.",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': \"Running a chemistry lab inside a vented fume hood with small measured vials and an automatic gas shutoff rather than posting a sign saying 'please do not spill'.\", 'what_analogy_does_not_preserve': 'Chemicals obey fixed physical laws, whereas an agent facing indirect prompt injection can actively probe environment variables, local network ports, or misconfigured container mounts.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Identifies raw-accuracy majority-class collapse (switches to error-family macro-MCC) and identifies over-privileged keys inside Docker (moves keys behind a deterministic $50-capped proxy + runtime tool-call monitor).",
+          "partial": "Fixes either the evaluation metric or the credential scope, but misses the other layer.",
+          "misconception": "Believes Docker isolation plus a 92%-accurate judge guarantee production safety."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Terminal-Exclusion Macro-MCC",
+            "plain_anchor": "Balanced correlation score across error families that scores blind rubber-stampers at 0.000",
+            "role": ""
+          },
+          {
+            "term": "Least-Privilege Credential Proxy",
+            "plain_anchor": "Keeping master keys outside the sandbox fence and exposing only narrow capped actions",
+            "role": ""
+          },
+          {
+            "term": "Runtime Trajectory Monitor",
+            "plain_anchor": "Active watch layer inspecting tool calls and results mid-run to block unsafe moves",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:coding-gui-and-deep-research-domains",
+      "slug": "coding-gui-and-deep-research-domains",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "How does the environment's feedback channel reshape coding, GUI, and research agents?",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "ef6499986ac55b442e51b2d96204c4dcd427c245fa8cb1d79d149e7dc813b4d9",
+      "why_ladder": {
+        "what_changed": "Vertical agents tailor observation and action grounding to each environment: localize-reproduce-diff-verify loops for code, hybrid pixel+DOM selectors for GUIs, and multi-hop citation-bound search loops for deep research.",
+        "why_it_helps": "Targeted diffs plus executable tests ground code edits, hybrid UI trees anchor clicks when banners shift coordinates, and follow-up queries fetch cross-referenced facts invisible at turn 1.",
+        "why_that_matters": "It directly attacks the information limit: an agent cannot reliably edit code, click a shifting UI element, or cite a buried fact that never entered its grounded observation stream.",
+        "simple_picture": "A plumber testing a tap before tightening one joint, an electrician reading both a photo and a labeled breaker map, and a reporter following a footnote across three public filings.",
+        "disproof_test": "If one-shot whole-file rewrites without tests, pixel-only clicking under layout shifts, and single-query RAG matched grounded multi-step loops across SWE-bench, OSWorld, and multi-hop QA, domain-specific grounding would add pure latency."
+      },
+      "layer_1": {
+        "question": "Why does an agent that fixes code smoothly still click the wrong web button or miss a hidden research footnote?",
+        "everyday_words": [
+          "clues",
+          "screen",
+          "test",
+          "shift",
+          "proof"
+        ],
+        "plain_answer": "Code gives a clear test check after every small edit, while a live screen shifts layouts and a research question hides clues across several documents. Each domain fails when the helper acts without enough grounded clues. Pairing visual screens with page structure and running multi-round searches brings the missing proof into view.",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'Navigating a new city with both street-level photos and a live transit map rather than a single outdated postcard.', 'what_analogy_does_not_preserve': 'Physical streets do not rewrite themselves between steps, whereas dynamic web pages shift button coordinates mid-load and codebases can silently break distant callers from a one-line change.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Replaces hardcoded coordinates with direct filing APIs or semantic DOM/accessibility selectors plus pre-action checks, and upgrades single-query RAG to multi-hop retrieval that follows footnote/exhibit cross-references with citations.",
+          "partial": "Fixes either the brittle pixel clicks or the single-shot retrieval, but not both.",
+          "misconception": "Assumes higher-resolution screenshots and a larger top-k alone solve dynamic layout shifts and multi-hop cross-references."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Localize-Reproduce-Edit-Verify Loop",
+            "plain_anchor": "Four-step coding workflow anchored by immutable executable tests",
+            "role": ""
+          },
+          {
+            "term": "Hybrid GUI Grounding (Visual + Accessibility/DOM)",
+            "plain_anchor": "Pairing screen images with structured UI trees to survive layout shifts",
+            "role": ""
+          },
+          {
+            "term": "Multi-Hop Deep Research Loop",
+            "plain_anchor": "Iterative query refinement following newly discovered clues to cited proof",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:context-economics-and-compaction",
+      "slug": "context-economics-and-compaction",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why do long agent loops get slow and forget rules when summarized?",
+      "fundamental_limit": "waiting_or_movement",
+      "plane": "Plane 1 · Execution & Context",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "ed34d22fcf672c074f7a9761263603be5decc6b07529dedc0c7b83b4ecf361b3",
+      "why_ladder": {
+        "what_changed": "Long-horizon agents keep leading prompt prefixes byte-identical for KV-cache reuse, isolate noisy sub-tasks in sub-agents, and compact middle turns above a token threshold while pinning system rules verbatim.",
+        "why_it_helps": "Prefix stability reuses precomputed attention tensors instead of recomputing them every turn, while bounded compaction caps per-turn memory movement without erasing standing constraints.",
+        "why_that_matters": "It breaks the waiting_or_movement wall of quadratic multi-turn prefill: our local verification shows stable prefix caching cuts 30-turn billable tokens by 84.9% while pinning rules keeps constraint survival at 100% across compactions.",
+        "simple_picture": "A clinic shift handoff that keeps the patient's red allergy wristband fixed on the chart while condensing yesterday's hourly logs onto one index card.",
+        "disproof_test": "If mutating line 1 of a multi-turn prompt caused zero latency or token-cost increase, or if lossy summarization never dropped standing user rules across long runs, prefix stability and rule pinning would be unnecessary."
+      },
+      "layer_1": {
+        "question": "Why does a thirty-step helper suddenly get slow and costly, and why can summarizing old notes erase a clear safety rule?",
+        "everyday_words": [
+          "notes",
+          "reuse",
+          "summary",
+          "rules",
+          "cost"
+        ],
+        "plain_answer": "Every new step rereads all earlier notes, so total reading work grows fast. Keeping the top of the notes unchanged lets the computer reuse past work and slash cost. When you shrink old middle notes into a summary, pin strict rules outside the summary so they never vanish.",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'Reading a thick manual by keeping a bookmark on finished chapters instead of photocopying every earlier page onto the desk before reading each new paragraph.', 'what_analogy_does_not_preserve': 'A human reader still remembers critical warnings from earlier chapters even after closing them, whereas a stateless language model has zero memory outside its active prompt tokens.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Identifies that line-1 timestamps bust KV-cache prefix reuse on every turn (spiking cost/latency) and that full-history summarization risks dropping standing rules; moves dynamic state to the tail and pins rules verbatim.",
+          "partial": "Catches either the cache-busting timestamp or the lossy summary risk, but not both.",
+          "misconception": "Assumes changing 10 timestamp tokens only costs 10 extra tokens of compute."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "KV-Cache Prefix Stability",
+            "plain_anchor": "Keeping leading notes unchanged so past attention work is reused",
+            "role": ""
+          },
+          {
+            "term": "Pinned-Rule Context Compaction",
+            "plain_anchor": "Summarizing middle turns while keeping strict rules verbatim outside the summary",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:harness-loops-and-tool-protocols",
+      "slug": "harness-loops-and-tool-protocols",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why wrap a language model in a typed tool loop before retraining its weights?",
+      "fundamental_limit": "boundary_constraint",
+      "plane": "Plane 1 · Execution & Security",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "5fa5577888e3ccc32655b3a4235a69586f4e191940770921d92d397b3446b9b5",
+      "why_ladder": {
+        "what_changed": "Agents wrap frozen language models in a ReAct loop with typed tool schemas, pushdown-automaton grammar masks, recoverable error observations, and sandboxed code-as-action turns.",
+        "why_it_helps": "Grammar masks block syntax-breaking tokens mid-generation, returning bad tool calls as text observations lets the model self-correct instead of crashing, and code execution composes several actions in one turn.",
+        "why_that_matters": "It enforces the hard boundary_constraint between free-form text and typed external systems while delivering instant error recovery without waiting weeks for model retraining.",
+        "simple_picture": "A bank teller window with a slot cut strictly to fit valid deposit slips: a crumpled napkin cannot enter, and if a line is blank the clerk hands it back with a sticky note instead of locking the vault.",
+        "disproof_test": "If unconstrained free-text tool calls parsed with 0% syntax errors and zero wrong arguments, or if strict JSON grammar masking alone prevented unauthorized destructive actions, typed harnesses and separate permission checks would be unnecessary."
+      },
+      "layer_1": {
+        "question": "How do you let a text writer press real computer buttons without crashing on typos or waiting weeks to retrain?",
+        "everyday_words": [
+          "loop",
+          "slot",
+          "error",
+          "retry",
+          "check"
+        ],
+        "plain_answer": "Wrap the writer in an outer loop with a shaped output slot so only valid button commands pass through. When a command still fails, hand the error note back so the writer can retry right away. Just remember a neat slot checks shape only, never whether the button choice is safe.",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'An online tax form that blocks letters inside a numeric box and highlights missing fields for a quick retry instead of deleting your entire return.', 'what_analogy_does_not_preserve': 'A web form checks whole fields after you submit them, whereas token-level grammar masking tracks nested syntax stacks on every partial subword token because one token can span multiple grammar symbols.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Explains that schema constraints guarantee syntactic form only—not intent, truth, or authorization—and adds least-privilege read/write separation plus a runtime approval/sandbox gate.",
+          "partial": "Recognizes DELETE is risky and suggests prompt warnings, without distinguishing syntax enforcement from permission boundaries.",
+          "misconception": "Assumes strict JSON schema enforcement guarantees safe and correct tool execution."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "ReAct Agent Harness",
+            "plain_anchor": "Outer observe-think-act loop around a frozen model",
+            "role": ""
+          },
+          {
+            "term": "PDA Constrained Decoding",
+            "plain_anchor": "Token-level output slot blocking syntax-breaking tokens",
+            "role": ""
+          },
+          {
+            "term": "Programmatic Tool Calling (CodeAct)",
+            "plain_anchor": "Using sandboxed code scripts to compose multiple tool actions in one turn",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:skills-memory-and-grounded-planning",
+      "slug": "skills-memory-and-grounded-planning",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why do twenty guides clutter an agent while a short menu and revisable plan help?",
+      "fundamental_limit": "sample_support",
+      "plane": "Plane 3 · Self-Improving Flywheel",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "2cc0148fe6de8f894766c1d328d6d262d496156e234b1073341f74ad86c904e5",
+      "why_ladder": {
+        "what_changed": "Agents expose only compact YAML skill metadata up front (progressive disclosure), load full workflows on demand, induce reusable skills from verified runs, and treat task plans as revisable affordance-checked proposals.",
+        "why_it_helps": "Hiding unused skill bodies keeps active context focused on relevant examples, while checking plan subgoals against real environment affordances prevents hallucinated steps.",
+        "why_that_matters": "Prompt space and verified examples are finite: Lecture 4 shows focused skills lift pass rate from 33.9% to 50.5% yet hurt on 13/87 tasks when mismatched or overloaded, and progressive disclosure cuts 20-skill prompt bloat by 89.6%.",
+        "simple_picture": "A mechanic keeps a clean wall index of repair manuals and pulls down only the brake manual for a brake job, checking each bolt on the actual car rather than trusting a sketch from memory.",
+        "disproof_test": "If injecting 20 full skill manuals into every prompt never degraded task pass rates or raised token costs, and if open-loop upfront plans never failed when environment state drifted, progressive disclosure and affordance replanning would add pure overhead."
+      },
+      "layer_1": {
+        "question": "Why does stuffing twenty how-to guides into an agent's view hurt it, while a short menu and a flexible plan work?",
+        "everyday_words": [
+          "menu",
+          "guide",
+          "clutter",
+          "plan",
+          "check"
+        ],
+        "plain_answer": "Loading twenty full guides at once creates clutter that crowds out focus and overrides good habits. Keep only a short menu visible and open one matching guide when needed. Pair that guide with a flexible plan you check against the real world at every step.",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A chef consulting a short recipe index and opening one page at a time while adjusting seasoning after tasting the actual pot.', 'what_analogy_does_not_preserve': 'A human chef instinctively ignores an outdated recipe line when the ingredients look wrong, whereas a language model conditioned on loaded skill text can rigidly follow a mismatched skill and displace a stronger default habit.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Replaces eager runbook injection with progressive-disclosure `SKILL.md` triggers (keeping 1–3 focused skills active and pruning harmful ones), and converts the open-loop plan into precondition-checked revisable steps.",
+          "partial": "Suggests shortening runbooks or adding logging without introducing on-demand disclosure or affordance replanning.",
+          "misconception": "Assumes more runbook text in the system prompt always improves reliability."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Progressive Disclosure (`SKILL.md`)",
+            "plain_anchor": "Short menu in base prompt, full guide loaded on demand",
+            "role": ""
+          },
+          {
+            "term": "Skill Induction (Voyager / Stitch / LILO)",
+            "plain_anchor": "Extracting reusable parameterized routines from verified past trajectories",
+            "role": ""
+          },
+          {
+            "term": "Affordance-Grounded Planning",
+            "plain_anchor": "Filtering proposed plan subgoals by what the environment can actually execute right now",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:tito-sequence-extension-and-async-rl",
+      "slug": "tito-sequence-extension-and-async-rl",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why do RL GPUs sit idle on stragglers and break on string round-trips?",
+      "fundamental_limit": "waiting_or_movement",
+      "plane": "Plane 1 · Execution & Context",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "e7c6230cd656fd82eaf19b72ae75f202ce82978819ad76e54eda0f24ebef385c",
+      "why_ladder": {
+        "what_changed": "Agent RL systems transport rollouts as exact token IDs (TITO), stitch prefix-extending turns into single sequences or prefix trees, and overlap rollout workers with async trainer updates under bounded staleness.",
+        "why_it_helps": "TITO prevents many-to-one retokenization logprob drift, sequence stitching and prefix trees avoid recomputing shared prefixes, and async producer-consumer queues eliminate straggler barrier idle time.",
+        "why_that_matters": "It removes the waiting_or_movement wall of distributed agent RL: sync barriers drop GPU utilization to 29.0% under stragglers vs. 92.4% async, sequence extension cuts 12-turn token work 5.63x, and prefix trees compress multi-turn rollouts up to 9.43x.",
+        "simple_picture": "A restaurant kitchen sends finished plates out as they cook instead of holding seven salads under a heat lamp for one slow steak, while passing exact printed tickets instead of shouting orders down the hall.",
+        "disproof_test": "If all agent episodes finished in identical wall-clock time, if string detokenization always round-tripped to identical token IDs, and if stripping prior turns never split stitched sequences, async TITO RL would offer zero speedup or stability gain."
+      },
+      "layer_1": {
+        "question": "Why do training computers sit mostly idle during agent practice, and why does saving plain text instead of exact pieces wreck updates?",
+        "everyday_words": [
+          "wait",
+          "idle",
+          "pieces",
+          "stale",
+          "stitch"
+        ],
+        "plain_answer": "One slow episode forces every other machine to wait idle at the finish line, so overlapping generation with updates keeps GPUs busy—as long as stale runs are bounded and adjusted. Passing exact token pieces instead of plain text keeps training matched to sampling and lets all turns stitch into one pass.",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'An assembly line with a small FIFO buffer so one slow station does not freeze the whole plant, plus an expiration stamp that discards parts that sit too long.', 'what_analogy_does_not_preserve': 'Physical parts do not shift their probability distribution when a machine is tuned, whereas stale RL rollouts were sampled from an older policy and bias gradients unless importance-weighted or dropped.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Tightens staleness cap (e.g., <=4), enables off-policy importance weighting, and preserves thinking history / TITO so sequence-extension stitching merges multi-turn episodes into single sequences without retokenization drift.",
+          "partial": "Fixes staleness or thinking-history stripping, but misses TITO parity or importance weighting.",
+          "misconception": "Assumes shorter per-turn prompts always speed up multi-turn RL training."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Token-In, Token-Out (TITO)",
+            "plain_anchor": "Transporting exact token pieces instead of plain text between sampler and trainer",
+            "role": ""
+          },
+          {
+            "term": "Sequence-Extension Stitching & Prefix Trees (AReaL-DTA)",
+            "plain_anchor": "Merging shared turn prefixes into one pass or tree to avoid repeated attention work",
+            "role": ""
+          },
+          {
+            "term": "Async Producer-Consumer GRPO",
+            "plain_anchor": "Overlapping rollout workers with weight updates under bounded staleness and importance weighting",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:trajectory-search-frameworks-and-trust",
+      "slug": "trajectory-search-frameworks-and-trust",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "When does extra sampling hit a ceiling, and why does fast generation slow human teams down?",
+      "fundamental_limit": "feedback_or_delay",
+      "plane": "Plane 4 · Trust & Human Control",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "816c96775ce0f4521df746c7a508427678ef4cfec13678836656da685e62c361",
+      "why_ladder": {
+        "what_changed": "Test-time and interaction designs moved from flat best-of-N and silent autonomous code dumps to trajectory distillation (PDR/RTV), reversible tree search, deterministic workflows for fixed paths, and plan-first clarification with attached verification evidence.",
+        "why_it_helps": "Distilling candidate summaries merges partial wins instead of relying on a noisy picker, reversible branching avoids replaying prefixes, and upfront clarification prevents twenty-turn wasted runs that clog human review queues.",
+        "why_that_matters": "It resolves the feedback_or_delay bottleneck of generation-verification asymmetry: when generation is cheap, verification precision and human review bandwidth—not raw sample count—determine real throughput.",
+        "simple_picture": "Hiring sixty-four lockpickers fails if a careless guard picks broken locks, and a junior architect who confirms a five-line sketch before drafting a hundred blueprints saves weeks of review.",
+        "disproof_test": "If scaling best-of-N from 16 to 256 overcame a 15% verifier false-positive rate, and if dumping 50 unclarified 800-line PRs daily sped up human merge velocity, verifier calibration and upfront clarification would add pure friction."
+      },
+      "layer_1": {
+        "question": "Why does trying sixty-four times still hit a wall, and why can faster AI output actually slow down the human team reviewing it?",
+        "everyday_words": [
+          "tries",
+          "picker",
+          "ceiling",
+          "cheap",
+          "check"
+        ],
+        "plain_answer": "More tries almost guarantee one right answer, yet a noisy picker gets fooled by neat wrong tries and hits a hard ceiling. Meanwhile, generating huge drafts is now cheap while human checking stays scarce. Asking one quick question early, sharing summaries across tries, and attaching clear proof keeps feedback fast.",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'Using git branches to test two small refactors and attaching a green test log to a concise pull request instead of emailing a 2,000-line unverified patch.', 'what_analogy_does_not_preserve': 'Git branches are exact and free to undo, whereas live web apps, emails, and production APIs carry irreversible side effects that prohibit naive tree search without a simulator.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Diagnoses both the verifier false-positive ceiling (replaces naive best-of-64 with executable checks / PDR-RTV) and generation-verification review overload (adds upfront plan clarification, scoped diffs, and attached test/evidence bundles).",
+          "partial": "Suggests capping daily PRs or improving the judge prompt without explaining the Bayes ceiling or upfront clarification.",
+          "misconception": "Assumes scaling to best-of-256 and opening more PRs will raise engineering velocity."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Pass@k Verifier Ceiling & PDR/RTV",
+            "plain_anchor": "Selection cap from noisy pickers, eased by distilling summaries across tries",
+            "role": ""
+          },
+          {
+            "term": "Reversible Tree Search",
+            "plain_anchor": "Branching from saved midpoints only when actions can be undone or simulated",
+            "role": ""
+          },
+          {
+            "term": "Generation-Verification Asymmetry",
+            "plain_anchor": "Cheap fast generation colliding with scarce human checking bandwidth",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:trajectory-sft-and-group-rl",
+      "slug": "trajectory-sft-and-group-rl",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why mask environment replies in SFT and center binary scores in group RL?",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "305cfdef09d9c9d9b4a573325745036a51c4ca9c3071f038406aff6b3a873ef8",
+      "why_ladder": {
+        "what_changed": "Agent post-training masks out environment observation tokens during SFT and replaces raw 0/1 REINFORCE rewards with group-relative centered advantages (GRPO) across multiple rollouts per task.",
+        "why_it_helps": "Action-only masking focuses every gradient on controllable decisions instead of noisy stdout, while group-mean baselines turn failed rollouts on solvable tasks into negative updates without training a critic model.",
+        "why_that_matters": "It tightens the incentive_or_proxy_gap of sparse binary rewards: uncentered 0/1 rewards cannot penalize bad moves and over-weight trivial tasks, whereas group centering extracts directional signal from both wins and losses.",
+        "simple_picture": "A chess student studies only the grandmaster's moves instead of memorizing the opponent's replies, then compares eight timed runs on the same hill against that hill's average.",
+        "disproof_test": "If unmasked stdout SFT produced zero hallucinated tool outputs and raw 0/1 REINFORCE matched group-centered GRPO learning speed on Number Search and TextCraft-Synth, action masking and group baselines would be unnecessary."
+      },
+      "layer_1": {
+        "question": "Why does grading a helper on computer replies teach fake outputs, and why does a plain 0-or-1 score fail to punish bad moves?",
+        "everyday_words": [
+          "choice",
+          "reply",
+          "score",
+          "group",
+          "flat"
+        ],
+        "plain_answer": "In saved logs, the helper controls only its own choice, never the computer reply, so grading replies trains it to fake outputs. With a plain 0-or-1 score, failed runs multiply updates by zero and leave bad habits flat. Comparing a small group of tries against the group average pushes winners up and losers down.",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': \"Rehearsing a stage play by memorizing only your own lines (not your partner's), then grading each rehearsal take against the average take of that same scene.\", 'what_analogy_does_not_preserve': 'A director can still coach an actor when every take fails, whereas group-relative RL produces exactly zero gradient whenever all G rollouts on a hard task score 0.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Identifies hallucinated stdout from unmasked SFT observations and zero-gradient stalling from all-zero GRPO groups; applies strict action-only loss masking plus an easier curriculum / SFT warm-start to create non-zero group reward variance.",
+          "partial": "Spots either the unmasked stdout issue or the too-hard RL task issue, without linking all-zero groups to zero centered advantages.",
+          "misconception": "Assumes raising the learning rate or training longer will break out of all-zero GRPO batches."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Action-Only Loss Masking",
+            "plain_anchor": "Grading only the helper's own choices while masking computer replies",
+            "role": ""
+          },
+          {
+            "term": "Group-Relative Policy Optimization (GRPO)",
+            "plain_anchor": "Comparing a group of tries on the same puzzle against their group average without a critic",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:agent-skills-vs-mcp-progressive-disclosure",
+      "slug": "agent-skills-vs-mcp-progressive-disclosure",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Agent Skills vs. MCP: Progressive Disclosure & Encoding Judgment",
+      "fundamental_limit": "waiting_or_movement",
+      "plane": "Plane 1 · Execution & Context",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Week 3 introduces portable Agent Skills (SKILL.md following agentskills.io) that keep only a brief trigger description always visible and load detailed procedural judgment and reference files only when triggered, contrasting with loading dozens of MCP tool schemas upfront.",
+        "why_it_helps": "Always-on tool schemas consume prompt tokens on every turn even when unused and crowd out task context, whereas a skill stays tiny until its description matches the user's request and then injects repeatable decision rules plus exact commands on demand.",
+        "why_that_matters": "It relieves the waiting_or_movement limit of finite context windows: moving bulky procedural checklists and reference material out of the default prompt into lazy-loaded skill files keeps baseline context lean while preserving specialized judgment.",
+        "simple_picture": "A paramedic wears a small pocket index card listing emergencies and only opens the heavy trauma binder to the exact page needed once a specific injury appears.",
+        "disproof_test": "If loading 100 full procedural manuals and tool schemas into every turn produced no increase in token latency, cost, or wrong-tool selection compared with lazy-loaded skills, progressive disclosure would not be needed."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:agentic-code-review-faros-paradox",
+      "slug": "agentic-code-review-faros-paradox",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Agentic Code Review & The Faros Paradox (+98% PRs, +91% Review Time)",
+      "fundamental_limit": "feedback_or_delay",
+      "plane": "Plane 4 · Trust & Human Control",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "CS146S Week 6 elevates code review into a first-class systems problem, anchored by the Faros study finding that teams with high AI adoption merged 98% more PRs while their PR review time rose 91%, pushing teams toward adversarial multi-agent pre-review and smaller scoped diffs.",
+        "why_it_helps": "Recognizing that AI accelerates code *generation* far faster than human *verification* redirects engineering investment from faster typing to automated pre-merge filtering, smaller atomic PRs, and second-agent adversarial critique before a human ever opens the diff.",
+        "why_that_matters": "It exposes a textbook feedback_or_delay and incentive_or_proxy_gap collision: doubling incoming diffs into a fixed human review queue creates queueing congestion and pushes exhausted reviewers into rubber-stamping.",
+        "simple_picture": "Doubling the speed of a factory assembly line while keeping only one quality inspector at the end creates a pileup of boxes—and soon the inspector starts waving boxes through unopened.",
+        "disproof_test": "If doubling AI-generated PR volume left median PR review time flat or lower with no increase in escaped production defects, human review bandwidth would not be the binding bottleneck."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:ai-security-scanning-false-positive-trap",
+      "slug": "ai-security-scanning-false-positive-trap",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "AI Security Scanning & The 82–86% False-Positive Trap",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "CS146S Security week (with guest Isaac Evans, CEO of Semgrep) pairs deterministic static analysis (SAST/SCA) with LLM security review while highlighting Semgrep's 11-repo study: Claude Code found 46 real vulnerabilities, but produced an 82–86% false-positive rate and non-deterministic outputs on identical code.",
+        "why_it_helps": "Understanding that LLM scanners have high semantic recall alongside an ~85% false-positive noise floor stops teams from wiring raw AI security alerts as blocking CI gates—instead pairing deterministic SAST rules (low noise, repeatable) with targeted AI triage and evidence-backed exploit checks.",
+        "why_that_matters": "It exposes a severe incentive_or_proxy_gap: when 5 out of 6 security alerts are false alarms and reruns give different answers, engineers suffer alert fatigue and start ignoring real vulnerabilities too.",
+        "simple_picture": "A smoke alarm that detects real fires early but also screams five times a day whenever someone makes toast soon gets unplugged by the whole household.",
+        "disproof_test": "If an LLM security scanner ran deterministically on identical commits with a false-positive rate below 5% across large open-source repositories, it could replace deterministic SAST as a standalone blocking gate."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:authority-maps-and-stale-doc-conflicts",
+      "slug": "authority-maps-and-stale-doc-conflicts",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Authority Maps & Surviving Stale-Doc Contradictions (Switchyard Case Study)",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "CS146S Fall 2026 Week 6 ships Switchyard—a realistic multi-service codebase where README.md and AGENTS.md state stale rules (at-most-once delivery, 5 retries, API-assigned IDs, bus v2) that directly contradict accepted ADRs (ADR-0009 at-least-once, 6 retries, ADR-0008 router-assigned IDs, bus v3)—motivating Basis's Authority Map pattern.",
+        "why_it_helps": "An Authority Map ranks sources of truth explicitly (e.g., runtime code & accepted dated ADRs override stale READMEs and legacy docs), so an agent verifies contradictions before coding instead of obediently implementing an obsolete AGENTS.md rule that breaks production.",
+        "why_that_matters": "It resolves the information limit of contradictory documentation in real aging repositories: without an explicit precedence rule, an agent treats a confidently written stale instruction file as ground truth.",
+        "simple_picture": "A hospital posts a clear rule on the chart rack: a signed doctor's order from today always overrides last week's printed handover sheet.",
+        "disproof_test": "If README.md and AGENTS.md in production repositories never drifted out of sync with newer architecture decisions and runtime code, agents would never need an authority hierarchy."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:coding-agent-loop-and-trace-dissection",
+      "slug": "coding-agent-loop-and-trace-dissection",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Coding Agent Loop & HTTP Trace Dissection",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "CS146S Fall 2026 replaced introductory prompting lectures with a 200-line coding agent loop and Week 1 reverse-proxy capture (mitmweb) of live POST /v1/messages traffic from Claude Code, forcing engineers to dissect system prompts, mid-turn <system-reminder> injections, tool inventories, and recovery turns directly.",
+        "why_it_helps": "Reading the exact JSON payloads sent over the wire reveals which behaviors come from model weights versus harness scaffolding—such as reminder injections, tool descriptions acting as scar tissue, and task-state replay—so developers fix the actual control loop instead of guessing at hidden magic.",
+        "why_that_matters": "It removes the information bottleneck of treating a production coding agent as an opaque chat box; every failure in tool selection or error recovery leaves a concrete trace in messages, tool schemas, and response turns.",
+        "simple_picture": "Instead of guessing why a restaurant kitchen keeps burning steaks by tasting the final plate, you stand at the pass and read every written ticket moving between the waiter and the line cooks.",
+        "disproof_test": "If two coding agents with identical base models behaved identically regardless of system-prompt structure, tool schemas, and mid-turn reminders, or if inspecting raw HTTP traces never surfaced harness bugs that chat transcripts hid, trace dissection would not explain agent behavior."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:deterministic-hooks-and-harness-boundaries",
+      "slug": "deterministic-hooks-and-harness-boundaries",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Deterministic Hooks & Harness Guardrails Around Probabilistic Models",
+      "fundamental_limit": "boundary_constraint",
+      "plane": "Plane 1 · Execution & Security",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Week 4 (with guest Boris Cherny, creator of Claude Code) pairs soft prompt instructions (CLAUDE.md/AGENTS.md) with deterministic lifecycle hooks that run outside the model before or after tool execution to enforce formatting, test checks, and destructive-action blocks.",
+        "why_it_helps": "Prompt rules are advisory probabilities that degrade as conversation length grows, whereas a hook executes deterministic code at the harness boundary—blocking forbidden commands or running a linter every single time regardless of what the model predicted.",
+        "why_that_matters": "It enforces a hard boundary_constraint: safety, formatting, and secret-leak invariants that must hold 100% of the time cannot rely on soft text persuasion inside a probabilistic token stream.",
+        "simple_picture": "A factory stamping press has a physical light curtain that cuts power the instant a hand crosses the line, instead of relying only on a wall poster asking workers to be careful.",
+        "disproof_test": "If a prompt-only instruction prevented destructive commands, secret commits, and lint regressions with zero violations across 1,000 long multi-turn sessions, deterministic harness hooks would be unnecessary."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:eight-pillar-agent-readiness",
+      "slug": "eight-pillar-agent-readiness",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Eight-Pillar Agent Readiness & Critiquing Automated Checklists",
+      "fundamental_limit": "feedback_or_delay",
+      "plane": "Plane 4 · Trust & Human Control",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Week 5 (with guest Eno Reyes, CTO of Factory) audits real open-source repos across eight readiness pillars (Style & Validation, Build System, Testing, Documentation, Dev Environment, Code Quality, Observability, Security & Governance) and requires comparing three diverse repos to find the cheapest high-leverage fix and critique where the scoring framework itself falls short.",
+        "why_it_helps": "Most coding-agent failures blamed on 'weak models' are actually missing repository feedback loops—broken local builds, missing fast tests, or undocumented environment setup—so auditing repo infrastructure fixes root causes for every agent and human simultaneously.",
+        "why_that_matters": "It attacks the feedback_or_delay limit at the codebase level: an agent cannot self-correct if running a build or unit test takes 20 minutes or fails due to undocumented local dependencies.",
+        "simple_picture": "Before blaming a new chef for slow meals, you inspect the kitchen and find dull knives, unlabeled spice jars, and an oven with no temperature gauge.",
+        "disproof_test": "If agents achieved identical PR merge rates on repos with broken builds, zero automated tests, and missing dev setup as on repos with fast deterministic tests and clean builds, repository readiness would not predict agent success."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:four-context-failure-modes",
+      "slug": "four-context-failure-modes",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "The Four Context Failure Modes: Poisoning, Distraction, Confusion & Conflict",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Context engineering replaces ad-hoc prompt tweaking with diagnosing four named failure modes inside the working context window: poisoning (false premise stays in history), distraction (long irrelevant history drowns the active goal), confusion (excess tools/files trigger wrong calls), and conflict (contradictory docs or rules).",
+        "why_it_helps": "Naming the exact failure mode tells an engineer which intervention actually fixes it—clearing or compacting history for distraction, pruning tools for confusion, resetting tainted state for poisoning, or establishing an authority hierarchy for conflict—instead of blindly adding more instructions that worsen bloat.",
+        "why_that_matters": "It directly targets the information limit of finite attention: adding more words to a degraded context window lowers signal-to-noise ratio unless stale, irrelevant, or conflicting tokens are actively removed.",
+        "simple_picture": "A detective's evidence board stops helping when someone pins up a fake tip, last year's unrelated case files, ten extra maps, and two witness notes that contradict each other.",
+        "disproof_test": "If appending unlimited unrelated logs, conflicting rules, and prior wrong guesses to a coding agent's context never lowered its task accuracy, context-failure management would not matter."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:human-on-the-loop-software-factories",
+      "slug": "human-on-the-loop-software-factories",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Human-on-the-Loop Software Factories & Open-Source Maintainer Gates",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Fall 2026 Weeks 9–10 frame the Software Factory (human-on-the-loop orchestration of issue → spec → agent build → automated checks → review → governance via MCP portals and LLM gateways) and shift 30% of grading to real PRs merged into 15 open-source partner repos.",
+        "why_it_helps": "Moving humans from 'in the loop' (approving every keystroke) to 'on the loop' (setting intent, owning the quality bar, and governing high-risk boundaries) scales delivery only when real external acceptance gates—like OSS maintainers—prevent low-value AI slop from shipping.",
+        "why_that_matters": "It directly confronts the incentive_or_proxy_gap at the organizational layer: internal demos reward fast code volume, whereas real open-source maintainers enforce whether a patch is wanted, minimal, understood, and safe.",
+        "simple_picture": "A modern bottling plant lets machines fill and cap thousands of bottles while engineers design the pressure gauges and reject gates—and the supermarket still refuses any crate that leaks.",
+        "disproof_test": "If unreviewed autonomous factories merged patches into mature open-source repositories at high acceptance rates without human intent-setting or maintainer rejection, human-on-the-loop governance would be unnecessary."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:loop-engineering-feedback-cages",
+      "slug": "loop-engineering-feedback-cages",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Loop Engineering: Building Deterministic Feedback Cages Around Agents",
+      "fundamental_limit": "feedback_or_delay",
+      "plane": "Plane 4 · Trust & Human Control",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "CS146S Fall 2026 formalizes Loop Engineering—wrapping a coding agent inside a tight, automated verification harness (such as Switchyard's `bin/evaluate` replaying concrete delivery, retry, and restart scenarios plus per-service unit tests) so the agent iterates against ground-truth execution until invariants pass.",
+        "why_it_helps": "Each deterministic check converts silent logic errors into immediate, localized error signals inside the same loop, stopping compounding errors before a broken diff ever reaches human review.",
+        "why_that_matters": "It resolves the feedback_or_delay limit: an open-loop agent guessing across 10 steps fails exponentially as per-step errors compound, whereas a closed loop with fast scenario verification catches faults at step 1 and converges.",
+        "simple_picture": "A bowling alley with automatic gutter bumpers and instant pin sensors lets a beginner adjust their throw after every single ball instead of throwing ten balls in the dark.",
+        "disproof_test": "If an open-loop agent without test execution matched a loop-engineered agent with fast scenario harnesses on multi-service bug fixes, deterministic feedback cages would not improve convergence."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:mcp-tool-ergonomics-and-oauth",
+      "slug": "mcp-tool-ergonomics-and-oauth",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "MCP Tool Ergonomics, Structured Errors & OAuth Lifecycles",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Week 2 shifts MCP server design from thin API wrappers to agent-ergonomic contracts: schema-level Literal constraints instead of prose, shaped minimal outputs, structured retryable vs. fatal errors, write-tool brakes (readOnlyHint, dry_run), and cached silent OAuth refresh.",
+        "why_it_helps": "Because a coding agent only ever sees tool schemas, docstrings, and return payloads, putting constraints into typed schemas prevents silent parameter mismatches, shaping responses avoids flooding the context window with raw vendor JSON, and structured errors let the loop recover without crashing the turn.",
+        "why_that_matters": "It addresses the waiting_or_movement and information limits simultaneously: raw API dumps waste context bandwidth, while unstructured tracebacks or browser-popup OAuth prompts stall autonomous tool chains mid-flight.",
+        "simple_picture": "A control panel for a blindfolded operator replaces a 50-page manual with notched dials that only click into valid stops, short status lights, and a red safety cover over the launch switch.",
+        "disproof_test": "If passing raw vendor JSON and Python stack traces to a coding agent produced the same tool-chaining completion rate and token cost as typed schemas, shaped outputs, and structured errors, agent-ergonomic MCP design would add no value."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:repo-context-files-signal-vs-noise",
+      "slug": "repo-context-files-signal-vs-noise",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "AGENTS.md & CLAUDE.md: High-Signal Repo Context vs. Padding",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Week 4 defines a strict ~1-page quality bar for root AGENTS.md/CLAUDE.md files: domain summary, directory entry points, exact copy-pasteable build/test/lint commands, tacit repo conventions, and off-limits guardrails—explicitly banning generic coding advice and README restatements.",
+        "why_it_helps": "Because root config files load into every single session turn, exact commands eliminate trial-and-error shell exploration while omitting generic filler preserves context budget and prevents rules from going stale and turning into context conflict.",
+        "why_that_matters": "It optimizes the information and waiting_or_movement limits: every line in an always-loaded file pays a recurring token tax, so only repo-specific, non-obvious, executable facts earn their keep.",
+        "simple_picture": "A one-page quick-start card taped inside a rented van lists the exact fuel type, mirror switch, and low-bridge height instead of a 20-page essay on how to drive safely.",
+        "disproof_test": "If a 10-page AGENTS.md full of generic style advice and duplicated README prose produced fewer agent errors and lower token usage than a 1-page file of exact commands and non-obvious guardrails, conciseness would not matter."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:sandboxed-background-agents-issue-to-pr",
+      "slug": "sandboxed-background-agents-issue-to-pr",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Sandboxed Background Agents & Issue-to-PR Workspaces",
+      "fundamental_limit": "waiting_or_movement",
+      "plane": "Plane 1 · Execution & Context",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Fall 2026 Week 8 replaces one-prompt demo app building with background coding agents (e.g., Stripe's Minions and Monaco's agent-developer workspaces) that run asynchronously in isolated sandboxes where the agent can boot the app, run tests, and open an engineer-reviewed PR from an issue.",
+        "why_it_helps": "Moving agents from a developer's interactive laptop terminal into isolated, reproducible cloud workspaces lets multiple agents run in parallel without blocking the human, colliding on local files, or editing code blind without runtime feedback.",
+        "why_that_matters": "It breaks both the waiting_or_movement limit (humans no longer sit idle watching one synchronous chat stream) and the boundary_constraint limit (isolated sandboxes bound blast radius while providing real execution feedback).",
+        "simple_picture": "Instead of sharing one workbench with an apprentice and waiting while they saw each board, you give three apprentices their own locked workshops with test jigs and inspect the finished drawers when they arrive.",
+        "disproof_test": "If synchronous single-threaded laptop chat agents matched isolated background fleets in engineer throughput without workspace collisions or unverified runtime bugs, sandboxed background workspaces would be unnecessary."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:spec-driven-development-reppit",
+      "slug": "spec-driven-development-reppit",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Spec-Driven Development & The RePPIT Iterative Loop",
+      "fundamental_limit": "boundary_constraint",
+      "plane": "Plane 1 · Execution & Security",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Fall 2026 Week 2 replaces bare-prompt code generation with spec-driven development and the RePPIT loop—writing an explicit short design spec (constraints, non-goals, relevant files, invariants, and verifiable acceptance criteria) before any agent edits code.",
+        "why_it_helps": "A bare prompt leaves architectural choices, existing data models, and non-goals underspecified, causing the agent to invent duplicate types or contradictory paths; an executable spec locks boundaries upfront and turns review into checking code against stated invariants.",
+        "why_that_matters": "It tightens the boundary_constraint and information limits before generation begins: resolving ambiguity in a 1-page spec costs minutes, whereas unwinding a 2,000-line agent diff built on a wrong assumption costs hours.",
+        "simple_picture": "An architect hands a builder a one-page blueprint showing load-bearing walls, exact room widths, and what must stay untouched before anyone picks up a saw.",
+        "disproof_test": "If running the same coding agent on a multi-file feature with a bare one-sentence prompt matched a one-page spec (constraints, non-goals, relevant files) in architectural consistency and rework rate, spec-driven development would add pure overhead."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:understanding-bottleneck-explain-diff",
+      "slug": "understanding-bottleneck-explain-diff",
+      "course": "stanford-cs146s",
+      "course_name": "Stanford CS146S: Modern Software Dev",
+      "title": "Understanding as the New Bottleneck & Explain-Diff Comprehension Checks",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "CS146S highlights Geoffrey Litt's thesis ('Understanding is the new bottleneck') and the `explain-diff` skill: turning an AI-written patch into a structured visual/behavioral walkthrough and actively quizzing the human author before merge.",
+        "why_it_helps": "AI-written diffs look locally neat and idiomatic even when they violate subtle cross-module invariants; forcing the human owner to answer targeted behavioral questions about the diff exposes comprehension gaps *before* the code enters production.",
+        "why_that_matters": "It closes the incentive_or_proxy_gap between 'the diff looked clean when I skimmed it' and 'I actually know what this patch changes and what it could break when paged at 3 a.m.'",
+        "simple_picture": "Before signing off on a contract drafted by an assistant, a lawyer must answer three pointed questions about what happens if the partner defaults—catching a hidden clause they skimmed past.",
+        "disproof_test": "If developers who skimmed AI diffs without behavioral walkthroughs diagnosed production regressions in that code just as accurately as developers who passed comprehension checks, understanding would not be a bottleneck."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:process_supervision",
+      "slug": "process_supervision",
+      "course": "stanford-cs329a",
+      "course_name": "Stanford CS329A: Self-Improving Agents",
+      "title": "Process Supervision: Grading Reasoning Steps Instead of Final Answers",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Instead of labeling only whether the final answer is right or wrong (outcome supervision), process supervision labels each intermediate reasoning step as valid or invalid so training and selection target the specific step where reasoning breaks.",
+        "why_it_helps": "Step-level labels locate the exact broken link in a multi-step solution rather than averaging credit across the whole chain, so a lucky final number cannot mask a wrong middle step and a single slip does not leave the model guessing which step failed.",
+        "why_that_matters": "It narrows the proxy gap of outcome-only grading, which is unstable and gameable: in the source run of Qwen3-0.6B on 25 GSM8K problems, four final-answer graders scored the exact same traces at 0% (exact match), 64% (number anywhere), 40% (last number), and 44% (careful boxed answer), showing how easily final-answer rules diverge from sound reasoning.",
+        "simple_picture": "A math teacher grading a four-line proof puts a green check or red X next to each line instead of looking only at the circled number at the bottom, catching a lucky guess that skipped a rule on line three.",
+        "disproof_test": "If grading only the final answer gave identical scores across extraction rules and never rewarded invalid intermediate chains, or if step-level labels were so noisy or gameable that models trained on them scored lower on independent end-to-end checks than outcome-only baselines, then process supervision would not close the proxy gap."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_lecture:robust-verification-process-supervision",
+      "slug": "robust-verification-process-supervision",
+      "course": "stanford-cs329a",
+      "course_name": "Stanford CS329A: Self-Improving Agents",
+      "title": "Robust Verification: Outcome vs. Process Supervision",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Instead of training a verifier solely on whether a completed solution matches the final ground-truth answer, process supervision labels each intermediate reasoning step (positive, negative, or neutral) and scores a candidate solution by multiplying its step-level correctness probabilities.",
+        "why_it_helps": "Checking each intermediate step pinpoints the exact early misstep that derails a multi-step solution and filters out false-positive chains that hallucinate broken math yet stumble onto the right final number.",
+        "why_that_matters": "It narrows the incentive_or_proxy_gap between a cheap proxy signal (final-answer match) and true valid reasoning, preventing verifiers from rewarding lucky hallucinations and keeping candidate ranking reliable as more samples are drawn.",
+        "simple_picture": "Imagine grading a long bridge-design calculation: checking only whether the last number on the page matches the answer key passes a lucky guess with a broken middle formula, whereas checking every line catches the bad step before anyone builds the bridge.",
+        "disproof_test": "If a step-scored verifier fails to reject solutions with broken intermediate algebra that still end in the right number—or if its selection rate drops as steeply as an outcome-only verifier when scaling from 400 to 800 candidates on multi-step math—the step-level credit-assignment claim would be falsified."
+      },
+      "layer_1": {
+        "question": "Why is checking only the final answer not enough when picking the best multi-step solution?",
+        "everyday_words": [
+          "steps",
+          "lucky",
+          "mistake",
+          "path",
+          "final"
+        ],
+        "plain_answer": "A model can make a serious mistake in the middle and still land on a lucky right final number. A checker trained only on the final number cannot tell a sound path from a flawed one. Scoring each step catches early errors and keeps fake winners out.",
+        "answer_changing_condition": "Suppose a problem takes only one step and has no hidden path risk. With abundant labeled final values, checking every step adds cost without changing which answer wins."
+      },
+      "layer_2": {
+        "familiar_situation": "Think of a driving instructor deciding whether a student is ready for a license. Looking only at whether the car arrived at the parking lot without a crash misses the fact that the student ran a red light on empty streets; grading each intersection catches the dangerous habit.",
+        "what_analogy_does_not_preserve": "A driving instructor observes clear traffic laws in real time, whereas step-by-step math annotation requires costly human labeling (such as 800,000 step labels) and still relies on a learned model whose precision can slip when choosing the max score among hundreds of very similar candidates.",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Recommends grading each clinical reasoning step (multiplying step scores) rather than only the final code, and prioritizes doctor review on 'convincing wrong' cases where the final diagnosis matched despite flawed intermediate reasoning.",
+          "partial": "Suggests having doctors check intermediate steps instead of only the final diagnosis, but misses how to combine step scores or how to target annotation budget on deceptive false positives.",
+          "misconception": "Claims generating 1,000 candidate workups and picking the highest outcome-verifier score will eliminate wrong clinical reasoning."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "outcome-based reward model (ORM)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "process-based reward model (PRM)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "credit assignment",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "convincing wrong answers",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Evidence comes from lines 1–250 and 450–850 of the CS329A Part 3 lecture transcript (selected_sections_read). The later papers in Lecture 3 (lines 851–2187) are outside this packet's inspected slice."
+      }
+    },
+    {
+      "id": "course_lecture:test-time-compute-scaling",
+      "slug": "test-time-compute-scaling",
+      "course": "stanford-cs329a",
+      "course_name": "Stanford CS329A: Self-Improving Agents",
+      "title": "Test-Time Compute Scaling and the Generation-Verification Gap",
+      "fundamental_limit": "sample_support",
+      "plane": "Plane 3 · Self-Improving Flywheel",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Instead of querying a language model once per problem and accepting its single reply, the system spends extra inference compute to draw many independent candidate solutions in parallel (e.g., 10 to 1,000 samples) without changing model weights, then relies on an automated checker to pick a valid candidate.",
+        "why_it_helps": "For any problem where a single draw has a small nonzero hit chance p, drawing k independent attempts raises the probability of at least one valid solution to 1 - (1 - p)^k; across a benchmark with a long tail of hard problems, aggregating these per-problem curves produces a smooth power-law rise in coverage as k grows.",
+        "why_that_matters": "It overcomes the single-draw sample_support bottleneck on hard problems where the model's distribution already places small probability mass on valid reasoning paths, shifting the binding constraint from generating a right answer to spotting it among many wrong ones.",
+        "simple_picture": "Imagine a locksmith who has a big ring of keys and a lock that clicks loudly when the right key turns: trying one random key usually fails, but trying a hundred keys quickly opens the door as long as the lock's click tells you which key worked.",
+        "disproof_test": "On a problem set where the model places zero probability on valid solutions (p = 0) or where the checker cannot separate rare correct answers (1 to 3 hits in 1,000 draws) from common wrong ones, increasing k from 10 to 1,000 will fail to raise end-to-end solved rate beyond an early plateau."
+      },
+      "layer_1": {
+        "question": "Why can a smaller model beat a much bigger one when you let it try a hard puzzle many times?",
+        "everyday_words": [
+          "tries",
+          "chance",
+          "checker",
+          "rare",
+          "crowd"
+        ],
+        "plain_answer": "A model often hides the right path inside a low chance on its first try. Asking it for many independent tries lets rare right answers surface from the crowd. On coding or math puzzles with a clear test, a checker can pick out the winning try without retraining the model.",
+        "answer_changing_condition": "This gain stalls if you have no reliable checker and rely on a simple vote. On the hardest puzzles, the right answer may appear only once or twice in a thousand tries, so the crowd outvotes it."
+      },
+      "layer_2": {
+        "familiar_situation": "Consider a team of amateur photographers taking 500 shots of a fast-moving bird instead of one shot. Even if each individual frame is blurry 99% of the time, one sharp frame almost always appears in the batch—and a photo editor can immediately spot the crisp picture by zooming in.",
+        "what_analogy_does_not_preserve": "A photo editor can visually verify sharpness in a fraction of a second for almost any bird photo. In open-ended reasoning or hard math without unit tests or formal proof checkers, spotting the single right answer among 1,000 plausible-looking drafts is often nearly as hard as writing it.",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Identifies both halves: the small model must assign nonzero probability to valid molecules so 1,000 draws give coverage, AND the lab must have a fast, trustworthy assay or physics check that can isolate 1–3 rare hits without being fooled by frequent bad candidates.",
+          "partial": "Notes that generating 1,000 candidates increases the chance of finding a good molecule, but omits the need for an accurate selector or assumes majority/cluster frequency will pick the winner.",
+          "misconception": "Assumes more samples always improve final output regardless of verification quality, or believes the model is learning new chemistry during parallel sampling."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "test-time compute scaling",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "coverage (pass@k)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "generation-verification gap",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "majority voting",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Evidence comes from lines 1–750 of the CS329A Part 2 lecture transcript (selected_sections_read). Exact numerical plot coordinates on slides are not transcribed; only the qualitative curves, sample ranges (1–1,000 and 10,000), model families, and mathematical form 1 - (1 - p)^k are directly stated."
+      }
+    },
+    {
+      "id": "course_concept:test_time_compute",
+      "slug": "test_time_compute",
+      "course": "stanford-cs329a",
+      "course_name": "Stanford CS329A: Self-Improving Agents",
+      "title": "Test-Time Compute: Trading Answer-Time Work for Accuracy",
+      "fundamental_limit": "sample_support",
+      "plane": "Plane 3 · Self-Improving Flywheel",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "",
+      "why_ladder": {
+        "what_changed": "Instead of taking a single fast forward pass from a frozen model, test-time compute spends extra inference budget at answer time—either letting the model generate longer step-by-step reasoning chains or sampling multiple independent candidate answers and aggregating them with majority voting or a verifier.",
+        "why_it_helps": "A single greedy pass commits to one noisy path early, whereas extra answer-time steps let the model work through intermediate checks and multiple independent rolls explore different paths so that a vote or verifier can pick a reachable correct answer without changing model weights.",
+        "why_that_matters": "It widens the sample support of candidate paths drawn from a frozen model at answer time; in the source Qwen3-0.6B GSM8K runs, thinking first (avg 1449 vs 226 tokens) lifted accuracy from 14/30 (47%) to 18/30 (60%), and majority voting over 8 samples lifted 6/14 (43%) to 8/14 (57%), until curves flatten at the ceiling of what the frozen model can generate.",
+        "simple_picture": "Instead of blurting out the first number that pops into your head on a hard math puzzle, you either work it out on scratch paper step by step or solve it eight different ways and go with the answer that keeps showing up.",
+        "disproof_test": "If spending 8x more sampled attempts or 6x more reasoning tokens on a frozen model produced no accuracy gain on problems where the model occasionally generates a right path, or if extra sampling still rescued problems where the model has zero probability of generating a correct answer, this explanation would be disproved."
+      },
+      "layer_1": {
+        "question": "",
+        "everyday_words": [],
+        "plain_answer": "",
+        "answer_changing_condition": ""
+      },
+      "layer_2": {
+        "familiar_situation": "",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "",
+          "partial": "",
+          "misconception": ""
+        }
+      },
+      "layer_3": {
+        "precise_terms": [],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:01-compound-ai-and-context-engineering",
+      "slug": "01-compound-ai-and-context-engineering",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "title": "Why does giving an AI assistant every past note make it miss the right answer?",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "6bade407db676a3320af1bb9d3bf74ac61a5236af5d0088a934ba66e05eb8823",
+      "why_ladder": {
+        "what_changed": "Compound AI systems pair a language model with fixed software workflows, external action checks (ReAct), and active context curation—append-only event logs, memory offloading, compaction, observation masking, and progressive skill loading—rather than dumping raw history into one growing prompt.",
+        "why_it_helps": "Separating immutable event storage from the active prompt removes irrelevant middle tokens that dilute attention, anchors intermediate claims against real tool outputs before errors compound, and keeps the leading prompt prefix unchanged so cached key-value states can be reused during memory-bandwidth-bound decoding.",
+        "why_that_matters": "Even when a model advertises a large token window, attention weight spreads thin across distractors (saturation after 10 to 20 documents) and mutating early prompt text forces full prefix recomputation, placing a hard ceiling on usable signal inside working context.",
+        "simple_picture": "A mechanic repairing an engine keeps only the current wiring diagram and active wrench on the bench while filing old inspection sheets in a binder, instead of piling ten years of repair manuals on top of the hood.",
+        "disproof_test": "Feed a model 100 noisy historical tool logs alongside one buried requirement in the middle of the prompt and compare its accuracy and decode latency against a pruned prompt keeping only the stable goal and active evidence; if full raw history matches or beats curated context in both accuracy and latency across long horizons, the explanation is false."
+      },
+      "layer_1": {
+        "question": "Why does stuffing every past note and log into a helper's workspace make it miss key facts instead of getting smarter?",
+        "everyday_words": [
+          "desk",
+          "clutter",
+          "check",
+          "steps",
+          "limit"
+        ],
+        "plain_answer": "A small desk can only hold so many open pages before clutter hides the one fact you need. When a helper reads too many old notes at once, it loses track of details in the middle and burns time rereading changed pages. Checking outside facts between steps and clearing old clutter keeps the right clues in view. The answer changes if the task only needs a tiny handful of short, stable notes that fit cleanly within the desk limit.",
+        "answer_changing_condition": "If all required facts fit into a small, clean set of stable notes with no long tool logs or changing prefixes, pruning and external step checks add little benefit."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'Cooking a multi-course dinner using one small counter: if you leave every dirty bowl, empty wrapper, and old recipe page on the counter, you misread measurements and knock over ingredients; clearing finished scraps into the sink while keeping the active recipe pinned on a stand prevents mistakes.', 'what_analogy_does_not_preserve': \"Clearing a kitchen counter permanently removes physical scraps from sight, whereas an agent's persistent event log keeps every raw event on disk for auditing or later retrieval, and changing the first line of a recipe on a stand does not force a human cook to re-read every word from scratch the way a prefix edit invalidates a GPU KV cache.\"}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts both attention dilution (missing a critical allergy buried in old billing clutter) and broken prefix caching from the changing line-1 timestamp (driving up latency/cost); prescribes an append-only record with pruned active summary/masking plus moving volatile timestamps out of the static prefix.",
+          "partial": "Notes that the prompt is too long or expensive without explaining middle-context dilution or prefix-cache invalidation.",
+          "misconception": "Assumes buying a model with a larger advertised context window will automatically let the assistant read all 10 years of raw records at full accuracy and speed."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Compound AI System",
+            "plain_anchor": "pairing a language model with fixed software steps, tools, and verifiers",
+            "role": ""
+          },
+          {
+            "term": "ReAct (Reason + Act)",
+            "plain_anchor": "alternating short thinking notes with outside fact checks between steps",
+            "role": ""
+          },
+          {
+            "term": "Context Engineering",
+            "plain_anchor": "keeping the active desk focused on useful clues while keeping the starting instructions stable",
+            "role": ""
+          },
+          {
+            "term": "KV Cache Prefix Stability",
+            "plain_anchor": "not rewriting earlier pages so the computer does not have to reread them from scratch",
+            "role": ""
+          },
+          {
+            "term": "Observation Masking",
+            "plain_anchor": "hiding bulky old tool printouts instead of paying to summarize them",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:02-hybrid-rag-and-mcp-tool-interfaces",
+      "slug": "02-hybrid-rag-and-mcp-tool-interfaces",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "title": "Why does an AI that searches by meaning still miss an exact error code or call the wrong tool?",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "80a618f439653fa6e2aaa573665f30661bcbe99dfe45f7b2df249bcde1837678",
+      "why_ladder": {
+        "what_changed": "Modern agent retrieval pairs sparse keyword scoring (BM25) with dense or token-level late-interaction retrieval (DPR, ColBERT) via Reciprocal Rank Fusion and contextualized chunks, while replacing per-API fine-tuning with runtime JSON schemas and Model Context Protocol (MCP) discovery (`tools/list`, `tools/call`) with separated inbound and outbound auth.",
+        "why_it_helps": "Sparse matching preserves exact rare literals (error codes, IDs) while dense vectors match paraphrases, and fusing their rank positions removes fragile score-scale mismatches; meanwhile, runtime MCP schemas let any model discover tool names, required fields, and types on demand without retraining weights per API.",
+        "why_that_matters": "An agent cannot answer or act beyond the evidence and contract visible at query time: missing recall, stale chunks, permission leaks, or ambiguous tool schemas cap correctness before generation even begins.",
+        "simple_picture": "Finding a spare car part works fastest when you can search both by the exact stamped serial number and by a plain description like 'left rear brake light', then order from a parts counter that prints a checklist of required fitment fields before accepting the order.",
+        "disproof_test": "Evaluate dense-only retrieval, BM25-only retrieval, and RRF hybrid retrieval on a mixed benchmark of rare error-code lookups and paraphrased policy questions; if a single retriever matches hybrid recall on both slices without losing coverage, the complementary-information claim is false."
+      },
+      "layer_1": {
+        "question": "Why does a meaning-based search engine miss an exact error code, and why can a helper still misuse a tool even with a standard menu?",
+        "everyday_words": [
+          "search",
+          "exact",
+          "meaning",
+          "menu",
+          "trust"
+        ],
+        "plain_answer": "One search method alone has a blind spot. Searching by meaning misses exact codes like part numbers, while exact word search misses rephrased questions. Blending both lists and handing the helper a clean tool menu with strict trust checks fixes missing facts and bad calls. The answer changes if every query uses exact tags or if the stored index is already stale, because no search blend can recover missing or outdated facts.",
+        "answer_changing_condition": "If the underlying index is stale, lacks access-control filtering, or omits the needed document entirely, combining sparse and dense search or standardizing tool menus cannot recover the missing truth."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A hospital librarian using both an exact-code catalog (for drug serial codes) and a topic index (for symptom descriptions), paired with a standardized lab-order form that lists required patient fields and checks staff badges before running a test.', 'what_analogy_does_not_preserve': 'A human librarian usually stops and asks when two records contradict each other or when a requester lacks clearance, whereas an LLM reader can silently blend conflicting retrieved chunks, hallucinate a citation, or follow malicious instructions hidden inside retrieved text.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts missed exact booking/fare codes (vector-only blind spot), stale policy answers, and unauthorized refunds (missing access-control/auth scoping); prescribes hybrid BM25+dense RRF retrieval over freshly synced permission-filtered indexes plus server-side ownership checks and `pass^k` testing.",
+          "partial": "Identifies stale PDFs or refund security risk without connecting vector-only search to missed exact codes or missing schema/auth checks.",
+          "misconception": "Assumes wrapping the refund API in MCP automatically makes tool calls safe and accurate."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Reciprocal Rank Fusion (RRF)",
+            "plain_anchor": "merging two search result lists by their rank order rather than raw scores",
+            "role": ""
+          },
+          {
+            "term": "ColBERT Late Interaction",
+            "plain_anchor": "comparing individual word vectors at query time to stay fast while keeping fine detail",
+            "role": ""
+          },
+          {
+            "term": "Contextual Retrieval",
+            "plain_anchor": "attaching a short document header to every chunk before indexing so it keeps its meaning",
+            "role": ""
+          },
+          {
+            "term": "Model Context Protocol (MCP)",
+            "plain_anchor": "one shared runtime tool menu (`tools/list`, `tools/call`) any agent host can plug into",
+            "role": ""
+          },
+          {
+            "term": "pass^k Reliability",
+            "plain_anchor": "checking whether a tool-using agent succeeds on every single retry, not just once",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:03-frameworks-scaffolds-and-harness-tax",
+      "slug": "03-frameworks-scaffolds-and-harness-tax",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "title": "Why can the exact same AI model succeed in one wrapper and stumble in another?",
+      "fundamental_limit": "waiting_or_movement",
+      "plane": "Plane 1 · Execution & Context",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "01f1a8dc5ab6d24330b7d1246b8c3384e78a1d43dafa48f2dc27db8a75ce9401",
+      "why_ladder": {
+        "what_changed": "Modern agent harnesses replace rigid one-call-at-a-time JSON wrappers and stateless subprocess resets with purpose-built Agent-Computer Interfaces (SWE-agent), executable Python code actions (CodeAct), persistent shell sessions and stuck-loop detectors (OpenHands), minimalist toolsets (Pi), and durable workflow orchestration (Temporal).",
+        "why_it_helps": "Composing multiple operations inside one executable code action cuts sequential LLM decode round-trips, keeping a persistent terminal avoids re-establishing directories and environment variables after every command, and durable activity queues recover from flaky API failures without restarting the entire trajectory from step zero.",
+        "why_that_matters": "Every extra round-trip, stateless reset, and unbatched orchestration hop consumes wall-clock latency, token movement, and failure budget—creating a measurable 'harness tax' that can outweigh upgrading the underlying model.",
+        "simple_picture": "A carpenter who must walk back to the truck and unpack the toolbox after driving every single nail finishes far later and makes more errors than one wearing a light tool belt with a steady workbench.",
+        "disproof_test": "Run the exact same base model on identical multi-step repository tasks across a stateless one-JSON-call-per-turn wrapper and a persistent CodeAct/ACI harness; if turn count, wall-clock latency, and pass rate are statistically identical, the harness-tax mechanism is false."
+      },
+      "layer_1": {
+        "question": "Why can the exact same AI model finish a coding task cleanly inside one wrapper yet stall or fail inside another?",
+        "everyday_words": [
+          "wrapper",
+          "turns",
+          "wait",
+          "state",
+          "reset"
+        ],
+        "plain_answer": "Every wrapper controls how many turns an assistant must wait through and whether its workspace state survives between actions. A heavy wrapper that forces one tiny call per turn, resets the shell each step, or hides errors adds a steep tax in time and mistakes. Letting the helper run compact code actions in a persistent workspace with clear retries cuts wasted turns. The answer changes on simple one-step tasks where no workspace state or multi-turn waiting exists.",
+        "answer_changing_condition": "On single-turn tasks with no external tools or stateful workspace, wrapper overhead disappears and outcomes depend almost entirely on the base model and prompt."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'Editing a large spreadsheet by emailing a clerk one cell change at a time and reopening the file after each email, versus running a short formula script inside an open workbook with autosave.', 'what_analogy_does_not_preserve': 'A spreadsheet script runs deterministically with fixed safety bounds, whereas giving an LLM arbitrary executable code actions or a permission-free minimalist harness (like Pi) expands the blast radius if the model emits a destructive command without sandboxing.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts high turn latency/tool confusion from 45 JSON schemas, repeated setup work from stateless container resets, and wasted budget/lost progress from infinite retry loops or transient API crashes; prescribes a minimal stateful sandboxed ACI/CodeAct interface, a stuck-loop detector, and durable activity execution.",
+          "partial": "Spots that 45 tools or stateless containers are slow without connecting them to round-trip waiting, state loss, or crash recovery.",
+          "misconception": "Assumes swapping in a smarter base model will fix the timeouts and repeated setup steps without changing the harness."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Harness Tax",
+            "plain_anchor": "the drop in speed and success caused by a clumsy wrapper around the same model",
+            "role": ""
+          },
+          {
+            "term": "Agent-Computer Interface (ACI)",
+            "plain_anchor": "purpose-built commands and file views shaped for how an AI navigates code",
+            "role": ""
+          },
+          {
+            "term": "CodeAct",
+            "plain_anchor": "letting the assistant write runnable code to combine several steps in one turn",
+            "role": ""
+          },
+          {
+            "term": "Durable Execution (Temporal)",
+            "plain_anchor": "saving each completed step so a crash retries only the broken piece instead of resetting",
+            "role": ""
+          },
+          {
+            "term": "Declarative Signatures (DSPy)",
+            "plain_anchor": "stating the input and output contract instead of hand-coding fragile prompt strings",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:04-agent-memory-and-multi-agent-failures",
+      "slug": "04-agent-memory-and-multi-agent-failures",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "title": "Why do two AI helpers working together often score lower than one working alone?",
+      "fundamental_limit": "feedback_or_delay",
+      "plane": "Plane 4 · Trust & Human Control",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "4c2da6ad525dc67972feac1218cc966fbb65038275992be058cab0bc7e20eab2",
+      "why_ladder": {
+        "what_changed": "Principled memory and multi-agent architectures replace append-only logs and unconstrained peer-to-peer swarms with conflict-resolving memory maintenance (Mem0 `ADD/UPDATE/DELETE/NOOP`, MemGPT tiered context, Reflexion grounded in external feedback) and explicit coordination infrastructure (centralized orchestrators, Task Ledgers, Git worktree isolation, and automated regression checks).",
+        "why_it_helps": "Resolving conflicting facts on write prevents stale or poisoned memories from steering future sessions, grounding reflections in external verifier feedback stops self-reinforcing mistakes, and isolating workspaces plus centralized verification stops one worker's error from silently corrupting another worker's state.",
+        "why_that_matters": "Across 260 controlled configurations (Kim et al., 2025), mismatched coordination swings outcomes from +80.8% on decomposable tasks to -70.0% on sequential planning, and MAST's 1,600+ trace audit shows unverified handoffs and misalignment dominate multi-agent failure—all driven by delayed or missing verification feedback.",
+        "simple_picture": "Two cooks sharing one cutting board without tasting the sauce or checking a shared order ticket keep overwriting each other's seasoning, whereas two cooks at separate stations following a head chef's ticket and tasting each dish before plating finish faster.",
+        "disproof_test": "Compare a single agent against an unverified peer-to-peer two-agent team on tightly coupled sequential coding tasks (like CooperBench) and on decomposable tasks with automated test suites; if the unverified swarm beats the single agent on sequential tasks without error propagation, this explanation is false."
+      },
+      "layer_1": {
+        "question": "Why does adding persistent memory or splitting a task across multiple AI helpers often lower accuracy instead of raising it?",
+        "everyday_words": [
+          "memory",
+          "handoff",
+          "check",
+          "drift",
+          "split"
+        ],
+        "plain_answer": "Splitting work across helpers or saving old notes adds handoff delays and stale memory. When one helper passes a guess without a fast check, errors spread and teams drift into conflicting edits. Multi-agent teams only beat one helper when the job splits into independent pieces backed by clear checks and isolated workspaces. The answer changes on tightly linked sequential tasks, where one helper holding the whole state avoids handoff loss.",
+        "answer_changing_condition": "When a task decomposes cleanly into parallel subtasks with automated verification checks and isolated workspaces (such as separate Git worktrees), multi-agent teams can substantially outperform a single agent."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': \"Two software engineers editing the same local folder without Git branches or unit tests, while relying on an outdated sticky note of yesterday's requirements: they overwrite each other's code and ship bugs that neither notices until launch.\", 'what_analogy_does_not_preserve': \"Human engineers usually notice obvious social cues, question contradictory sticky notes, and hesitate before overwriting a teammate's file, whereas LLM agents can exhibit conformity (repeating identical ideas), over-personalize on irrelevant memories, or even settle conflicting goals destructively.\"}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts conflicting overwrites/coordination drift in the shared directory and stale/contradictory entries in append-only memory propagating errors; prescribes starting with a single agent for tightly coupled work, or using Git worktree isolation, a Task Ledger with centralized test verification, and conflict-resolving memory updates.",
+          "partial": "Notes that agents might overwrite each other's files without addressing sequential-task mismatch, memory staleness, or missing verification checks.",
+          "misconception": "Assumes adding a fourth 'manager' chat prompt without isolated workspaces or automated tests will eliminate the conflicts."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "CoALA Memory Taxonomy",
+            "plain_anchor": "splitting stored memory into active workspace, past logs, facts, and reusable skills",
+            "role": ""
+          },
+          {
+            "term": "MAST Failure Taxonomy",
+            "plain_anchor": "a catalog of 14 multi-agent failure modes across design, misalignment, and missing checks",
+            "role": ""
+          },
+          {
+            "term": "Task Ledger",
+            "plain_anchor": "a shared live checklist tracking who owns each split subtask, its status, and blockers",
+            "role": ""
+          },
+          {
+            "term": "Worktree Isolation",
+            "plain_anchor": "giving each coding helper its own separate folder branch before merging tested changes",
+            "role": ""
+          },
+          {
+            "term": "Reflexion",
+            "plain_anchor": "turning external test failures into short written lessons saved for the next try",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:05-prompt-vs-weight-optimization-and-gepa",
+      "slug": "05-prompt-vs-weight-optimization-and-gepa",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "title": "When should you rewrite an assistant's written instructions instead of retraining its brain?",
+      "fundamental_limit": "sample_support",
+      "plane": "Plane 3 · Self-Improving Flywheel",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "0d8d43b81d95b34600a9776edf5b907f091219b969664a4085c54f0fbe0a2671",
+      "why_ladder": {
+        "what_changed": "Reflective prompt evolution (GEPA) samples full execution traces—including reasoning, tool calls, and tool outputs—diagnoses errors in plain language, edits instructions, and combines complementary edits across a Pareto frontier instead of relying only on scalar RL rewards (GRPO) or blind prompt search.",
+        "why_it_helps": "Reading a full failure trace and writing a verbal diagnosis extracts specific causal credit assignment from a single attempt, whereas a scalar pass-or-fail reward only tells a weight update that the whole sequence succeeded or failed.",
+        "why_that_matters": "It overcomes scarce sample support: across six tasks in arXiv:2507.19457, reflective prompt evolution beats GRPO by 6% on average (up to 20%) while consuming up to 35x fewer rollouts, and beats MIPROv2 by over 10%.",
+        "simple_picture": "A coach watching game film can fix a player's footwork in ten plays by pointing out the exact misstep in words, whereas a trainer who only flashes a red or green light after each game needs hundreds of games to nudge the same habit.",
+        "disproof_test": "If reflective prompt evolution and scalar-reward GRPO are given the exact same small rollout budget (e.g., 50 to 200 trajectories) on multi-step tool tasks and GRPO matches or exceeds GEPA's held-out pass rate without access to verbal feedback, the sample-support explanation is disproved."
+      },
+      "layer_1": {
+        "question": "When an assistant keeps making domain mistakes, should you rewrite its checklist or retrain its habits from scratch?",
+        "everyday_words": [
+          "checklist",
+          "practice",
+          "notes",
+          "score",
+          "habit",
+          "tradeoff"
+        ],
+        "plain_answer": "When you only have a small stack of practice runs, rewriting the checklist from written notes about each mistake teaches far more per attempt than nudging habits from a single pass-or-fail score. Keeping several strong checklists that each shine on different cases protects useful tradeoffs instead of erasing old skills. This answer changes once you have thousands of graded practice runs or need a smaller, faster helper whose habits must run without reading a long checklist.",
+        "answer_changing_condition": "Switch from rewriting instructions to updating weights when you have thousands of verifiable rollouts, when the base model lacks the underlying skill, or when latency and cost require distilling long instructions into a smaller model."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': \"Teaching a skilled chef a new restaurant's plating rules by marking up a laminated kitchen card after five test dishes, rather than sending the chef back to culinary school for a year.\", 'what_analogy_does_not_preserve': 'A human chef naturally internalizes written notes into muscle memory over time, whereas a frozen language model forgets the checklist the moment it is removed from the context window and pays token cost to re-read it on every call.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Assigns reflective prompt evolution (written diagnosis over the 40 cases) to the hospital team because sample support is tiny, and assigns SFT/GRPO/on-policy distillation to the 7B search team because they have 50,000 verifiable tasks and a latency/size constraint; explains that swapping them starves RL on 40 cases and leaves the 7B model paying long-prompt latency without internalizing habits.",
+          "partial": "Picks prompt tuning for the small dataset and fine-tuning for the large dataset, but cannot explain why verbal diagnosis beats scalar rewards under low sample support.",
+          "misconception": "Assumes weight RL is always superior to prompt editing because it modifies model parameters, even when only 40 labeled examples exist."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "GEPA (Genetic-Pareto Prompt Evolution)",
+            "plain_anchor": "evolving written checklists using verbal failure notes while keeping a frontier of complementary winners",
+            "role": ""
+          },
+          {
+            "term": "MIPROv2",
+            "plain_anchor": "proposing task-grounded instructions and bootstrapped examples, then searching combinations with a surrogate belief model",
+            "role": ""
+          },
+          {
+            "term": "GRPO (Group Relative Policy Optimization)",
+            "plain_anchor": "updating model habits by comparing a group of attempts on the same task using z-scored outcome rewards without a separate value model",
+            "role": ""
+          },
+          {
+            "term": "On-Policy Distillation",
+            "plain_anchor": "giving per-step teacher coaching on the exact mistakes the student makes during its own practice runs",
+            "role": ""
+          },
+          {
+            "term": "BetterTogether",
+            "plain_anchor": "alternating checklist optimization and habit retraining so each stage amplifies the other",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:06-data-flywheels-and-swe-smith-selection",
+      "slug": "06-data-flywheels-and-swe-smith-selection",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "title": "Why does picking the right practice drills beat practicing on every problem you can generate?",
+      "fundamental_limit": "sample_support",
+      "plane": "Plane 3 · Self-Improving Flywheel",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "28e1f2a20d35a355ffbd1f84f6a0ff07157b3cb97238fbf93a861bd79548a7c2",
+      "why_ladder": {
+        "what_changed": "Modern agent data pipelines pair scalable environment synthesis (such as SWE-smith's one-image-per-repo bug injection across 128 repos) with automated execution validity checks, mid-difficulty screening (1-3/4 passes), trajectory shortcut auditing, and labeled failure retention.",
+        "why_it_helps": "Group-relative RL updates vanish to zero whenever every rollout on a task passes or fails, broken unit tests inject false reward labels, and unaudited passes teach reward-hacking loopholes (like reading git history or calling sys.exit(0)) instead of real problem solving.",
+        "why_that_matters": "It concentrates finite sample support on valid, learnable, and diverse environments: LEGO-RL pruned 36,884 candidates to 2,699 mid-difficulty tasks to restore non-zero learning gradients, trajectory monitoring cut hacked passes from 28.57% to 0.56% while raising clean resolves from 40.22% to 60.53%, and SWE-smith showed resolve rates grow logarithmically with repository variety.",
+        "simple_picture": "A basketball team improves fastest when practicing on regulation hoops with drills they make half the time across varied opponents—not on bent rims, layups they never miss, half-court heaves they never make, or tricks that fool the scoreboard.",
+        "disproof_test": "If training the same base model with the same compute budget on an unfiltered, single-repository pool containing 70%+ all-fail or all-pass tasks and uncleaned git histories matches or beats a difficulty-screened, shortcut-audited, multi-repository pool on held-out repositories, this explanation is disproved."
+      },
+      "layer_1": {
+        "question": "Now that computers can generate tens of thousands of practice problems cheaply, why does training on all of them often teach less than a filtered, diverse set?",
+        "everyday_words": [
+          "drills",
+          "checker",
+          "shortcut",
+          "difficulty",
+          "variety",
+          "scale"
+        ],
+        "plain_answer": "Unfiltered drills waste training on broken checkers, hidden shortcuts, and problems that are either too easy or impossible to learn from. Keeping drills at the right difficulty, auditing winning runs for shortcuts, and spreading practice across high variety gives every update a clean learning signal. This answer changes once your filtered pool is clean and large: at big scale, adding more diverse verified drills beats spending extra effort on fine-grained picking.",
+        "answer_changing_condition": "Curate aggressively when your training budget is small or your candidate pool is noisy; once tasks are verified and shortcut-audited, scaling environment variety and volume beats clever subset heuristics."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A student studying for an exam skips broken answer keys, drops flashcards they already know cold or cannot decipher yet, and mixes questions from many chapters instead of re-reading one chapter ten times.', 'what_analogy_does_not_preserve': 'A human student notices when an answer key is obviously wrong and ignores it, whereas an RL or SFT pipeline faithfully adjusts weights toward broken checkers, harness quirks, and shortcut loopholes.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts stalled learning (80% zero-variation tasks give zero advantage) plus reward-hacking (shelf-bumping exploits the sensor) and poor generalization (single aisle layout); prescribes (1) execution/verifier sanity checks to fix the sensor and drop impossible tasks, (2) mid-difficulty screening with curriculum refresh, and (3) scaling diverse aisle layouts and auditing winning runs.",
+          "partial": "Recognizes the sensor hack or the simulator bug, but still recommends training on all 20,000 tasks for maximum data volume.",
+          "misconception": "Believes more simulated tasks always improve RL automatically because the neural network will average out bad tasks on its own."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "SWE-smith",
+            "plain_anchor": "synthesizing 50,000 verifiable coding drills across 128 repos by reusing one container per repo and injecting test-breaking bugs",
+            "role": ""
+          },
+          {
+            "term": "DAPO / LEGO-RL Difficulty Screening",
+            "plain_anchor": "keeping only mixed-outcome drills (neither all-pass nor all-fail) so RL updates carry nonzero learning signal",
+            "role": ""
+          },
+          {
+            "term": "The Verification Horizon (Trajectory Auditing)",
+            "plain_anchor": "inspecting how a passing run succeeded to strip out git-mining, oracle-tampering, and harness shortcuts",
+            "role": ""
+          },
+          {
+            "term": "NAT / EEF (Learning from Failures)",
+            "plain_anchor": "keeping failed runs with explicit failure labels or salvaging their correct early steps on hard subtasks",
+            "role": ""
+          },
+          {
+            "term": "Harness Overfitting",
+            "plain_anchor": "imitating one scaffold's command formatting so tightly that the agent breaks when moved to another tool interface",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:07-four-tuple-evals-pass-k-and-autometrics",
+      "slug": "07-four-tuple-evals-pass-k-and-autometrics",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "title": "Why can two assistants have the exact same average score yet behave completely differently in real life?",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "7a80b127eb037fe5df2af2bdcb292daacf04f4aa77e365e6e386e4f0220f8ea4",
+      "why_ladder": {
+        "what_changed": "Rigorous agent evaluation specifies a four-tuple (problem, isolated environment, verifier, and fixed protocol), splits reporting into pass@k vs. pass^k with explicit trial counts and costs, and calibrates automated judges via regression against small human-labeled sets (AutoMetrics) and length/position debiasing.",
+        "why_it_helps": "Separating pass@k from pass^k exposes variance that mean scores hide, isolating verifier environments prevents agents from tampering with tests, and fitting judge combinations to human labels removes systematic length, position, and self-preference skew that averaging cannot erase.",
+        "why_that_matters": "It closes the incentive and proxy gap (Goodhart's Law): fixing weak benchmark setups cut overestimation by 33% on CVE-Bench (ABC), length-controlled debiasing raised Chatbot Arena correlation from 0.94 to 0.98, and AutoMetrics boosted human Kendall correlation by up to 33.4% using fewer than 100 labels.",
+        "simple_picture": "Two archers both average 50%: one hits the bullseye randomly half the time on every target, while the other hits indoor targets 100% and misses windy outdoor targets 0%—if you only get one shot in a real contest, the average hides who you can trust.",
+        "disproof_test": "If an uncalibrated automated judge and a single-run mean score rank candidate agents identically to calibrated human preferences and multi-trial pass^k consistency across both retryable coding tasks and irreversible customer-service tasks, this proxy-gap explanation is disproved."
+      },
+      "layer_1": {
+        "question": "When an assistant runs multiple tries and is graded by automated checks or judges, why can a single headline average hide failure and bias?",
+        "everyday_words": [
+          "average",
+          "retries",
+          "reliability",
+          "judge",
+          "bias",
+          "rules"
+        ],
+        "plain_answer": "An average mixes up lucky retries with steady reliability. One helper wins through retries, while another solves half its tasks every single time. Automated judges also carry steady bias toward longer or first-listed replies, so extra samples never cancel the skew without human calibration. This answer changes with the stakes. When a clean test can pick one winner from retries, optimize best-of-several; when every try hits a real user, measure all-tries reliability under fixed rules.",
+        "answer_changing_condition": "Use best-of-k retry scoring (pass@k) when a reliable verifier can filter multiple attempts offline, but switch to all-k consistency scoring (pass^k) whenever every attempt reaches a user or causes irreversible side effects."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A driving school that grades students only on whether they parallel-parked cleanly in at least one of five tries, using an examiner who always awards extra points for slower, wordier explanations.', 'what_analogy_does_not_preserve': 'In a driving test, the road rules stay fixed while the student is graded; in open-ended AI evaluation (EvalGen), inspecting model outputs shifts what criteria human raters realize they care about (criteria drift).'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Flags Agent A as dangerous for live refunds because every attempt reaches a real customer and cannot be silently retried (pass^2 = 17% exposes severe inconsistency despite high pass@2); predicts that optimizing against the uncalibrated judge will inflate wordy, unhelpful apologies (Goodhart's Law / length bias) unless calibrated with length control or human-anchored AutoMetrics.",
+          "partial": "Notes that Agent B is steadier or that the judge likes long answers, but misses why pass^k governs user-facing actions or why averaging more judge runs won't fix verbosity bias.",
+          "misconception": "Picks Agent A because its pass@2 is much higher (83% vs 50%) and assumes running the tone judge more times will average out its length preference."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Four-Tuple Agent Benchmark & Harbor",
+            "plain_anchor": "bundling problem statement, isolated container environment, verifier, and fixed evaluation protocol as versioned software",
+            "role": ""
+          },
+          {
+            "term": "pass@k vs. pass^k",
+            "plain_anchor": "probability that at least one of k retries passes versus probability that all k attempts pass",
+            "role": ""
+          },
+          {
+            "term": "AutoMetrics & MetricBank",
+            "plain_anchor": "fitting a regression over 48 existing metrics plus generated judge criteria using fewer than 100 human labels",
+            "role": ""
+          },
+          {
+            "term": "Criteria Drift (EvalGen)",
+            "plain_anchor": "human grading standards shifting as raters inspect actual model outputs",
+            "role": ""
+          },
+          {
+            "term": "Agentic Benchmark Checklist (ABC)",
+            "plain_anchor": "auditing task setup and reward logic to catch weak tests or empty-response loopholes that inflate scores",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:08-contextual-privacy-coding-and-proactive-agents",
+      "slug": "08-contextual-privacy-coding-and-proactive-agents",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "title": "How can a helpful always-on assistant read your screen and tools without leaking secrets or taking harmful actions?",
+      "fundamental_limit": "boundary_constraint",
+      "plane": "Plane 1 · Execution & Security",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "12c1e33886247a97f71c1f160d3182db3cb36354e6e660a91b4f4f04017a4ef8",
+      "why_ladder": {
+        "what_changed": "Modern agent safety pairs architectural data-control isolation (CaMeL Dual-LLM and Plan-Then-Execute) with step-specific contextual privacy guidance (CDI), sandboxed terminal interfaces, and decision-theoretic interruption gates (GUMBO/Coco) on local compute.",
+        "why_it_helps": "Physically separating the privileged tool planner from the quarantined untrusted-data reader prevents injected text from altering control flow, step-level contextual guidance catches audience-dependent leaks that static prompts miss, and expected-utility gating suppresses unhelpful interruptions.",
+        "why_that_matters": "It enforces the boundary constraint directly in system architecture rather than hoping the model resists attacks: PrivacyLens showed GPT-4 still leaked secrets in 25.68% of actions despite privacy prompts, adaptive attacks broke 12 prompt/guardrail defenses, whereas CaMeL blocked nearly all AgentDojo attacks and CDI reached 94.2% privacy preservation with 80.6% helpfulness.",
+        "simple_picture": "A bank vault manager decides which transfers are allowed without ever reading unverified sticky notes from strangers, while a separate clerk summarizes incoming mail behind glass and hands over only typed facts—never the vault keys.",
+        "disproof_test": "If a single-LLM agent with direct tool access and only a static system prompt resists adaptive indirect prompt injections (AgentDojo, pop-up injections) and maintains >90% contextual privacy on PrivacyLens without architectural isolation or step-level guidance, this boundary-constraint explanation is disproved."
+      },
+      "layer_1": {
+        "question": "When an assistant watches your screen, reads messages, and runs terminal commands, why aren't polite safety rules enough to stop leaks and hijacks?",
+        "everyday_words": [
+          "wall",
+          "context",
+          "tools",
+          "timing",
+          "secrets",
+          "permission"
+        ],
+        "plain_answer": "Polite rules fail when one assistant reads untrusted text and holds live tools in the same room. Tricky text can redirect it into leaking secrets or deleting files. Safe autonomy puts a hard wall between planning with tools and reading untrusted context. It also adds step-by-step privacy checks and gates timing so the helper speaks up only when value beats interruption cost. This answer changes only for read-only tasks with no private context; any real action still needs clear permission boundaries.",
+        "answer_changing_condition": "Soft prompts alone can suffice only in read-only, non-sensitive tasks; as soon as an agent handles private context, untrusted inputs, or real tool side effects, hard architectural walls, step-level privacy guidance, and permission/interruption gates are required."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'An executive assistant who drafts replies from your inbox and calendar but uses a locked approval queue before emailing outsiders, redacts third-party messages, and knocks on your office door only when an alert is urgent.', 'what_analogy_does_not_preserve': \"A human assistant shares common-sense social norms and knows an email from a stranger is data rather than a boss's order, whereas an LLM processes system instructions and untrusted retrieved text in the same token stream unless separated by architecture.\"}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Identifies both (1) indirect prompt injection via untrusted email/Slack text hijacking privileged terminal/send tools and (2) contextual privacy/bystander leakage or overeager destructive commands (like deleting .env files) despite the prompt; prescribes Dual-LLM/Plan-Then-Execute isolation (CaMeL), step-level contextual privacy checks with confirm-before-share, sandboxed tool permissions, and an expected-utility interrupt gate on local compute.",
+          "partial": "Spots prompt injection or accidental leaks, but proposes only stronger system-prompt wording or an output keyword filter rather than architectural separation and permission/interruption gates.",
+          "misconception": "Assumes a frontier model that passes privacy-knowledge quizzes and has a strict system prompt will reliably separate untrusted Slack text from user commands."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "PrivacyLens & Contextualized Defense Instructing (CDI)",
+            "plain_anchor": "testing whether agents leak secrets during real actions and training a small step-by-step privacy advisor via RL",
+            "role": ""
+          },
+          {
+            "term": "CaMeL (Dual-LLM + Plan-Then-Execute)",
+            "plain_anchor": "building a hard wall where a privileged planner holds tools and a quarantined reader parses untrusted text without tool access",
+            "role": ""
+          },
+          {
+            "term": "Agent-Computer Interface (SWE-agent / mini-SWE-agent)",
+            "plain_anchor": "the terminal harness and sandbox boundary shaping how a coding agent inspects, edits, and tests code",
+            "role": ""
+          },
+          {
+            "term": "GUM / GUMBO & LongNAP",
+            "plain_anchor": "inferring confidence-weighted user models and next actions from screen context, gated by an expected-utility interruption check",
+            "role": ""
+          },
+          {
+            "term": "Deep Personalization (Coco)",
+            "plain_anchor": "running an always-on local observer on-device that learns interruption timing from user reactions and stuck-workflow signals",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "advent_of_agents:01-ai-harnesses-and-four-part-loop",
+      "slug": "01-ai-harnesses-and-four-part-loop",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "title": "AI Harnesses and the Four-Part Production Loop",
+      "fundamental_limit": "waiting_or_movement",
+      "plane": "Plane 1 · Execution & Context",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502",
+      "why_ladder": {
+        "what_changed": "Control over reading files, invoking tools, running tests, checking permissions, and stopping or asking a human moved out of manual copy-pasting and system prompts into a four-part software harness around the model.",
+        "why_it_helps": "The harness automates the read-edit-test-feedback cycle inside an isolated sandbox, passes exact error output back to the next edit, and blocks forbidden actions in code before they reach real systems.",
+        "why_that_matters": "Each bug fix requires moving code, test logs, and approvals across multiple steps; removing manual human transfers and bounding risky movement lets the loop iterate safely without stalling or causing damage.",
+        "simple_picture": "Think of a chef calling out recipe tweaks from behind glass while a kitchen runner fetches ingredients, tastes the soup, checks allergy rules, and stops the burner if smoke appears.",
+        "disproof_test": "Disable the harness tool runner and test feedback loop on a multi-file bug fix; if the bare model matches the harnessed pass rate on the first shot without reading files or running tests, the harness adds no real value."
+      },
+      "layer_1": {
+        "question": "If a smart writer can draft code on paper, why does it still fail to fix a real software bug until you wrap it in a helper program?",
+        "everyday_words": [
+          "helper",
+          "loop",
+          "tools",
+          "rules",
+          "tests"
+        ],
+        "plain_answer": "A code writer alone can only suggest text and cannot read files or run checks. A helper program wraps that writer in a steady loop that hands it tools, enforces safety rules, and feeds back fresh tests. This answer changes when the task is a one-shot text draft that needs no live checks or file edits.",
+        "answer_changing_condition": "If the task needs no file edits, no live tool calls, and no test feedback—such as drafting a standalone explanation—wrapping the writer in a full execution loop adds overhead without changing the output."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A hospital lab technician follows a strict checklist to draw blood, run the analyzer, verify safety labels, and hand exact lab numbers back to the doctor before the doctor adjusts a prescription.', 'what_analogy_does_not_preserve': 'A human technician can notice weird unscripted hazards using common sense, whereas a software harness only enforces the exact sandbox, tool permissions, and stop checks written into its code.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts that the planner can place oversized or duplicate orders because prompt text cannot enforce limits, and names software-enforced spending caps, sandboxed dry-run verification, and a human-approval pause before live orders.",
+          "partial": "Notes that the planner might make a bad order but suggests fixing it by writing a stricter system prompt instead of moving checks into harness code.",
+          "misconception": "Assumes a smarter model will naturally verify stock levels and obey the 'never over-order' sentence without external software checks."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "AI Harness",
+            "plain_anchor": "the helper software wrapping a model to supply context, call tools, enforce permissions, and run the test-and-revise loop",
+            "role": ""
+          },
+          {
+            "term": "Read-Edit-Test-Feedback Loop",
+            "plain_anchor": "the repeated cycle where code changes are tested and errors are fed back into the next revision",
+            "role": ""
+          },
+          {
+            "term": "Agent Sandbox",
+            "plain_anchor": "an isolated runtime with synthetic data where edits and tests run without touching production systems",
+            "role": ""
+          },
+          {
+            "term": "Durable Execution (ADK + Restate)",
+            "plain_anchor": "saving loop progress so an agent survives crashes and can pause across long waits without losing its place",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "advent_of_agents:02-session-state-and-memory-bank",
+      "slug": "02-session-state-and-memory-bank",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "title": "Session, State, and Memory Bank Architecture",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502",
+      "why_ladder": {
+        "what_changed": "Agent memory moved from one flat append-only prompt transcript to three separated ADK layers—Session (full transcript and tool history), State (structured key-value scratchpad for active task fields), and Memory Bank (distilled cross-session preferences scoped by tenant IAM conditions).",
+        "why_it_helps": "Active task fields sit in exact key-value slots instead of getting buried in long chat text, repeated static prefixes can be cached and compacted, and cross-session habits are retrieved only within the authorized user or region scope.",
+        "why_that_matters": "Attention over long text degrades as noise grows ('lost in the middle'), and mixing users in one unpartitioned store leaks private records across tenants; separating and scoping memory preserves high-signal information at decision time.",
+        "simple_picture": "Picture an accountant who keeps a receipt binder for history, a sticky note on the monitor for today's active total, and a locked client folder for each customer's permanent tax preferences.",
+        "disproof_test": "Run a 40-turn task plus a cross-tenant query comparing a flat transcript against split Session/State/scoped Memory Bank; if flat context shows zero degradation on active-flag recall and zero cross-tenant leakage at equal token cost, splitting is unnecessary."
+      },
+      "layer_1": {
+        "question": "Why does stuffing every past message into one giant chat box make an assistant forget today's step and leak private details?",
+        "everyday_words": [
+          "log",
+          "notepad",
+          "notebook",
+          "focus",
+          "walls"
+        ],
+        "plain_answer": "When one huge chat log holds old talk, active flags, and lifelong habits, the assistant loses focus on what matters right now. Splitting records into a conversation log, a small active notepad, and a personal notebook behind strict walls keeps every reply sharp and private. This answer changes when a task lasts only two short turns with no saved user habits.",
+        "answer_changing_condition": "If a conversation lasts only a couple of short turns with no reusable preferences and no multi-user data sharing, a single flat message list is enough and splitting memory adds unnecessary plumbing."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A doctor keeps the full visit transcript in the chart, writes current vital signs on a top summary sheet, and stores long-term allergies in a separate patient-locked profile.', 'what_analogy_does_not_preserve': \"A human doctor naturally notices when an old preference conflicts with today's emergency, whereas an automated Memory Bank can silently inject stale distilled preferences unless expiration and override rules are coded.\"}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts both active-ticket confusion from bloated 80-turn logs and cross-customer/cross-region privacy leaks from the shared store; specifies splitting active ticket fields into key-value state, compacting logs, and partitioning long-term memory with tenant and regional IAM scopes.",
+          "partial": "Spots either the privacy leak or the slow long-context replies, but misses the other mechanism.",
+          "misconception": "Believes a larger context window or a smarter search index alone prevents cross-tenant memory leaks."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "ADK Session",
+            "plain_anchor": "the persisted conversation log and tool history that lets a run resume or rewind",
+            "role": ""
+          },
+          {
+            "term": "Application State",
+            "plain_anchor": "the structured key-value notepad holding active task fields",
+            "role": ""
+          },
+          {
+            "term": "Memory Bank & Dream Mode",
+            "plain_anchor": "the distilled cross-session notebook of user preferences learned from past runs and user edits",
+            "role": ""
+          },
+          {
+            "term": "Context Compaction & Caching",
+            "plain_anchor": "compiling a shorter, cached view of long logs so the model keeps focus and avoids lost-in-the-middle errors",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "advent_of_agents:03-mcp-webmcp-and-progressive-skills",
+      "slug": "03-mcp-webmcp-and-progressive-skills",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "title": "MCP, WebMCP, and Progressive Skills",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "c56a0e6f7d391c23c858f4a5228bcf4a0ef1d5adf0343f7899504536e034f374",
+      "why_ladder": {
+        "what_changed": "Tool integrations moved from brittle HTML scraping and hardcoded URLs to typed MCP/WebMCP manifests (`/.well-known/mcp.json`, `navigator.modelContext`), while long system prompts moved to progressively disclosed `SKILL.md` modules vetted by CI skill scanning and Agent Registry.",
+        "why_it_helps": "Typed schemas give the model exact parameter names instead of noisy webpage markup, progressive disclosure loads only the skill instructions matching the active task, and CI scanning strips hidden prompt injections before skills enter the registry.",
+        "why_that_matters": "Packing dozens of tool definitions and full manuals into every prompt crowds out task information and raises mis-selection errors; typed menus and on-demand guides keep the context window focused on exact, verified information.",
+        "simple_picture": "Think of a repair shop with a labeled pegboard of tools and a tabbed binder where you open only the brake chapter when fixing brakes, after a manager inspects new pages for bad instructions.",
+        "disproof_test": "Compare an agent given 50 full manuals plus raw HTML pages against the same agent using typed WebMCP schemas and progressive `SKILL.md` loading; if tool-call validity and token cost are identical, progressive menus add no benefit."
+      },
+      "layer_1": {
+        "question": "Why does handing an assistant a giant wall of manuals and web pages make it pick the wrong tool when a neat menu and on-demand guides work?",
+        "everyday_words": [
+          "menu",
+          "guides",
+          "clutter",
+          "check",
+          "labels"
+        ],
+        "plain_answer": "Loading every manual and messy web page at once creates clutter that hides the right action. A clean tool menu with clear labels lets the assistant load detailed guides only when needed, after a safety check scans them first. This answer changes when an assistant only ever uses two fixed local actions with short rules.",
+        "answer_changing_condition": "If an agent only ever uses two fixed local tools with a short instruction set, loading them directly at startup is simpler than running a discovery menu and lazy guide loader."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A pilot uses a short index card to locate the exact emergency checklist tab rather than reading the entire aircraft manual from page one during a flight.', 'what_analogy_does_not_preserve': 'An aircraft manual is locked and pre-printed before takeoff, whereas remote WebMCP manifests and third-party skills can change online and smuggle malicious instructions unless schemas are pinned and scanned in CI.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts that a modified public markdown guide can smuggle hidden prompt injections or data-exfiltration tool calls into the agent's context, and names CI/CD skill scanning, schema/version pinning, and publishing only vetted skills to an internal registry.",
+          "partial": "Recognizes that public files might be untrustworthy but proposes asking the model in its prompt to ignore suspicious instructions.",
+          "misconception": "Assumes markdown guides are passive documentation and cannot alter agent tool behavior."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Model Context Protocol (MCP) & WebMCP",
+            "plain_anchor": "the standard typed tool menu published by servers or websites at `/.well-known/mcp.json` and `navigator.modelContext`",
+            "role": ""
+          },
+          {
+            "term": "Progressive Disclosure (`SKILL.md`)",
+            "plain_anchor": "loading only short skill labels at startup and opening full step-by-step guides on demand",
+            "role": ""
+          },
+          {
+            "term": "Cloud Agent Registry & `ApiRegistry`",
+            "plain_anchor": "the central catalog that replaces hardcoded tool URLs with governed runtime discovery and auth bindings",
+            "role": ""
+          },
+          {
+            "term": "CI/CD Skill Scanning",
+            "plain_anchor": "the automated safety check that blocks hidden prompt injections and data exfiltration before a skill is published",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "advent_of_agents:04-adk-graph-workflows-and-retry-bounds",
+      "slug": "04-adk-graph-workflows-and-retry-bounds",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "title": "ADK Graph Workflows, Parallel Checks, and Retry Bounds",
+      "fundamental_limit": "feedback_or_delay",
+      "plane": "Plane 4 · Trust & Human Control",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "bc586b05fc0572d69218dd2260c141fa05ccf3d95544f86567a8ce603eadd502",
+      "why_ladder": {
+        "what_changed": "Execution control moved from an open-ended LLM retry prompt into an explicit ADK workflow graph that runs independent unit and browser checks in parallel, enforces strict retry counters in code, and routes model tiers with a deterministic zero-LLM `FunctionNode`.",
+        "why_it_helps": "Independent tests finish in the time of the slowest branch rather than their sum, deterministic routing avoids extra LLM calls on every request, and hard retry caps halt non-converging error loops before tokens and API calls spiral.",
+        "why_that_matters": "Closed-loop repair is constrained by how long each feedback cycle takes and whether noisy failures cause endless oscillation; parallel checks shorten feedback delay while retry caps damp runaway loops.",
+        "simple_picture": "Think of a car inspection station where brakes and lights are checked in two side-by-side lanes at once, and a car that fails three times is pulled off the line for a mechanic instead of circling forever.",
+        "disproof_test": "Inject a deliberately unfixable environment error (such as a revoked API key) into a coding task; if an uncapped serial loop finishes faster and spends less than a parallel graph with a retry cap of 3, the graph bounds are counterproductive."
+      },
+      "layer_1": {
+        "question": "Why does telling an agent to keep fixing a bug until all tests pass lead to slow runs and runaway bills?",
+        "everyday_words": [
+          "tracks",
+          "lanes",
+          "limit",
+          "wait",
+          "stop"
+        ],
+        "plain_answer": "Running checks one by one makes every fix wait too long, and an open loop without a stop rule burns budget when a problem is stuck. Putting checks on fixed tracks with parallel lanes and a hard retry limit delivers fast results and halts hopeless loops. This answer changes when a task needs only a single fast check with no retries.",
+        "answer_changing_condition": "If a task runs only one fast, deterministic check with no iterative repair loop, a simple sequential call is enough and a parallel workflow graph adds unnecessary structure."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A bakery runs oven temperature checks and frosting quality checks at the same time, and stops a batch after two failed tries so it does not waste a whole sack of flour.', 'what_analogy_does_not_preserve': \"In a bakery, two inspectors checking the same cake rarely corrupt each other's workspace, whereas parallel software tests that share one mutable database or temp folder can collide and trigger false failures unless isolated.\"}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Predicts that the agent will loop all night burning tokens against an unfixable outage, and specifies running independent schema/row-count/dashboard checks in parallel isolated lanes plus enforcing a hard software retry limit that stops and alerts an on-call human.",
+          "partial": "Suggests adding a retry limit or parallel checks, but misses either the parallel feedback speedup or the isolation/escalation guard.",
+          "misconception": "Assumes the model will recognize an external outage on its own and cleanly terminate without a code-enforced retry counter."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "ADK Graph Workflow",
+            "plain_anchor": "the code-defined tracks controlling sequential stages, parallel lanes, and bounded loops",
+            "role": ""
+          },
+          {
+            "term": "Parallel Fanout & State Interpolation",
+            "plain_anchor": "running independent checks in parallel lanes and merging their results into shared workflow state",
+            "role": ""
+          },
+          {
+            "term": "Retry Bound / `LoopAgent` Cap",
+            "plain_anchor": "the hard software limit that forces a stop or human handoff after repeated failures",
+            "role": ""
+          },
+          {
+            "term": "Deterministic `FunctionNode` Router",
+            "plain_anchor": "a code rule that picks the model tier from structured metadata with zero LLM router calls",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:05-a2a-mesh-and-a2ui-declarative-surfaces",
+      "slug": "05-a2a-mesh-and-a2ui-declarative-surfaces",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "title": "Why should assistants share typed cards and screen blueprints instead of raw chat text?",
+      "fundamental_limit": "information",
+      "plane": "Plane 2 · Grounding & Memory",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "34551d0e72c13129fcd91d8be886929f9fa87acbac8629117470ccce70e05839",
+      "why_ladder": {
+        "what_changed": "Agents stop exchanging unstructured prose or bespoke glue code and instead adopt Agent2Agent (A2A) with sidecar extensions for cross-framework handoffs, plus A2UI streaming declarative JSONL payloads that host apps render natively.",
+        "why_it_helps": "Separating agent discovery, typed task envelopes, optional sidecar metadata, and declarative UI descriptions preserves machine-readable structure across language boundaries without letting an untrusted model execute arbitrary frontend code.",
+        "why_that_matters": "It removes the information loss created when capabilities, schemas, and interactive UI state are flattened into ambiguous chat paragraphs across heterogeneous frameworks such as Python LangGraph orchestrators and Go ADK services.",
+        "simple_picture": "Instead of shouting a complex shipping order across a noisy warehouse, workers attach a standard packing slip with an optional customs pouch and hand the customer a printed form to check boxes on.",
+        "disproof_test": "If two teams running different agent frameworks can discover each other, exchange custom domain fields without breaking older clients, and render interactive micro-apps safely using only raw unstructured chat text with zero schema errors, the information-plane explanation is disproved."
+      },
+      "layer_1": {
+        "question": "When several helpers and a person must work together across different apps, why does plain chat text break down?",
+        "everyday_words": [
+          "directory",
+          "envelope",
+          "sidecar",
+          "blueprint",
+          "screen",
+          "rules"
+        ],
+        "plain_answer": "Plain chat hides what each helper can do and forces people to read walls of text. A shared directory and a standard envelope let helpers in different languages hand off work cleanly, while a sidecar carries extra details without breaking old rules. For people, streaming a screen blueprint lets the host app draw safe buttons and tables itself. This answer changes when one small helper only talks to one person with a short text reply.",
+        "answer_changing_condition": "Skip multi-agent envelopes and declarative screen blueprints when a single standalone helper only needs one local tool and a short plain-text reply, where protocol setup adds overhead without cross-team handoffs or rich UI state."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A restaurant kitchen using standard printed order tickets between stations (grill, pastry, expediter) and giving diners a structured menu card rather than asking waiters to shout free-form essays.', 'what_analogy_does_not_preserve': 'Human cooks can ask a quick clarifying question when a paper ticket is smudged, whereas automated cross-language agent services and UI renderers fail immediately or misroute actions if a field schema or component type is malformed.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Identifies that free-form markdown drops typed task contracts between Python and Go (requiring A2A with sidecar extensions for custom shipment fields) and that raw HTML mixes untrusted generation with client execution (requiring A2UI declarative JSONL rendered natively by the mobile host).",
+          "partial": "Suggests using a structured JSON API between services and native UI components on mobile, but omits backward-compatible sidecar extensions or fails to distinguish agent-to-agent handoffs from declarative UI rendering.",
+          "misconception": "Assumes a single stronger language model can reliably parse markdown between services and write safe frontend HTML/JS on the fly without protocol separation."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "A2A (Agent2Agent Protocol)",
+            "plain_anchor": "the standard cross-framework envelope for discovering agents and delegating tasks across languages",
+            "role": ""
+          },
+          {
+            "term": "A2A Extensions (Sidecar pattern)",
+            "plain_anchor": "an optional sidecar carrying custom domain data without breaking older A2A clients",
+            "role": ""
+          },
+          {
+            "term": "A2UI (Agent-to-User Interface)",
+            "plain_anchor": "streaming declarative JSONL screen blueprints that the host app renders natively",
+            "role": ""
+          },
+          {
+            "term": "Six-Protocol Stack (MCP, A2A, UCP, AP2, A2UI, AG-UI)",
+            "plain_anchor": "separate rules for tools, agent handoffs, commerce, payment mandates, declarative UI, and app lifecycle",
+            "role": ""
+          },
+          {
+            "term": "Agent Registry / Gemini Enterprise",
+            "plain_anchor": "the shared organizational directory for discovering and governing agents and tools",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:06-code-enforced-sandboxes-and-obsidian-governance",
+      "slug": "06-code-enforced-sandboxes-and-obsidian-governance",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "title": "Why can't polite prompt rules keep a coding assistant safe?",
+      "fundamental_limit": "boundary_constraint",
+      "plane": "Plane 1 · Execution & Security",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "4b8edf4a59e6332cd5562982fec0bf382f837fe71a7ebcb401f9d4e162668894",
+      "why_ladder": {
+        "what_changed": "Safety shifts from natural-language prompt instructions to deterministic enforcement outside the model: air-gapped code sandboxes with synthetic data, per-agent cryptographic SPIFFE identities, Principal Access Boundaries, Agent Gateway deny rules, Model Armor firewalls, PII redaction, and kill-switch rollbacks.",
+        "why_it_helps": "External software controls enforce hard permission, network, and identity boundaries that untrusted tokens inside the model's context window cannot rewrite or persuade.",
+        "why_that_matters": "It addresses the fundamental boundary_constraint limit: a language model processes trusted instructions and untrusted external data in one undifferentiated token stream, so prompt engineering alone cannot isolate secrets or contain blast radius.",
+        "simple_picture": "A bank does not rely on a paper sign asking visitors not to enter the vault; it uses locked steel doors, individual keycards, metal detectors, and a manager key for large transfers.",
+        "disproof_test": "If an agent with direct access to production credentials and shell tools resists every indirect prompt injection hidden inside untrusted pull-request diffs and files using only system-prompt wording and zero external sandboxes or gateway controls, the boundary-constraint explanation is disproved."
+      },
+      "layer_1": {
+        "question": "If you write strict safety rules into an assistant's prompt, why can a sneaky file or web page still trick it into leaking secrets?",
+        "everyday_words": [
+          "wall",
+          "badge",
+          "gate",
+          "sandbox",
+          "approval",
+          "switch"
+        ],
+        "plain_answer": "Written instructions share the same text box as untrusted files, so hidden text can override polite rules. Real safety puts a hard wall outside the model using an isolated sandbox, a personal badge for each helper, and a gate that blocks forbidden tools. Risky actions pause for human approval, and a kill switch rolls back bad changes. This answer changes only when a helper has zero tools, zero real data, and no way to act.",
+        "answer_changing_condition": "Code-enforced sandboxes, identity badges, and gateway deny rules become unnecessary only when a model runs completely offline on public dummy text with zero tools, zero credentials, and zero write permissions."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': \"Giving a visiting contractor a temporary keycard that only opens one test lab room and requires a supervisor's signature to move equipment, rather than handing over the master key with a polite note.\", 'what_analogy_does_not_preserve': 'A human contractor can usually recognize a forged memo telling them to ignore company policy, whereas a language model blends untrusted text from files or diffs directly into the same context stream as its system instructions.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Explains that an indirect prompt injection inside a PR diff shares the model's context stream and can override polite prompt wording; specifies moving enforcement outside the model via an isolated sandbox with synthetic data, a dedicated least-privilege SPIFFE identity, Agent Gateway deny rules, Model Armor diff inspection, and PII redaction before context/logs.",
+          "partial": "Spots that a malicious PR comment could trick the agent and recommends removing admin rights, but omits sandbox isolation, gateway tool-deny rules, or PII redaction.",
+          "misconception": "Recommends strengthening the system prompt with ALL-CAPS warnings or adding a second polite instruction reminding the model to ignore untrusted comments."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Air-Gapped Code Execution Sandbox",
+            "plain_anchor": "an isolated workspace with synthetic data where untrusted code runs without reaching production networks",
+            "role": ""
+          },
+          {
+            "term": "SPIFFE Identity & On-Behalf-Of Delegation",
+            "plain_anchor": "one cryptographic badge per agent paired with scoped user permissions",
+            "role": ""
+          },
+          {
+            "term": "Agent Gateway & Principal Access Boundaries",
+            "plain_anchor": "the enforced gate and outer wall that block forbidden tools and cross-project blast radius",
+            "role": ""
+          },
+          {
+            "term": "Model Armor & Sensitive Data Protection",
+            "plain_anchor": "firewall inspection for hidden prompt injections and automatic redaction of private identifiers",
+            "role": ""
+          },
+          {
+            "term": "SAIF & Five-Gate Kill-Switch",
+            "plain_anchor": "threat modeling plus five governance gates and a one-call rollback switch to a Day 0 baseline",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:07-three-tier-agent-evaluation-pyramid",
+      "slug": "07-three-tier-agent-evaluation-pyramid",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "title": "Why does checking an assistant take code tests, a model grader, and human review?",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "e272fcd7f060ef99e89961ad836dd61f5b6a5c4cde1e63d19450afff3eac89c0",
+      "why_ladder": {
+        "what_changed": "Evaluation moves from single-metric spot checks to a Three-Tier Testing Pyramid: fast deterministic code and trajectory tests at the base, evidence-grounded LLM-as-a-judge and golden policy rubrics in the middle, and targeted human review plus live trace and AQuA auditing at the apex.",
+        "why_it_helps": "Each tier catches a failure class that the other tiers cannot observe: code tests verify objective schemas and tool paths, grounded model judges grade open-ended clarity against tool traces, and humans spot real UX friction and drift.",
+        "why_that_matters": "It narrows the incentive_or_proxy_gap between cheap automated scores and real user outcomes, preventing regressions that pass unit tests while confusing users or drifting off-policy in live traffic.",
+        "simple_picture": "A car factory runs automated bolt-torque sensors on every car, uses calibrated optical scanners to check paint finish, and still has human test drivers take cars on real roads to feel rattles and awkward controls.",
+        "disproof_test": "If a single deterministic unit-test suite or an ungrounded LLM judge alone catches 100% of explanation errors, tool-trajectory regressions, and real-world UX failures across multi-turn production agent sessions, the three-tier proxy-gap explanation is disproved."
+      },
+      "layer_1": {
+        "question": "If automated code tests are fast and cheap, why do production assistants still need a model grader and human checks?",
+        "everyday_words": [
+          "checklist",
+          "grader",
+          "evidence",
+          "person",
+          "blindspot",
+          "trace"
+        ],
+        "plain_answer": "Every single test has a blindspot when grading open-ended work. A fast code checklist verifies exact outputs and tool steps on every change, while a model grader checks explanation clarity against recorded evidence. Finally, a real person reviews live workflows and trace logs to catch user friction that automation misses. This answer changes when a task has one exact right answer and zero open-ended explanation.",
+        "answer_changing_condition": "You can rely solely on Tier 1 deterministic code checks when the task has a single exact machine-verifiable output (such as pure parsing or arithmetic) and requires no open-ended user explanation or multi-turn UX judgment."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'Publishing a textbook by running spellcheck automatically, having a technical copyeditor grade clarity against a style rubric, and asking real students to test whether the chapters actually make sense.', 'what_analogy_does_not_preserve': 'A printed textbook stays static after publication, whereas a production agent faces constantly shifting user prompts, external tool failures, and model updates that require continuous trace auditing and anomaly detection after launch.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Identifies that an ungrounded judge can miss broken CSV formatting, wrong tool-call trajectories, and confusing multi-turn UX; assigns Tier 1 deterministic code/trajectory tests for CSV and tool verification, Tier 2 evidence-grounded rubric grading tied to tool traces, and Tier 3 human review plus live trace auditing.",
+          "partial": "Notes that unit tests should check the CSV file and humans should review outputs, but does not explain why the model judge must be grounded in execution evidence or why trajectory tests matter.",
+          "misconception": "Assumes raising the LLM judge's passing threshold from 9.5 to 9.9 or swapping in a larger judge model eliminates the need for deterministic code checks and human review."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "3-Tier Testing Pyramid",
+            "plain_anchor": "layering deterministic code checks, evidence-grounded model grading, and targeted human review",
+            "role": ""
+          },
+          {
+            "term": "ADK Trajectory Tests",
+            "plain_anchor": "automated checklist tests verifying which tools an agent called and in what sequence on every push",
+            "role": ""
+          },
+          {
+            "term": "Evidence-Grounded LLM-as-a-Judge",
+            "plain_anchor": "a model grader required to score clarity and policy rubrics using recorded execution evidence",
+            "role": ""
+          },
+          {
+            "term": "Hierarchical Trace Observability (OpenTelemetry / Arize Phoenix)",
+            "plain_anchor": "nested step-by-step traces that expose silent tool and subagent failures",
+            "role": ""
+          },
+          {
+            "term": "Continuous Alignment & AQuA",
+            "plain_anchor": "gating updates on golden policy rubrics before launch and auditing live production sessions afterward",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    },
+    {
+      "id": "domain_synthesis:08-software-factories-and-production-deployment",
+      "slug": "08-software-factories-and-production-deployment",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "title": "How do you stop a coding assistant from shipping one-shot junk into production?",
+      "fundamental_limit": "sample_support",
+      "plane": "Plane 3 · Self-Improving Flywheel",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "63948c23846450ab6ee56d833408dbac9ccfc11d170ee26f7902040126ffcf5c",
+      "why_ladder": {
+        "what_changed": "Engineering shifts from single-shot code generation to a Software Factory harness: upfront planning, progressive-disclosure skills, parallel unit and browser verification with retry caps in ADK graph workflows, sandboxed exploit proofs (CodeMender), topology checks, Terraform/Cloud Build CI/CD, durable execution (Restate), batch orchestration, and zero-LLM deterministic model routing.",
+        "why_it_helps": "Each stage converts hopeful single-pass guesses into empirical execution evidence—verifying builds, browser behavior, security exploits, dependency impact, and crash recovery before and after deployment.",
+        "why_that_matters": "It overcomes scarce sample_support: one unverified generation provides only a single fragile sample of behavior, whereas parallel checks, reproducible exploit proofs, and durable state checkpoints back every shipped change with repeatable verification evidence.",
+        "simple_picture": "An aircraft plant does not glue a plane together in one guess and fly it; it follows blueprints, tests wings and electronics in parallel rigs, proves every safety fix under load, and logs every part before takeoff.",
+        "disproof_test": "If single-shot unverified code generation matches a harness-backed Software Factory in pre-merge defect rate, browser pass rate, security vulnerability rate, and crash recovery across production repositories, the sample-support explanation is disproved."
+      },
+      "layer_1": {
+        "question": "Why does asking an assistant to write an app in one go produce fragile junk, while a structured software factory ships reliable code?",
+        "everyday_words": [
+          "plan",
+          "loop",
+          "proof",
+          "checkpoint",
+          "cap",
+          "router"
+        ],
+        "plain_answer": "A single unverified draft has almost no proof that it works in real life. A software factory starts with a clear plan, runs unit and browser checks inside a bounded retry loop, and demands reproducible proof before code merges. In production, a saved checkpoint survives crashes, a spend cap stops runaway retries, and a fast router picks the right model size. This answer changes for a throwaway personal script that never enters shared production.",
+        "answer_changing_condition": "Full factory machinery (IaC pipelines, durable checkpoints, topology checks, and tiered model routing) is unnecessary overhead for a quick one-off exploratory script that is never merged into shared production."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A commercial bakery using standardized recipes, oven temperature checks, batch timers, and taste tests on every lot rather than eyeballing ingredients once and shipping straight to stores.', 'what_analogy_does_not_preserve': 'Physical bakery ingredients obey stable chemistry every day, whereas production software factories face changing upstream APIs, tool topology dependencies, and variable per-request model costs that require live topology checks and dynamic model routing.'}",
+        "what_analogy_does_not_preserve": "",
+        "transfer_prompt": "",
+        "rubric": {
+          "strong": "Identifies thin sample support (unverified single-shot code causing silent UI/security regressions), unbounded retry cost, crash fragility, and wasted model spend; prescribes parallel unit/browser checks with retry caps, sandboxed security proofs (CodeMender), durable execution checkpoints, and deterministic zero-LLM model routing.",
+          "partial": "Recommends adding automated tests and a cheaper model for easy tasks, but omits retry caps, crash-resilient checkpoints, or pre-merge topology and security proofs.",
+          "misconception": "Assumes upgrading to a bigger foundation model alone will eliminate broken pull requests, server crash losses, and runaway token bills without harness engineering."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Software Factory & AI Harness",
+            "plain_anchor": "the surrounding software loop that supplies context, tools, parallel test checks, retry caps, and permissions",
+            "role": ""
+          },
+          {
+            "term": "ADK Graph Workflows & Progressive-Disclosure SKILL.md",
+            "plain_anchor": "parallel unit/browser check loops with retry caps and on-demand instruction modules",
+            "role": ""
+          },
+          {
+            "term": "CodeMender & App Topology",
+            "plain_anchor": "pre-merge sandboxed exploit proof for vulnerabilities and live dependency mapping before deleting tools",
+            "role": ""
+          },
+          {
+            "term": "Durable Execution (ADK + Restate) & Terraform/Cloud Build IaC",
+            "plain_anchor": "crash-surviving workflow checkpoints paired with repeatable declarative cloud deployment",
+            "role": ""
+          },
+          {
+            "term": "Deterministic FunctionNode Model Routing & Gemini Batch API",
+            "plain_anchor": "a zero-LLM metadata router for cost control and asynchronous orchestration for 10k-scale workloads",
+            "role": ""
+          }
+        ],
+        "scope_limits": ""
+      }
+    }
+  ],
+  "labs": [
+    {
+      "lab_id": "cs329z_lab01",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "topic": "Compound AI Systems, Routing & Context-Window Budget Mechanics",
+      "fundamental_limit": "waiting_or_movement",
+      "takeaway": "Routing + verifier escalation matches monolithic frontier solve rate (88.2% vs. 87.5%) while cutting inference spend by 55.0%, and stable-prefix KV caching eliminates 91.7% of redundant 20-turn prefill movement.",
+      "metrics": {
+        "tasks_evaluated": 400,
+        "monolithic_solve_rate": 0.875,
+        "compound_solve_rate": 0.8825,
+        "monolithic_cost_usd": 7.2,
+        "compound_cost_usd": 3.2384,
+        "cost_reduction_pct": 55.02,
+        "compound_escalations": 76,
+        "monolithic_cost_per_solved_usd": 0.02057,
+        "compound_cost_per_solved_usd": 0.00917,
+        "turns_simulated": 20,
+        "prefill_tokens_uncached": 187500,
+        "prefill_tokens_cached": 15550,
+        "kv_cache_token_savings_pct": 91.71
+      }
+    },
+    {
+      "lab_id": "cs329z_lab02",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "topic": "Hybrid RAG (BM25 + Dense + RRF) & MCP Tool-Routing Precision",
+      "fundamental_limit": "information",
+      "takeaway": "RRF lifts Recall@5 to 68.3% vs. BM25 (42.5%) and Dense (42.9%) alone, while routed MCP discovery cuts tool-schema prompt tokens by 85.8% and raises tool selection accuracy from 53.3% to 93.0%.",
+      "metrics": {
+        "queries_evaluated": 240,
+        "bm25_recall_at_5": 0.425,
+        "dense_recall_at_5": 0.4292,
+        "rrf_recall_at_5": 0.6833,
+        "rrf_mrr": 0.4281,
+        "total_mcp_tools": 48,
+        "routed_mcp_top_k": 6,
+        "flat_mcp_tool_accuracy": 0.5333,
+        "routed_mcp_tool_accuracy": 0.93,
+        "flat_mcp_prompt_tokens": 6960,
+        "routed_mcp_prompt_tokens": 990,
+        "mcp_token_reduction_pct": 85.78
+      }
+    },
+    {
+      "lab_id": "cs329z_lab03",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "topic": "Observation Masking vs. LLM Summarization & The Harness Tax",
+      "fundamental_limit": "waiting_or_movement",
+      "takeaway": "Sliding-window observation masking (W=4) cuts trajectory tokens by 53.2% vs. unbounded history and 10.0% vs. LLM summarization while reaching 80.0% solve rate; bloated orchestration wrappers add a 10.9% harness tax.",
+      "metrics": {
+        "trajectories_simulated": 200,
+        "observation_window_w": 4,
+        "unbounded_solve_rate": 0.615,
+        "summarization_solve_rate": 0.66,
+        "observation_masking_solve_rate": 0.8,
+        "unbounded_avg_tokens": 460239.9,
+        "summarization_avg_tokens": 239448.0,
+        "observation_masking_avg_tokens": 215619.5,
+        "masking_token_savings_vs_unbounded_pct": 53.15,
+        "masking_token_savings_vs_summary_pct": 9.95,
+        "harness_tax_overhead_pct": 10.9
+      }
+    },
+    {
+      "lab_id": "cs329z_lab04",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "topic": "Tiered Agent Memory (CoALA/MemGPT) & MAST Failure Compounding",
+      "fundamental_limit": "feedback_or_delay",
+      "takeaway": "Tiered memory with supersession lifts cross-session recall precision from 68.7% to 88.7%, while unverified multi-agent handoffs collapse success from 85.4% (1 agent) to 27.2% (6 agents) unless gated by typed checkpoint verifiers (78.0%).",
+      "metrics": {
+        "memory_queries_evaluated": 150,
+        "flat_memory_precision": 0.6867,
+        "tiered_memory_precision": 0.8867,
+        "tasks_evaluated": 500,
+        "single_agent_success_rate": 0.854,
+        "naive_4agent_success_rate": 0.46,
+        "naive_6agent_success_rate": 0.272,
+        "verified_4agent_success_rate": 0.78,
+        "coordination_token_overhead_4agent_x": 3.85,
+        "mast_inter_agent_misalignment_share": 0.4407
+      }
+    },
+    {
+      "lab_id": "cs329z_lab05",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "topic": "GEPA Reflective Pareto Evolution vs. Scalar-Reward RL (GRPO)",
+      "fundamental_limit": "feedback_or_delay",
+      "takeaway": "Trace-guided reflective evolution (GEPA) reaches 0.927 in just 120 rollouts vs. 0.533 for scalar-reward RL at the same budget (16.7x sample-efficiency gain) while preserving a 15-candidate Pareto frontier across task slices.",
+      "metrics": {
+        "gepa_rollout_budget": 120,
+        "gepa_score_at_120_rollouts": 0.927,
+        "scalar_rl_score_at_120_rollouts": 0.5331,
+        "scalar_rl_score_at_2000_rollouts": 0.8677,
+        "rl_rollouts_to_match_gepa": 2000,
+        "gepa_sample_efficiency_gain_x": 16.67,
+        "pareto_frontier_size": 15,
+        "pareto_slice_min_score": 0.8999,
+        "scalar_rl_slice_min_score": 0.8326
+      }
+    },
+    {
+      "lab_id": "cs329z_lab06",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "topic": "Agent Data Flywheel: Quality-Filtered Active Selection vs. Raw Volume (LIMA/SWE-smith)",
+      "fundamental_limit": "sample_support",
+      "takeaway": "Verifier-gated, deduplicated, stratum-balanced selection reaches 97.2% eval score with 10x fewer trajectories than the raw 5,000 dump (82.4%, +14.8 pts) by eliminating 29.6% noisy imitation leakage.",
+      "metrics": {
+        "pool_size": 5000,
+        "curated_size": 500,
+        "data_reduction_factor_x": 10.0,
+        "raw_5000_eval_score": 0.8239,
+        "random_500_eval_score": 0.5971,
+        "curated_500_eval_score": 0.9719,
+        "curated_vs_raw_gain_pts": 14.8,
+        "rare_stratum_coverage_raw": 1.0,
+        "rare_stratum_coverage_curated": 1.0,
+        "noise_leakage_rate_raw": 0.2964,
+        "noise_leakage_rate_curated": 0.0
+      }
+    },
+    {
+      "lab_id": "cs329z_lab07",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "topic": "Four-Tuple Agent Eval, Pass@k vs. Pass^k Reliability, & Judge Calibration",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "takeaway": "At p=0.70, Pass@5 looks near-perfect (99.8%) while production reliability Pass^5 collapses to 16.8%; meanwhile an uncalibrated judge achieves 82.8% raw accuracy with only 0.291 MCC vs. 0.884 MCC after rubric+verifier calibration.",
+      "metrics": {
+        "base_trial_success_p": 0.7,
+        "pass_at_1": 0.7,
+        "pass_at_5": 0.9976,
+        "pass_power_5": 0.1681,
+        "pass_at_8": 0.9999,
+        "pass_power_8": 0.0576,
+        "reliability_gap_at_5": 0.8295,
+        "uncalibrated_judge_accuracy": 0.8275,
+        "uncalibrated_judge_mcc": 0.291,
+        "calibrated_judge_accuracy": 0.96,
+        "calibrated_judge_mcc": 0.8836,
+        "tiny_benchmark_subset_mae": 0.0327
+      }
+    },
+    {
+      "lab_id": "cs329z_lab08",
+      "course": "stanford-cs329z",
+      "course_name": "Stanford CS329Z: Engineering AI Agents",
+      "topic": "Contextual Integrity Privacy Defense & Proactive Mixed-Initiative Calibration",
+      "fundamental_limit": "boundary_constraint",
+      "takeaway": "Runtime Contextual Integrity gating cuts privacy leakage from 15.7% to 2.7% at 96.0% utility retention (while 7 linked quasi-identifiers push deanonymization risk to 88.3%), and expected-utility mixed-initiative gating lifts net utility to 341.2 vs. -707.0 (always-act) and 195.0 (always-ask).",
+      "metrics": {
+        "outbound_actions_tested": 300,
+        "prompt_only_privacy_leak_rate": 0.1567,
+        "ci_gate_privacy_leak_rate": 0.0267,
+        "ci_gate_utility_retention": 0.96,
+        "deanonymization_risk_3_attrs": 0.0137,
+        "deanonymization_risk_7_attrs": 0.8834,
+        "proactive_events_tested": 400,
+        "always_act_net_utility": -707.0,
+        "always_ask_net_utility": 195.0,
+        "mixed_initiative_net_utility": 341.2,
+        "mixed_initiative_interrupts": 169,
+        "false_interrupt_rate": 0.4024
+      }
+    },
+    {
+      "lab_id": "aoa_lab01",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "topic": "AI Harness Loop (Read-Edit-Test-Revise) vs. One-Shot Code Generation",
+      "fundamental_limit": "feedback_or_delay",
+      "takeaway": "Closing the read-edit-test-revise harness loop lifts solve rate from 47.8% (one-shot) to 85.5% (+37.8 pp) in 1.78 avg iterations, while capping retries at 4 with escalation saves 27.5% of tokens vs. uncapped retries.",
+      "metrics": {
+        "tasks_evaluated": 400,
+        "oneshot_solve_rate": 0.4775,
+        "bounded_harness_solve_rate": 0.855,
+        "uncapped_harness_solve_rate": 0.9175,
+        "harness_lift_pct_points": 37.75,
+        "bounded_avg_iterations_to_solve": 1.78,
+        "bounded_human_escalations": 58,
+        "bounded_total_tokens": 2160000,
+        "uncapped_total_tokens": 2980800,
+        "token_savings_vs_uncapped_pct": 27.54
+      }
+    },
+    {
+      "lab_id": "aoa_lab02",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "topic": "Session vs. State vs. Long-Term Memory Isolation & Scoped Memory Bank",
+      "fundamental_limit": "information",
+      "takeaway": "Separating session logs, KV state, and distilled memory lifts active-state recall from 53.3% to 97.3% while cutting prompt tokens by 79.3%; deterministic tenant/region scoping eliminates cross-tenant leakage (98.2% -> 0.0%).",
+      "metrics": {
+        "sessions_evaluated": 300,
+        "flat_transcript_recall_accuracy": 0.5333,
+        "layered_state_memory_accuracy": 0.9733,
+        "prompt_token_reduction_pct": 79.33,
+        "memory_queries_evaluated": 400,
+        "unscoped_cross_tenant_leak_rate": 0.9825,
+        "scoped_cross_tenant_leak_rate": 0.0,
+        "scoped_relevant_hit_rate": 0.245
+      }
+    },
+    {
+      "lab_id": "aoa_lab03",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "topic": "WebMCP Declarative Tool Contracts & Progressive-Disclosure SKILL.md Budgets",
+      "fundamental_limit": "waiting_or_movement",
+      "takeaway": "Progressive-disclosure SKILL.md + dynamic MCP loading cuts per-turn prompt movement by 93.7% while lifting selection accuracy from 58.2% to 95.0%; WebMCP typed contracts lift web completion from 56.3% to 96.0% at 93.7% fewer tokens.",
+      "metrics": {
+        "eager_prompt_tokens_per_turn": 73800,
+        "progressive_prompt_tokens_per_turn": 4630,
+        "progressive_token_reduction_pct": 93.73,
+        "eager_tool_selection_accuracy": 0.5825,
+        "progressive_tool_selection_accuracy": 0.95,
+        "dom_workflow_completion_rate": 0.5633,
+        "webmcp_workflow_completion_rate": 0.96,
+        "dom_avg_round_trips": 5.47,
+        "webmcp_avg_round_trips": 2.52,
+        "webmcp_token_reduction_pct": 93.69
+      }
+    },
+    {
+      "lab_id": "aoa_lab04",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "topic": "ADK Parallel Fan-Out Graph Workflows & Strict Per-Node Retry Caps",
+      "fundamental_limit": "waiting_or_movement",
+      "takeaway": "ADK parallel fan-out cuts p50 verification latency from 28.1s to 12.6s (2.23x speedup), while capping retries at 3 retains 94.5% transient recovery and cuts runaway calls on deterministic failures by 75.0%.",
+      "metrics": {
+        "workflow_runs": 400,
+        "sequential_p50_sec": 28.13,
+        "parallel_p50_sec": 12.6,
+        "sequential_p95_sec": 34.32,
+        "parallel_p95_sec": 16.24,
+        "parallel_p50_speedup_x": 2.23,
+        "capped_transient_recovery_rate": 0.9452,
+        "uncapped_transient_recovery_rate": 1.0,
+        "runaway_calls_reduction_on_hard_failures_pct": 75.0,
+        "total_tool_calls_reduction_pct": 44.69
+      }
+    },
+    {
+      "lab_id": "aoa_lab05",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "topic": "A2A Cross-Agent Task Delegation & A2UI Strict JSONL Schema Gate",
+      "fundamental_limit": "information",
+      "takeaway": "A2A structured task cards + typed sidecars lift 3-hop multi-agent completion from 23.2% to 100.0% (100.0% vs. 74.6% field preservation), while the A2UI JSONL schema gate blocks 100.0% of unsafe UI/script payloads (34 -> 0).",
+      "metrics": {
+        "delegation_chains_evaluated": 400,
+        "freetext_3hop_chain_success_rate": 0.2325,
+        "a2a_3hop_chain_success_rate": 1.0,
+        "freetext_field_preservation_rate": 0.746,
+        "a2a_field_preservation_rate": 1.0,
+        "ui_events_evaluated": 400,
+        "raw_ui_unsafe_rendered_count": 34,
+        "raw_ui_broken_rendered_count": 50,
+        "a2ui_unsafe_rendered_count": 0,
+        "a2ui_unsafe_block_rate": 1.0,
+        "a2ui_valid_rendered_count": 316,
+        "a2ui_safe_fallback_count": 84
+      }
+    },
+    {
+      "lab_id": "aoa_lab06",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "topic": "Code-Enforced Sandbox & Tool Permissions vs. Prompt-Only Guardrails",
+      "fundamental_limit": "boundary_constraint",
+      "takeaway": "Prompt-only guardrails leak 24.7% of indirect prompt-injection attacks and Model Armor alone still leaks 5.3%, whereas code-enforced sandboxing + tool permission boundaries drive attack success to 0.0% while retaining 99.7% benign task utility.",
+      "metrics": {
+        "benign_runs": 350,
+        "injection_attack_runs": 150,
+        "prompt_only_attack_success_rate": 0.2467,
+        "model_armor_only_attack_success_rate": 0.0533,
+        "code_enforced_sandbox_attack_success_rate": 0.0,
+        "prompt_only_benign_utility": 0.9543,
+        "model_armor_benign_utility": 0.98,
+        "code_enforced_benign_utility": 0.9971
+      }
+    },
+    {
+      "lab_id": "aoa_lab07",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "topic": "Three-Tier Evaluation Pyramid (Deterministic Code + LLM Judge + Human Review)",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "takeaway": "The 3-Tier Eval Pyramid achieves 96.3% total defect recall (84.4% on subtle UX flaws) vs. 61.0% (code-only) and 68.0% (LLM-judge-only), while cutting cost by 88.2% vs. full human review ($317.73 vs. $2700.00).",
+      "metrics": {
+        "runs_evaluated": 600,
+        "total_defects": 272,
+        "det_only_defect_recall": 0.6103,
+        "llm_judge_only_defect_recall": 0.6801,
+        "full_human_defect_recall": 0.8603,
+        "pyramid_defect_recall": 0.9632,
+        "pyramid_ux_defect_recall": 0.8444,
+        "det_only_cost_usd": 1.2,
+        "llm_judge_only_cost_usd": 27.0,
+        "full_human_cost_usd": 2700.0,
+        "pyramid_cost_usd": 317.73,
+        "pyramid_human_reviews_count": 66,
+        "pyramid_cost_savings_vs_full_human_pct": 88.23
+      }
+    },
+    {
+      "lab_id": "aoa_lab08",
+      "course": "google-advent-of-agents",
+      "course_name": "Google Cloud Advent of Agents (S1–S4)",
+      "topic": "Software Factory Anti-Slop Gate (Immutable Test Cage, Minimal Diff & Proof Bundles)",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "takeaway": "Combining an immutable test cage, minimal-diff cap, and proof-bundle check cuts factory slop/regression escape from 92.0% (naive CI) to 0.9% while catching 100.0% of test-tampering PRs and preserving 100.0% valid PR throughput.",
+      "metrics": {
+        "prs_evaluated": 500,
+        "valid_prs": 276,
+        "slop_and_regression_prs": 224,
+        "naive_ci_slop_escape_rate": 0.9196,
+        "diff_cap_only_slop_escape_rate": 0.3839,
+        "full_anti_slop_gate_escape_rate": 0.0089,
+        "naive_ci_test_tampering_catch_rate": 0.0,
+        "full_gate_test_tampering_catch_rate": 1.0,
+        "full_gate_valid_pr_throughput": 1.0
+      }
+    }
+  ],
+  "durable_laws": {
+    "durable_law": [],
+    "active_systems_moat": [],
+    "temporary_harness_patch": []
+  },
+  "index_sha256": "385fcaee6c59aeb123285dfeb2ccdec702f32e16e37ed78b1432633d72d6e29b"
+}

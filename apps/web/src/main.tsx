@@ -48,6 +48,9 @@ const PlatformOperations = lazy(() =>
 const SignalDeskBoards = lazy(() =>
   import("./SignalDeskBoards").then((m) => ({ default: m.SignalDeskBoards })),
 );
+const KnowledgeLibrary = lazy(() =>
+  import("./KnowledgeLibrary").then((m) => ({ default: m.KnowledgeLibrary })),
+);
 
 const products = [
   {
@@ -223,6 +226,15 @@ function WorkspaceApp() {
         },
       },
       {
+        id: "nav-library",
+        label: "Knowledge Library — 5 Courses & 43 MML Briefs",
+        group: "Library",
+        keywords: "courses cmu cs329z advent mml labs durable laws",
+        run: () => {
+          window.location.href = "/library";
+        },
+      },
+      {
         id: "toggle-theme",
         label: dark ? "Switch to Light Theme" : "Switch to Dark Theme",
         group: "Appearance",
@@ -245,6 +257,7 @@ function WorkspaceApp() {
         </div>
         <span className="header-divider">/</span>
         <span>Supervision</span>
+        <a className="governance-link" href="/library">Library</a>
         <a className="governance-link" href="/workspace/governance">Governance controls</a>
         <a className="governance-link" href="/workspace/operations">Operations</a>
         <Button
@@ -533,6 +546,21 @@ function WorkspaceApp() {
 }
 
 function App() {
+  useEffect(() => {
+    const isDark = localStorage.theme
+      ? localStorage.theme === "dark"
+      : matchMedia("(prefers-color-scheme:dark)").matches;
+    document.documentElement.dataset.theme = isDark ? "research-dark" : "research-light";
+  }, []);
+  if (window.location.pathname === "/library") {
+    return (
+      <PanelBoundary name="Knowledge Library">
+        <Suspense fallback={<main aria-busy="true">Opening knowledge library…</main>}>
+          <KnowledgeLibrary />
+        </Suspense>
+      </PanelBoundary>
+    );
+  }
   if (window.location.pathname === "/workspace/governance") return <GovernancePage />;
   if (window.location.pathname === "/workspace/operations") return <OperationsPage />;
   if (window.location.pathname === "/workspace") return <WorkspaceApp />;
