@@ -22,16 +22,20 @@ def test_apply_retries_withdrawal_then_reads_owner_history(monkeypatch):
     monkeypatch.setenv("AGENT_CLEANUP_RETRY_TOKEN", "secret-owner-token")
     calls = []
 
-    def fake_request(base_url, token, method, path, body=None):
+    def fake_request(base_url, token, method, path, body=None, *, include_headers=False):
         calls.append((base_url, token, method, path, body))
         if method == "POST":
-            return 200, {"status": "withdrawn"}
+            return 200, {"status": "withdrawn"}, {
+                "x-withdrawal-cleanup-attempt-id": "a" * 32,
+                "x-withdrawal-cleanup-result-sha256": "d" * 64,
+            }
         return 200, {
             "attempts": [{
                 "status": "complete",
                 "attempt_id": "a" * 32,
                 "target_type": "purpose_grant",
                 "target_id": "b" * 32,
+                "result_sha256": "d" * 64,
             }],
             "history_truncated": False,
             "next_cursor": None,
@@ -64,7 +68,21 @@ def test_apply_retries_withdrawal_then_reads_owner_history(monkeypatch):
     assert result["attempts"][0]["status"] == "complete"
     assert result["history_page_count"] == 1
     assert result["snapshot_attempt_count"] == 1
+    assert result["action_attempt_id"] == "a" * 32
+    assert result["action_result_sha256"] == "d" * 64
+    assert result["action_attempt_status"] == "complete"
     assert "secret-owner-token" not in json.dumps(result)
+
+
+def test_source_family_retry_action_extracts_attempt_evidence_from_response_body():
+    attempt = {
+        "attempt_id": "c" * 32,
+        "result_sha256": "d" * 64,
+        "status": "review_required",
+    }
+    assert retry._action_attempt(
+        202, {"cleanup_attempt": attempt}, {}, "source_family"
+    ) == attempt
 
 
 def test_protected_report_is_private_external_and_exclusive(tmp_path):

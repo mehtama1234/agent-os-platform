@@ -868,6 +868,13 @@ unresolved or integrity-invalid attempt keeps the summary at `review_required`,
 even when a newer retry completed. Use restore reconciliation to review the
 full append-only ledger before claiming all historical attempts are clear.
 
+In `--mode apply`, the CLI captures the withdrawal response's cleanup attempt ID
+and event digest (response headers for purpose grants, response body for source
+families). It requires exactly one record with that ID and digest in the complete
+paginated history before writing the report. A successful HTTP status alone does
+not count as proof that the retry event was durably recorded. The report records
+the matched attempt ID, digest, and ledger status.
+
 Review the protected attempt history and current lineage disposition before
 rerunning with `--mode apply` and a new report path. An overall `complete`
 result means the returned history contains no unresolved attempt; it does not
