@@ -58,7 +58,7 @@ test("a named operator evaluates a cohort and withdraws its training source", as
     algorithm: "sft_masked",
     source_run_ids: [run.run_id],
   });
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByRole("button", { name: /VaultOps/ }).click();
   for (const [key, label] of [
     ["tickets", "Support tickets (JSON)"],

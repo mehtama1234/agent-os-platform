@@ -14,7 +14,7 @@ test("reconciles two imported snapshots into a read-only decision queue", async 
   page.on("request", (r) => {
     if (r.method() === "POST") posts.push(new URL(r.url()).pathname);
   });
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByRole("button", { name: /VaultOps/ }).click();
   const source = JSON.parse(readFileSync("public/shadow/tickets.json", "utf8"));
   source.source = "Partner support snapshot";
@@ -60,7 +60,7 @@ test("records a review and preserves its reasons across reload", async ({
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
   });
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByRole("button", { name: /VaultOps/ }).click();
   for (const [file, label] of [
     ["tickets", "Support tickets (JSON)"],

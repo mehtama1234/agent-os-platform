@@ -18,6 +18,7 @@ import { ClosedLoop } from "./ClosedLoop";
 import { ForgeProofPilot } from "./ForgeProofPilot";
 import { FastLoopStudio } from "./FastLoopStudio";
 import { Button } from "./signal-desk-ui/src/components/Button";
+import { PublicLanding } from "./Landing";
 
 const products = [
   {
@@ -49,14 +50,11 @@ const products = [
     task: "Score the terminal-exclusion evaluation suite and inspect the bounded-staleness rollout queue.",
   },
 ];
-function App() {
+function WorkspaceApp() {
   const [index, select] = useState(() =>
-      Math.max(
-        0,
-        products.findIndex(
-          (item) => item.id === sessionStorage.getItem("workspace"),
-        ),
-      ),
+      Math.max(0, products.findIndex((item) =>
+        item.id === (new URLSearchParams(location.search).get("product") || sessionStorage.getItem("workspace")),
+      )),
     ),
     p = products[index];
   useEffect(() => {
@@ -400,6 +398,12 @@ function App() {
     </>
   );
 }
+
+function App() {
+  if (window.location.pathname === "/workspace") return <WorkspaceApp />;
+  return <PublicLanding />;
+}
+
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

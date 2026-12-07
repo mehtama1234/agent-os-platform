@@ -37,7 +37,7 @@ test("an independent reviewer adjudicates frozen evidence before comparison", as
   }
   async function openCoordinator() {
     await page.setExtraHTTPHeaders({ Authorization: "Bearer e2e-" + tenant });
-    await page.goto("/");
+    await page.goto("/workspace");
     await page.getByRole("button", { name: /VaultOps/ }).click();
     await page.getByRole("button", { name: "Pilot comparison" }).click();
   }
