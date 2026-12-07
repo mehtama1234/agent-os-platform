@@ -164,7 +164,7 @@ function WorkspaceApp() {
   }
   return (
     <>
-      <header>
+      <header className="workspace-header">
         <div className="brand">
           <i aria-hidden="true">∷</i> Agent OS
         </div>
@@ -419,7 +419,7 @@ function OperationsPage() {
     api("session").then(setSession).catch(() => setSession(null)).finally(() => setChecking(false));
   }, []);
   return <>
-    <header><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Operations</span><a className="governance-link" href="/workspace">Back to workspace</a></header>
+    <header className="control-header"><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Operations</span><a className="governance-link" href="/workspace/governance">Governance</a><a className="governance-link" href="/workspace">Workspace</a></header>
     <main className="governance-route">
       {checking ? <p>Opening operations…</p> : session ? <>
         <p className="governance-session">Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}</p>
@@ -454,7 +454,7 @@ function GovernancePage() {
     api("session").then(setSession).catch(() => setSession(null)).finally(() => setChecking(false));
   }, []);
   return <>
-    <header><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Governance controls</span><a className="governance-link" href="/workspace/operations">Operations</a><a className="governance-link" href="/workspace">Back to workspace</a></header>
+    <header className="control-header"><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Governance controls</span><a className="governance-link" href="/workspace/operations">Operations</a><a className="governance-link" href="/workspace">Back to workspace</a></header>
     <main className="governance-route">
       {checking ? <p>Opening governance controls…</p> : session ? <>
         <p className="governance-session">Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}</p>

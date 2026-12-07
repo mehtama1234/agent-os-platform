@@ -645,6 +645,25 @@ dt {
   font-weight: 600;
 }
 @media (max-width: 650px) {
+  .workspace-header,
+  .control-header {
+    height: auto;
+    min-height: 54px;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 8px 12px;
+  }
+  .workspace-header .governance-link[href="/workspace/governance"] {
+    display: none;
+  }
+  .workspace-header .governance-link,
+  .control-header .governance-link {
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .workspace-header .theme {
+    margin-left: auto;
+  }
   .governance-route {
     padding: 16px;
   }
