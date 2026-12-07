@@ -23,6 +23,12 @@ number of jobs scrubbed. External checkpoint deletion remains `not_verified`.
 The operation runs before manifest scrubbing so an interrupted fanout can be
 retried from the still-present lineage. Job scrubbing is idempotent, and a retry
 repeats the complete fanout after the family withdrawal record is committed.
+Grant and trajectory revocation also scan the job source manifests for malformed
+or legacy lineage that cannot be attributed safely. They continue cleaning
+well-formed jobs but report cleanup as review-required when any job remains
+unresolved, including stale sources missing their run identity; a trajectory
+revoke returns HTTP 202 with no-store metadata in that case. Owner retention and
+restore reconciliation must resolve that lineage.
 
 ## Consequences
 

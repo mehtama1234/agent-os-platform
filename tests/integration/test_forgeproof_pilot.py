@@ -156,6 +156,11 @@ def test_verification_requires_explicit_tenant_retention_policy(tmp_path):
 
 
 def test_linked_bundle_reads_recheck_exact_active_purpose_grants(tmp_path, monkeypatch):
+    import asyncio
+    from hashlib import sha256
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from packages.plane3_flywheel.source_family_registry import SourceFamilyRegistry
+    from datetime import datetime, timedelta, timezone
     from fastapi import FastAPI
     from apps.api import forgeproof_pilot
 
@@ -182,27 +187,50 @@ def test_linked_bundle_reads_recheck_exact_active_purpose_grants(tmp_path, monke
         db_path=tmp_path / "forgeproof-linked-list.sqlite3",
         retention_days_by_tenant={tenant_id: 30},
     )
-    with cage._connect(tenant_id) as connection:
-        connection.execute(
-            "INSERT INTO source_family_registrations "
-            "(tenant_id, source_family_id, authority_ref, authority_sha256, "
-            "registered_by, registered_at, registration_sha256) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                tenant_id, "family-synthetic", "fixture-authority", "b" * 64,
-                "fixture-operator", "2026-01-01T00:00:00+00:00", "c" * 64,
-            ),
+    from apps.api.purpose_consent import PurposeConsentLedger
+
+    persisted_ledger = PurposeConsentLedger(cage.db.url, {tenant_id: 30})
+    for grant_id, purpose in (("1" * 32, "evaluation"), ("2" * 32, "retention")):
+        persisted_ledger.create(tenant_id, "fixture-operator", {
+            "grant_id": grant_id,
+            "purpose": purpose,
+            "source_ref": source_ref,
+            "source_sha256": source_sha256,
+            "agreement_ref": "synthetic-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=40),
+        })
+    registry_engine = create_async_engine(
+        cage.db.url.replace("sqlite:", "sqlite+aiosqlite:", 1)
+    )
+    registry = SourceFamilyRegistry(registry_engine)
+    members = []
+    for product in ("forgeproof", "vaultops", "citedesk", "scottystudio"):
+        members.append({
+            "product": product,
+            "record_id": "synthetic-source" if product == "forgeproof" else f"{product}-fixture",
+            "record_digest": source_sha256 if product == "forgeproof" else sha256(product.encode()).hexdigest(),
+            "record_version": "v1",
+            "source_ref": source_ref if product == "forgeproof" else None,
+            "source_sha256": source_sha256 if product == "forgeproof" else None,
+        })
+    async def register_family():
+        await registry.authorize_sources(
+            tenant_id, "family-synthetic",
+            authority_ref="fixture-authority",
+            authority_sha256="b" * 64,
+            authorized_by="fixture-operator",
+            sources=[{"source_ref": source_ref, "source_sha256": source_sha256}],
         )
-        connection.execute(
-            "INSERT INTO source_family_members "
-            "(tenant_id, source_family_id, product, record_id, record_digest, "
-            "record_version, source_ref, source_sha256) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                tenant_id, "family-synthetic", "forgeproof", "synthetic-source",
-                source_sha256, "v1", source_ref, source_sha256,
-            ),
+        await registry.register(
+            tenant_id, "family-synthetic",
+            authority_ref="fixture-authority",
+            authority_sha256="b" * 64,
+            registered_by="fixture-operator",
+            members=members,
         )
+        await registry_engine.dispose()
+
+    asyncio.run(register_family())
     task = cage.list_tasks()[0]
     cage.verify_patch(
         tenant_id,
@@ -237,7 +265,7 @@ def test_linked_bundle_reads_recheck_exact_active_purpose_grants(tmp_path, monke
             "/v1/forgeproof/pilot/bundles", params={"tenant_id": tenant_id}
         )
         assert response.status_code == 200
-        assert response.json()["count"] == 2
+        assert response.json()["count"] == 2, response.json()
 
         grants["1" * 32] = {**grants["1" * 32], "status": "withdrawn"}
         response = client.get(

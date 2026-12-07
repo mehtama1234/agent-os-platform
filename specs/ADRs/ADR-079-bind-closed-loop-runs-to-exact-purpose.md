@@ -30,7 +30,8 @@ replace exact-purpose consent for that operation.
   withdrawal purges completed cycles to immutable digest tombstones and moves
   in-flight intents to review. Retention and PostgreSQL restore quarantine
   apply the same lineage and expiry checks; unresolved restore candidates keep
-  application access closed.
+  application access closed. Malformed persisted grant expiries fail closed as
+  unavailable lineage instead of raising during cycle revalidation.
 - Keep synthetic local operation separate from hosted authorization. The
   hosted hold remains until external owner authority, database/restore,
   operator-recovery, and partner evidence are reviewed.

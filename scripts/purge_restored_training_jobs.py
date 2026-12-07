@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 
 from sqlalchemy.engine import make_url
 
@@ -38,12 +39,29 @@ def main() -> int:
         action="store_true",
         help="Revoke runtime access, terminate sessions, and scrub withdrawn or ineligible artifacts",
     )
+    parser.add_argument(
+        "--purpose-use-review-out",
+        type=Path,
+        help="Optional mode-0600 receipt-integrity review file, created only if invalid rows are found",
+    )
     args = parser.parse_args()
     tenants = args.tenant
     if len(set(tenants)) != len(tenants) or any(not tenant.strip() for tenant in tenants):
         parser.error("--tenant values must be non-empty and unique")
     if args.apply and not args.runtime_role:
         parser.error("--runtime-role is required with --apply")
+    review_path = None
+    if args.purpose_use_review_out is not None:
+        review_path = args.purpose_use_review_out.expanduser().resolve()
+        repository_root = Path(__file__).resolve().parents[1]
+        try:
+            review_path.relative_to(repository_root)
+        except ValueError:
+            pass
+        else:
+            parser.error("--purpose-use-review-out must be outside the repository")
+        if not review_path.parent.is_dir() or review_path.exists():
+            parser.error("review parent must exist and review file must not already exist")
     admin_url = os.getenv("RESTORE_ADMIN_DATABASE_URL", "")
     if not admin_url:
         parser.error("RESTORE_ADMIN_DATABASE_URL is required")
@@ -56,6 +74,7 @@ def main() -> int:
             tenants,
             apply=args.apply,
             runtime_role=args.runtime_role,
+            review_out=review_path,
         )
     except Exception as exc:
         parser.error(f"training-job restore purge failed ({type(exc).__name__})")

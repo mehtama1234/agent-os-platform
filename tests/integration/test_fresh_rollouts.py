@@ -195,7 +195,15 @@ def test_withdrawal_masks_hosted_checkpoint_in_nested_evaluations(api):
         journal.create,
         "a",
         "vaultops-routing-state",
-        {"revoked_sources": ["withdrawn"]},
+        {
+            "revision": 0,
+            "stack": [],
+            "revoked_checkpoints": [],
+            "revoked_sources": ["withdrawn"],
+            "history": [],
+            "invalidations": [],
+            "history_tombstones": [],
+        },
     )
     response = api.get("/v1/rl/jobs/derived")
     assert response.is_success and path not in response.text

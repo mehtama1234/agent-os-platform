@@ -23,6 +23,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from packages.core.database import tito_provider_calls
+from .tito_body_limit import RequestBodyLimitMiddleware
 from .tito_provider_store import ProviderCallAmbiguous, ProviderCallConflict, TitoProviderCallStore
 
 MAX_REQUEST_BYTES = 2_097_152
@@ -283,6 +284,12 @@ def create_vllm_tito_shim(
                 await app.state.engine.dispose()
 
     app = FastAPI(title="TITO vLLM Compatibility Shim", lifespan=lifespan)
+    app.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_bytes=MAX_REQUEST_BYTES,
+        paths=frozenset({"/v1/completions"}),
+        error_detail="Request exceeds the configured limit",
+    )
 
     @app.middleware("http")
     async def no_store_operator_state(request: Request, call_next):
@@ -386,7 +393,19 @@ def create_vllm_tito_shim(
             "idempotent_request_retries": True,
         }
 
-    @app.post("/v1/completions")
+    @app.post(
+        "/v1/completions",
+        responses={
+            413: {
+                "description": "Request body exceeds the configured 2 MiB limit",
+                "headers": {
+                    "Cache-Control": {
+                        "schema": {"type": "string", "const": "no-store"}
+                    }
+                },
+            }
+        },
+    )
     async def completions(request: Request):
         require_shim_key(request)
         raw = await request.body()

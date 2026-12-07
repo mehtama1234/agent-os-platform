@@ -50,9 +50,13 @@ def test_shadow_openapi_contract_covers_the_pilot_lifecycle(tmp_path):
             if "$ref" in value and value["$ref"] not in seen:
                 ref = value["$ref"]
                 seen.add(ref)
+                if not ref.startswith("#/components/schemas/"):
+                    return
                 name = ref.removeprefix("#/components/schemas/")
                 model = contract["components"]["schemas"][name]
-                assert model == without_titles(live["components"]["schemas"][name])
+                assert without_titles(model) == without_titles(
+                    live["components"]["schemas"][name]
+                )
                 verify_refs(model, seen)
             for child in value.values():
                 verify_refs(child, seen)
@@ -62,7 +66,9 @@ def test_shadow_openapi_contract_covers_the_pilot_lifecycle(tmp_path):
 
     seen = set()
     for path in routes:
-        assert contract["paths"][path] == without_titles(live["paths"][path])
+        assert without_titles(contract["paths"][path]) == without_titles(
+            live["paths"][path]
+        )
         verify_refs(contract["paths"][path], seen)
     for scheme in ("TenantAuthorization", "TenantSession"):
         assert (
@@ -398,7 +404,7 @@ def test_purpose_withdrawal_redacts_exactly_bound_shadow_review_event(
             headers=headers,
             json={"reason": "Synthetic withdrawal test"},
         )
-        assert withdrawn.status_code == 200, withdrawn.text
+        assert withdrawn.status_code == 202, withdrawn.text
         assert withdrawn.headers["x-review-events-needs-review"] == "1"
 
         history = client.get(BASE + "/audit", params={"case_id": case["case_id"]})

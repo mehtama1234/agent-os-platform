@@ -216,10 +216,9 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
-            raise HTTPException(
-                status_code=503,
-                detail="ForgeProof execution requires an approved tenant retention policy.",
-            ) from exc
+            detail = str(exc)
+            status_code = 503 if "retention policy" in detail else 422
+            raise HTTPException(status_code=status_code, detail=detail) from exc
 
     @api.get("/bundles")
     def list_bundles(

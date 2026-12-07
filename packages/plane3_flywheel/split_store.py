@@ -47,9 +47,40 @@ class SplitStore:
         payload = split.model_dump(mode="json")
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant_id)
+            existing_tombstone = await connection.execute(
+                select(trajectory_splits.c.purged_at).where(
+                    trajectory_splits.c.tenant_id == tenant_id,
+                    trajectory_splits.c.split_id == split.split_id,
+                    trajectory_splits.c.purged_at.is_not(None),
+                )
+            )
+            if existing_tombstone.scalar_one_or_none() is not None:
+                raise Conflict("expired split IDs are tombstoned and cannot be reused")
             train_ids = set(split.train_trajectory_ids)
             holdout_ids = set(split.holdout_trajectory_ids)
             trajectory_ids = sorted(train_ids | holdout_ids)
+            families = sorted(
+                set(split.train_source_families) | set(split.holdout_source_families)
+            )
+            for family_id in families:
+                registration = await connection.execute(
+                    select(source_family_registrations.c.registration_sha256)
+                    .where(
+                        source_family_registrations.c.tenant_id == tenant_id,
+                        source_family_registrations.c.source_family_id == family_id,
+                    )
+                    .with_for_update()
+                )
+                if registration.scalar_one_or_none() is None:
+                    raise Conflict("split source family is not registered")
+            withdrawn = await connection.execute(
+                select(source_family_withdrawals.c.source_family_id).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id.in_(families),
+                )
+            )
+            if withdrawn.first() is not None:
+                raise Conflict("withdrawn source families cannot enter a split")
             stored_rows = (
                 await connection.execute(
                     select(
@@ -100,28 +131,6 @@ class SplitStore:
                 or actual_holdout_families != set(split.holdout_source_families)
             ):
                 raise Conflict("split source-family assignments do not match trajectories")
-            families = sorted(
-                set(split.train_source_families) | set(split.holdout_source_families)
-            )
-            for family_id in families:
-                registration = await connection.execute(
-                    select(source_family_registrations.c.registration_sha256)
-                    .where(
-                        source_family_registrations.c.tenant_id == tenant_id,
-                        source_family_registrations.c.source_family_id == family_id,
-                    )
-                    .with_for_update()
-                )
-                if registration.scalar_one_or_none() is None:
-                    raise Conflict("split source family is not registered")
-            withdrawn = await connection.execute(
-                select(source_family_withdrawals.c.source_family_id).where(
-                    source_family_withdrawals.c.tenant_id == tenant_id,
-                    source_family_withdrawals.c.source_family_id.in_(families),
-                )
-            )
-            if withdrawn.first() is not None:
-                raise Conflict("withdrawn source families cannot enter a split")
             result = await connection.execute(
                 select(
                     trajectory_splits.c.manifest_sha256,
@@ -210,7 +219,7 @@ class SplitStore:
                     source_family_withdrawals.c.source_family_id.in_(families),
                 )
             )).scalars().all())
-            return document if registered == families and not (withdrawn & families) else None
+            return document if registered == families else None
 
     async def purge_source_family(self, tenant_id: str, source_family_id: str) -> dict:
         """Scrub frozen split payloads that contain a withdrawn family."""

@@ -19,7 +19,7 @@ Purpose withdrawal immediately clears matching CiteDesk ciphertext and leaves an
 
 - The source document, claim text, and verified spans are recoverable only within the encrypted artifact boundary and only under active exact-purpose grants.
 - The receipt proves that this application stored and rechecked this content. It does not establish external source authenticity, legal authority, cross-product semantic identity, independent adjudication, or customer outcome.
-- Hosted CiteDesk routes remain at 503. Training and evaluation eligibility remain false. Software fixtures are synthetic and do not authorize partner data.
+- At this ADR's adoption, hosted CiteDesk routes remained at 503. Later decisions ADR-070/071/092/112/113 release only exact-purpose query/policy/grounding routes, their non-persistent preparation routes, evidence digest preparation, and tenant-authenticated local purge/retention cleanup. Persisted-evidence create/read and unclassified product operations remain held. Training and evaluation eligibility remain false. Software fixtures are synthetic and do not authorize partner data.
 - Key rotation and external key-management integration, provider/backup deletion, and full tenant-erasure fanout remain operational work. The operator must retain the configured key for as long as encrypted artifacts remain.
 
 ## Acceptance evidence

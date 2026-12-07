@@ -1,6 +1,7 @@
 """Upgrade coverage for the previous global VaultOps idempotency constraints."""
 
 import json
+from hashlib import sha256
 
 from alembic import command
 from alembic.config import Config
@@ -226,23 +227,41 @@ def test_sqlite_integrity_receipt_upgrade_backfills_retention_and_purges_expired
         assert tombstone == "d" * 64
     family_id = "withdrawal-family"
     receipt_id = "c" * 32
+    initial_members = []
+    registration_digest = sha256(json.dumps({
+        "tenant_id": "tenant-a",
+        "source_family_id": family_id,
+        "authority_ref": "synthetic",
+        "authority_sha256": "e" * 64,
+        "members": initial_members,
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    membership_digest = sha256(b'{"members":[]}').hexdigest()
+    withdrawal_digest = sha256(json.dumps({
+        "tenant_id": "tenant-a",
+        "source_family_id": family_id,
+        "withdrawn_by": "owner",
+        "withdrawn_at": "now",
+        "reason": "synthetic withdrawal",
+        "registration_sha256": registration_digest,
+        "membership_sha256": membership_digest,
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     with upgraded.begin() as connection:
         connection.execute(
             text(
                 "INSERT INTO source_family_registrations "
-                "(tenant_id, source_family_id, authority_ref, authority_sha256, "
+                "(tenant_id, source_family_id, authority_ref, authority_sha256, initial_members_json, "
                 "registered_by, registered_at, registration_sha256) "
-                "VALUES ('tenant-a', :family, 'synthetic', :digest, 'owner', 'now', :digest)"
+                "VALUES ('tenant-a', :family, 'synthetic', :authority_digest, '[]', 'owner', 'now', :registration_digest)"
             ),
-            {"family": family_id, "digest": "e" * 64},
+            {"family": family_id, "authority_digest": "e" * 64, "registration_digest": registration_digest},
         )
         connection.execute(
             text(
                 "INSERT INTO source_family_withdrawals "
-                "(tenant_id, source_family_id, withdrawn_by, withdrawn_at, reason, withdrawal_sha256) "
-                "VALUES ('tenant-a', :family, 'owner', 'now', 'synthetic withdrawal', :digest)"
+                "(tenant_id, source_family_id, withdrawn_by, withdrawn_at, reason, withdrawal_sha256, registration_sha256, membership_sha256) "
+                "VALUES ('tenant-a', :family, 'owner', 'now', 'synthetic withdrawal', :withdrawal_digest, :registration_digest, :membership_digest)"
             ),
-            {"family": family_id, "digest": "f" * 64},
+            {"family": family_id, "withdrawal_digest": withdrawal_digest, "registration_digest": registration_digest, "membership_digest": membership_digest},
         )
         connection.execute(
             text(

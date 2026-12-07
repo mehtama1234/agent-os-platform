@@ -28,11 +28,18 @@ from packages.core.database import (
     source_family_members,
     source_family_withdrawals,
 )
-from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION
+from packages.products.forgeproof.pilot_cage import (
+    ForgeProofPilotCage,
+    PROOF_SCHEMA_VERSION,
+)
 from .split_store import trajectory_splits
 from .trajectory_store import trajectory_manifests
 from .artifact_tombstones import tombstone_digest
-from apps.api.purpose_consent import purpose_consent_grants, purpose_consent_withdrawals
+from apps.api.purpose_consent import (
+    purpose_consent_grants,
+    purpose_consent_withdrawals,
+    purpose_grant_intent_matches,
+)
 from packages.plane1_execution.tool_dispatch import digest
 
 
@@ -118,12 +125,15 @@ async def purge_purpose_bound_runs(
 
     candidates = []
     invalid_lineage = 0
+    invalid_lineage_ids = []
     for row in rows:
         document = row.document
         if isinstance(document, str):
             try:
                 document = json.loads(document)
             except json.JSONDecodeError:
+                invalid_lineage += 1
+                invalid_lineage_ids.append(row.id)
                 continue
         binding = document.get("purpose_binding") if isinstance(document, dict) else None
         if binding is None:
@@ -151,6 +161,7 @@ async def purge_purpose_bound_runs(
             or not isinstance(binding.get("retention_until"), str)
         ):
             invalid_lineage += 1
+            invalid_lineage_ids.append(row.id)
             continue
         source_ref = binding["source_ref"]
         source_sha256 = binding["source_sha256"]
@@ -160,6 +171,7 @@ async def purge_purpose_bound_runs(
             deadline = datetime.fromisoformat(binding["retention_until"])
         except (TypeError, ValueError):
             invalid_lineage += 1
+            invalid_lineage_ids.append(row.id)
             continue
         if (
             not snapshot_matches
@@ -174,6 +186,7 @@ async def purge_purpose_bound_runs(
             or (family_id, run["product"], source_ref, source_sha256) not in family_members
         ):
             invalid_lineage += 1
+            invalid_lineage_ids.append(row.id)
             continue
         purposes = set()
         grant_inactive = False
@@ -192,6 +205,7 @@ async def purge_purpose_bound_runs(
             grant = grant_by_id.get(grant_id_in_binding)
             if (
                 grant is None
+                or not purpose_grant_intent_matches(grant)
                 or grant["purpose"] != grant_binding["purpose"]
                 or grant["source_ref"] != source_ref
                 or grant["source_sha256"] != source_sha256
@@ -214,6 +228,7 @@ async def purge_purpose_bound_runs(
             )
         if purposes != {"evaluation", "retention"} or len(grant_ids) != 2:
             invalid_lineage += 1
+            invalid_lineage_ids.append(row.id)
             continue
         family_inactive = family_id in withdrawn_families
         retention_expired = deadline.astimezone(timezone.utc) <= current
@@ -295,6 +310,12 @@ async def purge_purpose_bound_runs(
         "purged_count": len(purged_ids),
         "purged_ids_sha256": sha256(json.dumps(sorted(purged_ids), separators=(",", ":")).encode()).hexdigest(),
         "invalid_lineage_count": invalid_lineage,
+        "invalid_lineage_ids_sha256": sha256(
+            json.dumps(
+                sorted(sha256(run_id.encode()).hexdigest() for run_id in invalid_lineage_ids),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
         "changed_during_purge": changed,
         "status": "review_required" if invalid_lineage or changed else "complete",
     }
@@ -322,7 +343,7 @@ async def purge_closed_loop_outcome_evidence(
     lineage_review_count = 0
     expired_candidates = []
     revoked_candidates = []
-    with engine.begin() as connection:
+    async with engine.begin() as connection:
         await set_tenant_context(connection, tenant_id)
         intent_query = select(closed_loop_execution_intents).where(
             closed_loop_execution_intents.c.tenant_id == tenant_id
@@ -558,7 +579,7 @@ def _closed_loop_grant_state(
     payload: dict,
     family_id: str,
     family_members: set[tuple[str, str]],
-    grants: dict[str, tuple[str, str, str, str]],
+    grants: dict[str, dict],
     withdrawn_grants: set[str],
     now: datetime,
 ) -> bool | None:
@@ -621,13 +642,18 @@ def _closed_loop_grant_state(
     inactive = False
     for grant_id, purpose, source_ref, source_sha256 in grant_ids:
         grant = grants.get(grant_id)
-        if grant is None or grant[:3] != (purpose, source_ref, source_sha256):
+        if (
+            grant is None
+            or not purpose_grant_intent_matches(grant)
+            or (grant["purpose"], grant["source_ref"], grant["source_sha256"])
+            != (purpose, source_ref, source_sha256)
+        ):
             return None
         if grant_id in withdrawn_grants:
             inactive = True
             continue
         try:
-            expires_at = datetime.fromisoformat(grant[3])
+            expires_at = datetime.fromisoformat(grant["expires_at"])
         except (TypeError, ValueError):
             return None
         if expires_at.tzinfo is None or expires_at.utcoffset() is None:
@@ -657,6 +683,8 @@ async def purge_expired_product_artifacts(
     )
     candidates: list[dict] = []
     lineage_review_candidates: list[dict] = []
+    missing_policy_ids: list[tuple[str, str]] = []
+    invalid_deadline_ids: list[tuple[str, str]] = []
     missing_policy = invalid_created_at = 0
     for kind, table, id_column, payload_column in specs:
         columns = [table.c[id_column], table.c.created_at, table.c.retention_until]
@@ -669,6 +697,7 @@ async def purge_expired_product_artifacts(
                 "proposal_id", "product", "failure_family", "base_model", "skill_rule",
                 "baseline_pass_rate", "candidate_pass_rate", "baseline_mcc", "candidate_mcc",
                 "regressions", "status", "pruned_on_model", "last_marginal_lift", "updated_at",
+                "evaluation_source_ref", "evaluation_source_sha256",
             ))
         async with engine.connect() as conn:
             await set_tenant_context(conn, tenant_id)
@@ -678,7 +707,7 @@ async def purge_expired_product_artifacts(
         registered_family_ids: set[str] = set()
         withdrawn_family_ids: set[str] = set()
         family_member_bindings: dict[str, set[tuple[str, str]]] = {}
-        purpose_grants: dict[str, tuple[str, str, str, str]] = {}
+        purpose_grants: dict[str, dict] = {}
         withdrawn_grant_ids: set[str] = set()
         if kind == "closed_loop_cycles":
             family_ids = {
@@ -741,7 +770,8 @@ async def purge_expired_product_artifacts(
                     await set_tenant_context(conn, tenant_id)
                     grant_ids = sorted(referenced_grants)
                     grants_query = text(
-                        "SELECT grant_id, purpose, source_ref, source_sha256, expires_at "
+                        "SELECT grant_id, purpose, source_ref, source_sha256, expires_at, "
+                        "agreement_ref, granted_by, intent_sha256, tenant_id "
                         "FROM purpose_consent_grants WHERE tenant_id = :tenant_id "
                         "AND grant_id IN :grant_ids"
                     ).bindparams(bindparam("grant_ids", expanding=True))
@@ -756,7 +786,17 @@ async def purge_expired_product_artifacts(
                             {"tenant_id": tenant_id, "grant_ids": grant_id_batch},
                         )).all()
                         purpose_grants.update({
-                            grant[0]: (grant[1], grant[2], grant[3], grant[4])
+                            grant[0]: {
+                                "grant_id": grant[0],
+                                "purpose": grant[1],
+                                "source_ref": grant[2],
+                                "source_sha256": grant[3],
+                                "expires_at": grant[4],
+                                "agreement_ref": grant[5],
+                                "granted_by": grant[6],
+                                "intent_sha256": grant[7],
+                                "tenant_id": grant[8],
+                            }
                             for grant in grant_rows
                         })
                         withdrawn_grant_ids.update((await conn.execute(
@@ -829,7 +869,11 @@ async def purge_expired_product_artifacts(
                         authorization_inactive = True
             stored_deadline = mapping["retention_until"]
             deadline_text = stored_deadline
-            if deadline_text is None and retention_days is not None:
+            if (
+                deadline_text is None
+                and retention_days is not None
+                and not authorization_inactive
+            ):
                 try:
                     created = datetime.fromisoformat(mapping["created_at"])
                     if created.tzinfo is None or created.utcoffset() is None:
@@ -837,10 +881,12 @@ async def purge_expired_product_artifacts(
                     deadline_text = (created.astimezone(timezone.utc) + timedelta(days=retention_days)).isoformat()
                 except (TypeError, ValueError):
                     invalid_created_at += 1
+                    invalid_deadline_ids.append((kind, str(mapping[id_column])))
                     continue
             elif deadline_text is None and not authorization_inactive:
                 if retention_days is None:
                     missing_policy += 1
+                    missing_policy_ids.append((kind, str(mapping[id_column])))
                     continue
             if deadline_text is not None:
                 try:
@@ -849,6 +895,7 @@ async def purge_expired_product_artifacts(
                         raise ValueError
                 except (TypeError, ValueError):
                     invalid_created_at += 1
+                    invalid_deadline_ids.append((kind, str(mapping[id_column])))
                     continue
                 if deadline.astimezone(timezone.utc) > current and not authorization_inactive:
                     continue
@@ -951,6 +998,10 @@ async def purge_expired_product_artifacts(
         for item in lineage_review_candidates
         if not apply or item["cycle_id"] not in purged_artifact_ids
     ]
+    lineage_review_reasons: dict[str, int] = {}
+    for item in remaining_lineage_review:
+        reason = item["review_reason"]
+        lineage_review_reasons[reason] = lineage_review_reasons.get(reason, 0) + 1
     return {
         "format": "product-artifact-retention/v1",
         "mode": "apply" if apply else "dry_run",
@@ -966,7 +1017,21 @@ async def purge_expired_product_artifacts(
         ).hexdigest(),
         "purged_id_sha256": purged,
         "missing_policy": missing_policy,
+        "missing_policy_ids_sha256": sha256(
+            json.dumps(
+                sorted((kind, sha256(artifact_id.encode()).hexdigest())
+                       for kind, artifact_id in missing_policy_ids),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
         "invalid_deadline_or_created_at": invalid_created_at,
+        "invalid_deadline_ids_sha256": sha256(
+            json.dumps(
+                sorted((kind, sha256(artifact_id.encode()).hexdigest())
+                       for kind, artifact_id in invalid_deadline_ids),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
         "lineage_review": {
             "status": "review_required" if remaining_lineage_review else "clear",
             "candidate_count": len(remaining_lineage_review),
@@ -976,7 +1041,7 @@ async def purge_expired_product_artifacts(
                     separators=(",", ":"),
                 ).encode()
             ).hexdigest(),
-            "candidates": remaining_lineage_review,
+            "reason_counts": dict(sorted(lineage_review_reasons.items())),
         },
         "candidate_kinds": {kind: sum(item["kind"] == kind for item in candidates) for kind, *_ in specs},
     }
@@ -1007,6 +1072,8 @@ async def purge_expired_forgeproof_bundles(
             await conn.execute(
                 select(
                     forgeproof_bundles.c.bundle_id,
+                    forgeproof_bundles.c.task_id,
+                    forgeproof_bundles.c.verified,
                     forgeproof_bundles.c.proof_sha256,
                     forgeproof_bundles.c.created_at,
                     forgeproof_bundles.c.retention_until,
@@ -1084,6 +1151,17 @@ async def purge_expired_forgeproof_bundles(
         has_linkage_fields = not payload_parse_valid or source_family_id is not None or any(
             (source_ref, source_sha256, bindings)
         )
+        row_integrity_valid = payload_parse_valid and ForgeProofPilotCage._persisted_bundle_row_is_consistent(
+            {
+                "bundle_id": row.bundle_id,
+                "task_id": row.task_id,
+                "verified": row.verified,
+                "proof_sha256": row.proof_sha256,
+                "retention_until": row.retention_until,
+            },
+            payload,
+            tenant_id,
+        )
         binding_shape_valid = (
             isinstance(source_ref, str)
             and bool(source_ref)
@@ -1114,12 +1192,15 @@ async def purge_expired_forgeproof_bundles(
             and (source_family_id, source_ref, source_sha256) in forgeproof_family_members
         )
         if has_linkage_fields and (
-            payload.get("proof_schema_version") != PROOF_SCHEMA_VERSION
+            not row_integrity_valid
+            or payload.get("proof_schema_version") != PROOF_SCHEMA_VERSION
             or not binding_shape_valid
             or not family_binding_valid
         ):
             if not payload_parse_valid:
                 review_reason = "payload_invalid_or_exact_source_grant_binding_missing_or_unsupported"
+            elif not row_integrity_valid:
+                review_reason = "proof_row_integrity_mismatch"
             elif not isinstance(source_family_id, str) or not source_family_id.strip():
                 review_reason = "source_family_binding_missing_or_invalid"
             elif len(source_family_id) > 256:
@@ -1234,6 +1315,10 @@ async def purge_expired_forgeproof_bundles(
         ).scalars().all() if purged_ids else []
 
     missing_tombstones = len(set(purged_ids) - set(tombstones))
+    lineage_review_reasons: dict[str, int] = {}
+    for item in lineage_review_candidates:
+        reason = item["review_reason"]
+        lineage_review_reasons[reason] = lineage_review_reasons.get(reason, 0) + 1
     return {
         "status": "review_required"
         if invalid_deadline or missing_policy or changed or missing_tombstones or lineage_review_candidates
@@ -1263,7 +1348,7 @@ async def purge_expired_forgeproof_bundles(
             "candidate_bundle_ids_sha256": sha256(
                 json.dumps(sorted(item["bundle_id"] for item in lineage_review_candidates)).encode()
             ).hexdigest(),
-            "candidates": lineage_review_candidates,
+            "reason_counts": dict(sorted(lineage_review_reasons.items())),
         },
         "changed_during_purge": changed,
         "missing_tombstones": missing_tombstones,

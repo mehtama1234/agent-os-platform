@@ -52,10 +52,30 @@ jobs:
           python-version: "3.12"
       - name: Install Python test dependencies
         run: python3 -m pip install -e ".[test]"
+      - name: Check runtime schema guard against Alembic head
+        run: python3 -m scripts.check_runtime_schema_head
+      - name: Audit tenant retention inventory coverage
+        run: python3 -m scripts.audit_retention_inventory
       - name: Run all acceptance, invariant, unit, and integration tests
         run: python3 -m pytest specs/acceptance/ tests/ -q
       - name: Run production dry-run pilot smoke harness (ADR-013)
         run: python3 scripts/pilot_smoke.py --mode dry-run
+      - name: Audit staging hosted route matrix
+        run: python3 -m scripts.audit_hosted_route_matrix --environment staging
+      - name: Audit production hosted route matrix
+        run: python3 -m scripts.audit_hosted_route_matrix --environment production
+      - name: Audit exact-purpose TITO request contract schemas
+        run: python3 -m scripts.audit_tito_request_contract
+      - name: Audit bounded model-ingestion request bodies
+        run: python3 -m scripts.audit_model_request_body_limits
+      - name: Audit persisted CiteDesk evidence request contracts
+        run: python3 -m scripts.audit_citedesk_evidence_contract
+      - name: Audit VaultOps study contracts
+        run: python3 -m scripts.audit_vaultops_study_contract
+      - name: Audit external M5 acceptance boundary
+        run: python3 -m scripts.audit_m5_acceptance_boundary
+      - name: Audit signed M4 field-evidence packet contract
+        run: python3 -m scripts.audit_m4_field_evidence_contract
 
   container-build:
     runs-on: ubuntu-latest

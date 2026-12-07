@@ -1,0 +1,61 @@
+"""PostgreSQL tenant delete guards required by restore and offboarding."""
+
+IMMUTABLE_DELETE_GUARDS = (
+    ("tito_training_sources", "tito_training_source_tombstone_before_delete"),
+    ("tito_training_source_ids", "tito_training_source_id_immutable"),
+    ("tito_training_source_tombstones", "tito_training_source_tombstones_immutable"),
+    ("tito_training_job_bindings", "tito_training_job_bindings_immutable"),
+    ("purpose_consent_withdrawals", "purpose_consent_withdrawals_immutable"),
+    ("purpose_withdrawal_cleanup_attempts", "purpose_withdrawal_cleanup_attempts_immutable"),
+    ("purpose_consent_grants", "purpose_consent_grants_immutable"),
+    ("training_invalidations", "training_invalidations_immutable"),
+    ("provider_deletion_evidence", "provider_deletion_evidence_immutable"),
+    (
+        "closed_loop_intent_outcome_events",
+        "closed_loop_intent_outcome_events_retention_delete",
+    ),
+    (
+        "closed_loop_intent_outcome_event_tombstones",
+        "closed_loop_intent_outcome_event_tombstones_immutable",
+    ),
+    ("trajectory_integrity_receipts", "trajectory_integrity_receipts_immutable"),
+    (
+        "trajectory_integrity_receipt_tombstones",
+        "trajectory_integrity_receipt_tombstones_immutable_delete",
+    ),
+    ("forgeproof_bundles", "forgeproof_bundles_retention_delete"),
+    ("closed_loop_cycles", "closed_loop_cycles_retention_delete"),
+    ("fast_loop_patches", "fast_loop_patches_retention_delete"),
+    ("product_artifact_tombstones", "product_artifact_tombstones_immutable_delete"),
+    ("forgeproof_bundle_tombstones", "forgeproof_bundle_tombstones_immutable_delete"),
+    ("vaultops_adjudication_tombstones", "vaultops_adjudication_tombstones_immutable_delete"),
+    (
+        "vaultops_adjudication_receipts",
+        "vaultops_adjudication_receipts_tombstone_before_delete",
+    ),
+    ("vaultops_intent_tombstones", "vaultops_intent_tombstones_immutable"),
+    (
+        "vaultops_finance_outcome_tombstones",
+        "vaultops_finance_outcome_tombstones_immutable_delete",
+    ),
+    (
+        "vaultops_finance_outcome_receipts",
+        "vaultops_finance_outcome_receipts_tombstone_before_delete",
+    ),
+    ("citedesk_evidence", "citedesk_evidence_immutable"),
+    ("purpose_consent_uses", "purpose_consent_uses_expiry_guard"),
+    ("purpose_consent_uses", "purpose_consent_uses_tombstone"),
+    ("purpose_consent_use_tombstones", "purpose_consent_use_tombstones_immutable"),
+    ("source_family_registrations", "source_family_registrations_append_only"),
+    ("source_family_members", "source_family_members_append_only"),
+    ("source_family_withdrawals", "source_family_withdrawals_append_only"),
+    ("source_family_member_extensions", "source_family_member_extensions_append_only_update"),
+    ("source_family_member_extensions", "source_family_member_extensions_append_only_delete"),
+    ("source_family_source_authorizations", "source_family_source_authorizations_append_only_update"),
+    ("source_family_source_authorizations", "source_family_source_authorizations_append_only_delete"),
+    (
+        "scottystudio_run_tombstones",
+        "scottystudio_run_tombstones_immutable_delete",
+    ),
+    ("run_journal", "run_journal_purpose_bound_delete"),
+)

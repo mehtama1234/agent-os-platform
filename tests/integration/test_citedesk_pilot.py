@@ -262,10 +262,12 @@ def test_standalone_fastapi_router_endpoints():
 def test_authenticated_citedesk_encrypted_evidence_lifecycle(tmp_path, monkeypatch):
     import base64
     from datetime import datetime, timedelta, timezone
+    from functools import partial
     from uuid import uuid4
 
     from fastapi.testclient import TestClient
     from apps.api.main import create_app
+    from apps.api.citedesk_evidence import source_snapshot_digest
 
     monkeypatch.setenv("CITEDESK_ARTIFACT_KEY", base64.urlsafe_b64encode(b"e" * 32).decode())
     monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"tenant-a":["Grantor"]}')
@@ -293,6 +295,28 @@ def test_authenticated_citedesk_encrypted_evidence_lifecycle(tmp_path, monkeypat
     headers = {"Authorization": "Bearer " + token}
     with TestClient(app) as client:
         ledger = client.app.state.purpose_consents
+        family_members = [
+            {
+                "product": product,
+                "record_id": f"synthetic-family-{product}",
+                "record_digest": "a" * 64,
+                "record_version": "synthetic-test-v1",
+                "source_ref": "synthetic-source" if product == "citedesk" else None,
+                "source_sha256": (
+                    source_snapshot_digest(documents) if product == "citedesk" else None
+                ),
+            }
+            for product in ("forgeproof", "vaultops", "citedesk", "scottystudio")
+        ]
+        client.portal.call(partial(
+            client.app.state.source_family_registry.register,
+            "tenant-a",
+            "synthetic-family",
+            authority_ref="synthetic-owner-record",
+            authority_sha256="b" * 64,
+            registered_by="synthetic-owner",
+            members=family_members,
+        ))
         body = {
             "source_ref": "synthetic-source", "source_family_id": "synthetic-family",
             "as_of": "2026-06-01T00:00:00Z", "documents": documents, "claims": claims,

@@ -51,6 +51,7 @@ async def _create_evidence_tables(connection):
         registered_by="fixture-operator",
         registered_at="2026-12-05T00:00:00+00:00",
         registration_sha256="b" * 64,
+        initial_members_json=[],
     ))
     await connection.execute(insert(source_family_members).values(
         tenant_id="tenant-a",

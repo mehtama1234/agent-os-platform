@@ -293,7 +293,7 @@ def test_release_activation_retry_rollback_and_source_withdrawal(pilot, monkeypa
 
     batch, first = release("-one", 0)
     prediction = pilot.post(ROUTING + "/predict", json=batch).json()
-    assert prediction["source"] == "checkpoint" and len(prediction["traces"]) == 4
+    assert prediction["source"] == "checkpoint" and len(prediction["traces"]) == 4, prediction
     report = pilot.post(SHADOW + "/reconcile", json=batch).json()
     assert report["review_count"] == 0
     assert any(
@@ -353,6 +353,10 @@ def test_release_activation_retry_rollback_and_source_withdrawal(pilot, monkeypa
     )
     assert retired.is_success and retired.json()["stack"] == []
     assert retired.json()["history"][-1]["actor"] == "Alex"
+    stored_state = pilot.portal.call(
+        pilot.app.state.journal.load, "demo", "vaultops-routing-state"
+    )
+    assert stored_state is None or stored_state[0] == stored_state[1].get("revision"), stored_state
     assert pilot.post("/v1/rl/jobs", json=body).status_code == 409
     assert pilot.get("/v1/rl/jobs/" + job["job_id"]).json()["checkpoint"] is None
     assert (
@@ -366,6 +370,24 @@ def test_trajectory_revocation_invalidates_release_candidate(pilot):
 
     source_request, job = train(pilot)
     source_id = source_request["source_run_ids"][0]
+    family_id = "support-case-family-1"
+    family = pilot.post(
+        f"/v1/source-families/{family_id}",
+        json={
+            "authority_ref": "synthetic-owner-attestation",
+            "authority_sha256": "b" * 64,
+            "members": [
+                {
+                    "product": product,
+                    "record_id": f"{product}-record",
+                    "record_digest": "a" * 64,
+                    "record_version": "v1",
+                }
+                for product in ("forgeproof", "vaultops", "citedesk", "scottystudio")
+            ],
+        },
+    )
+    assert family.status_code == 201, family.text
     proposal = make_manifest(source_id, tenant_id="demo")
     submitted = pilot.post("/v1/trajectories", json=proposal.model_dump(mode="json"))
     assert submitted.status_code == 201

@@ -2,6 +2,8 @@ import json
 import hashlib
 import math
 import re
+import asyncio
+from functools import partial
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -11,6 +13,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from apps.api.main import create_app
+from apps.api.citedesk_evidence import source_snapshot_digest
 from packages.plane1_execution.security_proxy import SecurityProxy
 from packages.plane1_execution.tool_dispatch import digest
 from tests.support.training_consent import install_synthetic_training_grants
@@ -52,6 +55,49 @@ def launch(api, product):
     )
     assert r.status_code == 201, r.text
     return "/v1/runs/" + r.json()["run_id"]
+
+
+def register_test_source_family(
+    client,
+    tenant_id,
+    family_id,
+    *,
+    product,
+    source_ref,
+    source_sha256,
+    additional_source_bindings=None,
+):
+    additional_source_bindings = additional_source_bindings or {}
+    members = [
+        {
+            "product": member_product,
+            "record_id": f"{family_id}-{member_product}",
+            "record_digest": "a" * 64,
+            "record_version": "synthetic-test-v1",
+            "source_ref": (
+                additional_source_bindings.get(member_product, (source_ref, source_sha256))[0]
+                if member_product == product or member_product in additional_source_bindings
+                else None
+            ),
+            "source_sha256": (
+                additional_source_bindings.get(member_product, (source_ref, source_sha256))[1]
+                if member_product == product or member_product in additional_source_bindings
+                else None
+            ),
+        }
+        for member_product in ("forgeproof", "vaultops", "citedesk", "scottystudio")
+    ]
+    return client.portal.call(
+        partial(
+            client.app.state.source_family_registry.register,
+            tenant_id,
+            family_id,
+            authority_ref="synthetic-test-owner-record",
+            authority_sha256="b" * 64,
+            registered_by="synthetic-test-owner",
+            members=members,
+        )
+    )
 
 
 def test_forgeproof_run_is_disabled_by_hosted_purpose_gate(tmp_path, monkeypatch):
@@ -141,11 +187,8 @@ def test_hosted_training_and_checkpoint_scoring_fail_closed_without_purpose_cons
         ("get", "/v1/trajectories/untrusted-trajectory-id"),
         ("post", "/v1/trajectory-splits"),
         ("get", "/v1/trajectory-splits/untrusted-split-id"),
-        ("post", "/v1/citedesk/pilot/evidence/prepare"),
         ("post", "/v1/citedesk/pilot/evidence"),
         ("get", "/v1/citedesk/pilot/evidence/{evidence_id}"),
-        ("delete", "/v1/citedesk/pilot/evidence/{evidence_id}"),
-        ("post", "/v1/citedesk/pilot/evidence/retention/purge"),
     ],
 )
 def test_hosted_customer_data_purposes_fail_closed_without_scoped_consent(
@@ -259,6 +302,7 @@ def test_hosted_purpose_gates_are_documented_in_openapi_and_contract(tmp_path):
         (prepare_path, "CiteDeskQueryPrepareRequest"),
         ("/v1/citedesk/pilot/policy/resolve/prepare", "PolicyResolvePrepareRequest"),
         ("/v1/citedesk/pilot/verify/prepare", "VerifyGroundingPrepareRequest"),
+        ("/v1/citedesk/pilot/evidence/prepare", "CiteDeskEvidencePrepareRequest"),
     )
     def without_titles(value):
         if isinstance(value, list):
@@ -314,6 +358,7 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
         "/v1/trajectory-splits",
         "/v1/runs",
         "/v1/rl/jobs",
+        "/v1/rl/tito-training-sources",
         "/v1/tito",
         "/v1/platform/closed-loop",
         "/v1/flywheel/fast-loop",
@@ -332,9 +377,12 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
         ("get", "/v1/consents/grants"),
         ("post", "/v1/consents/grants"),
         ("get", "/v1/consents/grants/{grant_id}"),
+        ("get", "/v1/consents/grants/{grant_id}/cleanup-attempts"),
         ("post", "/v1/consents/grants/{grant_id}/withdraw"),
         ("post", "/v1/source-families/{source_family_id}"),
         ("get", "/v1/source-families/{source_family_id}"),
+        ("get", "/v1/source-families/{source_family_id}/cleanup-attempts"),
+        ("post", "/v1/source-families/{source_family_id}/authorization"),
         ("post", "/v1/source-families/{source_family_id}/withdraw"),
         ("post", "/v1/operator/provider-deletion-evidence"),
         ("get", "/v1/operator/provider-deletion-evidence/{submission_id}"),
@@ -343,6 +391,8 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
         ("put", "/v1/rl/kill-switch"),
         ("get", "/v1/vaultops/writes/kill-switch"),
         ("put", "/v1/vaultops/writes/kill-switch"),
+        ("delete", "/v1/citedesk/pilot/evidence/{evidence_id}"),
+        ("post", "/v1/citedesk/pilot/evidence/retention/purge"),
         ("get", "/v1/citedesk/pilot/corpus"),
         ("post", "/v1/citedesk/pilot/query"),
         ("post", "/v1/citedesk/pilot/query/prepare"),
@@ -350,6 +400,7 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
         ("post", "/v1/citedesk/pilot/policy/resolve/prepare"),
         ("post", "/v1/citedesk/pilot/verify"),
         ("post", "/v1/citedesk/pilot/verify/prepare"),
+        ("post", "/v1/citedesk/pilot/evidence/prepare"),
     }
     contract = yaml.safe_load((ROOT / "specs/contracts/openapi.yaml").read_bytes())
     operations = []
@@ -826,6 +877,14 @@ def test_hosted_citedesk_query_requires_live_exact_snapshot_grant(tmp_path, monk
     source_ref = "synthetic-hosted-query-v1"
     question = "What refund cap does the synthetic policy state?"
     with TestClient(app) as client:
+        register_test_source_family(
+            client,
+            "tenant-a",
+            source_ref,
+            product="citedesk",
+            source_ref=source_ref,
+            source_sha256=source_snapshot_digest(documents),
+        )
         corpus = client.get("/v1/citedesk/pilot/corpus", headers=headers)
         assert corpus.status_code == 200
         default_demo = client.post(
@@ -845,7 +904,7 @@ def test_hosted_citedesk_query_requires_live_exact_snapshot_grant(tmp_path, monk
         prepared = client.post(
             "/v1/citedesk/pilot/query/prepare",
             headers=headers,
-            json={"source_ref": source_ref, "question": question, "documents": documents},
+            json={"source_ref": source_ref, "source_family_id": source_ref, "question": question, "documents": documents},
         )
         assert prepared.status_code == 200, prepared.text
         assert prepared.headers["cache-control"] == "no-store"
@@ -861,6 +920,7 @@ def test_hosted_citedesk_query_requires_live_exact_snapshot_grant(tmp_path, monk
         })
         authorized_payload = {
             "source_ref": source_ref,
+            "source_family_id": source_ref,
             "evaluation_grant_id": grant_id,
             "question": question,
             "documents": documents,
@@ -965,11 +1025,19 @@ def test_hosted_citedesk_policy_and_verify_bind_full_operation(tmp_path, monkeyp
         "case_id": "synthetic-case-42",
     }
     with TestClient(app) as client:
+        register_test_source_family(
+            client,
+            "tenant-a",
+            source_ref,
+            product="citedesk",
+            source_ref=source_ref,
+            source_sha256=source_snapshot_digest(documents),
+        )
         policy_prepare_body = {
-            "source_ref": source_ref, "documents": documents, **policy_scope,
+            "source_ref": source_ref, "source_family_id": source_ref, "documents": documents, **policy_scope,
         }
         verify_prepare_body = {
-            "source_ref": source_ref, "documents": documents, "claims": claims,
+            "source_ref": source_ref, "source_family_id": source_ref, "documents": documents, "claims": claims,
         }
         policy_prepared = client.post(
             "/v1/citedesk/pilot/policy/resolve/prepare",
@@ -1009,12 +1077,14 @@ def test_hosted_citedesk_policy_and_verify_bind_full_operation(tmp_path, monkeyp
 
         policy_payload = {
             "source_ref": source_ref,
+            "source_family_id": source_ref,
             "evaluation_grant_id": policy_grant_id,
             "documents": documents,
             **policy_scope,
         }
         verify_payload = {
             "source_ref": source_ref,
+            "source_family_id": source_ref,
             "evaluation_grant_id": verify_grant_id,
             "documents": documents,
             "claims": claims,
@@ -1579,6 +1649,35 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     source_family_id = "family-1"
     source_ref = "support-export-1"
     source_sha256 = "f" * 64
+    citedesk_docs = [{
+        "doc_id": "synthetic-policy-v1",
+        "text": "Refund cap is $25 for late delivery.",
+        "effective_from": "2026-01-01T00:00:00Z",
+        "effective_until": "2027-01-01T00:00:00Z",
+    }]
+    citedesk_source_ref = "trajectory-source"
+    register_test_source_family(
+        api,
+        "alpha",
+        source_family_id,
+        product="forgeproof",
+        source_ref=source_ref,
+        source_sha256=source_sha256,
+        additional_source_bindings={
+            "citedesk": (
+                citedesk_source_ref,
+                source_snapshot_digest(citedesk_docs),
+            )
+        },
+    )
+    register_test_source_family(
+        api,
+        "alpha",
+        "family-2",
+        product="forgeproof",
+        source_ref="support-export-family-2",
+        source_sha256="e" * 64,
+    )
     grant_ids = {
         purpose: ("1" if purpose == "evaluation" else "2") * 32
         for purpose in ("evaluation", "retention")
@@ -1640,12 +1739,6 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     assert {binding["purpose"] for binding in proof_bundle["purpose_grant_bindings"]} == {
         "evaluation", "retention"
     }
-    citedesk_docs = [{
-        "doc_id": "synthetic-policy-v1",
-        "text": "Refund cap is $25 for late delivery.",
-        "effective_from": "2026-01-01T00:00:00Z",
-        "effective_until": "2027-01-01T00:00:00Z",
-    }]
     citedesk_claims = [{
         "claim": "Refund cap is $25.",
         "citations": [{
@@ -1658,7 +1751,7 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
     citedesk_prepared = api.post(
         "/v1/citedesk/pilot/evidence/prepare",
         json={
-            "source_ref": "trajectory-source",
+            "source_ref": citedesk_source_ref,
             "source_family_id": source_family_id,
             "as_of": "2026-06-01T00:00:00Z",
             "documents": citedesk_docs,
@@ -1675,14 +1768,14 @@ def test_trajectory_integrity_route_checks_supported_record_without_granting_eli
         api.app.state.purpose_consents.create("alpha", "synthetic-operator", {
             "grant_id": grant_id,
             "purpose": purpose,
-            "source_ref": "trajectory-source",
+            "source_ref": citedesk_source_ref,
             "source_sha256": citedesk_digest,
             "agreement_ref": "synthetic-only",
             "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
         })
         citedesk_grants.append(grant_id)
     citedesk_receipt = api.post("/v1/citedesk/pilot/evidence", json={
-        "source_ref": "trajectory-source",
+        "source_ref": citedesk_source_ref,
         "source_family_id": source_family_id,
         "as_of": "2026-06-01T00:00:00Z",
         "documents": citedesk_docs,
@@ -1845,6 +1938,7 @@ def test_purpose_grant_withdrawal_purges_forgeproof_bundle_to_tombstone(tmp_path
     monkeypatch.setenv("AGENT_SANDBOX", "fixture")
     monkeypatch.setenv("AGENT_TRAINER", "offline")
     monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"alpha":["owner"]}')
+    monkeypatch.setenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", '{"alpha":365}')
     monkeypatch.setenv("FORGEPROOF_RETENTION_DAYS", '{"alpha":30}')
     database_url = "sqlite+aiosqlite:///" + (tmp_path / "forgeproof-withdrawal.sqlite3").as_posix()
     app = create_app(database_url, {"alpha": {"owner": "alpha-key"}})
@@ -1853,6 +1947,14 @@ def test_purpose_grant_withdrawal_purges_forgeproof_bundle_to_tombstone(tmp_path
         grant_ids = {purpose: uuid4().hex for purpose in ("evaluation", "retention")}
         source_ref = "support-export-withdrawal"
         source_sha256 = "c" * 64
+        register_test_source_family(
+            client,
+            "alpha",
+            "family-withdrawal",
+            product="forgeproof",
+            source_ref=source_ref,
+            source_sha256=source_sha256,
+        )
         for purpose, grant_id in grant_ids.items():
             created = client.post(
                 "/v1/consents/grants",
@@ -1916,6 +2018,7 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
     monkeypatch.setenv("AGENT_SANDBOX", "fixture")
     monkeypatch.setenv("AGENT_TRAINER", "offline")
     monkeypatch.setenv("FORGEPROOF_RETENTION_DAYS", '{"alpha":30}')
+    monkeypatch.setenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", '{"alpha":365}')
     monkeypatch.setenv(
         "AGENT_PURPOSE_GRANTORS", '{"alpha":["owner"],"beta":["ops"]}'
     )
@@ -1930,14 +2033,22 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
         },
     )
     database_path = tmp_path / "source-family-api.sqlite3"
+    docs = [{
+        "doc_id": "policy-v1",
+        "text": "Refund cap is $25 for late delivery.",
+        "effective_from": "2026-01-01T00:00:00Z",
+        "effective_until": "2027-01-01T00:00:00Z",
+    }]
+    source_ref = "synthetic-source-citedesk"
+    citedesk_source_sha256 = source_snapshot_digest(docs)
     members = [
         {
             "product": product,
             "record_id": f"synthetic-{product}",
             "record_digest": str(index) * 64,
             "record_version": "synthetic-v1",
-            "source_ref": f"synthetic-source-{product}",
-            "source_sha256": str(index + 4) * 64,
+            "source_ref": source_ref if product == "citedesk" else f"synthetic-source-{product}",
+            "source_sha256": citedesk_source_sha256 if product == "citedesk" else str(index + 4) * 64,
         }
         for index, product in enumerate(
             ("forgeproof", "vaultops", "citedesk", "scottystudio"), start=1
@@ -1975,13 +2086,6 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
         )
         assert conflict.status_code == 409
 
-        docs = [{
-            "doc_id": "policy-v1",
-            "text": "Refund cap is $25 for late delivery.",
-            "effective_from": "2026-01-01T00:00:00Z",
-            "effective_until": "2027-01-01T00:00:00Z",
-        }]
-        source_ref = "synthetic-source-citedesk"
         evidence_claims = [{
             "claim": "Refund cap is $25.",
             "citations": [{
@@ -2032,6 +2136,24 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
             "retention_grant_id": grant_ids["retention"],
             "retention_until": evidence_retention_until,
         }
+        assert app.state.purpose_consents.authorize_and_record_use_bundle(
+            "alpha",
+            [
+                {
+                    "grant_id": grant_ids[purpose],
+                    "purpose": purpose,
+                    "source_ref": source_ref,
+                    "source_sha256": source_sha256,
+                }
+                for purpose in ("evaluation", "retention")
+            ],
+            source_family_id="family-synthetic",
+            product="citedesk",
+            operation="citedesk.evidence.persist",
+            snapshot_sha256=source_sha256,
+            source_family_member_sha256=citedesk_source_sha256,
+            record_use=False,
+        )
         stored = client.post(
             "/v1/citedesk/pilot/evidence", headers=owner, json=evidence
         )
@@ -2080,6 +2202,13 @@ def test_source_family_registry_operations_require_named_purpose_grantor(tmp_pat
         assert withdrawn.status_code == 200
         assert withdrawn.headers["Cache-Control"] == "no-store"
         assert withdrawn.json()["status"] == "withdrawn"
+        assert withdrawn.json()["cleanup_attempt"]["status"] == "complete"
+        family_attempts = client.get(
+            path + "/cleanup-attempts", headers=owner
+        )
+        assert family_attempts.status_code == 200
+        assert family_attempts.headers["cache-control"] == "no-store"
+        assert family_attempts.json()["attempts"][0]["status"] == "complete"
         assert withdrawn.json()["citedesk_evidence_payloads_purged"] == 1
         assert withdrawn.json()["forgeproof_bundles_purged"] == 1
         unavailable = client.get(
@@ -2499,7 +2628,7 @@ def test_source_family_withdrawal_purges_trajectory_and_split_payloads(tmp_path,
         assert client.post(
             "/v1/trajectories", headers=owner, json=replacement.model_dump(mode="json")
         ).status_code == 409
-        with pytest.raises(Conflict, match="withdrawn source families"):
+        with pytest.raises(Conflict, match="expired split IDs are tombstoned"):
             asyncio.run(
                 app.state.splits.put("alpha", GroupedSplit.model_validate(split_payload))
             )

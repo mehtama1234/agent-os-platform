@@ -211,7 +211,15 @@ def test_tito_purpose_withdrawal_purges_payload_and_preserves_no_resample_tombst
             })
         store = TitoTurnStore()
         await store.begin_completion(
-            journal.engine, "tenant-a", "run-grant-bound", 0, "b" * 64, "request-grant-bound"
+            journal.engine,
+            "tenant-a",
+            "run-grant-bound",
+            0,
+            "b" * 64,
+            "request-grant-bound",
+            source_ref=source_ref,
+            source_sha256=source_sha256,
+            purpose_grant_bindings=bindings,
         )
         await store.commit_completion(
             journal.engine,

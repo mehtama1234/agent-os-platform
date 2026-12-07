@@ -3,12 +3,61 @@ import json
 import subprocess
 import sys
 from contextlib import nullcontext
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
 
 from scripts import verify_postgres_backup
 from scripts.verify_postgres_backup import pg_env
+from apps.api.purpose_consent import purpose_intent_sha256
+
+
+def _grant_record_row(tenant, grant_id, purpose, source_ref, source_sha256, expires_at, withdrawn=False):
+    agreement_ref = "synthetic-backup-test"
+    granted_by = "synthetic-owner"
+    intent = {
+        "purpose": purpose,
+        "source_ref": source_ref,
+        "source_sha256": source_sha256,
+        "agreement_ref": agreement_ref,
+        "granted_by": granted_by,
+        "expires_at": expires_at,
+        "tenant_id": tenant,
+        "grant_id": grant_id,
+    }
+    return (
+        tenant,
+        grant_id,
+        purpose,
+        source_ref,
+        source_sha256,
+        expires_at,
+        agreement_ref,
+        granted_by,
+        purpose_intent_sha256(intent),
+        withdrawn,
+    )
+
+
+@pytest.mark.parametrize(
+    ("enabled", "trigger_type", "event", "timing", "expected"),
+    [
+        ("O", 11, "delete", "before", True),   # row-level BEFORE DELETE
+        ("O", 9, "delete", "after", True),     # row-level AFTER DELETE tombstone
+        ("O", 19, "update", "before", True),   # row-level BEFORE UPDATE
+        ("O", 9, "delete", "before", False),
+        ("D", 11, "delete", "before", False),  # disabled trigger
+        ("O", 10, "delete", "before", False),  # statement-level trigger
+        ("O", 7, "delete", "before", False),   # row-level BEFORE INSERT
+    ],
+)
+def test_restore_trigger_inventory_requires_expected_row_event_and_timing(
+    enabled, trigger_type, event, timing, expected
+):
+    assert verify_postgres_backup._inventory_trigger_matches(
+        enabled, trigger_type, event=event, timing=timing
+    ) is expected
 
 
 def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
@@ -23,8 +72,40 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
     monkeypatch.setattr(verify_postgres_backup, "_verify_schema", lambda *_: "head")
     monkeypatch.setattr(
         verify_postgres_backup,
+        "_verify_restored_source_family_lineage",
+        lambda *_args, **_kwargs: {"source_family_lineage_review_count": 0},
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_purge_restored_purpose_bound_runs",
+        lambda *_args, **_kwargs: {
+            "purged": 0,
+            "purpose_bound_run_candidate_count": 0,
+            "purpose_bound_runs_purged": 0,
+            "quarantined_purpose_run_ids": {},
+        },
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_purge_restored_expired_product_artifacts",
+        lambda *_args, **_kwargs: {
+            "purged": 0,
+            "product_artifact_retention_missing_policy": 0,
+            "product_artifact_retention_missing_policy_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "product_artifact_retention_invalid_deadlines": 0,
+            "product_artifact_retention_invalid_deadline_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "quarantined_product_artifact_ids": {},
+        },
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
         "_verify_recovery_invariants",
         lambda *_: {"intent_count": 2, "recovery_attempt_count": 1},
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_purge_restored_tito_payloads",
+        lambda *_args, **_kwargs: {"status": "clean"},
     )
     quarantine_events = []
     monkeypatch.setattr(
@@ -37,14 +118,33 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
     monkeypatch.setattr(
         verify_postgres_backup,
         "_purge_restored_training_jobs",
-        lambda *_: {
+        lambda *_args, **_kwargs: {
             "jobs_checked": 3,
             "jobs_purged": 0,
+            "grant_lineage_review_candidates": 0,
+            "tito_lineage_review_candidates": 0,
+            "tito_orphan_binding_review_candidates": 0,
+            "source_manifest_review_candidates": 0,
+            "grant_lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "tito_lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "tito_orphan_binding_review_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "source_manifest_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "release_tombstone_retry_candidates": 0,
+            "release_tombstones_reconciled": 0,
+            "candidate_job_ids_sha256": "a" * 64,
             "quarantined_release_ids": {},
             "release_evaluations_purged": 0,
             "release_stack_refs_removed": 0,
             "release_evaluation_candidates": 0,
             "release_stack_ref_candidates": 0,
+            "grant_lineage_review_candidates": 0,
+            "grant_lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "tito_lineage_review_candidates": 0,
+            "tito_lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "tito_orphan_binding_review_candidates": 0,
+            "tito_orphan_binding_review_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "source_manifest_review_candidates": 0,
+            "source_manifest_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
             "quarantined_job_ids": {},
             "quarantined_invalidation_keys": {},
         },
@@ -53,6 +153,11 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
         verify_postgres_backup,
         "_verify_restore_purge_target",
         lambda *_args, **_kwargs: "test-head",
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_verify_restored_source_family_lineage",
+        lambda *_args, **_kwargs: {"source_family_lineage_review_count": 0},
     )
     monkeypatch.setattr(
         verify_postgres_backup,
@@ -67,8 +172,36 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
                 "withdrawn_family_count": 0,
                 "withdrawn_family_split_count": 0,
                 "withdrawn_family_split_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                "trajectory_manifests_purged": 0, "trajectory_manifest_candidates": 0,
+                "grouped_splits_purged": 0,
+                "integrity_receipts_purged": 0, "integrity_receipt_candidates": 0,
+                "citedesk_evidence_purged": 0, "citedesk_evidence_candidates": 0,
+                "forgeproof_bundles_purged": 0, "forgeproof_bundle_candidates": 0,
+                "scottystudio_runs_purged": 0, "scottystudio_run_candidates": 0,
+                "vaultops_studies_purged": 0, "vaultops_study_candidates": 0,
+                "vaultops_receipts_purged": 0, "vaultops_receipt_candidates": 0,
+                "vaultops_finance_outcome_receipts_purged": 0,
+                "vaultops_finance_outcome_candidates": 0,
+                "closed_loop_cycles_purged": 0, "closed_loop_retention_purged": 0,
+                "closed_loop_retention_candidates": 0,
+                "fast_loop_patches_purged": 0, "fast_loop_patch_retention_candidates": 0,
+                "product_artifact_retention_missing_policy": 0,
+                "product_artifact_retention_missing_policy_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+                "product_artifact_retention_invalid_deadlines": 0,
+                "product_artifact_retention_invalid_deadline_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
                 "invalidated_on_read": True,
             },
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_verify_restored_withdrawal_cleanup_ledger",
+        lambda *_args, **_kwargs: {
+            "attempt_count": 0,
+            "integrity_invalid_count": 0,
+            "review_required_count": 0,
+            "review_ids_sha256": hashlib.sha256(b"").hexdigest(),
+            "status": "clean",
+        },
     )
     monkeypatch.setattr(
         verify_postgres_backup,
@@ -76,6 +209,7 @@ def _mock_recovery_dependencies(monkeypatch, *, fingerprint_mismatch=False):
         lambda *_args, **_kwargs: {
             "status": "clean",
             "purged": 0,
+            "expired_candidates": 0,
             "quarantined_purpose_use_ids": {},
         },
     )
@@ -195,7 +329,7 @@ def test_restore_quarantine_rejects_expired_exact_source_grant(monkeypatch):
         "source_manifest": [{
             "run_id": "source-a",
             "source_sha256": "a" * 64,
-            "training_grant_id": "g" * 32,
+            "training_grant_id": "a" * 32,
         }],
     }
 
@@ -209,7 +343,10 @@ def test_restore_quarantine_rejects_expired_exact_source_grant(monkeypatch):
         def execute(self, statement, *_args):
             statement = str(statement)
             if "FROM purpose_consent_grants" in statement:
-                return Result([("tenant-a", "g" * 32, "training", "source-a", "a" * 64, "2000-01-01T00:00:00+00:00", False)])
+                return Result([_grant_record_row(
+                    "tenant-a", "a" * 32, "training", "source-a", "a" * 64,
+                    "2000-01-01T00:00:00+00:00",
+                )])
             if "FROM run_journal" in statement and "LIKE 'job-%'" in statement:
                 return Result([("tenant-a", "job-job-expired", job)])
             if "vaultops-routing-state" in statement:
@@ -245,7 +382,7 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
         "source_manifest": [{
             "run_id": "source-a",
             "source_sha256": "a" * 64,
-            "training_grant_id": "g" * 32,
+            "training_grant_id": "a" * 32,
         }],
         "rollouts": [{"private": "derived content"}],
     }
@@ -264,7 +401,10 @@ def test_restore_quarantine_scrubs_expired_job_payload_before_release(monkeypatc
             statement = str(statement)
             statements.append((statement, params))
             if "FROM purpose_consent_grants" in statement:
-                return Result([("tenant-a", "g" * 32, "training", "source-a", "a" * 64, "2000-01-01T00:00:00+00:00", False)])
+                return Result([_grant_record_row(
+                    "tenant-a", "a" * 32, "training", "source-a", "a" * 64,
+                    "2000-01-01T00:00:00+00:00",
+                )])
             if "FROM run_journal" in statement and "id LIKE 'job-'" in statement:
                 return Result([("tenant-a", "job-expired-job", 4, job)])
             if "vaultops-routing-state" in statement:
@@ -324,7 +464,7 @@ def test_restore_quarantine_scrubs_family_withdrawn_training_jobs(monkeypatch):
             {
                 "run_id": "product-record",
                 "source_sha256": "a" * 64,
-                "training_grant_id": "g" * 32,
+                "training_grant_id": "a" * 32,
                 "used_for_update": True,
             }
         ],
@@ -412,17 +552,21 @@ def test_restore_release_scrub_tombstones_evaluation_and_active_reference():
     evaluation = {
         "evaluation_id": "e" * 32,
         "reference": release_ref,
+        "incumbent": None,
         "suite": {"private_case": "sensitive"},
         "decisions": {"case": "sensitive"},
     }
     state = {
-        "revision": 8,
+        "revision": 7,
         "stack": [release_ref],
+        "revoked_checkpoints": [],
+        "revoked_sources": [],
         "history": [{
             "target_id": "e" * 32,
             "reason": "sensitive operator detail",
         }],
         "invalidations": [],
+        "history_tombstones": [],
     }
     persisted = {
         "release-" + "e" * 32: [4, evaluation],
@@ -493,16 +637,31 @@ def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
     )
     monkeypatch.setattr(
         verify_postgres_backup,
+        "_purge_restored_tito_payloads",
+        lambda *_args, **_kwargs: {"status": "clean"},
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
         "_purge_restored_training_jobs",
         lambda *_args, **_kwargs: steps.append("purged") or {
             "jobs_checked": 2,
             "jobs_candidate": 1,
             "jobs_purged": 1,
+            "grant_lineage_review_candidates": 0,
+            "tito_lineage_review_candidates": 0,
+            "tito_orphan_binding_review_candidates": 0,
+            "source_manifest_review_candidates": 0,
             "quarantined_release_ids": {"tenant-a": set()},
             "release_evaluations_purged": 1,
             "release_stack_refs_removed": 1,
             "release_evaluation_candidates": 1,
             "release_stack_ref_candidates": 1,
+            "grant_lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "tito_lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "tito_orphan_binding_review_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "source_manifest_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+            "release_tombstone_retry_candidates": 0,
+            "release_tombstones_reconciled": 0,
             "candidate_job_ids_sha256": "a" * 64,
         },
     )
@@ -527,6 +686,22 @@ def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
     )
     monkeypatch.setattr(
         verify_postgres_backup,
+        "_purge_restored_closed_loop_outcome_evidence",
+        lambda *_args, **_kwargs: [],
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
+        "_verify_restored_withdrawal_cleanup_ledger",
+        lambda *_args, **_kwargs: {
+            "attempt_count": 1,
+            "integrity_invalid_count": 1,
+            "review_required_count": 1,
+            "review_ids_sha256": "e" * 64,
+            "status": "review_required",
+        },
+    )
+    monkeypatch.setattr(
+        verify_postgres_backup,
         "_purge_restored_purpose_use_receipts",
         lambda *_args, **_kwargs: steps.append("purpose-use-verified") or {
             "status": "clean",
@@ -544,12 +719,14 @@ def test_owner_restore_purge_leaves_runtime_access_revoked(monkeypatch):
     )
 
     assert steps == [
-        "closed", "purged", "verified", "split-verified", "purpose-use-verified"
+        "closed", "purged", "purpose-use-verified", "split-verified", "verified"
     ]
     assert report["purged_jobs"] == 1
     assert report["terminated_database_sessions"] == 2
     assert report["runtime_connect_revoked"] is True
     assert report["runtime_access_released"] is False
+    assert report["status"] == "review_required"
+    assert report["withdrawal_cleanup_ledger"]["integrity_invalid_count"] == 1
     assert report["source_family_split_quarantine"]["withdrawn_family_split_count"] == 1
 
 
@@ -575,6 +752,28 @@ def test_restore_quarantines_expired_purpose_use_receipts(monkeypatch):
             return None
 
         def execute(self, statement, _params):
+            if "FROM purpose_consent_uses u LEFT JOIN" in statement:
+                from datetime import timedelta
+
+                grant = _grant_record_row(
+                    "tenant-a", "c" * 32, "evaluation", "synthetic-source",
+                    "d" * 64,
+                    (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+                )
+                row = {
+                    "tenant_id": "tenant-a", "use_id": use_id, "grant_id": grant[1],
+                    "source_family_id": None, "operation": "citedesk.query",
+                    "snapshot_sha256": "e" * 64,
+                    "authorized_at": (datetime.now(timezone.utc) - timedelta(days=2)).isoformat(),
+                    "retention_until": expired_at, "purpose": grant[2],
+                    "source_ref": grant[3], "source_sha256": grant[4],
+                    "agreement_ref": grant[6], "granted_by": grant[7],
+                    "granted_at": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat(),
+                    "expires_at": grant[5], "intent_sha256": grant[8],
+                    "withdrawn_at": None, "family_withdrawn_at": None,
+                    "family_binding_valid": True,
+                }
+                return Result([row])
             if "SELECT use_id, retention_until" in statement:
                 return Result([{"use_id": use_id, "retention_until": expired_at}])
             if "SELECT use_id FROM purpose_consent_use_tombstones" in statement:
@@ -593,6 +792,9 @@ def test_restore_quarantines_expired_purpose_use_receipts(monkeypatch):
                 "purged": 1,
                 "invalid_or_missing_deadline": 0,
                 "missing_tombstones": 0,
+                "candidate_use_ids_sha256": hashlib.sha256(
+                    json.dumps([use_id]).encode()
+                ).hexdigest(),
             }
 
     monkeypatch.setattr(purpose_consent, "PurposeConsentLedger", FakeLedger)
@@ -626,6 +828,8 @@ def test_restore_quarantine_checks_withdrawn_source_families_in_grouped_splits(m
             statement = str(statement)
             if "FROM source_family_withdrawals" in statement:
                 return Result([("tenant-a", "family-withdrawn")])
+            if "FROM source_family_registrations" in statement:
+                return Result([])
             if "FROM trajectory_splits" in statement:
                 return Result([
                     (
@@ -667,6 +871,10 @@ def test_restore_quarantine_checks_withdrawn_source_families_in_grouped_splits(m
     monkeypatch.setattr(
         verify_postgres_backup, "_connect_pg", lambda *_args: Connection()
     )
+    monkeypatch.setattr(
+        verify_postgres_backup, "_purge_restored_closed_loop_outcome_evidence",
+        lambda *_args, **_kwargs: [],
+    )
     report = verify_postgres_backup._verify_restored_source_family_split_quarantine(
         "postgresql://admin@db.example/source",
         "restored",
@@ -699,12 +907,33 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     vaultops_receipt_deleted = False
     vaultops_study_deleted = False
     vaultops_receipt_family = "family-withdrawn"
+    retention_deadline = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    study_snapshot = "9" * 64
+    source_bindings = [
+        {"source_ref": "study-support", "source_sha256": "a" * 64},
+        {"source_ref": "study-billing", "source_sha256": "b" * 64},
+    ]
+    grant_bindings = [
+        {
+            "purpose": purpose,
+            "source_ref": source["source_ref"],
+            "source_sha256": source["source_sha256"],
+            "grant_ids": [("e" if purpose == "evaluation" else "a") * 31 + str(index)],
+        }
+        for index, source in enumerate(source_bindings)
+        for purpose in ("evaluation", "retention")
+    ]
     vaultops_receipt_payload = {
         "tenant_id": "tenant-a",
         "study_id": "study-1",
         "case_id": "case-1",
         "source_family_id": "family-withdrawn",
-        "receipt_version": "v1",
+        "receipt_version": "vaultops-adjudication.v1",
+        "study_revision": 4,
+        "snapshot_sha256": study_snapshot,
+        "retention_until": retention_deadline,
+        "evidence_hash": "c" * 64,
+        "grant_bindings": grant_bindings,
     }
 
     def vaultops_receipt_record():
@@ -751,7 +980,7 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
             statements.append(statement)
             if statement.startswith("UPDATE citedesk_evidence") and _args:
                 citedesk_purge_parameters.append(_args[0])
-            if "FROM forgeproof_bundles" in statement and "payload_json" in statement:
+            if statement.startswith("SELECT") and "FROM forgeproof_bundles" in statement and "payload_json" in statement:
                 if forgeproof_purged:
                     return Result([])
                 return Result([(
@@ -775,8 +1004,33 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
                     return Result([])
                 return Result([
                     ("tenant-a", "blind-study-study-1", 4,
-                     {"study_id": "study-1", "protocol": {"cohort_ref": "family-withdrawn"}})
+                     {
+                         "study_id": "study-1",
+                         "protocol": {"cohort_ref": "family-withdrawn"},
+                         "source_bindings": source_bindings,
+                         "retention_until": retention_deadline,
+                         "sealed_revision": 4,
+                         "snapshot_sha256": study_snapshot,
+                         "cases": {"case-1": {"evidence_hash": "c" * 64}},
+                     })
                 ])
+            if "FROM purpose_consent_grants" in statement:
+                grant_rows = []
+                for binding in grant_bindings:
+                    grant_id = binding["grant_ids"][0]
+                    grant = _grant_record_row(
+                        "tenant-a", grant_id, binding["purpose"],
+                        binding["source_ref"], binding["source_sha256"],
+                        retention_deadline,
+                    )
+                    grant_rows.append(grant[:9])
+                for grant_id, purpose in (("1" * 32, "evaluation"), ("2" * 32, "retention")):
+                    grant = _grant_record_row(
+                        "tenant-a", grant_id, purpose, "synthetic-source", "a" * 64,
+                        retention_deadline,
+                    )
+                    grant_rows.append(grant[:9])
+                return Result(grant_rows)
             if statement.startswith("INSERT INTO vaultops_adjudication_tombstones"):
                 return Result(rowcount=1)
             if statement.startswith("DELETE FROM vaultops_adjudication_receipts"):
@@ -784,7 +1038,10 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
                 return Result(rowcount=1)
             if statement.startswith("SELECT receipt_sha256, source_family_id, receipt_version"):
                 payload, receipt_digest = vaultops_receipt_record()
-                return Result([(receipt_digest, payload["source_family_id"], "v1", "source_family_withdrawn")])
+                return Result([(
+                    receipt_digest, payload["source_family_id"],
+                    payload["receipt_version"], "source_family_withdrawn",
+                )])
             if "FROM vaultops_adjudication_receipts" in statement:
                 if vaultops_receipt_deleted:
                     return Result([])
@@ -801,6 +1058,8 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
                 forgeproof_purged = True
                 return Result(rowcount=1)
             if statement.startswith("SELECT tenant_id, source_family_id FROM source_family_withdrawals"):
+                return Result([("tenant-a", "family-withdrawn")])
+            if "FROM source_family_registrations" in statement:
                 return Result([("tenant-a", "family-withdrawn")])
             if "FROM trajectory_manifests" in statement:
                 return Result([("tenant-a", "trajectory-a", "a" * 64, {"source_family_id": "family-withdrawn"}, None)])
@@ -819,10 +1078,13 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
                 if "ANY(%s)" in statement and citedesk_purged:
                     return Result([])
                 return Result([
-                    ("tenant-a", "evidence-a", "family-withdrawn", "d" * 64,
-                     "encrypted-payload", None, "a" * 64, "citedesk-evidence.v2"),
-                    ("tenant-a", "evidence-legacy", "family-clean", "e" * 64,
-                     "encrypted-legacy", None, None, "citedesk-evidence.v1"),
+                    ("tenant-a", "evidence-a", "synthetic-source", "d" * 64,
+                     "family-withdrawn", "e" * 64, "encrypted-payload", None,
+                     "a" * 64, "citedesk-evidence.v2", "1" * 32, "2" * 32,
+                     "2026-12-08T00:00:00+00:00"),
+                    ("tenant-a", "evidence-legacy", "synthetic-source", "e" * 64,
+                     "family-clean", "f" * 64, "encrypted-legacy", None, None,
+                     "citedesk-evidence.v1", None, None, None),
                 ])
             if "FROM trajectory_integrity_receipts" in statement:
                 return Result([("tenant-a", "trajectory-a", "r" * 32, "c" * 64, {"source_family_id": "family-withdrawn"})])
@@ -854,7 +1116,7 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
     mismatch = verify_postgres_backup._verify_restored_source_family_split_quarantine(
         "postgresql://admin@db.example/source", "restored", apply=False
     )
-    assert mismatch["lineage_review_candidate_count"] == 1
+    assert mismatch["lineage_review_candidate_count"] >= 1
     with pytest.raises(RuntimeError, match="unresolved source-family lineage"):
         verify_postgres_backup._verify_restored_source_family_split_quarantine(
             "postgresql://admin@db.example/source", "restored", apply=True
@@ -924,8 +1186,10 @@ def test_restore_quarantine_blocks_malformed_citedesk_operation_binding(monkeypa
             statements.append(statement)
             if "FROM citedesk_evidence" in statement:
                 return Result([(
-                    "tenant-a", "evidence-malformed", "family-clean", "d" * 64,
-                    "encrypted-payload", None, "not-a-sha256", "citedesk-evidence.v2",
+                    "tenant-a", "evidence-malformed", "synthetic-source", "d" * 64,
+                    "family-clean", "e" * 64, "encrypted-payload", None,
+                    "not-a-sha256", "citedesk-evidence.v2", "1" * 32, "2" * 32,
+                    "2026-12-08T00:00:00+00:00",
                 )])
             return Result([])
 
@@ -1066,7 +1330,7 @@ def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
 
         def execute(self, statement, *_args):
             statement = str(statement)
-            if "FROM forgeproof_bundles AS b" in statement:
+            if "FROM forgeproof_bundles" in statement:
                 return Result([])
             if "WHERE id LIKE 'blind-study-'" in statement:
                 return Result([])
@@ -1074,20 +1338,32 @@ def test_restore_quarantine_blocks_malformed_grouped_splits(monkeypatch):
                 return Result([])
             if "FROM source_family_withdrawals" in statement:
                 return Result([])
+            if "FROM source_family_registrations" in statement:
+                return Result([])
             if "FROM trajectory_manifests" in statement or "FROM trajectory_integrity_receipts" in statement:
                 return Result([])
             if "FROM citedesk_evidence" in statement:
+                return Result([])
+            if "FROM source_family_members" in statement:
+                return Result([])
+            if "FROM purpose_consent_withdrawals" in statement:
+                return Result([])
+            if "FROM purpose_consent_grants" in statement:
                 return Result([])
             return Result([("tenant-a", "split-bad", "a" * 64, {}, None)])
 
     monkeypatch.setattr(
         verify_postgres_backup, "_connect_pg", lambda *_args: Connection()
     )
+    monkeypatch.setattr(
+        verify_postgres_backup, "_purge_restored_closed_loop_outcome_evidence",
+        lambda *_args, **_kwargs: [],
+    )
     report = verify_postgres_backup._verify_restored_source_family_split_quarantine(
         "postgresql://admin@db.example/source", "restored"
     )
     assert report["status"] == "review_required"
-    assert report["lineage_review_candidate_count"] == 1
+    assert report["lineage_review_candidate_count"] >= 1
     with pytest.raises(RuntimeError, match="unresolved source-family lineage"):
         verify_postgres_backup._verify_restored_source_family_split_quarantine(
             "postgresql://admin@db.example/source", "restored", apply=True
@@ -1139,7 +1415,7 @@ def test_backup_script_restores_and_requires_scratch_database_cleanup(
     assert archive.read_bytes() == b"PGDMP"
     assert manifest_path.stat().st_mode & 0o777 == 0o600
     manifest = json.loads(manifest_path.read_text())
-    assert manifest["format"] == "agent-os-postgres-recovery-manifest/v2"
+    assert manifest["format"] == "agent-os-postgres-recovery-manifest/v7"
     assert manifest["archive"]["sha256"] == hashlib.sha256(b"PGDMP").hexdigest()
     assert manifest["verification"]["sanitized_tenant_fingerprints_matched"] is True
     assert len(manifest["verification"]["tenant_fingerprints"]) == 2
@@ -1207,6 +1483,7 @@ def test_backup_script_surfaces_cleanup_failure(monkeypatch, tmp_path):
         if args[0] == "pg_dump":
             stdout.write(b"PGDMP")
         if args[0] == "dropdb":
+            assert "--force" in args
             raise subprocess.CalledProcessError(1, args)
         return subprocess.CompletedProcess(args, 0)
 

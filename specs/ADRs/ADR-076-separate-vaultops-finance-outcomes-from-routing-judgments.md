@@ -54,6 +54,13 @@ bound grants are inactive. Malformed receipt lineage is purged conservatively;
 the withdrawal response returns a review count and digest of opaque
 study/case keys. Hosted routes remain fail-closed.
 
+The inactive-grant purge also verifies each stored receipt digest before
+classifying it. A digest-corrupt receipt with an otherwise active grant is
+reported for owner review and retained until its retention/consent disposition
+is resolved; it is not silently treated as valid or erased early. A corrupt
+receipt whose grant is already inactive remains eligible for conservative
+tombstone purge and is included in the review digest.
+
 ADR-077 adds a local M5 economics handoff check. It joins every sealed export
 case to exactly one active finance receipt and requires the protected cost
 ledger's outcome and `adjudication_ref` to match that receipt. It also checks

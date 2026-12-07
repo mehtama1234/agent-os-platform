@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime, timedelta, timezone
+import hashlib
+import json
 import secrets
 
 import pytest
@@ -213,7 +215,10 @@ async def test_citedesk_rejects_ciphertext_tampering_and_purges_retention_expiry
         "tenant-a", datetime.now(timezone.utc) + timedelta(days=30)
     )
     assert expired["purged_count"] == 1
-    assert expired["evidence_ids"] == [other["evidence_id"]]
+    assert expired["purged_ids_sha256"] == hashlib.sha256(
+        json.dumps([other["evidence_id"]], separators=(",", ":")).encode()
+    ).hexdigest()
+    assert "evidence_ids" not in expired
     assert store.load("tenant-a", other["evidence_id"])["unavailable_reason"] == "retention_expired"
     await journal.engine.dispose()
 

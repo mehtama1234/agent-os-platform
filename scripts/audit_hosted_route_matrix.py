@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 from pathlib import Path
@@ -121,6 +122,24 @@ def _operations(schema: dict[str, Any]) -> set[tuple[str, str]]:
     }
 
 
+def _header_declares_no_store(schema: dict[str, Any], header: object) -> bool:
+    """Resolve a local OpenAPI header reference and require a fixed no-store value."""
+    if not isinstance(header, dict):
+        return False
+    reference = header.get("$ref")
+    if reference is not None:
+        prefix = "#/components/headers/"
+        if not isinstance(reference, str) or not reference.startswith(prefix):
+            return False
+        header = schema.get("components", {}).get("headers", {}).get(
+            reference.removeprefix(prefix)
+        )
+        if not isinstance(header, dict):
+            return False
+    value_schema = header.get("schema")
+    return isinstance(value_schema, dict) and value_schema.get("const") == "no-store"
+
+
 def build_report(environment: str) -> dict[str, Any]:
     live, requires_hold, requires_no_store, explicit = _load_api_surface()
     contract = yaml.safe_load(
@@ -130,6 +149,51 @@ def build_report(environment: str) -> dict[str, Any]:
     contract_operations = _operations(contract)
     findings = []
     rows = []
+    configured_classes: dict[tuple[str, str], list[str]] = {}
+    for classification, operations in explicit.items():
+        for method, path in operations:
+            configured_classes.setdefault((method.upper(), path), []).append(
+                classification
+            )
+            if (method.lower(), path) not in live_operations:
+                findings.append(
+                    f"{classification} classification has no live route: {method} {path}"
+                )
+            if (method.lower(), path) not in contract_operations:
+                findings.append(
+                    f"{classification} classification has no contract operation: {method} {path}"
+                )
+    for (method, path), classifications in sorted(configured_classes.items()):
+        if len(classifications) > 1:
+            findings.append(
+                f"route has overlapping explicit classifications: {method} {path} "
+                f"({', '.join(sorted(classifications))})"
+            )
+    citedesk_tree = ast.parse((ROOT / "apps/api/citedesk_pilot.py").read_text())
+    handlers: dict[tuple[str, str], ast.FunctionDef | ast.AsyncFunctionDef] = {}
+    for node in ast.walk(citedesk_tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not isinstance(decorator, ast.Call) or not isinstance(decorator.func, ast.Attribute):
+                continue
+            if decorator.func.attr.lower() not in METHODS or not decorator.args:
+                continue
+            route_suffix = decorator.args[0]
+            if isinstance(route_suffix, ast.Constant) and isinstance(route_suffix.value, str):
+                handlers[(decorator.func.attr.upper(), "/v1/citedesk/pilot" + route_suffix.value)] = node
+    for method, path in sorted(explicit["exact_purpose"]):
+        handler = handlers.get((method.upper(), path))
+        calls = {
+            node.func.id
+            for node in ast.walk(handler)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        } if handler is not None else set()
+        if not calls.intersection({"authorize_query", "authorized_documents"}):
+            findings.append(
+                "exact-purpose route handler lacks a visible authorization call: "
+                f"{method.upper()} {path}"
+            )
     for method, path in sorted(live_operations | contract_operations):
         if (method, path) not in live_operations:
             findings.append(f"contract operation has no live route: {method.upper()} {path}")
@@ -167,15 +231,16 @@ def build_report(environment: str) -> dict[str, Any]:
                 f"held route lacks 503 in live/contract OpenAPI: {method.upper()} {path}"
             )
         if held:
-            for response_map, label in (
-                (live_responses, "live"),
-                (contract_responses, "contract"),
+            for schema, response_map, label in (
+                (live, live_responses, "live"),
+                (contract, contract_responses, "contract"),
             ):
-                if not response_map.get("503", {}).get("headers", {}).get(
+                response_503 = response_map.get("503", {}).get("headers", {}).get(
                     "Cache-Control"
-                ):
+                )
+                if not _header_declares_no_store(schema, response_503):
                     findings.append(
-                        f"{label} held route missing no-store 503 header: {method.upper()} {path}"
+                        f"{label} held route lacks fixed no-store 503 header: {method.upper()} {path}"
                     )
         if route_class in {"exact_purpose", "prepare_only"} and (
             "503" in live_responses or "503" in contract_responses
@@ -189,18 +254,29 @@ def build_report(environment: str) -> dict[str, Any]:
             findings.append(
                 f"exact-purpose route lacks a declared 403 response: {method.upper()} {path}"
             )
+        tenant_authenticated_exception = any(
+            key in routes for routes in explicit.values()
+        ) or _dynamic_control(*key) is not None
+        if tenant_authenticated_exception and (
+            "401" not in live_responses or "401" not in contract_responses
+        ):
+            findings.append(
+                f"tenant-authenticated exception lacks a declared 401 response: {method.upper()} {path}"
+            )
 
         operations = live["paths"][path][method]
         contract_operation = contract["paths"][path][method]
         if requires_no_store(path, path):
-            for response_map, label in (
-                (operations.get("responses", {}), "live"),
-                (contract_operation.get("responses", {}), "contract"),
+            for schema, response_map, label in (
+                (live, operations.get("responses", {}), "live"),
+                (contract, contract_operation.get("responses", {}), "contract"),
             ):
                 for status, response in response_map.items():
-                    if not response.get("headers", {}).get("Cache-Control"):
+                    if not _header_declares_no_store(
+                        schema, response.get("headers", {}).get("Cache-Control")
+                    ):
                         findings.append(
-                            f"{label} no-store route missing cache-control response header: {method.upper()} {path} ({status})"
+                            f"{label} no-store route lacks fixed no-store cache-control: {method.upper()} {path} ({status})"
                         )
 
         rows.append(

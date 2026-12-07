@@ -13,7 +13,9 @@ import ast
 import difflib
 import hashlib
 import json
+import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,9 +28,12 @@ from uuid import uuid4
 from packages.core.database import (
     PilotDatabase,
     source_family_members,
+    source_family_member_extensions,
     source_family_registrations,
+    source_family_source_authorizations,
     source_family_withdrawals,
 )
+from packages.plane3_flywheel.source_family_registry import source_family_source_authorized
 
 
 FORBIDDEN_MODULES: frozenset[str] = frozenset(
@@ -296,6 +301,166 @@ def scan_candidate_ast(candidate_code: str) -> tuple[bool, str | None]:
     return False, None
 
 
+def derive_persisted_bundle_outcome(
+    bundle: object,
+    *,
+    tenant_id: str,
+    row_bundle_id: str,
+    row_verified: int,
+    row_proof_sha256: str,
+) -> dict[str, Any] | None:
+    """Re-derive a persisted proof outcome against today's curated verifier.
+
+    Only the current canonical clean fix for a curated task is admissible here.
+    We execute that trusted repository fixture against the current locked tests;
+    the candidate diff and stored ``verified`` field are never executed or
+    treated as evidence by themselves.
+    """
+    required = {
+        "bundle_id", "proof_schema_version", "tenant_id", "source_family_id",
+        "source_ref", "source_sha256", "purpose_grant_bindings", "task_id",
+        "verified", "reproduced", "locked_tests_passed", "tamper_detected",
+        "tamper_reason", "diff_lines", "max_diff_lines", "diff", "test_sha256",
+        "proof_sha256", "runtime_ms", "retention_until",
+    }
+    if not isinstance(bundle, dict) or set(bundle) != required:
+        return None
+    if (
+        bundle.get("tenant_id") != tenant_id
+        or bundle.get("bundle_id") != row_bundle_id
+        or not isinstance(row_bundle_id, str)
+        or not re.fullmatch(r"fpb_[a-f0-9]{12}", row_bundle_id)
+        or type(row_verified) is not int
+        or row_verified != 1
+        or bundle.get("proof_schema_version") != PROOF_SCHEMA_VERSION
+        or bundle.get("proof_sha256") != row_proof_sha256
+        or not isinstance(row_proof_sha256, str)
+        or len(row_proof_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in row_proof_sha256)
+        or type(bundle.get("verified")) is not bool
+        or type(bundle.get("reproduced")) is not bool
+        or type(bundle.get("locked_tests_passed")) is not bool
+        or type(bundle.get("tamper_detected")) is not bool
+        or bundle.get("verified") is not True
+        or bundle.get("reproduced") is not True
+        or bundle.get("locked_tests_passed") is not True
+        or bundle.get("tamper_detected") is not False
+        or bundle.get("tamper_reason") is not None
+        or type(bundle.get("diff_lines")) is not int
+        or type(bundle.get("max_diff_lines")) is not int
+        or not isinstance(bundle.get("diff"), str)
+        or not isinstance(bundle.get("test_sha256"), str)
+    ):
+        return None
+    runtime_ms = bundle.get("runtime_ms")
+    if isinstance(runtime_ms, bool) or not isinstance(runtime_ms, (int, float)):
+        return None
+    try:
+        if not math.isfinite(runtime_ms) or runtime_ms < 0:
+            return None
+    except (OverflowError, TypeError, ValueError):
+        return None
+    try:
+        retention_until = datetime.fromisoformat(bundle["retention_until"])
+    except (TypeError, ValueError):
+        return None
+    if (
+        retention_until.tzinfo is None
+        or retention_until.utcoffset() is None
+        or retention_until.astimezone(timezone.utc) <= datetime.now(timezone.utc)
+    ):
+        return None
+    task_id = bundle.get("task_id")
+    task = CURATED_TASKS.get(task_id) if isinstance(task_id, str) else None
+    if task is None:
+        return None
+    candidate = task["clean_fix_code"]
+    if scan_candidate_ast(candidate) != (False, None):
+        return None
+    expected_diff, diff_lines = ForgeProofPilotCage._compute_diff(
+        task["buggy_code"], candidate
+    )
+    if (
+        bundle["test_sha256"] != task["test_sha256"]
+        or bundle["max_diff_lines"] != int(task["max_diff_lines"])
+        or bundle["diff"] != expected_diff
+        or bundle["diff_lines"] != diff_lines
+        or not 0 < diff_lines <= int(task["max_diff_lines"])
+    ):
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="forgeproof_outcome_") as temp_dir:
+            root = Path(temp_dir)
+            (root / "test_locked.py").write_text(
+                task["locked_test_code"], encoding="utf-8"
+            )
+            solution = root / "solution.py"
+            solution.write_text(task["buggy_code"], encoding="utf-8")
+            baseline = ForgeProofPilotCage._run_fixture_subprocess(root)
+            solution.write_text(candidate, encoding="utf-8")
+            fixed = ForgeProofPilotCage._run_fixture_subprocess(root)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+    if baseline.returncode == 0 or fixed.returncode != 0:
+        return None
+    source_family_id = bundle.get("source_family_id")
+    bindings = bundle.get("purpose_grant_bindings")
+    if source_family_id is None:
+        if bundle.get("source_ref") is not None or bundle.get("source_sha256") is not None or bindings != []:
+            return None
+    else:
+        if (
+            not isinstance(source_family_id, str)
+            or not source_family_id
+            or not isinstance(bundle.get("source_ref"), str)
+            or not isinstance(bundle.get("source_sha256"), str)
+            or not re.fullmatch(r"[a-f0-9]{64}", bundle["source_sha256"])
+            or not isinstance(bindings, list)
+            or len(bindings) != 2
+            or any(
+                not isinstance(item, dict)
+                or set(item) != {"purpose", "grant_id", "source_ref", "source_sha256"}
+                or not isinstance(item.get("purpose"), str)
+                or item["purpose"] not in ("evaluation", "retention")
+                or item["source_ref"] != bundle["source_ref"]
+                or item["source_sha256"] != bundle["source_sha256"]
+                or not isinstance(item["grant_id"], str)
+                or not re.fullmatch(r"[a-f0-9]{32}", item["grant_id"])
+                for item in bindings
+            )
+            or sorted(item["purpose"] for item in bindings)
+            != ["evaluation", "retention"]
+        ):
+            return None
+    try:
+        recomputed = ForgeProofPilotCage._compute_proof_sha256(
+            tenant_id=tenant_id,
+            task_id=task_id,
+            test_sha256=task["test_sha256"],
+            diff=expected_diff,
+            diff_lines=diff_lines,
+            max_diff_lines=int(task["max_diff_lines"]),
+            reproduced=True,
+            locked_tests_passed=True,
+            tamper_detected=False,
+            source_family_id=source_family_id,
+            purpose_grant_bindings=bindings,
+        )
+    except (TypeError, ValueError, UnicodeError):
+        return None
+    if recomputed != row_proof_sha256:
+        return None
+    return {
+        "outcome": "verified",
+        "product": "forgeproof",
+        "record_id": bundle["bundle_id"],
+        "record_digest": row_proof_sha256,
+        "verifier_version": "forgeproof-proof.v2",
+        "task_id": task_id,
+        "source_family_id": source_family_id,
+    }
+
+
 class ForgeProofPilotCage:
     """Subprocess-isolated verification cage with shared tenant-scoped persistence."""
 
@@ -333,6 +498,8 @@ class ForgeProofPilotCage:
             purpose_consent_withdrawals.create(self.db.engine, checkfirst=True)
             source_family_registrations.create(self.db.engine, checkfirst=True)
             source_family_members.create(self.db.engine, checkfirst=True)
+            source_family_member_extensions.create(self.db.engine, checkfirst=True)
+            source_family_source_authorizations.create(self.db.engine, checkfirst=True)
             source_family_withdrawals.create(self.db.engine, checkfirst=True)
             self._init_db()
 
@@ -497,6 +664,12 @@ class ForgeProofPilotCage:
         ]
 
     def _run_in_subprocess(self, tmpdir: Path, timeout_seconds: int = 5) -> subprocess.CompletedProcess[str]:
+        return self._run_fixture_subprocess(tmpdir, timeout_seconds)
+
+    @staticmethod
+    def _run_fixture_subprocess(
+        tmpdir: Path, timeout_seconds: int = 5
+    ) -> subprocess.CompletedProcess[str]:
         minimal_env = {
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
             "PYTHONDONTWRITEBYTECODE": "1",
@@ -566,6 +739,209 @@ class ForgeProofPilotCage:
         )
         return _sha256_text(canonical)
 
+    @staticmethod
+    def _persisted_bundle_row_is_consistent(row, bundle, tenant_id: str) -> bool:
+        """Check payload/column identity and canonical proof integrity on read."""
+        required = {
+            "bundle_id", "proof_schema_version", "tenant_id", "source_family_id",
+            "source_ref", "source_sha256", "purpose_grant_bindings", "task_id",
+            "verified", "reproduced", "locked_tests_passed", "tamper_detected",
+            "tamper_reason", "diff_lines", "max_diff_lines", "diff", "test_sha256",
+            "proof_sha256", "runtime_ms", "retention_until",
+        }
+        if not isinstance(bundle, dict) or set(bundle) != required:
+            return False
+        task_id = bundle.get("task_id")
+        task = CURATED_TASKS.get(task_id) if isinstance(task_id, str) else None
+        if (
+            task is None
+            or bundle.get("tenant_id") != tenant_id
+            or bundle.get("bundle_id") != row["bundle_id"]
+            or bundle.get("task_id") != row["task_id"]
+            or bundle.get("proof_schema_version") != PROOF_SCHEMA_VERSION
+            or bundle.get("proof_sha256") != row["proof_sha256"]
+            or bundle.get("retention_until") != row["retention_until"]
+            or type(bundle.get("verified")) is not bool
+            or type(row["verified"]) is not int
+            or row["verified"] != int(bundle["verified"])
+            or type(bundle.get("reproduced")) is not bool
+            or type(bundle.get("locked_tests_passed")) is not bool
+            or type(bundle.get("tamper_detected")) is not bool
+            or type(bundle.get("diff_lines")) is not int
+            or type(bundle.get("max_diff_lines")) is not int
+            or not isinstance(bundle.get("diff"), str)
+            or bundle.get("test_sha256") != task["test_sha256"]
+            or bundle.get("max_diff_lines") != task["max_diff_lines"]
+        ):
+            return False
+        actual_diff_lines = sum(
+            line.startswith("+") and not line.startswith("+++")
+            or line.startswith("-") and not line.startswith("---")
+            for line in bundle["diff"].splitlines()
+        )
+        if actual_diff_lines != bundle["diff_lines"]:
+            return False
+        derived_verified = bool(
+            bundle["reproduced"]
+            and bundle["locked_tests_passed"]
+            and not bundle["tamper_detected"]
+            and 0 < actual_diff_lines <= task["max_diff_lines"]
+        )
+        if derived_verified != bundle["verified"]:
+            return False
+        family_id = bundle.get("source_family_id")
+        bindings = bundle.get("purpose_grant_bindings")
+        if family_id is None:
+            if (
+                bundle.get("source_ref") is not None
+                or bundle.get("source_sha256") is not None
+                or bindings != []
+            ):
+                return False
+        else:
+            if (
+                not isinstance(family_id, str)
+                or not family_id
+                or not isinstance(bundle.get("source_ref"), str)
+                or not isinstance(bundle.get("source_sha256"), str)
+                or not re.fullmatch(r"[a-f0-9]{64}", bundle["source_sha256"])
+                or not isinstance(bindings, list)
+                or len(bindings) != 2
+                or any(
+                    not isinstance(binding, dict)
+                    or set(binding) != {"purpose", "grant_id", "source_ref", "source_sha256"}
+                    or not isinstance(binding.get("purpose"), str)
+                    or binding["purpose"] not in {"evaluation", "retention"}
+                    or not isinstance(binding.get("grant_id"), str)
+                    or not re.fullmatch(r"[a-f0-9]{32}", binding["grant_id"])
+                    or binding["source_ref"] != bundle["source_ref"]
+                    or binding["source_sha256"] != bundle["source_sha256"]
+                    for binding in bindings
+                )
+                or sorted(binding["purpose"] for binding in bindings)
+                != ["evaluation", "retention"]
+            ):
+                return False
+        try:
+            recomputed = ForgeProofPilotCage._compute_proof_sha256(
+                tenant_id=tenant_id,
+                task_id=task_id,
+                test_sha256=bundle["test_sha256"],
+                diff=bundle["diff"],
+                diff_lines=bundle["diff_lines"],
+                max_diff_lines=bundle["max_diff_lines"],
+                reproduced=bundle["reproduced"],
+                locked_tests_passed=bundle["locked_tests_passed"],
+                tamper_detected=bundle["tamper_detected"],
+                source_family_id=family_id,
+                purpose_grant_bindings=bindings,
+            )
+        except (TypeError, ValueError, UnicodeError):
+            return False
+        return recomputed == row["proof_sha256"]
+
+    def _bundle_authority_is_current(
+        self, tenant_id: str, row, bundle: dict, now: datetime
+    ) -> bool:
+        """Recheck and lock current family, grant, and bundle rows for one read."""
+        from apps.api.purpose_consent import purpose_grant_intent_matches
+
+        lock = " FOR SHARE" if self.db.engine.dialect.name == "postgresql" else ""
+        family_id = bundle.get("source_family_id")
+        bindings = bundle.get("purpose_grant_bindings")
+        source_ref = bundle.get("source_ref")
+        source_sha256 = bundle.get("source_sha256")
+        with self._connect(tenant_id) as connection:
+            if family_id is not None:
+                registration = connection.execute(
+                    "SELECT registration_sha256 FROM source_family_registrations "
+                    "WHERE tenant_id = ? AND source_family_id = ?" + lock,
+                    (tenant_id, family_id),
+                ).fetchone()
+                if registration is None:
+                    return False
+                withdrawn = connection.execute(
+                    "SELECT 1 FROM source_family_withdrawals "
+                    "WHERE tenant_id = ? AND source_family_id = ?",
+                    (tenant_id, family_id),
+                ).fetchone()
+                if withdrawn is not None:
+                    return False
+                if not source_family_source_authorized(
+                    connection, tenant_id, family_id, source_ref, source_sha256
+                ):
+                    return False
+                grant_ids = sorted(binding["grant_id"] for binding in bindings)
+                placeholders = ", ".join("?" for _ in grant_ids)
+                grants = connection.execute(
+                    "SELECT * FROM purpose_consent_grants WHERE tenant_id = ? "
+                    f"AND grant_id IN ({placeholders}) ORDER BY grant_id" + lock,
+                    (tenant_id, *grant_ids),
+                ).fetchall()
+                grants_by_id = {grant["grant_id"]: grant for grant in grants}
+                withdrawals = {
+                    item[0]
+                    for item in connection.execute(
+                        "SELECT grant_id FROM purpose_consent_withdrawals "
+                        "WHERE tenant_id = ? "
+                        f"AND grant_id IN ({placeholders})",
+                        (tenant_id, *grant_ids),
+                    ).fetchall()
+                }
+                for binding in bindings:
+                    grant_id = binding["grant_id"]
+                    grant = grants_by_id.get(grant_id)
+                    if (
+                        grant is None
+                        or grant_id in withdrawals
+                        or not purpose_grant_intent_matches(grant)
+                        or grant["purpose"] != binding["purpose"]
+                        or grant["source_ref"] != source_ref
+                        or grant["source_sha256"] != source_sha256
+                    ):
+                        return False
+                    try:
+                        expiry = datetime.fromisoformat(grant["expires_at"])
+                    except (TypeError, ValueError):
+                        return False
+                    if (
+                        expiry.tzinfo is None
+                        or expiry.utcoffset() is None
+                        or expiry.astimezone(timezone.utc) <= now
+                    ):
+                        return False
+                    if binding["purpose"] == "retention":
+                        try:
+                            deadline = datetime.fromisoformat(row["retention_until"])
+                        except (TypeError, ValueError):
+                            return False
+                        if (
+                            deadline.tzinfo is None
+                            or deadline.utcoffset() is None
+                            or expiry.astimezone(timezone.utc)
+                            < deadline.astimezone(timezone.utc)
+                        ):
+                            return False
+
+            current = connection.execute(
+                "SELECT bundle_id, task_id, verified, proof_sha256, retention_until, payload_json "
+                "FROM forgeproof_bundles WHERE tenant_id = ? AND bundle_id = ?" + lock,
+                (tenant_id, row["bundle_id"]),
+            ).fetchone()
+            if (
+                current is None
+                or current["payload_json"] != row["payload_json"]
+                or current["task_id"] != row["task_id"]
+                or current["verified"] != row["verified"]
+                or current["proof_sha256"] != row["proof_sha256"]
+                or current["retention_until"] != row["retention_until"]
+                or not self._persisted_bundle_row_is_consistent(
+                    current, bundle, tenant_id
+                )
+            ):
+                return False
+        return True
+
     def verify_patch(
         self,
         tenant_id: str,
@@ -625,19 +1001,17 @@ class ForgeProofPilotCage:
                     "WHERE tenant_id = ? AND source_family_id = ?",
                     (tenant_id, source_family_id),
                 ).fetchone()
-                source_member = None
-                if source_ref is not None:
-                    source_member = conn.execute(
-                        "SELECT 1 FROM source_family_members "
-                        "WHERE tenant_id = ? AND source_family_id = ? "
-                        "AND product = 'forgeproof' AND source_ref = ? AND source_sha256 = ?",
-                        (tenant_id, source_family_id, source_ref, source_sha256),
-                    ).fetchone()
+                source_member = (
+                    source_family_source_authorized(
+                        conn, tenant_id, source_family_id, source_ref, source_sha256
+                    )
+                    if source_ref is not None else None
+                )
             if registration is None:
                 raise PermissionError("source family must be registered before ForgeProof execution")
             if family_withdrawn is not None:
                 raise PermissionError("source family has been withdrawn")
-            if source_ref is not None and source_member is None:
+            if source_ref is not None and not source_member:
                 raise PermissionError(
                     "ForgeProof source reference and digest must match a registered family member"
                 )
@@ -766,14 +1140,9 @@ class ForgeProofPilotCage:
                         if self.db.engine.dialect.name == "postgresql"
                         else ""
                     )
-                    source_member = conn.execute(
-                        "SELECT 1 FROM source_family_members "
-                        "WHERE tenant_id = ? AND source_family_id = ? "
-                        "AND product = 'forgeproof' AND source_ref = ? AND source_sha256 = ?"
-                        + member_lock,
-                        (tenant_id, source_family_id, source_ref, source_sha256),
-                    ).fetchone()
-                    if source_member is None:
+                    if not source_family_source_authorized(
+                        conn, tenant_id, source_family_id, source_ref, source_sha256
+                    ):
                         raise PermissionError(
                             "ForgeProof source family member became unavailable before persistence"
                         )
@@ -789,11 +1158,12 @@ class ForgeProofPilotCage:
                         else ""
                     )
                     grant = conn.execute(
-                        "SELECT purpose, source_ref, source_sha256, expires_at "
+                        "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at, agreement_ref, granted_by, intent_sha256 "
                         "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?"
                         + grant_lock,
                         (tenant_id, binding["grant_id"]),
                     ).fetchone()
+                    from apps.api.purpose_consent import purpose_grant_intent_matches
                     withdrawal = conn.execute(
                         "SELECT 1 FROM purpose_consent_withdrawals "
                         "WHERE tenant_id = ? AND grant_id = ?",
@@ -801,6 +1171,7 @@ class ForgeProofPilotCage:
                     ).fetchone()
                     if (
                         grant is None
+                        or not purpose_grant_intent_matches(grant)
                         or grant["purpose"] != binding["purpose"]
                         or grant["source_ref"] != binding["source_ref"]
                         or grant["source_sha256"] != binding["source_sha256"]
@@ -849,61 +1220,13 @@ class ForgeProofPilotCage:
         with self._connect(tenant_id) as conn:
             rows = conn.execute(
                 """
-                SELECT payload_json, retention_until
+                SELECT bundle_id, task_id, verified, proof_sha256, payload_json, retention_until
                 FROM forgeproof_bundles
                 WHERE tenant_id = ?
                 ORDER BY created_at DESC, bundle_id DESC
                 """,
                 (tenant_id,),
             ).fetchall()
-        referenced_families = set()
-        for row in rows:
-            try:
-                bundle = json.loads(row["payload_json"])
-            except (TypeError, json.JSONDecodeError):
-                continue
-            if isinstance(bundle, dict):
-                family_id = bundle.get("source_family_id")
-                if isinstance(family_id, str) and family_id.strip():
-                    referenced_families.add(family_id)
-        active_families = set()
-        active_family_members = set()
-        if referenced_families:
-            family_id_list = sorted(referenced_families)
-            with self._connect(tenant_id) as conn:
-                for offset in range(0, len(family_id_list), 500):
-                    family_batch = family_id_list[offset:offset + 500]
-                    placeholders = ", ".join("?" for _ in family_batch)
-                    params = (tenant_id, *family_batch)
-                    registered = {
-                        row[0]
-                        for row in conn.execute(
-                            "SELECT source_family_id FROM source_family_registrations "
-                            f"WHERE tenant_id = ? AND source_family_id IN ({placeholders})",
-                            params,
-                        ).fetchall()
-                    }
-                    withdrawn = {
-                        row[0]
-                        for row in conn.execute(
-                            "SELECT source_family_id FROM source_family_withdrawals "
-                            f"WHERE tenant_id = ? AND source_family_id IN ({placeholders})",
-                            params,
-                        ).fetchall()
-                    }
-                    active_families.update(registered - withdrawn)
-                    members = conn.execute(
-                        "SELECT source_family_id, source_ref, source_sha256 "
-                        "FROM source_family_members WHERE tenant_id = ? "
-                        "AND product = 'forgeproof' "
-                        f"AND source_family_id IN ({placeholders}) "
-                        "AND source_ref IS NOT NULL AND source_sha256 IS NOT NULL",
-                        params,
-                    ).fetchall()
-                    active_family_members.update(
-                        (row[0], row[1], row[2]) for row in members
-                    )
-        now = datetime.now(timezone.utc)
         bundles = []
         for row in rows:
             try:
@@ -914,28 +1237,21 @@ class ForgeProofPilotCage:
                 continue
             if not isinstance(bundle, dict):
                 continue
-            family_id = bundle.get("source_family_id")
-            if family_id is not None and (
-                not isinstance(family_id, str)
-                or not family_id.strip()
-                or family_id not in active_families
-                or not isinstance(bundle.get("source_ref"), str)
-                or not isinstance(bundle.get("source_sha256"), str)
-                or (
-                    family_id,
-                    bundle.get("source_ref"),
-                    bundle.get("source_sha256"),
-                ) not in active_family_members
-            ):
+            if not self._persisted_bundle_row_is_consistent(row, bundle, tenant_id):
                 continue
             deadline = row["retention_until"]
             try:
                 parsed = datetime.fromisoformat(deadline)
                 if parsed.tzinfo is None or parsed.utcoffset() is None:
                     continue
+                now = datetime.now(timezone.utc)
                 if parsed.astimezone(timezone.utc) <= now:
                     continue
             except (TypeError, ValueError):
+                continue
+            if not self._bundle_authority_is_current(
+                tenant_id, row, bundle, datetime.now(timezone.utc)
+            ):
                 continue
             bundles.append(bundle)
         return bundles

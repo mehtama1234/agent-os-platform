@@ -48,7 +48,7 @@ def _upgrade_schema(url: str) -> None:
     command.upgrade(config, "head")
 
 
-SCHEMA_REVISION = "6a31d8f4c2b0"
+SCHEMA_REVISION = "b8c5d7a2e641"
 
 metadata = MetaData()
 records = Table(
@@ -58,6 +58,35 @@ records = Table(
     Column("id", String, primary_key=True),
     Column("revision", Integer, nullable=False),
     Column("document", JSON, nullable=False),
+)
+
+purpose_withdrawal_cleanup_attempts = Table(
+    "purpose_withdrawal_cleanup_attempts",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("attempt_id", String(32), nullable=False),
+    Column("event_type", String(16), nullable=False),
+    Column("target_type", String(32), nullable=False),
+    Column("target_id", String(256), nullable=False),
+    Column("schema_revision", String(32), nullable=False),
+    Column("status", String(32), nullable=False),
+    Column("started_at", String(40), nullable=False),
+    Column("completed_at", String(40)),
+    Column("completed_components_json", String, nullable=False),
+    Column("failed_components_json", String, nullable=False),
+    Column("result_sha256", String(64), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "attempt_id", "event_type"),
+    CheckConstraint("target_type IN ('purpose_grant', 'source_family')", name="ck_withdrawal_cleanup_target_type"),
+    CheckConstraint("event_type IN ('started', 'finished')", name="ck_withdrawal_cleanup_event_type"),
+    CheckConstraint("status IN ('running', 'complete', 'review_required', 'failed')", name="ck_withdrawal_cleanup_status"),
+    CheckConstraint("length(attempt_id) = 32", name="ck_withdrawal_cleanup_attempt_id_length"),
+    CheckConstraint("length(result_sha256) = 64", name="ck_withdrawal_cleanup_result_digest_length"),
+    CheckConstraint(
+        "(event_type = 'started' AND status = 'running' AND completed_at IS NULL) OR "
+        "(event_type = 'finished' AND status IN ('complete', 'review_required', 'failed') "
+        "AND completed_at IS NOT NULL)",
+        name="ck_withdrawal_cleanup_event_shape",
+    ),
 )
 
 vaultops_case_exposures = Table(
@@ -265,6 +294,7 @@ source_family_registrations = Table(
     Column("registered_by", String(256), nullable=False),
     Column("registered_at", String(40), nullable=False),
     Column("registration_sha256", String(64), nullable=False),
+    Column("initial_members_json", JSON, nullable=False),
     CheckConstraint(
         "length(authority_sha256) = 64", name="ck_source_family_authority_digest_length"
     ),
@@ -272,6 +302,45 @@ source_family_registrations = Table(
         "length(registration_sha256) = 64", name="ck_source_family_registration_digest_length"
     ),
     PrimaryKeyConstraint("tenant_id", "source_family_id"),
+)
+
+source_family_source_authorizations = Table(
+    "source_family_source_authorizations",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("source_family_id", String(256), nullable=False),
+    Column("source_index", Integer, nullable=False),
+    Column("registration_sha256", String(64), nullable=False),
+    Column("authority_ref", String(512), nullable=False),
+    Column("authority_sha256", String(64), nullable=False),
+    Column("authorized_by", String(256), nullable=False),
+    Column("authorized_at", String(40), nullable=False),
+    Column("source_ref", String(256), nullable=False),
+    Column("source_sha256", String(64), nullable=False),
+    Column("authorization_sha256", String(64), nullable=False),
+    CheckConstraint(
+        "length(registration_sha256) = 64",
+        name="ck_source_family_source_registration_digest_length",
+    ),
+    CheckConstraint(
+        "length(authority_sha256) = 64",
+        name="ck_source_family_source_authority_digest_length",
+    ),
+    CheckConstraint(
+        "length(authorization_sha256) = 64",
+        name="ck_source_family_source_authorization_digest_length",
+    ),
+    CheckConstraint("source_index >= 0", name="ck_source_family_source_authorization_index"),
+    CheckConstraint(
+        "length(source_sha256) = 64",
+        name="ck_source_family_source_authorization_source_digest_length",
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "source_family_id"],
+        ["source_family_registrations.tenant_id", "source_family_registrations.source_family_id"],
+    ),
+    PrimaryKeyConstraint("tenant_id", "source_family_id", "source_index"),
+    UniqueConstraint("tenant_id", "source_family_id", "source_ref", "source_sha256"),
 )
 
 source_family_members = Table(
@@ -305,15 +374,57 @@ source_family_members = Table(
     UniqueConstraint("tenant_id", "product", "record_id"),
 )
 
+source_family_member_extensions = Table(
+    "source_family_member_extensions",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("source_family_id", String(256), nullable=False),
+    Column("sequence", Integer, nullable=False),
+    Column("previous_membership_sha256", String(64), nullable=False),
+    Column("added_members_sha256", String(64), nullable=False),
+    Column("added_members_json", JSON, nullable=False),
+    Column("extension_sha256", String(64), nullable=False),
+    Column("added_by", String(256), nullable=False),
+    Column("added_at", String(40), nullable=False),
+    CheckConstraint("sequence >= 1", name="ck_source_family_extension_sequence_positive"),
+    CheckConstraint(
+        "length(previous_membership_sha256) = 64",
+        name="ck_source_family_extension_previous_digest_length",
+    ),
+    CheckConstraint(
+        "length(added_members_sha256) = 64",
+        name="ck_source_family_extension_members_digest_length",
+    ),
+    CheckConstraint(
+        "length(extension_sha256) = 64",
+        name="ck_source_family_extension_digest_length",
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "source_family_id"],
+        ["source_family_registrations.tenant_id", "source_family_registrations.source_family_id"],
+    ),
+    PrimaryKeyConstraint("tenant_id", "source_family_id", "sequence"),
+)
+
 source_family_withdrawals = Table(
     "source_family_withdrawals",
     metadata,
     Column("tenant_id", String(256), nullable=False),
     Column("source_family_id", String(256), nullable=False),
+    Column("registration_sha256", String(64), nullable=False),
+    Column("membership_sha256", String(64), nullable=False),
     Column("withdrawn_by", String(256), nullable=False),
     Column("withdrawn_at", String(40), nullable=False),
     Column("reason", String(1024), nullable=False),
     Column("withdrawal_sha256", String(64), nullable=False),
+    CheckConstraint(
+        "length(registration_sha256) = 64",
+        name="ck_source_family_withdrawal_registration_digest_length",
+    ),
+    CheckConstraint(
+        "length(membership_sha256) = 64",
+        name="ck_source_family_withdrawal_membership_digest_length",
+    ),
     CheckConstraint(
         "length(withdrawal_sha256) = 64", name="ck_source_family_withdrawal_digest_length"
     ),
@@ -359,6 +470,8 @@ fast_loop_patches = Table(
     Column("created_at", String, nullable=False),
     Column("updated_at", String, nullable=False),
     Column("retention_until", String(40)),
+    Column("evaluation_source_ref", String(128)),
+    Column("evaluation_source_sha256", String(64)),
 )
 
 product_artifact_tombstones = Table(
@@ -439,6 +552,90 @@ tito_turns = Table(
     PrimaryKeyConstraint("tenant_id", "run_id", "turn_index"),
 )
 
+# Training source manifests contain references and digests only. The permanent
+# identity table survives payload purge and prevents manifest ID reuse.
+tito_training_source_ids = Table(
+    "tito_training_source_ids",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("manifest_id", String(256), nullable=False),
+    Column("authorization_sha256", String(64), nullable=False),
+    Column("created_at", String(40), nullable=False),
+    CheckConstraint(
+        "length(authorization_sha256) = 64",
+        name="ck_tito_training_source_id_digest",
+    ),
+    UniqueConstraint("tenant_id", "manifest_id", "authorization_sha256"),
+    PrimaryKeyConstraint("tenant_id", "manifest_id"),
+)
+
+tito_training_sources = Table(
+    "tito_training_sources",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("manifest_id", String(256), nullable=False),
+    Column("authorization_sha256", String(64), nullable=False),
+    Column("manifest_json", Text, nullable=False),
+    Column("training_grant_id", String(256), nullable=False),
+    Column("retention_grant_id", String(256), nullable=False),
+    Column("retention_until", String(40), nullable=False),
+    Column("created_at", String(40), nullable=False),
+    CheckConstraint(
+        "length(authorization_sha256) = 64",
+        name="ck_tito_training_source_authorization_digest",
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "manifest_id", "authorization_sha256"],
+        [
+            "tito_training_source_ids.tenant_id",
+            "tito_training_source_ids.manifest_id",
+            "tito_training_source_ids.authorization_sha256",
+        ],
+    ),
+    PrimaryKeyConstraint("tenant_id", "manifest_id"),
+)
+
+tito_training_source_tombstones = Table(
+    "tito_training_source_tombstones",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("manifest_id", String(256), nullable=False),
+    Column("authorization_sha256", String(64), nullable=False),
+    Column("purge_reason", String(64), nullable=False),
+    Column("purged_at", String(40), nullable=False),
+    CheckConstraint(
+        "length(authorization_sha256) = 64",
+        name="ck_tito_training_source_tombstone_digest",
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "manifest_id", "authorization_sha256"],
+        [
+            "tito_training_source_ids.tenant_id",
+            "tito_training_source_ids.manifest_id",
+            "tito_training_source_ids.authorization_sha256",
+        ],
+    ),
+    PrimaryKeyConstraint("tenant_id", "manifest_id"),
+)
+
+# Immutable hash-only admission identity survives mutable job payload changes.
+tito_training_job_bindings = Table(
+    "tito_training_job_bindings",
+    metadata,
+    Column("tenant_id", String(256), nullable=False),
+    Column("job_id", String(256), nullable=False),
+    Column("binding_sha256", String(64), nullable=False),
+    Column("use_record_sha256", String(64), nullable=False),
+    Column("source_manifest_sha256", String(64), nullable=False),
+    Column("source_count", Integer, nullable=False),
+    Column("created_at", String(40), nullable=False),
+    CheckConstraint("length(binding_sha256) = 64", name="ck_tito_training_job_binding_digest"),
+    CheckConstraint("length(use_record_sha256) = 64", name="ck_tito_training_job_use_digest"),
+    CheckConstraint("length(source_manifest_sha256) = 64", name="ck_tito_training_job_manifest_digest"),
+    CheckConstraint("source_count > 0", name="ck_tito_training_job_source_count"),
+    PrimaryKeyConstraint("tenant_id", "job_id"),
+)
+
 tito_requests = Table(
     "tito_completion_requests",
     metadata,
@@ -502,12 +699,40 @@ class _Result:
     def __init__(self, result):
         self._result = result
 
+    def mappings(self):
+        return self
+
+    def scalars(self):
+        return self._result.scalars()
+
     def fetchone(self):
         row = self._result.fetchone()
         return _Row(row) if row is not None else None
 
     def fetchall(self):
         return [_Row(row) for row in self._result.fetchall()]
+
+    def first(self):
+        return self.fetchone()
+
+    def one_or_none(self):
+        row = self._result.one_or_none()
+        return _Row(row) if row is not None else None
+
+    def one(self):
+        return _Row(self._result.one())
+
+    def all(self):
+        return self.fetchall()
+
+    def scalar_one_or_none(self):
+        return self._result.scalar_one_or_none()
+
+    def scalar_one(self):
+        return self._result.scalar_one()
+
+    def scalar(self):
+        return self._result.scalar()
 
     @property
     def rowcount(self):
@@ -519,6 +744,13 @@ class _CompatConnection:
         self._connection = connection
 
     def execute(self, statement: str, params: Any = ()):
+        if not isinstance(statement, str):
+            result = (
+                self._connection.execute(statement, params)
+                if params
+                else self._connection.execute(statement)
+            )
+            return _Result(result)
         if not params:
             return _Result(self._connection.exec_driver_sql(statement))
         if isinstance(params, dict):
@@ -537,6 +769,10 @@ class _CompatConnection:
                 text(sql), {f"p{i}": value for i, value in enumerate(params)}
             )
         )
+
+    @property
+    def dialect(self):
+        return self._connection.dialect
 
 
 _sync_engines: dict[str, Engine] = {}
@@ -618,12 +854,12 @@ class Journal:
                         "run python -m scripts.db_migrate with MIGRATION_DATABASE_URL before serving"
                     )
 
-    async def create(self, tenant, key, document):
+    async def create(self, tenant, key, document, *, revision=0):
         async with self.engine.begin() as connection:
             await set_tenant_context(connection, tenant)
             await connection.execute(
                 insert(records).values(
-                    tenant=tenant, id=key, revision=0, document=document
+                    tenant=tenant, id=key, revision=revision, document=document
                 )
             )
 

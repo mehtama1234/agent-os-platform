@@ -111,8 +111,14 @@ For a reproducible calculation, prepare a protected JSON ledger with the study I
 
 ```sh
 python3 -m scripts.pilot_economics --input /secure-input/pilot-cost-ledger.json \
-  > /secure-output/pilot-economics-report.json
+  --report-out /secure-output/pilot-economics-report.json
 ```
+
+The ledger must be a mode-0600 file outside the repository and is capped at 4
+MiB. The calculator writes a create-only mode-0600 report outside the
+repository; stdout contains only the report digest and `not_established` M5
+status, not per-case references or costs. Duplicate keys, non-finite constants,
+and excessive nesting are rejected.
 
 The calculator includes every case's costs in the numerator and counts only operator-supplied `verified` labels in the denominator. Use `operator_attested_verified_resolutions` and `cost_per_operator_attested_verified_resolution_usd`; these are calculations over submitted labels, not independent verification. Older field names remain as compatibility fields and carry the same limitation. The calculator reports `null` when the denominator is zero, emits a SHA-256 digest of the input ledger, and totals per-case reviewer seconds by role when supplied. If the time ledger is absent it reports `reviewer_time_status: not_reported` and `operator_attested_m5_accounting_status: incomplete_missing_reviewer_time`; this does not satisfy M5 reviewer-time accounting. `complete_with_reviewer_time` means only that every case in this submitted ledger has all required time categories and evidence references; it does not clear adjudication or cohort-completeness gates. The calculator checks structure and arithmetic; it does not verify that the cohort is consecutive, the evidence references are authentic, or the adjudicator is independent. Treat its cohort-completeness flag as an operator attestation, not an audit result. Keep both files outside the repository and remove them under the agreed retention schedule.
 

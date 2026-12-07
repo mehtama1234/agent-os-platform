@@ -1,0 +1,209 @@
+"""Inspect or retry a tenant's idempotent local withdrawal cleanup."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlsplit, urlunsplit
+from urllib.request import Request, urlopen
+
+
+ROOT = Path(__file__).resolve().parents[1]
+GRANT_ID = re.compile(r"^[a-f0-9]{32}$")
+MAX_RESPONSE_BYTES = 1024 * 1024
+CLEANUP_STATUSES = {
+    "complete", "review_required", "failed", "interrupted", "integrity_invalid"
+}
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("JSON object contains duplicate keys")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value: str):
+    raise ValueError(f"JSON constant {value} is unsupported")
+
+
+def _base_url(value: str) -> str:
+    parsed = urlsplit(value)
+    local_http = parsed.scheme == "http" and parsed.hostname in {
+        "localhost", "127.0.0.1", "::1"
+    }
+    if (
+        parsed.scheme != "https" and not local_http
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("base URL must use HTTPS (HTTP is allowed only for loopback)")
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
+
+
+def _request(base_url: str, token: str, method: str, path: str, body=None):
+    payload = None if body is None else json.dumps(body, separators=(",", ":")).encode()
+    request = Request(
+        base_url + path,
+        data=payload,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "Cache-Control": "no-store",
+            **({"Content-Type": "application/json"} if payload is not None else {}),
+        },
+    )
+    try:
+        with urlopen(request, timeout=30) as response:
+            payload = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(payload) > MAX_RESPONSE_BYTES:
+                raise RuntimeError("cleanup API response exceeded the size limit")
+            try:
+                value = json.loads(
+                    payload,
+                    object_pairs_hook=_unique_object,
+                    parse_constant=_reject_constant,
+                )
+            except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError):
+                raise RuntimeError(
+                    "cleanup API response was unavailable or malformed"
+                ) from None
+            return response.status, value
+    except HTTPError as exc:
+        raise RuntimeError(f"cleanup API returned HTTP {exc.code}") from None
+    except URLError as exc:
+        raise RuntimeError("cleanup API request failed") from None
+    except (TimeoutError, OSError):
+        raise RuntimeError("cleanup API response was unavailable or malformed") from None
+
+
+def _reserve_report(path: Path) -> tuple[Path, int]:
+    target = path.expanduser().resolve()
+    if target == ROOT or ROOT in target.parents:
+        raise ValueError("report path must be outside the repository")
+    descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    os.fchmod(descriptor, 0o600)
+    return target, descriptor
+
+
+def _write_report(path: Path, report: dict) -> str:
+    target, descriptor = _reserve_report(path)
+    digest = hashlib.sha256(
+        json.dumps(report, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    envelope = {"report": report, "report_sha256": digest}
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        json.dump(envelope, stream, sort_keys=True, separators=(",", ":"))
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.chmod(target, stat.S_IRUSR | stat.S_IWUSR)
+    return digest
+
+
+def run(args) -> dict:
+    base_url = _base_url(args.base_url)
+    token = os.environ.get("AGENT_CLEANUP_RETRY_TOKEN", "")
+    if not token or "\n" in token or "\r" in token:
+        raise ValueError("AGENT_CLEANUP_RETRY_TOKEN must contain the owner bearer token")
+    if args.target_type == "purpose_grant" and not GRANT_ID.fullmatch(args.target_id):
+        raise ValueError("purpose-grant target ID must be 32 lowercase hexadecimal characters")
+    if not args.target_id or len(args.target_id) > 256:
+        raise ValueError("target ID must contain 1 to 256 characters")
+
+    encoded_id = quote(args.target_id, safe="")
+    if args.target_type == "purpose_grant":
+        resource = f"/v1/consents/grants/{encoded_id}"
+    else:
+        resource = f"/v1/source-families/{encoded_id}"
+    history_path = resource + "/cleanup-attempts"
+    action_status = None
+    if args.mode == "apply":
+        action_path = resource + ("/withdraw" if args.target_type == "purpose_grant" else "/withdraw")
+        action_status, _ = _request(
+            base_url,
+            token,
+            "POST",
+            action_path,
+            {"reason": "owner_requested_cleanup_retry"},
+        )
+    history_status, history = _request(base_url, token, "GET", history_path)
+    if (
+        history_status != 200
+        or not isinstance(history, dict)
+        or not isinstance(history.get("attempts"), list)
+        or not isinstance(history.get("history_truncated"), bool)
+    ):
+        raise RuntimeError("cleanup API returned an invalid attempt history")
+    attempts = history["attempts"]
+    if any(
+        not isinstance(attempt, dict)
+        or not isinstance(attempt.get("status"), str)
+        or attempt.get("status") not in CLEANUP_STATUSES
+        for attempt in attempts
+    ):
+        raise RuntimeError("cleanup API returned an invalid attempt history")
+    report = {
+        "version": 1,
+        "mode": args.mode,
+        "target_type": args.target_type,
+        "target_id": args.target_id,
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "action_http_status": action_status,
+        "history_http_status": history_status,
+        "history_truncated": history["history_truncated"],
+        "attempts": attempts,
+    }
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base-url", required=True)
+    parser.add_argument("--target-type", choices=("purpose_grant", "source_family"), required=True)
+    parser.add_argument("--target-id", required=True)
+    parser.add_argument("--mode", choices=("dry-run", "apply"), default="dry-run")
+    parser.add_argument("--report-out", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        report = run(args)
+        digest = _write_report(args.report_out, report) if args.report_out else hashlib.sha256(
+            json.dumps(report, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+    except (ValueError, RuntimeError, OSError) as exc:
+        print(f"withdrawal_cleanup_status=error reason={exc}", file=sys.stderr)
+        return 2
+    statuses = [item["status"] for item in report["attempts"]]
+    if report["history_truncated"]:
+        status = "review_required"
+    elif not statuses:
+        status = "no_attempts"
+    elif all(
+        item == "complete" for item in statuses
+    ):
+        status = "complete"
+    else:
+        status = "review_required"
+    print(
+        f"mode={report['mode']} status={status} attempts={len(statuses)} "
+        f"report_sha256={digest}"
+    )
+    return 0 if status in {"complete", "no_attempts"} else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

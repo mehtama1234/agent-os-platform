@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
 from .shadow_contract import PilotError
@@ -99,6 +99,8 @@ def set_optimizer(opt: FastLoopHarnessOptimizer | None) -> None:
 
 
 class ProposeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     tenant_id: str | None = None
     product: str = Field(default="forgeproof", min_length=1)
     failure_family: str = Field(default="falsy_zero_coercion", min_length=1)
@@ -106,6 +108,8 @@ class ProposeRequest(BaseModel):
 
 
 class PruneRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     tenant_id: str | None = None
     upgraded_model: str = Field(default="model-v2", min_length=1)
     min_marginal_lift: float = Field(default=0.02, ge=0.0, le=1.0)

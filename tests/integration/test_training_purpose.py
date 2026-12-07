@@ -111,7 +111,8 @@ def test_withdrawal_immediately_invalidates_dependent_checkpoint(client):
         "evaluation_id": evaluation_id,
     }
     release_state = empty_state()
-    release_state["revision"] = 4
+    # The release state document must match the revision stored in run_journal.
+    release_state["revision"] = 0
     release_state["stack"] = [release_ref]
     release_state["history"] = [{
         "request_id": uuid4().hex,
@@ -128,6 +129,7 @@ def test_withdrawal_immediately_invalidates_dependent_checkpoint(client):
         "evaluation_id": evaluation_id,
         "status": "eligible",
         "reference": release_ref,
+        "incumbent": None,
         "suite": {"manifest": [{"case_id": "synthetic", "evidence_hash": "private"}]},
         "decisions": {"synthetic": {"prompt": "sensitive derived content"}},
     }
@@ -145,12 +147,12 @@ def test_withdrawal_immediately_invalidates_dependent_checkpoint(client):
         f"/v1/consents/grants/{grant_id}/withdraw",
         json={"reason": "Synthetic withdrawal rehearsal"},
     )
-    assert withdrawn.status_code == 200
+    assert withdrawn.status_code == 200, withdrawn.text
     assert withdrawn.json()["status"] == "withdrawn"
     visible = client.get(f"/v1/rl/jobs/{job['job_id']}").json()
     assert visible["availability"] == "revoked"
     assert visible["checkpoint"] is None
-    assert visible["invalidation_events"][0]["reason"] == "grant_withdrawn"
+    assert visible["invalidation_events"][0]["reason"] == "purpose_grant_withdrawn"
     with client.app.state.training_invalidations.database.connect("tenant-a") as connection:
         stored = connection.execute(
             "SELECT document FROM run_journal WHERE tenant = ? AND id = ?",

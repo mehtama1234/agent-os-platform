@@ -145,7 +145,7 @@ def test_chaos_timeout_recovery_and_sqlite_persistence(tmp_path):
     assert provider.total_refunded_cents("ch_persist") == 1200
 
 
-def test_out_of_order_webhook_contradiction_and_operator_resolution():
+def test_out_of_order_webhook_contradiction_and_fresh_readback_resolution():
     now = datetime.now(timezone.utc)
     ledger = IntentLedger()
     provider = ChaosRefundProvider(fault_mode="out_of_order_webhook")
@@ -169,8 +169,8 @@ def test_out_of_order_webhook_contradiction_and_operator_resolution():
     rec = reconciler.reconcile_intent(r1["intent_id"], webhook_status="failed")
     assert rec["status"] == "needs_operator_reconciliation"
 
-    # Operator explicitly resolves after inspecting evidence.
-    resolved = reconciler.reconcile_intent(r1["intent_id"], operator_resolution="confirm")
+    # A later authoritative provider readback can resolve the contradiction.
+    resolved = reconciler.reconcile_intent(r1["intent_id"])
     assert resolved["status"] == "confirmed"
     assert provider.total_refunded_cents("ch_ooo") == 2200
 

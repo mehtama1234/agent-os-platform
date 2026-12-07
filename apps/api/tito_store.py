@@ -16,7 +16,11 @@ from packages.core.database import (
     source_family_registrations,
     source_family_withdrawals,
 )
-from .purpose_consent import purpose_consent_grants, purpose_consent_withdrawals
+from .purpose_consent import (
+    purpose_consent_grants,
+    purpose_consent_withdrawals,
+    purpose_grant_intent_matches,
+)
 
 
 class DuplicateTurn(Exception):
@@ -150,6 +154,7 @@ async def _lock_active_tito_grants(connection, tenant_id: str, payload: dict[str
         ).scalar_one_or_none()
         if (
             grant is None
+            or not purpose_grant_intent_matches(grant)
             or withdrawal is not None
             or grant["purpose"] != binding["purpose"]
             or grant["source_ref"] != source_ref

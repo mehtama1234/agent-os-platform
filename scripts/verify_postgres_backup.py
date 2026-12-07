@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -21,6 +22,10 @@ import uuid
 from pathlib import Path
 
 from sqlalchemy.engine import make_url
+
+from packages.core.tenant_guard_inventory import IMMUTABLE_DELETE_GUARDS
+from packages.plane3_flywheel.source_family_restore import validate_restored_source_family
+from packages.plane3_flywheel.withdrawal_cleanup import audit_cleanup_attempt_rows
 
 
 def pg_env(url: str) -> dict[str, str]:
@@ -80,6 +85,29 @@ def _connect_pg(url: str, database: str | None = None):
 
     with _without_ambient_pg_settings():
         return psycopg.connect(_connection_url(url, database))
+
+
+def _inventory_trigger_matches(
+    enabled_mode: str | None,
+    trigger_type: int | None,
+    *,
+    event: str = "delete",
+    timing: str = "before",
+) -> bool:
+    """Require an enabled row trigger with the inventory's event and timing."""
+    event_bits = {"insert": 4, "delete": 8, "update": 16}
+    if (
+        not isinstance(trigger_type, int)
+        or enabled_mode != "O"
+        or event not in event_bits
+        or timing not in {"before", "after"}
+    ):
+        return False
+    is_row = bool(trigger_type & 1)
+    is_before = bool(trigger_type & 2)
+    event_matches = bool(trigger_type & event_bits[event])
+    timing_matches = is_before == (timing == "before")
+    return is_row and event_matches and timing_matches
 
 
 def _async_url(url: str, database: str) -> str:
@@ -196,7 +224,35 @@ def _verify_runtime_role(admin_connection, runtime_url: str, tables) -> dict:
 
         if not any(binds_tenant(qual) and binds_tenant(check) for qual, check in policies):
             raise RuntimeError(f"tenant table {table_name} lacks a scoped RLS policy")
-    return {"role": runtime_role, "tenant_table_count": len(tables)}
+    for table_name, trigger_name in IMMUTABLE_DELETE_GUARDS:
+        trigger = admin_connection.execute(
+            "SELECT t.tgenabled, t.tgtype FROM pg_trigger t "
+            "JOIN pg_class c ON c.oid = t.tgrelid "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relname = %s "
+            "AND t.tgname = %s AND NOT t.tgisinternal",
+            (table_name, trigger_name),
+        ).fetchone()
+        trigger_event = "update" if trigger_name.endswith("_update") else "delete"
+        trigger_timing = "before"
+        if (
+            table_name == "purpose_consent_uses"
+            and trigger_name == "purpose_consent_uses_tombstone"
+        ):
+            trigger_timing = "after"
+        if trigger is None or not _inventory_trigger_matches(
+            trigger[0], trigger[1], event=trigger_event, timing=trigger_timing
+        ):
+            raise RuntimeError(
+                "tenant table is missing an enabled origin-mode row trigger "
+                "with the required event and timing: "
+                f"{table_name}.{trigger_name}"
+            )
+    return {
+        "role": runtime_role,
+        "tenant_table_count": len(tables),
+        "immutable_delete_guard_count": len(IMMUTABLE_DELETE_GUARDS),
+    }
 
 
 def _verify_schema(admin_connection, expected_heads: set[str]) -> str:
@@ -251,7 +307,7 @@ def build_recovery_manifest(
             "fingerprint_sha256": hashlib.sha256(canonical).hexdigest(),
         })
     return {
-        "format": "agent-os-postgres-recovery-manifest/v2",
+        "format": "agent-os-postgres-recovery-manifest/v7",
         "created_at": created_at,
         "source_database": source_database,
         "application_role": application_role,
@@ -264,12 +320,20 @@ def build_recovery_manifest(
         "verification": {
             "archive_restored": True,
             "restricted_runtime_role_checked": True,
+            "immutable_delete_guard_count": len(IMMUTABLE_DELETE_GUARDS),
+            "immutable_delete_guard_inventory_sha256": hashlib.sha256(
+                json.dumps(
+                    sorted(IMMUTABLE_DELETE_GUARDS), separators=(",", ":")
+                ).encode()
+            ).hexdigest(),
+            "immutable_delete_guards_checked_on_source_and_restore": True,
             "sanitized_tenant_fingerprints_matched": True,
             "forced_rls_table_count": len(tables),
             "scratch_database_removed": True,
             "fingerprint_exclusions": [
                 "training job rows transformed by restore quarantine",
                 "dependent release evaluation/state rows transformed by restore quarantine",
+                "unmarked revoked-job tombstones reconciled against dependent release state",
                 "training invalidation rows added by restore quarantine",
                 "trajectory manifests and grouped splits scrubbed for family withdrawal",
                 "integrity receipts deleted for withdrawn families with hash tombstones retained",
@@ -278,6 +342,7 @@ def build_recovery_manifest(
                 "VaultOps adjudication receipts tombstoned and withdrawn-family studies purged",
                 "VaultOps study and receipt rows excluded from source/restore comparison",
                 "CiteDesk and ForgeProof family-withdrawal rows excluded from source/restore comparison",
+                "ScottyStudio run-journal rows deleted to immutable tombstones for source-family withdrawal",
                 "Closed-Loop cycles deleted to product-artifact tombstones for source-family withdrawal",
                 "expired CiteDesk query-use rows and generated digest tombstones",
                 "purpose-bound generic run payloads purged for family/grant withdrawal or expiry",
@@ -304,6 +369,12 @@ def build_recovery_manifest(
             "release_stack_refs_removed": quarantine_report[
                 "release_stack_refs_removed"
             ],
+            "release_tombstone_retry_candidates": quarantine_report[
+                "release_tombstone_retry_candidates"
+            ],
+            "release_tombstones_reconciled": quarantine_report[
+                "release_tombstones_reconciled"
+            ],
             "source_family_splits_checked": quarantine_report[
                 "split_count_checked"
             ],
@@ -316,19 +387,13 @@ def build_recovery_manifest(
             "withdrawn_family_split_ids_sha256": quarantine_report[
                 "withdrawn_family_split_ids_sha256"
             ],
-            "trajectory_manifests_purged": quarantine_report.get(
-                "trajectory_manifests_purged", 0
-            ),
-            "grouped_splits_purged": quarantine_report.get("grouped_splits_purged", 0),
-            "integrity_receipts_purged": quarantine_report.get(
-                "integrity_receipts_purged", 0
-            ),
-            "citedesk_evidence_purged": quarantine_report.get(
-                "citedesk_evidence_purged", 0
-            ),
-            "citedesk_evidence_candidates": quarantine_report.get(
-                "citedesk_evidence_candidates", 0
-            ),
+            "trajectory_manifests_purged": quarantine_report["trajectory_manifests_purged"],
+            "trajectory_manifest_candidates": quarantine_report["trajectory_manifest_candidates"],
+            "grouped_splits_purged": quarantine_report["grouped_splits_purged"],
+            "integrity_receipts_purged": quarantine_report["integrity_receipts_purged"],
+            "integrity_receipt_candidates": quarantine_report["integrity_receipt_candidates"],
+            "citedesk_evidence_purged": quarantine_report["citedesk_evidence_purged"],
+            "citedesk_evidence_candidates": quarantine_report["citedesk_evidence_candidates"],
             "citedesk_evidence_candidate_ids_sha256": quarantine_report.get(
                 "citedesk_evidence_candidate_ids_sha256"
             ),
@@ -341,13 +406,24 @@ def build_recovery_manifest(
             "citedesk_evidence_legacy_unbound_candidate_ids_sha256": quarantine_report.get(
                 "citedesk_evidence_legacy_unbound_candidate_ids_sha256"
             ),
-            "forgeproof_bundles_purged": quarantine_report.get("forgeproof_bundles_purged", 0),
-            "forgeproof_bundle_candidates": quarantine_report.get("forgeproof_bundle_candidates", 0),
+            "forgeproof_bundles_purged": quarantine_report["forgeproof_bundles_purged"],
+            "forgeproof_bundle_candidates": quarantine_report["forgeproof_bundle_candidates"],
             "forgeproof_bundle_candidate_ids_sha256": quarantine_report.get(
                 "forgeproof_bundle_candidate_ids_sha256"
             ),
-            "vaultops_studies_purged": quarantine_report.get("vaultops_studies_purged", 0),
-            "vaultops_study_candidates": quarantine_report.get("vaultops_study_candidates", 0),
+            "scottystudio_runs_purged": quarantine_report["scottystudio_runs_purged"],
+            "scottystudio_run_candidates": quarantine_report["scottystudio_run_candidates"],
+            "scottystudio_run_candidate_ids_sha256": quarantine_report.get(
+                "scottystudio_run_candidate_ids_sha256"
+            ),
+            "scottystudio_lineage_review_candidates": quarantine_report.get(
+                "scottystudio_lineage_review_candidates", 0
+            ),
+            "scottystudio_lineage_review_ids_sha256": quarantine_report.get(
+                "scottystudio_lineage_review_ids_sha256"
+            ),
+            "vaultops_studies_purged": quarantine_report["vaultops_studies_purged"],
+            "vaultops_study_candidates": quarantine_report["vaultops_study_candidates"],
             "vaultops_study_retention_expired_candidates": quarantine_report.get(
                 "vaultops_study_retention_expired_candidates", 0
             ),
@@ -357,41 +433,39 @@ def build_recovery_manifest(
             "vaultops_study_candidate_ids_sha256": quarantine_report.get(
                 "vaultops_study_candidate_ids_sha256"
             ),
-            "vaultops_receipts_purged": quarantine_report.get("vaultops_receipts_purged", 0),
-            "vaultops_receipt_candidates": quarantine_report.get("vaultops_receipt_candidates", 0),
+            "vaultops_receipts_purged": quarantine_report["vaultops_receipts_purged"],
+            "vaultops_receipt_candidates": quarantine_report["vaultops_receipt_candidates"],
             "vaultops_receipt_candidate_ids_sha256": quarantine_report.get(
                 "vaultops_receipt_candidate_ids_sha256"
             ),
-            "vaultops_finance_outcome_receipts_purged": quarantine_report.get(
-                "vaultops_finance_outcome_receipts_purged", 0
-            ),
-            "vaultops_finance_outcome_candidates": quarantine_report.get(
-                "vaultops_finance_outcome_candidates", 0
-            ),
+            "vaultops_finance_outcome_receipts_purged": quarantine_report[
+                "vaultops_finance_outcome_receipts_purged"
+            ],
+            "vaultops_finance_outcome_candidates": quarantine_report[
+                "vaultops_finance_outcome_candidates"
+            ],
             "vaultops_finance_outcome_candidate_ids_sha256": quarantine_report.get(
                 "vaultops_finance_outcome_candidate_ids_sha256"
             ),
-            "closed_loop_cycles_purged": quarantine_report.get(
-                "closed_loop_cycles_purged", 0
-            ),
-            "closed_loop_retention_purged": quarantine_report.get(
-                "closed_loop_retention_purged", 0
-            ),
-            "closed_loop_retention_candidates": quarantine_report.get(
-                "closed_loop_retention_candidates", 0
-            ),
-            "fast_loop_patches_purged": quarantine_report.get(
-                "fast_loop_patches_purged", 0
-            ),
-            "fast_loop_patch_retention_candidates": quarantine_report.get(
-                "fast_loop_patch_retention_candidates", 0
-            ),
-            "product_artifact_retention_missing_policy": quarantine_report.get(
-                "product_artifact_retention_missing_policy", 0
-            ),
-            "product_artifact_retention_invalid_deadlines": quarantine_report.get(
-                "product_artifact_retention_invalid_deadlines", 0
-            ),
+            "closed_loop_cycles_purged": quarantine_report["closed_loop_cycles_purged"],
+            "closed_loop_retention_purged": quarantine_report["closed_loop_retention_purged"],
+            "closed_loop_retention_candidates": quarantine_report["closed_loop_retention_candidates"],
+            "fast_loop_patches_purged": quarantine_report["fast_loop_patches_purged"],
+            "fast_loop_patch_retention_candidates": quarantine_report[
+                "fast_loop_patch_retention_candidates"
+            ],
+            "product_artifact_retention_missing_policy": quarantine_report[
+                "product_artifact_retention_missing_policy"
+            ],
+            "product_artifact_retention_missing_policy_ids_sha256": quarantine_report[
+                "product_artifact_retention_missing_policy_ids_sha256"
+            ],
+            "product_artifact_retention_invalid_deadlines": quarantine_report[
+                "product_artifact_retention_invalid_deadlines"
+            ],
+            "product_artifact_retention_invalid_deadline_ids_sha256": quarantine_report[
+                "product_artifact_retention_invalid_deadline_ids_sha256"
+            ],
             "product_artifact_retention_purged_ids_sha256": quarantine_report.get(
                 "product_artifact_retention_purged_ids_sha256"
             ),
@@ -425,29 +499,51 @@ def build_recovery_manifest(
             "closed_loop_unbound_candidate_ids_sha256": quarantine_report.get(
                 "closed_loop_unbound_candidate_ids_sha256"
             ),
-            "purpose_use_receipts_purged": quarantine_report.get(
-                "purpose_use_receipts_purged", 0
-            ),
-            "purpose_use_receipt_candidates": quarantine_report.get(
-                "expired_candidates", 0
-            ),
+            "purpose_use_receipts_purged": quarantine_report["purpose_use_receipts_purged"],
+            "purpose_use_receipt_candidates": quarantine_report["expired_candidates"],
             "purpose_use_receipt_candidate_ids_sha256": quarantine_report.get(
                 "candidate_use_ids_sha256"
             ),
             "purpose_use_receipt_purged_ids_sha256": quarantine_report.get(
                 "purged_use_ids_sha256"
             ),
-            "purpose_bound_runs_purged": quarantine_report.get(
-                "purpose_bound_runs_purged", 0
-            ),
-            "purpose_bound_run_candidate_count": quarantine_report.get(
-                "purpose_bound_run_candidate_count", 0
-            ),
+            "purpose_use_receipt_quarantine": {
+                key: quarantine_report.get("purpose_use_receipt_quarantine", {}).get(key)
+                for key in (
+                    "status",
+                    "mode",
+                    "tenant_count",
+                    "scanned",
+                    "expired_candidates",
+                    "purged",
+                    "candidate_use_ids_sha256",
+                    "purged_use_ids_sha256",
+                    "invalid_or_missing_deadlines",
+                    "missing_tombstones",
+                    "blocked_by_dependent_training_jobs",
+                    "dependent_training_job_ids_sha256",
+                    "malformed_training_job_lineage",
+                    "malformed_training_job_ids_sha256",
+                    "changed_during_purge",
+                    "changed_use_ids_sha256",
+                )
+            },
+            "purpose_bound_runs_purged": quarantine_report["purpose_bound_runs_purged"],
+            "purpose_bound_run_candidate_count": quarantine_report[
+                "purpose_bound_run_candidate_count"
+            ],
             "purpose_bound_run_candidate_ids_sha256": quarantine_report.get(
                 "purpose_bound_run_candidate_ids_sha256"
             ),
             "purpose_bound_run_purged_ids_sha256": quarantine_report.get(
                 "purpose_bound_run_purged_ids_sha256"
+            ),
+            "purpose_bound_run_invalid_lineage_count": quarantine_report.get(
+                "purpose_bound_run_invalid_lineage_count", 0
+            ),
+            "purpose_bound_run_invalid_lineage_ids_sha256": quarantine_report.get(
+                "purpose_bound_run_invalid_lineage_ids_sha256",
+                hashlib.sha256(b"[]").hexdigest(),
             ),
             "tito_payload_quarantine": {
                 key: quarantine_report.get("tito_payload_quarantine", {}).get(key)
@@ -463,12 +559,45 @@ def build_recovery_manifest(
                     "purged_ids_sha256",
                 )
             },
+            "tito_training_source_quarantine": {
+                key: quarantine_report.get("tito_payload_quarantine", {}).get(
+                    "training_source_manifests", {}
+                ).get(key)
+                for key in (
+                    "status",
+                    "manifests_checked",
+                    "candidate_count",
+                    "purged_count",
+                    "lineage_review_candidate_count",
+                    "candidate_ids_sha256",
+                    "purged_ids_sha256",
+                )
+            },
             "lineage_review_candidate_count": quarantine_report.get(
                 "lineage_review_candidate_count", 0
             ),
             "lineage_review_candidate_ids_sha256": quarantine_report.get(
                 "lineage_review_candidate_ids_sha256"
             ),
+            "source_family_split_quarantine": quarantine_report.get(
+                "source_family_split_quarantine", {}
+            ),
+            "withdrawal_cleanup_ledger": quarantine_report.get(
+                "withdrawal_cleanup_ledger", {}
+            ),
+            "training_job_lineage_review": {
+                key: quarantine_report[key]
+                for key in (
+                    "grant_lineage_review_candidates",
+                    "grant_lineage_review_candidate_ids_sha256",
+                    "tito_lineage_review_candidates",
+                    "tito_lineage_review_candidate_ids_sha256",
+                    "tito_orphan_binding_review_candidates",
+                    "tito_orphan_binding_review_ids_sha256",
+                    "source_manifest_review_candidates",
+                    "source_manifest_review_candidate_ids_sha256",
+                )
+            },
         },
         "external_checkpoint_deletion": "not_verified",
         "external_copies_verified": False,
@@ -493,6 +622,7 @@ def _tenant_fingerprint(
     quarantined_vaultops_study_keys: dict[str, set[str]] | None = None,
     quarantined_vaultops_receipt_keys: dict[str, set[tuple[str, str]]] | None = None,
     quarantined_vaultops_outcome_keys: dict[str, set[tuple[str, str]]] | None = None,
+    quarantined_scottystudio_run_ids: dict[str, set[str]] | None = None,
     quarantined_closed_loop_intent_ids: dict[str, set[str]] | None = None,
     quarantined_purpose_use_ids: dict[str, set[str]] | None = None,
     quarantined_purpose_run_ids: dict[str, set[str]] | None = None,
@@ -538,6 +668,7 @@ def _tenant_fingerprint(
                             and row[1] in (
                                 (quarantined_job_ids or {}).get(tenant_id, set())
                                 | (quarantined_release_ids or {}).get(tenant_id, set())
+                                | (quarantined_scottystudio_run_ids or {}).get(tenant_id, set())
                             )
                         ):
                             continue
@@ -856,17 +987,58 @@ def _restored_job_ineligibility(
     release_state,
     now,
     family_withdrawn_sources=None,
+    family_withdrawn_ids=None,
+    invalid_tito_sources=None,
+    tito_sources=None,
+    verified_tito_sources=None,
+    purpose_uses=None,
+    tito_job_bindings=None,
 ):
+    from packages.plane1_execution.tool_dispatch import digest
+    from packages.plane3_flywheel.tito_training import (
+        tito_training_job_binding_metadata,
+        valid_tito_training_job_binding,
+    )
+
     if not isinstance(job, dict) or job.get("payload_purged"):
         return None, []
-    raw_sources = job.get("source_manifest")
-    sources = [item for item in raw_sources if isinstance(item, dict)] if isinstance(raw_sources, list) else []
+    raw_sources = job.get("source_manifest", [])
+    if (
+        not isinstance(raw_sources, list)
+        or any(not isinstance(item, dict) for item in raw_sources)
+    ):
+        return "source_manifest_invalid", []
+    if not valid_tito_training_job_binding(job):
+        return "tito_job_use_binding_mismatch", raw_sources
+    sources = raw_sources
+    has_tito_sources = any(
+        source.get("source_kind") == "tito_manifest" for source in sources
+    )
+    job_id = key.removeprefix("job-")
+    binding_metadata = tito_training_job_binding_metadata(job)
+    binding_record = (tito_job_bindings or {}).get((tenant, job_id))
+    if binding_metadata is None:
+        if binding_record is not None:
+            return "tito_job_use_binding_mismatch", sources
+    elif (
+        job.get("job_id") != job_id
+        or binding_record is None
+        or any(binding_record.get(field) != value
+               for field, value in binding_metadata.items())
+    ):
+        return "tito_job_use_binding_mismatch", sources
     source_ids = {
         item.get("run_id") for item in sources if isinstance(item.get("run_id"), str)
     }
     if isinstance(job.get("source_run_ids"), list):
         source_ids.update(item for item in job["source_run_ids"] if isinstance(item, str))
     if source_ids.intersection((family_withdrawn_sources or {}).get(tenant, set())):
+        return "source_family_withdrawn", sources
+    if any(
+        source.get("source_family_id")
+        in (family_withdrawn_ids or {}).get(tenant, set())
+        for source in sources
+    ):
         return "source_family_withdrawn", sources
     if source_ids.intersection(revoked.get(tenant, set())):
         return "trajectory_revoked", sources
@@ -881,16 +1053,136 @@ def _restored_job_ineligibility(
     if job.get("checkpoint") and not sources:
         return "checkpoint_lineage_mismatch", sources
     for source in sources:
+        source_kind = source.get("source_kind", "journal_run")
+        if source_kind not in {"journal_run", "tito_manifest"}:
+            return "source_kind_unsupported", sources
+        if source_kind != "tito_manifest":
+            continue
+        manifest_id = source.get("manifest_id")
+        if not isinstance(manifest_id, str) or not manifest_id:
+            return "tito_source_binding_mismatch", sources
+        manifest = (tito_sources or {}).get((tenant, manifest_id))
+        if ((tenant, manifest_id) in (invalid_tito_sources or set())
+                or manifest is None
+                or (tenant, manifest_id) not in (verified_tito_sources or set())):
+            return "tito_source_invalidated", sources
+        turns = [turn.model_dump(mode="json") for turn in manifest.turns]
+        expected_source = {
+            "manifest_id": manifest.manifest_id,
+            "run_id": manifest.manifest_id,
+            "authorization_sha256": manifest.authorization_sha256,
+            "source_sha256": manifest.authorization_sha256,
+            "training_grant_id": manifest.training_grant_id,
+            "retention_grant_id": manifest.retention_grant_id,
+            "source_family_id": manifest.source_family_id,
+            "source_family_registration_sha256": manifest.source_family_registration_sha256,
+            "turns": turns,
+            "turns_sha256": digest(turns),
+            "capture_grant_ids": sorted({
+                grant_id for turn in manifest.turns
+                for grant_id in turn.capture_grant_ids
+            }),
+            "outcome_receipt_sha256": manifest.outcome.verifier_receipt_sha256,
+        }
+        if any(source.get(field) != value for field, value in expected_source.items()):
+            return "tito_source_binding_mismatch", sources
+        use_ids = source.get("purpose_use_receipt_ids")
+        use_snapshot = source.get("training_use_snapshot_sha256")
+        expected_grants = {
+            manifest.training_grant_id,
+            manifest.retention_grant_id,
+            *(grant_id for turn in manifest.turns for grant_id in turn.capture_grant_ids),
+        }
+        if (not isinstance(use_ids, list) or not use_ids
+                or any(not isinstance(use_id, str) for use_id in use_ids)
+                or len(set(use_ids)) != len(use_ids)
+                or not isinstance(use_snapshot, str)):
+            return "training_use_receipt_missing", sources
+        receipt_grants = set()
+        for use_id in use_ids:
+            receipt = (purpose_uses or {}).get((tenant, use_id))
+            if (receipt is None
+                    or receipt.get("operation") != "training.tito_manifest"
+                    or receipt.get("snapshot_sha256") != use_snapshot
+                    or receipt.get("source_family_id") != manifest.source_family_id
+                    or receipt.get("grant_id") not in expected_grants):
+                return "training_use_receipt_invalid", sources
+            try:
+                receipt_deadline = datetime.fromisoformat(receipt["retention_until"])
+                if receipt_deadline.tzinfo is None or receipt_deadline.utcoffset() is None:
+                    raise ValueError("receipt deadline is timezone-naive")
+            except (KeyError, TypeError, ValueError):
+                return "training_use_receipt_invalid", sources
+            if receipt_deadline.astimezone(timezone.utc) <= now:
+                return "training_use_receipt_expired", sources
+            receipt_grants.add(receipt["grant_id"])
+        if receipt_grants != expected_grants or len(use_ids) != len(expected_grants):
+            return "training_use_receipt_invalid", sources
+
+    if job.get("checkpoint") and (
+        has_tito_sources or isinstance(job.get("checkpoint_lineage"), dict)
+    ):
+        used_sources = [source for source in sources if source.get("used_for_update")]
+        checkpoint_lineage = job.get("checkpoint_lineage")
+        recorded_sources = (
+            checkpoint_lineage.get("sources")
+            if isinstance(checkpoint_lineage, dict)
+            and isinstance(checkpoint_lineage.get("sources"), list)
+            else []
+        )
+        expected_bindings = sorted((
+            str(source.get("source_kind", "journal_run")),
+            str(source.get("run_id", "")),
+            str(source.get("source_sha256", "")),
+            str(source.get("training_grant_id", "")),
+        ) for source in used_sources)
+        recorded_bindings = sorted((
+            str(source.get("source_kind", "journal_run")),
+            str(source.get("run_id", "")),
+            str(source.get("source_sha256", "")),
+            str(source.get("training_grant_id", "")),
+        ) for source in recorded_sources if isinstance(source, dict))
+        if (not isinstance(checkpoint_lineage, dict)
+                or checkpoint_lineage.get("checkpoint_id") != checkpoint_id
+                or not used_sources
+                or any(not isinstance(source.get(field), str) or not source.get(field)
+                       for source in used_sources
+                       for field in ("run_id", "source_sha256", "training_grant_id"))
+                or expected_bindings != recorded_bindings):
+            return "checkpoint_lineage_mismatch", sources
+        recorded_tito = {
+            source.get("manifest_id"): source for source in recorded_sources
+            if isinstance(source, dict) and source.get("source_kind") == "tito_manifest"
+        }
+        tito_fields = (
+            "authorization_sha256", "retention_grant_id", "capture_grant_ids",
+            "outcome_receipt_sha256", "source_family_id",
+            "source_family_registration_sha256", "turns_sha256", "turns",
+            "training_use_snapshot_sha256", "purpose_use_receipt_ids",
+        )
+        if (len(recorded_tito) != sum(
+                source.get("source_kind") == "tito_manifest" for source in used_sources
+        ) or any(
+            source.get("source_kind") == "tito_manifest"
+            and (recorded_tito.get(source.get("manifest_id")) is None
+                 or any(recorded_tito[source["manifest_id"]].get(field) != source.get(field)
+                        for field in tito_fields))
+            for source in used_sources
+        )):
+            return "checkpoint_lineage_mismatch", sources
+    for source in sources:
         grant = grants.get((tenant, source.get("training_grant_id")))
-        if not grant:
+        if not grant or not grant.get("intent_valid"):
             return "grant_invalid", sources
         try:
-            expired = datetime.fromisoformat(grant["expires_at"]) <= now
+            expires_at = datetime.fromisoformat(grant["expires_at"])
         except (TypeError, ValueError):
-            expired = True
+            return "grant_invalid", sources
         if grant["withdrawn"]:
             return "grant_withdrawn", sources
-        if expired:
+        if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+            return "grant_invalid", sources
+        if expires_at.astimezone(timezone.utc) <= now:
             return "grant_expired", sources
         if not (
             grant["purpose"] == "training"
@@ -905,6 +1197,8 @@ def _scrub_restored_release_artifacts(
     connection, tenant, job_id, reason, purged_at, *, apply=True
 ):
     """Tombstone release evaluations and active refs that depend on a purged job."""
+    from apps.api.vaultops_releases import valid_release_tombstone
+
     rows = connection.execute(
         "SELECT id, revision, document FROM run_journal "
         "WHERE tenant = %s AND id LIKE 'release-' || chr(37)",
@@ -919,8 +1213,35 @@ def _scrub_restored_release_artifacts(
     changed_ids = set()
     for key, revision, document in rows:
         if not isinstance(document, dict):
-            continue
-        refs = [document.get(name) for name in ("reference", "incumbent")]
+            raise RuntimeError("restore found a non-object VaultOps release record")
+        if "payload_purged" in document:
+            if type(document.get("payload_purged")) is not bool:
+                raise RuntimeError("restore found a malformed release purge marker")
+            if document["payload_purged"]:
+                if not valid_release_tombstone(document, record_id=key):
+                    raise RuntimeError("restore found a malformed release tombstone")
+                continue
+        reference = document.get("reference")
+        incumbent = document.get("incumbent")
+        refs_to_check = [reference] + ([incumbent] if incumbent is not None else [])
+        if (
+            "incumbent" not in document
+            or not isinstance(document.get("evaluation_id"), str)
+            or not document.get("evaluation_id")
+            or not isinstance(reference, dict)
+            or any(
+                not isinstance(ref, dict)
+                or not isinstance(ref.get("job_id"), str)
+                or not ref.get("job_id")
+                or not isinstance(ref.get("checkpoint_id"), str)
+                or not ref.get("checkpoint_id")
+                or not isinstance(ref.get("sources"), list)
+                or any(not isinstance(source, str) or not source for source in ref["sources"])
+                for ref in refs_to_check
+            )
+        ):
+            raise RuntimeError("restore found malformed VaultOps release lineage")
+        refs = [reference, incumbent]
         matches = [ref for ref in refs if isinstance(ref, dict) and ref.get("job_id") == job_id]
         if not matches:
             continue
@@ -966,6 +1287,22 @@ def _scrub_restored_release_artifacts(
     refs_removed = 0
     if state_row and isinstance(state_row[1], dict):
         revision, state = state_row
+        if (
+            type(state.get("revision")) is not int
+            or state.get("revision") != revision
+            or not isinstance(state.get("stack"), list)
+            or any(not isinstance(ref, dict) for ref in state["stack"])
+            or not isinstance(state.get("history"), list)
+            or any(not isinstance(event, dict) for event in state["history"])
+            or not isinstance(state.get("invalidations", []), list)
+            or any(
+                not isinstance(item, dict)
+                for item in state.get("invalidations", [])
+            )
+        ):
+            raise RuntimeError(
+                "restore release scrub found malformed VaultOps routing state"
+            )
         stack = state.get("stack", [])
         matching = [ref for ref in stack if isinstance(ref, dict) and ref.get("job_id") == job_id]
         for ref in matching:
@@ -1014,6 +1351,10 @@ def _scrub_restored_release_artifacts(
                 raise RuntimeError("restore release scrub lost a state revision race")
             refs_removed = len(matching)
             changed_ids.add("vaultops-routing-state")
+    elif state_row:
+        raise RuntimeError(
+            "restore release scrub found non-object VaultOps routing state"
+        )
     return purged_count, refs_removed, changed_ids
 
 
@@ -1023,9 +1364,11 @@ def _purge_restored_training_jobs(
     *,
     tenant_ids: list[str] | None = None,
     apply: bool = True,
+    invalid_tito_sources: set[tuple[str, str]] | None = None,
+    now: datetime | None = None,
 ) -> dict:
     """Plan or scrub ineligible derived job payloads in a quarantined database."""
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
     purged_at = now.isoformat()
     selected_tenants = sorted(set(tenant_ids)) if tenant_ids is not None else None
     if selected_tenants is not None and (
@@ -1044,14 +1387,31 @@ def _purge_restored_training_jobs(
         "release_stack_ref_candidates": 0,
         "release_evaluations_purged": 0,
         "release_stack_refs_removed": 0,
+        "release_tombstone_retry_candidates": 0,
+        "release_tombstones_reconciled": 0,
         "family_withdrawal_job_candidates": 0,
         "family_withdrawal_jobs_purged": 0,
+        "grant_lineage_review_candidates": 0,
+        "grant_lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+        "tito_lineage_review_candidates": 0,
+        "tito_lineage_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+        "tito_orphan_binding_review_candidates": 0,
+        "tito_orphan_binding_review_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
+        "source_manifest_review_candidates": 0,
+        "source_manifest_review_candidate_ids_sha256": hashlib.sha256(b"[]").hexdigest(),
     }
+    from apps.api.purpose_consent import purpose_grant_intent_matches
+    from packages.plane3_flywheel.tito_training import TitoTrainingSourceManifest
+    from packages.plane3_flywheel.training_tombstones import (
+        valid_training_job_tombstone,
+    )
+
     with _connect_pg(admin_url, database) as connection:
         grants = {}
         grants_query = (
             "SELECT g.tenant_id, g.grant_id, g.purpose, g.source_ref, "
-            "g.source_sha256, g.expires_at, w.grant_id IS NOT NULL "
+            "g.source_sha256, g.expires_at, g.agreement_ref, g.granted_by, "
+            "g.intent_sha256, w.grant_id IS NOT NULL "
             "FROM purpose_consent_grants AS g LEFT JOIN purpose_consent_withdrawals AS w "
             "ON w.tenant_id = g.tenant_id AND w.grant_id = g.grant_id"
         )
@@ -1060,14 +1420,105 @@ def _purge_restored_training_jobs(
             grants_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
         for row in grant_rows:
-            tenant, grant_id, purpose, source_ref, source_sha, expires_at, withdrawn = row
+            (tenant, grant_id, purpose, source_ref, source_sha, expires_at,
+             agreement_ref, granted_by, intent_sha256, withdrawn) = row
+            grant_intent = {
+                "tenant_id": tenant,
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": source_ref,
+                "source_sha256": source_sha,
+                "expires_at": expires_at,
+                "agreement_ref": agreement_ref,
+                "granted_by": granted_by,
+                "intent_sha256": intent_sha256,
+            }
             grants[(tenant, grant_id)] = {
                 "purpose": purpose,
                 "source_ref": source_ref,
                 "source_sha256": source_sha,
                 "expires_at": expires_at,
                 "withdrawn": withdrawn,
+                "intent_valid": purpose_grant_intent_matches(grant_intent),
             }
+        use_query = (
+            "SELECT tenant_id, use_id, grant_id, source_family_id, operation, "
+            "snapshot_sha256, retention_until "
+            "FROM purpose_consent_uses"
+        )
+        use_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
+        purpose_uses = {}
+        for row in connection.execute(
+            use_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall():
+            tenant, use_id, grant_id, source_family_id, operation, snapshot_sha256, retention_until = row
+            purpose_uses[(tenant, use_id)] = {
+                "grant_id": grant_id,
+                "source_family_id": source_family_id,
+                "operation": operation,
+                "snapshot_sha256": snapshot_sha256,
+                "retention_until": retention_until,
+            }
+        binding_query = (
+            "SELECT tenant_id, job_id, binding_sha256, use_record_sha256, "
+            "source_manifest_sha256, source_count FROM tito_training_job_bindings"
+        )
+        binding_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
+        tito_job_bindings = {}
+        for row in connection.execute(
+            binding_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall():
+            tenant, job_id, binding_sha, use_sha, sources_sha, source_count = row
+            tito_job_bindings[(tenant, job_id)] = {
+                "binding_sha256": binding_sha,
+                "use_record_sha256": use_sha,
+                "source_manifest_sha256": sources_sha,
+                "source_count": source_count,
+            }
+        source_query = (
+            "SELECT tenant_id, manifest_id, authorization_sha256, manifest_json, "
+            "training_grant_id, retention_grant_id, retention_until "
+            "FROM tito_training_sources"
+        )
+        source_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
+        tito_sources = {}
+        for (tenant, manifest_id, authorization_sha256, manifest_json,
+             training_grant_id, retention_grant_id, retention_until) in connection.execute(
+            source_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall():
+            try:
+                manifest = TitoTrainingSourceManifest.model_validate_json(manifest_json)
+            except Exception:
+                if invalid_tito_sources is not None:
+                    invalid_tito_sources.add((tenant, manifest_id))
+                continue
+            if (manifest.tenant_id != tenant or manifest.manifest_id != manifest_id
+                    or manifest.authorization_sha256 != authorization_sha256
+                    or manifest.training_grant_id != training_grant_id
+                    or manifest.retention_grant_id != retention_grant_id
+                    or manifest.retention_until.isoformat() != retention_until):
+                if invalid_tito_sources is not None:
+                    invalid_tito_sources.add((tenant, manifest_id))
+                continue
+            tito_sources[(tenant, manifest_id)] = manifest
+        finance_outcomes = {
+            (tenant, study_id, case_id): (receipt_sha, receipt)
+            for tenant, study_id, case_id, receipt_sha, receipt in connection.execute(
+                "SELECT tenant_id, study_id, case_id, receipt_sha256, receipt_json "
+                "FROM vaultops_finance_outcome_receipts"
+                + (" WHERE tenant_id = ANY(%s)" if selected_tenants else ""),
+                (selected_tenants,) if selected_tenants else None,
+            ).fetchall()
+        }
+        verified_tito_sources = set()
+        for identity, manifest in tito_sources.items():
+            study_id, separator, case_id = manifest.outcome.record_id.partition("/")
+            receipt_row = finance_outcomes.get((identity[0], study_id, case_id))
+            if (separator and receipt_row is not None
+                    and receipt_row[0] == manifest.outcome.verifier_receipt_sha256
+                    and isinstance(receipt_row[1], dict)
+                    and receipt_row[1].get("outcome") == "verified"):
+                verified_tito_sources.add(identity)
         revoked = {}
         revoked_query = "SELECT tenant_id, trajectory_id FROM trajectory_revocations"
         revoked_query += " WHERE tenant_id = ANY(%s)" if selected_tenants else ""
@@ -1124,10 +1575,48 @@ def _purge_restored_training_jobs(
         rows = connection.execute(
             jobs_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
+        # A registry row without a corresponding job is still an integrity
+        # finding. Tombstoned jobs remain present and count as accounted for;
+        # a missing row cannot be inferred to mean a legitimate purge.
+        restored_job_ids = {
+            (tenant, key.removeprefix("job-")) for tenant, key, _revision, _job in rows
+        }
+        orphan_tito_bindings = sorted(
+            identity for identity in tito_job_bindings
+            if identity not in restored_job_ids
+        )
+        report["tito_orphan_binding_review_candidates"] = len(orphan_tito_bindings)
+        report["tito_orphan_binding_review_ids_sha256"] = hashlib.sha256(
+            json.dumps(orphan_tito_bindings, separators=(",", ":")).encode()
+        ).hexdigest()
         release_states = {}
         findings = []
+        release_tombstone_retries = []
         for tenant, key, revision, job in rows:
-            if not isinstance(job, dict) or job.get("payload_purged"):
+            if not isinstance(job, dict):
+                raise RuntimeError("restore found a non-object training job record")
+            if "payload_purged" in job and type(job.get("payload_purged")) is not bool:
+                raise RuntimeError("restore found a malformed training purge marker")
+            if job.get("payload_purged"):
+                if (
+                    not valid_training_job_tombstone(
+                        job,
+                        tenant_id=tenant,
+                        job_id=key.removeprefix("job-"),
+                    )
+                ):
+                    raise RuntimeError("restore found a malformed training job tombstone")
+                if (
+                    type(job.get("release_cleanup_version")) is not int
+                    or job.get("release_cleanup_version") != 1
+                ):
+                    job_id = job.get("job_id")
+                    if not isinstance(job_id, str) or not job_id:
+                        job_id = key.removeprefix("job-")
+                    if isinstance(job_id, str) and job_id:
+                        release_tombstone_retries.append(
+                            (tenant, key, revision, job_id, job)
+                        )
                 continue
             report["jobs_checked"] += 1
             if tenant not in release_states:
@@ -1147,17 +1636,55 @@ def _purge_restored_training_jobs(
                 release_states[tenant],
                 now,
                 family_withdrawn_sources,
+                withdrawn_by_tenant,
+                invalid_tito_sources,
+                tito_sources,
+                verified_tito_sources,
+                purpose_uses,
+                tito_job_bindings,
             )
             if reason:
                 findings.append((tenant, key, revision, job, reason, sources))
                 if reason == "source_family_withdrawn":
                     report["family_withdrawal_job_candidates"] += 1
 
+        grant_lineage_review_keys = sorted(
+            (tenant, key)
+            for tenant, key, _revision, _job, reason, _sources in findings
+            if reason == "grant_invalid"
+        )
+        report["grant_lineage_review_candidates"] = len(grant_lineage_review_keys)
+        report["grant_lineage_review_candidate_ids_sha256"] = hashlib.sha256(
+            json.dumps(grant_lineage_review_keys, separators=(",", ":")).encode()
+        ).hexdigest()
+        tito_lineage_review_keys = sorted(
+            (tenant, key)
+            for tenant, key, _revision, _job, reason, _sources in findings
+            if reason == "tito_job_use_binding_mismatch"
+        )
+        report["tito_lineage_review_candidates"] = len(tito_lineage_review_keys)
+        report["tito_lineage_review_candidate_ids_sha256"] = hashlib.sha256(
+            json.dumps(tito_lineage_review_keys, separators=(",", ":")).encode()
+        ).hexdigest()
+        source_manifest_review_keys = sorted(
+            (tenant, key)
+            for tenant, key, _revision, _job, reason, _sources in findings
+            if reason == "source_manifest_invalid"
+        )
+        report["source_manifest_review_candidates"] = len(source_manifest_review_keys)
+        report["source_manifest_review_candidate_ids_sha256"] = hashlib.sha256(
+            json.dumps(source_manifest_review_keys, separators=(",", ":")).encode()
+        ).hexdigest()
+
         candidates = [
             (tenant, key, job.get("job_id", key.removeprefix("job-")))
             for tenant, key, _, job, _, _ in findings
         ]
         report["jobs_candidate"] = len(candidates)
+
+        report["release_tombstone_retry_candidates"] = len(
+            release_tombstone_retries
+        )
 
         for tenant, key, revision, job, reason, sources in findings:
             job_id = job.get("job_id", key.removeprefix("job-"))
@@ -1216,6 +1743,8 @@ def _purge_restored_training_jobs(
                 "purge_reason_code": reason,
                 "source_bindings_sha256": digest_value(bindings),
                 "checkpoint_sha256": digest_value(checkpoint_ref) if checkpoint_ref else None,
+                "release_artifacts_scrubbed_at": purged_at,
+                "release_cleanup_version": 1,
                 "application_payload_erased": True,
                 "external_checkpoint_deletion": "not_verified",
             }
@@ -1237,17 +1766,82 @@ def _purge_restored_training_jobs(
             report["jobs_purged"] += 1
             if reason == "source_family_withdrawn":
                 report["family_withdrawal_jobs_purged"] += 1
+        for tenant, key, revision, job_id, job in release_tombstone_retries:
+            reason = job.get("purge_reason_code")
+            if not isinstance(reason, str) or not reason or len(reason) > 32:
+                reason = "revoked_training_job"
+            evaluations_purged, refs_removed, changed_release_ids = (
+                _scrub_restored_release_artifacts(
+                    connection,
+                    tenant,
+                    job_id,
+                    reason,
+                    purged_at,
+                    apply=apply,
+                )
+            )
+            if apply:
+                report["release_evaluations_purged"] += evaluations_purged
+                report["release_stack_refs_removed"] += refs_removed
+                purged_release_ids.setdefault(tenant, set()).update(
+                    changed_release_ids
+                )
+                reconciled = dict(job)
+                reconciled["release_artifacts_scrubbed_at"] = purged_at
+                reconciled["release_cleanup_version"] = 1
+                updated = connection.execute(
+                    "UPDATE run_journal SET revision = revision + 1, document = %s::json "
+                    "WHERE tenant = %s AND id = %s AND revision = %s",
+                    (json.dumps(reconciled, sort_keys=True), tenant, key, revision),
+                )
+                if updated.rowcount != 1:
+                    raise RuntimeError(
+                        "restore release retry lost a tombstone revision race"
+                    )
+                report["release_tombstones_reconciled"] += 1
+            else:
+                report["release_evaluation_candidates"] += evaluations_purged
+                report["release_stack_ref_candidates"] += refs_removed
         if apply:
             connection.commit()
     report["quarantined_job_ids"] = purged_job_ids
     report["quarantined_release_ids"] = purged_release_ids
     report["quarantined_invalidation_keys"] = purged_invalidation_keys
     report["candidate_job_ids_sha256"] = hashlib.sha256(
-        json.dumps(sorted((tenant, key) for tenant, key, _ in candidates), separators=(",", ":")).encode()
+        json.dumps(
+            sorted(
+                [(tenant, key) for tenant, key, _ in candidates]
+                + [
+                    (tenant, key)
+                    for tenant, key, _revision, _job_id, _job
+                    in release_tombstone_retries
+                ]
+            ),
+            separators=(",", ":"),
+        ).encode()
     ).hexdigest()
     report["mode"] = "apply" if apply else "dry_run"
     report["tenant_scope"] = selected_tenants
     return report
+
+
+def _verify_restored_withdrawal_cleanup_ledger(
+    admin_url: str, database: str, *, tenant_ids: list[str]
+) -> dict:
+    """Reconcile immutable cleanup evidence before restored access can be released."""
+    columns = (
+        "tenant_id, attempt_id, event_type, target_type, target_id, schema_revision, "
+        "status, started_at, completed_at, completed_components_json, "
+        "failed_components_json, result_sha256"
+    )
+    with _connect_pg(admin_url, database) as connection:
+        rows = connection.execute(
+            f"SELECT {columns} FROM purpose_withdrawal_cleanup_attempts "
+            "WHERE tenant_id = ANY(%s) ORDER BY tenant_id, attempt_id, event_type",
+            (tenant_ids,),
+        ).fetchall()
+    keys = columns.split(", ")
+    return audit_cleanup_attempt_rows([dict(zip(keys, row)) for row in rows])
 
 
 def run_restored_training_job_purge(
@@ -1257,6 +1851,7 @@ def run_restored_training_job_purge(
     *,
     apply: bool,
     runtime_role: str | None = None,
+    review_out: Path | None = None,
 ) -> dict:
     """Owner operation for restored targets; apply leaves runtime access revoked."""
     tenants = sorted(set(tenant_ids))
@@ -1272,20 +1867,36 @@ def run_restored_training_job_purge(
     target_revision = _verify_restore_purge_target(
         admin_url, database, runtime_role=runtime_role
     )
+    withdrawal_cleanup_ledger = _verify_restored_withdrawal_cleanup_ledger(
+        admin_url, database, tenant_ids=tenants
+    )
+    quarantine_now = datetime.now(timezone.utc)
+    invalid_tito_sources: set[tuple[str, str]] = set()
+    tito_quarantine = _purge_restored_tito_payloads(
+        admin_url,
+        database,
+        tenant_ids=tenants,
+        apply=apply,
+        ineligible_training_manifests=invalid_tito_sources,
+    )
     purge_report = _purge_restored_training_jobs(
         admin_url,
         database,
         tenant_ids=tenants,
         apply=apply,
+        invalid_tito_sources=invalid_tito_sources,
+        now=quarantine_now,
     )
-    if apply:
-        lifecycle = _verify_restored_training_lifecycle(
-            admin_url, database, tenant_ids=tenants
-        )
-        if lifecycle["jobs_blocked"]:
-            raise RuntimeError("restore purge left ineligible training jobs")
-    else:
-        lifecycle = {"jobs_checked": purge_report["jobs_checked"]}
+    # Dependent jobs must be scrubbed while their purpose-use receipts still
+    # exist. The receipt purge itself holds any references that remain.
+    purpose_use_quarantine = _purge_restored_purpose_use_receipts(
+        admin_url,
+        database,
+        tenant_ids=tenants,
+        apply=apply,
+        now=quarantine_now,
+        review_out=review_out,
+    )
     split_quarantine = _verify_restored_source_family_split_quarantine(
         admin_url, database, tenant_ids=tenants, apply=apply
     )
@@ -1299,12 +1910,14 @@ def run_restored_training_job_purge(
             "restore quarantine found Closed-Loop outcome evidence with unverifiable lineage; "
             "keep runtime access closed until reviewed"
         )
-    purpose_use_quarantine = _purge_restored_purpose_use_receipts(
-        admin_url, database, tenant_ids=tenants, apply=apply
-    )
-    tito_quarantine = _purge_restored_tito_payloads(
-        admin_url, database, tenant_ids=tenants, apply=apply
-    )
+    if apply:
+        lifecycle = _verify_restored_training_lifecycle(
+            admin_url, database, tenant_ids=tenants
+        )
+        if lifecycle["jobs_blocked"]:
+            raise RuntimeError("restore purge left ineligible training jobs")
+    else:
+        lifecycle = {"jobs_checked": purge_report["jobs_checked"]}
     safe_split_quarantine = {
         key: value
         for key, value in split_quarantine.items()
@@ -1317,6 +1930,7 @@ def run_restored_training_job_purge(
             "quarantined_vaultops_study_keys",
             "quarantined_vaultops_receipt_keys",
             "quarantined_vaultops_outcome_keys",
+            "quarantined_scottystudio_run_ids",
             "quarantined_closed_loop_intent_ids",
         }
     }
@@ -1325,17 +1939,24 @@ def run_restored_training_job_purge(
         "mode": "apply" if apply else "dry_run",
         "status": (
             "review_required"
-            if purpose_use_quarantine["status"] == "review_required"
+            if withdrawal_cleanup_ledger["status"] == "review_required"
+            or purpose_use_quarantine["status"] == "review_required"
             or split_quarantine.get("status") == "review_required"
             or tito_quarantine["status"] == "review_required"
+            or purge_report["grant_lineage_review_candidates"] > 0
+            or purge_report["tito_lineage_review_candidates"] > 0
+            or purge_report["tito_orphan_binding_review_candidates"] > 0
+            or purge_report["source_manifest_review_candidates"] > 0
             else "purged"
             if apply and (
                 purge_report["jobs_purged"]
+                or purge_report["release_tombstones_reconciled"]
                 or split_quarantine.get("trajectory_manifests_purged", 0)
                 or split_quarantine.get("grouped_splits_purged", 0)
                 or split_quarantine.get("integrity_receipts_purged", 0)
                 or split_quarantine.get("citedesk_evidence_purged", 0)
                 or split_quarantine.get("forgeproof_bundles_purged", 0)
+                or split_quarantine.get("scottystudio_runs_purged", 0)
                 or split_quarantine.get("vaultops_studies_purged", 0)
                 or split_quarantine.get("vaultops_receipts_purged", 0)
                 or split_quarantine.get("vaultops_finance_outcome_receipts_purged", 0)
@@ -1360,8 +1981,38 @@ def run_restored_training_job_purge(
         "family_withdrawal_job_candidates": purge_report.get(
             "family_withdrawal_job_candidates", 0
         ),
+        "grant_lineage_review_candidates": purge_report[
+            "grant_lineage_review_candidates"
+        ],
+        "grant_lineage_review_candidate_ids_sha256": purge_report[
+            "grant_lineage_review_candidate_ids_sha256"
+        ],
+        "tito_lineage_review_candidates": purge_report[
+            "tito_lineage_review_candidates"
+        ],
+        "tito_lineage_review_candidate_ids_sha256": purge_report[
+            "tito_lineage_review_candidate_ids_sha256"
+        ],
+        "tito_orphan_binding_review_candidates": purge_report[
+            "tito_orphan_binding_review_candidates"
+        ],
+        "tito_orphan_binding_review_ids_sha256": purge_report[
+            "tito_orphan_binding_review_ids_sha256"
+        ],
+        "source_manifest_review_candidates": purge_report[
+            "source_manifest_review_candidates"
+        ],
+        "source_manifest_review_candidate_ids_sha256": purge_report[
+            "source_manifest_review_candidate_ids_sha256"
+        ],
         "purged_release_evaluations": purge_report["release_evaluations_purged"],
         "removed_release_stack_refs": purge_report["release_stack_refs_removed"],
+        "release_tombstone_retry_candidates": purge_report[
+            "release_tombstone_retry_candidates"
+        ],
+        "release_tombstones_reconciled": purge_report[
+            "release_tombstones_reconciled"
+        ],
         "candidate_release_evaluations": purge_report["release_evaluation_candidates"],
         "candidate_release_stack_refs": purge_report["release_stack_ref_candidates"],
         "candidate_job_ids_sha256": purge_report["candidate_job_ids_sha256"],
@@ -1374,23 +2025,31 @@ def run_restored_training_job_purge(
             for key, value in purpose_use_quarantine.items()
             if key != "quarantined_purpose_use_ids"
         },
+        "withdrawal_cleanup_ledger": withdrawal_cleanup_ledger,
         "purpose_use_receipts_purged": purpose_use_quarantine["purged"],
         "tito_payload_quarantine": tito_quarantine,
         "scope": [
             "run_journal training jobs with expired, withdrawn, or mismatched grants",
+            "training jobs with malformed, missing, or mismatched exact-purpose grant lineage listed for owner review",
             "jobs with trajectory/release revocations, invalidation events, or legacy unbound checkpoints",
             "source-family-linked training jobs and release artifacts",
             "CiteDesk encrypted evidence payloads linked to source-family withdrawals",
             "ForgeProof bundles linked to source-family withdrawals, tombstoned on deletion",
+            "ScottyStudio run-journal records linked to withdrawn source families, tombstoned before deletion",
             "VaultOps source-family-linked adjudication receipts and study rows",
             "VaultOps studies with expired retention or unavailable exact-purpose grants",
             "Closed-Loop source-family-linked cycles with product-artifact tombstones",
             "unbound legacy Closed-Loop cycles are owner-review candidates",
             "immutable training invalidation rows for exact source bindings",
+            "append-only withdrawal cleanup events with digest and start/finish reconciliation",
+            "TITO-derived training jobs with stale manifests, unverified outcomes, "
+            "expired/missing use receipts, withdrawn families, or mismatched checkpoint lineage",
             "dependent VaultOps release evaluations, stack references, and sensitive history",
+            "older revoked-job tombstones without a release-cleanup marker retried before restore access can be released",
             "active grouped splits affected by tenant source-family withdrawals",
             "expired CiteDesk query authorization receipts with digest tombstones",
             "TITO turn and provider payloads with withdrawn or expired exact-purpose grants",
+            "TITO training-source manifests with expired/inactive dependencies or unresolved restored lineage",
         ],
         "excluded_scope": [
             "tenants not listed in --tenant",
@@ -1418,15 +2077,167 @@ def _purge_restored_purpose_use_receipts(
     *,
     tenant_ids: list[str],
     apply: bool,
+    now: datetime | None = None,
+    review_out: Path | None = None,
 ) -> dict:
     """Expire audit receipts in quarantine before a restored DB can serve traffic."""
     from apps.api.purpose_consent import PurposeConsentLedger
 
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("restore quarantine time must include a timezone")
+    now = now.astimezone(timezone.utc)
     ledger = PurposeConsentLedger(_connection_url(admin_url, database))
     quarantined_ids: dict[str, set[str]] = {}
     candidate_pairs = []
     scanned = expired_candidates = purged = invalid_deadlines = missing_tombstones = 0
+    dependent_job_count = malformed_job_count = 0
+    changed_during_purge = 0
+    changed_use_digests = []
+    dependent_job_digests = []
+    malformed_job_digests = []
+    review_required = False
+    invalid_receipt_pairs = []
+    invalid_receipt_candidates = []
+    from apps.api.purpose_consent import (
+        purpose_grant_intent_matches,
+        purpose_use_operation_allowed,
+    )
+    for tenant in sorted(set(tenant_ids)):
+        with ledger.database.connect(tenant) as connection:
+            rows = connection.execute(
+                "SELECT u.tenant_id, u.use_id, u.grant_id, u.source_family_id, "
+                "u.operation, u.snapshot_sha256, u.authorized_at, u.retention_until, "
+                "g.purpose, g.source_ref, g.source_sha256, g.agreement_ref, "
+                "g.granted_by, g.granted_at, g.expires_at, g.intent_sha256, "
+                "w.withdrawn_at, (SELECT fw.withdrawn_at "
+                "FROM source_family_withdrawals fw "
+                "WHERE fw.tenant_id = u.tenant_id "
+                "AND fw.source_family_id = u.source_family_id LIMIT 1) "
+                "AS family_withdrawn_at, "
+                "CASE WHEN u.source_family_id IS NULL THEN TRUE ELSE EXISTS ("
+                "SELECT 1 FROM source_family_registrations r "
+                "JOIN source_family_members m ON m.tenant_id = r.tenant_id "
+                "AND m.source_family_id = r.source_family_id "
+                "WHERE r.tenant_id = u.tenant_id "
+                "AND r.source_family_id = u.source_family_id "
+                "AND m.source_sha256 IS NOT NULL AND ("
+                "(u.operation LIKE 'citedesk.%' AND m.product = 'citedesk' "
+                "AND m.source_ref = g.source_ref) OR "
+                "(u.operation = 'vaultops_study_enrollment' AND m.product = 'vaultops' "
+                "AND m.source_ref = g.source_ref) OR "
+                "(u.operation = 'supervised_run' "
+                "AND m.product IN ('forgeproof', 'vaultops', 'citedesk', 'scottystudio') "
+                "AND m.source_ref = g.source_ref) OR "
+                "(u.operation = 'training.tito_manifest' AND m.product = 'vaultops' "
+                "AND m.source_ref IS NOT NULL))) END AS family_binding_valid "
+                "FROM purpose_consent_uses u "
+                "LEFT JOIN purpose_consent_grants g ON g.tenant_id = u.tenant_id "
+                "AND g.grant_id = u.grant_id "
+                "LEFT JOIN purpose_consent_withdrawals w ON w.tenant_id = u.tenant_id "
+                "AND w.grant_id = u.grant_id "
+                "WHERE u.tenant_id = ? ORDER BY u.use_id",
+                (tenant,),
+            ).fetchall()
+        for row in rows:
+            def aware_timestamp(value):
+                if not isinstance(value, str):
+                    return None
+                try:
+                    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                except ValueError:
+                    return None
+                return parsed.astimezone(timezone.utc) if (
+                    parsed.tzinfo is not None and parsed.utcoffset() is not None
+                ) else None
+
+            authorized_at = aware_timestamp(row["authorized_at"])
+            retention_until = aware_timestamp(row["retention_until"])
+            granted_at = aware_timestamp(row["granted_at"])
+            expires_at = aware_timestamp(row["expires_at"])
+            withdrawn_at = (
+                aware_timestamp(row["withdrawn_at"])
+                if row["withdrawn_at"] is not None else None
+            )
+            family_withdrawn_at = (
+                aware_timestamp(row["family_withdrawn_at"])
+                if row["family_withdrawn_at"] is not None else None
+            )
+            grant_intent = {
+                "tenant_id": tenant,
+                "grant_id": row["grant_id"],
+                "purpose": row["purpose"],
+                "source_ref": row["source_ref"],
+                "source_sha256": row["source_sha256"],
+                "agreement_ref": row["agreement_ref"],
+                "granted_by": row["granted_by"],
+                "expires_at": row["expires_at"],
+                "intent_sha256": row["intent_sha256"],
+            }
+            reasons = set()
+            if not isinstance(row["use_id"], str) or re.fullmatch(r"[0-9a-f]{32}", row["use_id"]) is None:
+                reasons.add("receipt_id_invalid")
+            if not isinstance(row["snapshot_sha256"], str) or re.fullmatch(r"[0-9a-f]{64}", row["snapshot_sha256"]) is None:
+                reasons.add("snapshot_digest_invalid")
+            if not isinstance(row["operation"], str) or not row["operation"]:
+                reasons.add("operation_invalid")
+            elif not purpose_use_operation_allowed(row["operation"], row["purpose"]):
+                reasons.add("operation_purpose_mismatch")
+            if any(value is None for value in (authorized_at, retention_until, granted_at, expires_at)):
+                reasons.add("timestamp_invalid")
+            elif authorized_at > now:
+                reasons.add("authorization_future_dated")
+            elif granted_at > authorized_at or expires_at <= authorized_at:
+                reasons.add("grant_active_interval_mismatch")
+            if authorized_at is not None and retention_until is not None and retention_until <= authorized_at:
+                reasons.add("receipt_retention_interval_invalid")
+            if row["grant_id"] is None or not purpose_grant_intent_matches(grant_intent):
+                reasons.add("grant_intent_invalid")
+            if row["withdrawn_at"] is not None and (
+                withdrawn_at is None
+                or authorized_at is not None and withdrawn_at <= authorized_at
+            ):
+                reasons.add("grant_withdrawal_order_invalid")
+            if row["family_withdrawn_at"] is not None and (
+                family_withdrawn_at is None
+                or authorized_at is not None and family_withdrawn_at <= authorized_at
+            ):
+                reasons.add("family_withdrawal_order_invalid")
+            if row["source_family_id"] is not None and not row["family_binding_valid"]:
+                reasons.add("family_source_binding_invalid")
+            if reasons:
+                invalid_receipt_pairs.append((tenant, str(row["use_id"])))
+                invalid_receipt_candidates.append(
+                    {
+                        "tenant_id": tenant,
+                        "use_id": str(row["use_id"]),
+                        "reason_codes": sorted(reasons),
+                    }
+                )
+
+    invalid_receipt_digest = hashlib.sha256(
+        json.dumps(sorted(invalid_receipt_pairs), separators=(",", ":")).encode()
+    ).hexdigest()
+    if apply and invalid_receipt_pairs:
+        if review_out is not None:
+            from scripts.import_vaultops_exports import write_private_manifest
+
+            write_private_manifest(
+                review_out,
+                {
+                    "format": "agent-os-purpose-use-integrity-review/v1",
+                    "status": "review_required",
+                    "candidate_count": len(invalid_receipt_candidates),
+                    "candidate_ids_sha256": invalid_receipt_digest,
+                    "candidates": invalid_receipt_candidates,
+                },
+            )
+        raise RuntimeError(
+            "restore quarantine found purpose-use receipts with invalid grant or source lineage "
+            f"({len(invalid_receipt_candidates)} candidates, digest {invalid_receipt_digest}); "
+            "keep runtime access closed and rerun with --purpose-use-review-out to preserve "
+            "tenant/use identifiers and reason codes in a protected file"
+        )
     for tenant in sorted(set(tenant_ids)):
         with ledger.database.connect(tenant) as connection:
             rows = connection.execute(
@@ -1448,8 +2259,33 @@ def _purge_restored_purpose_use_receipts(
         scanned += len(rows)
         expired_candidates += len(candidates)
         result = ledger.purge_expired_uses(tenant, now=now, apply=apply)
+        review_required = review_required or result["status"] == "review_required"
+        scanned_candidate_digest = hashlib.sha256(
+            json.dumps(sorted(candidates)).encode()
+        ).hexdigest()
+        if scanned_candidate_digest != result["candidate_use_ids_sha256"]:
+            review_required = True
+            changed_during_purge += 1
+            changed_use_digests.append(
+                (tenant, scanned_candidate_digest, result["candidate_use_ids_sha256"])
+            )
         invalid_deadlines += result.get("invalid_or_missing_deadline", 0)
         missing_tombstones += result.get("missing_tombstones", 0)
+        dependent_job_count += result.get("blocked_by_dependent_training_jobs", 0)
+        malformed_job_count += result.get("malformed_training_job_lineage", 0)
+        changed_during_purge += result.get("changed_during_purge", 0)
+        if result.get("changed_during_purge", 0):
+            changed_use_digests.append(
+                (tenant, result["changed_use_ids_sha256"], "")
+            )
+        if result.get("blocked_by_dependent_training_jobs", 0):
+            dependent_job_digests.append(
+                (tenant, result["dependent_training_job_ids_sha256"])
+            )
+        if result.get("malformed_training_job_lineage", 0):
+            malformed_job_digests.append(
+                (tenant, result["malformed_training_job_ids_sha256"])
+            )
         purged += result["purged"]
         if apply and candidates:
             with ledger.database.connect(tenant) as connection:
@@ -1462,13 +2298,24 @@ def _purge_restored_purpose_use_receipts(
                 missing_tombstones += len(candidates - deleted_ids)
             if deleted_ids:
                 quarantined_ids[tenant] = deleted_ids
+    if apply and changed_during_purge:
+        raise RuntimeError(
+            "restore quarantine found purpose-use receipt candidates changed during purge; "
+            "keep runtime access closed and reconcile the candidate set"
+        )
     if apply and purged != expired_candidates:
+        if dependent_job_count or malformed_job_count:
+            raise RuntimeError(
+                "restore quarantine found expired purpose-use receipts still referenced by "
+                "training jobs; keep runtime access closed until dependency cleanup is reviewed"
+            )
         raise RuntimeError("restore quarantine could not purge all expired purpose-use receipts")
     if apply and (invalid_deadlines or missing_tombstones):
         raise RuntimeError("restore quarantine found purpose-use receipts requiring retention review")
     return {
         "status": (
-            "review_required" if invalid_deadlines or missing_tombstones
+            "review_required" if review_required or invalid_deadlines or missing_tombstones
+            or invalid_receipt_pairs
             else "purged" if apply and purged
             else "clean" if apply
             else "dry_run_complete"
@@ -1488,7 +2335,21 @@ def _purge_restored_purpose_use_receipts(
             ).encode()
         ).hexdigest(),
         "invalid_or_missing_deadlines": invalid_deadlines,
+        "invalid_receipt_integrity_count": len(invalid_receipt_pairs),
+        "invalid_receipt_integrity_ids_sha256": invalid_receipt_digest,
         "missing_tombstones": missing_tombstones,
+        "changed_during_purge": changed_during_purge,
+        "changed_use_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(changed_use_digests), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "blocked_by_dependent_training_jobs": dependent_job_count,
+        "dependent_training_job_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(dependent_job_digests), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "malformed_training_job_lineage": malformed_job_count,
+        "malformed_training_job_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(malformed_job_digests), separators=(",", ":")).encode()
+        ).hexdigest(),
         "quarantined_purpose_use_ids": quarantined_ids,
     }
 
@@ -1499,8 +2360,11 @@ def _purge_restored_tito_payloads(
     *,
     tenant_ids: list[str],
     apply: bool,
+    ineligible_training_manifests: set[tuple[str, str]] | None = None,
 ) -> dict:
     """Quarantine TITO payloads with inactive grants or withdrawn source families."""
+    from apps.api.purpose_consent import purpose_grant_intent_matches
+
     tenants = sorted(set(tenant_ids))
     if not tenants:
         raise ValueError("at least one tenant is required for TITO restore quarantine")
@@ -1519,7 +2383,8 @@ def _purge_restored_tito_payloads(
             (tenants,),
         ).fetchall()
         grants = connection.execute(
-            "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at "
+            "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at, "
+            "agreement_ref, granted_by, intent_sha256 "
             "FROM purpose_consent_grants WHERE tenant_id = ANY(%s)",
             (tenants,),
         ).fetchall()
@@ -1556,7 +2421,20 @@ def _purge_restored_tito_payloads(
             (tenants,),
         ).fetchall()
 
-    grant_by_id = {(row[0], row[1]): row[2:] for row in grants}
+    grant_by_id = {
+        (row[0], row[1]): {
+            "tenant_id": row[0],
+            "grant_id": row[1],
+            "purpose": row[2],
+            "source_ref": row[3],
+            "source_sha256": row[4],
+            "expires_at": row[5],
+            "agreement_ref": row[6],
+            "granted_by": row[7],
+            "intent_sha256": row[8],
+        }
+        for row in grants
+    }
     family_registration_by_id = {
         (row[0], row[1]): row[2] for row in family_registrations
     }
@@ -1659,13 +2537,15 @@ def _purge_restored_tito_payloads(
             grant = grant_by_id.get((tenant, item["grant_id"]))
             if (
                 grant is None
-                or grant[:3] != (item["purpose"], item["source_ref"], item["source_sha256"])
+                or not purpose_grant_intent_matches(grant)
+                or (grant["purpose"], grant["source_ref"], grant["source_sha256"])
+                != (item["purpose"], item["source_ref"], item["source_sha256"])
             ):
                 review_keys.add(key)
                 inactive = False
                 break
             try:
-                deadline = datetime.fromisoformat(grant[3])
+                deadline = datetime.fromisoformat(grant["expires_at"])
             except (TypeError, ValueError):
                 review_keys.add(key)
                 inactive = False
@@ -1763,8 +2643,21 @@ def _purge_restored_tito_payloads(
                 if provider_remaining:
                     raise RuntimeError("restore quarantine left TITO provider payloads accessible")
 
+    training_manifests = _purge_restored_tito_training_manifests(
+        admin_url,
+        database,
+        tenant_ids=tenants,
+        apply=apply,
+        ineligible_ids=ineligible_training_manifests,
+    )
     return {
-        "status": "review_required" if review_keys else "purged" if apply and purged_keys else "clean" if apply else "dry_run_complete",
+        "status": "review_required"
+        if review_keys or training_manifests["status"] == "review_required"
+        else "purged"
+        if apply and (purged_keys or training_manifests["purged_count"])
+        else "clean"
+        if apply
+        else "dry_run_complete",
         "mode": "apply" if apply else "dry_run",
         "tenant_count": len(tenants),
         "turns_checked": checked,
@@ -1779,6 +2672,403 @@ def _purge_restored_tito_payloads(
         "purged_ids_sha256": hashlib.sha256(
             json.dumps(sorted(purged_keys), separators=(",", ":")).encode()
         ).hexdigest(),
+        "training_source_manifests": training_manifests,
+    }
+
+
+def _purge_restored_tito_training_manifests(
+    admin_url: str,
+    database: str,
+    *,
+    tenant_ids: list[str],
+    apply: bool,
+    ineligible_ids: set[tuple[str, str]] | None = None,
+) -> dict:
+    """Reconcile restored TITO source manifests, tombstoning stale lineage."""
+    from apps.api.purpose_consent import purpose_grant_intent_matches
+    from packages.core.schemas import TITOTurn
+    from packages.plane3_flywheel.tito_training import TitoTrainingSourceManifest
+    from packages.plane3_flywheel.vaultops_receipts import (
+        _receipt_grant_bindings,
+        _receipt_grant_sources_match,
+        receipt_digest,
+    )
+
+    tenants = sorted(set(tenant_ids))
+    now = datetime.now(timezone.utc)
+    with _connect_pg(admin_url, database) as connection:
+        manifests = connection.execute(
+            "SELECT tenant_id, manifest_id, authorization_sha256, manifest_json, "
+            "training_grant_id, retention_grant_id, retention_until "
+            "FROM tito_training_sources WHERE tenant_id = ANY(%s) "
+            "ORDER BY tenant_id, manifest_id", (tenants,),
+        ).fetchall()
+        turns = connection.execute(
+            "SELECT tenant_id, run_id, turn_index, payload, purged_at "
+            "FROM tito_turns WHERE tenant_id = ANY(%s)", (tenants,),
+        ).fetchall()
+        grants = connection.execute(
+            "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at, "
+            "agreement_ref, granted_by, intent_sha256 "
+            "FROM purpose_consent_grants WHERE tenant_id = ANY(%s)", (tenants,),
+        ).fetchall()
+        withdrawn_grants = set(connection.execute(
+            "SELECT tenant_id, grant_id FROM purpose_consent_withdrawals "
+            "WHERE tenant_id = ANY(%s)", (tenants,),
+        ).fetchall())
+        registrations = {
+            (row[0], row[1]): row[2]
+            for row in connection.execute(
+                "SELECT tenant_id, source_family_id, registration_sha256 "
+                "FROM source_family_registrations WHERE tenant_id = ANY(%s)",
+                (tenants,),
+            ).fetchall()
+        }
+        withdrawn_families = set(connection.execute(
+            "SELECT tenant_id, source_family_id FROM source_family_withdrawals "
+            "WHERE tenant_id = ANY(%s)", (tenants,),
+        ).fetchall())
+        members = {
+            (row[0], row[1], row[2], row[3]): row[4:]
+            for row in connection.execute(
+                "SELECT tenant_id, source_family_id, product, record_id, "
+                "record_digest, record_version, source_ref, source_sha256 "
+                "FROM source_family_members WHERE tenant_id = ANY(%s)", (tenants,),
+            ).fetchall()
+        }
+        outcomes = {
+            (row[0], row[1], row[2]): (row[3], row[4])
+            for row in connection.execute(
+                "SELECT tenant_id, study_id, case_id, receipt_sha256, receipt_json "
+                "FROM vaultops_finance_outcome_receipts WHERE tenant_id = ANY(%s)",
+                (tenants,),
+            ).fetchall()
+        }
+        studies = {
+            (row[0], row[1].removeprefix("blind-study-")): (row[2], row[3])
+            for row in connection.execute(
+                "SELECT tenant, id, revision, document FROM run_journal "
+                "WHERE tenant = ANY(%s) AND id LIKE 'blind-study-' || chr(37)",
+                (tenants,),
+            ).fetchall()
+        }
+
+    turn_by_key = {(row[0], row[1], row[2]): row[3:] for row in turns}
+    grant_by_id = {
+        (row[0], row[1]): {
+            "tenant_id": row[0],
+            "grant_id": row[1],
+            "purpose": row[2],
+            "source_ref": row[3],
+            "source_sha256": row[4],
+            "expires_at": row[5],
+            "agreement_ref": row[6],
+            "granted_by": row[7],
+            "intent_sha256": row[8],
+        }
+        for row in grants
+    }
+    candidates: list[tuple[str, str, str, str]] = []
+    reviews: set[tuple[str, str]] = set()
+    checked = 0
+    for (tenant, manifest_id, authorization_sha256, manifest_json,
+         training_grant_id, retention_grant_id, retention_until) in manifests:
+        checked += 1
+        reason = None
+        try:
+            manifest = TitoTrainingSourceManifest.model_validate_json(manifest_json)
+            if (manifest.tenant_id != tenant or manifest.manifest_id != manifest_id
+                    or manifest.authorization_sha256 != authorization_sha256
+                    or manifest.training_grant_id != training_grant_id
+                    or manifest.retention_grant_id != retention_grant_id
+                    or manifest.retention_until.isoformat() != retention_until):
+                raise ValueError("manifest identity differs from database row")
+        except Exception:
+            reviews.add((tenant, manifest_id))
+            continue
+
+        if manifest.retention_until.astimezone(timezone.utc) <= now:
+            reason = "retention_expired"
+
+        grant_ids = {
+            manifest.training_grant_id: ("training", manifest_id, authorization_sha256),
+            manifest.retention_grant_id: ("retention", manifest_id, authorization_sha256),
+        }
+        source_turns_valid = True
+        source_turns_inactive = False
+        for reference in manifest.turns:
+            turn = turn_by_key.get((tenant, reference.run_id, reference.turn_index))
+            if turn is None:
+                source_turns_valid = False
+                break
+            payload, purged_at = turn
+            if purged_at is not None:
+                source_turns_inactive = True
+                continue
+            if not isinstance(payload, dict):
+                source_turns_valid = False
+                break
+            payload_digest = hashlib.sha256(json.dumps(
+                payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")).hexdigest()
+            try:
+                TITOTurn.model_validate(payload)
+            except Exception:
+                source_turns_valid = False
+                break
+            if (payload.get("run_id") != reference.run_id
+                    or type(payload.get("turn_index")) is not int
+                    or payload.get("turn_index") != reference.turn_index
+                    or payload_digest != reference.payload_sha256):
+                source_turns_valid = False
+                break
+            bindings = payload.get("purpose_grant_bindings")
+            if (not isinstance(bindings, list) or len(bindings) != 3
+                    or any(not isinstance(item, dict)
+                           or not isinstance(item.get("purpose"), str)
+                           or not isinstance(item.get("grant_id"), str)
+                           for item in bindings)):
+                source_turns_valid = False
+                break
+            if {item.get("purpose") for item in bindings if isinstance(item, dict)} != {
+                "inference", "provider_processing", "retention"
+            } or {item.get("grant_id") for item in bindings if isinstance(item, dict)} != set(
+                reference.capture_grant_ids
+            ):
+                source_turns_valid = False
+                break
+            expected_family = (
+                {
+                    "source_family_id": manifest.source_family_id,
+                    "family_registration_sha256": manifest.source_family_registration_sha256,
+                }
+                if manifest.source_family_id is not None
+                else None
+            )
+            if payload.get("source_family_binding") != expected_family:
+                source_turns_valid = False
+                break
+            for item in bindings:
+                if (not isinstance(item, dict)
+                        or not isinstance(item.get("grant_id"), str)
+                        or not isinstance(item.get("purpose"), str)
+                        or not isinstance(item.get("source_ref"), str)
+                        or not isinstance(item.get("source_sha256"), str)):
+                    source_turns_valid = False
+                    break
+                requirement = (
+                    item["purpose"], item.get("source_ref"), item.get("source_sha256")
+                )
+                if (item["grant_id"] in grant_ids
+                        and grant_ids[item["grant_id"]] != requirement):
+                    source_turns_valid = False
+                    break
+                grant_ids[item["grant_id"]] = requirement
+            if not source_turns_valid:
+                break
+
+        if not source_turns_valid:
+            reviews.add((tenant, manifest_id))
+            continue
+        if source_turns_inactive:
+            reason = reason or "capture_invalidated"
+
+        for grant_id, expected in grant_ids.items():
+            grant = grant_by_id.get((tenant, grant_id))
+            if grant is None or not purpose_grant_intent_matches(grant):
+                source_turns_valid = False
+                break
+            purpose = grant["purpose"]
+            source_ref = grant["source_ref"]
+            source_sha256 = grant["source_sha256"]
+            expires_at = grant["expires_at"]
+            if (purpose, source_ref, source_sha256) != expected:
+                source_turns_valid = False
+                break
+            try:
+                expiry = datetime.fromisoformat(expires_at)
+            except (TypeError, ValueError):
+                source_turns_valid = False
+                break
+            if expiry.tzinfo is None or expiry.utcoffset() is None:
+                source_turns_valid = False
+                break
+            if ((tenant, grant_id) in withdrawn_grants
+                    or expiry.astimezone(timezone.utc) <= now):
+                reason = reason or "purpose_grant_inactive"
+            if expected[0] == "retention":
+                if expiry.astimezone(timezone.utc) < manifest.retention_until.astimezone(timezone.utc):
+                    source_turns_valid = False
+                    break
+        if not source_turns_valid:
+            reviews.add((tenant, manifest_id))
+            continue
+
+        if manifest.source_family_id is not None:
+            family_id = manifest.source_family_id
+            if (tenant, family_id) in withdrawn_families:
+                reason = reason or "source_family_withdrawn"
+            elif registrations.get((tenant, family_id)) != manifest.source_family_registration_sha256:
+                reviews.add((tenant, manifest_id))
+                continue
+            parent = manifest.outcome.source_family_member
+            member = members.get((tenant, family_id, parent.product, parent.record_id)) if parent else None
+            if member is None or member != (
+                parent.record_digest, parent.record_version, parent.source_ref, parent.source_sha256
+            ):
+                reviews.add((tenant, manifest_id))
+                continue
+
+        outcome = manifest.outcome
+        if outcome.product != "vaultops" or outcome.verifier_version != "vaultops-finance-outcome.v1":
+            reviews.add((tenant, manifest_id))
+            continue
+        study_id, separator, case_id = outcome.record_id.partition("/")
+        if not separator or not study_id or not case_id or "/" in case_id:
+            reviews.add((tenant, manifest_id))
+            continue
+        expected_source_ref = f"vaultops-finance-outcome/{study_id}/{case_id}"
+        stored_outcome = outcomes.get((tenant, study_id, case_id))
+        if stored_outcome is None:
+            reason = reason or "outcome_receipt_missing"
+        else:
+            receipt_sha256, receipt = stored_outcome
+            study_state = studies.get((tenant, study_id))
+            study_revision, study = study_state if study_state else (None, None)
+            study_cases = study.get("cases") if isinstance(study, dict) else None
+            study_protocol = study.get("protocol") if isinstance(study, dict) else None
+            study_case = study_cases.get(case_id) if isinstance(study_cases, dict) else None
+            if (not isinstance(receipt, dict)
+                    or receipt_digest(receipt) != receipt_sha256
+                    or receipt_sha256 != outcome.record_digest
+                    or receipt_sha256 != outcome.verifier_receipt_sha256
+                    or receipt.get("tenant_id") != tenant
+                    or receipt.get("study_id") != study_id
+                    or receipt.get("case_id") != case_id
+                    or receipt.get("receipt_version") != outcome.verifier_version
+                    or receipt.get("source_family_id") != manifest.source_family_id
+                    or not isinstance(study, dict)
+                    or study.get("status") != "sealed"
+                    or study.get("sealed_revision") != study_revision
+                    or receipt.get("study_revision") != study_revision
+                    or receipt.get("snapshot_sha256") != study.get("snapshot_sha256")
+                    or receipt.get("retention_until") != study.get("retention_until")
+                    or not isinstance(study_protocol, dict)
+                    or study_protocol.get("cohort_ref") != manifest.source_family_id
+                    or not isinstance(study_case, dict)
+                    or study_case.get("evidence_hash") != receipt.get("case_evidence_sha256")
+                    or outcome.source_ref != expected_source_ref
+                    or outcome.source_sha256 != receipt_sha256):
+                reviews.add((tenant, manifest_id))
+                continue
+
+            outcome_bindings = _receipt_grant_bindings(receipt)
+            if not _receipt_grant_sources_match(
+                receipt, study.get("source_bindings")
+            ):
+                reviews.add((tenant, manifest_id))
+                continue
+            try:
+                study_retention = datetime.fromisoformat(study["retention_until"])
+            except (KeyError, TypeError, ValueError):
+                reviews.add((tenant, manifest_id))
+                continue
+            if study_retention.tzinfo is None or study_retention.utcoffset() is None:
+                reviews.add((tenant, manifest_id))
+                continue
+            if study_retention.astimezone(timezone.utc) <= now:
+                reason = reason or "outcome_retention_expired"
+            if not outcome_bindings:
+                reviews.add((tenant, manifest_id))
+                continue
+            outcome_lineage_valid = True
+            for grant_id, purpose, source_ref, source_sha256 in outcome_bindings:
+                grant = grant_by_id.get((tenant, grant_id))
+                if (
+                    grant is None
+                    or not purpose_grant_intent_matches(grant)
+                    or (grant["purpose"], grant["source_ref"], grant["source_sha256"])
+                    != (purpose, source_ref, source_sha256)
+                ):
+                    outcome_lineage_valid = False
+                    break
+                try:
+                    expiry = datetime.fromisoformat(grant["expires_at"])
+                except (KeyError, TypeError, ValueError):
+                    outcome_lineage_valid = False
+                    break
+                if expiry.tzinfo is None or expiry.utcoffset() is None:
+                    outcome_lineage_valid = False
+                    break
+                if (
+                    (tenant, grant_id) in withdrawn_grants
+                    or expiry.astimezone(timezone.utc) <= now
+                ):
+                    reason = reason or "outcome_grant_inactive"
+                if (
+                    purpose == "retention"
+                    and expiry.astimezone(timezone.utc)
+                    < study_retention.astimezone(timezone.utc)
+                ):
+                    outcome_lineage_valid = False
+                    break
+            if not outcome_lineage_valid:
+                reviews.add((tenant, manifest_id))
+                continue
+        if reason:
+            candidates.append((tenant, manifest_id, authorization_sha256, reason))
+
+    if apply and reviews:
+        raise RuntimeError(
+            "restore quarantine found TITO training manifests with unresolved lineage; "
+            "keep application access closed"
+        )
+
+    if ineligible_ids is not None:
+        ineligible_ids.update(reviews)
+        ineligible_ids.update((tenant, manifest_id) for tenant, manifest_id, *_ in candidates)
+
+    purged: list[tuple[str, str]] = []
+    if apply:
+        purged_at = now.isoformat()
+        with _connect_pg(admin_url, database) as connection:
+            for tenant, manifest_id, authorization_sha256, reason in candidates:
+                with connection.transaction():
+                    connection.execute(
+                        "INSERT INTO tito_training_source_tombstones "
+                        "(tenant_id, manifest_id, authorization_sha256, purge_reason, purged_at) "
+                        "VALUES (%s, %s, %s, %s, %s)",
+                        (tenant, manifest_id, authorization_sha256, reason, purged_at),
+                    )
+                    deleted = connection.execute(
+                        "DELETE FROM tito_training_sources WHERE tenant_id = %s "
+                        "AND manifest_id = %s AND authorization_sha256 = %s",
+                        (tenant, manifest_id, authorization_sha256),
+                    )
+                    if deleted.rowcount != 1:
+                        raise RuntimeError("restore quarantine lost a TITO training manifest race")
+                purged.append((tenant, manifest_id))
+            for tenant, manifest_id in purged:
+                remaining = connection.execute(
+                    "SELECT count(*) FROM tito_training_sources WHERE tenant_id = %s "
+                    "AND manifest_id = %s", (tenant, manifest_id),
+                ).fetchone()[0]
+                tombstone = connection.execute(
+                    "SELECT count(*) FROM tito_training_source_tombstones "
+                    "WHERE tenant_id = %s AND manifest_id = %s", (tenant, manifest_id),
+                ).fetchone()[0]
+                if remaining or tombstone != 1:
+                    raise RuntimeError("restore quarantine left TITO training lineage accessible")
+
+    candidates_id = sorted((tenant, manifest_id) for tenant, manifest_id, *_ in candidates)
+    return {
+        "status": "review_required" if reviews else "purged" if apply and purged else "clean" if apply else "dry_run_complete",
+        "manifests_checked": checked,
+        "candidate_count": len(candidates),
+        "purged_count": len(purged),
+        "lineage_review_candidate_count": len(reviews),
+        "candidate_ids_sha256": hashlib.sha256(json.dumps(candidates_id, separators=(",", ":")).encode()).hexdigest(),
+        "purged_ids_sha256": hashlib.sha256(json.dumps(sorted(purged), separators=(",", ":")).encode()).hexdigest(),
     }
 
 
@@ -1864,6 +3154,22 @@ def _purge_restored_purpose_bound_runs(
         "quarantined_purpose_run_ids": quarantined_ids,
         "purpose_bound_run_invalid_lineage_count": sum(
             report["invalid_lineage_count"] for report in reports
+        ),
+        "purpose_bound_run_invalid_lineage_ids_sha256": (
+            hashlib.sha256(
+                json.dumps(
+                    sorted(
+                        (report["tenant_sha256"], report["invalid_lineage_ids_sha256"])
+                        for report in reports if report["invalid_lineage_count"]
+                    ),
+                    separators=(",", ":"),
+                ).encode()
+            ).hexdigest()
+            if any(report["invalid_lineage_count"] for report in reports)
+            else hashlib.sha256(b"[]").hexdigest()
+        ),
+        "purpose_bound_run_changed_during_purge": sum(
+            report["changed_during_purge"] for report in reports
         ),
     }
 
@@ -1959,17 +3265,44 @@ def _purge_restored_expired_product_artifacts(
             separators=(",", ":"),
         ).encode()
     ).hexdigest()
+    missing_policy_count = sum(report["missing_policy"] for report in reports)
+    invalid_deadline_count = sum(
+        report["invalid_deadline_or_created_at"] for report in reports
+    )
+    empty_ids_digest = hashlib.sha256(b"[]").hexdigest()
+    missing_policy_ids_digest = (
+        hashlib.sha256(
+            json.dumps(
+                sorted(
+                    (report["tenant_sha256"], report["missing_policy_ids_sha256"])
+                    for report in reports if report["missing_policy"]
+                ),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+        if missing_policy_count else empty_ids_digest
+    )
+    invalid_deadline_ids_digest = (
+        hashlib.sha256(
+            json.dumps(
+                sorted(
+                    (report["tenant_sha256"], report["invalid_deadline_ids_sha256"])
+                    for report in reports if report["invalid_deadline_or_created_at"]
+                ),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+        if invalid_deadline_count else empty_ids_digest
+    )
     return {
         "closed_loop_retention_candidates": by_kind["closed_loop_cycles"],
         "closed_loop_retention_purged": purged_by_kind["closed_loop_cycles"],
         "fast_loop_patch_retention_candidates": by_kind["fast_loop_patches"],
         "fast_loop_patches_purged": purged_by_kind["fast_loop_patches"],
-        "product_artifact_retention_missing_policy": sum(
-            report["missing_policy"] for report in reports
-        ),
-        "product_artifact_retention_invalid_deadlines": sum(
-            report["invalid_deadline_or_created_at"] for report in reports
-        ),
+        "product_artifact_retention_missing_policy": missing_policy_count,
+        "product_artifact_retention_missing_policy_ids_sha256": missing_policy_ids_digest,
+        "product_artifact_retention_invalid_deadlines": invalid_deadline_count,
+        "product_artifact_retention_invalid_deadline_ids_sha256": invalid_deadline_ids_digest,
         "product_artifact_retention_purged_ids_sha256": purged_ids_digest,
         "quarantined_product_artifact_ids": quarantined_ids,
     }
@@ -1979,6 +3312,12 @@ def _verify_restored_training_lifecycle(
     admin_url: str, database: str, *, tenant_ids: list[str] | None = None
 ) -> dict:
     """Fail closed if a restored job still carries known revoked training payloads."""
+    from apps.api.purpose_consent import purpose_grant_intent_matches
+    from apps.api.vaultops_releases import valid_release_tombstone
+    from packages.plane3_flywheel.training_tombstones import (
+        valid_training_job_tombstone,
+    )
+
     report = {
         "jobs_checked": 0,
         "jobs_blocked": 0,
@@ -1991,7 +3330,8 @@ def _verify_restored_training_lifecycle(
     with _connect_pg(admin_url, database) as connection:
         grants_query = (
             "SELECT g.tenant_id, g.grant_id, g.purpose, g.source_ref, "
-            "g.source_sha256, g.expires_at, w.grant_id IS NOT NULL "
+            "g.source_sha256, g.expires_at, g.agreement_ref, g.granted_by, "
+            "g.intent_sha256, w.grant_id IS NOT NULL "
             "FROM purpose_consent_grants AS g LEFT JOIN purpose_consent_withdrawals AS w "
             "ON w.tenant_id = g.tenant_id AND w.grant_id = g.grant_id"
         )
@@ -2000,13 +3340,29 @@ def _verify_restored_training_lifecycle(
         for row in connection.execute(
             grants_query, (selected_tenants,) if selected_tenants else None
         ).fetchall():
-            tenant, grant_id, purpose, source_ref, source_sha, expires_at, withdrawn = row
+            (tenant, grant_id, purpose, source_ref, source_sha, expires_at,
+             agreement_ref, granted_by, intent_sha256, withdrawn) = row
+            grant = {
+                "tenant_id": tenant,
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": source_ref,
+                "source_sha256": source_sha,
+                "expires_at": expires_at,
+                "agreement_ref": agreement_ref,
+                "granted_by": granted_by,
+                "intent_sha256": intent_sha256,
+            }
             try:
                 expired = datetime.fromisoformat(expires_at) <= now
             except (TypeError, ValueError):
                 expired = True
             grants[(tenant, grant_id)] = {
-                "active": not withdrawn and not expired,
+                "active": (
+                    purpose_grant_intent_matches(grant)
+                    and not withdrawn
+                    and not expired
+                ),
                 "purpose": purpose,
                 "source_ref": source_ref,
                 "source_sha256": source_sha,
@@ -2034,7 +3390,19 @@ def _verify_restored_training_lifecycle(
             jobs_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
         for tenant, key, job in rows:
-            if not isinstance(job, dict) or job.get("payload_purged"):
+            if not isinstance(job, dict):
+                report["jobs_blocked"] += 1
+                continue
+            if "payload_purged" in job and type(job.get("payload_purged")) is not bool:
+                report["jobs_blocked"] += 1
+                continue
+            if job.get("payload_purged"):
+                if not valid_training_job_tombstone(
+                    job,
+                    tenant_id=tenant,
+                    job_id=key.removeprefix("job-"),
+                ):
+                    report["jobs_blocked"] += 1
                 continue
             report["jobs_checked"] += 1
             sources = job.get("source_manifest")
@@ -2080,7 +3448,15 @@ def _verify_restored_training_lifecycle(
             )
         purged_jobs = {}
         for tenant, key, job in rows:
-            if isinstance(job, dict) and job.get("payload_purged"):
+            if (
+                isinstance(job, dict)
+                and job.get("payload_purged") is True
+                and valid_training_job_tombstone(
+                    job,
+                    tenant_id=tenant,
+                    job_id=key.removeprefix("job-"),
+                )
+            ):
                 purged_jobs.setdefault(tenant, set()).add(key.removeprefix("job-"))
         release_query = "SELECT tenant, id, document FROM run_journal WHERE id LIKE 'release-' || chr(37)"
         release_query += " AND tenant = ANY(%s)" if selected_tenants else ""
@@ -2089,7 +3465,18 @@ def _verify_restored_training_lifecycle(
         ).fetchall()
         for tenant, _key, evaluation in release_rows:
             if not isinstance(evaluation, dict):
+                report["release_payloads_blocked"] += 1
                 continue
+            marker_present = "payload_purged" in evaluation
+            marker_is_valid = (
+                type(evaluation.get("payload_purged")) is bool
+                and (
+                    not evaluation["payload_purged"]
+                    or valid_release_tombstone(evaluation, record_id=_key)
+                )
+            )
+            if marker_present and not marker_is_valid:
+                report["release_payloads_blocked"] += 1
             refs = [evaluation.get(name) for name in ("reference", "incumbent")]
             if any(
                 isinstance(ref, dict)
@@ -2097,7 +3484,7 @@ def _verify_restored_training_lifecycle(
                 for ref in refs
             ):
                 report["release_evaluations_checked"] += 1
-                if not evaluation.get("payload_purged"):
+                if evaluation.get("payload_purged") is not True or not marker_is_valid:
                     report["release_payloads_blocked"] += 1
         state_query = (
             "SELECT tenant, document FROM run_journal "
@@ -2123,7 +3510,14 @@ def _verify_restored_training_lifecycle(
                 ).fetchone()
                 if evaluation_row:
                     report["release_evaluations_checked"] += 1
-                    if not isinstance(evaluation_row[0], dict) or not evaluation_row[0].get("payload_purged"):
+                    row_document = evaluation_row[0]
+                    if (
+                        not isinstance(row_document, dict)
+                        or row_document.get("payload_purged") is not True
+                        or not valid_release_tombstone(
+                            row_document, record_id="release-" + evaluation_id
+                        )
+                    ):
                         report["release_payloads_blocked"] += 1
             if any(
                 isinstance(ref, dict)
@@ -2139,6 +3533,93 @@ def _verify_restored_training_lifecycle(
     return report
 
 
+def _verify_restored_source_family_lineage(
+    admin_url: str,
+    database: str,
+    *,
+    tenant_ids: list[str] | None = None,
+    apply: bool = False,
+) -> dict:
+    """Audit registration, source-authorization, extension, and withdrawal chains."""
+    selected = sorted(set(tenant_ids)) if tenant_ids is not None else None
+    if selected is not None and (
+        not selected or any(not value.strip() for value in selected)
+    ):
+        raise ValueError("at least one non-empty tenant ID is required")
+    with _connect_pg(admin_url, database) as connection:
+        query = (
+            "SELECT tenant_id, source_family_id, authority_ref, authority_sha256, "
+            "registered_by, registered_at, registration_sha256, initial_members_json "
+            "FROM source_family_registrations"
+        )
+        if selected:
+            query += " WHERE tenant_id = ANY(%s)"
+        registrations = connection.execute(query, (selected,) if selected else None).fetchall()
+        findings = []
+        for row in registrations:
+            registration = dict(zip((
+                "tenant_id", "source_family_id", "authority_ref", "authority_sha256",
+                "registered_by", "registered_at", "registration_sha256", "initial_members_json",
+            ), row))
+            tenant_id, family_id = registration["tenant_id"], registration["source_family_id"]
+            members = connection.execute(
+                "SELECT product, record_id, record_digest, record_version, source_ref, source_sha256 "
+                "FROM source_family_members WHERE tenant_id = %s AND source_family_id = %s "
+                "ORDER BY product, record_id", (tenant_id, family_id),
+            ).fetchall()
+            member_rows = [dict(zip((
+                "product", "record_id", "record_digest", "record_version", "source_ref", "source_sha256",
+            ), item)) for item in members]
+            extensions = connection.execute(
+                "SELECT tenant_id, source_family_id, sequence, previous_membership_sha256, "
+                "added_members_sha256, added_members_json, extension_sha256, added_by, added_at "
+                "FROM source_family_member_extensions WHERE tenant_id = %s AND source_family_id = %s "
+                "ORDER BY sequence", (tenant_id, family_id),
+            ).fetchall()
+            extension_rows = [dict(zip((
+                "tenant_id", "source_family_id", "sequence", "previous_membership_sha256",
+                "added_members_sha256", "added_members_json", "extension_sha256", "added_by", "added_at",
+            ), item)) for item in extensions]
+            authorizations = connection.execute(
+                "SELECT tenant_id, source_family_id, source_index, registration_sha256, authority_ref, "
+                "authority_sha256, authorized_by, authorized_at, source_ref, source_sha256, authorization_sha256 "
+                "FROM source_family_source_authorizations WHERE tenant_id = %s AND source_family_id = %s "
+                "ORDER BY source_index", (tenant_id, family_id),
+            ).fetchall()
+            authorization_rows = [dict(zip((
+                "tenant_id", "source_family_id", "source_index", "registration_sha256", "authority_ref",
+                "authority_sha256", "authorized_by", "authorized_at", "source_ref", "source_sha256",
+                "authorization_sha256",
+            ), item)) for item in authorizations]
+            withdrawn = connection.execute(
+                "SELECT tenant_id, source_family_id, withdrawn_by, withdrawn_at, reason, "
+                "withdrawal_sha256, registration_sha256, membership_sha256 "
+                "FROM source_family_withdrawals WHERE tenant_id = %s AND source_family_id = %s",
+                (tenant_id, family_id),
+            ).fetchone()
+            withdrawal = dict(zip((
+                "tenant_id", "source_family_id", "withdrawn_by", "withdrawn_at", "reason",
+                "withdrawal_sha256", "registration_sha256", "membership_sha256",
+            ), withdrawn)) if withdrawn else None
+            if not all(validate_restored_source_family(
+                registration, member_rows, extension_rows, authorization_rows, withdrawal
+            )):
+                findings.append((tenant_id, family_id))
+    report = {
+        "source_family_chains_checked": len(registrations),
+        "source_family_lineage_review_count": len(findings),
+        "source_family_lineage_review_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(findings), separators=(",", ":")).encode("utf-8")
+        ).hexdigest(),
+    }
+    if apply and findings:
+        raise RuntimeError(
+            "restore quarantine found invalid staged source-family lineage; "
+            "keep application access closed"
+        )
+    return report
+
+
 def _verify_restored_source_family_split_quarantine(
     admin_url: str,
     database: str,
@@ -2147,6 +3628,8 @@ def _verify_restored_source_family_split_quarantine(
     apply: bool = False,
 ) -> dict:
     """Purge withdrawn-family lineage from a restored database before access release."""
+    from apps.api.purpose_consent import purpose_grant_intent_matches
+
     now = datetime.now(timezone.utc)
     selected_tenants = sorted(set(tenant_ids)) if tenant_ids is not None else None
     if selected_tenants is not None and (
@@ -2170,6 +3653,47 @@ def _verify_restored_source_family_split_quarantine(
         registered = set(connection.execute(
             registration_query, (selected_tenants,) if selected_tenants else None
         ).fetchall())
+        scottystudio_member_query = (
+            "SELECT tenant_id, source_family_id, record_id, record_digest, record_version "
+            "FROM source_family_members WHERE product = 'scottystudio'"
+        )
+        if selected_tenants:
+            scottystudio_member_query += " AND tenant_id = ANY(%s)"
+        withdrawn_scottystudio_members = [
+            row for row in connection.execute(
+                scottystudio_member_query,
+                (selected_tenants,) if selected_tenants else None,
+            ).fetchall()
+            if (row[0], row[1]) in withdrawn
+        ]
+        scottystudio_run_ids = sorted({row[2] for row in withdrawn_scottystudio_members})
+        scottystudio_run_rows = []
+        scottystudio_tombstone_rows = []
+        if scottystudio_run_ids:
+            run_query = (
+                "SELECT tenant, id, revision, document, document::text "
+                "FROM run_journal "
+                "WHERE id = ANY(%s)"
+            )
+            run_params: tuple = (scottystudio_run_ids,)
+            if selected_tenants:
+                run_query += " AND tenant = ANY(%s)"
+                run_params = (scottystudio_run_ids, selected_tenants)
+            scottystudio_run_rows = connection.execute(
+                run_query, run_params
+            ).fetchall()
+            tombstone_query = (
+                "SELECT tenant_id, run_id, source_family_id, record_sha256, "
+                "record_version, purge_reason FROM scottystudio_run_tombstones "
+                "WHERE run_id = ANY(%s)"
+            )
+            tombstone_params: tuple = (scottystudio_run_ids,)
+            if selected_tenants:
+                tombstone_query += " AND tenant_id = ANY(%s)"
+                tombstone_params = (scottystudio_run_ids, selected_tenants)
+            scottystudio_tombstone_rows = connection.execute(
+                tombstone_query, tombstone_params
+            ).fetchall()
         citedesk_member_query = (
             "SELECT tenant_id, source_family_id, source_ref, source_sha256 "
             "FROM source_family_members WHERE product = 'citedesk' "
@@ -2217,30 +3741,41 @@ def _verify_restored_source_family_split_quarantine(
             grant_withdrawal_query, (selected_tenants,) if selected_tenants else None
         ).fetchall())
         grant_query = (
-            "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at "
+            "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at, "
+            "agreement_ref, granted_by, intent_sha256 "
             "FROM purpose_consent_grants"
         )
         if selected_tenants:
             grant_query += " WHERE tenant_id = ANY(%s)"
-        purpose_grants = {
-            (row[0], row[1]): row[2:]
-            for row in connection.execute(
-                grant_query, (selected_tenants,) if selected_tenants else None
-            ).fetchall()
-        }
+        purpose_grants = {}
+        for row in connection.execute(
+            grant_query, (selected_tenants,) if selected_tenants else None
+        ).fetchall():
+            purpose_grants[(row[0], row[1])] = {
+                "tenant_id": row[0],
+                "grant_id": row[1],
+                "purpose": row[2],
+                "source_ref": row[3],
+                "source_sha256": row[4],
+                "expires_at": row[5],
+                "agreement_ref": row[6],
+                "granted_by": row[7],
+                "intent_sha256": row[8],
+            }
 
     def active_exact_grant(tenant_id, purpose, source_ref, source_sha256):
         for (grant_tenant, grant_id), grant in purpose_grants.items():
             if (
                 grant_tenant != tenant_id
-                or grant[0] != purpose
-                or grant[1] != source_ref
-                or grant[2] != source_sha256
+                or not purpose_grant_intent_matches(grant)
+                or grant["purpose"] != purpose
+                or grant["source_ref"] != source_ref
+                or grant["source_sha256"] != source_sha256
                 or (tenant_id, grant_id) in withdrawn_purpose_grants
             ):
                 continue
             try:
-                expires_at = datetime.fromisoformat(grant[3])
+                expires_at = datetime.fromisoformat(grant["expires_at"])
             except (TypeError, ValueError):
                 continue
             if (
@@ -2311,13 +3846,18 @@ def _verify_restored_source_family_split_quarantine(
         inactive = False
         for grant_id, purpose, source_ref, source_sha256 in grant_ids:
             grant = purpose_grants.get((tenant_id, grant_id))
-            if grant is None or grant[:3] != (purpose, source_ref, source_sha256):
+            if (
+                grant is None
+                or not purpose_grant_intent_matches(grant)
+                or (grant["purpose"], grant["source_ref"], grant["source_sha256"])
+                != (purpose, source_ref, source_sha256)
+            ):
                 return None
             if (tenant_id, grant_id) in withdrawn_purpose_grants:
                 inactive = True
                 continue
             try:
-                expires_at = datetime.fromisoformat(grant[3])
+                expires_at = datetime.fromisoformat(grant["expires_at"])
             except (TypeError, ValueError):
                 return None
             if expires_at.tzinfo is None or expires_at.utcoffset() is None:
@@ -2408,14 +3948,16 @@ def _verify_restored_source_family_split_quarantine(
             return None
         for grant_id, purpose, source_ref, source_sha256 in normalized:
             grant = purpose_grants.get((tenant_id, grant_id))
-            if grant is None:
+            if grant is None or not purpose_grant_intent_matches(grant):
                 return None
             if (tenant_id, grant_id) in withdrawn_purpose_grants:
                 return False
-            if grant[:3] != (purpose, source_ref, source_sha256):
+            if (grant["purpose"], grant["source_ref"], grant["source_sha256"]) != (
+                purpose, source_ref, source_sha256
+            ):
                 return None
             try:
-                expires_at = datetime.fromisoformat(grant[3])
+                expires_at = datetime.fromisoformat(grant["expires_at"])
             except (TypeError, ValueError):
                 return None
             if expires_at.tzinfo is None or expires_at.utcoffset() is None:
@@ -2466,7 +4008,8 @@ def _verify_restored_source_family_split_quarantine(
             citedesk_query, (selected_tenants,) if selected_tenants else None
         ).fetchall()
         forgeproof_query = (
-            "SELECT tenant_id, bundle_id, proof_sha256, payload_json "
+            "SELECT tenant_id, bundle_id, task_id, verified, proof_sha256, "
+            "retention_until, payload_json "
             "FROM forgeproof_bundles"
         )
         if selected_tenants:
@@ -2524,6 +4067,8 @@ def _verify_restored_source_family_split_quarantine(
     vaultops_study_revisions = {}
     vaultops_receipt_candidates = []
     vaultops_outcome_candidates = []
+    scottystudio_candidates = []
+    scottystudio_lineage_review_candidates = []
     closed_loop_candidates = []
     closed_loop_unbound_candidates = []
     closed_loop_lineage_review_candidates = []
@@ -2675,6 +4220,7 @@ def _verify_restored_source_family_split_quarantine(
                     tenant_id, evidence_id, family_id, receipt_digest,
                     authorization_digest, schema_version, "legacy_snapshot_unbound",
                     evaluation_grant_id, retention_grant_id, retention_until,
+                    source_ref, source_digest,
                 )
             )
             continue
@@ -2705,6 +4251,7 @@ def _verify_restored_source_family_split_quarantine(
                         tenant_id, evidence_id, family_id, receipt_digest,
                         authorization_digest, schema_version, "retention_expired",
                         evaluation_grant_id, retention_grant_id, retention_until,
+                        source_ref, source_digest,
                     )
                 )
                 continue
@@ -2716,9 +4263,9 @@ def _verify_restored_source_family_split_quarantine(
                 grant = purpose_grants.get((tenant_id, grant_id))
                 if (
                     grant is None
-                    or grant[0] != purpose
-                    or grant[1] != source_ref
-                    or grant[2] != authorization_digest
+                    or grant["purpose"] != purpose
+                    or grant["source_ref"] != source_ref
+                    or grant["source_sha256"] != authorization_digest
                 ):
                     grant_problem = "purpose_grant_mismatch"
                     break
@@ -2727,7 +4274,7 @@ def _verify_restored_source_family_split_quarantine(
                     break
                 try:
                     grant_deadline = datetime.fromisoformat(
-                        grant[3].replace("Z", "+00:00")
+                        grant["expires_at"].replace("Z", "+00:00")
                     )
                     if grant_deadline.tzinfo is None or grant_deadline.utcoffset() is None:
                         raise ValueError("grant deadline lacks timezone")
@@ -2752,6 +4299,7 @@ def _verify_restored_source_family_split_quarantine(
                         tenant_id, evidence_id, family_id, receipt_digest,
                         authorization_digest, schema_version, grant_problem,
                         evaluation_grant_id, retention_grant_id, retention_until,
+                        source_ref, source_digest,
                     )
                 )
                 continue
@@ -2761,6 +4309,7 @@ def _verify_restored_source_family_split_quarantine(
                     tenant_id, evidence_id, family_id, receipt_digest,
                     authorization_digest, schema_version, "source_family_unregistered",
                     evaluation_grant_id, retention_grant_id, retention_until,
+                    source_ref, source_digest,
                 )
             )
         elif ciphertext is not None and (tenant_id, family_id) in withdrawn:
@@ -2769,6 +4318,7 @@ def _verify_restored_source_family_split_quarantine(
                     tenant_id, evidence_id, family_id, receipt_digest,
                     authorization_digest, schema_version, "source_family_withdrawn",
                     evaluation_grant_id, retention_grant_id, retention_until,
+                    source_ref, source_digest,
                 )
             )
         elif ciphertext is not None and (
@@ -2780,12 +4330,36 @@ def _verify_restored_source_family_split_quarantine(
                     authorization_digest, schema_version,
                     "source_family_member_mismatch",
                     evaluation_grant_id, retention_grant_id, retention_until,
+                    source_ref, source_digest,
                 )
             )
 
-    from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION
+    from packages.products.forgeproof.pilot_cage import (
+        ForgeProofPilotCage,
+        PROOF_SCHEMA_VERSION,
+    )
 
-    for tenant_id, bundle_id, proof_digest, payload_json in forgeproof_rows:
+    for forgeproof_row in forgeproof_rows:
+        if len(forgeproof_row) == 7:
+            (
+                tenant_id, bundle_id, task_id, verified, proof_digest,
+                retention_until, payload_json,
+            ) = forgeproof_row
+            row_metadata = {
+                "bundle_id": bundle_id,
+                "task_id": task_id,
+                "verified": verified,
+                "proof_sha256": proof_digest,
+                "retention_until": retention_until,
+            }
+        elif len(forgeproof_row) == 4:
+            # Older test adapters and historical dry-run fixtures expose only
+            # purge identity. Such rows can still be family-purged, but cannot
+            # pass the current-proof integrity check while active.
+            tenant_id, bundle_id, proof_digest, payload_json = forgeproof_row
+            row_metadata = None
+        else:
+            raise RuntimeError("restore verifier received an unknown ForgeProof row shape")
         try:
             payload = json.loads(payload_json)
         except (TypeError, json.JSONDecodeError):
@@ -2823,8 +4397,20 @@ def _verify_restored_source_family_split_quarantine(
             continue
         if (tenant_id, family_id) in withdrawn:
             forgeproof_candidates.append(
-                (tenant_id, bundle_id, proof_digest, family_id, "source_family_withdrawn")
+                (
+                    tenant_id, bundle_id, proof_digest, family_id,
+                    "source_family_withdrawn", payload_json,
+                )
             )
+            continue
+        if (
+            row_metadata is None
+            or not ForgeProofPilotCage._persisted_bundle_row_is_consistent(
+                row_metadata, payload, tenant_id
+            )
+        ):
+            forgeproof_lineage_review_candidates.append((tenant_id, bundle_id))
+            review_candidates.append((tenant_id, "forgeproof_bundle", bundle_id))
             continue
         binding_shape_valid = (
             payload.get("proof_schema_version") == PROOF_SCHEMA_VERSION
@@ -2857,14 +4443,14 @@ def _verify_restored_source_family_split_quarantine(
             grant = purpose_grants.get((tenant_id, grant_id))
             if (
                 grant is None
-                or grant[0] != binding["purpose"]
-                or grant[1] != source_ref
-                or grant[2] != source_sha
+                or grant["purpose"] != binding["purpose"]
+                or grant["source_ref"] != source_ref
+                or grant["source_sha256"] != source_sha
             ):
                 active_exact_grants = False
                 break
             try:
-                grant_expiry = datetime.fromisoformat(grant[3])
+                grant_expiry = datetime.fromisoformat(grant["expires_at"])
                 if (
                     grant_expiry.tzinfo is None
                     or grant_expiry.utcoffset() is None
@@ -2883,7 +4469,10 @@ def _verify_restored_source_family_split_quarantine(
             continue
         if withdrawn_exact_grant:
             forgeproof_candidates.append(
-                (tenant_id, bundle_id, proof_digest, family_id, "purpose_grant_withdrawn")
+                (
+                    tenant_id, bundle_id, proof_digest, family_id,
+                    "purpose_grant_withdrawn", payload_json,
+                )
             )
 
     for tenant_id, key, revision, document in vaultops_study_rows:
@@ -3175,10 +4764,67 @@ def _verify_restored_source_family_split_quarantine(
                 )
             )
 
+    scottystudio_records = {
+        (row[0], row[1]): row[2:] for row in scottystudio_run_rows
+    }
+    scottystudio_tombstones = {
+        (row[0], row[1]): row[2:] for row in scottystudio_tombstone_rows
+    }
+    for tenant_id, family_id, run_id, member_digest, member_version in withdrawn_scottystudio_members:
+        key = (tenant_id, run_id)
+        tombstone = scottystudio_tombstones.get(key)
+        record = scottystudio_records.get(key)
+        expected_tombstone = (
+            family_id, member_digest, member_version, "source_family_withdrawn"
+        )
+        if record is None:
+            if tombstone != expected_tombstone:
+                scottystudio_lineage_review_candidates.append(key)
+                review_candidates.append((tenant_id, "scottystudio_run", run_id))
+            continue
+        if tombstone is not None:
+            scottystudio_lineage_review_candidates.append(key)
+            review_candidates.append((tenant_id, "scottystudio_run", run_id))
+            continue
+        revision, document, document_text = record
+        if isinstance(document, str):
+            try:
+                document = json.loads(document)
+            except (TypeError, json.JSONDecodeError):
+                document = None
+        run = document.get("run") if isinstance(document, dict) else None
+        canonical = (
+            json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            if isinstance(document, dict)
+            else None
+        )
+        actual_digest = (
+            hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            if canonical is not None
+            else None
+        )
+        actual_version = f"run_journal:{revision}"
+        if (
+            not isinstance(run, dict)
+            or run.get("product") != "scottystudio"
+            or run.get("run_id") != run_id
+            or actual_digest != member_digest
+            or actual_version != member_version
+        ):
+            scottystudio_lineage_review_candidates.append(key)
+            review_candidates.append((tenant_id, "scottystudio_run", run_id))
+            continue
+        scottystudio_candidates.append(
+            (tenant_id, run_id, revision, document_text, family_id, member_digest, member_version)
+        )
+
     if apply and review_candidates:
+        review_categories = sorted({candidate[1] for candidate in review_candidates})
         raise RuntimeError(
             "restore quarantine found artifacts with unresolved source-family lineage; "
-            "keep application access closed"
+            "keep application access closed (review categories: "
+            + ", ".join(review_categories)
+            + ")"
         )
 
     quarantined_trajectory_ids: dict[str, set[str]] = {}
@@ -3189,6 +4835,7 @@ def _verify_restored_source_family_split_quarantine(
     quarantined_vaultops_study_keys: dict[str, set[str]] = {}
     quarantined_vaultops_receipt_keys: dict[str, set[tuple[str, str]]] = {}
     quarantined_vaultops_outcome_keys: dict[str, set[tuple[str, str]]] = {}
+    quarantined_scottystudio_run_ids: dict[str, set[str]] = {}
     quarantined_closed_loop_ids: dict[str, set[str]] = {}
     quarantined_closed_loop_intents: dict[str, set[str]] = {}
     if apply:
@@ -3241,6 +4888,7 @@ def _verify_restored_source_family_split_quarantine(
                 tenant_id, evidence_id, family_id, receipt_digest,
                 authorization_digest, schema_version, purge_reason,
                 evaluation_grant_id, retention_grant_id, retention_until,
+                source_ref, source_digest,
             ) in citedesk_candidates:
                 result = connection.execute(
                     "UPDATE citedesk_evidence SET payload_ciphertext = NULL, "
@@ -3250,6 +4898,7 @@ def _verify_restored_source_family_split_quarantine(
                     "AND authorization_sha256 IS NOT DISTINCT FROM %s "
                     "AND schema_version = %s AND evaluation_grant_id = %s "
                     "AND retention_grant_id = %s AND retention_until = %s "
+                    "AND source_ref = %s AND source_sha256 = %s "
                     "AND payload_ciphertext IS NOT NULL AND purged_at IS NULL",
                     (
                         purged_at,
@@ -3263,6 +4912,8 @@ def _verify_restored_source_family_split_quarantine(
                         evaluation_grant_id,
                         retention_grant_id,
                         retention_until,
+                        source_ref,
+                        source_digest,
                     ),
                 )
                 if result.rowcount != 1:
@@ -3284,12 +4935,16 @@ def _verify_restored_source_family_split_quarantine(
                 ).fetchall()
                 if remaining:
                     raise RuntimeError("restore quarantine left CiteDesk evidence payloads")
-            for tenant_id, bundle_id, proof_digest, family_id, _purge_reason in forgeproof_candidates:
+            for (
+                tenant_id, bundle_id, proof_digest, family_id,
+                _purge_reason, payload_json,
+            ) in forgeproof_candidates:
                 result = connection.execute(
                     "DELETE FROM forgeproof_bundles WHERE tenant_id = %s "
                     "AND bundle_id = %s AND proof_sha256 = %s "
-                    "AND payload_json::jsonb->>'source_family_id' = %s",
-                    (tenant_id, bundle_id, proof_digest, family_id),
+                    "AND payload_json::jsonb->>'source_family_id' = %s "
+                    "AND payload_json = %s",
+                    (tenant_id, bundle_id, proof_digest, family_id, payload_json),
                 )
                 if result.rowcount != 1:
                     raise RuntimeError("restore quarantine lost a ForgeProof bundle race")
@@ -3303,7 +4958,8 @@ def _verify_restored_source_family_split_quarantine(
                 ).fetchall()
                 expected = {
                     (bundle_id, proof_digest, family_id, purge_reason)
-                    for candidate_tenant, bundle_id, proof_digest, family_id, purge_reason
+                    for candidate_tenant, bundle_id, proof_digest, family_id,
+                    purge_reason, _payload_json
                     in forgeproof_candidates
                     if candidate_tenant == tenant_id
                 }
@@ -3406,6 +5062,45 @@ def _verify_restored_source_family_split_quarantine(
                 if deleted.rowcount != 1:
                     raise RuntimeError("restore quarantine lost a VaultOps study race")
                 quarantined_vaultops_study_keys.setdefault(tenant_id, set()).add(key)
+            for (
+                tenant_id, run_id, revision, document_text, family_id,
+                record_digest, record_version,
+            ) in scottystudio_candidates:
+                connection.execute(
+                    "INSERT INTO scottystudio_run_tombstones "
+                    "(tenant_id, run_id, source_family_id, record_sha256, "
+                    "record_version, purge_reason, purged_at) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        tenant_id, run_id, family_id, record_digest, record_version,
+                        "source_family_withdrawn", purged_at,
+                    ),
+                )
+                deleted = connection.execute(
+                    "DELETE FROM run_journal WHERE tenant = %s AND id = %s "
+                    "AND revision = %s AND document::text = %s",
+                    (tenant_id, run_id, revision, document_text),
+                )
+                if deleted.rowcount != 1:
+                    raise RuntimeError("restore quarantine lost a ScottyStudio run race")
+                quarantined_scottystudio_run_ids.setdefault(tenant_id, set()).add(run_id)
+            for tenant_id, run_ids in quarantined_scottystudio_run_ids.items():
+                rows = connection.execute(
+                    "SELECT t.run_id, t.source_family_id, t.record_sha256, "
+                    "t.record_version, t.purge_reason, r.id "
+                    "FROM scottystudio_run_tombstones t LEFT JOIN run_journal r "
+                    "ON r.tenant = t.tenant_id AND r.id = t.run_id "
+                    "WHERE t.tenant_id = %s AND t.run_id = ANY(%s)",
+                    (tenant_id, sorted(run_ids)),
+                ).fetchall()
+                expected = {
+                    (run_id, family_id, digest, version, "source_family_withdrawn", None)
+                    for candidate_tenant, run_id, _revision, _document_text, family_id, digest, version
+                    in scottystudio_candidates
+                    if candidate_tenant == tenant_id
+                }
+                if set(rows) != expected:
+                    raise RuntimeError("restore quarantine left mismatched ScottyStudio run tombstones")
             for tenant_id, keys in quarantined_vaultops_study_keys.items():
                 remaining = connection.execute(
                     "SELECT id FROM run_journal WHERE tenant = %s AND id = ANY(%s)",
@@ -3552,6 +5247,25 @@ def _verify_restored_source_family_split_quarantine(
                 sorted(forgeproof_lineage_review_candidates), separators=(",", ":")
             ).encode()
         ).hexdigest(),
+        "scottystudio_runs_purged": sum(
+            map(len, quarantined_scottystudio_run_ids.values())
+        ),
+        "scottystudio_run_candidates": len(scottystudio_candidates),
+        "scottystudio_run_candidate_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted((tenant, run_id) for tenant, run_id, *_ in scottystudio_candidates),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
+        "scottystudio_lineage_review_candidates": len(
+            scottystudio_lineage_review_candidates
+        ),
+        "scottystudio_lineage_review_ids_sha256": hashlib.sha256(
+            json.dumps(
+                sorted(scottystudio_lineage_review_candidates),
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest(),
         "vaultops_studies_purged": sum(map(len, quarantined_vaultops_study_keys.values())),
         "vaultops_study_candidates": len(vaultops_study_candidates),
         "vaultops_study_retention_expired_candidates": sum(
@@ -3654,6 +5368,7 @@ def _verify_restored_source_family_split_quarantine(
                     + len(quarantined_receipt_ids)
                     + len(quarantined_citedesk_ids)
                     + len(quarantined_forgeproof_ids)
+                    + len(quarantined_scottystudio_run_ids)
                     + len(quarantined_vaultops_study_keys)
                     + len(quarantined_vaultops_receipt_keys)
                     + len(quarantined_vaultops_outcome_keys)
@@ -3675,6 +5390,7 @@ def _verify_restored_source_family_split_quarantine(
         "quarantined_vaultops_study_keys": quarantined_vaultops_study_keys,
         "quarantined_vaultops_receipt_keys": quarantined_vaultops_receipt_keys,
         "quarantined_vaultops_outcome_keys": quarantined_vaultops_outcome_keys,
+        "quarantined_scottystudio_run_ids": quarantined_scottystudio_run_ids,
         "quarantined_closed_loop_intent_ids": quarantined_closed_loop_intents,
     }
 
@@ -3751,6 +5467,11 @@ def main() -> int:
         type=Path,
         help="Optional new mode-0600 restore manifest path outside this repository",
     )
+    parser.add_argument(
+        "--purpose-use-review-out",
+        type=Path,
+        help="Optional mode-0600 receipt-integrity review file, created only if invalid rows are found",
+    )
     args = parser.parse_args()
 
     source = make_url(args.source_url)
@@ -3794,6 +5515,19 @@ def main() -> int:
             parser.error("--manifest-out must differ from --output")
         if not manifest_path.parent.is_dir() or manifest_path.exists():
             parser.error("manifest parent must exist and manifest file must not already exist")
+    purpose_use_review_path = None
+    if args.purpose_use_review_out is not None:
+        purpose_use_review_path = args.purpose_use_review_out.expanduser().resolve()
+        try:
+            purpose_use_review_path.relative_to(repository_root)
+        except ValueError:
+            pass
+        else:
+            parser.error("--purpose-use-review-out must be outside the repository")
+        if purpose_use_review_path in {output_path, manifest_path}:
+            parser.error("--purpose-use-review-out must differ from other output files")
+        if not purpose_use_review_path.parent.is_dir() or purpose_use_review_path.exists():
+            parser.error("review parent must exist and review file must not already exist")
     missing = [tool for tool in ("pg_dump", "pg_restore", "createdb", "dropdb") if shutil.which(tool) is None]
     if missing:
         parser.error(f"PostgreSQL client tools are missing: {', '.join(missing)}")
@@ -3853,23 +5587,49 @@ def main() -> int:
                     raise RuntimeError("restored migration revision differs from the source")
                 _verify_runtime_role(restored_admin, args.application_url, tables)
 
-            quarantine_report = _purge_restored_training_jobs(
-                args.admin_url, scratch
+            quarantine_now = datetime.now(timezone.utc)
+            invalid_tito_sources: set[tuple[str, str]] = set()
+            tito_quarantine = _purge_restored_tito_payloads(
+                args.admin_url,
+                scratch,
+                tenant_ids=tenants,
+                apply=True,
+                ineligible_training_manifests=invalid_tito_sources,
             )
+            quarantine_report = _purge_restored_training_jobs(
+                args.admin_url,
+                scratch,
+                apply=True,
+                invalid_tito_sources=invalid_tito_sources,
+                now=quarantine_now,
+            )
+            # Keep receipts available while restored jobs are validated and
+            # scrubbed, then purge them once their dependencies are gone.
+            purpose_use_quarantine = _purge_restored_purpose_use_receipts(
+                args.admin_url,
+                scratch,
+                tenant_ids=tenants,
+                apply=True,
+                now=quarantine_now,
+                review_out=purpose_use_review_path,
+            )
+            source_family_lineage = _verify_restored_source_family_lineage(
+                args.admin_url, scratch, tenant_ids=tenants, apply=True
+            )
+            quarantine_report.update(source_family_lineage)
             family_quarantine = _verify_restored_source_family_split_quarantine(
                 args.admin_url, scratch, tenant_ids=tenants, apply=True
             )
             quarantine_report.update(family_quarantine)
-            purpose_use_quarantine = _purge_restored_purpose_use_receipts(
-                args.admin_url, scratch, tenant_ids=tenants, apply=True
-            )
             quarantine_report.update(purpose_use_quarantine)
             quarantine_report["purpose_use_receipts_purged"] = purpose_use_quarantine[
                 "purged"
             ]
-            tito_quarantine = _purge_restored_tito_payloads(
-                args.admin_url, scratch, tenant_ids=tenants, apply=True
-            )
+            quarantine_report["purpose_use_receipt_quarantine"] = {
+                key: value
+                for key, value in purpose_use_quarantine.items()
+                if key != "quarantined_purpose_use_ids"
+            }
             quarantine_report["tito_payload_quarantine"] = tito_quarantine
             purpose_run_quarantine = _purge_restored_purpose_bound_runs(
                 args.admin_url, scratch, tenant_ids=tenants, apply=True
@@ -3879,6 +5639,11 @@ def main() -> int:
                 args.admin_url, scratch, tenant_ids=tenants, apply=True
             )
             quarantine_report.update(product_artifact_quarantine)
+            quarantine_report["source_family_split_quarantine"] = {
+                key: value
+                for key, value in family_quarantine.items()
+                if not key.startswith("quarantined_")
+            }
             lifecycle_report = _verify_restored_training_lifecycle(
                 args.admin_url, scratch
             )
@@ -3916,6 +5681,9 @@ def main() -> int:
                 ),
                 quarantined_vaultops_outcome_keys=quarantine_report.get(
                     "quarantined_vaultops_outcome_keys", {}
+                ),
+                quarantined_scottystudio_run_ids=quarantine_report.get(
+                    "quarantined_scottystudio_run_ids", {}
                 ),
                 quarantined_closed_loop_intent_ids=quarantine_report.get(
                     "quarantined_closed_loop_intent_ids", {}
@@ -3968,6 +5736,9 @@ def main() -> int:
                 quarantined_vaultops_outcome_keys=quarantine_report.get(
                     "quarantined_vaultops_outcome_keys", {}
                 ),
+                quarantined_scottystudio_run_ids=quarantine_report.get(
+                    "quarantined_scottystudio_run_ids", {}
+                ),
                 quarantined_closed_loop_intent_ids=quarantine_report.get(
                     "quarantined_closed_loop_intent_ids", {}
                 ),
@@ -4005,7 +5776,8 @@ def main() -> int:
             if scratch_may_exist:
                 run(
                     [
-                        "dropdb", "--if-exists", *pg_connection_args(args.admin_url),
+                        "dropdb", "--if-exists", "--force",
+                        *pg_connection_args(args.admin_url),
                         "--maintenance-db=postgres", scratch,
                     ],
                     admin_env,
@@ -4057,6 +5829,7 @@ def main() -> int:
         "Restore quarantine: "
         f"{quarantine_report['jobs_checked']} jobs checked, "
         f"{quarantine_report['jobs_purged']} ineligible job payloads scrubbed, "
+        f"{quarantine_report['release_tombstones_reconciled']} prior revoked-job tombstones reconciled, "
         f"{quarantine_report['release_evaluations_purged']} release evaluations purged, "
         f"{quarantine_report['release_stack_refs_removed']} active stack references removed, "
         f"{quarantine_report['withdrawn_family_split_count']} splits invalidated by source-family withdrawal, "

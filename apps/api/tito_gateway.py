@@ -8,16 +8,18 @@ import json
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat, model_validator
 
 from packages.plane2_verification.tito_gateway import (
     InferenceCapabilities,
     TitoContractError,
     TitoGateway,
 )
+from packages.core.schemas import MAX_TITO_TOKEN_COUNT
 from packages.plane3_flywheel.contextual_learner import ContextualPolicyLearner
 from packages.plane1_execution.tool_dispatch import digest
 from .tito_proxy import HttpTitoProxy
+from .tito_body_limit import MAX_TITO_BODY_BYTES
 from .tito_store import (
     DuplicateTurn,
     IdempotencyConflict,
@@ -45,6 +47,24 @@ TITO_NO_STORE_RESPONSE = {
             "description": "Prevents caching tenant-scoped TITO responses.",
             "schema": {"type": "string", "example": "no-store"},
         }
+    }
+}
+TITO_BODY_LIMIT_RESPONSE = {
+    413: {
+        "description": (
+            "Request body exceeds the "
+            f"{MAX_TITO_BODY_BYTES // (1024 * 1024)} MiB transport limit"
+        ),
+        **TITO_NO_STORE_RESPONSE,
+        "content": {
+            "application/json": {
+                "schema": {
+                    "type": "object",
+                    "properties": {"detail": {"type": "string"}},
+                    "required": ["detail"],
+                }
+            }
+        },
     }
 }
 TITO_NO_STORE_ERROR_RESPONSES = {
@@ -316,14 +336,43 @@ class RecordTurnRequest(BaseModel):
     inference_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     provider_processing_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     retention_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
-    run_id: str = Field(min_length=1)
-    turn_index: int = Field(ge=0)
-    policy_version: int = Field(default=1, ge=0)
-    prompt_token_ids: list[int]
-    output_token_ids: list[int]
-    sampling_logprobs: list[float]
-    action_loss_mask: list[int] | None = None
-    sampling_checkpoint: str | None = None
+    run_id: str = Field(min_length=1, max_length=256)
+    turn_index: int = Field(ge=0, strict=True)
+    policy_version: int = Field(default=1, ge=0, strict=True)
+    prompt_token_ids: list[Annotated[int, Field(ge=0, strict=True)]] = Field(
+        max_length=MAX_TITO_TOKEN_COUNT
+    )
+    output_token_ids: list[Annotated[int, Field(ge=0, strict=True)]] = Field(
+        min_length=1, max_length=MAX_TITO_TOKEN_COUNT
+    )
+    sampling_logprobs: list[Annotated[FiniteFloat, Field(le=0)]] = Field(
+        max_length=MAX_TITO_TOKEN_COUNT,
+        description=(
+            "Must align one-to-one with output_token_ids; each value is finite "
+            "and nonpositive."
+        ),
+    )
+    action_loss_mask: list[Annotated[int, Field(ge=0, le=1, strict=True)]] | None = Field(
+        default=None,
+        max_length=MAX_TITO_TOKEN_COUNT,
+        description=(
+            "When present, must align one-to-one with output_token_ids and "
+            "contain only 0 or 1."
+        ),
+    )
+    sampling_checkpoint: str | None = Field(default=None, max_length=512)
+
+    @model_validator(mode="after")
+    def aligned_capture_arrays(self):
+        output_count = len(self.output_token_ids)
+        if len(self.sampling_logprobs) != output_count:
+            raise ValueError("sampling log probabilities must align with output tokens")
+        if (
+            self.action_loss_mask is not None
+            and len(self.action_loss_mask) != output_count
+        ):
+            raise ValueError("action loss mask must align with output tokens")
+        return self
 
 
 class IngestUpstreamRequest(BaseModel):
@@ -333,10 +382,28 @@ class IngestUpstreamRequest(BaseModel):
     inference_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     provider_processing_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     retention_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
-    run_id: str = Field(min_length=1)
-    payload: dict[str, Any]
-    turn_index: int | None = None
-    policy_version: int | None = None
+    run_id: str = Field(min_length=1, max_length=256)
+    payload: dict[str, Any] = Field(
+        description="Canonical JSON payload limit: 10,500,000 UTF-8 bytes."
+    )
+    turn_index: int | None = Field(default=None, ge=0, strict=True)
+    policy_version: int | None = Field(default=None, ge=0, strict=True)
+
+    @model_validator(mode="after")
+    def enforce_canonical_payload_limit(self):
+        try:
+            encoded = json.dumps(
+                self.payload,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+                allow_nan=False,
+            ).encode("utf-8")
+        except (TypeError, ValueError, UnicodeError, RecursionError) as exc:
+            raise ValueError("payload must be canonicalizable JSON") from exc
+        if len(encoded) > 10_500_000:
+            raise ValueError("canonical payload exceeds 10,500,000 UTF-8 bytes")
+        return self
 
 
 class LabeledCase(BaseModel):
@@ -365,13 +432,13 @@ class ContextualEvalRequest(BaseModel):
 
 class CompletionPrepareRequest(BaseModel):
     tenant_id: str | None = None
-    run_id: str = Field(min_length=1)
-    turn_index: int = Field(ge=0)
-    policy_version: int = Field(default=1, ge=0)
+    run_id: str = Field(min_length=1, max_length=256)
+    turn_index: int = Field(ge=0, strict=True)
+    policy_version: int = Field(default=1, ge=0, strict=True)
     source_ref: str = Field(min_length=1, max_length=256)
     source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
-    prompt_token_ids: list[Annotated[int, Field(ge=0)]] = Field(
-        min_length=1, max_length=131072
+    prompt_token_ids: list[Annotated[int, Field(ge=0, strict=True)]] = Field(
+        min_length=1, max_length=MAX_TITO_TOKEN_COUNT
     )
     sampling_params: dict[str, Any] = Field(default_factory=dict)
 
@@ -559,7 +626,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 headers={"Cache-Control": "no-store"},
             )
 
-    @api.post("/completions/prepare")
+    @api.post("/completions/prepare", responses=TITO_BODY_LIMIT_RESPONSE)
     async def prepare_tito_completion(
         body: CompletionPrepareRequest,
         request: Request,
@@ -591,7 +658,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             **({"source_family_id": body.source_family_id} if family_binding else {}),
         }
 
-    @api.post("/completions")
+    @api.post("/completions", responses=TITO_BODY_LIMIT_RESPONSE)
     async def create_tito_completion(
         body: CompletionRequest,
         request: Request,
@@ -785,7 +852,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 detail="TITO capture is disabled until a trusted provider proxy is configured.",
             )
 
-    @api.post("/turns/prepare")
+    @api.post("/turns/prepare", responses=TITO_BODY_LIMIT_RESPONSE)
     async def prepare_tito_turn(
         body: RecordTurnRequest,
         response: Response,
@@ -809,7 +876,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             **({"source_family_id": body.source_family_id} if family_binding else {}),
         }
 
-    @api.post("/turns")
+    @api.post("/turns", responses=TITO_BODY_LIMIT_RESPONSE)
     async def record_tito_turn(
         body: RecordTurnRequest,
         request: Request,
@@ -861,7 +928,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             result["tenant_id"] = owner
         return result
 
-    @api.post("/ingest/prepare")
+    @api.post("/ingest/prepare", responses=TITO_BODY_LIMIT_RESPONSE)
     async def prepare_tito_ingest(
         body: IngestUpstreamRequest,
         response: Response,
@@ -885,7 +952,7 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             **({"source_family_id": body.source_family_id} if family_binding else {}),
         }
 
-    @api.post("/ingest")
+    @api.post("/ingest", responses=TITO_BODY_LIMIT_RESPONSE)
     async def ingest_upstream_response(
         body: IngestUpstreamRequest,
         request: Request,

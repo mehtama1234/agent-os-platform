@@ -22,6 +22,11 @@ dispositions; database delete triggers provide a generic `study_deleted` tombsto
 for cascade or direct deletion paths. Tombstoned receipt identities cannot be
 reissued. The verifier recognizes exact lineage as revoked or expired according
 to disposition, reports mismatches, and leaves generic deletions unavailable.
+During grant withdrawal, unresolved study-grant checks and compare-and-delete
+revision races are surfaced as cleanup review rather than a success response.
+The response separately reports receipt-lineage review and study-purge review;
+the withdrawn grant remains durable and receipt reads continue to require active
+exact grants.
 
 ## Consequences
 

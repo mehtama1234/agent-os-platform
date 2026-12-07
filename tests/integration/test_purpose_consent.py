@@ -1,6 +1,8 @@
 """Purpose-grant ledger API and tenant scoping tests."""
 
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+import json
 from pathlib import Path
 
 import pytest
@@ -47,6 +49,13 @@ def grant_body(grant_id="a" * 32, **overrides):
     } | overrides
 
 
+def create_withdrawn_grant_for_cleanup(ledger, grant_id: str):
+    grant = grant_body(grant_id)
+    grant["expires_at"] = datetime.now(timezone.utc) + timedelta(days=7)
+    ledger.create("tenant-a", "Owner", grant)
+    ledger.withdraw("tenant-a", "Owner", grant_id, "synthetic test withdrawal")
+
+
 def test_named_grantor_creates_idempotent_source_bound_grant(consent_client):
     headers = {"Authorization": "Bearer tenant-a-owner-token-long-enough"}
     body = grant_body()
@@ -89,12 +98,28 @@ def test_withdrawal_is_idempotent_and_blocks_active_grant(consent_client):
     path = "/v1/consents/grants/" + "a" * 32 + "/withdraw"
     first = consent_client.post(path, headers=headers, json={"reason": "Partner withdrew"})
     assert first.status_code == 200
+    assert first.headers["cache-control"] == "no-store"
+    first_attempt_id = first.headers["x-withdrawal-cleanup-attempt-id"]
+    assert len(first_attempt_id) == 32
+    assert len(first.headers["x-withdrawal-cleanup-result-sha256"]) == 64
     record = first.json()
     assert record["status"] == "withdrawn"
     assert record["withdrawal"]["reason"] == "Partner withdrew"
     replay = consent_client.post(path, headers=headers, json={"reason": "retry"})
     assert replay.status_code == 200
+    assert replay.headers["x-withdrawal-cleanup-attempt-id"] != first_attempt_id
     assert replay.json() == record
+    attempts = consent_client.get(
+        f"/v1/consents/grants/{'a' * 32}/cleanup-attempts", headers=headers
+    )
+    assert attempts.status_code == 200
+    assert attempts.headers["cache-control"] == "no-store"
+    assert [item["status"] for item in attempts.json()["attempts"]] == [
+        "complete", "complete"
+    ]
+    assert attempts.json()["attempts"][0]["attempt_id"] == replay.headers[
+        "x-withdrawal-cleanup-attempt-id"
+    ]
     grant_replay = consent_client.post("/v1/consents/grants", headers=headers, json=body)
     assert grant_replay.status_code == 201
     assert grant_replay.json()["status"] == "withdrawn"
@@ -123,6 +148,197 @@ def test_withdrawal_is_idempotent_and_blocks_active_grant(consent_client):
                 "DELETE FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?",
                 ("tenant-a", "a" * 32),
             )
+
+
+def test_unfinished_cleanup_attempt_is_reported_as_interrupted(consent_client):
+    ledger = consent_client.app.state.purpose_consents
+    create_withdrawn_grant_for_cleanup(ledger, "c" * 32)
+    started = ledger.begin_cleanup_attempt(
+        "tenant-a", target_type="purpose_grant", target_id="c" * 32
+    )
+    attempts = ledger.list_cleanup_attempts(
+        "tenant-a", target_type="purpose_grant", target_id="c" * 32
+    )
+    assert attempts == [{
+        "tenant_id": "tenant-a",
+        "attempt_id": started["attempt_id"],
+        "target_type": "purpose_grant",
+        "target_id": "c" * 32,
+        "schema_revision": started["schema_revision"],
+        "status": "interrupted",
+        "started_at": started["started_at"],
+        "completed_at": None,
+        "completed_components": [],
+        "failed_components": [],
+        "result_sha256": started["result_sha256"],
+    }]
+
+
+def test_orphaned_finished_cleanup_event_is_reported_as_integrity_invalid(consent_client):
+    from packages.core.database import SCHEMA_REVISION
+
+    ledger = consent_client.app.state.purpose_consents
+    event = {
+        "tenant_id": "tenant-a",
+        "attempt_id": "f" * 32,
+        "target_type": "purpose_grant",
+        "target_id": "orphan-grant",
+        "schema_revision": SCHEMA_REVISION,
+        "event_type": "finished",
+        "status": "complete",
+        "started_at": "2026-12-07T00:00:00+00:00",
+        "completed_at": "2026-12-07T00:01:00+00:00",
+        "completed_components": ["local_purge"],
+        "failed_components": [],
+    }
+    digest = sha256(
+        json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    # Simulate a legacy/restored row that predates the database insert guard.
+    with ledger.database.engine.begin() as connection:
+        connection.exec_driver_sql(
+            "DROP TRIGGER purpose_withdrawal_cleanup_event_guard"
+        )
+    with ledger.database.connect("tenant-a") as connection:
+        connection.execute(
+            "INSERT INTO purpose_withdrawal_cleanup_attempts "
+            "(tenant_id, attempt_id, event_type, target_type, target_id, schema_revision, "
+            "status, started_at, completed_at, completed_components_json, "
+            "failed_components_json, result_sha256) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                event["tenant_id"], event["attempt_id"], event["event_type"],
+                event["target_type"], event["target_id"], event["schema_revision"],
+                event["status"], event["started_at"], event["completed_at"],
+                json.dumps(event["completed_components"], separators=(",", ":")),
+                json.dumps(event["failed_components"], separators=(",", ":")), digest,
+            ),
+        )
+
+    attempts = ledger.list_cleanup_attempts(
+        "tenant-a", target_type="purpose_grant", target_id="orphan-grant"
+    )
+
+    assert len(attempts) == 1
+    assert attempts[0]["status"] == "integrity_invalid"
+    assert attempts[0]["failed_components"] == ["cleanup_ledger_integrity"]
+
+
+def test_database_rejects_finished_cleanup_event_without_matching_start(consent_client):
+    from packages.core.database import SCHEMA_REVISION
+
+    ledger = consent_client.app.state.purpose_consents
+    event = {
+        "tenant_id": "tenant-a",
+        "attempt_id": "9" * 32,
+        "target_type": "purpose_grant",
+        "target_id": "forged-grant",
+        "schema_revision": SCHEMA_REVISION,
+        "event_type": "finished",
+        "status": "complete",
+        "started_at": "2026-12-07T00:00:00+00:00",
+        "completed_at": "2026-12-07T00:01:00+00:00",
+        "completed_components": ["local_purge"],
+        "failed_components": [],
+    }
+    digest = sha256(
+        json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+    with pytest.raises(Exception, match="matching withdrawal or start event"):
+        with ledger.database.connect("tenant-a") as connection:
+            connection.execute(
+                "INSERT INTO purpose_withdrawal_cleanup_attempts "
+                "(tenant_id, attempt_id, event_type, target_type, target_id, schema_revision, "
+                "status, started_at, completed_at, completed_components_json, "
+                "failed_components_json, result_sha256) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    event["tenant_id"], event["attempt_id"], event["event_type"],
+                    event["target_type"], event["target_id"], event["schema_revision"],
+                    event["status"], event["started_at"], event["completed_at"],
+                    json.dumps(event["completed_components"], separators=(",", ":")),
+                    json.dumps(event["failed_components"], separators=(",", ":")), digest,
+                ),
+            )
+
+
+def test_database_rejects_cleanup_start_without_recorded_withdrawal(consent_client):
+    ledger = consent_client.app.state.purpose_consents
+    with pytest.raises(Exception, match="matching withdrawal or start event"):
+        ledger.begin_cleanup_attempt(
+            "tenant-a", target_type="purpose_grant", target_id="8" * 32
+        )
+    with pytest.raises(Exception, match="matching withdrawal or start event"):
+        ledger.begin_cleanup_attempt(
+            "tenant-a", target_type="source_family", target_id="unwithdrawn-family"
+        )
+
+
+def test_cleanup_attempt_digest_mismatch_is_reported_as_review_required(consent_client):
+    ledger = consent_client.app.state.purpose_consents
+    create_withdrawn_grant_for_cleanup(ledger, "e" * 32)
+    started = ledger.begin_cleanup_attempt(
+        "tenant-a", target_type="purpose_grant", target_id="e" * 32
+    )
+    with ledger.database.engine.begin() as connection:
+        connection.exec_driver_sql(
+            "DROP TRIGGER purpose_withdrawal_cleanup_attempts_immutable_update"
+        )
+        connection.exec_driver_sql(
+            "UPDATE purpose_withdrawal_cleanup_attempts SET result_sha256 = ? "
+            "WHERE tenant_id = ? AND attempt_id = ? AND event_type = 'started'",
+            ("0" * 64, "tenant-a", started["attempt_id"]),
+        )
+    attempts = ledger.list_cleanup_attempts(
+        "tenant-a", target_type="purpose_grant", target_id="e" * 32
+    )
+    assert attempts[0]["status"] == "integrity_invalid"
+    assert attempts[0]["failed_components"] == ["cleanup_ledger_integrity"]
+
+
+def test_partial_withdrawal_cleanup_is_durable_and_retry_resolves_it(
+    consent_client, monkeypatch
+):
+    headers = {"Authorization": "Bearer tenant-a-owner-token-long-enough"}
+    grant_id = "d" * 32
+    created = consent_client.post(
+        "/v1/consents/grants", headers=headers, json=grant_body(grant_id)
+    )
+    assert created.status_code == 201, created.text
+    orchestrator = api_main.closed_loop.get_orchestrator()
+    original_purge = orchestrator.purge_for_grant
+    calls = 0
+
+    def fail_once(tenant_id, requested_grant_id):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("synthetic injected failure")
+        return original_purge(tenant_id, requested_grant_id)
+
+    monkeypatch.setattr(orchestrator, "purge_for_grant", fail_once)
+    withdrawal_path = f"/v1/consents/grants/{grant_id}/withdraw"
+    first = consent_client.post(
+        withdrawal_path, headers=headers, json={"reason": "synthetic retry fixture"}
+    )
+    assert first.status_code == 202, first.text
+    assert "closed_loop" in first.headers["x-cleanup-needs-review-components"]
+    history_path = f"/v1/consents/grants/{grant_id}/cleanup-attempts"
+    after_failure = consent_client.get(history_path, headers=headers)
+    assert after_failure.status_code == 200
+    assert after_failure.json()["attempts"][0]["status"] == "review_required"
+    assert "closed_loop" in after_failure.json()["attempts"][0]["failed_components"]
+
+    retried = consent_client.post(
+        withdrawal_path, headers=headers, json={"reason": "retry"}
+    )
+    assert retried.status_code == 200, retried.text
+    after_retry = consent_client.get(history_path, headers=headers).json()["attempts"]
+    assert [attempt["status"] for attempt in after_retry] == [
+        "complete", "review_required"
+    ]
+    assert "closed_loop" not in after_retry[0]["failed_components"]
 
 
 def test_query_use_receipts_are_minimized_tenant_scoped_and_immutable(consent_client):
@@ -164,15 +380,30 @@ def test_query_use_receipts_are_minimized_tenant_scoped_and_immutable(consent_cl
             )
 
     expired_id = "e" * 32
-    expired_deadline = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    expired_grant_id = "a" * 32
+    historical_now = datetime.now(timezone.utc) - timedelta(days=10)
+    from unittest.mock import patch
+    from apps.api import purpose_consent as purpose_consent_module
+
+    with patch.object(purpose_consent_module, "utc_now", return_value=historical_now):
+        ledger.create("tenant-a", "synthetic-operator", {
+            "grant_id": expired_grant_id,
+            "purpose": "evaluation",
+            "source_ref": "source-batch-2026-12",
+            "source_sha256": "b" * 64,
+            "agreement_ref": "synthetic-only",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+        })
+    expired_authorized_at = (historical_now + timedelta(seconds=1)).isoformat()
+    expired_deadline = (historical_now + timedelta(days=1)).isoformat()
     with ledger.database.connect("tenant-a") as connection:
         connection.execute(
             "INSERT INTO purpose_consent_uses "
             "(tenant_id,use_id,grant_id,operation,snapshot_sha256,authorized_at,retention_until) "
             "VALUES (?,?,?,?,?,?,?)",
             (
-                "tenant-a", expired_id, grant_id, "citedesk.query", "d" * 64,
-                datetime.now(timezone.utc).isoformat(), expired_deadline,
+                "tenant-a", expired_id, expired_grant_id, "citedesk.query", "d" * 64,
+                expired_authorized_at, expired_deadline,
             ),
         )
     preview = ledger.purge_expired_uses("tenant-a")
@@ -209,7 +440,13 @@ def test_evaluation_withdrawal_immediately_purges_studies(consent_client, monkey
 
     async def record_purge(journal, owner, **kwargs):
         purges.append((journal, owner, kwargs))
-        return {"deleted": 1}
+        return {
+            "deleted": 1,
+            "consent_bound_receipts_purged": 0,
+            "consent_bound_receipts_review_required": 0,
+            "consent_bound_receipts_review_candidate_ids_sha256": "0" * 64,
+            "consent_check_errors": 0,
+        }
 
     monkeypatch.setattr(api_main, "purge_expired_studies", record_purge)
     response = consent_client.post(
@@ -223,7 +460,7 @@ def test_evaluation_withdrawal_immediately_purges_studies(consent_client, monkey
     assert journal is consent_client.app.state.journal
     assert owner == "tenant-a"
     assert kwargs["purpose_consents"] is consent_client.app.state.purpose_consents
-    assert "receipt_store" not in kwargs
+    assert kwargs["receipt_store"] is consent_client.app.state.vaultops_adjudication_receipts
     assert kwargs["apply"] is True
 
 
@@ -338,6 +575,9 @@ def test_hosted_purpose_policy_has_narrow_citedesk_route_controls():
         ("POST", "/v1/citedesk/pilot/policy/resolve/prepare"),
         ("POST", "/v1/citedesk/pilot/verify"),
         ("POST", "/v1/citedesk/pilot/verify/prepare"),
+        ("POST", "/v1/citedesk/pilot/evidence/prepare"),
+        ("DELETE", "/v1/citedesk/pilot/evidence/{evidence_id}"),
+        ("POST", "/v1/citedesk/pilot/evidence/retention/purge"),
     )
     for method, route in routes:
         assert not hosted_purpose_consent_required("staging", method, route)
@@ -348,3 +588,9 @@ def test_hosted_purpose_policy_has_narrow_citedesk_route_controls():
     assert hosted_purpose_consent_required(
         "staging", "POST", "/v1/citedesk/pilot/policy/resolve/extra"
     )
+
+
+def test_hosted_purpose_policy_keeps_infrastructure_health_probes_public():
+    for environment in ("staging", "production"):
+        assert not hosted_purpose_consent_required(environment, "GET", "/healthz")
+        assert not hosted_purpose_consent_required(environment, "GET", "/readyz")

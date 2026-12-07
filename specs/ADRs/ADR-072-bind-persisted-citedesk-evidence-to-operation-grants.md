@@ -37,11 +37,14 @@ write. Evidence reads also check source-family withdrawal state and purge the
 ciphertext before returning it, covering the interval between the registry's
 withdrawal commit and its fanout cleanup.
 
-The hosted `/evidence` and `/evidence/prepare` routes remain held. This ADR
+The persisted-evidence create and read routes remain held. ADR-112 separately
+releases `/evidence/prepare` as an authenticated, no-store digest-preparation
+operation; it does not persist evidence or record purpose use. This ADR
 establishes exact local authorization and audit semantics; it does not qualify
 source authority, account retention decisions, customer data, external-copy
-deletion, or hosted operation. Hosted release requires the independent external
-gates already listed in the platform goal.
+deletion, or hosted persisted-evidence operation. Hosted release of those
+persisted routes requires the independent external gates already listed in the
+platform goal.
 
 ## Consequences
 

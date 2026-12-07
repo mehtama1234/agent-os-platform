@@ -169,12 +169,12 @@ def make_router(
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
+        _require_tenant_match(request, req.tenant_id, owner)
         if _is_auth_enforced(request):
             raise HTTPException(
                 status_code=503,
                 detail="Hosted Closed-Loop remains held pending complete lifecycle evidence",
             )
-        _require_tenant_match(request, req.tenant_id, owner)
         bindings = exact_grant_bindings(owner, req)
         return get_orchestrator().run_closed_loop_case(
             tenant_id=req.tenant_id,
@@ -200,12 +200,12 @@ def make_router(
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
+        _require_tenant_match(request, tenant_id, owner)
         if _is_auth_enforced(request):
             raise HTTPException(
                 status_code=503,
                 detail="Hosted Closed-Loop records remain held pending complete lifecycle evidence",
             )
-        _require_tenant_match(request, tenant_id, owner)
         cycles = get_orchestrator().list_tenant_cycles(tenant_id=tenant_id)
         return {"tenant_id": tenant_id, "count": len(cycles), "cycles": cycles}
 

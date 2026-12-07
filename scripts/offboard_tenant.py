@@ -15,58 +15,12 @@ import os
 
 from sqlalchemy.engine import make_url
 
+from packages.core.tenant_guard_inventory import IMMUTABLE_DELETE_GUARDS
 from scripts.verify_postgres_backup import (
     _connect_pg,
     _migration_heads,
     _tenant_tables,
     _verify_schema,
-)
-
-
-IMMUTABLE_DELETE_GUARDS = (
-    ("purpose_consent_withdrawals", "purpose_consent_withdrawals_immutable"),
-    ("purpose_consent_grants", "purpose_consent_grants_immutable"),
-    ("training_invalidations", "training_invalidations_immutable"),
-    ("provider_deletion_evidence", "provider_deletion_evidence_immutable"),
-    (
-        "closed_loop_intent_outcome_events",
-        "closed_loop_intent_outcome_events_retention_delete",
-    ),
-    (
-        "closed_loop_intent_outcome_event_tombstones",
-        "closed_loop_intent_outcome_event_tombstones_immutable",
-    ),
-    ("trajectory_integrity_receipts", "trajectory_integrity_receipts_immutable"),
-    (
-        "trajectory_integrity_receipt_tombstones",
-        "trajectory_integrity_receipt_tombstones_immutable_delete",
-    ),
-    ("forgeproof_bundles", "forgeproof_bundles_retention_delete"),
-    ("closed_loop_cycles", "closed_loop_cycles_retention_delete"),
-    ("fast_loop_patches", "fast_loop_patches_retention_delete"),
-    ("product_artifact_tombstones", "product_artifact_tombstones_immutable_delete"),
-    ("forgeproof_bundle_tombstones", "forgeproof_bundle_tombstones_immutable_delete"),
-    ("vaultops_adjudication_tombstones", "vaultops_adjudication_tombstones_immutable_delete"),
-    ("vaultops_intent_tombstones", "vaultops_intent_tombstones_immutable"),
-    (
-        "vaultops_finance_outcome_tombstones",
-        "vaultops_finance_outcome_tombstones_immutable_delete",
-    ),
-    (
-        "vaultops_finance_outcome_receipts",
-        "vaultops_finance_outcome_receipts_tombstone_before_delete",
-    ),
-    ("citedesk_evidence", "citedesk_evidence_immutable"),
-    ("purpose_consent_uses", "purpose_consent_uses_expiry_guard"),
-    ("purpose_consent_uses", "purpose_consent_uses_tombstone"),
-    (
-        "purpose_consent_use_tombstones",
-        "purpose_consent_use_tombstones_immutable",
-    ),
-    ("source_family_registrations", "source_family_registrations_append_only"),
-    ("source_family_members", "source_family_members_append_only"),
-    ("source_family_withdrawals", "source_family_withdrawals_append_only"),
-    ("run_journal", "run_journal_purpose_bound_delete"),
 )
 
 
@@ -166,7 +120,7 @@ def run_tenant_database_offboarding(
                         (tenant_table_names,),
                     ).fetchall()
                 }
-                unclassified_delete_guards = installed_delete_guards - set(
+                unclassified_delete_guards = set(installed_delete_guards) - set(
                     immutable_delete_guards
                 )
                 if unclassified_delete_guards:

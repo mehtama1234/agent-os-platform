@@ -18,6 +18,7 @@ from packages.products.citedesk.provenance import (
 from .shadow_contract import PilotError
 from .citedesk_evidence import (
     CITEDESK_EVIDENCE_VERSION,
+    MAX_CITEDESK_EVIDENCE_CLAIMS_BYTES,
     CiteDeskEvidenceStore,
     evidence_authorization_digest,
     normalize_source_documents,
@@ -27,9 +28,29 @@ from .citedesk_evidence import (
 HOSTED_PURPOSE_RESPONSE = {
     503: {
         "model": PilotError,
-        "description": "Hosted CiteDesk routes remain disabled pending external authority, retention, and deletion qualification",
+        "description": "Hosted route is held or required CiteDesk encryption is not configured",
     }
 }
+CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES = {
+    413: {
+        "description": "Request body exceeds the 16 MiB transport limit",
+        "headers": {
+            "Cache-Control": {
+                "schema": {"type": "string", "const": "no-store"}
+            }
+        },
+        "content": {
+            "application/json": {
+                "schema": {
+                    "type": "object",
+                    "properties": {"detail": {"type": "string"}},
+                    "required": ["detail"],
+                }
+            }
+        },
+    }
+}
+DEFAULT_CITEDESK_QUERY_MAX_HOPS = 4
 PERSISTED_EVIDENCE_RESPONSES = {
     **HOSTED_PURPOSE_RESPONSE,
     200: {
@@ -78,7 +99,79 @@ PREPARATION_RESPONSES = {
     },
     403: {
         "model": PilotError,
-        "description": "Authenticated tenant mismatch",
+        "description": "Authenticated tenant mismatch or unregistered, inactive, or mismatched CiteDesk source-family member",
+    },
+}
+
+CITEDESK_DELETE_RESPONSES = {
+    401: {
+        "model": PilotError,
+        "description": "Tenant credential required",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant authentication failures.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        },
+    },
+    200: {
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant-scoped deletion receipts.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        }
+    },
+    404: {
+        "model": PilotError,
+        "description": "Evidence not found or already purged",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant-scoped deletion status.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        },
+    },
+    503: {
+        "model": PilotError,
+        "description": "CiteDesk evidence storage is not configured",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant-scoped storage status.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        },
+    },
+}
+
+CITEDESK_RETENTION_PURGE_RESPONSES = {
+    401: {
+        "model": PilotError,
+        "description": "Tenant credential required",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant authentication failures.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        },
+    },
+    200: {
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant-scoped deletion receipts.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        }
+    },
+    503: {
+        "model": PilotError,
+        "description": "CiteDesk evidence storage is not configured",
+        "headers": {
+            "Cache-Control": {
+                "description": "Prevents caching of tenant-scoped storage status.",
+                "schema": {"type": "string", "example": "no-store"},
+            }
+        },
     },
 }
 
@@ -108,7 +201,7 @@ _DEFAULT_POLICY_DOCUMENTS: list[dict[str, Any]] = [
     },
 ]
 
-MAX_EVALUATION_CLAIMS_BYTES = 2_000_000
+MAX_EVALUATION_CLAIMS_BYTES = MAX_CITEDESK_EVIDENCE_CLAIMS_BYTES
 
 
 def _default_tenant() -> str:
@@ -158,7 +251,9 @@ def query_snapshot_digest(
     }
     if source_family_binding is not None:
         payload["source_family_binding"] = source_family_binding
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -172,7 +267,9 @@ def evaluation_snapshot_digest(
         "scope": scope,
         "documents": documents,
     }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -189,7 +286,7 @@ class MultiHopQueryRequest(BaseModel):
     source_ref: str | None = Field(default=None, min_length=1, max_length=256)
     source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     evaluation_grant_id: str | None = Field(default=None, min_length=32, max_length=32)
-    max_hops: int = Field(default=4, ge=1, le=8)
+    max_hops: int = Field(default=DEFAULT_CITEDESK_QUERY_MAX_HOPS, ge=1, le=8)
 
 
 class CiteDeskQueryPrepareRequest(BaseModel):
@@ -198,7 +295,7 @@ class CiteDeskQueryPrepareRequest(BaseModel):
     source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
     question: str = Field(..., min_length=1, max_length=4096)
     documents: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=100)
-    max_hops: int = Field(default=4, ge=1, le=8)
+    max_hops: int = Field(default=DEFAULT_CITEDESK_QUERY_MAX_HOPS, ge=1, le=8)
 
 
 class PolicyResolveRequest(BaseModel):
@@ -245,7 +342,14 @@ class CiteDeskEvidenceRequest(BaseModel):
     source_family_id: str = Field(..., min_length=1, max_length=256)
     as_of: str = Field(..., min_length=1, max_length=128)
     documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
-    claims: list[dict[str, Any]] = Field(..., max_length=1000)
+    claims: list[dict[str, Any]] = Field(
+        ...,
+        max_length=1000,
+        description=(
+            "At most 2,000,000 canonical UTF-8 bytes total; each claim text "
+            "is at most 16,000 bytes and each citations array at most 50 items."
+        ),
+    )
     evaluation_grant_id: str = Field(..., min_length=32, max_length=32)
     retention_grant_id: str = Field(..., min_length=32, max_length=32)
     retention_until: str = Field(..., min_length=1, max_length=128)
@@ -257,7 +361,14 @@ class CiteDeskEvidencePrepareRequest(BaseModel):
     source_family_id: str = Field(..., min_length=1, max_length=256)
     as_of: str = Field(..., min_length=1, max_length=128)
     documents: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
-    claims: list[dict[str, Any]] = Field(..., max_length=1000)
+    claims: list[dict[str, Any]] = Field(
+        ...,
+        max_length=1000,
+        description=(
+            "At most 2,000,000 canonical UTF-8 bytes total; each claim text "
+            "is at most 16,000 bytes and each citations array at most 50 items."
+        ),
+    )
     retention_until: str = Field(..., min_length=1, max_length=128)
 
 
@@ -275,7 +386,8 @@ def make_router(
     dep = tenant_dep or _default_tenant
 
     async def registered_source_binding(
-        req, owner: str, request: Request, documents: list[dict[str, Any]]
+        req, owner: str, request: Request, documents: list[dict[str, Any]],
+        *, require_source_authorization: bool = True,
     ) -> dict[str, str] | None:
         """Bind hosted custom CiteDesk inputs to an active registered family member."""
         family_id = getattr(req, "source_family_id", None)
@@ -300,21 +412,20 @@ def make_router(
         source_digest = source_snapshot_digest(normalized)
         member = next(
             (
-                item for item in (family or {}).get("members", [])
-                if item.get("product") == "citedesk"
+                item for item in (family or {}).get("source_authorization", {}).get("sources", [])
+                if item.get("source_ref") == source_ref
+                and item.get("source_sha256") == source_digest
             ),
             None,
         )
         if (
             family is None
             or family.get("status") != "active"
-            or member is None
-            or member.get("source_ref") != source_ref
-            or member.get("source_sha256") != source_digest
+            or (require_source_authorization and member is None)
         ):
             raise HTTPException(
                 status_code=403,
-                detail="CiteDesk documents do not match an active registered source-family member",
+            detail="CiteDesk documents do not match an active authorized source-family binding",
             )
         return {
             "source_family_id": family_id,
@@ -334,6 +445,7 @@ def make_router(
                     sort_keys=True,
                     separators=(",", ":"),
                     ensure_ascii=False,
+                    allow_nan=False,
                 ).encode("utf-8")
                 if len(claims_bytes) > MAX_EVALUATION_CLAIMS_BYTES:
                     raise ValueError(
@@ -408,6 +520,8 @@ def make_router(
         if (
             req.documents is None
             and req.question == load_default_question()
+            and req.max_hops == DEFAULT_CITEDESK_QUERY_MAX_HOPS
+            and req.source_family_id is None
             and req.source_ref is None
             and req.evaluation_grant_id is None
         ):
@@ -489,6 +603,7 @@ def make_router(
     @api.post(
         "/query/prepare",
         responses={
+            **CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES,
             200: {
                 "headers": {
                     "Cache-Control": {
@@ -515,7 +630,9 @@ def make_router(
             _require_tenant_match(request, req.tenant_id, owner)
         documents = query_snapshot(req)
         family_binding = (
-            await registered_source_binding(req, owner, request, documents)
+            await registered_source_binding(
+                req, owner, request, documents, require_source_authorization=False
+            )
             if req.documents is not None
             else None
         )
@@ -536,6 +653,7 @@ def make_router(
     @api.post(
         "/query",
         responses={
+            **CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES,
             200: {
                 "headers": {
                     "Cache-Control": {
@@ -572,7 +690,10 @@ def make_router(
                 result["source_family_id"] = req.source_family_id
         return result
 
-    @api.post("/policy/resolve/prepare", responses=PREPARATION_RESPONSES)
+    @api.post(
+        "/policy/resolve/prepare",
+        responses={**PREPARATION_RESPONSES, **CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES},
+    )
     async def prepare_policy_resolution(
         req: PolicyResolvePrepareRequest,
         request: Request,
@@ -584,7 +705,7 @@ def make_router(
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
         family_binding = await registered_source_binding(
-            req, owner, request, req.documents
+            req, owner, request, req.documents, require_source_authorization=False
         )
         scope = {"topic": req.topic, "as_of": req.as_of, "case_id": req.case_id}
         if family_binding is not None:
@@ -601,7 +722,10 @@ def make_router(
             "source_family_id": req.source_family_id,
         }
 
-    @api.post("/policy/resolve", responses=EXACT_EVALUATION_RESPONSES)
+    @api.post(
+        "/policy/resolve",
+        responses={**EXACT_EVALUATION_RESPONSES, **CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES},
+    )
     async def resolve_governing_policy(
         req: PolicyResolveRequest,
         request: Request,
@@ -646,7 +770,10 @@ def make_router(
                 resolved["source_family_id"] = req.source_family_id
         return resolved
 
-    @api.post("/verify/prepare", responses=PREPARATION_RESPONSES)
+    @api.post(
+        "/verify/prepare",
+        responses={**PREPARATION_RESPONSES, **CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES},
+    )
     async def prepare_grounding_verification(
         req: VerifyGroundingPrepareRequest,
         request: Request,
@@ -658,7 +785,7 @@ def make_router(
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
         family_binding = await registered_source_binding(
-            req, owner, request, req.documents
+            req, owner, request, req.documents, require_source_authorization=False
         )
         scope = {"claims": req.claims}
         if family_binding is not None:
@@ -674,7 +801,10 @@ def make_router(
             "source_family_id": req.source_family_id,
         }
 
-    @api.post("/verify", responses=EXACT_EVALUATION_RESPONSES)
+    @api.post(
+        "/verify",
+        responses={**EXACT_EVALUATION_RESPONSES, **CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES},
+    )
     async def verify_grounding(
         req: VerifyGroundingRequest,
         request: Request,
@@ -710,8 +840,11 @@ def make_router(
                 result["source_family_id"] = req.source_family_id
         return result
 
-    @api.post("/evidence/prepare", responses=HOSTED_PURPOSE_RESPONSE)
-    def prepare_persisted_evidence(
+    @api.post(
+        "/evidence/prepare",
+        responses={**PREPARATION_RESPONSES, **CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES},
+    )
+    async def prepare_persisted_evidence(
         req: CiteDeskEvidencePrepareRequest,
         request: Request,
         response: Response,
@@ -723,6 +856,9 @@ def make_router(
         response.headers["Cache-Control"] = "no-store"
         try:
             documents = normalize_source_documents(req.documents)
+            await registered_source_binding(
+                req, owner, request, documents, require_source_authorization=False
+            )
             source_digest = source_snapshot_digest(documents)
             digest = evidence_authorization_digest(
                 source_ref=req.source_ref,
@@ -745,7 +881,10 @@ def make_router(
             "purpose_grants_required": ["evaluation", "retention"],
         }
 
-    @api.post("/evidence", responses=PERSISTED_EVIDENCE_RESPONSES)
+    @api.post(
+        "/evidence",
+        responses={**PERSISTED_EVIDENCE_RESPONSES, **CITEDESK_SNAPSHOT_BODY_LIMIT_RESPONSES},
+    )
     def persist_verified_evidence(
         req: CiteDeskEvidenceRequest,
         request: Request,
@@ -755,8 +894,15 @@ def make_router(
         if req.tenant_id is not None:
             _require_tenant_match(request, req.tenant_id, owner)
         response.headers["Cache-Control"] = "no-store"
-        if evidence_store is None or purpose_consents is None:
-            raise HTTPException(status_code=503, detail="CiteDesk evidence storage is not configured")
+        if (
+            evidence_store is None
+            or purpose_consents is None
+            or not evidence_store.encryption_ready
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail="CiteDesk evidence encryption is not configured",
+            )
         try:
             result = evidence_store.put(
                 owner,
@@ -792,8 +938,11 @@ def make_router(
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
-        if evidence_store is None:
-            raise HTTPException(status_code=503, detail="CiteDesk evidence storage is not configured")
+        if evidence_store is None or not evidence_store.encryption_ready:
+            raise HTTPException(
+                status_code=503,
+                detail="CiteDesk evidence decryption is not configured",
+            )
         record = evidence_store.load(owner, evidence_id)
         if record is None:
             raise HTTPException(status_code=404, detail="CiteDesk evidence not found")
@@ -814,7 +963,7 @@ def make_router(
             "verification": record["payload"]["verification"],
         }
 
-    @api.delete("/evidence/{evidence_id}", responses=HOSTED_PURPOSE_RESPONSE)
+    @api.delete("/evidence/{evidence_id}", responses=CITEDESK_DELETE_RESPONSES)
     def purge_persisted_evidence(
         evidence_id: str,
         request: Request,
@@ -830,7 +979,7 @@ def make_router(
         return {"tenant_id": owner if _is_auth_enforced(request) else None,
                 "evidence_id": evidence_id, "purged": True}
 
-    @api.post("/evidence/retention/purge", responses=HOSTED_PURPOSE_RESPONSE)
+    @api.post("/evidence/retention/purge", responses=CITEDESK_RETENTION_PURGE_RESPONSES)
     def purge_expired_persisted_evidence(
         request: Request,
         response: Response,

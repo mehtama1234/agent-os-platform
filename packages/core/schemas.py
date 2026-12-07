@@ -11,6 +11,7 @@ from pydantic import (
 )
 
 Product = Literal["forgeproof", "vaultops", "citedesk", "scottystudio"]
+MAX_TITO_TOKEN_COUNT = 131_072
 Status = Literal[
     "clarifying",
     "planning",
@@ -111,10 +112,12 @@ class CaptureLineage(BaseModel):
 
 class TITOTurn(BaseModel):
     model_config = ConfigDict(strict=True)
-    prompt_token_ids: list[NonNegativeInt]
-    output_token_ids: list[NonNegativeInt] = Field(min_length=1)
-    sampling_logprobs: list[FiniteFloat]
-    action_loss_mask: list[Literal[0, 1]]
+    prompt_token_ids: list[NonNegativeInt] = Field(max_length=MAX_TITO_TOKEN_COUNT)
+    output_token_ids: list[NonNegativeInt] = Field(
+        min_length=1, max_length=MAX_TITO_TOKEN_COUNT
+    )
+    sampling_logprobs: list[FiniteFloat] = Field(max_length=MAX_TITO_TOKEN_COUNT)
+    action_loss_mask: list[Literal[0, 1]] = Field(max_length=MAX_TITO_TOKEN_COUNT)
     extends_prev_turn: bool = False
     policy_version: NonNegativeInt | None = None
     lineage: CaptureLineage | None = None

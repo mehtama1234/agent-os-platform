@@ -7,12 +7,16 @@ result is local software evidence only; it cannot qualify hosted operations.
 from __future__ import annotations
 
 import argparse
+import copy
 from datetime import datetime, timezone
 import hashlib
+import importlib.metadata
 import json
 import os
+import platform
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -42,6 +46,8 @@ STAGES = (
     (
         "consent_withdrawal_retention_and_restore",
         "tests/unit/test_tito_retention.py",
+        "tests/unit/test_vaultops_retention_report.py",
+        "tests/unit/test_retention_run_report_verifier.py",
         "tests/unit/test_backup_verification.py",
         "tests/integration/test_purpose_consent.py",
         "tests/integration/test_api.py::test_hosted_citedesk_query_requires_live_exact_snapshot_grant",
@@ -55,6 +61,39 @@ STAGES = (
         "tests/integration/test_vaultops_releases.py",
     ),
 )
+EXPECTED_STAGE_NAMES = (
+    "fresh_offline_schema_sqlite",
+    "fresh_offline_schema_postgresql",
+    "hosted_route_matrix_staging",
+    "hosted_route_matrix_production",
+    "tenant_retention_inventory",
+    "tito_request_contract",
+    "m4_field_evidence_contract",
+    "runner_receipt_contract",
+    "source_import_and_provisioning",
+    "slo_kill_and_pilot_smoke",
+    "consent_withdrawal_retention_and_restore",
+    "pilot_preflight_dry_run",
+)
+EXPECTED_STAGE_SCOPES = {
+    "fresh_offline_schema_sqlite": ("fresh offline Alembic DDL rendering", "sqlite"),
+    "fresh_offline_schema_postgresql": ("fresh offline Alembic DDL rendering", "postgresql"),
+    "hosted_route_matrix_staging": ("live OpenAPI and checked-in contract parity", "staging"),
+    "hosted_route_matrix_production": ("live OpenAPI and checked-in contract parity", "production"),
+    "tenant_retention_inventory": (
+        "registered tenant tables", "immutable-guarded stores", "retention inventory"
+    ),
+    "tito_request_contract": (
+        "TITO capture schemas", "training source manifest", "outcome reference", "OpenAPI contract"
+    ),
+    "m4_field_evidence_contract": (
+        "signed field packet schema", "external trusted keys", "artifact digest and role verification"
+    ),
+    **{stage[0]: tuple(stage[1:]) for stage in STAGES},
+    "pilot_preflight_dry_run": ("scripts/pilot_smoke.py --mode dry-run",),
+}
+if tuple(EXPECTED_STAGE_SCOPES) != EXPECTED_STAGE_NAMES:
+    raise RuntimeError("M4 stage names and canonical stage scopes are inconsistent")
 SUMMARY = re.compile(r"(?P<summary>(?:\d+ (?:passed|failed|error|skipped|xfailed|xpassed|warning)s?[, ]*)+)")
 EXTERNAL_GATES = (
     {
@@ -136,7 +175,7 @@ def _safe_test_environment() -> dict[str, str]:
     env = {
         key: value
         for key, value in os.environ.items()
-        if key in {"PATH", "PYTHONPATH", "VIRTUAL_ENV", "TMPDIR", "TEMP", "LANG", "LC_ALL"}
+        if key in {"PATH", "VIRTUAL_ENV", "TMPDIR", "TEMP", "LANG", "LC_ALL"}
     }
     # Keep this rehearsal offline from customer/provider state even when the
     # invoking shell has production credentials configured.
@@ -160,11 +199,115 @@ def _git_value(*args: str) -> str:
     return result.stdout.strip()
 
 
+def _git_bytes(*args: str) -> bytes:
+    result = subprocess.run(
+        ["git", *args], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        check=True,
+    )
+    return result.stdout
+
+
+def _untracked_source_entries() -> list[dict[str, str | int]]:
+    entries = []
+    for raw_path in _git_bytes(
+        "ls-files", "--others", "--exclude-standard", "-z"
+    ).split(b"\0"):
+        if not raw_path:
+            continue
+        relative = Path(os.fsdecode(raw_path))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise RuntimeError("Git returned an invalid untracked source path")
+        path = ROOT / relative
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode):
+            kind = "symlink"
+            content = os.fsencode(os.readlink(path))
+            content_sha256 = _sha256(content)
+        elif stat.S_ISREG(info.st_mode):
+            kind = "file"
+            hasher = hashlib.sha256()
+            with path.open("rb") as source:
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    hasher.update(chunk)
+            content_sha256 = hasher.hexdigest()
+        else:
+            raise RuntimeError("Untracked source path is not a regular file or symlink")
+        entries.append(
+            {
+                "path": relative.as_posix(),
+                "kind": kind,
+                "mode": stat.S_IMODE(info.st_mode),
+                "content_sha256": content_sha256,
+            }
+        )
+    return sorted(entries, key=lambda entry: entry["path"])
+
+
+def _workspace_snapshot_sha256(commit: str, branch: str, workspace_state: dict) -> str:
+    payload = {
+        "repository_commit": commit,
+        "branch": branch,
+        "worktree_dirty": workspace_state["worktree_dirty"],
+        "git_status_sha256": workspace_state["git_status_sha256"],
+        "tracked_diff_sha256": workspace_state["tracked_diff_sha256"],
+        "untracked_file_count": workspace_state["untracked_file_count"],
+        "untracked_files_sha256": workspace_state["untracked_files_sha256"],
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return _sha256(canonical.encode("utf-8"))
+
+
+def _workspace_state(*, commit: str, branch: str) -> dict:
+    """Hash tracked and untracked source state without copying source into the receipt."""
+    status = _git_bytes(
+        "status", "--porcelain=v1", "-z", "--untracked-files=all",
+        "--ignore-submodules=none",
+    )
+    tracked_diff = _git_bytes(
+        "diff", "--no-ext-diff", "--no-textconv", "--binary",
+        "--submodule=diff", "HEAD", "--",
+    )
+    untracked = _untracked_source_entries()
+    untracked_canonical = json.dumps(
+        untracked, sort_keys=True, separators=(",", ":")
+    )
+    state = {
+        "worktree_dirty": bool(status),
+        "git_status_sha256": _sha256(status),
+        "tracked_diff_sha256": _sha256(tracked_diff),
+        "untracked_file_count": len(untracked),
+        "untracked_files_sha256": _sha256(untracked_canonical.encode("utf-8")),
+    }
+    state["source_snapshot_sha256"] = _workspace_snapshot_sha256(
+        commit, branch, state
+    )
+    return state
+
+
 def _schema_heads() -> list[str]:
     code, stdout, _stderr = _run([sys.executable, "-m", "alembic", "heads"], _safe_test_environment(), timeout=60)
     if code != 0:
         raise RuntimeError("Unable to determine Alembic schema heads")
     return sorted(line.split()[0] for line in stdout.splitlines() if line.strip())
+
+
+def _toolchain_fingerprint() -> dict[str, str]:
+    """Return a credential-free fingerprint of inputs that affect execution."""
+    lockfile = ROOT / "uv.lock"
+    if not lockfile.is_file():
+        raise RuntimeError("M4 rehearsal requires the checked-in uv.lock")
+    installed = sorted(
+        f"{distribution.metadata.get('Name', '').lower()}=={distribution.version}"
+        for distribution in importlib.metadata.distributions()
+        if distribution.metadata.get("Name")
+    )
+    return {
+        "python_implementation": platform.python_implementation(),
+        "python_version": platform.python_version(),
+        "project_manifest_sha256": _sha256((ROOT / "pyproject.toml").read_bytes()),
+        "lockfile_sha256": _sha256(lockfile.read_bytes()),
+        "installed_distributions_sha256": _sha256("\n".join(installed).encode("utf-8")),
+    }
 
 
 def _protected_output_path(value: Path) -> Path:
@@ -214,17 +357,45 @@ def _stage_record(
     }
 
 
-def build_rehearsal_report(*, commit: str, branch: str, heads: list[str], stages: list[dict]) -> dict:
+def build_rehearsal_report(
+    *,
+    commit: str,
+    branch: str,
+    heads: list[str],
+    stages: list[dict],
+    expected_stage_names: tuple[str, ...] | None = None,
+    toolchain: dict[str, str] | None = None,
+    workspace_state: dict | None = None,
+) -> dict:
+    actual_stage_names = tuple(
+        stage.get("name") if isinstance(stage, dict) else None for stage in stages
+    )
+    expected_names = EXPECTED_STAGE_NAMES
+    if expected_stage_names is not None and tuple(expected_stage_names) != EXPECTED_STAGE_NAMES:
+        raise ValueError("M4 rehearsal cannot override the canonical stage inventory")
+    stage_inventory_complete = bool(expected_names) and actual_stage_names == expected_names
+    workspace_state = workspace_state or _workspace_state(commit=commit, branch=branch)
     report = {
-        "format": "agent-os-m4-synthetic-rehearsal/v2",
+        "format": "agent-os-m4-synthetic-rehearsal/v5",
         "mode": "repo_synthetic_only",
         "repository_commit": commit,
         "branch": branch,
-        "alembic_heads": heads,
-        "stages": stages,
-        "repo_synthetic_status": "pass" if all(stage["status"] == "pass" for stage in stages) else "fail",
+        "workspace_state": copy.deepcopy(workspace_state),
+        "toolchain": dict(toolchain or _toolchain_fingerprint()),
+        "alembic_heads": list(heads),
+        "expected_stage_names": list(expected_names),
+        "stages": copy.deepcopy(stages),
+        "repo_synthetic_status": (
+            "pass"
+            if stage_inventory_complete
+            and all(
+                isinstance(stage, dict) and stage.get("status") == "pass"
+                for stage in stages
+            )
+            else "fail"
+        ),
         "hosted_field_readiness": "not_assessed",
-        "external_gates": [dict(gate) for gate in EXTERNAL_GATES],
+        "external_gates": copy.deepcopy(EXTERNAL_GATES),
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     canonical = json.dumps(report, sort_keys=True, separators=(",", ":"))
@@ -238,11 +409,11 @@ def main() -> int:
     args = parser.parse_args()
     try:
         output = _protected_output_path(args.out)
-        if _git_value("status", "--porcelain"):
-            raise ValueError("M4 synthetic rehearsal requires a clean worktree")
         commit = _git_value("rev-parse", "HEAD")
         branch = _git_value("branch", "--show-current")
+        workspace_state = _workspace_state(commit=commit, branch=branch)
         heads = _schema_heads()
+        toolchain = _toolchain_fingerprint()
     except (OSError, subprocess.CalledProcessError, ValueError, RuntimeError) as exc:
         parser.error(str(exc))
 
@@ -264,7 +435,7 @@ def main() -> int:
                 f"fresh_offline_schema_{dialect}",
                 command,
                 env,
-                scope=["fresh offline Alembic DDL rendering", dialect],
+                scope=list(EXPECTED_STAGE_SCOPES[f"fresh_offline_schema_{dialect}"]),
             )
         )
     for hosted_environment in ("staging", "production"):
@@ -280,7 +451,32 @@ def main() -> int:
                 f"hosted_route_matrix_{hosted_environment}",
                 command,
                 env,
-                scope=["live OpenAPI and checked-in contract parity", hosted_environment],
+                scope=list(EXPECTED_STAGE_SCOPES[f"hosted_route_matrix_{hosted_environment}"]),
+            )
+        )
+    for name, module, scope in (
+        (
+            "tenant_retention_inventory",
+            "scripts.audit_retention_inventory",
+            list(EXPECTED_STAGE_SCOPES["tenant_retention_inventory"]),
+        ),
+        (
+            "tito_request_contract",
+            "scripts.audit_tito_request_contract",
+            list(EXPECTED_STAGE_SCOPES["tito_request_contract"]),
+        ),
+        (
+            "m4_field_evidence_contract",
+            "scripts.audit_m4_field_evidence_contract",
+            list(EXPECTED_STAGE_SCOPES["m4_field_evidence_contract"]),
+        ),
+    ):
+        stage_results.append(
+            _stage_record(
+                name,
+                [sys.executable, "-m", module],
+                env,
+                scope=list(EXPECTED_STAGE_SCOPES[name]),
             )
         )
     for stage in STAGES:
@@ -289,7 +485,7 @@ def main() -> int:
                 stage[0],
                 [sys.executable, "-m", "pytest", "-q", *stage[1:]],
                 env,
-                scope=list(stage[1:]),
+                scope=list(EXPECTED_STAGE_SCOPES[stage[0]]),
             )
         )
     stage_results.append(
@@ -297,19 +493,31 @@ def main() -> int:
             "pilot_preflight_dry_run",
             [sys.executable, "scripts/pilot_smoke.py", "--mode", "dry-run"],
             env,
-            scope=["scripts/pilot_smoke.py --mode dry-run"],
+            scope=list(EXPECTED_STAGE_SCOPES["pilot_preflight_dry_run"]),
         )
     )
     try:
-        if _git_value("rev-parse", "HEAD") != commit or _git_value("status", "--porcelain"):
-            raise RuntimeError("Repository changed during the M4 synthetic rehearsal")
+        stage_names = tuple(stage.get("name") for stage in stage_results)
+        if stage_names != EXPECTED_STAGE_NAMES:
+            raise RuntimeError("M4 rehearsal did not execute its complete declared stage inventory")
+        if (
+            _git_value("rev-parse", "HEAD") != commit
+            or _git_value("branch", "--show-current") != branch
+            or _workspace_state(commit=commit, branch=branch) != workspace_state
+        ):
+            raise RuntimeError("Repository source state changed during the M4 synthetic rehearsal")
         if _schema_heads() != heads:
             raise RuntimeError("Alembic schema heads changed during the M4 synthetic rehearsal")
+        if _toolchain_fingerprint() != toolchain:
+            raise RuntimeError("Python toolchain or locked dependencies changed during the M4 synthetic rehearsal")
         report = build_rehearsal_report(
             commit=commit,
             branch=branch,
             heads=heads,
             stages=stage_results,
+            expected_stage_names=EXPECTED_STAGE_NAMES,
+            toolchain=toolchain,
+            workspace_state=workspace_state,
         )
         write_private_manifest(output, report)
     except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:

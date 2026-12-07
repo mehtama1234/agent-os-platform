@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from scripts.run_m4_synthetic_rehearsal import (
+    EXPECTED_STAGE_NAMES,
     ROOT,
     _protected_output_path,
     _safe_test_environment,
@@ -15,12 +16,15 @@ from scripts.run_m4_synthetic_rehearsal import (
 
 
 def test_rehearsal_report_binds_results_and_keeps_external_gates_open():
-    stage = {"name": "synthetic", "status": "pass", "output_sha256": "a" * 64}
+    stages = [
+        {"name": name, "status": "pass", "output_sha256": "a" * 64}
+        for name in EXPECTED_STAGE_NAMES
+    ]
     report = build_rehearsal_report(
         commit="b" * 40,
         branch="pilot/test",
         heads=["c" * 12],
-        stages=[stage],
+        stages=stages,
     )
     digest_input = dict(report)
     digest = digest_input.pop("evidence_sha256")

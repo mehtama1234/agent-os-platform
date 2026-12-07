@@ -6,9 +6,20 @@ The [production north star and execution roadmap](PRODUCTION-NORTH-STAR-AND-EXEC
 
 For the first externally verified study, complete the [M5 study report template](VAULTOPS-M5-STUDY-REPORT-TEMPLATE.md) alongside the API's blinded comparison export. The API report is not by itself the complete M5 evidence packet: it does not establish a deterministic baseline run, reversal window, error-family accounting, full eligible-attempt cost, hosted operational rehearsals, or the continue/stop decision.
 
+The economics report and handoff keep `external_m5_acceptance:
+not_established`; only independent review of real partner-authorized evidence
+can clear it. Synthetic fixtures and local digest reconciliation cannot clear
+the M5 gate.
+
 When finance outcomes have been adjudicated, reconcile the protected study
 export and cost ledger with
 `python3 -m scripts.verify_vaultops_economics_handoff --study-export STUDY_EXPORT.json --ledger COST_LEDGER.json --output HANDOFF.json`.
+The study export and ledger must be regular mode-0600 files outside the
+repository and no larger than 16 MiB. The handoff output must be a new
+mode-0600 file outside the repository; the command refuses to overwrite it.
+Duplicate JSON keys, non-finite constants, and excessive nesting are rejected.
+Standard output contains only the handoff status and report digest, so keep the
+output file in the approved protected evidence store.
 The command requires one active finance receipt per enrolled case and one cost
 ledger row per source-eligible case. Attested omitted rows are included in the
 denominator and must be labeled `not_verified`; enrolled outcomes must match
@@ -51,7 +62,9 @@ Record the deployment revision, synthetic tenant, threshold set, receiver identi
 1. Define the eligible population, cutoff timestamps, existing-workflow routing, and the support and finance timing protocol before opening the study.
 2. Export all eligible support and billing rows, including ordinary matches, unresolved cases, failures, and pending refunds. Keep the original files in the tenant’s controlled evidence store.
 3. Open **VaultOps → Pilot comparison**, upload both exports and the protocol, and enroll the cohort. The enrollment digest binds the source contents and tenant. Repeating the same request is idempotent. A changed request with the same study ID is rejected.
-4. Before sealing, the separately configured `VAULTOPS_COHORT_SOURCE_OWNERS` operator posts `POST /v1/vaultops/studies/{study_id}/source-coverage`. Supply the source query digest, protected evidence-manifest digest, source window and cutoff, source-eligible count, `selection_method: "consecutive"`, and every post-eligibility omission reason count. Omission counts must equal eligible minus enrolled cases. This records the named owner's attestation; it does not verify the source query or prove complete consecutive selection.
+4. Before sealing, the separately configured `VAULTOPS_COHORT_SOURCE_OWNERS` operator posts `POST /v1/vaultops/studies/{study_id}/source-coverage`. Supply the source query and protected evidence-manifest digests, source window and cutoff, ordered opaque SHA-256 identities for every source-eligible case, and every omitted eligible identity grouped under one predeclared reason. The API binds this identity-level list to the exact study snapshot, requires the enrolled set to be its prefix, and requires omission identities to partition the remaining eligible cases. This records the named owner's attestation; it does not authenticate the owner or verify the source query, order, eligibility rule, or provider completeness.
+   Record coverage before any routing reviewer submits a judgment. A valid legacy count-only attestation can be replaced with this identity-bound form before review begins. If the stored legacy record fails its original digest or shape checks, stop and request owner review; do not overwrite it or infer missing identities.
+   Once identity-bound coverage is stored, it is immutable for the study. A changed eligible list or order requires a new study ID and fresh routing and finance lineage.
 5. Use **View pilot telemetry** to check that evidence opens, judgments, seals, exports, and rejected requests are moving as expected. Tenant SLO data is available at `GET /v1/platform/slo`: it reports recent request counts, 5xx rates, latency aggregates, configured operational thresholds, and webhook delivery status. When an approved receiver is configured, the worker sends signed firing and resolution events and retries transient failures through its durable outbox. Delivery is at least once; it does not confirm human acknowledgement or a staffed on-call response. Follow the [SLO alert and incident rehearsal](#slo-alert-and-incident-rehearsal) before enabling a tenant.
 6. Ask the independent reviewer to inspect every enrolled case. The reviewer sees the source evidence and records a routing judgment and reason without seeing the two workflow predictions.
 7. Reconcile any reviewer correction before the coordinator seals. Hosted sealing requires a valid source-coverage attestation and a coordinator distinct from its owner. Seal with a reason after the planned window. The derived export contains no support or billing rows and is safe to place in the pilot evidence store.

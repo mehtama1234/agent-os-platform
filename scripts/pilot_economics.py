@@ -7,10 +7,13 @@ not verify source evidence, adjudicator independence, or cohort completeness.
 from __future__ import annotations
 
 import argparse
+import os
 import hashlib
 import json
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
+import stat
+import sys
 from typing import Any
 
 
@@ -31,6 +34,75 @@ OUTCOMES = ("verified", "unresolved", "reversed", "not_verified")
 CENT = Decimal("0.01")
 MAX_CASES = 128
 MAX_AMOUNT_USD = Decimal("1000000000000.00")
+MAX_INPUT_BYTES = 4 * 1024 * 1024
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("JSON object contains duplicate keys")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value: str):
+    raise ValueError(f"JSON constant {value} is unsupported")
+
+
+def _read_ledger(path: Path) -> dict[str, Any]:
+    resolved = path.expanduser().resolve(strict=True)
+    if resolved.is_relative_to(ROOT):
+        raise ValueError("cost ledger must be outside the repository")
+    try:
+        with resolved.open("rb") as source:
+            metadata = os.fstat(source.fileno())
+            if not stat.S_ISREG(metadata.st_mode):
+                raise ValueError("cost ledger must be a regular file")
+            if stat.S_IMODE(metadata.st_mode) & 0o077:
+                raise ValueError("cost ledger permissions expose it to group or other users")
+            raw = source.read(MAX_INPUT_BYTES + 1)
+    except OSError as exc:
+        raise ValueError("cost ledger is unreadable") from exc
+    if len(raw) > MAX_INPUT_BYTES:
+        raise ValueError("cost ledger exceeds the 4 MiB limit")
+    try:
+        value = json.loads(
+            raw,
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_constant,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError):
+        raise ValueError("cost ledger is not strict UTF-8 JSON") from None
+    if not isinstance(value, dict):
+        raise ValueError("cost ledger must be a JSON object")
+    return value
+
+
+def _write_protected_report(report: dict[str, Any], path: Path) -> str:
+    target = path.expanduser().resolve()
+    if target.is_relative_to(ROOT):
+        raise ValueError("economics report must be outside the repository")
+    if not target.parent.is_dir():
+        raise ValueError("economics report parent must exist")
+    encoded = (json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    digest = hashlib.sha256(encoded).hexdigest()
+    descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.fchmod(descriptor, stat.S_IRUSR | stat.S_IWUSR)
+        with os.fdopen(descriptor, "wb") as output:
+            output.write(encoded)
+            output.flush()
+            os.fsync(output.fileno())
+    except Exception:
+        try:
+            os.close(descriptor)
+        except OSError:
+            pass
+        target.unlink(missing_ok=True)
+        raise
+    return digest
 
 
 def _reference(value: Any, field: str) -> str:
@@ -185,7 +257,8 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
         else None
     )
     return {
-        "format": "vaultops-cost-per-verified-resolution/v2",
+        "format": "vaultops-cost-per-verified-resolution/v3",
+        "external_m5_acceptance": "not_established",
         "study_id": study_id,
         "snapshot_sha256": snapshot_sha256,
         "ledger_sha256": ledger_sha256,
@@ -238,13 +311,19 @@ def calculate_report(payload: dict[str, Any]) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="Protected JSON cost ledger")
+    parser.add_argument("--report-out", required=True, type=Path, help="New protected report file")
     args = parser.parse_args()
     try:
-        payload = json.loads(args.input.read_text(encoding="utf-8"))
+        payload = _read_ledger(args.input)
         report = calculate_report(payload)
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        report_sha256 = _write_protected_report(report, args.report_out)
+    except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print(json.dumps(report, sort_keys=True, separators=(",", ":")))
+    print(
+        "economics_report_written"
+        f" report_sha256={report_sha256}"
+        " external_m5_acceptance=not_established"
+    )
     return 0
 
 

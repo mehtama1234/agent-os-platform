@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import json
+import hashlib
 
 import httpx
 from fastapi.testclient import TestClient
@@ -10,6 +12,36 @@ from apps.api.main import create_app
 from apps.api.tito_gateway import reset_gateway
 from apps.api.tito_proxy import HttpTitoProxy, ProviderIdentity
 from packages.plane2_verification.tito_gateway import InferenceCapabilities
+
+
+def _authorized_body(client, body):
+    prepared = client.post(
+        "/v1/tito/completions/prepare",
+        headers={"Authorization": "Bearer tenant-a-token-1234567890"},
+        json=body,
+    )
+    assert prepared.status_code == 200, prepared.text
+    source_sha256 = prepared.json()["source_sha256"]
+    grant_ids = {}
+    ledger = client.app.state.purpose_consents
+    for purpose in ("inference", "provider_processing", "retention"):
+        grant_id = hashlib.sha256(
+            f"{purpose}:{body['source_ref']}:{source_sha256}".encode()
+        ).hexdigest()[:32]
+        ledger.create(
+            body.get("tenant_id", "tenant-a"),
+            "fixture-owner",
+            {
+                "grant_id": grant_id,
+                "purpose": purpose,
+                "source_ref": body["source_ref"],
+                "source_sha256": source_sha256,
+                "agreement_ref": "synthetic-tito-recovery",
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=90),
+            },
+        )
+        grant_ids[f"{purpose}_grant_id"] = grant_id
+    return body | grant_ids
 
 
 def _adapter(attempts: list[str]) -> tuple[HttpTitoProxy, httpx.AsyncClient]:
@@ -61,6 +93,7 @@ def test_completion_retry_reuses_durable_upstream_identity_after_restart(tmp_pat
     access = {"tenant-a": "tenant-a-token-1234567890"}
     body = {
         "run_id": "completion-retry-run",
+        "source_ref": "completion-retry-source",
         "turn_index": 0,
         "policy_version": 1,
         "prompt_token_ids": [1, 2],
@@ -74,6 +107,7 @@ def test_completion_retry_reuses_durable_upstream_identity_after_restart(tmp_pat
         proxy, upstream_client = _adapter(attempts)
         clients.append(upstream_client)
         client.app.state.tito_proxy = proxy
+        body = _authorized_body(client, body)
         first = client.post(
             "/v1/tito/completions",
             headers={"Authorization": "Bearer tenant-a-token-1234567890"},
@@ -103,10 +137,15 @@ def test_completion_retry_reuses_durable_upstream_identity_after_restart(tmp_pat
         assert replay.status_code == 200, replay.text
         assert replay.json()["request_id"] == first.json()["request_id"]
         assert attempts_after_restart == []
+        changed_input = {
+            key: value for key, value in body.items()
+            if not key.endswith("_grant_id")
+        } | {"sampling_params": {"temperature": 0.5}}
+        changed_body = _authorized_body(client, changed_input)
         changed = client.post(
             "/v1/tito/completions",
             headers={"Authorization": "Bearer tenant-a-token-1234567890"},
-            json=body | {"sampling_params": {"temperature": 0.5}},
+            json=changed_body,
         )
         assert changed.status_code == 409
     async def close_clients():
@@ -160,16 +199,21 @@ def test_provider_error_body_is_redacted_from_client_response(tmp_path, monkeypa
     try:
         with TestClient(app) as client:
             client.app.state.tito_proxy = proxy
-            response = client.post(
-                "/v1/tito/completions",
-                headers={"Authorization": "Bearer tenant-a-token-1234567890"},
-                json={
+            body = _authorized_body(
+                client,
+                {
                     "run_id": "provider-error-run",
+                    "source_ref": "provider-error-source",
                     "turn_index": 0,
                     "policy_version": 1,
                     "prompt_token_ids": [1, 2],
                     "sampling_params": {"temperature": 0},
                 },
+            )
+            response = client.post(
+                "/v1/tito/completions",
+                headers={"Authorization": "Bearer tenant-a-token-1234567890"},
+                json=body,
             )
         assert response.status_code == 502
         assert leaked_value not in response.text

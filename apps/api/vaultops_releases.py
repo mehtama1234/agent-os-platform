@@ -132,6 +132,77 @@ def empty_state():
     )
 
 
+def valid_release_tombstone(document, *, record_id: str | None = None) -> bool:
+    """Return whether a release purge marker is a complete digest-only record."""
+    if not isinstance(document, dict):
+        return False
+    allowed_fields = {
+        "evaluation_id",
+        "tenant_id",
+        "status",
+        "payload_purged",
+        "payload_purged_at",
+        "purge_reason_code",
+        "release_payload_sha256",
+        "job_id_sha256",
+        "external_checkpoint_deletion",
+    }
+    evaluation_id = document.get("evaluation_id")
+    payload_digest = document.get("release_payload_sha256")
+    purge_time = document.get("payload_purged_at")
+    reason = document.get("purge_reason_code")
+    status = document.get("status")
+    if (
+        set(document) - allowed_fields
+        or type(document.get("payload_purged")) is not bool
+        or document["payload_purged"] is not True
+        or not isinstance(status, str)
+        or status not in {"purged", "revoked"}
+        or not isinstance(evaluation_id, str)
+        or len(evaluation_id) != 32
+        or any(char not in "0123456789abcdef" for char in evaluation_id)
+        or (record_id is not None and record_id != "release-" + evaluation_id)
+        or not isinstance(payload_digest, str)
+        or len(payload_digest) != 64
+        or any(char not in "0123456789abcdef" for char in payload_digest)
+        or not isinstance(reason, str)
+        or not reason
+        or len(reason) > 32
+        or not isinstance(purge_time, str)
+    ):
+        return False
+    tenant_id = document.get("tenant_id")
+    if tenant_id is not None and (not isinstance(tenant_id, str) or not tenant_id):
+        return False
+    job_digest = document.get("job_id_sha256")
+    if job_digest is not None and (
+        not isinstance(job_digest, str)
+        or len(job_digest) != 64
+        or any(char not in "0123456789abcdef" for char in job_digest)
+    ):
+        return False
+    external_deletion = document.get("external_checkpoint_deletion")
+    if external_deletion is not None and external_deletion != "not_verified":
+        return False
+    try:
+        parsed_time = datetime.fromisoformat(purge_time.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return parsed_time.tzinfo is not None and parsed_time.utcoffset() is not None
+
+
+def release_payload_is_purged(document, *, record_id: str) -> bool:
+    if "payload_purged" not in document:
+        return False
+    if type(document.get("payload_purged")) is not bool:
+        raise HTTPException(503, "Release record requires owner review")
+    if not document["payload_purged"]:
+        return False
+    if not valid_release_tombstone(document, record_id=record_id):
+        raise HTTPException(503, "Release tombstone requires owner review")
+    return True
+
+
 async def purge_expired_release_evaluations(
     engine,
     tenant_id: str,
@@ -215,8 +286,15 @@ async def purge_expired_release_evaluations(
         )).all()
         for row in rows:
             document = row.document
-            if isinstance(document, dict) and document.get("payload_purged"):
-                continue
+            if isinstance(document, dict) and "payload_purged" in document:
+                if type(document.get("payload_purged")) is not bool:
+                    invalid_evaluation_metadata += 1
+                    continue
+                if document["payload_purged"]:
+                    if valid_release_tombstone(document, record_id=row.id):
+                        continue
+                    invalid_evaluation_metadata += 1
+                    continue
             if not isinstance(document, dict):
                 invalid_evaluation_metadata += 1
                 continue
@@ -481,11 +559,39 @@ async def scrub_release_artifacts_for_job(journal, tenant_id: str, job_id: str, 
 
     invalidated_evaluations: dict[str, str] = {}
     private_identifiers = {job_id}
+    release_tombstones = []
     for row in rows:
         document = row.document
         if not isinstance(document, dict):
-            continue
-        refs = [document.get(name) for name in ("reference", "incumbent")]
+            raise RuntimeError("vaultops release record is malformed during job revocation")
+        if "payload_purged" in document:
+            if type(document.get("payload_purged")) is not bool:
+                raise RuntimeError("vaultops release purge marker is malformed")
+            if document["payload_purged"]:
+                if not valid_release_tombstone(document, record_id=row.id):
+                    raise RuntimeError("vaultops release tombstone is malformed")
+                continue
+        reference = document.get("reference")
+        incumbent = document.get("incumbent")
+        refs_to_check = [reference] + ([incumbent] if incumbent is not None else [])
+        if (
+            "incumbent" not in document
+            or not isinstance(document.get("evaluation_id"), str)
+            or not document.get("evaluation_id")
+            or not isinstance(reference, dict)
+            or any(
+                not isinstance(ref, dict)
+                or not isinstance(ref.get("job_id"), str)
+                or not ref.get("job_id")
+                or not isinstance(ref.get("checkpoint_id"), str)
+                or not ref.get("checkpoint_id")
+                or not isinstance(ref.get("sources"), list)
+                or any(not isinstance(source, str) or not source for source in ref["sources"])
+                for ref in refs_to_check
+            )
+        ):
+            raise RuntimeError("vaultops release lineage is malformed during job revocation")
+        refs = [reference, incumbent]
         matches = [ref for ref in refs if isinstance(ref, dict) and ref.get("job_id") == job_id]
         if not matches:
             continue
@@ -511,13 +617,7 @@ async def scrub_release_artifacts_for_job(journal, tenant_id: str, job_id: str, 
             "job_id_sha256": digest(job_id),
             "external_checkpoint_deletion": "not_verified",
         }
-        try:
-            await journal.save(tenant_id, row.id, row.revision, tombstone)
-        except Conflict:
-            current = await journal.load(tenant_id, row.id)
-            if current and current[1].get("payload_purged"):
-                continue
-            raise
+        release_tombstones.append((row.id, row.revision, tombstone))
 
     state_key = KEY
     for _ in range(3):
@@ -525,12 +625,23 @@ async def scrub_release_artifacts_for_job(journal, tenant_id: str, job_id: str, 
         if loaded is None:
             break
         revision, state = loaded
-        if not isinstance(state, dict):
-            break
+        if (
+            not isinstance(state, dict)
+            or type(state.get("revision")) is not int
+            or state.get("revision") != revision
+            or not isinstance(state.get("stack"), list)
+            or any(not isinstance(ref, dict) for ref in state["stack"])
+            or not isinstance(state.get("history"), list)
+            or any(not isinstance(event, dict) for event in state["history"])
+            or not isinstance(state.get("invalidations", []), list)
+            or any(
+                not isinstance(item, dict)
+                for item in state.get("invalidations", [])
+            )
+        ):
+            raise RuntimeError("vaultops routing state is malformed during job revocation")
         stack = state.get("stack", [])
         matching = [ref for ref in stack if isinstance(ref, dict) and ref.get("job_id") == job_id]
-        if not matching and not invalidated_evaluations:
-            break
         for ref in matching:
             evaluation_id = ref.get("evaluation_id")
             if isinstance(evaluation_id, str):
@@ -571,6 +682,29 @@ async def scrub_release_artifacts_for_job(journal, tenant_id: str, job_id: str, 
             break
         except Conflict:
             continue
+    else:
+        raise Conflict("vaultops routing state changed during all job revocation retries")
+
+    # Keep source identifiers available until routing history has been scrubbed.
+    # If a write fails partway through, the active release rows make the next
+    # pass able to reconstruct the complete private-identifier set.
+    for release_key, release_revision, tombstone in release_tombstones:
+        try:
+            await journal.save(
+                tenant_id, release_key, release_revision, tombstone
+            )
+        except Conflict:
+            current = await journal.load(tenant_id, release_key)
+            if (
+                current
+                and isinstance(current[1], dict)
+                and current[1].get("payload_purged") is True
+                and valid_release_tombstone(
+                    current[1], record_id=release_key
+                )
+            ):
+                continue
+            raise
 
 
 def eligible_release(ref, state):
@@ -790,7 +924,7 @@ def release_routes(
                 pass  # A retry raced the same immutable request ID.
             existing = await record(owner, key)
         version, attempt = existing
-        if attempt.get("payload_purged"):
+        if release_payload_is_purged(attempt, record_id=key):
             raise HTTPException(410, "Release evaluation payload was purged after retention expiry or source revocation")
         if attempt["intent"] != identity:
             raise HTTPException(409, "Evaluation ID belongs to another request")
@@ -874,7 +1008,8 @@ def release_routes(
     ):
         response.headers["Cache-Control"] = "no-store"
         evaluation = (await record(auth[0], "release-" + evaluation_id))[1]
-        if evaluation.get("payload_purged"):
+        record_id = "release-" + evaluation_id
+        if release_payload_is_purged(evaluation, record_id=record_id):
             raise HTTPException(410, "Release evaluation payload was purged after retention expiry or source revocation")
         return evaluation
 
@@ -887,7 +1022,10 @@ def release_routes(
                 503,
                 "Checkpoint promotion is disabled until purpose-specific consent is enforced",
             )
+        stored_state = await journal.load(owner, KEY)
         state = await state_for(owner)
+        if stored_state is not None and stored_state[0] != state.get("revision"):
+            raise HTTPException(409, "Refresh the release state before changing it")
         intent = digest([actor, body.model_dump()])
         for event in state["history"]:
             if event["request_id"] == body.request_id:
@@ -902,7 +1040,10 @@ def release_routes(
             raise HTTPException(409, "Refresh the release state before changing it")
         stack = state["stack"]
         if body.action == "promote":
-            _, evaluation = await record(owner, "release-" + body.target_id)
+            record_id = "release-" + body.target_id
+            _, evaluation = await record(owner, record_id)
+            if release_payload_is_purged(evaluation, record_id=record_id):
+                raise HTTPException(410, "Release evaluation payload was purged")
             ref = evaluation["reference"]
             if (
                 evaluation["status"] != "eligible"
@@ -959,11 +1100,11 @@ def release_routes(
                 active=state["stack"][-1]["evaluation_id"] if state["stack"] else None,
             )
         )
-        if revision:
-            await journal.save(owner, KEY, revision - 1, state)
+        if stored_state is not None:
+            await journal.save(owner, KEY, stored_state[0], state)
         else:
             try:
-                await journal.create(owner, KEY, state)
+                await journal.create(owner, KEY, state, revision=state["revision"])
             except IntegrityError as exc:
                 raise Conflict() from exc
         return state
@@ -1026,7 +1167,7 @@ def release_routes(
                     .where(
                         records.c.tenant == owner,
                         records.c.id == KEY,
-                        records.c.revision == state["revision"] - 1,
+                        records.c.revision == state["revision"],
                     )
                     .values(revision=records.c.revision)
                 )

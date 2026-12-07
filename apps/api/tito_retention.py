@@ -10,11 +10,16 @@ from sqlalchemy import select, update
 
 from packages.core.database import (
     set_tenant_context,
+    source_family_withdrawals,
     tito_provider_calls,
     tito_requests,
     tito_turns,
 )
-from .purpose_consent import purpose_consent_grants, purpose_consent_withdrawals
+from .purpose_consent import (
+    purpose_consent_grants,
+    purpose_consent_withdrawals,
+    purpose_grant_intent_matches,
+)
 
 
 _TITO_PURPOSES = {"inference", "provider_processing", "retention"}
@@ -73,6 +78,7 @@ async def _reconcile_pending_completion(
             ).scalar_one_or_none()
             if (
                 grant is None
+                or not purpose_grant_intent_matches(grant)
                 or grant["purpose"] != binding["purpose"]
                 or grant["source_ref"] != binding["source_ref"]
                 or grant["source_sha256"] != binding["source_sha256"]
@@ -279,6 +285,9 @@ async def purge_tito_turns_for_inactive_grants(
             ):
                 malformed = True
                 break
+            if record["status"] not in {"active", "withdrawn", "expired"}:
+                malformed = True
+                break
             records.append(record)
         if malformed:
             lineage_review += 1
@@ -366,6 +375,9 @@ async def purge_tito_turns_for_inactive_grants(
                 or record["source_ref"] != binding["source_ref"]
                 or record["source_sha256"] != binding["source_sha256"]
             ):
+                malformed = True
+                break
+            if record["status"] not in {"active", "withdrawn", "expired"}:
                 malformed = True
                 break
             if record["status"] in {"withdrawn", "expired"}:
@@ -555,6 +567,16 @@ async def purge_tito_turns_for_source_family(
     purged_at = current.astimezone(timezone.utc).isoformat()
     async with engine.begin() as connection:
         await set_tenant_context(connection, tenant_id)
+        withdrawal = await connection.execute(
+            select(source_family_withdrawals.c.source_family_id).where(
+                source_family_withdrawals.c.tenant_id == tenant_id,
+                source_family_withdrawals.c.source_family_id == source_family_id,
+            )
+        )
+        if withdrawal.scalar_one_or_none() is None:
+            raise ValueError(
+                "TITO family payload purge requires a durable source-family withdrawal"
+            )
         turn_rows = (
             await connection.execute(
                 select(tito_turns.c.run_id, tito_turns.c.turn_index, tito_turns.c.payload)

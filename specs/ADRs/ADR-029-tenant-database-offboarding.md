@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (database-only owner operation)
 - **Date:** 2026-12-05
-- **Related:** ADR-027, ADR-028
+- **Related:** ADR-027, ADR-028, ADR-116
 
 ## Context
 
@@ -27,7 +27,18 @@ Because several evidence stores intentionally have immutable delete triggers,
 the operation temporarily disables only their known delete guards within the
 same transaction and restores/verifies them before commit. A failure rolls back
 the row deletes and trigger changes. Never run apply on a live shared service;
-revoke tenant credentials and stop every database writer first.
+revoke tenant credentials and stop every database writer first. The explicit
+guard inventory includes the PostgreSQL append-only trigger for TITO training
+source tombstones, preserving no-reuse lineage during normal operation while
+allowing owner-approved full tenant erasure. Backup/restore verification reads
+the same inventory and refuses a restored database with a missing, disabled,
+or non-`BEFORE DELETE` guard before runtime-role validation passes. The
+protected recovery manifest records the guard count and inventory digest
+verified on both source and restored databases.
+Custody registration requires that current inventory digest and rejects a
+manifest produced before guard verification was recorded. The inventory also
+includes the immutable-delete guard on `scottystudio_run_tombstones`; otherwise
+tenant offboarding would fail while deleting the no-reuse lineage rows.
 
 ## Scope and limitations
 

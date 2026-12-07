@@ -16,21 +16,33 @@ from packages.core.database import (
     PilotDatabase,
     citedesk_evidence,
     source_family_registrations,
-    source_family_members,
     source_family_withdrawals,
 )
+from packages.plane3_flywheel.source_family_registry import source_family_source_authorized
 from packages.products.citedesk.corpus import VersionedCorpus, compute_sha256, parse_iso_timestamp
 from packages.products.citedesk.provenance import verify_claim_grounding
 from .purpose_consent import purpose_consent_grants as _purpose_consent_grants
 
 
 CITEDESK_EVIDENCE_VERSION = "citedesk-evidence.v2"
+MAX_CITEDESK_EVIDENCE_CLAIMS = 1000
+MAX_CITEDESK_EVIDENCE_CLAIM_TEXT_BYTES = 16_000
+MAX_CITEDESK_EVIDENCE_CITATIONS_PER_CLAIM = 50
+MAX_CITEDESK_EVIDENCE_CLAIMS_BYTES = 2_000_000
 
 
 def _canonical(value: Any) -> bytes:
     return json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
     ).encode("utf-8")
+
+
+def _identity_set_digest(values: Sequence[str]) -> str:
+    return hashlib.sha256(_canonical(sorted(values))).hexdigest()
 
 
 def normalize_source_documents(documents: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -79,12 +91,48 @@ def source_snapshot_digest(documents: Sequence[Mapping[str, Any]]) -> str:
     return hashlib.sha256(_canonical(normalize_source_documents(documents))).hexdigest()
 
 
+def normalize_evidence_claims(
+    claims: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Validate and normalize the claims accepted by prepare and persist paths."""
+    if not isinstance(claims, Sequence) or isinstance(claims, (str, bytes)):
+        raise ValueError("CiteDesk claims must be a sequence of objects")
+    if len(claims) > MAX_CITEDESK_EVIDENCE_CLAIMS:
+        raise ValueError(
+            f"a CiteDesk receipt may contain at most {MAX_CITEDESK_EVIDENCE_CLAIMS} claims"
+        )
+    normalized: list[dict[str, Any]] = []
+    for claim in claims:
+        if not isinstance(claim, Mapping):
+            raise ValueError("CiteDesk claims must be objects")
+        claim_text = claim.get("claim", "")
+        citations = claim.get("citations") or []
+        if (
+            not isinstance(claim_text, str)
+            or len(claim_text.encode("utf-8"))
+            > MAX_CITEDESK_EVIDENCE_CLAIM_TEXT_BYTES
+        ):
+            raise ValueError(
+                "each claim must contain at most 16 KB of text"
+            )
+        if (
+            not isinstance(citations, list)
+            or len(citations) > MAX_CITEDESK_EVIDENCE_CITATIONS_PER_CLAIM
+        ):
+            raise ValueError("each claim may contain at most 50 citations")
+        normalized.append(dict(claim))
+    if len(_canonical(normalized)) > MAX_CITEDESK_EVIDENCE_CLAIMS_BYTES:
+        raise ValueError("claim and citation evidence must be at most 2 MB")
+    return normalized
+
+
 def evidence_authorization_digest(
     *, source_ref: str, source_family_id: str, as_of: str,
     documents: Sequence[Mapping[str, Any]], claims: Sequence[Mapping[str, Any]],
     retention_until: str,
 ) -> str:
     """Digest every caller input that affects a persisted evidence artifact."""
+    normalized_claims = normalize_evidence_claims(claims)
     return hashlib.sha256(_canonical({
         "format": "citedesk-evidence-authorization.v1",
         "operation": "citedesk.evidence.persist",
@@ -92,7 +140,7 @@ def evidence_authorization_digest(
         "source_family_id": source_family_id,
         "as_of": parse_iso_timestamp(as_of).isoformat(),
         "documents": normalize_source_documents(documents),
-        "claims": list(claims),
+        "claims": normalized_claims,
         "retention_until": parse_iso_timestamp(retention_until).isoformat(),
     })).hexdigest()
 
@@ -131,19 +179,25 @@ def verify_temporal_claim_grounding(claims, documents, as_of: str) -> dict[str, 
 
 
 class CiteDeskEvidenceStore:
-    """Stores encrypted source+receipt payloads; metadata and hashes stay queryable."""
+    """Store encrypted evidence; keyless instances support purge and tombstones."""
 
-    def __init__(self, url: str, key: str | bytes, purpose_consents):
+    def __init__(self, url: str, key: str | bytes | None, purpose_consents):
+        if key == "":
+            key = None
         if isinstance(key, str):
             try:
                 key = base64.urlsafe_b64decode(key.encode("ascii"))
             except (ValueError, UnicodeError) as exc:
                 raise ValueError("CITEDESK_ARTIFACT_KEY must be URL-safe base64 for 32 key bytes") from exc
-        if not isinstance(key, bytes) or len(key) != 32:
+        if key is not None and (not isinstance(key, bytes) or len(key) != 32):
             raise ValueError("CITEDESK_ARTIFACT_KEY must encode exactly 32 key bytes")
-        self._cipher = AESGCM(key)
+        self._cipher = AESGCM(key) if key is not None else None
         self.database = PilotDatabase(url)
         self.purpose_consents = purpose_consents
+
+    @property
+    def encryption_ready(self) -> bool:
+        return self._cipher is not None
 
     @contextmanager
     def _transaction(self, tenant_id: str):
@@ -180,6 +234,8 @@ class CiteDeskEvidenceStore:
             return "consent_withdrawn"
         if grant.get("status") == "expired":
             return f"{purpose}_grant_expired"
+        if grant.get("status") == "invalid":
+            return f"{purpose}_grant_invalid"
         return "purpose_grant_mismatch"
 
     def put(
@@ -196,35 +252,37 @@ class CiteDeskEvidenceStore:
         retention_until: str,
         authorization_sha256: str | None = None,
     ) -> dict[str, Any]:
+        if self._cipher is None:
+            raise RuntimeError("CiteDesk evidence encryption is not configured")
         if not source_ref or len(source_ref) > 256:
             raise ValueError("source_ref must be non-empty and at most 256 chars")
         if not source_family_id or len(source_family_id) > 256:
             raise ValueError("source_family_id must be non-empty and at most 256 chars")
         normalized_docs = normalize_source_documents(documents)
-        if len(claims) > 1000:
-            raise ValueError("a CiteDesk receipt may contain at most 1000 claims")
-        for claim in claims:
-            if not isinstance(claim, Mapping):
-                raise ValueError("CiteDesk claims must be objects")
-            claim_text = claim.get("claim", "")
-            citations = claim.get("citations") or []
-            if not isinstance(claim_text, str) or len(claim_text.encode("utf-8")) > 16_000:
-                raise ValueError("each claim must contain at most 16 KB of text")
-            if not isinstance(citations, list) or len(citations) > 50:
-                raise ValueError("each claim may contain at most 50 citations")
-        if len(_canonical(list(claims))) > 2_000_000:
-            raise ValueError("claim and citation evidence must be at most 2 MB")
+        normalized_claims = normalize_evidence_claims(claims)
         digest = hashlib.sha256(_canonical(normalized_docs)).hexdigest()
         expected_authorization_digest = evidence_authorization_digest(
             source_ref=source_ref,
             source_family_id=source_family_id,
             as_of=as_of,
             documents=normalized_docs,
-            claims=claims,
+            claims=normalized_claims,
             retention_until=retention_until,
         )
         if authorization_sha256 != expected_authorization_digest:
             raise PermissionError("exact CiteDesk evidence operation digest is required")
+        # Avoid consuming grant-use receipts for a family that already has a
+        # durable withdrawal. The later locked check still closes the race
+        # where withdrawal commits after this early rejection check.
+        with self._transaction(tenant_id) as connection:
+            withdrawn = connection.execute(
+                select(source_family_withdrawals.c.withdrawal_sha256).where(
+                    source_family_withdrawals.c.tenant_id == tenant_id,
+                    source_family_withdrawals.c.source_family_id == source_family_id,
+                )
+            ).scalar_one_or_none()
+        if withdrawn is not None:
+            raise PermissionError("source family has been withdrawn")
         eval_grant = self._active_grant(
             self.purpose_consents, tenant_id, evaluation_grant_id,
             "evaluation", source_ref, expected_authorization_digest,
@@ -265,7 +323,9 @@ class CiteDeskEvidenceStore:
             raise PermissionError("active exact-purpose grants and audit retention are required")
 
         as_of_utc = parse_iso_timestamp(as_of).isoformat()
-        verification = verify_temporal_claim_grounding(claims, normalized_docs, as_of_utc)
+        verification = verify_temporal_claim_grounding(
+            normalized_claims, normalized_docs, as_of_utc
+        )
         evidence_id = secrets.token_hex(16)
         payload = {
             "schema_version": CITEDESK_EVIDENCE_VERSION,
@@ -279,7 +339,7 @@ class CiteDeskEvidenceStore:
             "evaluation_grant_id": evaluation_grant_id,
             "retention_grant_id": retention_grant_id,
             "documents": normalized_docs,
-            "claims": list(claims),
+            "claims": normalized_claims,
             "verification": verification,
         }
         receipt_digest = hashlib.sha256(_canonical(payload)).hexdigest()
@@ -311,18 +371,11 @@ class CiteDeskEvidenceStore:
             ).scalar_one_or_none()
             if withdrawn is not None:
                 raise PermissionError("source family has been withdrawn")
-            member = connection.execute(
-                select(source_family_members.c.source_ref).where(
-                    source_family_members.c.tenant_id == tenant_id,
-                    source_family_members.c.source_family_id == source_family_id,
-                    source_family_members.c.product == "citedesk",
-                    source_family_members.c.source_ref == source_ref,
-                    source_family_members.c.source_sha256 == digest,
-                )
-            ).scalar_one_or_none()
-            if member is None:
+            if not source_family_source_authorized(
+                connection, tenant_id, source_family_id, source_ref, digest
+            ):
                 raise PermissionError(
-                    "source snapshot does not match the registered CiteDesk family member"
+                    "source snapshot does not match the authorized exact family source"
                 )
             connection.execute(insert(citedesk_evidence).values(
                 tenant_id=tenant_id,
@@ -377,6 +430,8 @@ class CiteDeskEvidenceStore:
         }
 
     def load(self, tenant_id: str, evidence_id: str) -> dict[str, Any] | None:
+        if self._cipher is None:
+            raise RuntimeError("CiteDesk evidence decryption is not configured")
         with self._transaction(tenant_id) as connection:
             row = connection.execute(
                 select(citedesk_evidence).where(
@@ -450,15 +505,13 @@ class CiteDeskEvidenceStore:
                     source_family_withdrawals.c.source_family_id == record["source_family_id"],
                 )
             ).scalar_one_or_none()
-            exact_member = connection.execute(
-                select(source_family_members.c.source_ref).where(
-                    source_family_members.c.tenant_id == tenant_id,
-                    source_family_members.c.source_family_id == record["source_family_id"],
-                    source_family_members.c.product == "citedesk",
-                    source_family_members.c.source_ref == record["source_ref"],
-                    source_family_members.c.source_sha256 == record["source_sha256"],
-                )
-            ).scalar_one_or_none()
+            exact_member = source_family_source_authorized(
+                connection,
+                tenant_id,
+                record["source_family_id"],
+                record["source_ref"],
+                record["source_sha256"],
+            )
         if registered_family is None:
             self.purge(tenant_id, evidence_id, "source_family_unregistered")
             record["payload_ciphertext"] = None
@@ -471,7 +524,7 @@ class CiteDeskEvidenceStore:
             record["purged_reason"] = "source_family_withdrawn"
             record["unavailable_reason"] = "source_family_withdrawn"
             return record
-        if exact_member is None:
+        if not exact_member:
             record["payload_ciphertext"] = None
             record["unavailable_reason"] = "source_family_member_mismatch"
             return record
@@ -530,10 +583,9 @@ class CiteDeskEvidenceStore:
             "tenant_id": tenant_id,
             "mode": "apply" if apply else "dry_run",
             "candidate_count": len(candidates),
-            "candidate_ids_sha256": hashlib.sha256("\n".join(candidates).encode()).hexdigest(),
+            "candidate_ids_sha256": _identity_set_digest(candidates),
             "purged_count": len(purged),
-            "purged_ids_sha256": hashlib.sha256("\n".join(sorted(purged)).encode()).hexdigest(),
-            "evidence_ids": purged,
+            "purged_ids_sha256": _identity_set_digest(purged),
         }
 
     def purge_inactive_grants(
@@ -587,10 +639,9 @@ class CiteDeskEvidenceStore:
             "tenant_id": tenant_id,
             "mode": "apply" if apply else "dry_run",
             "candidate_count": len(candidate_ids),
-            "candidate_ids_sha256": hashlib.sha256("\n".join(candidate_ids).encode()).hexdigest(),
+            "candidate_ids_sha256": _identity_set_digest(candidate_ids),
             "purged_count": len(purged),
-            "purged_ids_sha256": hashlib.sha256("\n".join(sorted(purged)).encode()).hexdigest(),
-            "evidence_ids": purged,
+            "purged_ids_sha256": _identity_set_digest(purged),
         }
 
     def purge_for_grant(self, tenant_id: str, grant_id: str) -> int:

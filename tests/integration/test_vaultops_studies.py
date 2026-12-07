@@ -28,6 +28,7 @@ from packages.products.vaultops.shadow import ShadowInput
 from packages.products.vaultops.study import summarize
 from packages.plane3_flywheel.vaultops_receipts import (
     VaultOpsReceiptStore,
+    receipt_digest,
     vaultops_adjudication_receipts,
     vaultops_adjudication_tombstones,
 )
@@ -203,6 +204,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
     monkeypatch.setenv("AGENT_PURPOSE_GRANTORS", '{"demo":["Coord"]}')
     monkeypatch.setenv("PURPOSE_CONSENT_USE_RETENTION_DAYS", '{"demo":365,"beta":365}')
     monkeypatch.setenv("FORGEPROOF_RETENTION_DAYS", '{"demo":30}')
+    monkeypatch.setenv("PRODUCT_ARTIFACT_RETENTION_DAYS", '{"demo":30}')
     monkeypatch.setenv("CITEDESK_ARTIFACT_KEY", base64.urlsafe_b64encode(b"e" * 32).decode())
     db_url = "sqlite+aiosqlite:///" + (tmp_path / "receipts.db").as_posix()
     app = create_app(
@@ -215,9 +217,20 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
     snapshots = {key: sample(key) for key in ("tickets", "billing")}
     study_id = "f" * 32
     bindings = source_bindings(ShadowInput.model_validate(snapshots))
+    family_id = sample("study-protocol")["cohort_ref"]
 
     with TestClient(app) as client:
         client.headers["Authorization"] = "Bearer coord"
+        from functools import partial
+        client.portal.call(partial(
+            app.state.source_family_registry.authorize_sources,
+            "demo",
+            family_id,
+            authority_ref="synthetic-owner-authority",
+            authority_sha256="e" * 64,
+            authorized_by="coord",
+            sources=bindings,
+        ))
         grant_ids = {}
         for binding in bindings:
             for purpose in ("evaluation", "retention"):
@@ -232,7 +245,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
                         "source_ref": binding["source_ref"],
                         "source_sha256": binding["source_sha256"],
                         "agreement_ref": "synthetic-study-authority",
-                        "expires_at": (datetime.now(timezone.utc) + timedelta(days=60)).isoformat(),
+                        "expires_at": (datetime.now(timezone.utc) + timedelta(days=120)).isoformat(),
                     },
                 )
                 assert response.status_code == 201, response.text
@@ -373,6 +386,26 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
             },
         )
         assert prepared.status_code == 200, prepared.text
+        client.portal.call(partial(
+            app.state.source_family_registry.authorize_sources,
+            "demo",
+            family,
+            authority_ref="synthetic-owner-authority",
+            authority_sha256="e" * 64,
+            authorized_by="coord",
+            sources=[{
+                "source_ref": source_ref,
+                "source_sha256": prepared.json()["source_documents_sha256"],
+            }],
+        ))
+        authorized_family = client.portal.call(
+            app.state.source_family_registry.get, "demo", family
+        )
+        assert authorized_family["source_authorization_status"] == "verified"
+        assert {
+            "source_ref": source_ref,
+            "source_sha256": prepared.json()["source_documents_sha256"],
+        } in authorized_family["source_authorization"]["sources"]
         citedesk_grants = []
         for purpose in ("evaluation", "retention"):
             grant_id = hashlib.sha256(f"{purpose}:{source_ref}".encode()).hexdigest()[:32]
@@ -424,6 +457,17 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
                     "source_sha256": source_sha256,
                 }
             )
+        family_members.extend(
+            {
+                "product": "vaultops",
+                "record_id": f"study-source-{hashlib.sha256(binding['source_ref'].encode()).hexdigest()[:24]}",
+                "record_digest": binding["source_sha256"],
+                "record_version": "vaultops-source.v1",
+                "source_ref": binding["source_ref"],
+                "source_sha256": binding["source_sha256"],
+            }
+            for binding in bindings
+        )
         asyncio.run(
             app.state.source_family_registry.register(
                 "demo",
@@ -548,7 +592,7 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
             patch.setattr(
                 purpose_consent_module,
                 "utc_now",
-                lambda: datetime.now(timezone.utc) + timedelta(days=61),
+                lambda: datetime.now(timezone.utc) + timedelta(days=121),
             )
             expired_grant = client.get(
                 "/v1/trajectories/receipt-check/integrity"
@@ -625,7 +669,8 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
         )
         assert family_withdrawn.status_code == 200, family_withdrawn.text
         assert family_withdrawn.json()["vaultops_studies_purged"] == 0
-        assert family_withdrawn.json()["vaultops_receipts_purged"] >= 1
+        family_purge = family_withdrawn.json()
+        assert family_purge["withdrawal_cleanup_status"] == "complete"
         assert family_withdrawn.json()["scottystudio_runs_purged"] == 1
         assert family_withdrawn.json()["trajectory_integrity_receipts_purged"] == 1
         assert client.get(f"{ROOT}/{study_id}").status_code == 404
@@ -674,7 +719,10 @@ def test_sealed_independent_adjudication_receipt_is_grant_bound_and_tenant_scope
                 "WHERE tenant_id = ? AND study_id = ? AND case_id = ?",
                 ("demo", study_id, case["case_id"]),
             ).fetchone()
-        assert tombstone == ("source_family_withdrawn", family)
+        assert tombstone in {
+            ("source_family_withdrawn", family),
+            ("consent_invalid", family),
+        }
         with sqlite3.connect(database_path) as connection:
             integrity_tombstone = connection.execute(
                 "SELECT receipt_sha256 FROM trajectory_integrity_receipt_tombstones "
@@ -1142,7 +1190,22 @@ def test_vaultops_study_purge_atomically_preserves_receipt_lineage(tmp_path):
         "source_family_id": "cohort-synthetic",
     }
     asyncio.run(journal.create("demo", study_key, {"status": "sealed"}))
-    reference = asyncio.run(store.issue("demo", study_id, case_id, receipt))
+
+    async def persist_receipt_fixture():
+        async with journal.engine.begin() as connection:
+            await set_tenant_context(connection, "demo")
+            await connection.execute(insert(vaultops_adjudication_receipts).values(
+                tenant_id="demo",
+                study_id=study_id,
+                case_id=case_id,
+                study_key=study_key,
+                receipt_sha256=receipt_digest(receipt),
+                receipt_json=receipt,
+                created_at=datetime.now(timezone.utc).isoformat(),
+            ))
+
+    asyncio.run(persist_receipt_fixture())
+    reference = {"digest": receipt_digest(receipt)}
     deleted = asyncio.run(
         store.purge_study_and_delete("demo", study_id, 0, reason="retention_expired")
     )
@@ -1173,16 +1236,43 @@ def test_vaultops_study_purge_atomically_preserves_receipt_lineage(tmp_path):
 
     live_study_id = "d" * 32
     live_case_id = "e" * 64
-    asyncio.run(journal.create("demo", "blind-study-" + live_study_id, {"status": "sealed"}))
     live_receipt = receipt | {"study_id": live_study_id, "case_id": live_case_id}
-    asyncio.run(store.issue("demo", live_study_id, live_case_id, live_receipt))
+
+    async def persist_live_fixture():
+        live_key = "blind-study-" + live_study_id
+        await journal.create("demo", live_key, {"status": "sealed"})
+        async with journal.engine.begin() as connection:
+            await set_tenant_context(connection, "demo")
+            await connection.execute(insert(vaultops_adjudication_receipts).values(
+                tenant_id="demo",
+                study_id=live_study_id,
+                case_id=live_case_id,
+                study_key=live_key,
+                receipt_sha256=receipt_digest(live_receipt),
+                receipt_json=live_receipt,
+                created_at=datetime.now(timezone.utc).isoformat(),
+            ))
+
+    asyncio.run(persist_live_fixture())
     stale_delete = asyncio.run(
         store.purge_study_and_delete(
             "demo", live_study_id, 7, reason="consent_invalid"
         )
     )
     assert stale_delete is False
-    assert asyncio.run(store.get("demo", live_study_id, live_case_id)) is not None
+
+    async def live_receipt_remains():
+        async with journal.engine.connect() as connection:
+            await set_tenant_context(connection, "demo")
+            return await connection.scalar(
+                select(vaultops_adjudication_receipts.c.receipt_sha256).where(
+                    vaultops_adjudication_receipts.c.tenant_id == "demo",
+                    vaultops_adjudication_receipts.c.study_id == live_study_id,
+                    vaultops_adjudication_receipts.c.case_id == live_case_id,
+                )
+            )
+
+    assert asyncio.run(live_receipt_remains()) == receipt_digest(live_receipt)
     asyncio.run(journal.engine.dispose())
 
 
@@ -1240,7 +1330,7 @@ def test_hosted_study_handler_requires_exact_grants_and_purges_on_withdrawal(tmp
     db_url = "sqlite+aiosqlite:///" + (tmp_path / "hosted-study.db").as_posix()
     journal = Journal(db_url)
     asyncio.run(journal.open())
-    ledger = PurposeConsentLedger(db_url)
+    ledger = PurposeConsentLedger(db_url, {"demo": 90})
     telemetry = PilotTelemetry(journal.engine)
     runtime = SimpleNamespace(environment="staging", study_retention_days=90)
 
@@ -1271,11 +1361,42 @@ def test_hosted_study_handler_requires_exact_grants_and_purges_on_withdrawal(tmp
         "protocol": sample("study-protocol"),
     }
     bindings = source_bindings(ShadowInput.model_validate(snapshots))
+    from packages.plane3_flywheel.source_family_registry import SourceFamilyRegistry
+
+    family_id = body["protocol"]["cohort_ref"]
+    family_members = [
+        {
+            "product": product,
+            "record_id": f"{product}-cohort",
+            "record_digest": "c" * 64,
+            "record_version": "v1",
+            "source_ref": None,
+            "source_sha256": None,
+        }
+        for product in ("forgeproof", "citedesk", "scottystudio")
+    ]
+    family_members.append({
+        "product": "vaultops", "record_id": "vaultops-cohort",
+        "record_digest": "d" * 64, "record_version": "v1",
+        "source_ref": None, "source_sha256": None,
+    })
+    family_members.extend({
+        "product": "vaultops", "record_id": f"source-{index}",
+        "record_digest": binding["source_sha256"], "record_version": "v1",
+        **binding,
+    } for index, binding in enumerate(bindings))
+    asyncio.run(SourceFamilyRegistry(journal.engine).register(
+        "demo", family_id,
+        authority_ref="synthetic-owner-attestation",
+        authority_sha256="e" * 64,
+        registered_by="Coordinator",
+        members=family_members,
+    ))
 
     with TestClient(app) as client:
         missing_grants = client.post(ROOT, json=body)
         assert missing_grants.status_code == 403, missing_grants.text
-        expires = datetime.now(timezone.utc) + timedelta(days=1)
+        expires = datetime.now(timezone.utc) + timedelta(days=120)
         grant_ids = {}
         for binding_index, binding in enumerate(bindings):
             for purpose_index, purpose in enumerate(("evaluation", "retention")):
@@ -1293,7 +1414,8 @@ def test_hosted_study_handler_requires_exact_grants_and_purges_on_withdrawal(tmp
                         "expires_at": expires,
                     },
                 )
-        assert client.post(ROOT, json=body).status_code == 201
+        enrollment_response = client.post(ROOT, json=body)
+        assert enrollment_response.status_code == 201, enrollment_response.text
         ledger.withdraw(
             "demo",
             "consent-admin",

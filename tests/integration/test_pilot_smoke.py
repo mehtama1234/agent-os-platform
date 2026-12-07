@@ -29,6 +29,7 @@ def _valid_live_env(*, provider: str = "openai") -> dict[str, str]:
             }
         ),
         "VAULTOPS_STUDY_REVIEWERS": json.dumps({"acme": ["bob-reviewer"]}),
+        "VAULTOPS_COHORT_SOURCE_OWNERS": json.dumps({"acme": ["alice-coord"]}),
         "VAULTOPS_STUDY_RETENTION_DAYS": "90",
         "VAULTOPS_AUDIT_PAGE_SIZE": "100",
         "DATABASE_URL": "postgresql+asyncpg://agentos:super_secret_db_pass@db.internal:5432/agentos",

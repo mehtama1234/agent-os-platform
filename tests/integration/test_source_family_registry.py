@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -163,6 +164,108 @@ def test_source_family_registration_rejects_malformed_authority_and_members(tmp_
             await registry.register(
                 "tenant-a", "family-a", authority_ref="owner-record",
                 authority_sha256="a" * 64, registered_by="owner", members=_members()[:3],
+            )
+        await journal.engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_exact_source_anchor_extends_to_immutable_product_lineage(tmp_path):
+    async def scenario():
+        journal = Journal("sqlite+aiosqlite:///" + (tmp_path / "staged-family.db").as_posix())
+        await journal.open()
+        registry = SourceFamilyRegistry(journal.engine)
+        sources = [
+            {"source_ref": "billing/export-2", "source_sha256": "2" * 64},
+            {"source_ref": "tickets/export-1", "source_sha256": "1" * 64},
+        ]
+        anchor = await registry.authorize_sources(
+            "tenant-a",
+            "staged-family",
+            authority_ref="synthetic-owner-authority",
+            authority_sha256="a" * 64,
+            authorized_by="named-owner",
+            sources=sources,
+        )
+        assert anchor["status"] == "active"
+        assert anchor["source_authorization_status"] == "verified"
+        assert anchor["member_lineage_status"] == "verified"
+        assert anchor["members"] == []
+        assert anchor["source_authorization"]["sources"] == sources
+        unresolved = await registry.resolve_verified_records(
+            "tenant-a", "staged-family", []
+        )
+        assert unresolved["status"] == "unresolved"
+        assert unresolved["reason"] == "source_family_membership_incomplete"
+
+        members = [
+            {
+                "product": product,
+                "record_id": f"record-{product}",
+                "record_digest": hashlib.sha256(product.encode()).hexdigest(),
+                "record_version": "synthetic-v1",
+                "source_ref": None,
+                "source_sha256": None,
+            }
+            for product in ("forgeproof", "citedesk", "scottystudio")
+        ]
+        members.append({
+            "product": "vaultops",
+            "record_id": "study/case-1",
+            "record_digest": "3" * 64,
+            "record_version": "vaultops-adjudication.v1",
+            "source_ref": None,
+            "source_sha256": None,
+        })
+        members.extend(
+            {
+                "product": "vaultops",
+                "record_id": f"source-{index}",
+                "record_digest": source["source_sha256"],
+                "record_version": "vaultops-source.v1",
+                **source,
+            }
+            for index, source in enumerate(sources, start=1)
+        )
+        finalized = await registry.register(
+            "tenant-a",
+            "staged-family",
+            authority_ref="synthetic-owner-authority",
+            authority_sha256="a" * 64,
+            registered_by="named-owner",
+            members=members,
+        )
+        assert finalized["member_lineage_status"] == "verified"
+        assert finalized["source_authorization_status"] == "verified"
+        assert len(finalized["members"]) == 6
+        assert len(finalized["member_extensions"]) == 1
+        replay = await registry.register(
+            "tenant-a",
+            "staged-family",
+            authority_ref="synthetic-owner-authority",
+            authority_sha256="a" * 64,
+            registered_by="named-owner",
+            members=list(reversed(members)),
+        )
+        assert replay["membership_sha256"] == finalized["membership_sha256"]
+        assert len(replay["member_extensions"]) == 1
+
+        withdrawn = await registry.withdraw(
+            "tenant-a", "staged-family", withdrawn_by="named-owner", reason="withdraw synthetic family"
+        )
+        assert withdrawn["withdrawal"]["membership_sha256"] == finalized["membership_sha256"]
+        assert withdrawn["withdrawal_integrity_status"] == "verified"
+        with pytest.raises(SourceFamilyConflict, match="withdrawn"):
+            await registry.authorize_sources(
+                "tenant-a",
+                "staged-family",
+                authority_ref="synthetic-owner-authority",
+                authority_sha256="a" * 64,
+                authorized_by="named-owner",
+                sources=[
+                    {"source_ref": "new/export-1", "source_sha256": "4" * 64},
+                    {"source_ref": "new/export-2", "source_sha256": "5" * 64},
+                ],
             )
         await journal.engine.dispose()
 

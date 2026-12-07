@@ -46,27 +46,54 @@ source-system counts and reconciliation in the table below.
 
 Attach normalized source digests and the import manifest fingerprint. Record any mismatch between eligible, imported, adjudicated, and mature counts; explain every difference. A gap without a source-backed explanation makes the result inconclusive.
 
-The API can preserve a separate `source_coverage` attestation before sealing.
-The configured partner source-coverage owner records the source query digest,
-protected evidence-manifest digest, source window, eligible count, and reason
-counts for every post-eligibility omission. Omission counts must equal eligible
-cases minus enrolled cases, and the coordinator must be a different identity
-when sealing. The API labels this `attested_by`; it does not validate partner
-exports or independently prove query completeness, consecutive selection, or
-the claimed denominator. Keep the protected source evidence and independent
+The API preserves a separate `source_coverage` attestation before sealing. The
+configured partner source-coverage owner records the ordered eligible case
+identity list, the identities omitted under each predeclared reason, the source
+query and protected evidence-manifest digests, the source window, and the exact
+study snapshot digest. Case identities are opaque SHA-256 values. The service
+requires the enrolled cases to equal the prefix of the attested eligible order;
+omission identities must exactly partition the remaining eligible cases. The
+attestation binds those identities to the study snapshot and rejects count-only
+coverage claims. The API labels this `attested_by`; it does not authenticate
+the owner or independently prove the source query, source order, completeness,
+or claimed eligibility. Keep the protected source evidence and independent
 review outside the API, and report a missing attestation as `not_available`.
+Once stored, identity-bound coverage is immutable for that study; any cohort
+correction requires a new study ID and fresh review/outcome lineage. Record it
+before routing reviewers submit any judgments; the API rejects a late cohort
+freeze.
 
 ## 3. Frozen comparisons
 
 The exact same held-out eligible cases must be scored for each track. Freeze policy versions, input fields, and thresholds before outcomes are opened.
 
+Study enrollment now runs a frozen `vaultops-baseline/review-all.v1` rule: route
+every enrolled case to human review. The rule digest is pinned in the protocol;
+each case reference binds that decision to the study snapshot and case ID. The
+local handoff verifier recomputes these references from the exported cases.
+This is a deliberately simple lower-bound control, not a realistic model of
+the partner's existing deterministic process. Its `three_track` report uses the
+common subset with a final review/matched judgment and all three decisions, and
+reports the denominator and coverage explicitly. This routing comparison is
+separate from independent finance outcomes and cannot establish partner value.
+
 | Track | Version / digest | Evidence source | Status |
 |---|---|---|---|
 | Partner's current workflow | | Contemporaneous workflow decision and timing records | |
-| Deterministic baseline | | Rule specification, implementation/version, and run receipt | |
+| Deterministic baseline | `vaultops-baseline/review-all.v1` | Frozen rule digest and per-case snapshot-bound decision references | |
 | VaultOps pilot | | Read-only decision export and run receipt | |
 
-Describe the deterministic rules, including how missing, conflicting, late, or ambiguous evidence is handled. A missing baseline run is `not_run`, not a zero-error baseline. Record differences in information access across tracks.
+The current baseline always routes to review, so it does not resolve missing,
+conflicting, late, or ambiguous evidence. Record differences in information
+access across tracks and do not interpret this lower-bound control as a
+replacement for an independently specified partner-process baseline.
+
+API `precision` and `recall` values include two-sided 95% Wilson score
+intervals and their metric-specific denominator `n`. These intervals describe
+sampling uncertainty in routing agreement with the final operator judgment.
+They are not calibrated model probabilities, a paired significance test, or
+finance-outcome evidence; small cohorts produce wide intervals and may remain
+inconclusive.
 
 ## 4. Independent adjudication and outcome reconciliation
 
@@ -80,15 +107,28 @@ verifies the source-coverage attestation digests and denominator arithmetic,
 then checks that every service-enrolled case has one active finance receipt and
 that each ledger outcome and `adjudication_ref` matches that receipt. It reports
 source-eligible, enrolled, and post-eligibility omitted counts separately.
+The API export carries an `evidence_assurance` object with the same explicit
+limitations. The handoff rejects exports with missing or altered assurance
+labels, and those labels are covered by the export digest. Both API export and
+handoff mark `external_m5_acceptance: not_established` until the required
+account-owner, partner, and independent-review evidence has been collected.
 The cost ledger must include one row for every source-eligible case. Rows for
 attested omissions must be labeled `not_verified`; they contribute to full
 denominator cost accounting but do not have finance receipts or independent
-outcome verification in the API export. The handoff reconciles their row count
-to the owner attestation, but does not join omitted row identities to source
-records.
+outcome verification in the API export. The handoff reconciles omitted row
+identities against the attested eligible population and reports only digests
+and omission counts; this attestation still does not replace independent
+source-record reconciliation.
 The local check does not authenticate the export, source authority, or
 adjudicator independence. Until those facts are independently reviewed, report
-outcomes as operator-attested and keep the M5 result inconclusive.
+outcomes as operator-attested and keep the M5 result inconclusive. The handoff
+also emits `external_m5_acceptance: not_established` as a stable signal for
+downstream consumers to distinguish local reconciliation from external acceptance.
+The output's `evidence_assurance` object separately marks source authority and
+sampling as owner-attested, finance labels as adjudicator-attested, and cost
+and reviewer-time evidence as operator-attested; all remain unverified until
+their protected source evidence is independently reviewed. Its
+`independent_external_review` field remains `not_run` for this local command.
 
 - Source-of-truth event(s) used by finance:
 - Adjudication protocol reference / digest:
@@ -135,15 +175,28 @@ Attach the protected, complete per-case cost ledger and `scripts/pilot_economics
 
 For a study with finance receipts, run
 `python3 -m scripts.verify_vaultops_economics_handoff --study-export STUDY_EXPORT.json --ledger COST_LEDGER.json --output HANDOFF.json`.
+Keep the study export and ledger as regular mode-0600 files outside the
+repository (maximum 16 MiB each). The handoff report must be written to a new
+mode-0600 file outside the repository; it will not overwrite an existing file.
+The verifier rejects duplicate JSON keys, non-finite constants, and excessive
+nesting. Standard output contains only status and the report digest. Store the
+report in the approved protected evidence location.
 The command refuses partial finance receipt coverage over enrolled cases,
 partial ledger coverage over the source-eligible denominator, or any
 case/outcome/receipt-digest mismatch. Its output distinguishes the source
 eligible denominator from service-enrolled cases and labels source coverage as
-operator-attested. Save its mode-0600 output in the approved evidence store and
-include its digest here. It checks local consistency only; it does not prove
-that the export was issued by the deployed service or that its sources,
-adjudicator, costs, omitted-case identities, or sampling attestation are
-independently valid.
+operator-attested. For new study exports, it also recomputes the common
+three-track routing scores from per-case rows and rejects a mismatch with the
+sealed aggregate. The `three_track_routing_comparison` section reports coverage
+against enrolled and attested source-eligible denominators; a complete status
+means coverage matches that attestation, not that the source query was
+independently verified. Its `baseline_execution` field identifies when the
+built-in review-all rule and per-case references were recomputed locally. These
+scores use the final routing-review judgment, not the finance outcome. Save its
+mode-0600 output in the approved evidence store and include its digest here. It
+does not prove that the export was issued by the deployed service or that its
+sources, adjudicator, costs, omitted-case identities, or sampling attestation
+are independently valid.
 
 The ledger's optional `reviewer_time` object is required for an M5 report. Record
 nonnegative integer seconds and an evidence reference per case for
@@ -159,7 +212,9 @@ The calculator's `operator_attested_verified_resolutions` and
 `cost_per_operator_attested_verified_resolution_usd` use the ledger's submitted
 outcome labels. Reconcile those labels to the independent adjudication evidence
 before reporting independently verified resolutions. Compatibility fields with
-older names do not prove verification.
+older names do not prove verification. Both the economics report and the
+handoff emit `external_m5_acceptance: not_established`; external acceptance
+requires the independent partner-study decision and its evidence packet.
 
 ## 6. Operations and withdrawal evidence
 

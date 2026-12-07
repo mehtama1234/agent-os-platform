@@ -37,9 +37,11 @@ from packages.products.forgeproof.pilot_cage import (
     ForgeProofPilotCage,
     PROOF_SCHEMA_VERSION,
 )
+from apps.api import purpose_consent as purpose_consent_module
 from .trajectory_manifest import PRODUCTS, ProductEvidenceReference, TrajectoryManifest
 from .vaultops_receipts import (
     VaultOpsReceiptStore,
+    _receipt_grant_bindings,
     receipt_digest,
     vaultops_adjudication_receipts,
     vaultops_adjudication_tombstones,
@@ -448,7 +450,7 @@ class TrajectoryEvidenceVerifier:
         except (TypeError, ValueError):
             result["reason"] = "forgeproof_bundle_retention_missing_or_invalid"
             return result
-        if retention_until.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+        if retention_until.astimezone(timezone.utc) <= purpose_consent_module.utc_now():
             result["reason"] = "forgeproof_bundle_retention_expired"
             return result
 
@@ -737,23 +739,13 @@ class TrajectoryEvidenceVerifier:
         # digest-bound receipt as the minimal proof that this lineage was revoked.
         # Check the receipt's exact grants before requiring the deleted study row.
         receipt_grants = receipt.get("grant_bindings")
-        if not isinstance(receipt_grants, list) or not receipt_grants:
+        if _receipt_grant_bindings(receipt) is None:
             result["record_integrity_status"] = "mismatch"
             result["independent_adjudication_status"] = "mismatch"
             result["reason"] = "vaultops_receipt_grant_bindings_invalid"
             return result
         for binding in receipt_grants:
-            if not isinstance(binding, dict):
-                result["record_integrity_status"] = "mismatch"
-                result["independent_adjudication_status"] = "mismatch"
-                result["reason"] = "vaultops_receipt_grant_bindings_invalid"
-                return result
             grant_ids = binding.get("grant_ids")
-            if not isinstance(grant_ids, list) or not grant_ids:
-                result["record_integrity_status"] = "mismatch"
-                result["independent_adjudication_status"] = "mismatch"
-                result["reason"] = "vaultops_receipt_grant_bindings_invalid"
-                return result
             if not any(
                 (grant := self.purpose_consents.get(tenant_id, grant_id))
                 and grant["status"] == "active"
@@ -834,7 +826,7 @@ class TrajectoryEvidenceVerifier:
             result["independent_adjudication_status"] = "mismatch"
             result["reason"] = "vaultops_receipt_retention_invalid"
             return result
-        if retention_until <= datetime.now(timezone.utc):
+        if retention_until <= purpose_consent_module.utc_now():
             result["record_integrity_status"] = "expired"
             result["independent_adjudication_status"] = "expired"
             result["reason"] = "vaultops_receipt_retention_expired"
@@ -871,7 +863,9 @@ class TrajectoryEvidenceVerifier:
             for source_ref, source_sha256 in sources
         }
         observed = set()
-        if not isinstance(grant_bindings, list):
+        if _receipt_grant_bindings(receipt) is None:
+            grant_bindings = []
+        elif not isinstance(grant_bindings, list):
             grant_bindings = []
         grants_valid = self.purpose_consents is not None
         for binding in grant_bindings:

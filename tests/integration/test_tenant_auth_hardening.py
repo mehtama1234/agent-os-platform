@@ -460,7 +460,8 @@ def test_citedesk_pilot_and_closed_loop_cross_tenant_isolation(tmp_path, monkeyp
                 "as_of": "2026-05-15T12:00:00Z",
             },
         )
-        assert run_a.status_code == 200
+        assert run_a.status_code == 503
+        assert run_a.headers["Cache-Control"] == "no-store"
 
         assert (
             client.post(
@@ -491,16 +492,16 @@ def test_citedesk_pilot_and_closed_loop_cross_tenant_isolation(tmp_path, monkeyp
             params={"tenant_id": "tenant_b"},
             headers=headers_b,
         )
-        assert cycles_b.status_code == 200
-        assert cycles_b.json()["count"] == 0
+        assert cycles_b.status_code == 503
+        assert cycles_b.headers["Cache-Control"] == "no-store"
 
         cycles_a = client.get(
             "/v1/platform/closed-loop/cycles",
             params={"tenant_id": "tenant_a"},
             headers=headers_a,
         )
-        assert cycles_a.status_code == 200
-        assert cycles_a.json()["count"] == 1
+        assert cycles_a.status_code == 503
+        assert cycles_a.headers["Cache-Control"] == "no-store"
 
 
 def test_unauthenticated_dev_mode_backwards_compatible(tmp_path):

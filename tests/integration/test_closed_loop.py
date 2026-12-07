@@ -74,13 +74,5 @@ def test_closed_loop_api_endpoints(tmp_path):
             "simulate_duplicate_ticket": True,
         },
     )
-    assert r.status_code == 200
-    body = r.json()
-    assert body["vaultops_execution"]["final_status"] == "confirmed"
-    assert body["vaultops_execution"]["total_refunded_cents"] == 4500
-
-    listed = client.get("/v1/platform/closed-loop/cycles", params={"tenant_id": "acme"})
-    assert listed.status_code == 200
-    assert listed.json()["count"] == 1
-    other = client.get("/v1/platform/closed-loop/cycles", params={"tenant_id": "other-tenant"})
-    assert other.json()["count"] == 0
+    assert r.status_code == 403
+    assert "registered source family and exact-purpose grants" in r.json()["detail"]

@@ -608,7 +608,7 @@ class ClosedLoopOrchestrator:
                 for binding in grant_bindings:
                     for grant_id in binding["grant_ids"]:
                         grant = conn.execute(
-                            "SELECT purpose, source_ref, source_sha256, expires_at "
+                            "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at, agreement_ref, granted_by, intent_sha256 "
                             "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?" + lock,
                             (tenant_id, grant_id),
                         ).fetchone()
@@ -621,8 +621,10 @@ class ClosedLoopOrchestrator:
                             expires_at = datetime.fromisoformat(grant["expires_at"]) if grant else None
                         except (TypeError, ValueError, KeyError):
                             expires_at = None
+                        from apps.api.purpose_consent import purpose_grant_intent_matches
                         if (
                             grant is None
+                            or not purpose_grant_intent_matches(grant)
                             or withdrawal is not None
                             or expires_at is None
                             or expires_at.tzinfo is None
@@ -940,7 +942,7 @@ class ClosedLoopOrchestrator:
         for binding in normalized:
             for grant_id in binding["grant_ids"]:
                 grant = conn.execute(
-                    "SELECT purpose, source_ref, source_sha256, expires_at "
+                    "SELECT tenant_id, grant_id, purpose, source_ref, source_sha256, expires_at, agreement_ref, granted_by, intent_sha256 "
                     "FROM purpose_consent_grants WHERE tenant_id = ? AND grant_id = ?" + lock,
                     (tenant_id, grant_id),
                 ).fetchone()
@@ -953,9 +955,12 @@ class ClosedLoopOrchestrator:
                     expires_at = datetime.fromisoformat(grant["expires_at"]) if grant else None
                 except (TypeError, ValueError, KeyError):
                     return False
+                from apps.api.purpose_consent import purpose_grant_intent_matches
                 if (
                     grant is None
+                    or not purpose_grant_intent_matches(grant)
                     or withdrawn is not None
+                    or expires_at is None
                     or expires_at.tzinfo is None
                     or expires_at.utcoffset() is None
                     or expires_at.astimezone(timezone.utc) <= datetime.now(timezone.utc)

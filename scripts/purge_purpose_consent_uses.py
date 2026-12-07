@@ -2,6 +2,9 @@
 
 Dry-run is the default. Pass --apply only after reviewing the candidate counts
 and digest. The database writes an immutable minimized tombstone per deletion.
+Dependent TITO training jobs hold deletion for review. A candidate-set change
+during apply can leave earlier candidates purged; inspect the changed and
+purged digests, rerun dry-run, and review remaining candidates before retrying.
 """
 
 from __future__ import annotations

@@ -12,8 +12,10 @@ Implements a deterministic, SQLite-backed fast-loop harness optimizer that:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import hashlib
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -234,6 +236,30 @@ PATCH_CATALOG: dict[str, CandidatePatchSpec] = {
 SUPPORTED_MODEL_IDS = frozenset(HELDOUT_BENCHMARK[0].base_predictions).intersection(
     *(frozenset(case.base_predictions) for case in HELDOUT_BENCHMARK[1:])
 )
+BENCHMARK_SOURCE_REF = "platform:fast-loop-heldout-benchmark:v1"
+FAST_LOOP_EVALUATOR_VERSION = "fast-loop-evaluator:v1"
+
+
+def benchmark_source_sha256() -> str:
+    """Fingerprint the only source currently accepted by Fast-Loop: repo-owned synthetic cases."""
+    payload = {
+        "format": "agent-os-fast-loop-benchmark/v1",
+        "evaluator_version": FAST_LOOP_EVALUATOR_VERSION,
+        "benchmark": [asdict(case) for case in HELDOUT_BENCHMARK],
+        "patch_catalog": {
+            key: asdict(spec) for key, spec in sorted(PATCH_CATALOG.items())
+        },
+        "supported_models": sorted(SUPPORTED_MODEL_IDS),
+        "scoring": {
+            "families": list(EVAL_FAMILIES),
+            "terminal_excluded": TERMINAL_FAMILY,
+            "promotion": "pass_rate_lift_and_non_degraded_macro_mcc_and_zero_regressions",
+        },
+    }
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def _now_iso() -> str:
@@ -330,6 +356,8 @@ class FastLoopHarnessOptimizer:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
                     retention_until TEXT,
+                    evaluation_source_ref TEXT,
+                    evaluation_source_sha256 TEXT,
                     PRIMARY KEY (tenant_id, patch_id)
                 )
                 """
@@ -337,6 +365,10 @@ class FastLoopHarnessOptimizer:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(fast_loop_patches)").fetchall()}
             if "retention_until" not in columns:
                 conn.execute("ALTER TABLE fast_loop_patches ADD COLUMN retention_until TEXT")
+            if "evaluation_source_ref" not in columns:
+                conn.execute("ALTER TABLE fast_loop_patches ADD COLUMN evaluation_source_ref TEXT")
+            if "evaluation_source_sha256" not in columns:
+                conn.execute("ALTER TABLE fast_loop_patches ADD COLUMN evaluation_source_sha256 TEXT")
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS product_artifact_tombstones ("
                 "tenant_id TEXT NOT NULL, artifact_kind TEXT NOT NULL, artifact_id TEXT NOT NULL, "
@@ -452,8 +484,8 @@ class FastLoopHarnessOptimizer:
                         base_model, skill_rule, baseline_pass_rate, candidate_pass_rate,
                         baseline_mcc, candidate_mcc, regressions, status,
                         pruned_on_model, last_marginal_lift, created_at, updated_at,
-                        retention_until
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?, ?)
+                        retention_until, evaluation_source_ref, evaluation_source_sha256
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(tenant_id, patch_id) DO UPDATE SET
                         proposal_id = excluded.proposal_id,
                         product = excluded.product,
@@ -471,7 +503,9 @@ class FastLoopHarnessOptimizer:
                         updated_at = excluded.updated_at,
                         retention_until = COALESCE(
                             excluded.retention_until, fast_loop_patches.retention_until
-                        )
+                        ),
+                        evaluation_source_ref = excluded.evaluation_source_ref,
+                        evaluation_source_sha256 = excluded.evaluation_source_sha256
                     """,
                     (
                         tenant_id,
@@ -490,6 +524,8 @@ class FastLoopHarnessOptimizer:
                         now,
                         now,
                         product_artifact_retention_deadline(tenant_id),
+                        BENCHMARK_SOURCE_REF,
+                        benchmark_source_sha256(),
                     ),
                 )
         elif regressions > 0:
@@ -523,6 +559,9 @@ class FastLoopHarnessOptimizer:
             "regressions": regressions,
             "promoted": promoted,
             "decision_reason": decision_reason,
+            "evaluation_source_ref": BENCHMARK_SOURCE_REF,
+            "evaluation_source_sha256": benchmark_source_sha256(),
+            "evaluation_source_kind": "repository_synthetic_only",
         }
 
     def prune_for_model_upgrade(
@@ -537,6 +576,18 @@ class FastLoopHarnessOptimizer:
                 f"Unknown model identity {upgraded_model!r}; expected one of {sorted(SUPPORTED_MODEL_IDS)}"
             )
         active_rows = self._get_active_patch_rows(tenant_id)
+        current_source_sha256 = benchmark_source_sha256()
+        unbound_or_stale = [
+            str(row["patch_id"])
+            for row in active_rows
+            if row["evaluation_source_ref"] != BENCHMARK_SOURCE_REF
+            or row["evaluation_source_sha256"] != current_source_sha256
+        ]
+        if unbound_or_stale:
+            raise ValueError(
+                "active Fast-Loop patches have missing or stale benchmark lineage; "
+                "keep them held for owner review: " + ", ".join(sorted(unbound_or_stale))
+            )
         active_ids = [row["patch_id"] for row in active_rows]
 
         with_all_preds = _predict_suite(base_model=upgraded_model, active_patch_ids=active_ids)
@@ -598,6 +649,9 @@ class FastLoopHarnessOptimizer:
         return {
             "tenant_id": tenant_id,
             "upgraded_model": upgraded_model,
+            "evaluation_source_ref": BENCHMARK_SOURCE_REF,
+            "evaluation_source_sha256": benchmark_source_sha256(),
+            "evaluation_source_kind": "repository_synthetic_only",
             "evaluated_count": len(active_rows),
             "pruned_patch_ids": pruned_patch_ids,
             "kept_patch_ids": kept_patch_ids,
@@ -616,11 +670,24 @@ class FastLoopHarnessOptimizer:
                 (tenant_id, _now_iso()),
             ).fetchall()
 
+        current_source_sha256 = benchmark_source_sha256()
         patches = [dict(row._mapping) for row in rows]
+        for patch in patches:
+            patch["evaluation_source_status"] = (
+                "current_synthetic_benchmark"
+                if patch["evaluation_source_ref"] == BENCHMARK_SOURCE_REF
+                and patch["evaluation_source_sha256"] == current_source_sha256
+                else "unbound_review_required"
+                if not patch["evaluation_source_ref"] or not patch["evaluation_source_sha256"]
+                else "stale_review_required"
+            )
         active_count = sum(1 for p in patches if p["status"] == "active")
         pruned_count = sum(1 for p in patches if p["status"] == "pruned")
         return {
             "tenant_id": tenant_id,
+            "evaluation_source_ref": BENCHMARK_SOURCE_REF,
+            "evaluation_source_sha256": benchmark_source_sha256(),
+            "evaluation_source_kind": "repository_synthetic_only",
             "active_count": active_count,
             "pruned_count": pruned_count,
             "patches": patches,

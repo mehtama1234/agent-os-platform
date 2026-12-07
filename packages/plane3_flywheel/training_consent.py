@@ -20,9 +20,18 @@ training_invalidations = Table(
     Column("tenant_id", String, nullable=False),
     Column("job_id", String(32), nullable=False),
     Column("source_run_id", String, nullable=False),
+    Column(
+        "source_kind",
+        String(32),
+        nullable=False,
+        default="journal_run",
+        server_default="journal_run",
+    ),
     Column("checkpoint_id", String, nullable=True),
     Column("training_grant_id", String(32), nullable=False),
+    Column("retention_grant_id", String(32), nullable=True),
     Column("source_sha256", String(64), nullable=False),
+    Column("source_binding_sha256", String(64), nullable=True),
     Column("invalidated_at", String, nullable=False),
     Column("reason", String(32), nullable=False),
     PrimaryKeyConstraint("tenant_id", "job_id", "source_run_id"),
@@ -58,6 +67,21 @@ def _is_sha256(value: str) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
+def _is_event_id(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{32}", value) is not None
+
+
+def _is_operator_id(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= 128
+
+
+def _is_bounded_code(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}", value) is not None
+    )
+
+
 class ProviderDeletionEvidenceStore:
     """Append owner attestations and distinct-operator evidence reviews."""
 
@@ -72,9 +96,22 @@ class ProviderDeletionEvidenceStore:
                target_type: str = "training_checkpoint",
                target_id_sha256: str | None = None,
                source_family_id: str | None = None) -> dict:
+        if (
+            not isinstance(tenant_id, str)
+            or not tenant_id.strip()
+            or len(tenant_id) > 128
+            or not _is_event_id(event_id)
+            or not _is_operator_id(actor_id)
+            or not _is_bounded_code(provider_code)
+            or not _is_bounded_code(reason_code)
+            or not isinstance(target_type, str)
+        ):
+            raise ValueError("provider deletion evidence identity fields are malformed")
         if not _is_sha256(worklist_sha256) or not _is_sha256(evidence_sha256):
             raise ValueError("worklist and evidence digests must be lowercase SHA-256")
-        if outcome not in {"deleted_reported", "absence_reported", "retained_by_policy", "unable_to_delete"}:
+        if not isinstance(outcome, str) or outcome not in {
+            "deleted_reported", "absence_reported", "retained_by_policy", "unable_to_delete"
+        }:
             raise ValueError("unsupported provider deletion outcome")
         if target_type == "training_checkpoint":
             if (
@@ -97,6 +134,7 @@ class ProviderDeletionEvidenceStore:
                 or not _is_sha256(target_id_sha256)
                 or not isinstance(source_family_id, str)
                 or not source_family_id
+                or len(source_family_id) > 256
             ):
                 raise ValueError("TITO deletion evidence requires a source family and request digest")
             with self.database.connect(tenant_id) as connection:
@@ -134,6 +172,17 @@ class ProviderDeletionEvidenceStore:
 
     def review(self, tenant_id: str, *, event_id: str, submission_id: str,
                actor_id: str, accepted: bool, reason_code: str) -> dict:
+        if (
+            not isinstance(tenant_id, str)
+            or not tenant_id.strip()
+            or len(tenant_id) > 128
+            or not _is_event_id(event_id)
+            or not _is_event_id(submission_id)
+            or not _is_operator_id(actor_id)
+            or type(accepted) is not bool
+            or not _is_bounded_code(reason_code)
+        ):
+            raise ValueError("provider deletion review fields are malformed")
         with self.database.connect(tenant_id) as connection:
             parent = connection.execute(
                 "SELECT actor_id, event_type FROM provider_deletion_evidence "
@@ -246,29 +295,69 @@ class TrainingInvalidationStore:
 
     def record(self, tenant_id: str, job: dict, source: dict, reason: str) -> dict:
         checkpoint_id = (job.get("checkpoint") or {}).get("checkpoint_id")
+        source_kind = source.get("source_kind", "journal_run")
+        source_id = source.get("source_id") or source.get("run_id")
+        if (
+            not isinstance(source_kind, str)
+            or source_kind not in {"journal_run", "tito_manifest"}
+            or not isinstance(source_id, str)
+            or not source_id
+        ):
+            raise ValueError("training invalidation requires a typed source identity")
+        source_binding = {
+            "source_kind": source_kind,
+            "source_id": source_id,
+            "manifest_id": source.get("manifest_id"),
+            "product": source.get("product"),
+            "source_sha256": source.get("source_sha256"),
+            "turns_sha256": source.get("turns_sha256"),
+            "proof_sha256": source.get("proof_sha256"),
+            "lineage": source.get("lineage"),
+            "training_grant_id": source.get("training_grant_id"),
+            "retention_grant_id": source.get("retention_grant_id"),
+            "capture_grant_ids": sorted(source.get("capture_grant_ids", [])),
+            "outcome_receipt_sha256": source.get("outcome_receipt_sha256"),
+            "source_family_id": source.get("source_family_id"),
+            "source_family_registration_sha256": source.get(
+                "source_family_registration_sha256"
+            ),
+            "turns": source.get("turns", []),
+        }
+        invalidation_source_id = (
+            source_id
+            if source_kind == "journal_run"
+            else f"{source_kind}:{source_id}"
+        )
         event = {
             "tenant_id": tenant_id,
             "job_id": job["job_id"],
-            "source_run_id": source["run_id"],
+            "source_run_id": invalidation_source_id,
+            "source_kind": source_kind,
             "checkpoint_id": checkpoint_id,
             "training_grant_id": source["training_grant_id"],
+            "retention_grant_id": source.get("retention_grant_id"),
             "source_sha256": source["source_sha256"],
+            "source_binding_sha256": digest(source_binding),
             "invalidated_at": datetime.now(timezone.utc).isoformat(),
             "reason": reason,
         }
         with self.database.connect(tenant_id) as connection:
             connection.execute(
                 "INSERT INTO training_invalidations "
-                "(tenant_id, job_id, source_run_id, checkpoint_id, training_grant_id, "
-                "source_sha256, invalidated_at, reason) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                "(tenant_id, job_id, source_run_id, source_kind, checkpoint_id, "
+                "training_grant_id, retention_grant_id, source_sha256, "
+                "source_binding_sha256, invalidated_at, reason) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
                 (
                     event["tenant_id"],
                     event["job_id"],
                     event["source_run_id"],
+                    event["source_kind"],
                     event["checkpoint_id"],
                     event["training_grant_id"],
+                    event["retention_grant_id"],
                     event["source_sha256"],
+                    event["source_binding_sha256"],
                     event["invalidated_at"],
                     event["reason"],
                 ),
@@ -276,9 +365,26 @@ class TrainingInvalidationStore:
             row = connection.execute(
                 "SELECT * FROM training_invalidations "
                 "WHERE tenant_id = ? AND job_id = ? AND source_run_id = ?",
-                (tenant_id, job["job_id"], source["run_id"]),
+                (tenant_id, job["job_id"], invalidation_source_id),
             ).fetchone()
-        return dict(row._mapping)
+        if row is None:
+            raise RuntimeError("training invalidation was not persisted")
+        persisted = dict(row._mapping)
+        if (
+            (
+                persisted["source_binding_sha256"] != event["source_binding_sha256"]
+                and (
+                    persisted["source_binding_sha256"] is not None
+                    or event["source_kind"] != "journal_run"
+                )
+            )
+            or persisted["source_kind"] != event["source_kind"]
+            or persisted["source_sha256"] != event["source_sha256"]
+            or persisted["training_grant_id"] != event["training_grant_id"]
+            or persisted["retention_grant_id"] != event["retention_grant_id"]
+        ):
+            raise ValueError("training invalidation identity is already bound to different source evidence")
+        return persisted
 
     def list_for_job(self, tenant_id: str, job_id: str) -> list[dict]:
         with self.database.connect(tenant_id) as connection:

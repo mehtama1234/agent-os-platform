@@ -50,6 +50,7 @@ from apps.api.learning_controls import (
 )
 from apps.api.purpose_consent import (
     PurposeConsentLedger,
+    purpose_intent_sha256,
     purpose_consent_grants,
     purpose_consent_withdrawals,
 )
@@ -69,6 +70,7 @@ from packages.plane3_flywheel.split_registry import freeze_grouped_split
 from packages.plane3_flywheel.split_store import SplitStore, trajectory_splits
 from packages.plane3_flywheel.vaultops_receipts import (
     VaultOpsReceiptStore,
+    receipt_digest,
     vaultops_adjudication_tombstones,
 )
 from packages.plane3_flywheel.training_consent import TrainingInvalidationStore
@@ -123,6 +125,8 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
     ).render_as_string(hide_password=False)
     journal = Journal(app_url)
     pilot = PilotDatabase(app_url)
+    tito_run_id = "pg-tito-" + uuid4().hex
+    provider_request_id = "tito-pg-provider-" + uuid4().hex[:12]
     try:
         async def verify_journal():
             await journal.open()
@@ -137,20 +141,101 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             assert await journal.delete("tenant-a", key, revision=0) is True
             assert await journal.load("tenant-a", key) is None
 
-            receipt_store = VaultOpsReceiptStore(journal.engine)
+            # Keep a separate tenant's journal row as an offboarding isolation
+            # sentinel. The assertion after tenant-a is removed must prove that
+            # unrelated tenant data remains present.
+            await journal.create(
+                "tenant-b", "offboarding-isolation-" + uuid4().hex,
+                {"preserved": True},
+            )
+
+            receipt_store = VaultOpsReceiptStore(
+                journal.engine, require_source_family_registration=False
+            )
             study_id = uuid4().hex
-            case_id = uuid4().hex + uuid4().hex
+            case_id = uuid4().hex
+            source_family_id = "synthetic-cohort"
+            source_bindings = [
+                {"source_ref": "postgres-receipt-source-a", "source_sha256": "a" * 64},
+                {"source_ref": "postgres-receipt-source-b", "source_sha256": "b" * 64},
+            ]
+            retention_until = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+            study_snapshot = "c" * 64
+            evidence_hash = "d" * 64
+            sealed_at = datetime.now(timezone.utc).isoformat()
+            judgment_at = datetime.now(timezone.utc).isoformat()
+            judgment_reason = "Synthetic PostgreSQL fixture judgment"
+            judgment = {
+                "actor": "independent-reviewer",
+                "routing": "matched",
+                "revision": 1,
+                "at": judgment_at,
+                "reason": judgment_reason,
+            }
+            study_document = {
+                "status": "sealed",
+                "sealed_revision": 0,
+                "snapshot_sha256": study_snapshot,
+                "retention_until": retention_until,
+                "protocol": {"cohort_ref": source_family_id},
+                "source_bindings": source_bindings,
+                "enrolled_by": "study-coordinator",
+                "sealed_by": "study-owner",
+                "sealed_at": sealed_at,
+                "source_coverage_history": [],
+                "cases": {
+                    case_id: {"evidence_hash": evidence_hash, "history": [judgment]}
+                },
+            }
             await journal.create(
                 "tenant-a",
                 "blind-study-" + study_id,
-                {"status": "sealed", "synthetic": True},
+                study_document,
             )
+            receipt_grant_ledger = PurposeConsentLedger(app_url)
+            grant_bindings = []
+            for source in source_bindings:
+                for purpose in ("evaluation", "retention"):
+                    grant_id = uuid4().hex
+                    receipt_grant_ledger.create("tenant-a", "study-coordinator", {
+                        "grant_id": grant_id,
+                        "purpose": purpose,
+                        "source_ref": source["source_ref"],
+                        "source_sha256": source["source_sha256"],
+                        "agreement_ref": "synthetic-study-authority",
+                        "expires_at": datetime.now(timezone.utc) + timedelta(days=3),
+                    })
+                    grant_bindings.append({
+                        "purpose": purpose,
+                        "source_ref": source["source_ref"],
+                        "source_sha256": source["source_sha256"],
+                        "grant_ids": [grant_id],
+                    })
+            adjudication = {
+                "actor": judgment["actor"],
+                "routing": judgment["routing"],
+                "revision": judgment["revision"],
+                "at": judgment["at"],
+                "reason_sha256": receipt_digest({"reason": judgment_reason}),
+            }
             receipt_payload = {
                 "tenant_id": "tenant-a",
                 "study_id": study_id,
                 "case_id": case_id,
                 "receipt_version": "vaultops-adjudication.v1",
-                "source_family_id": "synthetic-cohort",
+                "source_family_id": source_family_id,
+                "study_revision": 0,
+                "snapshot_sha256": study_snapshot,
+                "evidence_hash": evidence_hash,
+                "case_evidence_sha256": evidence_hash,
+                "retention_until": retention_until,
+                "grant_bindings": grant_bindings,
+                "reviewer": judgment["actor"],
+                "judgment": judgment["routing"],
+                "adjudication_sha256": receipt_digest(adjudication),
+                "enrolled_by": study_document["enrolled_by"],
+                "sealed_by": study_document["sealed_by"],
+                "sealed_at": sealed_at,
             }
             reference = await receipt_store.issue(
                 "tenant-a", study_id, case_id, receipt_payload
@@ -183,10 +268,11 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                         )
                     )
                 ).scalar_one_or_none()
-            assert expired_receipt["source_family_id"] == "synthetic-cohort"
+            assert expired_receipt["source_family_id"] == source_family_id
             assert expired_receipt["receipt_version"] == "vaultops-adjudication.v1"
             assert expired_receipt["purge_reason"] == "consent_invalid"
             assert hidden_tombstone is None
+            receipt_grant_ledger.database.engine.dispose()
 
             invalidations = TrainingInvalidationStore(app_url)
             job_id = uuid4().hex
@@ -288,6 +374,11 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             assert purged["deleted"] == 1
             assert await journal.load("tenant-a", expired_key) is None
             assert await journal.load("tenant-b", expired_key) is not None
+            tenant_b_purged = await purge_expired_studies(
+                journal, "tenant-b", apply=True
+            )
+            assert tenant_b_purged["deleted"] == 1
+            assert await journal.load("tenant-b", expired_key) is None
 
             now = datetime.now(timezone.utc)
             async with journal.engine.begin() as conn:
@@ -334,7 +425,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
 
             turns = TitoTurnStore()
             turn = {
-                "run_id": "pg-tito-" + uuid4().hex,
+                "run_id": tito_run_id,
                 "turn_index": 0,
                 "prompt_token_ids": [1, 2],
                 "output_token_ids": [3],
@@ -348,7 +439,6 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             )
             assert request.status == "pending"
             provider_calls = TitoProviderCallStore()
-            provider_request_id = "tito-pg-provider-" + uuid4().hex[:12]
             upstream_count = 0
 
             async def upstream_response():
@@ -394,8 +484,33 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                         )
                     )
             telemetry = PilotTelemetry(journal.engine)
-            await journal.create("tenant-a", "blind-study-study-a", {"retention_until": "2999-01-01T00:00:00+00:00"})
-            await journal.create("tenant-a", "blind-study-study-b", {"retention_until": "2999-01-01T00:00:00+00:00"})
+            telemetry_grant_ledger = PurposeConsentLedger(app_url)
+            for study_id in ("study-a", "study-b"):
+                source_bindings = [
+                    {
+                        "source_ref": f"{study_id}-source-{index}",
+                        "source_sha256": str(index) * 64,
+                    }
+                    for index in (1, 2)
+                ]
+                await journal.create("tenant-a", "blind-study-" + study_id, {
+                    "study_id": study_id,
+                    "status": "sealed",
+                    "protocol": {"cohort_ref": "pg-telemetry-family"},
+                    "source_bindings": source_bindings,
+                    "retention_until": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+                })
+                for source in source_bindings:
+                    for purpose in ("evaluation", "retention"):
+                        telemetry_grant_ledger.create("tenant-a", "operator-a", {
+                            "grant_id": uuid4().hex,
+                            "purpose": purpose,
+                            "source_ref": source["source_ref"],
+                            "source_sha256": source["source_sha256"],
+                            "agreement_ref": "synthetic-telemetry-study-fixture",
+                            "expires_at": datetime.now(timezone.utc) + timedelta(days=30),
+                        })
+            telemetry_grant_ledger.database.engine.dispose()
             enrollment_count = (await telemetry.snapshot("tenant-a", "study-a"))["enrollments"]
             await telemetry.increment("enrollment", "tenant-a", "study-a")
             assert (
@@ -500,7 +615,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 )
             ]
             registered_family = await family_registry.register(
-                "tenant-a",
+                "tenant-c",
                 "postgres-family-fixture",
                 authority_ref="synthetic-owner-record",
                 authority_sha256="d" * 64,
@@ -512,18 +627,18 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             assert await family_registry.get("tenant-b", "postgres-family-fixture") is None
             with pytest.raises(Exception, match="append-only"):
                 async with journal.engine.begin() as connection:
-                    await set_tenant_context(connection, "tenant-a")
+                    await set_tenant_context(connection, "tenant-c")
                     await connection.execute(
                         update(source_family_registrations)
                         .where(
-                            source_family_registrations.c.tenant_id == "tenant-a",
+                            source_family_registrations.c.tenant_id == "tenant-c",
                             source_family_registrations.c.source_family_id
                             == "postgres-family-fixture",
                         )
                         .values(authority_ref="tampered")
                     )
             withdrawn_family = await family_registry.withdraw(
-                "tenant-a",
+                "tenant-c",
                 "postgres-family-fixture",
                 withdrawn_by="operator-a",
                 reason="synthetic RLS and immutability fixture",
@@ -713,10 +828,10 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             assert await trajectory_store.get("tenant-b", trajectory.trajectory_id) is None
             receipt_id = uuid4().hex
             async with journal.engine.begin() as connection:
-                await set_tenant_context(connection, "tenant-a")
+                await set_tenant_context(connection, "tenant-c")
                 await connection.execute(
                     insert(trajectory_integrity_receipts).values(
-                        tenant_id="tenant-a",
+                        tenant_id="tenant-c",
                         trajectory_id=trajectory.trajectory_id,
                         receipt_id=receipt_id,
                         manifest_sha256="a" * 64,
@@ -729,7 +844,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                     )
                 )
             async with journal.engine.connect() as connection:
-                await set_tenant_context(connection, "tenant-b")
+                await set_tenant_context(connection, "tenant-d")
                 hidden = await connection.execute(
                     select(trajectory_integrity_receipts.c.receipt_id).where(
                         trajectory_integrity_receipts.c.trajectory_id
@@ -739,7 +854,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 assert hidden.scalar_one_or_none() is None
             with pytest.raises(Exception, match="immutable"):
                 async with journal.engine.begin() as connection:
-                    await set_tenant_context(connection, "tenant-a")
+                    await set_tenant_context(connection, "tenant-c")
                     await connection.execute(
                         trajectory_integrity_receipts.update()
                         .where(trajectory_integrity_receipts.c.receipt_id == receipt_id)
@@ -747,10 +862,10 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                     )
             tombstone_id = uuid4().hex
             async with journal.engine.begin() as connection:
-                await set_tenant_context(connection, "tenant-a")
+                await set_tenant_context(connection, "tenant-c")
                 await connection.execute(
                     insert(trajectory_integrity_receipt_tombstones).values(
-                        tenant_id="tenant-a",
+                        tenant_id="tenant-c",
                         receipt_id=tombstone_id,
                         receipt_sha256="d" * 64,
                         purged_at="now",
@@ -758,7 +873,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 )
             with pytest.raises(Exception, match="immutable"):
                 async with journal.engine.begin() as connection:
-                    await set_tenant_context(connection, "tenant-a")
+                    await set_tenant_context(connection, "tenant-c")
                     await connection.execute(
                         trajectory_integrity_receipt_tombstones.delete().where(
                             trajectory_integrity_receipt_tombstones.c.receipt_id
@@ -767,10 +882,10 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                     )
             with pytest.raises(Exception, match="row-level security"):
                 async with journal.engine.begin() as connection:
-                    await set_tenant_context(connection, "tenant-b")
+                    await set_tenant_context(connection, "tenant-d")
                     await connection.execute(
                         insert(trajectory_integrity_receipt_tombstones).values(
-                            tenant_id="tenant-a",
+                            tenant_id="tenant-c",
                             receipt_id=uuid4().hex,
                             receipt_sha256="e" * 64,
                             purged_at="now",
@@ -840,7 +955,17 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                 manifests=[expired, holdout_manifest],
                 holdout_source_families={holdout_manifest.source_family_id},
             )
-            await split_store.put("tenant-a", expired_split)
+            # Model a legacy persisted split that predates admission-time
+            # revocation checks; current application writes must reject it.
+            async with journal.engine.begin() as connection:
+                await set_tenant_context(connection, "tenant-a")
+                await connection.execute(insert(trajectory_splits).values(
+                    tenant_id="tenant-a",
+                    split_id=expired_split.split_id,
+                    manifest_sha256=expired_split.manifest_sha256,
+                    split_json=expired_split.model_dump(mode="json"),
+                    created_at=datetime.now(timezone.utc).isoformat(),
+                ))
             trajectory_purge = await purge_expired_trajectory_artifacts(
                 journal.engine, "tenant-a", apply=True
             )
@@ -903,12 +1028,34 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                             updated_at="now",
                         )
                     )
+            await journal.engine.dispose()
 
         asyncio.run(verify_journal())
 
+        # The RLS fixtures intentionally have no TITO purpose lineage. Scrub
+        # them after the isolation assertions so the backup rehearsal exercises
+        # only governed TITO payloads.
+        fixture_scrubbed_at = datetime.now(timezone.utc).isoformat()
+        with psycopg.connect(admin_dsn) as admin_connection:
+            admin_connection.execute(
+                "UPDATE tito_turns SET payload = '{}'::json, purged_at = %s "
+                "WHERE tenant_id = 'tenant-a' AND run_id = %s",
+                (fixture_scrubbed_at, tito_run_id),
+            )
+            admin_connection.execute(
+                "UPDATE tito_completion_requests SET status = 'failed', purged_at = %s, "
+                "purpose_grant_bindings = NULL WHERE tenant_id = 'tenant-a' AND run_id = %s",
+                (fixture_scrubbed_at, tito_run_id),
+            )
+            admin_connection.execute(
+                "UPDATE tito_provider_calls SET status = 'expired', response_payload = NULL, "
+                "updated_at = %s WHERE tenant_id IN ('tenant-a', 'tenant-b') AND request_id = %s",
+                (fixture_scrubbed_at, provider_request_id),
+            )
+
         values = (
             "rls-test-" + uuid4().hex,
-            "tenant-a",
+            "tenant-c",
             "charge",
             "2026-01-01",
             "policy",
@@ -928,24 +1075,24 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             "holdout_mcc, payload_json, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
-        with pilot.connect("tenant-a") as conn:
+        with pilot.connect("tenant-c") as conn:
             conn.execute(insert_sql, values)
-        tenant_b_values = (values[0], "tenant-b", *values[2:])
-        with pilot.connect("tenant-b") as conn:
-            conn.execute(insert_sql, tenant_b_values)
+        tenant_d_values = (values[0], "tenant-d", *values[2:])
+        with pilot.connect("tenant-d") as conn:
+            conn.execute(insert_sql, tenant_d_values)
             assert conn.execute(
                 "SELECT tenant_id FROM closed_loop_cycles WHERE cycle_id = ?", (values[0],)
-            ).fetchone()[0] == "tenant-b"
-        with pilot.connect("tenant-a") as conn:
+            ).fetchone()[0] == "tenant-d"
+        with pilot.connect("tenant-c") as conn:
             assert conn.execute(
                 "SELECT tenant_id FROM closed_loop_cycles WHERE cycle_id = ?", (values[0],)
-            ).fetchone()[0] == "tenant-a"
+            ).fetchone()[0] == "tenant-c"
         forged = (values[0] + "-forged", *values[1:])
         with pytest.raises(Exception, match="row-level security"):
-            with pilot.connect("tenant-b") as conn:
+            with pilot.connect("tenant-d") as conn:
                 conn.execute(insert_sql, forged)
         # SET LOCAL state is cleared when the transaction ends and the connection is reused.
-        with pilot.connect("tenant-a") as conn:
+        with pilot.connect("tenant-c") as conn:
             assert conn.execute(
                 "SELECT cycle_id FROM closed_loop_cycles WHERE cycle_id = ?",
                 (values[0],),
@@ -1052,7 +1199,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         ) == 3000
 
         cycle = ClosedLoopOrchestrator(db_url=app_url).run_closed_loop_case(
-            tenant_id="tenant-a", merchant_id="pg-loop",
+            tenant_id="tenant-c", merchant_id="pg-loop",
             charge_id="pg-loop-charge-" + uuid4().hex,
             claim_id="pg-loop-claim-" + uuid4().hex, ticket_id="pg-loop-ticket",
             amount_cents=4000, as_of="2026-08-15T12:00:00Z",
@@ -1086,47 +1233,54 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
             "effective_until": "2027-01-01T00:00:00Z",
         }]
         citedesk_family_digest = source_snapshot_digest(citedesk_docs)
-        asyncio.run(SourceFamilyRegistry(journal.engine).register(
-            "tenant-a",
-            "family-a",
-            authority_ref="synthetic-forgeproof-family",
-            authority_sha256="e" * 64,
-            registered_by="operator-a",
-            members=[
-                {
-                    "product": "forgeproof",
-                    "record_id": "pg-forgeproof-record",
-                    "record_digest": forgeproof_source_sha256,
-                    "record_version": "synthetic-v1",
-                    "source_ref": forgeproof_source_ref,
-                    "source_sha256": forgeproof_source_sha256,
-                },
-                {
-                    "product": "vaultops",
-                    "record_id": "pg-vaultops-record",
-                    "record_digest": "c" * 64,
-                    "record_version": "synthetic-v1",
-                    "source_ref": None,
-                    "source_sha256": None,
-                },
-                {
-                    "product": "citedesk",
-                    "record_id": "pg-citedesk-record",
-                    "record_digest": "d" * 64,
-                    "record_version": "citedesk-evidence.v2",
-                    "source_ref": "pg-citedesk-source",
-                    "source_sha256": citedesk_family_digest,
-                },
-                {
-                    "product": "scottystudio",
-                    "record_id": "pg-scottystudio-record",
-                    "record_digest": "f" * 64,
-                    "record_version": "run_journal:1",
-                    "source_ref": None,
-                    "source_sha256": None,
-                },
-            ],
-        ))
+        async def register_pg_source_family():
+            registration_journal = Journal(app_url)
+            try:
+                return await SourceFamilyRegistry(registration_journal.engine).register(
+                    "tenant-a",
+                    "family-a",
+                    authority_ref="synthetic-forgeproof-family",
+                    authority_sha256="e" * 64,
+                    registered_by="operator-a",
+                    members=[
+                        {
+                            "product": "forgeproof",
+                            "record_id": "pg-forgeproof-record",
+                            "record_digest": forgeproof_source_sha256,
+                            "record_version": "synthetic-v1",
+                            "source_ref": forgeproof_source_ref,
+                            "source_sha256": forgeproof_source_sha256,
+                        },
+                        {
+                            "product": "vaultops",
+                            "record_id": "pg-vaultops-record",
+                            "record_digest": "c" * 64,
+                            "record_version": "synthetic-v1",
+                            "source_ref": None,
+                            "source_sha256": None,
+                        },
+                        {
+                            "product": "citedesk",
+                            "record_id": "pg-citedesk-record",
+                            "record_digest": "d" * 64,
+                            "record_version": "citedesk-evidence.v2",
+                            "source_ref": "pg-citedesk-source",
+                            "source_sha256": citedesk_family_digest,
+                        },
+                        {
+                            "product": "scottystudio",
+                            "record_id": "pg-scottystudio-record",
+                            "record_digest": "f" * 64,
+                            "record_version": "run_journal:1",
+                            "source_ref": None,
+                            "source_sha256": None,
+                        },
+                    ],
+                )
+            finally:
+                await registration_journal.engine.dispose()
+
+        asyncio.run(register_pg_source_family())
         forgeproof_grants = {}
         for purpose in ("evaluation", "retention"):
             grant_id = uuid4().hex
@@ -1498,7 +1652,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                     "tenant-a",
                     "vaultops-routing-state",
                     {
-                        "revision": 3,
+                        "revision": 0,
                         "stack": [release_ref],
                         "revoked_checkpoints": [],
                         "revoked_sources": [],
@@ -1515,6 +1669,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
                     {
                         "evaluation_id": evaluation_id,
                         "reference": release_ref,
+                        "incumbent": None,
                         "suite": {"synthetic_case": "private derived data"},
                         "decisions": {"synthetic_case": "private"},
                     },
@@ -1524,15 +1679,42 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
 
         asyncio.run(persist_expired_job_fixture())
         expired_use_id = uuid4().hex
-        expired_use_at = (datetime.now(timezone.utc) - timedelta(days=366)).isoformat()
+        expired_query_grant_id = uuid4().hex
+        expired_use_at = "2024-06-01T00:00:00+00:00"
+        expired_use_until = "2024-06-02T00:00:00+00:00"
+        expired_query_source = "expired-query-source"
+        expired_query_expiry = "2025-01-01T00:00:00+00:00"
+        expired_query_intent = {
+            "tenant_id": "tenant-a",
+            "grant_id": expired_query_grant_id,
+            "purpose": "evaluation",
+            "source_ref": expired_query_source,
+            "source_sha256": "9" * 64,
+            "agreement_ref": "synthetic-expired-query-fixture",
+            "granted_by": "operator-a",
+            "expires_at": expired_query_expiry,
+        }
+        with psycopg.connect(admin_dsn) as admin_connection:
+            admin_connection.execute(
+                "INSERT INTO purpose_consent_grants "
+                "(tenant_id, grant_id, purpose, source_ref, source_sha256, agreement_ref, "
+                "granted_by, granted_at, expires_at, intent_sha256) "
+                "VALUES (%s, %s, 'evaluation', %s, %s, %s, 'operator-a', "
+                "'2024-01-01T00:00:00+00:00', %s, %s)",
+                (
+                    "tenant-a", expired_query_grant_id, expired_query_source,
+                    "9" * 64, expired_query_intent["agreement_ref"],
+                    expired_query_expiry, purpose_intent_sha256(expired_query_intent),
+                ),
+            )
         with pilot.connect("tenant-a") as connection:
             connection.execute(
                 "INSERT INTO purpose_consent_uses "
                 "(tenant_id, use_id, grant_id, operation, snapshot_sha256, "
                 "authorized_at, retention_until) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
-                    "tenant-a", expired_use_id, expired_grant_id, "citedesk.query",
-                    "9" * 64, expired_use_at, expired_use_at,
+                    "tenant-a", expired_use_id, expired_query_grant_id, "citedesk.query",
+                    "9" * 64, expired_use_at, expired_use_until,
                 ),
             )
         from scripts.verify_postgres_backup import run_restored_training_job_purge
@@ -1577,7 +1759,7 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
         assert archive.stat().st_size > 0
         assert recovery_manifest.stat().st_mode & 0o777 == 0o600
         manifest = json.loads(recovery_manifest.read_text())
-        assert manifest["format"] == "agent-os-postgres-recovery-manifest/v2"
+        assert manifest["format"] == "agent-os-postgres-recovery-manifest/v7"
         assert manifest["archive"]["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
         assert manifest["verification"]["sanitized_tenant_fingerprints_matched"] is True
         assert len(manifest["verification"]["tenant_fingerprints"]) == 2
@@ -1706,6 +1888,151 @@ def test_postgres_migrations_and_transaction_local_tenant_rls(monkeypatch, tmp_p
     finally:
         asyncio.run(journal.engine.dispose())
         pilot.engine.dispose()
+        with psycopg.connect(admin_dsn, autocommit=True) as admin:
+            admin.execute(f'DROP OWNED BY "{role}"')
+            admin.execute(f'DROP ROLE IF EXISTS "{role}"')
+
+
+def test_postgres_withdrawal_cleanup_attempt_ledger_rls_and_immutability(monkeypatch):
+    admin_url = os.getenv("TEST_POSTGRES_ADMIN_URL")
+    if not admin_url:
+        pytest.skip("TEST_POSTGRES_ADMIN_URL is not configured")
+
+    role = "agent_os_cleanup_test_" + uuid4().hex[:12]
+    password = uuid4().hex
+    admin_dsn = make_url(admin_url).set(drivername="postgresql").render_as_string(
+        hide_password=False
+    )
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", admin_url)
+    monkeypatch.setenv("APP_DATABASE_ROLE", role)
+    monkeypatch.setenv("APP_DATABASE_PASSWORD", password)
+    db_migrate.main()
+
+    app_url = make_url(admin_url).set(
+        drivername="postgresql+asyncpg", username=role, password=password
+    ).render_as_string(hide_password=False)
+    ledger = PurposeConsentLedger(app_url)
+    try:
+        grant_id = uuid4().hex
+        ledger.create("ledger-tenant-a", "operator-a", {
+            "grant_id": grant_id,
+            "purpose": "evaluation",
+            "source_ref": "synthetic-pg-cleanup-source",
+            "source_sha256": "a" * 64,
+            "agreement_ref": "synthetic-owner-record",
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=1),
+        })
+        withdrawal = ledger.withdraw(
+            "ledger-tenant-a", "operator-a", grant_id, "synthetic PostgreSQL fixture",
+            start_cleanup_attempt=True,
+        )
+        start = withdrawal.pop("_cleanup_attempt_start")
+        ledger.record_cleanup_attempt(
+            "ledger-tenant-a",
+            attempt_id=start["attempt_id"],
+            target_type="purpose_grant",
+            target_id=grant_id,
+            status="complete",
+            started_at=start["started_at"],
+            completed_components=["synthetic_pg_cleanup"],
+            failed_components=[],
+        )
+        history = ledger.list_cleanup_attempts(
+            "ledger-tenant-a", target_type="purpose_grant", target_id=grant_id
+        )
+        assert len(history) == 1 and history[0]["status"] == "complete"
+        assert ledger.list_cleanup_attempts(
+            "ledger-tenant-b", target_type="purpose_grant", target_id=grant_id
+        ) == []
+        with ledger.database.connect("ledger-tenant-b") as connection:
+            assert connection.execute(
+                "SELECT attempt_id FROM purpose_withdrawal_cleanup_attempts "
+                "WHERE tenant_id = ? AND attempt_id = ?",
+                ("ledger-tenant-a", start["attempt_id"]),
+            ).fetchall() == []
+        with pytest.raises(Exception, match="requires a matching start event"):
+            with ledger.database.connect("ledger-tenant-a") as connection:
+                connection.execute(
+                    "INSERT INTO purpose_withdrawal_cleanup_attempts "
+                    "(tenant_id,attempt_id,event_type,target_type,target_id,schema_revision,status,"
+                    "started_at,completed_at,completed_components_json,failed_components_json,result_sha256) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        "ledger-tenant-a", uuid4().hex, "finished", "purpose_grant", grant_id,
+                        "b8c5d7a2e641", "complete", datetime.now(timezone.utc).isoformat(),
+                        datetime.now(timezone.utc).isoformat(), '["synthetic_pg_cleanup"]',
+                        "[]", "c" * 64,
+                    ),
+                )
+        with pytest.raises(Exception, match="matching purpose-grant withdrawal"):
+            with ledger.database.connect("ledger-tenant-a") as connection:
+                connection.execute(
+                    "INSERT INTO purpose_withdrawal_cleanup_attempts "
+                    "(tenant_id,attempt_id,event_type,target_type,target_id,schema_revision,status,"
+                    "started_at,completed_at,completed_components_json,failed_components_json,result_sha256) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        "ledger-tenant-a", uuid4().hex, "started", "purpose_grant",
+                        uuid4().hex, "b8c5d7a2e641", "running",
+                        datetime.now(timezone.utc).isoformat(), None, "[]", "[]", "d" * 64,
+                    ),
+                )
+        with pytest.raises(Exception, match="matching source-family withdrawal"):
+            with ledger.database.connect("ledger-tenant-a") as connection:
+                connection.execute(
+                    "INSERT INTO purpose_withdrawal_cleanup_attempts "
+                    "(tenant_id,attempt_id,event_type,target_type,target_id,schema_revision,status,"
+                    "started_at,completed_at,completed_components_json,failed_components_json,result_sha256) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        "ledger-tenant-a", uuid4().hex, "started", "source_family",
+                        "unwithdrawn-family", "b8c5d7a2e641", "running",
+                        datetime.now(timezone.utc).isoformat(), None, "[]", "[]", "e" * 64,
+                    ),
+                )
+
+        with pytest.raises(Exception, match="matching purpose-grant withdrawal"):
+            with ledger.database.connect("ledger-tenant-b") as connection:
+                connection.execute(
+                    "INSERT INTO purpose_withdrawal_cleanup_attempts "
+                    "(tenant_id,attempt_id,event_type,target_type,target_id,schema_revision,status,"
+                    "started_at,completed_at,completed_components_json,failed_components_json,result_sha256) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        "ledger-tenant-a", uuid4().hex, "started", "purpose_grant", grant_id,
+                        "a7c3e91b5d20", "running", datetime.now(timezone.utc).isoformat(),
+                        None, "[]", "[]", "b" * 64,
+                    ),
+                )
+        mutations = (
+            (
+                "UPDATE purpose_withdrawal_cleanup_attempts SET status = ? "
+                "WHERE tenant_id = ? AND attempt_id = ? AND event_type = 'finished'",
+                ("review_required", "ledger-tenant-a", start["attempt_id"]),
+            ),
+            (
+                "DELETE FROM purpose_withdrawal_cleanup_attempts "
+                "WHERE tenant_id = ? AND attempt_id = ? AND event_type = 'finished'",
+                ("ledger-tenant-a", start["attempt_id"]),
+            ),
+        )
+        for statement, parameters in mutations:
+            with pytest.raises(Exception):
+                with ledger.database.connect("ledger-tenant-a") as connection:
+                    connection.execute(statement, parameters)
+
+        with psycopg.connect(admin_dsn) as admin:
+            assert admin.execute(
+                "SELECT relrowsecurity, relforcerowsecurity FROM pg_class "
+                "WHERE oid = 'purpose_withdrawal_cleanup_attempts'::regclass"
+            ).fetchone() == (True, True)
+            assert admin.execute(
+                "SELECT EXISTS (SELECT 1 FROM pg_policies "
+                "WHERE tablename = 'purpose_withdrawal_cleanup_attempts' "
+                "AND policyname = 'tenant_isolation')"
+            ).fetchone()[0] is True
+    finally:
+        ledger.database.engine.dispose()
         with psycopg.connect(admin_dsn, autocommit=True) as admin:
             admin.execute(f'DROP OWNED BY "{role}"')
             admin.execute(f'DROP ROLE IF EXISTS "{role}"')
