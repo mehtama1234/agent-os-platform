@@ -3253,6 +3253,17 @@ endpoints declare `Cache-Control: no-store` and remain fail-closed (`503`-held)
 in staging and production (`101` classified operations, `69` held, `0` findings);
 external M4/M5 gates remain open.
 
+**ADR-261 production-grade Signal Desk Console v2 (2026-12-07):**
+Upgrades the React 19 console with route-level `React.lazy` + `Suspense`
+code-splitting, a persistent `TrustStatusBar` (tenant, role, live kill-switch
+posture, `69/101 held · fail-closed`, and M4/M5 status), a keyboard-first `⌘K`
+`CommandPalette`, per-panel `PanelBoundary` error isolation with native `503`
+`HostedGateNotice` UX, and zero-dependency inline SVG `ReliabilityGauges`
+(labeled `external_m5_acceptance: not_established`), verified across 4
+viewport/theme Playwright E2E projects (`apps/web/e2e/console_v2.spec.ts`).
+Hosted route holds (`503`) and external M4/M5 field gates remain unchanged.
+
+
 
 
 
