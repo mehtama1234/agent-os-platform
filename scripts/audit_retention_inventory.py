@@ -49,6 +49,14 @@ RETENTION_GUARD_CONTRACTS = {
         "BEFORE INSERT ON purpose_withdrawal_cleanup_attempts",
         "finished withdrawal cleanup event requires a matching start event",
     ),
+    "migrations/versions/c4d9a7e21b60_owner_configured_cleanup_history_retention.py": (
+        "Existing rows deliberately remain without a deadline",
+        "guard_expired_withdrawal_cleanup_delete",
+        "OLD.retention_until IS NULL",
+        "OLD.retention_until::timestamptz > statement_timestamp()",
+        "purpose_withdrawal_cleanup_attempt_tombstones",
+        "purpose_withdrawal_cleanup_attempts_expiry_guard",
+    ),
     "scripts/verify_retention_run_report.py": (
         "MAX_REPORT_BYTES = 8 * 1024 * 1024",
         'RETENTION_RUN_STATUSES = {"complete", "review_required", "partial_failure", "failed"}',
@@ -84,12 +92,15 @@ RETENTION_GUARD_CONTRACTS = {
         "def page_cleanup_attempts(",
         "MAX_CLEANUP_HISTORY_PAGE_SIZE = 100",
         "snapshot_count != decoded_cursor[\"snapshot_count\"]",
+        "purged_attempt_ids_sha256",
+        "purge_expired_cleanup_attempts(",
         "_encode_cleanup_history_cursor(payload)",
     ),
     "apps/api/main.py": (
         "page_cleanup_attempts(",
         "cursor=cursor,",
         "except CleanupHistoryChanged as exc:",
+        "PURPOSE_WITHDRAWAL_CLEANUP_RETENTION_DAYS",
     ),
     "scripts/retry_withdrawal_cleanup.py": (
         "MAX_RESPONSE_BYTES = 1024 * 1024",

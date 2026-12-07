@@ -11489,12 +11489,21 @@ components:
         snapshot_count:
           title: Snapshot Count
           type: integer
+        purged_attempt_count:
+          title: Purged Attempt Count
+          type: integer
+        purged_attempt_ids_sha256:
+          pattern: ^[a-f0-9]{64}$
+          title: Purged Attempt Ids Sha256
+          type: string
       type: object
       required:
       - attempts
       - history_truncated
       - next_cursor
       - snapshot_count
+      - purged_attempt_count
+      - purged_attempt_ids_sha256
       title: WithdrawalCleanupAttemptHistory
     WithdrawalCleanupAttemptRecord:
       properties:

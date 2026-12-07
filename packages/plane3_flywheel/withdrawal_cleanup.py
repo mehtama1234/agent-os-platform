@@ -10,6 +10,8 @@ from sqlalchemy import insert
 
 from packages.core.database import SCHEMA_REVISION, purpose_withdrawal_cleanup_attempts
 
+WITHDRAWAL_CLEANUP_SCHEMA_REVISIONS = frozenset({"b8c5d7a2e641", SCHEMA_REVISION})
+
 
 def audit_cleanup_attempt_rows(rows) -> dict:
     """Validate restored append-only withdrawal events without exposing IDs."""
@@ -45,7 +47,7 @@ def audit_cleanup_attempt_rows(rows) -> dict:
                 and row["target_type"] in {"purpose_grant", "source_family"}
                 and isinstance(row["target_id"], str)
                 and bool(row["target_id"])
-                and row["schema_revision"] == SCHEMA_REVISION
+                and row["schema_revision"] in WITHDRAWAL_CLEANUP_SCHEMA_REVISIONS
                 and lists_valid
                 and timestamps_valid
                 and digest == row["result_sha256"]
@@ -153,7 +155,7 @@ def _start_event(tenant_id: str, target_type: str, target_id: str) -> dict:
     return event
 
 
-def _row(event: dict) -> dict:
+def _row(event: dict, *, retention_until: str | None = None, target_scope_sha256: str | None = None) -> dict:
     return {
         **{key: event[key] for key in (
             "tenant_id", "attempt_id", "target_type", "target_id", "schema_revision",
@@ -162,21 +164,23 @@ def _row(event: dict) -> dict:
         "event_type": "started",
         "completed_components_json": "[]",
         "failed_components_json": "[]",
+        "retention_until": retention_until,
+        "target_scope_sha256": target_scope_sha256,
     }
 
 
-def insert_start_event(connection, tenant_id: str, target_type: str, target_id: str) -> dict:
+def insert_start_event(connection, tenant_id: str, target_type: str, target_id: str, *, retention_until: str | None = None, target_scope_sha256: str | None = None) -> dict:
     """Insert a start marker inside the caller's sync or async transaction."""
     event = _start_event(tenant_id, target_type, target_id)
-    result = connection.execute(insert(purpose_withdrawal_cleanup_attempts).values(**_row(event)))
+    result = connection.execute(insert(purpose_withdrawal_cleanup_attempts).values(**_row(event, retention_until=retention_until, target_scope_sha256=target_scope_sha256)))
     if hasattr(result, "__await__"):
         raise TypeError("async connection requires insert_start_event_async")
     return event
 
 
 async def insert_start_event_async(
-    connection, tenant_id: str, target_type: str, target_id: str
+    connection, tenant_id: str, target_type: str, target_id: str, *, retention_until: str | None = None, target_scope_sha256: str | None = None
 ) -> dict:
     event = _start_event(tenant_id, target_type, target_id)
-    await connection.execute(insert(purpose_withdrawal_cleanup_attempts).values(**_row(event)))
+    await connection.execute(insert(purpose_withdrawal_cleanup_attempts).values(**_row(event, retention_until=retention_until, target_scope_sha256=target_scope_sha256)))
     return event

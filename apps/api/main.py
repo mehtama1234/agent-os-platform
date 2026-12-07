@@ -124,6 +124,7 @@ from .runtime_config import (
     validate_forgeproof_retention_days,
     validate_product_artifact_retention_days,
     validate_purpose_consent_use_retention_days,
+    validate_purpose_withdrawal_cleanup_retention_days,
     validate_slo_thresholds,
     validate_slo_alert_webhooks,
 )
@@ -646,7 +647,12 @@ def create_app(url=None, access=None):
         "PURPOSE_CONSENT_USE_RETENTION_DAYS",
     )
     validate_purpose_consent_use_retention_days(purpose_use_retention_days, tokens.keys())
-    purpose_consents = PurposeConsentLedger(database_url, purpose_use_retention_days)
+    cleanup_retention_days = parse_json_mapping(
+        os.getenv("PURPOSE_WITHDRAWAL_CLEANUP_RETENTION_DAYS", "{}"),
+        "PURPOSE_WITHDRAWAL_CLEANUP_RETENTION_DAYS",
+    )
+    validate_purpose_withdrawal_cleanup_retention_days(cleanup_retention_days, tokens.keys())
+    purpose_consents = PurposeConsentLedger(database_url, purpose_use_retention_days, cleanup_retention_days)
     tito_training_sources = TitoTrainingSourceStore(PilotDatabase(database_url))
     citedesk_artifact_key = os.getenv("CITEDESK_ARTIFACT_KEY")
     citedesk_evidence_store = CiteDeskEvidenceStore(

@@ -838,6 +838,19 @@ target. The command repeats the authenticated withdrawal endpoint, which reruns
 the local idempotent fanout and appends another attempt; it does not perform
 external provider, backup, log, or export deletion.
 
+Cleanup history retention has no default. An account owner must approve an
+integer day horizon per tenant and configure the same mapping in the API's
+`PURPOSE_WITHDRAWAL_CLEANUP_RETENTION_DAYS` and the owner purge command's
+`--purpose-withdrawal-cleanup-retention-days TENANT=DAYS`. New attempts record
+that deadline at start; changing the policy does not rewrite existing event
+rows. Legacy attempts without a deadline are never age-purged. The owner purge
+command is dry-run by default and may remove only expired digest-valid
+`complete` start/finish pairs. Failed, interrupted, tampered, or otherwise
+review-required attempts stay in the ledger. A successful purge writes an
+immutable tombstone containing only event digests, attempt identity, target
+type, and a target-scope digest. Paginated history reports the tombstone count
+and a digest over purged attempt IDs, and binds those values into its cursor.
+
 Provide `AGENT_CLEANUP_RETRY_TOKEN` through the protected operator environment;
 do not place it in command arguments, shell history, or the report. Use a unique
 report path outside the repository:

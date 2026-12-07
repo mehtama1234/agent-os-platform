@@ -40,6 +40,8 @@ def test_apply_retries_withdrawal_then_reads_owner_history(monkeypatch):
             "history_truncated": False,
             "next_cursor": None,
             "snapshot_count": 1,
+            "purged_attempt_count": 0,
+            "purged_attempt_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         }
 
     monkeypatch.setattr(retry, "_request", fake_request)

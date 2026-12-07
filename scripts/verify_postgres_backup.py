@@ -1840,8 +1840,47 @@ def _verify_restored_withdrawal_cleanup_ledger(
             "WHERE tenant_id = ANY(%s) ORDER BY tenant_id, attempt_id, event_type",
             (tenant_ids,),
         ).fetchall()
+        tombstones = connection.execute(
+            "SELECT tenant_id, attempt_id, target_type, target_scope_sha256, "
+            "started_result_sha256, finished_result_sha256, purged_at "
+            "FROM purpose_withdrawal_cleanup_attempt_tombstones "
+            "WHERE tenant_id = ANY(%s) ORDER BY tenant_id, attempt_id",
+            (tenant_ids,),
+        ).fetchall()
     keys = columns.split(", ")
-    return audit_cleanup_attempt_rows([dict(zip(keys, row)) for row in rows])
+    report = audit_cleanup_attempt_rows([dict(zip(keys, row)) for row in rows])
+    tombstone_keys = set()
+    malformed = 0
+    raw_keys = {(row[0], row[1]) for row in rows}
+    for tenant_id, attempt_id, target_type, scope_digest, start_digest, finish_digest, purged_at in tombstones:
+        try:
+            parsed_at = datetime.fromisoformat(purged_at)
+            valid = (
+                tenant_id in tenant_ids
+                and re.fullmatch(r"[a-f0-9]{32}", attempt_id) is not None
+                and target_type in {"purpose_grant", "source_family"}
+                and all(re.fullmatch(r"[a-f0-9]{64}", value) for value in (scope_digest, start_digest, finish_digest))
+                and parsed_at.tzinfo is not None and parsed_at.utcoffset() is not None
+                and (tenant_id, attempt_id) not in raw_keys
+                and (tenant_id, attempt_id) not in tombstone_keys
+            )
+        except (TypeError, ValueError):
+            valid = False
+        if not valid:
+            malformed += 1
+        tombstone_keys.add((tenant_id, attempt_id))
+    tombstone_id_digest = hashlib.sha256(
+        "\n".join(sorted(f"{tenant}\0{attempt}" for tenant, attempt in tombstone_keys)).encode()
+    ).hexdigest()
+    report.update({
+        "purged_attempt_count": len(tombstones),
+        "purged_attempt_ids_sha256": tombstone_id_digest,
+        "malformed_tombstone_count": malformed,
+    })
+    if malformed:
+        report["status"] = "review_required"
+        report["review_required_count"] += malformed
+    return report
 
 
 def run_restored_training_job_purge(
