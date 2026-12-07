@@ -26,7 +26,10 @@ def test_apply_retries_withdrawal_then_reads_owner_history(monkeypatch):
         calls.append((base_url, token, method, path, body))
         if method == "POST":
             return 200, {"status": "withdrawn"}
-        return 200, {"attempts": [{"status": "complete", "attempt_id": "a" * 32}]}
+        return 200, {
+            "attempts": [{"status": "complete", "attempt_id": "a" * 32}],
+            "history_truncated": False,
+        }
 
     monkeypatch.setattr(retry, "_request", fake_request)
     result = retry.run(SimpleNamespace(

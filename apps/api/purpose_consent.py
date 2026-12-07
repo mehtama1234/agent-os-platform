@@ -410,7 +410,7 @@ class PurposeConsentLedger:
         return {**report, "result_sha256": result_sha256}
 
     def list_cleanup_attempts(
-        self, tenant: str, *, target_type: str, target_id: str, listed_count: int
+        self, tenant: str, *, target_type: str, target_id: str, limit: int = 20
     ) -> list[dict]:
         if (
             not isinstance(tenant, str)
@@ -421,9 +421,9 @@ class PurposeConsentLedger:
             or not isinstance(target_id, str)
             or not target_id
             or len(target_id) > 256
-            or not isinstance(listed_count, int)
-            or isinstance(listed_count, bool)
-            or listed_count < 0
+            or not isinstance(limit, int)
+            or isinstance(limit, bool)
+            or not 1 <= limit <= 100
         ):
             raise InvalidGrant("cleanup attempt query is invalid")
         with self.database.connect(tenant) as conn:
@@ -555,7 +555,7 @@ class PurposeConsentLedger:
         return result[:limit]
 
     def cleanup_attempt_history_truncated(
-        self, tenant: str, *, target_type: str, target_id: str, limit: int = 20
+        self, tenant: str, *, target_type: str, target_id: str, listed_count: int, limit: int = 20
     ) -> bool:
         """Report whether owner history omitted older attempts from its bounded page."""
         if (
@@ -567,6 +567,9 @@ class PurposeConsentLedger:
             or not isinstance(target_id, str)
             or not target_id
             or len(target_id) > 256
+            or not isinstance(listed_count, int)
+            or isinstance(listed_count, bool)
+            or listed_count < 0
             or not isinstance(limit, int)
             or isinstance(limit, bool)
             or not 1 <= limit <= 100
