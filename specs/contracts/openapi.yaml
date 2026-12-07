@@ -11487,7 +11487,6 @@ components:
           - type: 'null'
           title: Next Cursor
         snapshot_count:
-          minimum: 0
           title: Snapshot Count
           type: integer
       type: object
