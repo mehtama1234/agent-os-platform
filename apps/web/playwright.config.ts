@@ -29,9 +29,37 @@ const projects = ["desktop", "mobile"].flatMap((device) =>
     },
   })),
 );
+const baseProjectNames = projects.map(({ name }) => name);
+const governanceModes = [
+  { device: "desktop", scheme: "light", viewport: { width: 1280, height: 800 } },
+  { device: "desktop", scheme: "dark", viewport: { width: 1280, height: 800 } },
+  { device: "mobile", scheme: "light", viewport: { width: 390, height: 844 } },
+  { device: "mobile", scheme: "dark", viewport: { width: 390, height: 844 } },
+];
+const governanceProjects = governanceModes.map((mode, index) => ({
+  name: `governance-lifecycle-${mode.device}-${mode.scheme}`,
+  testMatch: ["**/governance.spec.ts", "**/source-family-governance.spec.ts"],
+  // The local fixture uses SQLite; grant and source-family withdrawals fan out
+  // across product stores, so run these UI flows after workspace E2E to avoid
+  // artificial single-writer contention with concurrent workspace fixtures.
+  dependencies: index === 0
+    ? baseProjectNames
+    : [`governance-lifecycle-${governanceModes[index - 1].device}-${governanceModes[index - 1].scheme}`],
+  workers: 1,
+  use: {
+    viewport: mode.viewport,
+    colorScheme: mode.scheme,
+  },
+}));
 export default defineConfig({
   testDir: "./e2e",
-  projects,
+  projects: [
+    ...projects.map((project) => ({
+      ...project,
+      testIgnore: ["**/governance.spec.ts", "**/source-family-governance.spec.ts"],
+    })),
+    ...governanceProjects,
+  ],
   workers: freemem() < 2 * 1024 ** 3 ? 1 : 2,
   retries: 1,
   timeout: 90000,
