@@ -155,13 +155,13 @@ M3 purpose-use lineage follow-up (ADR-099): CiteDesk exact-purpose use receipts 
 
 M3 family-use withdrawal race follow-up (ADR-111): family-bound purpose-use receipt creation locks active family registration on PostgreSQL and repeats active family/member/grant predicates in the conditional insert on both supported database engines. The family-member source digest is checked separately from the grant operation-snapshot digest. Bundled evaluation/retention receipts insert in one all-or-nothing statement. This prevents late-use receipts after family/grant withdrawal cleanup on PostgreSQL and SQLite; hosted route classifications and external deletion evidence are unchanged.
 
-M3 artifact-lineage follow-up (ADR-105): trajectory and grouped-split persistence now require every referenced source family to be registered and not withdrawn. Single and batch reads recheck current registration/withdrawal state before returning payloads, so an interrupted purge cannot make stale family-linked artifacts available through these stores. This closes a local storage-boundary gap only; owner registration remains an attestation, and evaluation/training eligibility and hosted route holds are unchanged. The current staging and production route-contract audit matches all 95 live operations with zero findings (66 held, 3 exact-purpose, 4 preparation-only, 19 explicit-control, 1 interrupt-control, 1 revocation-control, and 1 synthetic-fixture operation); this is contract coverage, not deployed runtime evidence.
+M3 artifact-lineage follow-up (ADR-105): trajectory and grouped-split persistence now require every referenced source family to be registered and not withdrawn. Single and batch reads recheck current registration/withdrawal state before returning payloads, so an interrupted purge cannot make stale family-linked artifacts available through these stores. This closes a local storage-boundary gap only; owner registration remains an attestation, and evaluation/training eligibility and hosted route holds are unchanged. At ADR-105, the staging and production route-contract audit matched all 95 live operations with zero findings (66 held, 3 exact-purpose, 4 preparation-only, 19 explicit-control, 1 interrupt-control, 1 revocation-control, and 1 synthetic-fixture operation); this is contract coverage, not deployed runtime evidence.
 
 M3 persisted-integrity follow-up (ADR-106): trajectory reads, batch reads, and idempotent retries now recompute the canonical manifest digest; split writes validate their submitted digest against persisted trajectory rows, enforce exact family-to-side membership, and serialize against trajectory revocation. Split reads and retries validate the persisted shape and recompute the frozen assignment digest. Corrupt or malformed rows fail closed instead of returning payloads under stale checksum columns. This establishes storage integrity only and does not enable evaluation, training, or hosted data routes.
 
 M3 CiteDesk evidence-lineage follow-up (ADR-107): persisted evidence writes and reads now require the active family registry's CiteDesk member to match the exact source reference and normalized document digest. Unmatched legacy rows remain unavailable without deleting their ciphertext for protected investigation; PostgreSQL restore quarantine reports and tombstones active-family member mismatches before runtime release. This is an owner-attested lineage control; it does not prove source authority, external completeness, or hosted readiness.
 
-M3 route-contract follow-up (ADR-108): the staging/production route audit now requires every live OpenAPI response code to appear in the checked-in contract. It found and repaired 81 undocumented live response declarations across 18 operations; both environments report 95/95 operations and zero findings. This proves contract coverage only, not deployed runtime behavior.
+M3 route-contract follow-up (ADR-108): the staging/production route audit now requires every live OpenAPI response code to appear in the checked-in contract. It found and repaired 81 undocumented live response declarations across 18 operations; at ADR-108, both environments reported 95/95 operations and zero findings. This proves contract coverage only, not deployed runtime behavior.
 
 M3 route privacy-contract follow-up (ADR-110): the route audit now requires `Cache-Control` on every declared success and error response for no-store routes, and requires a declared 403 response for every exact-purpose and preparation-only operation. Both hosted matrices pass; this does not establish runtime header behavior or release held routes.
 
@@ -172,11 +172,14 @@ detected only by the M4 rehearsal or a manually invoked audit. The checks use
 repository state and do not establish deployed route behavior. They also require
 the tenant-authenticated CiteDesk delete and retention-purge controls to declare
 their no-store `401` credential failure in both the live schema and contract.
-The latest staging and production runs each report 95/95 operations and zero
+At ADR-115, staging and production runs each reported 95/95 operations and zero
 findings after that requirement was added.
-After the TITO registration route was added under ADR-116, both local hosted
-route audits report 96/96 operations with zero findings; the new registration
-route remains held in staging and production.
+At ADR-116, after the TITO registration route was added, both local hosted
+route audits reported 96/96 operations with zero findings; the new registration
+route remained held in staging and production. Current staging and production
+hosted route audits classify all 99 live/OpenAPI operations with zero findings
+and keep 67 hosted routes held; this proves repository contract coverage only,
+not deployed runtime behavior.
 
 M3 VaultOps family-lineage follow-up (ADR-109): the source-family registry now permits four base product members or an extended six-member VaultOps form containing its cohort record plus exact support and billing source members. Closed-Loop verification checks both extra members against the sealed receipt and retains separate exact evaluation/retention grants. Existing four-member families remain valid for other flows. Hosted Closed-Loop routes remain held pending account authority, restore/recovery evidence, and the partner study.
 
