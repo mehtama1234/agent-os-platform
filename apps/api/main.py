@@ -323,6 +323,7 @@ from .service_slo_alerts import ServiceSloAlertDispatcher
 from .vaultops_controls import VaultOpsWriteControls
 from .learning_controls import LearningControls
 from .purpose_consent import (
+    CleanupHistoryChanged,
     GrantConflict,
     InvalidGrant,
     PurposeConsentLedger,
@@ -1441,30 +1442,39 @@ def create_app(url=None, access=None):
             **consent_authority_errors,
             401: {"model": PilotError, "description": "Tenant credential required."},
             404: {"model": PilotError, "description": "Purpose grant unavailable"},
+            409: {"model": PilotError, "description": "Cleanup history changed during pagination"},
             200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}},
         },
     )
     def get_purpose_grant_cleanup_attempts(
         grant_id: str,
+        request: Request,
         response: Response,
+        limit: int = Query(default=20, ge=1, le=100),
+        cursor: str | None = Query(default=None, max_length=2048),
         auth=Depends(purpose_grantor),
     ):
         response.headers["Cache-Control"] = "no-store"
         owner, _ = auth
         if purpose_consents.get(owner, grant_id) is None:
             raise HTTPException(404, "Purpose grant unavailable")
-        attempts = purpose_consents.list_cleanup_attempts(
-            owner, target_type="purpose_grant", target_id=grant_id
-        )
-        return {
-            "attempts": attempts,
-            "history_truncated": purpose_consents.cleanup_attempt_history_truncated(
+        if (
+            len(request.query_params.getlist("cursor")) > 1
+            or len(request.query_params.getlist("limit")) > 1
+        ):
+            raise HTTPException(422, "cleanup-history pagination parameters must be supplied once")
+        try:
+            return purpose_consents.page_cleanup_attempts(
                 owner,
                 target_type="purpose_grant",
                 target_id=grant_id,
-                listed_count=len(attempts),
-            ),
-        }
+                limit=limit,
+                cursor=cursor,
+            )
+        except InvalidGrant as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except CleanupHistoryChanged as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @app.post(
         "/v1/consents/grants/{grant_id}/withdraw",
@@ -1971,30 +1981,39 @@ def create_app(url=None, access=None):
             401: {"model": PilotError, "description": "Tenant credential required."},
             403: {"model": PilotError, "description": "Configured purpose-grant authority required"},
             404: {"model": PilotError, "description": "Source family unavailable"},
+            409: {"model": PilotError, "description": "Cleanup history changed during pagination"},
             200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}},
         },
     )
     async def get_source_family_cleanup_attempts(
         source_family_id: str,
+        request: Request,
         response: Response,
+        limit: int = Query(default=20, ge=1, le=100),
+        cursor: str | None = Query(default=None, max_length=2048),
         auth=Depends(purpose_grantor),
     ):
         response.headers["Cache-Control"] = "no-store"
         owner, _ = auth
         if await source_family_registry.get(owner, source_family_id) is None:
             raise HTTPException(404, "Source family unavailable")
-        attempts = purpose_consents.list_cleanup_attempts(
-            owner, target_type="source_family", target_id=source_family_id
-        )
-        return {
-            "attempts": attempts,
-            "history_truncated": purpose_consents.cleanup_attempt_history_truncated(
+        if (
+            len(request.query_params.getlist("cursor")) > 1
+            or len(request.query_params.getlist("limit")) > 1
+        ):
+            raise HTTPException(422, "cleanup-history pagination parameters must be supplied once")
+        try:
+            return purpose_consents.page_cleanup_attempts(
                 owner,
                 target_type="source_family",
                 target_id=source_family_id,
-                listed_count=len(attempts),
-            ),
-        }
+                limit=limit,
+                cursor=cursor,
+            )
+        except InvalidGrant as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except CleanupHistoryChanged as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @app.post(
         "/v1/source-families/{source_family_id}/withdraw",

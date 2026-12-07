@@ -12,13 +12,16 @@ import re
 import stat
 import sys
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlsplit, urlunsplit
+from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
 GRANT_ID = re.compile(r"^[a-f0-9]{32}$")
 MAX_RESPONSE_BYTES = 1024 * 1024
+HISTORY_PAGE_SIZE = 20
+MAX_HISTORY_PAGES = 1000
+MAX_HISTORY_ATTEMPTS = HISTORY_PAGE_SIZE * MAX_HISTORY_PAGES
 CLEANUP_STATUSES = {
     "complete", "review_required", "failed", "interrupted", "integrity_invalid"
 }
@@ -115,6 +118,79 @@ def _write_report(path: Path, report: dict) -> str:
     return digest
 
 
+def _read_cleanup_history(
+    base_url: str,
+    token: str,
+    resource: str,
+    target_type: str,
+    target_id: str,
+) -> tuple[list[dict], int]:
+    attempts: list[dict] = []
+    seen_ids: set[str] = set()
+    seen_cursors: set[str] = set()
+    cursor = None
+    snapshot_count = None
+    pages = 0
+    while True:
+        pages += 1
+        if pages > MAX_HISTORY_PAGES:
+            raise RuntimeError("cleanup API history exceeded the page limit")
+        query = {"limit": HISTORY_PAGE_SIZE}
+        if cursor is not None:
+            query["cursor"] = cursor
+        status, history = _request(
+            base_url, token, "GET", resource + "/cleanup-attempts?" + urlencode(query)
+        )
+        if (
+            status != 200
+            or not isinstance(history, dict)
+            or not isinstance(history.get("attempts"), list)
+            or not isinstance(history.get("history_truncated"), bool)
+            or not isinstance(history.get("snapshot_count"), int)
+            or isinstance(history.get("snapshot_count"), bool)
+            or not 0 <= history["snapshot_count"] <= MAX_HISTORY_ATTEMPTS
+        ):
+            raise RuntimeError("cleanup API returned an invalid attempt history")
+        if snapshot_count is None:
+            snapshot_count = history["snapshot_count"]
+        elif history["snapshot_count"] != snapshot_count:
+            raise RuntimeError("cleanup API history snapshot changed during pagination")
+        page_attempts = history["attempts"]
+        if len(page_attempts) > HISTORY_PAGE_SIZE:
+            raise RuntimeError("cleanup API returned an oversized history page")
+        for attempt in page_attempts:
+            if (
+                not isinstance(attempt, dict)
+                or attempt.get("target_type") != target_type
+                or attempt.get("target_id") != target_id
+                or not isinstance(attempt.get("attempt_id"), str)
+                or re.fullmatch(r"[a-f0-9]{32}", attempt["attempt_id"]) is None
+                or attempt["attempt_id"] in seen_ids
+                or not isinstance(attempt.get("status"), str)
+                or attempt["status"] not in CLEANUP_STATUSES
+            ):
+                raise RuntimeError("cleanup API returned an invalid attempt history")
+            seen_ids.add(attempt["attempt_id"])
+            attempts.append(attempt)
+        next_cursor = history.get("next_cursor")
+        if history["history_truncated"] != (next_cursor is not None):
+            raise RuntimeError("cleanup API returned an invalid history cursor")
+        if next_cursor is None:
+            break
+        if (
+            not isinstance(next_cursor, str)
+            or not next_cursor
+            or len(next_cursor) > 2048
+            or next_cursor in seen_cursors
+        ):
+            raise RuntimeError("cleanup API returned an invalid history cursor")
+        seen_cursors.add(next_cursor)
+        cursor = next_cursor
+    if snapshot_count is None or len(attempts) != snapshot_count:
+        raise RuntimeError("cleanup API history did not match its snapshot count")
+    return attempts, pages
+
+
 def run(args) -> dict:
     base_url = _base_url(args.base_url)
     token = os.environ.get("AGENT_CLEANUP_RETRY_TOKEN", "")
@@ -130,7 +206,6 @@ def run(args) -> dict:
         resource = f"/v1/consents/grants/{encoded_id}"
     else:
         resource = f"/v1/source-families/{encoded_id}"
-    history_path = resource + "/cleanup-attempts"
     action_status = None
     if args.mode == "apply":
         action_path = resource + ("/withdraw" if args.target_type == "purpose_grant" else "/withdraw")
@@ -141,22 +216,10 @@ def run(args) -> dict:
             action_path,
             {"reason": "owner_requested_cleanup_retry"},
         )
-    history_status, history = _request(base_url, token, "GET", history_path)
-    if (
-        history_status != 200
-        or not isinstance(history, dict)
-        or not isinstance(history.get("attempts"), list)
-        or not isinstance(history.get("history_truncated"), bool)
-    ):
-        raise RuntimeError("cleanup API returned an invalid attempt history")
-    attempts = history["attempts"]
-    if any(
-        not isinstance(attempt, dict)
-        or not isinstance(attempt.get("status"), str)
-        or attempt.get("status") not in CLEANUP_STATUSES
-        for attempt in attempts
-    ):
-        raise RuntimeError("cleanup API returned an invalid attempt history")
+    attempts, history_pages = _read_cleanup_history(
+        base_url, token, resource, args.target_type, args.target_id
+    )
+    history_status = 200
     report = {
         "version": 1,
         "mode": args.mode,
@@ -165,7 +228,9 @@ def run(args) -> dict:
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "action_http_status": action_status,
         "history_http_status": history_status,
-        "history_truncated": history["history_truncated"],
+        "history_truncated": False,
+        "history_page_count": history_pages,
+        "snapshot_attempt_count": len(attempts),
         "attempts": attempts,
     }
     return report

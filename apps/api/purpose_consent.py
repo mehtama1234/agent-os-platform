@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
@@ -50,6 +52,72 @@ PURPOSE_USE_OPERATION_PURPOSES = {
         {"training", "retention", "inference", "provider_processing"}
     ),
 }
+MAX_CLEANUP_HISTORY_PAGE_SIZE = 100
+MAX_CLEANUP_HISTORY_CURSOR_CHARS = 2048
+
+
+def _cursor_unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("cleanup-history cursor contains duplicate keys")
+        result[key] = value
+    return result
+
+
+def _cleanup_history_scope(tenant: str, target_type: str, target_id: str) -> str:
+    raw = f"{tenant}\0{target_type}\0{target_id}".encode("utf-8")
+    return sha256(raw).hexdigest()
+
+
+def _encode_cleanup_history_cursor(payload: dict) -> str:
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_cleanup_history_cursor(
+    token: str, *, tenant: str, target_type: str, target_id: str
+) -> dict:
+    if (
+        not isinstance(token, str)
+        or not token
+        or len(token) > MAX_CLEANUP_HISTORY_CURSOR_CHARS
+        or re.fullmatch(r"[A-Za-z0-9_-]+", token) is None
+    ):
+        raise InvalidGrant("cleanup-history cursor is invalid")
+    try:
+        raw = base64.b64decode(
+            token + "=" * (-len(token) % 4), altchars=b"-_", validate=True
+        )
+        payload = json.loads(raw, object_pairs_hook=_cursor_unique_object)
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError):
+        raise InvalidGrant("cleanup-history cursor is invalid") from None
+    if not isinstance(payload, dict) or set(payload) != {
+        "version", "scope_sha256", "before_started_at", "before_attempt_id",
+        "snapshot_started_at", "snapshot_attempt_id", "snapshot_count",
+    }:
+        raise InvalidGrant("cleanup-history cursor is invalid")
+    if (
+        type(payload["version"]) is not int
+        or payload["version"] != 1
+        or payload["scope_sha256"] != _cleanup_history_scope(tenant, target_type, target_id)
+        or any(
+            not isinstance(payload[field], str) or not 1 <= len(payload[field]) <= 40
+            for field in ("before_started_at", "snapshot_started_at")
+        )
+        or any(
+            not isinstance(payload[field], str)
+            or re.fullmatch(r"[a-f0-9]{32}", payload[field]) is None
+            for field in ("before_attempt_id", "snapshot_attempt_id")
+        )
+        or type(payload["snapshot_count"]) is not int
+        or not 1 <= payload["snapshot_count"] <= 1_000_000_000
+    ):
+        raise InvalidGrant("cleanup-history cursor is invalid")
+    canonical = _encode_cleanup_history_cursor(payload)
+    if canonical != token:
+        raise InvalidGrant("cleanup-history cursor is invalid")
+    return payload
 
 
 def purpose_use_operation_allowed(operation: object, purpose: object) -> bool:
@@ -74,6 +142,10 @@ class GrantConflict(ValueError):
 
 class InvalidGrant(ValueError):
     pass
+
+
+class CleanupHistoryChanged(RuntimeError):
+    """Raised when an immutable-history snapshot changes between page requests."""
 
 
 class PurposeGrantInput(BaseModel):
@@ -136,6 +208,8 @@ class WithdrawalCleanupAttemptRecord(BaseModel):
 class WithdrawalCleanupAttemptHistory(BaseModel):
     attempts: list[WithdrawalCleanupAttemptRecord]
     history_truncated: bool
+    next_cursor: str | None
+    snapshot_count: int
 
 
 class PurposeGrantList(BaseModel):
@@ -409,9 +483,15 @@ class PurposeConsentLedger:
             )
         return {**report, "result_sha256": result_sha256}
 
-    def list_cleanup_attempts(
-        self, tenant: str, *, target_type: str, target_id: str, limit: int = 20
-    ) -> list[dict]:
+    def page_cleanup_attempts(
+        self,
+        tenant: str,
+        *,
+        target_type: str,
+        target_id: str,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> dict:
         if (
             not isinstance(tenant, str)
             or not tenant.strip()
@@ -423,17 +503,69 @@ class PurposeConsentLedger:
             or len(target_id) > 256
             or not isinstance(limit, int)
             or isinstance(limit, bool)
-            or not 1 <= limit <= 100
+            or not 1 <= limit <= MAX_CLEANUP_HISTORY_PAGE_SIZE
+            or (cursor is not None and not isinstance(cursor, str))
         ):
             raise InvalidGrant("cleanup attempt query is invalid")
+        decoded_cursor = (
+            _decode_cleanup_history_cursor(
+                cursor, tenant=tenant, target_type=target_type, target_id=target_id
+            )
+            if cursor is not None
+            else None
+        )
+        snapshot_filter = ""
+        page_filter = ""
+        query_params: list[object] = [tenant, target_type, target_id]
+        if decoded_cursor is not None:
+            snapshot_filter = (
+                " WHERE (started_at < ? OR "
+                "(started_at = ? AND attempt_id <= ?))"
+            )
+            query_params.extend(
+                [
+                    decoded_cursor["snapshot_started_at"],
+                    decoded_cursor["snapshot_started_at"],
+                    decoded_cursor["snapshot_attempt_id"],
+                ]
+            )
+            page_filter = (
+                " WHERE (started_at < ? OR "
+                "(started_at = ? AND attempt_id < ?))"
+            )
+            query_params.extend(
+                [
+                    decoded_cursor["before_started_at"],
+                    decoded_cursor["before_started_at"],
+                    decoded_cursor["before_attempt_id"],
+                ]
+            )
+        query_params.append(limit + 1)
+        page_query = (
+            "WITH attempt_keys AS ("
+            "SELECT attempt_id, MAX(started_at) AS started_at "
+            "FROM purpose_withdrawal_cleanup_attempts "
+            "WHERE tenant_id = ? AND target_type = ? AND target_id = ? "
+            "GROUP BY attempt_id), snapshot_keys AS ("
+            "SELECT attempt_id, started_at, COUNT(*) OVER() AS snapshot_count "
+            "FROM attempt_keys" + snapshot_filter + "), page_keys AS ("
+            "SELECT attempt_id, started_at, snapshot_count FROM snapshot_keys"
+            + page_filter
+            + " ORDER BY started_at DESC, attempt_id DESC LIMIT ? ) "
+            "SELECT attempt_id, started_at, snapshot_count FROM page_keys "
+            "ORDER BY started_at DESC, attempt_id DESC"
+        )
         with self.database.connect(tenant) as conn:
-            attempt_rows = conn.execute(
-                "SELECT attempt_id, max(started_at) AS started_at "
-                "FROM purpose_withdrawal_cleanup_attempts "
-                "WHERE tenant_id = ? AND target_type = ? AND target_id = ? "
-                "GROUP BY attempt_id ORDER BY max(started_at) DESC, attempt_id DESC LIMIT ?",
-                (tenant, target_type, target_id, limit),
-            ).fetchall()
+            page_rows = conn.execute(page_query, tuple(query_params)).fetchall()
+            attempt_rows = page_rows[:limit]
+            has_more = len(page_rows) > limit
+            snapshot_count = int(page_rows[0]["snapshot_count"]) if page_rows else 0
+            if decoded_cursor is not None and (
+                not page_rows or snapshot_count != decoded_cursor["snapshot_count"]
+            ):
+                raise CleanupHistoryChanged(
+                    "cleanup history changed during paginated review"
+                )
             rows = []
             for attempt_row in attempt_rows:
                 rows.extend(conn.execute(
@@ -552,7 +684,43 @@ class PurposeConsentLedger:
                 )
             attempt.pop("_event_types", None)
             result.append(attempt)
-        return result[:limit]
+        next_cursor = None
+        if has_more and attempt_rows:
+            snapshot_row = attempt_rows[0]
+            last_row = attempt_rows[-1]
+            payload = {
+                "version": 1,
+                "scope_sha256": _cleanup_history_scope(
+                    tenant, target_type, target_id
+                ),
+                "before_started_at": last_row["started_at"],
+                "before_attempt_id": last_row["attempt_id"],
+                "snapshot_started_at": (
+                    decoded_cursor["snapshot_started_at"]
+                    if decoded_cursor
+                    else snapshot_row["started_at"]
+                ),
+                "snapshot_attempt_id": (
+                    decoded_cursor["snapshot_attempt_id"]
+                    if decoded_cursor
+                    else snapshot_row["attempt_id"]
+                ),
+                "snapshot_count": snapshot_count,
+            }
+            next_cursor = _encode_cleanup_history_cursor(payload)
+        return {
+            "attempts": result,
+            "history_truncated": next_cursor is not None,
+            "next_cursor": next_cursor,
+            "snapshot_count": snapshot_count,
+        }
+
+    def list_cleanup_attempts(
+        self, tenant: str, *, target_type: str, target_id: str, limit: int = 20
+    ) -> list[dict]:
+        return self.page_cleanup_attempts(
+            tenant, target_type=target_type, target_id=target_id, limit=limit
+        )["attempts"]
 
     def cleanup_attempt_history_truncated(
         self, tenant: str, *, target_type: str, target_id: str, listed_count: int, limit: int = 20

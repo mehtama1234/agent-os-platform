@@ -339,6 +339,24 @@ paths:
         schema:
           type: string
           title: Grant Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Cursor
       responses:
         '200':
           description: Successful Response
@@ -369,6 +387,15 @@ paths:
               $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: Purpose grant unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+        '409':
+          description: Cleanup history changed during pagination
           content:
             application/json:
               schema:
@@ -742,6 +769,24 @@ paths:
         schema:
           type: string
           title: Source Family Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Cursor
       responses:
         '200':
           description: Successful Response
@@ -772,6 +817,15 @@ paths:
               $ref: '#/components/headers/CacheControlNoStore'
         '404':
           description: Source family unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+        '409':
+          description: Cleanup history changed during pagination
           content:
             application/json:
               schema:
@@ -11427,10 +11481,20 @@ components:
         history_truncated:
           title: History Truncated
           type: boolean
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        snapshot_count:
+          title: Snapshot Count
+          type: integer
       type: object
       required:
       - attempts
       - history_truncated
+      - next_cursor
+      - snapshot_count
       title: WithdrawalCleanupAttemptHistory
     WithdrawalCleanupAttemptRecord:
       properties:

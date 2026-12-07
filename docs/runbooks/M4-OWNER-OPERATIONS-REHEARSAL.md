@@ -855,11 +855,17 @@ The CLI rejects a malformed history response or unknown attempt status and
 returns an error without treating it as an empty or successful history. Its
 response parser rejects duplicate keys, non-finite constants, and excessive
 nesting. It reads no more than 1 MiB from each API response and rejects larger
-bodies. Its summary is `complete` only when every attempt in the returned
-history is complete; any unresolved or integrity-invalid attempt keeps the
-summary at `review_required`, even when a newer retry completed. The endpoint
-returns the 20 most recent attempts and a `history_truncated` flag. A true flag
-keeps the CLI at `review_required`; use restore reconciliation to review the
+bodies. It follows cursor pagination over the immutable ledger snapshot and
+checks the same snapshot count on every page. If the ledger changes during
+review, a cursor is malformed, a cursor repeats, the page or attempt bound is
+exceeded, or the accumulated record count differs from the snapshot count, the
+CLI stops with an error and writes no completeness claim. The API limits each
+page to 100 attempts; the CLI uses pages of 20, with a maximum of 1,000 pages
+and 20,000 attempts. A successful report records the page count and snapshot
+attempt count and sets `history_truncated` to false. Its summary is `complete`
+only when every attempt in the complete returned history is complete; any
+unresolved or integrity-invalid attempt keeps the summary at `review_required`,
+even when a newer retry completed. Use restore reconciliation to review the
 full append-only ledger before claiming all historical attempts are clear.
 
 Review the protected attempt history and current lineage disposition before

@@ -3116,3 +3116,13 @@ passed into its verifier. Source-free Closed-Loop presets are permitted only in
 development/test with mock policy and fixture sandbox; authenticated development
 traffic outside that fixture remains held, and source-bound runs still require
 exact evaluation and retention grants.
+
+**ADR-244 complete cleanup-history pagination (2026-12-07):** owner history
+routes now expose bounded cursor pages over an append-only snapshot, with the
+cursor scoped to the tenant and target. The API returns a snapshot count and
+rejects pagination when the ledger changes; the retry CLI walks every page,
+enforces page/attempt bounds, checks target identity and uniqueness, and only
+reports a complete history after the retrieved count matches the snapshot.
+OpenAPI, the owner runbook, and static retention pins now describe this path.
+This closes the local 20-entry operator visibility gap; it does not replace
+restore reconciliation or external provider deletion evidence.
