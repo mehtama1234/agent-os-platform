@@ -3241,5 +3241,18 @@ component displaying the 5-link cryptographic replay chain, OTel span latency
 and KV-cache breakdown, and an explicit repository/synthetic preview banner
 without relaxing any hosted `503` route hold.
 
+**ADR-260 full-stack vertical wiring for Decision Replay and GEPA `Pass^k` evolution (2026-12-07):**
+Mounts `GET /v1/governance/decision-replay/{run_id}` (`apps/api/decision_replay.py`,
+stitching live `AgentSpanRecorder`, `ContextualPrivacyGuard`, and
+`build_decision_replay_bundle`) and `POST /v1/flywheel/fast-loop/evolve`
+(`apps/api/fast_loop.py`, running `evolve_and_gate_candidate` under ADR-253
+`Pass^k` + Macro-MCC gates), wires both into `DecisionReplay.tsx` and
+`FastLoopStudio.tsx` in the ScottyStudio workspace, syncs OpenAPI, and adds
+cross-viewport Playwright E2E (`apps/web/e2e/vertical_wiring.spec.ts`). Both
+endpoints declare `Cache-Control: no-store` and remain fail-closed (`503`-held)
+in staging and production (`101` classified operations, `69` held, `0` findings);
+external M4/M5 gates remain open.
+
+
 
 

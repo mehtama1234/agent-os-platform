@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./types";
 
 interface DecisionChainLink {
   id: string;
@@ -17,17 +18,41 @@ interface DecisionChainLink {
 
 interface OtelFlameSpan {
   spanId: string;
-  plane: "Plane 1" | "Plane 2" | "Plane 3" | "Plane 4";
+  plane: string;
   operation: string;
   offsetMs: number;
   durationMs: number;
   kvCacheHitRatio: number | null;
-  status: "ok" | "gated";
+  status: string;
   barToken: string;
 }
 
+interface ReplaySummaryMetrics {
+  spanCount: number;
+  kvCacheHitRatio: number | null;
+  totalDurationMs: number;
+}
+
+interface NormalizedDecisionReplay {
+  decisionId: string;
+  product: string;
+  traceId: string;
+  replayChainSha256: string;
+  verifiedResolutionsPerHour: number | null;
+  unauthorizedActions: number;
+  privacySummaryLabel: string;
+  links: DecisionChainLink[];
+  spans: OtelFlameSpan[];
+  summaryMetrics: ReplaySummaryMetrics;
+  evidenceClass: string;
+  externalM5Acceptance: string;
+}
+
+const DEFAULT_RUN_ID = "run-demo-001";
 const SYNTHETIC_TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const SYNTHETIC_DECISION_ID = "dec_synth_2026_08_15_001";
+const SYNTHETIC_REPLAY_CHAIN_SHA256 =
+  "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
 const DECISION_CHAIN_LINKS: readonly DecisionChainLink[] = [
   {
@@ -161,23 +186,444 @@ const OTEL_FLAMEGRAPH_SPANS: readonly OtelFlameSpan[] = [
 
 const TOTAL_TRACE_MS = 286;
 
+const SYNTHETIC_SUMMARY_METRICS: ReplaySummaryMetrics = {
+  spanCount: OTEL_FLAMEGRAPH_SPANS.length,
+  kvCacheHitRatio: 0.924,
+  totalDurationMs: TOTAL_TRACE_MS,
+};
+
 function formatKvHit(ratio: number | null): string {
-  if (ratio === null) {
+  if (ratio === null || !Number.isFinite(ratio)) {
     return "n/a (deterministic)";
   }
   return `${(ratio * 100).toFixed(1)}%`;
 }
 
+function formatDurationMs(ms: number): string {
+  if (!Number.isFinite(ms)) return "0 ms";
+  if (ms >= 10) return `${ms.toFixed(1)} ms`;
+  if (ms > 0) return `${ms.toFixed(3)} ms`;
+  return "0 ms";
+}
+
+function planeBarToken(plane: string): string {
+  const lower = plane.toLowerCase();
+  if (lower.includes("1")) return "var(--cat-1)";
+  if (lower.includes("2")) return "var(--cat-2)";
+  if (lower.includes("3")) return "var(--cat-3)";
+  return "var(--accent)";
+}
+
+function normalizePlaneLabel(rawPlane: string): string {
+  const trimmed = rawPlane.trim();
+  if (!trimmed) return "Plane 4";
+  const match = trimmed.match(/plane[_\s-]*([1-4])/i);
+  if (match) return `Plane ${match[1]}`;
+  return trimmed;
+}
+
+function decodeOtlpAnyValue(val: unknown): unknown {
+  if (!val || typeof val !== "object") return val;
+  const obj = val as Record<string, unknown>;
+  if ("stringValue" in obj) return String(obj.stringValue);
+  if ("doubleValue" in obj) return Number(obj.doubleValue);
+  if ("intValue" in obj) return Number(obj.intValue);
+  if ("boolValue" in obj) return Boolean(obj.boolValue);
+  if (
+    "arrayValue" in obj &&
+    obj.arrayValue &&
+    typeof obj.arrayValue === "object"
+  ) {
+    const vals = (obj.arrayValue as Record<string, unknown>).values;
+    return Array.isArray(vals) ? vals.map(decodeOtlpAnyValue) : [];
+  }
+  return obj;
+}
+
+function parseOtlpAttributes(rawAttrs: unknown): Record<string, unknown> {
+  if (!rawAttrs) return {};
+  if (Array.isArray(rawAttrs)) {
+    const out: Record<string, unknown> = {};
+    for (const item of rawAttrs) {
+      if (item && typeof item === "object" && "key" in item) {
+        const entry = item as { key: string; value?: unknown };
+        out[String(entry.key)] = decodeOtlpAnyValue(entry.value);
+      }
+    }
+    return out;
+  }
+  if (typeof rawAttrs === "object") {
+    return rawAttrs as Record<string, unknown>;
+  }
+  return {};
+}
+
+function extractKvRatio(attrs: Record<string, unknown>): number | null {
+  for (const key of [
+    "kv_cache_hit_ratio",
+    "prefix_reuse_ratio",
+    "llm.kv_cache_hit_ratio",
+    "gen_ai.kv_cache_hit_ratio",
+  ]) {
+    const val = attrs[key];
+    if (typeof val === "number" && Number.isFinite(val)) {
+      return val;
+    }
+  }
+  const hits = attrs.kv_cache_hits;
+  const lookups = attrs.kv_cache_lookups;
+  const misses = attrs.kv_cache_misses;
+  if (typeof hits === "number" && Number.isFinite(hits) && hits >= 0) {
+    if (typeof lookups === "number" && lookups > 0) {
+      return hits / lookups;
+    }
+    if (typeof misses === "number" && hits + misses > 0) {
+      return hits / (hits + misses);
+    }
+  }
+  return null;
+}
+
+function extractOtelSpans(traceExport: unknown): OtelFlameSpan[] {
+  if (!traceExport || typeof traceExport !== "object") return [];
+  const rawSpans: Record<string, unknown>[] = [];
+  const te = traceExport as Record<string, unknown>;
+  if (Array.isArray(te.resourceSpans)) {
+    for (const rs of te.resourceSpans) {
+      if (!rs || typeof rs !== "object") continue;
+      const scopeSpans = (rs as Record<string, unknown>).scopeSpans;
+      if (!Array.isArray(scopeSpans)) continue;
+      for (const ss of scopeSpans) {
+        if (!ss || typeof ss !== "object") continue;
+        const spans = (ss as Record<string, unknown>).spans;
+        if (Array.isArray(spans)) {
+          for (const s of spans) {
+            if (s && typeof s === "object") {
+              rawSpans.push(s as Record<string, unknown>);
+            }
+          }
+        }
+      }
+    }
+  } else if (Array.isArray(te.spans)) {
+    for (const s of te.spans) {
+      if (s && typeof s === "object") {
+        rawSpans.push(s as Record<string, unknown>);
+      }
+    }
+  }
+
+  if (rawSpans.length === 0) return [];
+
+  const parsed = rawSpans.map((s, idx) => {
+    const attrs = parseOtlpAttributes(s.attributes);
+    const startNs = Number(s.startTimeUnixNano ?? s.start_ns ?? 0);
+    const endNs = Number(s.endTimeUnixNano ?? s.end_ns ?? startNs);
+    const attrDuration = attrs["agent_os.duration_ms"];
+    const durationMs =
+      typeof attrDuration === "number" && Number.isFinite(attrDuration)
+        ? attrDuration
+        : typeof s.duration_ms === "number" && Number.isFinite(s.duration_ms)
+          ? s.duration_ms
+          : Math.max(0, (endNs - startNs) / 1_000_000);
+    const plane = normalizePlaneLabel(
+      String(attrs["agent_os.plane"] ?? s.plane ?? "Plane 4"),
+    );
+    const statusObj = s.status as Record<string, unknown> | undefined;
+    const statusCode =
+      statusObj && typeof statusObj.code === "number" ? statusObj.code : 1;
+    const status =
+      statusCode === 2
+        ? "error"
+        : attrs.policy_decision === "gated"
+          ? "gated"
+          : "ok";
+    return {
+      spanId: String(s.spanId ?? s.span_id ?? `span_${idx + 1}`),
+      plane,
+      operation: String(s.name ?? s.operation ?? `span.${idx + 1}`),
+      startNs: Number.isFinite(startNs) ? startNs : 0,
+      durationMs: Math.max(0, durationMs),
+      kvCacheHitRatio: extractKvRatio(attrs),
+      status,
+      barToken: planeBarToken(plane),
+    };
+  });
+
+  const validStarts = parsed
+    .map((p) => p.startNs)
+    .filter((v) => Number.isFinite(v) && v > 0);
+  const minStartNs = validStarts.length > 0 ? Math.min(...validStarts) : 0;
+
+  let runningOffsetMs = 0;
+  return parsed.map((p) => {
+    const offsetMs =
+      minStartNs > 0 && p.startNs >= minStartNs
+        ? (p.startNs - minStartNs) / 1_000_000
+        : runningOffsetMs;
+    runningOffsetMs += p.durationMs;
+    return {
+      spanId: p.spanId,
+      plane: p.plane,
+      operation: p.operation,
+      offsetMs: Math.max(0, offsetMs),
+      durationMs: p.durationMs,
+      kvCacheHitRatio: p.kvCacheHitRatio,
+      status: p.status,
+      barToken: p.barToken,
+    };
+  });
+}
+
+function formatPrivacyAuditEvidence(audit: Record<string, unknown>): string {
+  const entries = Object.entries(audit);
+  if (entries.length === 0) {
+    return "egress_mode=digest-only · raw_secret_leaks=0";
+  }
+  return entries
+    .map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
+    .join(" · ");
+}
+
+function normalizeDecisionReplay(
+  raw: Record<string, unknown>,
+  fallbackRunId: string,
+): NormalizedDecisionReplay {
+  const bundle =
+    raw.replay_bundle && typeof raw.replay_bundle === "object"
+      ? (raw.replay_bundle as Record<string, unknown>)
+      : raw;
+
+  const chain = (bundle.chain as Record<string, unknown> | undefined) ?? {};
+  const privacyAudit =
+    (bundle.privacy_audit as Record<string, unknown> | undefined) ?? {};
+  const metrics = (bundle.metrics as Record<string, unknown> | undefined) ?? {};
+  const rawSummary =
+    (raw.summary_metrics as Record<string, unknown> | undefined) ??
+    (bundle.summary_metrics as Record<string, unknown> | undefined) ??
+    {};
+
+  const decisionId = String(
+    bundle.decision_id ?? raw.run_id ?? fallbackRunId,
+  );
+  const product = String(bundle.product ?? "vaultops");
+  const traceId = String(bundle.trace_id ?? SYNTHETIC_TRACE_ID);
+  const replayChainSha256 = String(
+    bundle.replay_chain_sha256 ?? raw.replay_chain_sha256 ?? "",
+  );
+
+  const sourceSpanSha = String(
+    chain.source_span_sha256 ?? bundle.source_span_sha256 ?? "",
+  );
+  const policySha = String(chain.policy_sha256 ?? bundle.policy_sha256 ?? "");
+  const privacyAuditSha = String(
+    chain.privacy_audit_sha256 ?? bundle.privacy_audit_sha256 ?? "",
+  );
+  const verifierProofSha = String(
+    chain.verifier_proof_sha256 ?? bundle.verifier_proof_sha256 ?? "",
+  );
+  const humanApprovalDigest =
+    chain.human_approval_digest != null
+      ? String(chain.human_approval_digest)
+      : bundle.human_approval_digest != null
+        ? String(bundle.human_approval_digest)
+        : null;
+
+  const liveSpans = extractOtelSpans(bundle.trace_export ?? raw.trace_export);
+  const spans = liveSpans.length > 0 ? liveSpans : [...OTEL_FLAMEGRAPH_SPANS];
+
+  const computedTotalMs = spans.reduce(
+    (acc, s) => Math.max(acc, s.offsetMs + s.durationMs),
+    0,
+  );
+  const totalDurationMs =
+    typeof rawSummary.total_duration_ms === "number" &&
+    Number.isFinite(rawSummary.total_duration_ms)
+      ? rawSummary.total_duration_ms
+      : computedTotalMs;
+  const spanCount =
+    typeof rawSummary.span_count === "number" &&
+    Number.isFinite(rawSummary.span_count)
+      ? rawSummary.span_count
+      : spans.length;
+  const kvCacheHitRatio =
+    typeof rawSummary.kv_cache_hit_ratio === "number" &&
+    Number.isFinite(rawSummary.kv_cache_hit_ratio)
+      ? rawSummary.kv_cache_hit_ratio
+      : null;
+
+  const recordedAt = String(
+    raw.recorded_at_utc ?? bundle.recorded_at_utc ?? new Date().toISOString(),
+  );
+  const privacyMode = String(
+    privacyAudit.egress_mode ?? privacyAudit.mode ?? "digest-only",
+  );
+  const privacyDecision = String(
+    privacyAudit.decision ?? privacyAudit.policy_decision ?? "allow_digest",
+  );
+
+  const links: DecisionChainLink[] = [
+    {
+      id: "source-span",
+      step: 1,
+      label: "Source Span (CiteDesk)",
+      plane: "Plane 2 · Knowledge & Provenance",
+      component: "CiteDesk",
+      adrRef: "ADR-011",
+      sha256: sourceSpanSha,
+      parentSha256: null,
+      status: "pinned",
+      summary: `Live pinned source span digest for ${product} decision ${decisionId}.`,
+      evidenceSpan: `product=${product} · decision_id=${decisionId} · source_span_sha256=${sourceSpanSha}`,
+      recordedAtUtc: recordedAt,
+    },
+    {
+      id: "policy-cap",
+      step: 2,
+      label: "Policy Cap & Authority (Plane 1)",
+      plane: "Plane 1 · Policy & Authority",
+      component: "AuthorityGate",
+      adrRef: "ADR-248 / ADR-251",
+      sha256: policySha,
+      parentSha256: sourceSpanSha || null,
+      status: "authorized",
+      summary:
+        "Live Plane 1 authority policy digest bound to tenant scope with fail-closed default enforcement.",
+      evidenceSpan: `policy_sha256=${policySha} · unauthorized_actions=${Number(metrics.unauthorized_actions ?? 0)}`,
+      recordedAtUtc: recordedAt,
+    },
+    {
+      id: "privacy-egress",
+      step: 3,
+      label: "Privacy Egress Audit (ADR-249/252)",
+      plane: "Plane 1 · Runtime Monitor",
+      component: "PrivacyEgressGuard",
+      adrRef: "ADR-249 / ADR-252",
+      sha256: privacyAuditSha,
+      parentSha256: policySha || null,
+      status: privacyMode,
+      summary:
+        "Contextual privacy egress audit digest verified with fail-closed secret redaction and zero raw PII/secret leakage.",
+      evidenceSpan: formatPrivacyAuditEvidence(privacyAudit),
+      recordedAtUtc: recordedAt,
+    },
+    {
+      id: "verifier-proof",
+      step: 4,
+      label: "Verifier Proof Bundle (ForgeProof / VaultOps)",
+      plane: "Plane 3 · Execution & Verification",
+      component: "ForgeProof / VaultOps",
+      adrRef: "ADR-011 / ADR-253",
+      sha256: verifierProofSha,
+      parentSha256: privacyAuditSha || null,
+      status: "verified",
+      summary:
+        "Deterministic Plane 3 verifier proof digest chained into the executive decision replay bundle.",
+      evidenceSpan: `verifier_proof_sha256=${verifierProofSha} · product=${product}`,
+      recordedAtUtc: recordedAt,
+    },
+    {
+      id: "human-approval-otel",
+      step: 5,
+      label: "Human Approval & OTel Trace (ADR-256)",
+      plane: "Plane 4 · Telemetry & Governance",
+      component: "OTelTraceLedger",
+      adrRef: "ADR-256 / ADR-259",
+      sha256: humanApprovalDigest ?? replayChainSha256,
+      parentSha256: verifierProofSha || null,
+      status: humanApprovalDigest ? "sealed" : "auto-sealed",
+      summary:
+        "Live cryptographic replay chain sealed with W3C OpenTelemetry trace context and TITO KV-cache telemetry.",
+      evidenceSpan: `trace_id=${traceId} · replay_chain_sha256=${replayChainSha256} · kv_cache_hit=${formatKvHit(kvCacheHitRatio)}`,
+      recordedAtUtc: recordedAt,
+    },
+  ];
+
+  const rawResPerHour = metrics.verified_resolutions_per_hour;
+  const verifiedResolutionsPerHour =
+    typeof rawResPerHour === "number" && Number.isFinite(rawResPerHour)
+      ? rawResPerHour
+      : null;
+
+  return {
+    decisionId,
+    product,
+    traceId,
+    replayChainSha256,
+    verifiedResolutionsPerHour,
+    unauthorizedActions: Number(metrics.unauthorized_actions ?? 0),
+    privacySummaryLabel: `${privacyMode} · ${privacyDecision}`,
+    links,
+    spans,
+    summaryMetrics: {
+      spanCount,
+      kvCacheHitRatio,
+      totalDurationMs,
+    },
+    evidenceClass: String(bundle.evidence_class ?? "repository_local_only"),
+    externalM5Acceptance: String(
+      bundle.external_m5_acceptance ?? "not_established",
+    ),
+  };
+}
+
 export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
+  const [runId, setRunId] = useState<string>(DEFAULT_RUN_ID);
+  const [liveReplay, setLiveReplay] = useState<NormalizedDecisionReplay | null>(
+    null,
+  );
+  const [loading, setLoading] = useState<boolean>(false);
+  const [notice, setNotice] = useState<string>("");
   const [selectedLinkId, setSelectedLinkId] = useState<string>(
     DECISION_CHAIN_LINKS[0].id,
   );
 
-  const activeLink =
-    DECISION_CHAIN_LINKS.find((link) => link.id === selectedLinkId) ??
-    DECISION_CHAIN_LINKS[0];
-
   const resolvedTenant = tenant.trim() || "demo";
+
+  const loadLiveReplay = useCallback(
+    async (targetRunId: string) => {
+      const cleanedRunId = targetRunId.trim() || DEFAULT_RUN_ID;
+      setLoading(true);
+      setNotice("");
+      try {
+        const raw = (await api(
+          `governance/decision-replay/${encodeURIComponent(cleanedRunId)}?tenant_id=${encodeURIComponent(resolvedTenant)}`,
+        )) as Record<string, unknown>;
+        const normalized = normalizeDecisionReplay(raw, cleanedRunId);
+        setLiveReplay(normalized);
+      } catch (err) {
+        setLiveReplay(null);
+        const detail = (err as Error).message || "Service unavailable";
+        setNotice(
+          `Live replay unavailable (${detail}); showing deterministic synthetic preview.`,
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [resolvedTenant],
+  );
+
+  useEffect(() => {
+    void loadLiveReplay(DEFAULT_RUN_ID);
+  }, [loadLiveReplay]);
+
+  const activeLinks = liveReplay ? liveReplay.links : DECISION_CHAIN_LINKS;
+  const activeSpans = liveReplay ? liveReplay.spans : OTEL_FLAMEGRAPH_SPANS;
+  const activeSummary = liveReplay
+    ? liveReplay.summaryMetrics
+    : SYNTHETIC_SUMMARY_METRICS;
+  const activeDecisionId = liveReplay
+    ? liveReplay.decisionId
+    : SYNTHETIC_DECISION_ID;
+  const activeTraceId = liveReplay ? liveReplay.traceId : SYNTHETIC_TRACE_ID;
+  const activeChainSha = liveReplay
+    ? liveReplay.replayChainSha256
+    : SYNTHETIC_REPLAY_CHAIN_SHA256;
+  const totalTraceMsForBars = Math.max(activeSummary.totalDurationMs, 0.001);
+
+  const activeLink =
+    activeLinks.find((link) => link.id === selectedLinkId) ?? activeLinks[0];
 
   return (
     <section
@@ -189,10 +635,15 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
         role="status"
         aria-label="Preview honesty notice"
       >
-        <small>Read-Only Governance Preview · ADR-259</small>
+        <small>
+          {liveReplay
+            ? `Repository-Local Live Replay · ADR-256 / ADR-259 · ${liveReplay.evidenceClass}`
+            : "Read-Only Governance Preview · ADR-259"}
+        </small>
         <p style={{ margin: "4px 0 0", color: "var(--text)", fontWeight: 600 }}>
-          Repository / Synthetic Preview — Hosted routes remain fail-closed
-          (503); external M4/M5 field evidence not established.
+          {liveReplay
+            ? `Live repository-local decision replay loaded — Hosted routes remain fail-closed (503); external M5 acceptance: ${liveReplay.externalM5Acceptance}.`
+            : "Repository / Synthetic Preview — Hosted routes remain fail-closed (503); external M4/M5 field evidence not established."}
         </p>
       </div>
 
@@ -204,14 +655,65 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
             </small>
             <h2>Executive Decision Replay &amp; Governance Command Center</h2>
           </div>
-          <span className="verdict">read-only · synthetic preview</span>
+          <span className="verdict">
+            {liveReplay ? "live replay · repository-local" : "read-only · synthetic preview"}
+          </span>
         </div>
+
+        <div
+          className="actions"
+          style={{ marginTop: "0.75rem", alignItems: "center" }}
+        >
+          <label
+            htmlFor="decision-replay-run-id"
+            style={{ fontSize: "0.85rem", fontWeight: 600 }}
+          >
+            Run ID
+          </label>
+          <input
+            id="decision-replay-run-id"
+            type="text"
+            value={runId}
+            onChange={(e) => setRunId(e.target.value)}
+            placeholder={DEFAULT_RUN_ID}
+            style={{ maxWidth: "220px", minWidth: "140px" }}
+          />
+          <button
+            type="button"
+            className="primary"
+            disabled={loading}
+            onClick={() => void loadLiveReplay(runId)}
+          >
+            {loading ? "Loading Replay..." : "Load Live Replay"}
+          </button>
+        </div>
+
+        {notice && (
+          <p
+            role="status"
+            aria-live="polite"
+            style={{ marginTop: "0.5rem", fontSize: "0.875rem" }}
+          >
+            {notice}
+          </p>
+        )}
+
         <p style={{ marginTop: "0.75rem" }}>
           Inspects the cryptographic 5-link decision chain, contextual privacy
           egress posture, and Plane 1–4 OpenTelemetry latency and KV-cache
           telemetry for decision{" "}
-          <span className="font-mono text-xs">{SYNTHETIC_DECISION_ID}</span>.
+          <span className="font-mono text-xs">{activeDecisionId}</span>.
         </p>
+
+        <dl style={{ marginTop: "0.5rem" }}>
+          <dt>Replay Chain SHA-256</dt>
+          <dd
+            className="break-all font-mono text-xs"
+            data-testid="replay-chain-sha256"
+          >
+            {activeChainSha}
+          </dd>
+        </dl>
 
         <div
           className="metrics"
@@ -220,12 +722,20 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
         >
           <div>
             <small>Verified Resolutions / Paid Operator Hour</small>
-            <strong>18.4</strong>
-            <small>synthetic preview</small>
+            <strong>
+              {liveReplay
+                ? liveReplay.verifiedResolutionsPerHour !== null
+                  ? liveReplay.verifiedResolutionsPerHour.toFixed(1)
+                  : "n/a"
+                : "18.4"}
+            </strong>
+            <small>{liveReplay ? "live replay metric" : "synthetic preview"}</small>
           </div>
           <div>
             <small>Unauthorized Actions</small>
-            <strong>0</strong>
+            <strong>
+              {liveReplay ? liveReplay.unauthorizedActions : 0}
+            </strong>
             <small>fail-closed policy gate</small>
           </div>
           <div>
@@ -236,7 +746,9 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
           <div>
             <small>Privacy Egress Status</small>
             <strong style={{ fontSize: "16px", marginTop: "6px" }}>
-              digest-only · 0 raw secret leaks
+              {liveReplay
+                ? liveReplay.privacySummaryLabel
+                : "digest-only · 0 raw secret leaks"}
             </strong>
             <small>ADR-249 / ADR-252 guard</small>
           </div>
@@ -253,7 +765,7 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
             <h3>5-Link Cryptographic Decision Chain Inspector</h3>
           </div>
           <span className="verdict">
-            Link {activeLink.step} of {DECISION_CHAIN_LINKS.length}
+            Link {activeLink.step} of {activeLinks.length}
           </span>
         </div>
 
@@ -262,7 +774,7 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
           role="group"
           aria-label="Cryptographic decision chain links"
         >
-          {DECISION_CHAIN_LINKS.map((link) => {
+          {activeLinks.map((link) => {
             const isSelected = link.id === activeLink.id;
             return (
               <button
@@ -295,7 +807,7 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
           </div>
 
           <p style={{ marginTop: "0.5rem" }}>{activeLink.summary}</p>
-          <blockquote>{activeLink.evidenceSpan}</blockquote>
+          <blockquote className="break-all">{activeLink.evidenceSpan}</blockquote>
 
           <dl>
             <dt>Plane</dt>
@@ -322,11 +834,36 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
           <div>
             <small>
               ADR-256 · W3C Trace{" "}
-              <span className="font-mono">{SYNTHETIC_TRACE_ID}</span>
+              <span className="font-mono">{activeTraceId}</span>
             </small>
             <h3>OpenTelemetry Span Latency &amp; KV-Cache Flamegraph</h3>
           </div>
-          <span className="verdict">Total {TOTAL_TRACE_MS} ms</span>
+          <span className="verdict">
+            Total {formatDurationMs(activeSummary.totalDurationMs)}
+          </span>
+        </div>
+
+        <div
+          className="metrics"
+          role="region"
+          aria-label="OTel Summary Metrics"
+          style={{ marginTop: "0.75rem" }}
+        >
+          <div>
+            <small>Span Count</small>
+            <strong>{activeSummary.spanCount}</strong>
+            <small>recorded W3C spans</small>
+          </div>
+          <div>
+            <small>KV-Cache Hit Ratio</small>
+            <strong>{formatKvHit(activeSummary.kvCacheHitRatio)}</strong>
+            <small>TITO prefix reuse</small>
+          </div>
+          <div>
+            <small>Total Duration</small>
+            <strong>{formatDurationMs(activeSummary.totalDurationMs)}</strong>
+            <small>end-to-end trace</small>
+          </div>
         </div>
 
         <div className="overflow-x-auto" style={{ marginTop: "0.75rem" }}>
@@ -335,18 +872,21 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
               <tr>
                 <th>Plane</th>
                 <th>OTel Span Operation</th>
-                <th>Timeline ({TOTAL_TRACE_MS} ms)</th>
+                <th>Timeline ({formatDurationMs(activeSummary.totalDurationMs)})</th>
                 <th>Duration</th>
                 <th>KV-Cache Hit</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {OTEL_FLAMEGRAPH_SPANS.map((span) => {
-                const leftPct = (span.offsetMs / TOTAL_TRACE_MS) * 100;
-                const widthPct = Math.max(
-                  (span.durationMs / TOTAL_TRACE_MS) * 100,
-                  4,
+              {activeSpans.map((span) => {
+                const leftPct = Math.min(
+                  Math.max((span.offsetMs / totalTraceMsForBars) * 100, 0),
+                  96,
+                );
+                const widthPct = Math.min(
+                  Math.max((span.durationMs / totalTraceMsForBars) * 100, 4),
+                  100 - leftPct,
                 );
                 return (
                   <tr key={span.spanId}>
@@ -356,7 +896,7 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
                     <td className="font-mono text-xs">{span.operation}</td>
                     <td style={{ minWidth: "180px" }}>
                       <div
-                        aria-label={`${span.plane} span ${span.durationMs}ms starting at ${span.offsetMs}ms`}
+                        aria-label={`${span.plane} span ${formatDurationMs(span.durationMs)} starting at ${formatDurationMs(span.offsetMs)}`}
                         style={{
                           position: "relative",
                           height: "14px",
@@ -378,7 +918,9 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
                         />
                       </div>
                     </td>
-                    <td className="font-mono text-xs">{span.durationMs} ms</td>
+                    <td className="font-mono text-xs">
+                      {formatDurationMs(span.durationMs)}
+                    </td>
                     <td className="font-mono text-xs">
                       {formatKvHit(span.kvCacheHitRatio)}
                     </td>

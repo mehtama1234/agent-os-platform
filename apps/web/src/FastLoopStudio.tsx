@@ -35,6 +35,17 @@ interface PruningReport {
   rows: PruningRow[];
 }
 
+interface GepaEvolutionResult {
+  candidate_id: string;
+  scenario: string;
+  admitted: boolean;
+  on_pareto_frontier: boolean;
+  pass_at_k: number;
+  pass_power_k: number;
+  blocking_reasons: string[];
+  external_m5_acceptance: string;
+}
+
 function normalizePatch(raw: Record<string, unknown>): FastLoopPatch {
   const nested = (raw.patch as Record<string, unknown> | undefined) ?? {};
   const merged = { ...nested, ...raw };
@@ -131,6 +142,42 @@ function normalizePruningReport(raw: Record<string, unknown>): PruningReport {
   };
 }
 
+function normalizeGepaResult(
+  raw: Record<string, unknown>,
+  fallbackScenario: string,
+): GepaEvolutionResult {
+  const gate =
+    (raw.promotion_gate as Record<string, unknown> | undefined) ?? {};
+  const blockingRaw = Array.isArray(raw.blocking_reasons)
+    ? raw.blocking_reasons
+    : Array.isArray(gate.blocking_reasons)
+      ? gate.blocking_reasons
+      : [];
+  const admitted =
+    typeof raw.admitted === "boolean"
+      ? raw.admitted
+      : typeof gate.promotion_allowed === "boolean"
+        ? gate.promotion_allowed
+        : false;
+  const passAtK = Number(raw.pass_at_k ?? gate.pass_at_k ?? 0);
+  const passPowerK = Number(raw.pass_power_k ?? gate.pass_power_k ?? 0);
+
+  return {
+    candidate_id: String(raw.candidate_id ?? gate.candidate_id ?? fallbackScenario),
+    scenario: String(raw.scenario ?? fallbackScenario),
+    admitted,
+    on_pareto_frontier: Boolean(raw.on_pareto_frontier),
+    pass_at_k: Number.isFinite(passAtK) ? passAtK : 0,
+    pass_power_k: Number.isFinite(passPowerK) ? passPowerK : 0,
+    blocking_reasons: blockingRaw.map(String),
+    external_m5_acceptance: String(
+      raw.external_m5_acceptance ??
+        gate.external_m5_acceptance ??
+        "not_established",
+    ),
+  };
+}
+
 function formatDelta(val: number): string {
   const sign = val > 0 ? "+" : "";
   return `${sign}${val.toFixed(4)}`;
@@ -139,6 +186,7 @@ function formatDelta(val: number): string {
 export function FastLoopStudio({ tenant = "demo" }: { tenant?: string }) {
   const [latestProposal, setLatestProposal] = useState<FastLoopPatch | null>(null);
   const [pruningReport, setPruningReport] = useState<PruningReport | null>(null);
+  const [gepaResult, setGepaResult] = useState<GepaEvolutionResult | null>(null);
   const [patches, setPatches] = useState<FastLoopPatch[]>([]);
   const [patchCount, setPatchCount] = useState<number>(0);
   const [busy, setBusy] = useState<boolean>(false);
@@ -224,6 +272,33 @@ export function FastLoopStudio({ tenant = "demo" }: { tenant?: string }) {
     }
   }
 
+  async function runGepaEvolution(
+    scenario: "passing_candidate" | "low_pass_power_k",
+  ) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const raw = await api("flywheel/fast-loop/evolve", {
+        tenant_id: tenant,
+        scenario,
+      });
+      const result = normalizeGepaResult(
+        raw as Record<string, unknown>,
+        scenario,
+      );
+      setGepaResult(result);
+      setNotice(
+        `GEPA Pareto Evolution (${scenario}): ${result.admitted ? "admitted" : "blocked"} ` +
+          `(pass@k=${result.pass_at_k.toFixed(3)}, pass^k=${result.pass_power_k.toFixed(3)})`,
+      );
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="shadow" aria-label="Fast-Loop Harness Studio">
       <div className="card">
@@ -300,6 +375,21 @@ export function FastLoopStudio({ tenant = "demo" }: { tenant?: string }) {
           >
             Run Model-Upgrade Pruning (model-v2)
           </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => void runGepaEvolution("passing_candidate")}
+          >
+            Run GEPA Pareto Evolution (Pass^k Gate)
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void runGepaEvolution("low_pass_power_k")}
+          >
+            Test Pass^k Gate Rejection
+          </button>
         </div>
 
         {notice && (
@@ -309,6 +399,51 @@ export function FastLoopStudio({ tenant = "demo" }: { tenant?: string }) {
         )}
         {error && <p role="alert">{error}</p>}
       </div>
+
+      {gepaResult && (
+        <article
+          className="card"
+          aria-label="GEPA Pareto Evolution Result"
+          aria-live="polite"
+        >
+          <div className="trace-head">
+            <div>
+              <small>
+                ADR-253 / ADR-258 · GEPA Pareto Evolution ({gepaResult.scenario})
+              </small>
+              <h3 className="break-all">{gepaResult.candidate_id}</h3>
+            </div>
+            <span className="verdict">
+              {gepaResult.admitted ? "admitted" : "blocked"}
+            </span>
+          </div>
+
+          <dl>
+            <dt>pass@k</dt>
+            <dd className="font-mono text-xs">
+              {gepaResult.pass_at_k.toFixed(3)}
+            </dd>
+            <dt>pass^k</dt>
+            <dd className="font-mono text-xs">
+              {gepaResult.pass_power_k.toFixed(3)}
+            </dd>
+            <dt>on_pareto_frontier</dt>
+            <dd className="font-mono text-xs">
+              {String(gepaResult.on_pareto_frontier)}
+            </dd>
+            <dt>blocking_reasons</dt>
+            <dd className="font-mono text-xs">
+              {gepaResult.blocking_reasons.length > 0
+                ? gepaResult.blocking_reasons.join(", ")
+                : "none"}
+            </dd>
+          </dl>
+
+          <p className="font-mono text-xs" style={{ marginTop: "0.5rem" }}>
+            external_m5_acceptance: {gepaResult.external_m5_acceptance}
+          </p>
+        </article>
+      )}
 
       {latestProposal && (
         <article

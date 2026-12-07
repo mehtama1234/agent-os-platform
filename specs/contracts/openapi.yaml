@@ -6524,6 +6524,149 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PilotError'
+  /v1/flywheel/fast-loop/evolve:
+    post:
+      tags:
+      - fast-loop
+      summary: Evolve Candidate
+      operationId: evolve_candidate_v1_flywheel_fast_loop_evolve_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvolveRequest'
+        required: true
+      responses:
+        '200':
+          description: Fast-Loop data response
+          headers:
+            Cache-Control: &id001
+              $ref: '#/components/headers/CacheControlNoStore'
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Evolve Candidate V1 Flywheel Fast Loop Evolve Post
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Cross-tenant access is denied
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Hosted Fast-Loop records are disabled until purpose-specific
+            consent is enforced
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '400':
+          description: Fast-Loop request does not match supported catalog or model
+            identities
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+  /v1/governance/decision-replay/{run_id}:
+    get:
+      tags:
+      - decision-replay
+      summary: Get Decision Replay
+      operationId: get_decision_replay_v1_governance_decision_replay__run_id__get
+      security:
+      - TenantAuthorization: []
+      - TenantSession: []
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_.-]+$
+          description: Run or decision identifier to replay.
+          title: Run Id
+        description: Run or decision identifier to replay.
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+      responses:
+        '200':
+          description: Cryptographic executive decision-replay bundle
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Decision Replay V1 Governance Decision Replay  Run
+                  Id  Get
+          headers:
+            Cache-Control: *id001
+        '401':
+          description: Tenant credential required
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '403':
+          description: Cross-tenant access is denied
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
+        '422':
+          description: Validation Error
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Hosted decision-replay records are disabled until purpose-specific
+            consent is enforced
+          headers:
+            Cache-Control: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotError'
 components:
   schemas:
     Ablation:
@@ -9505,7 +9648,8 @@ components:
       - task
       title: RunRequest
     SessionResponse:
-      description: Tenant session state and UI capabilities; writes are checked again per endpoint.
+      description: Tenant session state and UI capabilities; writes are checked again
+        per endpoint.
       properties:
         can_manage_governance:
           type: boolean
@@ -11633,6 +11777,24 @@ components:
       - failed_components
       - result_sha256
       title: WithdrawalCleanupAttemptRecord
+    EvolveRequest:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        scenario:
+          type: string
+          enum:
+          - passing_candidate
+          - low_pass_power_k
+          - rubber_stamp_judge
+          title: Scenario
+          default: passing_candidate
+      additionalProperties: false
+      type: object
+      title: EvolveRequest
   securitySchemes:
     TenantAuthorization:
       type: apiKey

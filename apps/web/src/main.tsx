@@ -17,6 +17,7 @@ import { CiteDeskPilot } from "./CiteDeskPilot";
 import { ClosedLoop } from "./ClosedLoop";
 import { ForgeProofPilot } from "./ForgeProofPilot";
 import { FastLoopStudio } from "./FastLoopStudio";
+import { DecisionReplay } from "./DecisionReplay";
 import { Button } from "./signal-desk-ui/src/components/Button";
 import { PublicLanding } from "./Landing";
 import { GovernanceControls } from "./GovernanceControls";
@@ -373,6 +374,10 @@ function WorkspaceApp() {
               <details className="card" style={{ marginTop: "1rem" }} open>
                 <summary><strong>Fast-Loop Harness Optimizer &amp; Model-Upgrade Pruning (ADR-015)</strong></summary>
                 <FastLoopStudio tenant={session?.tenant_id} />
+              </details>
+              <details className="card" style={{ marginTop: "1rem" }} open>
+                <summary><strong>Executive Decision Replay &amp; OTel Trace (ADR-256/259)</strong></summary>
+                <DecisionReplay tenant={session?.tenant_id} />
               </details>
             </>
           )}

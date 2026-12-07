@@ -24,20 +24,17 @@ def test_live_route_matrix_manifest_excludes_all_held_routes() -> None:
     assert manifest["tenant_data_included"] is False
     assert manifest["external_qualification"] == "not_established"
 
-    # Live 99-operation matrix: 67 held excluded, 32 non-held exposed.
-    assert manifest["total_operations_count"] == 99
-    assert manifest["held_operations_count"] == 67
-    assert manifest["callable_tools_count"] == 32
-    assert len(manifest["callable_tools"]) == 32
-
+    # Live 101-operation matrix (after ADR-260): 69 held excluded, 32 non-held exposed.
     held_keys = {
         (row["method"], row["path"]) for row in report["routes"] if row["held"]
     }
     non_held_keys = {
         (row["method"], row["path"]) for row in report["routes"] if not row["held"]
     }
-    assert len(held_keys) == 67
-    assert len(non_held_keys) == 32
+    assert manifest["total_operations_count"] == len(report["routes"]) == 101
+    assert manifest["held_operations_count"] == len(held_keys) == 69
+    assert manifest["callable_tools_count"] == len(non_held_keys) == 32
+    assert len(manifest["callable_tools"]) == len(non_held_keys)
 
     advertised_keys = {
         (tool["method"], tool["path"]) for tool in manifest["callable_tools"]
