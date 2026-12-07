@@ -215,6 +215,7 @@ NO_STORE_ROUTE_PREFIXES = (
     "/v1/flywheel/fast-loop",
     "/v1/forgeproof/pilot",
     "/v1/citedesk/pilot",
+    "/v1/governance/decision-replay",
 )
 CACHE_CONTROL_NO_STORE_HEADER = {
     "Cache-Control": {
@@ -311,6 +312,7 @@ def hosted_purpose_consent_required(environment: str, method: str, path: str) ->
             "/v1/flywheel/fast-loop",
             "/v1/forgeproof/pilot",
             "/v1/citedesk/pilot",
+            "/v1/governance/decision-replay",
         )
     ):
         return True
@@ -354,6 +356,7 @@ from .runs import advance, approve, emit
 from . import (
     citedesk_pilot,
     closed_loop,
+    decision_replay,
     fast_loop,
     forgeproof_pilot,
     tito_gateway,
@@ -4418,6 +4421,7 @@ def create_app(url=None, access=None):
     )
     app.include_router(forgeproof_pilot.make_router(tenant))
     app.include_router(fast_loop.make_router(tenant))
+    app.include_router(decision_replay.make_router(tenant))
     frontend_dist = Path(__file__).resolve().parents[1] / "web" / "dist"
     if frontend_dist.is_dir():
         app.mount("/", SPAStaticFiles(directory=frontend_dist, html=True), name="web-console")

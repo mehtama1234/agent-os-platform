@@ -4,12 +4,17 @@ from __future__ import annotations
 from collections.abc import Callable
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from packages.plane3_flywheel.fast_loop import FastLoopHarnessOptimizer
+from packages.plane3_flywheel.gepa_evolver import (
+    PromptCandidate,
+    TraceFailureSlice,
+    evolve_and_gate_candidate,
+)
 from .shadow_contract import PilotError
 
 HOSTED_PURPOSE_RESPONSES = {
@@ -75,7 +80,11 @@ def _is_auth_enforced(request: Request) -> bool:
 def _resolve_tenant(request: Request, requested_tenant: str | None, owner: str) -> str:
     effective = requested_tenant if requested_tenant else owner
     if _is_auth_enforced(request) and effective != owner:
-        raise HTTPException(status_code=403, detail="Cross-tenant access denied")
+        raise HTTPException(
+            status_code=403,
+            detail="Cross-tenant access denied",
+            headers={"Cache-Control": "no-store"},
+        )
     return effective
 
 
@@ -113,6 +122,95 @@ class PruneRequest(BaseModel):
     tenant_id: str | None = None
     upgraded_model: str = Field(default="model-v2", min_length=1)
     min_marginal_lift: float = Field(default=0.02, ge=0.0, le=1.0)
+
+
+class EvolveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tenant_id: str | None = None
+    scenario: Literal[
+        "passing_candidate",
+        "low_pass_power_k",
+        "rubber_stamp_judge",
+    ] = "passing_candidate"
+
+
+def _build_evolve_scenario(scenario: str) -> dict[str, Any]:
+    parent = PromptCandidate(
+        candidate_id="prompt_base_v1",
+        parent_id=None,
+        instruction_text="Verify tool arguments and schema invariants before execution.",
+        slice_scores={
+            "sql_reasoning": 0.82,
+            "tool_recovery": 0.78,
+            "citation_format": 0.80,
+        },
+    )
+    failure_slices = [
+        TraceFailureSlice(
+            slice_id="tool_recovery",
+            error_family="schema_error",
+            diagnostic_note=(
+                "Validate numeric zero values explicitly without falsy coercion."
+            ),
+        )
+    ]
+    candidate_slice_scores = {
+        "sql_reasoning": 0.86,
+        "tool_recovery": 0.94,
+        "citation_format": 0.85,
+    }
+    error_families = ["terminal_crash", "schema_error", "ux_friction"]
+    judge_labels = [
+        "terminal_crash",
+        "schema_error",
+        "ux_friction",
+        "schema_error",
+        "clean",
+        "clean",
+        "clean",
+        "clean",
+        "clean",
+        "clean",
+    ]
+    actual_defects = [True, True, True, True, False, False, False, False, False, False]
+    tier1_flags = [True, True, False, False, False, False, False, False, False, False]
+    human_reviewed_indices = [2]
+
+    if scenario == "passing_candidate":
+        trial_outcomes = [[True, True, True, True, True] for _ in range(5)]
+        judge_predictions = list(judge_labels)
+    elif scenario == "low_pass_power_k":
+        # pass@5 = 1.0 (every task passes at least once), pass^5 = 0.2 (only 1/5 passes all 5)
+        trial_outcomes = [
+            [True, True, True, True, True],
+            [True, False, True, True, True],
+            [True, True, False, True, True],
+            [True, True, True, False, True],
+            [True, True, True, True, False],
+        ]
+        judge_predictions = list(judge_labels)
+    elif scenario == "rubber_stamp_judge":
+        trial_outcomes = [[True, True, True, True, True] for _ in range(5)]
+        judge_predictions = ["pass"] * len(judge_labels)
+    else:
+        raise ValueError(f"Unsupported evolve scenario: {scenario!r}")
+
+    return {
+        "parent": parent,
+        "pool": [parent],
+        "failure_slices": failure_slices,
+        "candidate_slice_scores": candidate_slice_scores,
+        "trial_outcomes": trial_outcomes,
+        "k": 5,
+        "tier1_flags": tier1_flags,
+        "judge_predictions": judge_predictions,
+        "judge_labels": judge_labels,
+        "error_families": error_families,
+        "human_reviewed_indices": human_reviewed_indices,
+        "actual_defects": actual_defects,
+        "regressions": 0,
+    }
 
 
 def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
@@ -165,6 +263,33 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
     ) -> dict[str, Any]:
         effective_tenant = _resolve_tenant(request, tenant_id, owner)
         return get_optimizer().list_patches(tenant_id=effective_tenant)
+
+    @api.post(
+        "/evolve",
+        responses={**HOSTED_PURPOSE_RESPONSES, **FAST_LOOP_INVALID_REQUEST_RESPONSES},
+    )
+    def evolve_candidate(
+        req: EvolveRequest,
+        request: Request,
+        response: Response,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        effective_tenant = _resolve_tenant(request, req.tenant_id, owner)
+        try:
+            scenario_inputs = _build_evolve_scenario(req.scenario)
+            result = evolve_and_gate_candidate(**scenario_inputs)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=str(exc),
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+        return {
+            "tenant_id": effective_tenant,
+            "scenario": req.scenario,
+            **result,
+        }
 
     return api
 

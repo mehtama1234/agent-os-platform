@@ -364,6 +364,7 @@ def test_hosted_data_route_gate_matrix_covers_every_registered_operation(
         "/v1/flywheel/fast-loop",
         "/v1/forgeproof/pilot",
         "/v1/citedesk/pilot",
+        "/v1/governance/decision-replay",
     )
     protected_exact = {
         ("post", "/v1/proxy/execute"),
