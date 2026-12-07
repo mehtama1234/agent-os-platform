@@ -50,6 +50,7 @@ export default defineConfig({
     url: "http://127.0.0.1:4186/",
     timeout: 300000,
     env: {
+      AGENT_ENV: "test",
       AGENT_POLICY: "mock",
       AGENT_SANDBOX: "fixture",
       AGENT_TRAINER: "offline",

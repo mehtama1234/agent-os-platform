@@ -13,6 +13,7 @@ from packages.products.forgeproof.pilot_cage import PROOF_SCHEMA_VERSION, ForgeP
 
 _cage: ForgeProofPilotCage | None = None
 _database_url: str | None = None
+_retention_days_by_tenant: dict[str, int] | None = None
 
 
 def _default_tenant() -> str:
@@ -88,13 +89,20 @@ def get_cage() -> ForgeProofPilotCage:
     global _cage
     if _cage is None:
         db_path = Path(os.getenv("FORGEPROOF_DB", "agent-os-forgeproof.sqlite3"))
-        _cage = ForgeProofPilotCage(db_path=db_path, db_url=_database_url)
+        _cage = ForgeProofPilotCage(
+            db_path=db_path,
+            db_url=_database_url,
+            retention_days_by_tenant=_retention_days_by_tenant,
+        )
     return _cage
 
 
-def configure_database(db_url: str | None) -> None:
-    global _database_url, _cage
+def configure_database(
+    db_url: str | None, retention_days_by_tenant: dict[str, int] | None = None
+) -> None:
+    global _database_url, _cage, _retention_days_by_tenant
     _database_url = db_url
+    _retention_days_by_tenant = retention_days_by_tenant
     _cage = None
 
 

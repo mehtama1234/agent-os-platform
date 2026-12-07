@@ -62,6 +62,11 @@ def _is_auth_enforced(request: Request) -> bool:
     return bool(getattr(request.app.state, "auth_enforced", False))
 
 
+def _hosted_environment(request: Request) -> bool:
+    runtime = getattr(request.app.state, "runtime", None)
+    return getattr(runtime, "environment", "development") in {"staging", "production"}
+
+
 def _require_tenant_match(request: Request, tenant_id: str, owner: str) -> None:
     if _is_auth_enforced(request) and tenant_id != owner:
         raise HTTPException(status_code=403, detail="Cross-tenant access denied")
@@ -128,9 +133,22 @@ def make_router(
     dep = tenant_dep or _default_tenant
     operator_auth = operator_dep
 
-    def exact_grant_bindings(owner: str, req: ClosedLoopRequest):
+    def exact_grant_bindings(
+        request: Request, owner: str, req: ClosedLoopRequest
+    ):
         if req.source_family_id is None:
-            raise HTTPException(403, "A registered source family and exact-purpose grants are required")
+            runtime = getattr(request.app.state, "runtime", None)
+            synthetic_fixture = (
+                getattr(runtime, "environment", "development") in {"development", "test"}
+                and os.getenv("AGENT_POLICY") == "mock"
+                and os.getenv("AGENT_SANDBOX") == "fixture"
+            )
+            if synthetic_fixture:
+                return []
+            raise HTTPException(
+                403,
+                "A registered source family and exact-purpose grants are required",
+            )
         if purpose_consents is None:
             raise HTTPException(403, "Exact evaluation and retention grants are required")
         try:
@@ -170,12 +188,12 @@ def make_router(
     ) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
         _require_tenant_match(request, req.tenant_id, owner)
-        if _is_auth_enforced(request):
+        if _hosted_environment(request):
             raise HTTPException(
                 status_code=503,
                 detail="Hosted Closed-Loop remains held pending complete lifecycle evidence",
             )
-        bindings = exact_grant_bindings(owner, req)
+        bindings = exact_grant_bindings(request, owner, req)
         return get_orchestrator().run_closed_loop_case(
             tenant_id=req.tenant_id,
             merchant_id=req.merchant_id,
@@ -201,7 +219,7 @@ def make_router(
     ) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
         _require_tenant_match(request, tenant_id, owner)
-        if _is_auth_enforced(request):
+        if _hosted_environment(request):
             raise HTTPException(
                 status_code=503,
                 detail="Hosted Closed-Loop records remain held pending complete lifecycle evidence",

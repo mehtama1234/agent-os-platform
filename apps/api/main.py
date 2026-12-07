@@ -669,7 +669,7 @@ def create_app(url=None, access=None):
         await journal.open()
         closed_loop.configure_database(database_url)
         fast_loop.configure_database(database_url)
-        forgeproof_pilot.configure_database(database_url)
+        forgeproof_pilot.configure_database(database_url, forgeproof_retention_days)
         vaultops_provider = None
         stripe_write_key = os.getenv("VAULTOPS_STRIPE_RESTRICTED_KEY")
         if stripe_write_key:

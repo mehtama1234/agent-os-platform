@@ -3109,3 +3109,10 @@ and its primary button from upstream commit
 `e9efdd910b43892e5b322fa6f2ff95ce92af3daa`. The console preserves the existing
 `/v1` API path, Vite development proxy, and Docker production serving path;
 frontend builds need no private-registry credential.
+
+**ADR-243 local fixture boundary (2026-12-06):** authenticated E2E tenants now
+use `AGENT_ENV=test`; the validated per-tenant ForgeProof retention policy is
+passed into its verifier. Source-free Closed-Loop presets are permitted only in
+development/test with mock policy and fixture sandbox; hosted environments
+remain held and source-bound runs still require exact evaluation and retention
+grants.
