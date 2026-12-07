@@ -12,7 +12,7 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
       if (!["127.0.0.1", "localhost"].includes(new URL(r.url()).hostname))
         errors.push("External request: " + r.url());
     });
-    await page.goto("/");
+    await page.goto("/workspace");
     await expect(page.locator("html")).toHaveAttribute(
       "data-theme",
       info.project.name.endsWith("dark") ? "research-dark" : "research-light",

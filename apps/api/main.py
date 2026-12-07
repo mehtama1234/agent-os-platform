@@ -15,12 +15,12 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import APIKeyCookie, APIKeyHeader
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy import select
 
 from packages.core import AgentRun, EvalRun, RLJob
+from apps.api.spa_static import SPAStaticFiles
 from packages.core.database import (
     Conflict,
     Journal,
@@ -4398,7 +4398,7 @@ def create_app(url=None, access=None):
     app.include_router(fast_loop.make_router(tenant))
     frontend_dist = Path(__file__).resolve().parents[1] / "web" / "dist"
     if frontend_dist.is_dir():
-        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="web-console")
+        app.mount("/", SPAStaticFiles(directory=frontend_dist, html=True), name="web-console")
 
     original_openapi = app.openapi
 

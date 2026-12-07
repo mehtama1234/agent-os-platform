@@ -3144,3 +3144,9 @@ Paginated history reports and cursor-binds the purged count and identity digest.
 No hosted default is set, and account-owner approval remains necessary before
 configuring the policy. M4/M5 evidence gates remain closed pending real,
 independently reviewed field evidence.
+
+**ADR-247 public product landing pages (2026-12-07):** a Signal Desk–styled
+platform home and four product pages now lead into the existing authenticated
+`/workspace` console. The static server supports browser deep links while
+retaining API 404 behavior under `/v1`. The pages describe implemented product
+flows and do not imply hosted qualification or external M5 acceptance.

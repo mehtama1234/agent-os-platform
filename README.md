@@ -16,13 +16,17 @@ uv run uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
 pnpm --dir apps/web dev
 ```
 
-Open the local URL printed by Vite. Select a workspace, launch its fixture and confirm the proposed scope. VaultOps requires a block or an amount within the hard cap. Refreshing a page reopens its event journal. The [operating model](docs/vision/CROSS-PRODUCT-OPERATING-MODEL.md) describes the production design and cost assumptions.
+Open the local URL printed by Vite for the public platform landing page. Choose a product to read its landing page, then use **Open workspace** to reach `/workspace`, sign in with the configured tenant credential, and launch a fixture. VaultOps requires a block or an amount within the hard cap. Refreshing a workspace reopens its event journal. The [operating model](docs/vision/CROSS-PRODUCT-OPERATING-MODEL.md) describes the production design and cost assumptions.
 
 The React console uses the Signal Desk UI design tokens and primary action
 component from the pinned source snapshot in `apps/web/src/signal-desk-ui/`.
 Its API client calls `/v1` on the same origin: Vite proxies that path to the
 local FastAPI server, and the Docker image serves the built console beside the
-API for production use.
+API for production use. The public home is `/`; product pages are
+`/products/forgeproof`, `/products/vaultops`, `/products/citedesk`, and
+`/products/scottystudio`. `/workspace` hosts the authenticated console. The
+same-origin static server falls back to the app entry point for these browser
+routes while keeping unknown `/v1` requests as API 404 responses.
 
 ```sh
 uv run pytest specs/acceptance/test_invariants.py

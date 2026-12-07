@@ -18,7 +18,7 @@ test("ADR-014 ForgeProof Pilot & ADR-015 Fast-Loop Studio E2E", async ({
   await page.setExtraHTTPHeaders({
     Authorization: "Bearer e2e-" + info.project.name,
   });
-  await page.goto("/");
+  await page.goto("/workspace");
   await expect(page.locator("html")).toHaveAttribute(
     "data-theme",
     info.project.name.endsWith("dark") ? "research-dark" : "research-light",

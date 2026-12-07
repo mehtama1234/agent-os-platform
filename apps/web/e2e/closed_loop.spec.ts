@@ -17,7 +17,7 @@ test("ADR-008/009/010/011 panels render cleanly and Closed-Loop presets persist"
   await page.setExtraHTTPHeaders({
     Authorization: "Bearer e2e-" + info.project.name,
   });
-  await page.goto("/");
+  await page.goto("/workspace");
   await expect(page.locator("html")).toHaveAttribute(
     "data-theme",
     info.project.name.endsWith("dark") ? "research-dark" : "research-light",

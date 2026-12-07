@@ -1,0 +1,177 @@
+import { useEffect, useState } from "react";
+import { Button } from "./signal-desk-ui/src/components/Button";
+import "./landing.css";
+
+const products = [
+  {
+    id: "forgeproof",
+    name: "ForgeProof",
+    eyebrow: "Software verification",
+    headline: "Make every change prove itself.",
+    description:
+      "Turn a requested code change into a bounded plan, locked regression checks, and a reviewable proof bundle.",
+    capabilities: ["Isolated repair runs", "Locked regression tests", "Verifier-backed proof bundles"],
+    mark: "F",
+  },
+  {
+    id: "vaultops",
+    name: "VaultOps",
+    eyebrow: "Operations control",
+    headline: "Keep consequential actions under review.",
+    description:
+      "Reconcile operational evidence, enforce policy caps, and route sensitive writes through an explicit approval step.",
+    capabilities: ["Shadow and pilot workflows", "Policy-bounded write review", "Recovery and audit history"],
+    mark: "V",
+  },
+  {
+    id: "citedesk",
+    name: "CiteDesk",
+    eyebrow: "Evidence review",
+    headline: "Trace an answer back to its sources.",
+    description:
+      "Review source-linked claims, inspect evidence dossiers, and keep authorization attached to each governed operation.",
+    capabilities: ["Source-grounded review", "Policy provenance", "Protected evidence dossiers"],
+    mark: "C",
+  },
+  {
+    id: "scottystudio",
+    name: "ScottyStudio",
+    eyebrow: "Evaluation and training",
+    headline: "Improve models from measured outcomes.",
+    description:
+      "Inspect evaluator calibration, capture token-exact training data, and compare candidate changes against a measured baseline.",
+    capabilities: ["Judge calibration", "TITO capture and lineage", "Closed-Loop and Fast-Loop evaluation"],
+    mark: "S",
+  },
+];
+
+function ThemeToggle() {
+  const [dark, setDark] = useState(() =>
+    localStorage.theme
+      ? localStorage.theme === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "research-dark" : "research-light";
+    localStorage.theme = dark ? "dark" : "light";
+  }, [dark]);
+  return (
+    <Button variant="quiet" size="sm" onClick={() => setDark(!dark)} aria-label="Toggle theme">
+      {dark ? "Light theme" : "Dark theme"}
+    </Button>
+  );
+}
+
+function ProductPage({ id }: { id: string }) {
+  const product = products.find((item) => item.id === id);
+  useEffect(() => {
+    document.title = product ? `${product.name} · Agent OS` : "Agent OS · Evidence-first agent systems";
+  }, [product]);
+  if (!product) return <LandingPage />;
+  return (
+    <>
+      <header className="landing-header">
+        <a className="landing-brand" href="/" aria-label="Agent OS home"><i>∷</i> Agent OS</a>
+        <nav aria-label="Main navigation">
+          <a href="/#products">Products</a>
+          <a href="/workspace">Workspace</a>
+        </nav>
+        <ThemeToggle />
+      </header>
+      <main className="product-landing">
+        <a className="back-link" href="/#products">← All products</a>
+        <div className="product-hero">
+          <div className="product-mark" aria-hidden="true">{product.mark}</div>
+          <div>
+            <p className="eyebrow">{product.eyebrow}</p>
+            <h1>{product.headline}</h1>
+            <p className="landing-lede">{product.description}</p>
+            <div className="landing-actions">
+              <a className="button-link" href={`/workspace?product=${product.id}`}>Open {product.name}</a>
+              <a className="text-link" href="/workspace">View the platform workspace</a>
+            </div>
+          </div>
+        </div>
+        <section className="product-capabilities" aria-labelledby="capabilities-title">
+          <p className="eyebrow">In the workspace</p>
+          <h2 id="capabilities-title">A governed path from task to evidence</h2>
+          <div className="capability-grid">
+            {product.capabilities.map((capability, index) => (
+              <article className="capability-card" key={capability}>
+                <span>0{index + 1}</span>
+                <h3>{capability}</h3>
+              </article>
+            ))}
+          </div>
+          <p className="landing-note">Access and actions depend on the signed-in tenant, configured policy, and available evidence.</p>
+        </section>
+      </main>
+      <LandingFooter />
+    </>
+  );
+}
+
+function LandingFooter() {
+  return <footer className="landing-footer"><a href="/">Agent OS</a><span>Evidence-first agent systems</span><a href="/workspace">Open workspace →</a></footer>;
+}
+
+export function LandingPage() {
+  useEffect(() => {
+    document.title = "Agent OS · Evidence-first agent systems";
+  }, []);
+  return (
+    <>
+      <header className="landing-header">
+        <a className="landing-brand" href="/" aria-label="Agent OS home"><i>∷</i> Agent OS</a>
+        <nav aria-label="Main navigation"><a href="#products">Products</a><a href="#approach">Approach</a></nav>
+        <ThemeToggle />
+      </header>
+      <main>
+        <section className="landing-hero">
+          <div className="hero-copy">
+            <p className="eyebrow">A platform for governed agent work</p>
+            <h1>Move from agent action to evidence you can review.</h1>
+            <p className="landing-lede">Agent OS connects supervised execution, verification, and source-bound learning in one workspace.</p>
+            <div className="landing-actions">
+              <a className="button-link" href="/workspace">Open the workspace</a>
+              <a className="text-link" href="#products">Explore the products ↓</a>
+            </div>
+            <p className="landing-note">Hosted capabilities remain gated by tenant policy, authorization, and field evidence.</p>
+          </div>
+          <div className="hero-art" aria-label="A task moves through plan, review, and proof">
+            <div className="flow-card flow-source"><small>01 / REQUEST</small><strong>Bounded task</strong><span>Intent and scope</span></div>
+            <div className="flow-line" aria-hidden="true">↓</div>
+            <div className="flow-card flow-review"><small>02 / SUPERVISE</small><strong>Human checkpoints</strong><span>Clarify · approve · inspect</span></div>
+            <div className="flow-line" aria-hidden="true">↓</div>
+            <div className="flow-card flow-proof"><small>03 / VERIFY</small><strong>Reviewable evidence</strong><span>Trace · tests · lineage</span></div>
+          </div>
+        </section>
+        <section className="product-section" id="products" aria-labelledby="products-title">
+          <div className="section-heading"><div><p className="eyebrow">Four connected products</p><h2 id="products-title">One platform, focused workspaces.</h2></div><span>01 — 04</span></div>
+          <div className="product-grid">
+            {products.map((product) => (
+              <article className="product-card" key={product.id}>
+                <div className="product-card-top"><span className="product-mark" aria-hidden="true">{product.mark}</span><span className="product-category">{product.eyebrow}</span></div>
+                <h3>{product.name}</h3>
+                <p className="product-headline">{product.headline}</p>
+                <p>{product.description}</p>
+                <a href={`/products/${product.id}`} aria-label={`Explore ${product.name}`}>Explore product <span aria-hidden="true">↗</span></a>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="approach-section" id="approach">
+          <div><p className="eyebrow">How it works</p><h2>Every step keeps its boundaries.</h2></div>
+          <div className="approach-copy"><p>Tasks start with a defined scope. The platform can pause for clarification or approval, then attach verification and lineage evidence to the result.</p><a className="text-link" href="/workspace">Continue to the workspace →</a></div>
+        </section>
+      </main>
+      <LandingFooter />
+    </>
+  );
+}
+
+export function PublicLanding() {
+  const path = window.location.pathname;
+  const productId = path.startsWith("/products/") ? path.slice("/products/".length).replace(/\/$/, "") : "";
+  return productId ? <ProductPage id={productId} /> : <LandingPage />;
+}
