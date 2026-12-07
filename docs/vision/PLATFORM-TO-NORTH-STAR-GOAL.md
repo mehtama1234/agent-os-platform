@@ -3179,3 +3179,36 @@ classified 99-operation hosted route matrix so held (`503`) routes are never
 advertised as callable and zero tenant data is emitted. No new hosted HTTP
 route is exposed, and existing hosted route holds remain unchanged.
 
+**ADR-252 runtime privacy guard enforcement in Plane 1 monitor and dispatch (2026-12-07):**
+`packages/plane1_execution/runtime_monitor.py` and
+`packages/plane1_execution/tool_dispatch.py` now support live
+`ContextualPrivacyGuard` egress auditing and deterministic redaction on tool
+read outputs (`inspect_tool_output_egress`, `sanitize_observation_for_prompt`,
+and `dispatch_reads(..., privacy_policy=...)`), emitting digest-only findings
+with zero raw secret or PII echo while preserving backwards compatibility for
+existing callers. This is a repository-only control; hosted route holds and
+external compliance gates remain unchanged.
+
+**ADR-253 `Pass^k` and 3-tier evaluation pyramid promotion gate (2026-12-07):**
+Plane 3 adds `packages/plane3_flywheel/promotion_gate.py`, which refuses
+candidate promotion when consecutive-run `pass^k`, calibrated judge Macro-MCC,
+defect recall, or zero-regression thresholds fail, while unconditionally pinning
+`evidence_class: "repository_local_only"`, `external_m5_acceptance: "not_established"`,
+and `hosted_release_authorized: false`.
+
+**ADR-254 multi-product TITO verifier outcome adapters (2026-12-07):**
+Plane 3 adds fail-closed ForgeProof and CiteDesk verifier-outcome adapters
+(`packages/plane3_flywheel/product_outcome_adapters.py`) enforcing tenant match,
+non-withdrawn source-family membership, digest validation, and verified-only
+checks. Hosted TITO/RL routes remain held (`503`), and external provider
+qualification remains open.
+
+**ADR-255 cloud staging IaC kit and M4 field-evidence collector (2026-12-07):**
+Adds a least-privilege GCP Cloud Run v2 + Cloud SQL PostgreSQL 17 RLS + Secret
+Manager Terraform kit (`infra/cloudrun-postgres17/`, defaulting to
+`AGENT_ENV=staging`, non-root `10001:10001`, TLS-only, and separated migrator
+vs. runtime DB roles) plus a fail-closed mode-0600 M4 artifact inventory CLI
+(`scripts/collect_m4_evidence.py`) that always keeps `m4_field_gate_cleared: false`
+until external owner artifacts and distinct-reviewer signatures exist.
+
+
