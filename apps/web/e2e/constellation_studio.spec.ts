@@ -1,0 +1,150 @@
+import { test, expect, type Page } from "@playwright/test";
+
+function attachErrorCollectors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (r) => {
+    if (!["127.0.0.1", "localhost"].includes(new URL(r.url()).hostname)) {
+      errors.push("External request: " + r.url());
+    }
+  });
+  return errors;
+}
+
+test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E2E", async ({
+  page,
+}, info) => {
+  const errors = attachErrorCollectors(page);
+
+  await page.goto("/library");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-theme",
+    info.project.name.endsWith("dark") ? "research-dark" : "research-light",
+  );
+
+  // Wave 1: Constellation & 3-Lens Atlas (93)
+  const atlasTab = page.getByRole("tab", {
+    name: "Constellation & 3-Lens Atlas",
+    exact: false,
+  });
+  await expect(atlasTab).toBeVisible();
+  await atlasTab.click();
+  await expect(
+    page.getByRole("img", { name: "Constellation Fundamental Limits Graph" }),
+  ).toBeVisible();
+  await expect(page.locator("body")).toContainText(/93/);
+  await expect(page.locator("body")).toContainText(/Academia/i);
+  await expect(page.locator("body")).toContainText(/Industry/i);
+
+  const trendSearch = page.getByLabel("Search 93 Frontier trends");
+  await expect(trendSearch).toBeVisible();
+  await trendSearch.fill("sandbox");
+
+  // Wave 2: Interactive Lab Playground (4)
+  const playgroundTab = page.getByRole("tab", {
+    name: "Interactive Lab Playground",
+    exact: false,
+  });
+  await expect(playgroundTab).toBeVisible();
+  await playgroundTab.click();
+
+  const passKTab = page.getByRole("tab", { name: /Pass@k/i });
+  await expect(passKTab).toBeVisible();
+  await passKTab.click();
+  await expect(page.locator("body")).toContainText(/Pass\^k/i);
+
+  const bayesTab = page.getByRole("tab", { name: /Bayes Verifier/i });
+  await bayesTab.click();
+  await expect(page.locator("body")).toContainText(/Bayes/i);
+
+  const asyncRlTab = page.getByRole("tab", { name: /Async Bounded-Staleness/i });
+  await asyncRlTab.click();
+  await expect(page.locator("body")).toContainText(/Utilization/i);
+
+  // Wave 3: Active Mastery Studio
+  const masteryTab = page.getByRole("tab", {
+    name: "Active Mastery Studio",
+    exact: false,
+  });
+  await expect(masteryTab).toBeVisible();
+  await masteryTab.click();
+
+  const answerBox = page.getByLabel("Your Transfer Answer");
+  await expect(answerBox).toBeVisible();
+  await answerBox.fill(
+    "Immutable prefix prevents quadratic prefill recomputation across multi-turn trajectories.",
+  );
+
+  await page
+    .getByRole("button", { name: /Reveal Rubric/i })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /^Strong$/i }).first().click();
+  await expect(page.locator("body")).toContainText(/Mastery/i);
+
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("ADR-264 DecisionReplay Visual Trace DAG & Deep-Link to /library E2E", async ({
+  page,
+}, info) => {
+  const errors = attachErrorCollectors(page);
+
+  await page.setExtraHTTPHeaders({
+    Authorization: "Bearer e2e-" + info.project.name,
+  });
+
+  await page.goto("/workspace");
+  await page
+    .getByRole("button", { name: "ScottyStudio", exact: false })
+    .click();
+
+  const replayDetails = page.locator("details").filter({
+    hasText: "Executive Decision Replay & OTel Trace (ADR-256/259)",
+  });
+  await expect(replayDetails).toBeVisible();
+  if ((await replayDetails.getAttribute("open")) === null) {
+    await replayDetails
+      .getByText("Executive Decision Replay & OTel Trace (ADR-256/259)")
+      .click();
+  }
+
+  // Wave 4: Visual Trace DAG SVG & clicking node t=2
+  const dagSvg = replayDetails.getByRole("img", {
+    name: "Interactive Execution Trace DAG",
+  });
+  await expect(dagSvg).toBeVisible();
+
+  await dagSvg.getByRole("button", { name: "Inspect trace node t=2" }).click();
+  await expect(replayDetails).toContainText("Turn t=2 / 4");
+  await expect(replayDetails).toContainText("Bearer [REDACTED:bearer_token]");
+  await expect(replayDetails).toContainText("tito_token_ids");
+
+  // Verify First-Principles Concept Deep-Link points into /library
+  const deepLink = replayDetails.getByRole("link", {
+    name: "Open First-Principles Concept in Library",
+  });
+  await expect(deepLink).toBeVisible();
+  const href = await deepLink.getAttribute("href");
+  expect(href).toMatch(/^\/library\?/);
+
+  // Follow deep-link and verify /library hydrates cleanly
+  await deepLink.click();
+  await expect(page).toHaveURL(/\/library\?/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});
