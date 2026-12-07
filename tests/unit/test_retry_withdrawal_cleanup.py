@@ -27,8 +27,15 @@ def test_apply_retries_withdrawal_then_reads_owner_history(monkeypatch):
         if method == "POST":
             return 200, {"status": "withdrawn"}
         return 200, {
-            "attempts": [{"status": "complete", "attempt_id": "a" * 32}],
+            "attempts": [{
+                "status": "complete",
+                "attempt_id": "a" * 32,
+                "target_type": "purpose_grant",
+                "target_id": "b" * 32,
+            }],
             "history_truncated": False,
+            "next_cursor": None,
+            "snapshot_count": 1,
         }
 
     monkeypatch.setattr(retry, "_request", fake_request)
@@ -50,11 +57,13 @@ def test_apply_retries_withdrawal_then_reads_owner_history(monkeypatch):
             "https://platform.example",
             "secret-owner-token",
             "GET",
-            f"/v1/consents/grants/{'b' * 32}/cleanup-attempts",
+            f"/v1/consents/grants/{'b' * 32}/cleanup-attempts?limit=20",
             None,
         ),
     ]
     assert result["attempts"][0]["status"] == "complete"
+    assert result["history_page_count"] == 1
+    assert result["snapshot_attempt_count"] == 1
     assert "secret-owner-token" not in json.dumps(result)
 
 
