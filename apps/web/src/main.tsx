@@ -45,6 +45,9 @@ const GovernanceControls = lazy(() =>
 const PlatformOperations = lazy(() =>
   import("./PlatformOperations").then((m) => ({ default: m.PlatformOperations })),
 );
+const SignalDeskBoards = lazy(() =>
+  import("./SignalDeskBoards").then((m) => ({ default: m.SignalDeskBoards })),
+);
 
 const products = [
   {
@@ -489,6 +492,14 @@ function WorkspaceApp() {
                 <PanelBoundary name="Decision Replay">
                   <Suspense fallback={<p>Loading Decision Replay…</p>}>
                     <DecisionReplay tenant={session?.tenant_id} />
+                  </Suspense>
+                </PanelBoundary>
+              </details>
+              <details className="card" style={{ marginTop: "1rem" }} open>
+                <summary><strong>Signal Desk Governance, Approval &amp; Conflict Boards (ADR-262)</strong></summary>
+                <PanelBoundary name="Signal Desk Boards">
+                  <Suspense fallback={<p>Loading Signal Desk boards…</p>}>
+                    <SignalDeskBoards tenant={session?.tenant_id} />
                   </Suspense>
                 </PanelBoundary>
               </details>

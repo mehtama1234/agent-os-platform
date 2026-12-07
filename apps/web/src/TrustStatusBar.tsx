@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { api } from "./types";
+import { Button } from "./signal-desk-ui/src/components/Button";
+import { StatusTag } from "./signal-desk-ui/src/components/Status";
 
 type KillSwitchState = "active" | "halted" | "unknown";
 
@@ -15,8 +17,14 @@ export interface TrustStatusBarProps {
   onOpenPalette: () => void;
 }
 
-function parseKillSwitchState(result: PromiseSettledResult<unknown>): KillSwitchState {
-  if (result.status !== "fulfilled" || !result.value || typeof result.value !== "object") {
+function parseKillSwitchState(
+  result: PromiseSettledResult<unknown>,
+): KillSwitchState {
+  if (
+    result.status !== "fulfilled" ||
+    !result.value ||
+    typeof result.value !== "object"
+  ) {
     return "unknown";
   }
   const payload = result.value as StopControlPayload;
@@ -69,21 +77,9 @@ const dotStyle = (state: KillSwitchState): CSSProperties => ({
         : "var(--sub)",
 });
 
-const buttonStyle: CSSProperties = {
+const paletteWrapStyle: CSSProperties = {
   marginLeft: "auto",
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "0.35rem",
-  padding: "0.22rem 0.6rem",
-  borderRadius: "6px",
-  border: "1px solid var(--line)",
-  background: "var(--paper)",
-  color: "var(--text)",
-  fontSize: "0.76rem",
-  fontWeight: 600,
-  lineHeight: 1.3,
   maxWidth: "100%",
-  whiteSpace: "nowrap",
 };
 
 export function TrustStatusBar({
@@ -141,13 +137,11 @@ export function TrustStatusBar({
         <strong>{identityParts.join(" · ")}</strong>
       </span>
 
-      <span style={badgeStyle}>
-        <span>Hosted Gate: 69/101 held · fail-closed</span>
-      </span>
+      <StatusTag kind="company">
+        Hosted Gate: 69/101 held · fail-closed
+      </StatusTag>
 
-      <span style={badgeStyle}>
-        <span>M4/M5: External Gates Open</span>
-      </span>
+      <StatusTag kind="reading">M4/M5: External Gates Open</StatusTag>
 
       <span
         style={{
@@ -162,14 +156,16 @@ export function TrustStatusBar({
         </span>
       </span>
 
-      <button
-        type="button"
-        aria-label="Open command palette"
-        onClick={onOpenPalette}
-        style={buttonStyle}
-      >
-        <span>⌘K Command Palette</span>
-      </button>
+      <span style={paletteWrapStyle}>
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label="Open command palette"
+          onClick={onOpenPalette}
+        >
+          ⌘K Command Palette
+        </Button>
+      </span>
     </section>
   );
 }

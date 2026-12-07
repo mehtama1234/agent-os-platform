@@ -1,0 +1,18 @@
+/* ConsentLedgerTable. Tokens only. */
+.sd-clg{display:flex;flex-direction:column;gap:var(--space-2);color:var(--ink)}
+.sd-clg__head,.sd-clg__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1)}
+.sd-clg__head{justify-content:space-between}
+.sd-clg__title{margin:0;font:600 var(--text-18)/1.25 var(--font-display)}
+.sd-clg__wrap{overflow-x:auto;border:var(--stroke-board) solid var(--line);border-radius:var(--radius);background:var(--paper)}
+.sd-clg__table{width:100%;border-collapse:collapse;font:400 var(--text-body-15)/1.45 var(--font-body)}
+.sd-clg__table th,.sd-clg__table td{padding:10px 12px;text-align:start;vertical-align:middle;border-block-end:var(--stroke-hair) solid var(--line)}
+.sd-clg__table thead th{background:var(--table-head);color:var(--on-table-head);font:600 var(--text-13)/1.3 var(--font-label);letter-spacing:.04em;text-transform:uppercase;border-block-end:var(--stroke-board) solid var(--table-edge)}
+.sd-clg__table tbody tr:last-child>*{border-block-end:none}
+.sd-clg__table tbody tr.is-revoked{background:var(--hold-wash)}
+.sd-clg__scope{font:600 var(--text-14)/1.35 var(--font-label)}
+.sd-clg__meta{font:500 var(--text-13)/1.35 var(--font-label);color:var(--muted)}
+.sd-clg__state{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:var(--stroke-board) solid var(--ink);border-radius:var(--radius-pill);font:600 var(--text-13)/1.2 var(--font-label);white-space:nowrap;background:var(--paper)}
+.sd-clg__state.is-revoked{background:var(--hold-wash);color:var(--hold);border-color:var(--hold)}
+.sd-clg__state.is-expired{background:var(--sand);color:var(--muted);border-style:dashed;border-color:var(--control-border)}
+.sd-clg__notice{margin:0;padding:var(--space-1) var(--space-2);border:var(--stroke-hair) solid var(--line);border-radius:var(--radius-inner);background:var(--sand);font:500 var(--text-14)/1.4 var(--font-label)}
+.sd-clg__empty{margin:0;padding:var(--space-2);border:var(--stroke-board) dashed var(--line);border-radius:var(--radius);background:var(--paper);font-size:var(--text-body-15);color:var(--muted)}
