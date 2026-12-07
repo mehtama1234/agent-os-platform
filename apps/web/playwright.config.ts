@@ -83,8 +83,8 @@ export default defineConfig({
       AGENT_SANDBOX: "fixture",
       AGENT_TRAINER: "offline",
       AGENT_TENANT_KEYS: JSON.stringify({
-        demo: { Alex: "e2e-demo" },
-        ...Object.fromEntries(projects.map(({ name }) => [name, { Alex: "e2e-" + name, Reviewer: "blind-" + name }])),
+        demo: { Alex: "e2e-demo", Observer: "e2e-demo-observer" },
+        ...Object.fromEntries(projects.map(({ name }) => [name, { Alex: "e2e-" + name, Reviewer: "blind-" + name, Observer: "e2e-" + name + "-observer" }])),
       }),
       // Synthetic E2E tenants have an explicit policy so ForgeProof can
       // exercise its write path without weakening the hosted fail-closed gate.

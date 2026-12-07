@@ -9,7 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
@@ -392,6 +392,25 @@ class TrainingResult(BaseModel):
     job_id: str
     tenant_id: str
     status: str
+
+
+class SessionSkill(BaseModel):
+    slug: str
+    name: str
+    description: str
+    sha256: str
+
+
+class SessionResponse(BaseModel):
+    """Tenant session state and UI capabilities; writes are checked again per endpoint."""
+
+    tenant_id: str
+    model_id: str
+    skills: list[SessionSkill] = Field(default_factory=list)
+    operator: str | None = None
+    study_role: Literal["reviewer", "coordinator"] | None = None
+    can_manage_routing: bool = False
+    can_manage_governance: bool = False
 
 
 class TrajectoryRevocationRequest(BaseModel):
@@ -3148,6 +3167,7 @@ def create_app(url=None, access=None):
 
     @app.get(
         "/v1/session",
+        response_model=SessionResponse,
         responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
     )
     async def session(request: Request, response: Response, owner=Depends(identify)):
@@ -3159,6 +3179,7 @@ def create_app(url=None, access=None):
                 operator=request.state.operator,
                 study_role="reviewer",
                 skills=[],
+                can_manage_governance=False,
             )
         catalog, _, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
         result["skills"] = [
@@ -3175,6 +3196,7 @@ def create_app(url=None, access=None):
             if blind_reviewers.get(owner):
                 result["study_role"] = "coordinator"
             result["can_manage_routing"] = operator in managers.get(owner, [])
+            result["can_manage_governance"] = operator in purpose_grantors.get(owner, [])
         return result
 
     pilot_responses = {

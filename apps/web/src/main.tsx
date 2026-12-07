@@ -446,7 +446,11 @@ function OperationsPage() {
 }
 
 function GovernancePage() {
-  const [session, setSession] = useState<{ tenant_id: string; operator?: string } | null>(null);
+  const [session, setSession] = useState<{
+    tenant_id: string;
+    operator?: string;
+    can_manage_governance?: boolean;
+  } | null>(null);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -456,10 +460,14 @@ function GovernancePage() {
   return <>
     <header className="control-header"><a className="brand" href="/">∷ Agent OS</a><span className="header-divider">/</span><span>Governance controls</span><a className="governance-link" href="/workspace/operations">Operations</a><a className="governance-link" href="/workspace">Back to workspace</a></header>
     <main className="governance-route">
-      {checking ? <p>Opening governance controls…</p> : session ? <>
+      {checking ? <p>Opening governance controls…</p> : session?.can_manage_governance === true ? <>
         <p className="governance-session">Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}</p>
         <GovernanceControls />
-      </> : <section className="card governance-login"><h1>Sign in to manage governance</h1>
+      </> : session ? <section className="card governance-login" role="status">
+        <h1>Purpose grant authority required</h1>
+        <p>Signed in to {session.tenant_id}{session.operator ? ` · ${session.operator}` : ""}, but this credential is not configured to manage governance. Ask the tenant owner to assign the purpose-grant role. The backend continues to enforce this role for every operation.</p>
+        <a className="text-link" href="/workspace">Back to workspace</a>
+      </section> : <section className="card governance-login"><h1>Sign in to manage governance</h1>
         <p>A configured tenant purpose-grant authority is required. The backend checks that role for each operation.</p>
         {error && <p role="alert">{error}</p>}
         <form onSubmit={async (event) => {
