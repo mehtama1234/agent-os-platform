@@ -62,9 +62,21 @@ def _is_auth_enforced(request: Request) -> bool:
     return bool(getattr(request.app.state, "auth_enforced", False))
 
 
-def _hosted_environment(request: Request) -> bool:
+def _synthetic_fixture_enabled(request: Request) -> bool:
     runtime = getattr(request.app.state, "runtime", None)
-    return getattr(runtime, "environment", "development") in {"staging", "production"}
+    return (
+        getattr(runtime, "environment", "development") in {"development", "test"}
+        and os.getenv("AGENT_POLICY") == "mock"
+        and os.getenv("AGENT_SANDBOX") == "fixture"
+    )
+
+
+def _hosted_gate_active(request: Request) -> bool:
+    runtime = getattr(request.app.state, "runtime", None)
+    return (
+        getattr(runtime, "environment", "development") in {"staging", "production"}
+        or (_is_auth_enforced(request) and not _synthetic_fixture_enabled(request))
+    )
 
 
 def _require_tenant_match(request: Request, tenant_id: str, owner: str) -> None:
@@ -137,13 +149,7 @@ def make_router(
         request: Request, owner: str, req: ClosedLoopRequest
     ):
         if req.source_family_id is None:
-            runtime = getattr(request.app.state, "runtime", None)
-            synthetic_fixture = (
-                getattr(runtime, "environment", "development") in {"development", "test"}
-                and os.getenv("AGENT_POLICY") == "mock"
-                and os.getenv("AGENT_SANDBOX") == "fixture"
-            )
-            if synthetic_fixture:
+            if _synthetic_fixture_enabled(request):
                 return []
             raise HTTPException(
                 403,
@@ -188,7 +194,7 @@ def make_router(
     ) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
         _require_tenant_match(request, req.tenant_id, owner)
-        if _hosted_environment(request):
+        if _hosted_gate_active(request):
             raise HTTPException(
                 status_code=503,
                 detail="Hosted Closed-Loop remains held pending complete lifecycle evidence",
@@ -219,7 +225,7 @@ def make_router(
     ) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
         _require_tenant_match(request, tenant_id, owner)
-        if _hosted_environment(request):
+        if _hosted_gate_active(request):
             raise HTTPException(
                 status_code=503,
                 detail="Hosted Closed-Loop records remain held pending complete lifecycle evidence",

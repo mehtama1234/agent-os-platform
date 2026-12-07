@@ -3113,6 +3113,6 @@ frontend builds need no private-registry credential.
 **ADR-243 local fixture boundary (2026-12-06):** authenticated E2E tenants now
 use `AGENT_ENV=test`; the validated per-tenant ForgeProof retention policy is
 passed into its verifier. Source-free Closed-Loop presets are permitted only in
-development/test with mock policy and fixture sandbox; hosted environments
-remain held and source-bound runs still require exact evaluation and retention
-grants.
+development/test with mock policy and fixture sandbox; authenticated development
+traffic outside that fixture remains held, and source-bound runs still require
+exact evaluation and retention grants.
