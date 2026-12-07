@@ -15,7 +15,7 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute(
       "data-theme",
-      info.project.name.endsWith("dark") ? "dark" : "light",
+      info.project.name.endsWith("dark") ? "research-dark" : "research-light",
     );
     await page.getByRole("button", { name: product, exact: false }).click();
     if (product === "VaultOps")
