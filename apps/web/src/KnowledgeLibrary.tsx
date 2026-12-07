@@ -1,7 +1,17 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import knowledgeIndexRaw from "./generated/knowledge-index.json";
 import { Button } from "./signal-desk-ui/src/components/Button";
 import { StatusTag, type StatusKind } from "./signal-desk-ui/src/components/Status";
+
+const ConstellationAtlas = lazy(() =>
+  import("./ConstellationAtlas").then((m) => ({ default: m.ConstellationAtlas })),
+);
+const ZeroGpuPlayground = lazy(() =>
+  import("./ZeroGpuPlayground").then((m) => ({ default: m.ZeroGpuPlayground })),
+);
+const MasteryWorkbench = lazy(() =>
+  import("./MasteryWorkbench").then((m) => ({ default: m.MasteryWorkbench })),
+);
 
 interface CourseMeta {
   slug: string;
@@ -94,7 +104,7 @@ interface KnowledgeIndex {
 
 const knowledgeIndex = knowledgeIndexRaw as unknown as KnowledgeIndex;
 
-type StudioTab = "briefs" | "labs" | "laws";
+type StudioTab = "briefs" | "labs" | "laws" | "atlas" | "playground" | "mastery";
 type ConceptLayerTab = "layer1" | "layer2" | "layer3" | "whyladder";
 
 const PLANES = [
@@ -801,14 +811,41 @@ const STUDIO_STYLES = `
 `;
 
 export function KnowledgeLibrary() {
-  const [studioTab, setStudioTab] = useState<StudioTab>("briefs");
+  const initialParams = useMemo(() => new URLSearchParams(window.location.search), []);
+  const [studioTab, setStudioTab] = useState<StudioTab>(() => {
+    const raw = initialParams.get("tab");
+    if (
+      raw === "briefs" ||
+      raw === "labs" ||
+      raw === "laws" ||
+      raw === "atlas" ||
+      raw === "playground" ||
+      raw === "mastery"
+    ) {
+      return raw;
+    }
+    return "briefs";
+  });
   const [selectedPlane, setSelectedPlane] = useState<string>("all");
   const [selectedCourse, setSelectedCourse] = useState<string>("all");
-  const [selectedLimit, setSelectedLimit] = useState<string>("all");
+  const [selectedLimit, setSelectedLimit] = useState<string>(() => {
+    const raw = initialParams.get("limit");
+    if (raw && (FUNDAMENTAL_LIMITS as readonly string[]).includes(raw)) {
+      return raw;
+    }
+    return "all";
+  });
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [activePacketId, setActivePacketId] = useState<string>(
-    knowledgeIndex.packets[0]?.id ?? ""
-  );
+  const [activePacketId, setActivePacketId] = useState<string>(() => {
+    const concept = initialParams.get("concept");
+    if (concept) {
+      const match = knowledgeIndex.packets.find(
+        (p) => p.slug === concept || p.id === concept,
+      );
+      if (match) return match.id;
+    }
+    return knowledgeIndex.packets[0]?.id ?? "";
+  });
   const [conceptLayer, setConceptLayer] = useState<ConceptLayerTab>("layer1");
   const [rubricRevealed, setRubricRevealed] = useState<boolean>(false);
   const [labCourseFilter, setLabCourseFilter] = useState<string>("all");
@@ -1016,6 +1053,39 @@ export function KnowledgeLibrary() {
             onClick={() => setStudioTab("laws")}
           >
             Durable Laws vs. Hacks
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-atlas"
+            aria-selected={studioTab === "atlas"}
+            aria-controls="panel-atlas"
+            className="kl-tab"
+            onClick={() => setStudioTab("atlas")}
+          >
+            Constellation &amp; 3-Lens Atlas (93)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-playground"
+            aria-selected={studioTab === "playground"}
+            aria-controls="panel-playground"
+            className="kl-tab"
+            onClick={() => setStudioTab("playground")}
+          >
+            Interactive Lab Playground (4)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-mastery"
+            aria-selected={studioTab === "mastery"}
+            aria-controls="panel-mastery"
+            className="kl-tab"
+            onClick={() => setStudioTab("mastery")}
+          >
+            Active Mastery Studio
           </button>
         </div>
 
@@ -1456,6 +1526,41 @@ export function KnowledgeLibrary() {
                 </div>
               ))}
             </div>
+          </section>
+        )}
+
+        {/* Wave 1: Constellation & 3-Lens Frontier Atlas */}
+        {studioTab === "atlas" && (
+          <section id="panel-atlas" role="tabpanel" aria-labelledby="tab-atlas">
+            <Suspense fallback={<div className="kl-card">Loading Constellation &amp; 3-Lens Atlas…</div>}>
+              <ConstellationAtlas />
+            </Suspense>
+          </section>
+        )}
+
+        {/* Wave 2: Interactive Zero-GPU Lab Playground */}
+        {studioTab === "playground" && (
+          <section id="panel-playground" role="tabpanel" aria-labelledby="tab-playground">
+            <Suspense fallback={<div className="kl-card">Loading Interactive Zero-GPU Lab Playground…</div>}>
+              <ZeroGpuPlayground />
+            </Suspense>
+          </section>
+        )}
+
+        {/* Wave 3: Active Mastery & Transfer Quiz Studio */}
+        {studioTab === "mastery" && (
+          <section id="panel-mastery" role="tabpanel" aria-labelledby="tab-mastery">
+            <Suspense fallback={<div className="kl-card">Loading Active Mastery Studio…</div>}>
+              <MasteryWorkbench
+                packets={knowledgeIndex.packets}
+                courses={knowledgeIndex.courses}
+                onSelectPacket={(packetId) => {
+                  setActivePacketId(packetId);
+                  setConceptLayer("layer2");
+                  setStudioTab("briefs");
+                }}
+              />
+            </Suspense>
           </section>
         )}
       </main>

@@ -3285,6 +3285,20 @@ timeline scrubber and synthetic privacy redaction diff, and verifies both across
 No hosted API routes are modified; hosted `503` holds and external M4/M5 gates
 remain unchanged.
 
+**ADR-264 Signal-Desk Constellation OS — 3-Lens Frontier Atlas, Interactive Zero-GPU Playground, Active Mastery Studio & Visual Trace DAG (2026-12-07):**
+Adds a deterministic constellation indexer (`scripts/build_constellation_index.py` →
+`apps/web/src/generated/constellation-index.json`, indexing 93 Frontier Signal
+Atlas 3-Lens trends across 20 themes and 28 courses / 461 briefs mapped across
+the 6 Fundamental Limits), mounts three lazy-loaded Signal Desk studio modules
+inside `/library` (`ConstellationAtlas.tsx` interactive SVG graph + 3-Lens board,
+`ZeroGpuPlayground.tsx` 4 browser-native deterministic SVG simulators, and
+`MasteryWorkbench.tsx` localStorage self-grading + Course × Limit mastery
+heatmap), upgrades `DecisionReplay.tsx` with a clickable 5-node Visual Trace DAG
+SVG, synthetic TITO telemetry strip, and `/library` concept deep-links, and
+verifies all four waves across 4 viewport/theme Playwright E2E projects
+(`apps/web/e2e/constellation_studio.spec.ts`). No hosted API routes are
+modified; hosted `503` holds and external M4/M5 gates remain unchanged.
+
 
 
 

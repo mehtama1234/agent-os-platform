@@ -192,6 +192,93 @@ const SYNTHETIC_SUMMARY_METRICS: ReplaySummaryMetrics = {
   totalDurationMs: TOTAL_TRACE_MS,
 };
 
+interface TraceTurnTelemetry {
+  turnIndex: number;
+  shortTitle: string;
+  svgLabelLine1: string;
+  svgLabelLine2?: string;
+  planeTag: string;
+  titoTokenIds: string;
+  meanLogprob: string;
+  prefixCacheHit: string;
+  whyExplanation: string;
+  conceptHref: string;
+  conceptLabel: string;
+}
+
+const TRACE_TURN_TELEMETRY: readonly TraceTurnTelemetry[] = [
+  {
+    turnIndex: 0,
+    shortTitle: "Prompt Prefix",
+    svgLabelLine1: "Prompt",
+    svgLabelLine2: "Prefix",
+    planeTag: "Plane 2",
+    titoTokenIds: "[128000, 4192, 8810, 2044]",
+    meanLogprob: "-0.118",
+    prefixCacheHit: "94.2% (reused prefix)",
+    whyExplanation:
+      "Keeping the system prompt and pinned policy prefix byte-identical avoids recomputing attention keys and values across turns.",
+    conceptHref: "/library?tab=playground",
+    conceptLabel: "Explore KV-Cache Prefix Lab →",
+  },
+  {
+    turnIndex: 1,
+    shortTitle: "Tool Plan",
+    svgLabelLine1: "Tool",
+    svgLabelLine2: "Plan",
+    planeTag: "Plane 1",
+    titoTokenIds: "[128006, 9125, 3318, 7741]",
+    meanLogprob: "-0.164",
+    prefixCacheHit: "93.1% (reused prefix)",
+    whyExplanation:
+      "Tool calls are constrained by a deterministic Plane 1 authority boundary ($75 cap) so policy violations fail closed before execution.",
+    conceptHref: "/library?tab=briefs&limit=boundary_constraint",
+    conceptLabel: "Read Tool Boundary MML Brief →",
+  },
+  {
+    turnIndex: 2,
+    shortTitle: "Privacy Egress Audit",
+    svgLabelLine1: "Privacy Egress",
+    svgLabelLine2: "Audit",
+    planeTag: "Plane 1",
+    titoTokenIds: "[128007, 6042, 1189, 5503]",
+    meanLogprob: "-0.095",
+    prefixCacheHit: "92.8% (reused prefix)",
+    whyExplanation:
+      "Contextual integrity strips raw bearer tokens and emails at the egress boundary so downstream logs only ever see SHA-256 digests.",
+    conceptHref: "/library?tab=briefs&limit=boundary_constraint",
+    conceptLabel: "Why Contextual Integrity Egress Matters →",
+  },
+  {
+    turnIndex: 3,
+    shortTitle: "Verifier Gate",
+    svgLabelLine1: "Verifier",
+    svgLabelLine2: "Gate",
+    planeTag: "Plane 3",
+    titoTokenIds: "[128008, 7420, 4901, 3102]",
+    meanLogprob: "-0.141",
+    prefixCacheHit: "91.6% (reused prefix)",
+    whyExplanation:
+      "Deterministic verification checks idempotency and postconditions so flaky single-run outputs cannot pass without repeated Pass^k reliability.",
+    conceptHref: "/library?tab=playground",
+    conceptLabel: "Explore Bayes Verifier & Pass^k Lab →",
+  },
+  {
+    turnIndex: 4,
+    shortTitle: "Proof Bundle",
+    svgLabelLine1: "Proof",
+    svgLabelLine2: "Bundle",
+    planeTag: "Plane 4",
+    titoTokenIds: "[128009, 2811, 6624, 9012]",
+    meanLogprob: "-0.087",
+    prefixCacheHit: "92.4% (reused prefix)",
+    whyExplanation:
+      "Sealing the hash-linked chain with W3C OpenTelemetry spans binds governance evidence to the exact runtime execution path.",
+    conceptHref: "/library?tab=atlas",
+    conceptLabel: "Open 3-Lens Frontier Atlas →",
+  },
+];
+
 function formatKvHit(ratio: number | null): string {
   if (ratio === null || !Number.isFinite(ratio)) {
     return "n/a (deterministic)";
@@ -628,6 +715,8 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
   const selectedIndex = rawSelectedIndex >= 0 ? rawSelectedIndex : 0;
   const maxStepIndex = Math.max(activeLinks.length - 1, 0);
   const activeLink = activeLinks[selectedIndex] ?? activeLinks[0];
+  const activeTurnTelemetry =
+    TRACE_TURN_TELEMETRY[selectedIndex] ?? TRACE_TURN_TELEMETRY[0];
 
   const selectByIndex = (nextIndex: number) => {
     const clamped = Math.min(Math.max(nextIndex, 0), maxStepIndex);
@@ -826,6 +915,257 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
           {activeLink.plane}) — {activeLink.status}
         </p>
 
+        <div
+          style={{
+            marginTop: "0.75rem",
+            width: "100%",
+            minWidth: 0,
+            padding: "0.5rem",
+            borderRadius: "6px",
+            border: "1px solid var(--line)",
+            background: "var(--paper)",
+          }}
+        >
+          <svg
+            role="img"
+            aria-label="Interactive Execution Trace DAG"
+            viewBox="0 0 720 110"
+            style={{
+              display: "block",
+              width: "100%",
+              height: "auto",
+              maxWidth: "720px",
+              margin: "0 auto",
+            }}
+          >
+            <title>
+              Interactive Execution Trace DAG across turns t=0 to t=4
+            </title>
+            {TRACE_TURN_TELEMETRY.map((node, idx) => {
+              const nodeX = 12 + idx * 144;
+              const nodeY = 26;
+              const nodeW = 120;
+              const nodeH = 58;
+              const isSelected = selectedIndex === node.turnIndex;
+              const isCompleted = node.turnIndex < selectedIndex;
+              const connectorStartX = nodeX + nodeW;
+              const connectorEndX = nodeX + 144;
+              const connectorY = nodeY + nodeH / 2;
+
+              return (
+                <g key={node.turnIndex}>
+                  {idx < TRACE_TURN_TELEMETRY.length - 1 && (
+                    <g aria-hidden="true">
+                      <line
+                        x1={connectorStartX}
+                        y1={connectorY}
+                        x2={connectorEndX - 6}
+                        y2={connectorY}
+                        stroke={
+                          isCompleted ? "var(--accent)" : "var(--line-strong)"
+                        }
+                        strokeWidth={isCompleted ? 2.5 : 1.75}
+                      />
+                      <polygon
+                        points={`${connectorEndX - 7},${connectorY - 4} ${connectorEndX - 1},${connectorY} ${connectorEndX - 7},${connectorY + 4}`}
+                        fill={
+                          isCompleted ? "var(--accent)" : "var(--line-strong)"
+                        }
+                      />
+                    </g>
+                  )}
+
+                  <g
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Inspect trace node t=${node.turnIndex}`}
+                    aria-current={isSelected ? "step" : undefined}
+                    onClick={() => selectByIndex(node.turnIndex)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectByIndex(node.turnIndex);
+                      }
+                    }}
+                    style={{ cursor: "pointer" }}
+                  >
+                    {isSelected && (
+                      <rect
+                        x={nodeX - 4}
+                        y={nodeY - 4}
+                        width={nodeW + 8}
+                        height={nodeH + 8}
+                        rx={11}
+                        fill="none"
+                        stroke="var(--accent)"
+                        strokeWidth={2.5}
+                      />
+                    )}
+                    <rect
+                      x={nodeX}
+                      y={nodeY}
+                      width={nodeW}
+                      height={nodeH}
+                      rx={8}
+                      fill={isSelected ? "var(--selected-fill)" : "var(--bg)"}
+                      stroke={
+                        isSelected
+                          ? "var(--selected-line)"
+                          : node.turnIndex === 2
+                            ? "var(--hold)"
+                            : "var(--line-strong)"
+                      }
+                      strokeWidth={isSelected ? 2 : 1.25}
+                    />
+                    <text
+                      x={nodeX + nodeW / 2}
+                      y={nodeY + 17}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontFamily="ui-monospace, Consolas, monospace"
+                      fill={isSelected ? "var(--accent)" : "var(--sub)"}
+                      fontWeight={600}
+                    >
+                      t={node.turnIndex} · {node.planeTag}
+                    </text>
+                    <text
+                      x={nodeX + nodeW / 2}
+                      y={node.svgLabelLine2 ? nodeY + 34 : nodeY + 40}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontWeight={isSelected ? 700 : 600}
+                      fill="var(--text)"
+                    >
+                      {node.svgLabelLine1}
+                    </text>
+                    {node.svgLabelLine2 && (
+                      <text
+                        x={nodeX + nodeW / 2}
+                        y={nodeY + 48}
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontWeight={isSelected ? 700 : 600}
+                        fill="var(--text)"
+                      >
+                        {node.svgLabelLine2}
+                      </text>
+                    )}
+
+                    {node.turnIndex === 2 && (
+                      <g aria-hidden="true">
+                        <rect
+                          x={nodeX + 52}
+                          y={nodeY - 14}
+                          width={68}
+                          height={16}
+                          rx={8}
+                          fill="var(--hold-wash)"
+                          stroke="var(--hold)"
+                          strokeWidth={1}
+                        />
+                        <text
+                          x={nodeX + 86}
+                          y={nodeY - 3}
+                          textAnchor="middle"
+                          fontSize="8.5"
+                          fontWeight={700}
+                          fontFamily="ui-monospace, Consolas, monospace"
+                          fill="var(--hold)"
+                        >
+                          REDACTED
+                        </text>
+                      </g>
+                    )}
+
+                    {node.turnIndex === 3 && (
+                      <g aria-hidden="true">
+                        <circle
+                          cx={nodeX + nodeW - 8}
+                          cy={nodeY - 2}
+                          r={10}
+                          fill="var(--accent)"
+                        />
+                        <text
+                          x={nodeX + nodeW - 8}
+                          y={nodeY + 2}
+                          textAnchor="middle"
+                          fontSize="11"
+                          fontWeight={700}
+                          fill="var(--on-rust)"
+                        >
+                          ✓
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        <div
+          role="region"
+          aria-label="TITO Token and Logprob Inspection Strip"
+          style={{
+            marginTop: "0.75rem",
+            padding: "0.65rem 0.75rem",
+            borderRadius: "6px",
+            border: "1px solid var(--line)",
+            background: "var(--bg)",
+            minWidth: 0,
+          }}
+        >
+          <small>
+            TITO Token &amp; Logprob Inspection · Turn t={selectedIndex} (
+            {activeTurnTelemetry.shortTitle}) — Synthetic Local Replay Telemetry
+          </small>
+          <div
+            style={{
+              marginTop: "0.45rem",
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+              gap: "0.6rem",
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <small>tito_token_ids</small>
+              <div
+                className="font-mono text-xs"
+                style={{
+                  marginTop: "2px",
+                  color: "var(--text)",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {activeTurnTelemetry.titoTokenIds}
+              </div>
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <small>mean_logprob</small>
+              <div
+                className="font-mono text-xs"
+                style={{ marginTop: "2px", color: "var(--text)" }}
+              >
+                {activeTurnTelemetry.meanLogprob}
+              </div>
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <small>prefix_cache_hit</small>
+              <div
+                className="font-mono text-xs"
+                style={{
+                  marginTop: "2px",
+                  color: "var(--text)",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {activeTurnTelemetry.prefixCacheHit}
+              </div>
+            </div>
+          </div>
+        </div>
+
         {selectedIndex === 2 && (
           <div
             role="region"
@@ -880,6 +1220,59 @@ egress_mode: digest-only (0 raw secret leaks)`}</pre>
             </div>
           </div>
         )}
+
+        <div
+          role="region"
+          aria-label="Why Did This Happen First-Principles Concept"
+          style={{
+            marginTop: "0.75rem",
+            padding: "0.65rem 0.75rem",
+            borderRadius: "6px",
+            border: "1px solid var(--selected-line)",
+            background: "var(--selected-fill)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.6rem",
+            minWidth: 0,
+          }}
+        >
+          <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+            <small>
+              Why Did This Happen? · First-Principles Concept (t={selectedIndex})
+            </small>
+            <p
+              style={{
+                margin: "0.25rem 0 0",
+                fontSize: "0.85rem",
+                color: "var(--text)",
+              }}
+            >
+              {activeTurnTelemetry.whyExplanation}
+            </p>
+          </div>
+          <a
+            href={activeTurnTelemetry.conceptHref}
+            aria-label="Open First-Principles Concept in Library"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              padding: "0.45rem 0.75rem",
+              borderRadius: "5px",
+              border: "1px solid var(--accent)",
+              background: "var(--paper)",
+              color: "var(--link)",
+              fontWeight: 600,
+              fontSize: "0.85rem",
+              textDecoration: "none",
+              maxWidth: "100%",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {activeTurnTelemetry.conceptLabel}
+          </a>
+        </div>
       </section>
 
       <div
