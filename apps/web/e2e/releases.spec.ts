@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { grantSyntheticTraining } from "./consent";
 
 test("a named operator evaluates a cohort and withdraws its training source", async ({
   page,
@@ -50,6 +51,7 @@ test("a named operator evaluates a cohort and withdraws its training source", as
     task: "Read the filing",
     clarify_first: false,
   });
+  await grantSyntheticTraining(page, tenant, run.run_id);
   const job = await post("rl/jobs", {
     tenant_id: tenant,
     base_model: "mock-policy-v1",
@@ -72,6 +74,7 @@ test("a named operator evaluates a cohort and withdraws its training source", as
   }
   await page.getByRole("button", { name: "Reconcile exports" }).click();
   await page.locator("summary").filter({ hasText: "Deployed routing" }).click();
+  await expect(page.getByText("VaultOps rules are active.")).toBeVisible();
   await page.getByLabel("Candidate job ID").fill(job.job_id);
   await page.getByRole("button", { name: "Evaluate release cohort" }).click();
   await expect(page.getByText(/Release evaluation rejected/)).toBeVisible();

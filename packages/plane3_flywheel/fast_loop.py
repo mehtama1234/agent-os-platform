@@ -12,14 +12,17 @@ Implements a deterministic, SQLite-backed fast-loop harness optimizer that:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import hashlib
+import json
 import os
 from pathlib import Path
-import sqlite3
 from typing import Any
 from uuid import uuid4
 
+from packages.core.database import PilotDatabase
+from packages.plane3_flywheel.retention import product_artifact_retention_deadline
 from packages.plane2_verification.macro_mcc import score_macro_mcc
 
 TERMINAL_FAMILY = "terminal_crash"
@@ -230,6 +233,34 @@ PATCH_CATALOG: dict[str, CandidatePatchSpec] = {
     ),
 }
 
+SUPPORTED_MODEL_IDS = frozenset(HELDOUT_BENCHMARK[0].base_predictions).intersection(
+    *(frozenset(case.base_predictions) for case in HELDOUT_BENCHMARK[1:])
+)
+BENCHMARK_SOURCE_REF = "platform:fast-loop-heldout-benchmark:v1"
+FAST_LOOP_EVALUATOR_VERSION = "fast-loop-evaluator:v1"
+
+
+def benchmark_source_sha256() -> str:
+    """Fingerprint the only source currently accepted by Fast-Loop: repo-owned synthetic cases."""
+    payload = {
+        "format": "agent-os-fast-loop-benchmark/v1",
+        "evaluator_version": FAST_LOOP_EVALUATOR_VERSION,
+        "benchmark": [asdict(case) for case in HELDOUT_BENCHMARK],
+        "patch_catalog": {
+            key: asdict(spec) for key, spec in sorted(PATCH_CATALOG.items())
+        },
+        "supported_models": sorted(SUPPORTED_MODEL_IDS),
+        "scoring": {
+            "families": list(EVAL_FAMILIES),
+            "terminal_excluded": TERMINAL_FAMILY,
+            "promotion": "pass_rate_lift_and_non_degraded_macro_mcc_and_zero_regressions",
+        },
+    }
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -240,13 +271,14 @@ def _predict_suite(
     active_patch_ids: list[str],
 ) -> list[tuple[str, ...]]:
     """Deterministically evaluate the held-out suite for `base_model` + active patches."""
+    if not isinstance(base_model, str) or base_model not in SUPPORTED_MODEL_IDS:
+        raise ValueError(f"Unknown model identity {base_model!r}; evaluation would be ungrounded")
     spec_by_id = {spec.patch_id: spec for spec in PATCH_CATALOG.values()}
     active_specs = [spec_by_id[pid] for pid in active_patch_ids if pid in spec_by_id]
 
     predictions: list[tuple[str, ...]] = []
     for case in HELDOUT_BENCHMARK:
-        # Default unknown models to model-v1 baseline behavior unless explicitly model-v2
-        base_pred = case.base_predictions.get(base_model, case.base_predictions["model-v1"])
+        base_pred = case.base_predictions[base_model]
         merged = set(base_pred)
         for spec in active_specs:
             if case.case_id in spec.overrides:
@@ -277,20 +309,29 @@ def _evaluate_predictions(
 
 
 class FastLoopHarnessOptimizer:
-    """SQLite-persisted, tenant-isolated Plane 3 Fast-Loop Harness Optimizer."""
+    """Shared-database, tenant-isolated Plane 3 Fast-Loop Harness Optimizer."""
 
-    def __init__(self, db_path: str | Path | None = None) -> None:
-        if db_path is not None:
-            self.db_path = Path(db_path)
-        else:
-            self.db_path = Path(os.getenv("FAST_LOOP_DB", "agent-os-fast-loop.sqlite3"))
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_db()
+    def __init__(
+        self,
+        db_path: str | Path | None = None,
+        db_url: str | None = None,
+    ) -> None:
+        database_url = (
+            db_url
+            or os.getenv("DATABASE_URL")
+            or db_path
+            or os.getenv("FAST_LOOP_DB", "agent-os-fast-loop.sqlite3")
+        )
+        if isinstance(database_url, Path):
+            database_url.parent.mkdir(parents=True, exist_ok=True)
+        elif "://" not in str(database_url):
+            Path(database_url).parent.mkdir(parents=True, exist_ok=True)
+        self.database = PilotDatabase(database_url)
+        if self.database.engine.dialect.name == "sqlite":
+            self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
-        return conn
+    def _connect(self, tenant_id: str | None = None):
+        return self.database.connect(tenant_id)
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -314,21 +355,68 @@ class FastLoopHarnessOptimizer:
                     last_marginal_lift REAL,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
+                    retention_until TEXT,
+                    evaluation_source_ref TEXT,
+                    evaluation_source_sha256 TEXT,
                     PRIMARY KEY (tenant_id, patch_id)
                 )
                 """
             )
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(fast_loop_patches)").fetchall()}
+            if "retention_until" not in columns:
+                conn.execute("ALTER TABLE fast_loop_patches ADD COLUMN retention_until TEXT")
+            if "evaluation_source_ref" not in columns:
+                conn.execute("ALTER TABLE fast_loop_patches ADD COLUMN evaluation_source_ref TEXT")
+            if "evaluation_source_sha256" not in columns:
+                conn.execute("ALTER TABLE fast_loop_patches ADD COLUMN evaluation_source_sha256 TEXT")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS product_artifact_tombstones ("
+                "tenant_id TEXT NOT NULL, artifact_kind TEXT NOT NULL, artifact_id TEXT NOT NULL, "
+                "payload_sha256 TEXT NOT NULL, purged_at TEXT NOT NULL, "
+                "PRIMARY KEY (tenant_id, artifact_kind, artifact_id))"
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "fast_loop_patches_tombstone_id_reuse"
+                BEFORE INSERT ON "fast_loop_patches"
+                WHEN EXISTS (
+                    SELECT 1 FROM product_artifact_tombstones t
+                    WHERE t.tenant_id = NEW.tenant_id
+                      AND t.artifact_kind = 'fast_loop_patches'
+                      AND t.artifact_id = NEW.patch_id
+                )
+                BEGIN SELECT RAISE(ABORT, 'product artifact ID is tombstoned and cannot be reused'); END'''
+            )
+            conn.execute(
+                '''CREATE TRIGGER IF NOT EXISTS "fast_loop_patches_retention_delete"
+                BEFORE DELETE ON "fast_loop_patches"
+                WHEN OLD.retention_until IS NULL OR
+                  julianday(OLD.retention_until) IS NULL OR
+                  julianday(OLD.retention_until) > julianday('now') OR NOT EXISTS (
+                    SELECT 1 FROM product_artifact_tombstones t
+                    WHERE t.tenant_id = OLD.tenant_id
+                      AND t.artifact_kind = 'fast_loop_patches'
+                      AND t.artifact_id = OLD.patch_id
+                  )
+                BEGIN SELECT RAISE(ABORT, 'Fast-Loop patch requires expiry and tombstone'); END'''
+            )
+            for action in ("UPDATE", "DELETE"):
+                conn.execute(
+                    f'''CREATE TRIGGER IF NOT EXISTS "product_artifact_tombstones_immutable_{action.lower()}"
+                    BEFORE {action} ON "product_artifact_tombstones"
+                    BEGIN SELECT RAISE(ABORT, 'product artifact tombstones are immutable'); END'''
+                )
 
-    def _get_active_patch_rows(self, tenant_id: str) -> list[sqlite3.Row]:
-        with self._connect() as conn:
+    def _get_active_patch_rows(self, tenant_id: str) -> list[Any]:
+        with self._connect(tenant_id) as conn:
             return list(
                 conn.execute(
                     """
                     SELECT * FROM fast_loop_patches
                     WHERE tenant_id = ? AND status = 'active'
+                      AND (retention_until IS NULL OR retention_until > ?)
                     ORDER BY created_at ASC, patch_id ASC
                     """,
-                    (tenant_id,),
+                    (tenant_id, _now_iso()),
                 ).fetchall()
             )
 
@@ -347,6 +435,14 @@ class FastLoopHarnessOptimizer:
             )
 
         spec = PATCH_CATALOG[failure_family]
+        if product != spec.product:
+            raise ValueError(
+                f"failure family {failure_family!r} belongs to product {spec.product!r}"
+            )
+        if not isinstance(base_model, str) or base_model not in SUPPORTED_MODEL_IDS:
+            raise ValueError(
+                f"Unknown model identity {base_model!r}; expected one of {sorted(SUPPORTED_MODEL_IDS)}"
+            )
         proposal_id = f"prop_{uuid4().hex[:12]}"
 
         baseline_preds = _predict_suite(base_model=base_model, active_patch_ids=[])
@@ -373,15 +469,23 @@ class FastLoopHarnessOptimizer:
                 f"macro-MCC {baseline_mcc:.4f} -> {candidate_mcc:.4f} with 0 regressions."
             )
             now = _now_iso()
-            with self._connect() as conn:
+            with self._connect(tenant_id) as conn:
+                deleted_before = conn.execute(
+                    "SELECT 1 FROM product_artifact_tombstones WHERE tenant_id = ? "
+                    "AND artifact_kind = 'fast_loop_patches' AND artifact_id = ?",
+                    (tenant_id, spec.patch_id),
+                ).fetchone()
+                if deleted_before is not None:
+                    raise ValueError("a purged Fast-Loop patch ID cannot be reused")
                 conn.execute(
                     """
                     INSERT INTO fast_loop_patches (
                         tenant_id, patch_id, proposal_id, product, failure_family,
                         base_model, skill_rule, baseline_pass_rate, candidate_pass_rate,
                         baseline_mcc, candidate_mcc, regressions, status,
-                        pruned_on_model, last_marginal_lift, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?)
+                        pruned_on_model, last_marginal_lift, created_at, updated_at,
+                        retention_until, evaluation_source_ref, evaluation_source_sha256
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(tenant_id, patch_id) DO UPDATE SET
                         proposal_id = excluded.proposal_id,
                         product = excluded.product,
@@ -396,7 +500,12 @@ class FastLoopHarnessOptimizer:
                         status = 'active',
                         pruned_on_model = NULL,
                         last_marginal_lift = excluded.last_marginal_lift,
-                        updated_at = excluded.updated_at
+                        updated_at = excluded.updated_at,
+                        retention_until = COALESCE(
+                            excluded.retention_until, fast_loop_patches.retention_until
+                        ),
+                        evaluation_source_ref = excluded.evaluation_source_ref,
+                        evaluation_source_sha256 = excluded.evaluation_source_sha256
                     """,
                     (
                         tenant_id,
@@ -414,6 +523,9 @@ class FastLoopHarnessOptimizer:
                         round(candidate_pass_rate - baseline_pass_rate, 4),
                         now,
                         now,
+                        product_artifact_retention_deadline(tenant_id),
+                        BENCHMARK_SOURCE_REF,
+                        benchmark_source_sha256(),
                     ),
                 )
         elif regressions > 0:
@@ -447,6 +559,9 @@ class FastLoopHarnessOptimizer:
             "regressions": regressions,
             "promoted": promoted,
             "decision_reason": decision_reason,
+            "evaluation_source_ref": BENCHMARK_SOURCE_REF,
+            "evaluation_source_sha256": benchmark_source_sha256(),
+            "evaluation_source_kind": "repository_synthetic_only",
         }
 
     def prune_for_model_upgrade(
@@ -456,7 +571,23 @@ class FastLoopHarnessOptimizer:
         min_marginal_lift: float = 0.02,
     ) -> dict[str, Any]:
         """Run leave-one-out ablation on all active patches for `tenant_id` under `upgraded_model`."""
+        if not isinstance(upgraded_model, str) or upgraded_model not in SUPPORTED_MODEL_IDS:
+            raise ValueError(
+                f"Unknown model identity {upgraded_model!r}; expected one of {sorted(SUPPORTED_MODEL_IDS)}"
+            )
         active_rows = self._get_active_patch_rows(tenant_id)
+        current_source_sha256 = benchmark_source_sha256()
+        unbound_or_stale = [
+            str(row["patch_id"])
+            for row in active_rows
+            if row["evaluation_source_ref"] != BENCHMARK_SOURCE_REF
+            or row["evaluation_source_sha256"] != current_source_sha256
+        ]
+        if unbound_or_stale:
+            raise ValueError(
+                "active Fast-Loop patches have missing or stale benchmark lineage; "
+                "keep them held for owner review: " + ", ".join(sorted(unbound_or_stale))
+            )
         active_ids = [row["patch_id"] for row in active_rows]
 
         with_all_preds = _predict_suite(base_model=upgraded_model, active_patch_ids=active_ids)
@@ -467,7 +598,7 @@ class FastLoopHarnessOptimizer:
         ablations: list[dict[str, Any]] = []
         now = _now_iso()
 
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             for row in active_rows:
                 patch_id = row["patch_id"]
                 leave_one_out_ids = [pid for pid in active_ids if pid != patch_id]
@@ -518,6 +649,9 @@ class FastLoopHarnessOptimizer:
         return {
             "tenant_id": tenant_id,
             "upgraded_model": upgraded_model,
+            "evaluation_source_ref": BENCHMARK_SOURCE_REF,
+            "evaluation_source_sha256": benchmark_source_sha256(),
+            "evaluation_source_kind": "repository_synthetic_only",
             "evaluated_count": len(active_rows),
             "pruned_patch_ids": pruned_patch_ids,
             "kept_patch_ids": kept_patch_ids,
@@ -526,21 +660,34 @@ class FastLoopHarnessOptimizer:
 
     def list_patches(self, tenant_id: str) -> dict[str, Any]:
         """List all persisted active and pruned patches scoped to `tenant_id`."""
-        with self._connect() as conn:
+        with self._connect(tenant_id) as conn:
             rows = conn.execute(
                 """
                 SELECT * FROM fast_loop_patches
-                WHERE tenant_id = ?
+                WHERE tenant_id = ? AND (retention_until IS NULL OR retention_until > ?)
                 ORDER BY created_at ASC, patch_id ASC
                 """,
-                (tenant_id,),
+                (tenant_id, _now_iso()),
             ).fetchall()
 
-        patches = [dict(row) for row in rows]
+        current_source_sha256 = benchmark_source_sha256()
+        patches = [dict(row._mapping) for row in rows]
+        for patch in patches:
+            patch["evaluation_source_status"] = (
+                "current_synthetic_benchmark"
+                if patch["evaluation_source_ref"] == BENCHMARK_SOURCE_REF
+                and patch["evaluation_source_sha256"] == current_source_sha256
+                else "unbound_review_required"
+                if not patch["evaluation_source_ref"] or not patch["evaluation_source_sha256"]
+                else "stale_review_required"
+            )
         active_count = sum(1 for p in patches if p["status"] == "active")
         pruned_count = sum(1 for p in patches if p["status"] == "pruned")
         return {
             "tenant_id": tenant_id,
+            "evaluation_source_ref": BENCHMARK_SOURCE_REF,
+            "evaluation_source_sha256": benchmark_source_sha256(),
+            "evaluation_source_kind": "repository_synthetic_only",
             "active_count": active_count,
             "pruned_count": pruned_count,
             "patches": patches,

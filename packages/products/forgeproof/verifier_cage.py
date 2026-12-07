@@ -1,7 +1,7 @@
 import difflib
 import hashlib
 
-from packages.plane1_execution.sandbox_adapter import run_locked_program
+from packages.plane1_execution.sandbox_adapter import run_locked_program_with_receipt
 from packages.plane2_verification.verifier_cages.base import VerifierReport
 from .adapter import ForgeProof
 
@@ -32,7 +32,12 @@ for source in {sources!r}:
     else:
         print('PASS')
 """
-        outcomes = run_locked_program(program).splitlines()
+        execution = run_locked_program_with_receipt(
+            program,
+            tenant_id=getattr(run, "tenant_id", None),
+            run_id=getattr(run, "run_id", None),
+        )
+        outcomes = execution.output.splitlines()
         reproduced = outcomes[0] == "FAIL"
         passed = permitted and outcomes == ["FAIL", "PASS"]
         diff = list(
@@ -53,6 +58,7 @@ for source in {sources!r}:
                 locked_tests_passed=passed,
                 reproduced=reproduced,
                 test_sha256=hashlib.sha256(test.encode()).hexdigest(),
+                execution_receipt=execution.receipt.__dict__,
             ),
             findings=[
                 "Checked explicit zero, None and a positive retry count.",

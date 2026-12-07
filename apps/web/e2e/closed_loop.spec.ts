@@ -20,7 +20,7 @@ test("ADR-008/009/010/011 panels render cleanly and Closed-Loop presets persist"
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute(
     "data-theme",
-    info.project.name.endsWith("dark") ? "dark" : "light",
+    info.project.name.endsWith("dark") ? "research-dark" : "research-light",
   );
 
   // 1. Verify VaultOps WriteRecovery (ADR-008)

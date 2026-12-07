@@ -1,0 +1,72 @@
+from pathlib import Path
+from types import SimpleNamespace
+import json
+import os
+import stat
+
+import pytest
+
+from scripts import retry_withdrawal_cleanup as retry
+
+
+def test_base_url_requires_https_or_loopback_http():
+    assert retry._base_url("https://platform.example/api/") == "https://platform.example/api"
+    assert retry._base_url("http://127.0.0.1:8000") == "http://127.0.0.1:8000"
+    with pytest.raises(ValueError):
+        retry._base_url("http://platform.example")
+    with pytest.raises(ValueError):
+        retry._base_url("https://user:secret@platform.example")
+
+
+def test_apply_retries_withdrawal_then_reads_owner_history(monkeypatch):
+    monkeypatch.setenv("AGENT_CLEANUP_RETRY_TOKEN", "secret-owner-token")
+    calls = []
+
+    def fake_request(base_url, token, method, path, body=None):
+        calls.append((base_url, token, method, path, body))
+        if method == "POST":
+            return 200, {"status": "withdrawn"}
+        return 200, {
+            "attempts": [{"status": "complete", "attempt_id": "a" * 32}],
+            "history_truncated": False,
+        }
+
+    monkeypatch.setattr(retry, "_request", fake_request)
+    result = retry.run(SimpleNamespace(
+        base_url="https://platform.example",
+        target_type="purpose_grant",
+        target_id="b" * 32,
+        mode="apply",
+    ))
+    assert calls == [
+        (
+            "https://platform.example",
+            "secret-owner-token",
+            "POST",
+            f"/v1/consents/grants/{'b' * 32}/withdraw",
+            {"reason": "owner_requested_cleanup_retry"},
+        ),
+        (
+            "https://platform.example",
+            "secret-owner-token",
+            "GET",
+            f"/v1/consents/grants/{'b' * 32}/cleanup-attempts",
+            None,
+        ),
+    ]
+    assert result["attempts"][0]["status"] == "complete"
+    assert "secret-owner-token" not in json.dumps(result)
+
+
+def test_protected_report_is_private_external_and_exclusive(tmp_path):
+    report = {"version": 1, "status": "complete"}
+    target = tmp_path / "cleanup-report.json"
+    digest = retry._write_report(target, report)
+    assert len(digest) == 64
+    assert stat.S_IMODE(os.stat(target).st_mode) == 0o600
+    saved = json.loads(target.read_text())
+    assert saved == {"report": report, "report_sha256": digest}
+    with pytest.raises(FileExistsError):
+        retry._write_report(target, report)
+    with pytest.raises(ValueError, match="outside the repository"):
+        retry._reserve_report(Path(retry.ROOT) / "report.json")

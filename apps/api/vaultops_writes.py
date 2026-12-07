@@ -1,16 +1,28 @@
 """FastAPI router for VaultOps Live Write-Recovery & Chaos Runtime (ADR-008)."""
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+import logging
 from typing import Any, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from packages.products.vaultops.chaos_provider import ChaosRefundProvider, VALID_FAULT_MODES
-from packages.products.vaultops.intents import IntentLedger, WriteMandate
+from packages.products.vaultops.intents import IntentLedger, IntentPurgedError, WriteMandate
 from packages.products.vaultops.reconciler import WriteReconciler
+
+NO_STORE_CONTROL_RESPONSE = {
+    "headers": {
+        "Cache-Control": {
+            "description": "Prevents caching tenant-scoped write-control state.",
+            "schema": {"type": "string", "example": "no-store"},
+        }
+    }
+}
 
 
 def _default_tenant() -> str:
@@ -42,6 +54,9 @@ ChaosScenario = Literal[
 ]
 
 
+_database_url: str | None = None
+
+
 class _WriteRuntime:
     """Process-local runtime state for supervised write execution and chaos recovery."""
 
@@ -56,11 +71,62 @@ class _WriteRuntime:
 
 
 _runtime = _WriteRuntime()
+_logger = logging.getLogger(__name__)
 
 
-def reset_write_runtime() -> None:
+def live_recovery_provider_ready() -> bool:
+    """Require an explicitly qualified adapter, never just a non-simulator object."""
+    provider = _runtime.provider
+    return (
+        not isinstance(provider, ChaosRefundProvider)
+        and getattr(provider, "hosted_write_qualified", False) is True
+        and getattr(provider, "authoritative_readback", False) is True
+        and callable(getattr(provider, "create_refund", None))
+        and callable(getattr(provider, "get_refund", None))
+    )
+
+
+def _provider_total_refunded_cents(charge_id: str) -> int | None:
+    """Avoid provider calls until a live adapter has independent qualification."""
+    if isinstance(_runtime.provider, ChaosRefundProvider) or live_recovery_provider_ready():
+        return _runtime.provider.total_refunded_cents(charge_id)
+    return None
+
+
+def reset_write_runtime(db_url: str | None = None, *, provider=None) -> None:
     """Reset runtime state (used by tests and operator reset endpoint)."""
-    _runtime.reset()
+    global _database_url
+    if db_url is not None:
+        _database_url = db_url
+    _runtime.ledger = IntentLedger(db_url=_database_url)
+    _runtime.provider = (
+        provider if provider is not None else ChaosRefundProvider(fault_mode="none")
+    )
+    _runtime.reconciler = WriteReconciler(ledger=_runtime.ledger, provider=_runtime.provider)
+    _runtime.chaos_runs = 0
+
+
+async def run_outbox_worker(tenant_ids, controls=None, *, poll_seconds: float = 5.0) -> None:
+    """Recover committed and ambiguous write intents for configured tenants."""
+    tenants = tuple(sorted(set(tenant_ids)))
+    worker_id = f"worker_{uuid4().hex}"
+    while True:
+        for tenant_id in tenants:
+            try:
+                write_enabled = (
+                    (lambda: not controls.is_disabled(tenant_id))
+                    if controls is not None
+                    else None
+                )
+                await asyncio.to_thread(
+                    _runtime.reconciler.recover_committed_intents,
+                    tenant_id,
+                    worker_id=worker_id,
+                    write_enabled=write_enabled,
+                )
+            except Exception:
+                _logger.exception("VaultOps outbox recovery failed for tenant %s", tenant_id)
+        await asyncio.sleep(poll_seconds)
 
 
 class ExecuteRefundRequest(BaseModel):
@@ -81,8 +147,12 @@ class ExecuteRefundRequest(BaseModel):
 
 class ReconcileIntentRequest(BaseModel):
     webhook_status: Literal["succeeded", "failed", "pending"] | None = None
-    operator_resolution: Literal["confirm", "cancel"] | None = None
     fault_mode: FaultMode | None = None
+
+
+class WriteKillSwitchRequest(BaseModel):
+    disabled: bool
+    reason: str = Field(min_length=1, max_length=512, pattern=r"\S")
 
 
 class ChaosSimulationRequest(BaseModel):
@@ -95,10 +165,10 @@ class ChaosSimulationRequest(BaseModel):
 def _summary_counts(tenant_id: str | None = None) -> dict[str, Any]:
     intents = _runtime.ledger.list_intents(tenant_id=tenant_id)
     by_status: dict[str, int] = {}
-    charges: dict[str, int] = {}
+    charges: dict[str, int | None] = {}
     for rec in intents:
         by_status[rec.status] = by_status.get(rec.status, 0) + 1
-        charges[rec.mandate.charge_id] = _runtime.provider.total_refunded_cents(rec.mandate.charge_id)
+        charges[rec.mandate.charge_id] = _provider_total_refunded_cents(rec.mandate.charge_id)
     return {
         "total": len(intents),
         "confirmed": by_status.get("confirmed", 0),
@@ -111,12 +181,52 @@ def _summary_counts(tenant_id: str | None = None) -> dict[str, Any]:
     }
 
 
-def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
+def make_router(
+    tenant_dep: Callable[..., Any] | None = None,
+    controls=None,
+    release_operators: dict[str, list[str]] | None = None,
+) -> APIRouter:
     """Create the VaultOps Writes router wired with an optional tenant auth dependency."""
     api = APIRouter(prefix="/v1/vaultops/writes", tags=["vaultops-writes"])
     dep = tenant_dep or _default_tenant
+    release_operators = release_operators or {}
 
-    @api.get("/intents")
+    def require_write_enabled(request: Request, tenant_id: str) -> None:
+        environment = getattr(
+            getattr(request.app.state, "runtime", None), "environment", "development"
+        )
+        if controls is None and environment in {"staging", "production"}:
+            raise HTTPException(503, "Durable VaultOps controls are unavailable")
+        if controls is not None and controls.is_disabled(tenant_id):
+            raise HTTPException(
+                status_code=423,
+                detail="VaultOps refund dispatch is disabled by the tenant kill switch.",
+            )
+
+    def require_live_provider(request: Request) -> None:
+        environment = getattr(
+            getattr(request.app.state, "runtime", None), "environment", "development"
+        )
+        if environment in {"staging", "production"} and not live_recovery_provider_ready():
+            raise HTTPException(
+                status_code=503,
+                detail="Supervised refund writes are disabled until a live provider adapter is configured.",
+            )
+
+    def require_simulation_runtime(request: Request) -> None:
+        environment = getattr(
+            getattr(request.app.state, "runtime", None), "environment", "development"
+        )
+        if environment in {"staging", "production"}:
+            raise HTTPException(
+                status_code=503,
+                detail="VaultOps simulation controls are disabled in staging and production.",
+            )
+
+    @api.get(
+        "/intents",
+        responses={503: {"description": "Hosted purpose-specific consent required"}},
+    )
     def list_intents(
         request: Request,
         tenant_id: str | None = Query(default=None),
@@ -139,30 +249,82 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             "summary": _summary_counts(tenant_id=effective_tenant if enforced else None),
         }
 
-    @api.get("/intents/{intent_id}")
+    @api.get(
+        "/intents/{intent_id}",
+        responses={503: {"description": "Hosted purpose-specific consent required"}},
+    )
     def get_intent(
         intent_id: str,
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
-        record = _runtime.ledger.get_by_intent_id(intent_id)
+        record = _runtime.ledger.get_by_intent_id(
+            intent_id, tenant_id=owner if _is_auth_enforced(request) else None
+        )
         if record is None:
             raise HTTPException(status_code=404, detail=f"Intent {intent_id} not found")
         _require_tenant_match(request, record.mandate.tenant_id, owner)
         return {
             "intent": record.to_dict(),
-            "provider_total_refunded_cents": _runtime.provider.total_refunded_cents(
+            "recovery": _runtime.ledger.get_recovery_telemetry(
+                record.mandate.tenant_id, record.intent_id
+            ),
+            "provider_total_refunded_cents": _provider_total_refunded_cents(
                 record.mandate.charge_id
             ),
         }
 
-    @api.post("/execute")
+    @api.get(
+        "/kill-switch",
+        responses={
+            200: NO_STORE_CONTROL_RESPONSE,
+            503: {"description": "Durable controls unavailable"},
+        },
+    )
+    def get_kill_switch(owner: str = Depends(dep)) -> dict[str, Any]:
+        if controls is None:
+            raise HTTPException(503, "Durable VaultOps controls are unavailable")
+        return controls.get(owner)
+
+    @api.put(
+        "/kill-switch",
+        responses={
+            200: NO_STORE_CONTROL_RESPONSE,
+            403: {"description": "Operator lacks control authority"},
+            503: {"description": "Durable controls unavailable"},
+        },
+    )
+    def set_kill_switch(
+        body: WriteKillSwitchRequest,
+        request: Request,
+        owner: str = Depends(dep),
+    ) -> dict[str, Any]:
+        if controls is None:
+            raise HTTPException(503, "Durable VaultOps controls are unavailable")
+        actor = getattr(request.state, "operator", None)
+        if not actor:
+            raise HTTPException(403, "A named operator credential is required")
+        if not body.disabled and actor not in release_operators.get(owner, []):
+            raise HTTPException(
+                403, "Only a configured VaultOps release operator can re-enable writes"
+            )
+        return controls.set(owner, disabled=body.disabled, actor=actor, reason=body.reason)
+
+    @api.post(
+        "/execute",
+        responses={
+            423: {"description": "Refund dispatch is disabled by tenant control"},
+            503: {"description": "Hosted purpose-specific consent required"},
+        },
+    )
     def execute_refund(
         body: ExecuteRefundRequest,
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
+        require_live_provider(request)
         _require_tenant_match(request, body.tenant_id, owner)
+        require_write_enabled(request, owner)
         if body.fault_mode not in VALID_FAULT_MODES:
             raise HTTPException(status_code=400, detail=f"Unsupported fault_mode: {body.fault_mode}")
         now = datetime.now(timezone.utc)
@@ -180,22 +342,33 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             charge_amount_cents=body.charge_amount_cents,
         )
         _runtime.provider.set_fault_mode(body.fault_mode)
-        result = _runtime.reconciler.execute_refund(mandate=mandate, ticket_id=body.ticket_id, now=now)
+        try:
+            result = _runtime.reconciler.execute_refund(
+                mandate=mandate, ticket_id=body.ticket_id, now=now
+            )
+        except IntentPurgedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         enforced = _is_auth_enforced(request)
         return {
             "intent": result,
-            "provider_total_refunded_cents": _runtime.provider.total_refunded_cents(body.charge_id),
+            "provider_total_refunded_cents": _provider_total_refunded_cents(body.charge_id),
             "summary": _summary_counts(tenant_id=owner if enforced else None),
         }
 
-    @api.post("/intents/{intent_id}/reconcile")
+    @api.post(
+        "/intents/{intent_id}/reconcile",
+        responses={503: {"description": "Hosted purpose-specific consent required"}},
+    )
     def reconcile_intent(
         intent_id: str,
         body: ReconcileIntentRequest,
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
-        record = _runtime.ledger.get_by_intent_id(intent_id)
+        require_live_provider(request)
+        record = _runtime.ledger.get_by_intent_id(
+            intent_id, tenant_id=owner if _is_auth_enforced(request) else None
+        )
         if record is None:
             raise HTTPException(status_code=404, detail=f"Intent {intent_id} not found")
         _require_tenant_match(request, record.mandate.tenant_id, owner)
@@ -205,27 +378,35 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             result = _runtime.reconciler.reconcile_intent(
                 intent_id,
                 webhook_status=body.webhook_status,
-                operator_resolution=body.operator_resolution,
+                tenant_id=record.mandate.tenant_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         enforced = _is_auth_enforced(request)
         return {
             "intent": result,
-            "provider_total_refunded_cents": _runtime.provider.total_refunded_cents(
+            "provider_total_refunded_cents": _provider_total_refunded_cents(
                 record.mandate.charge_id
             ),
             "summary": _summary_counts(tenant_id=owner if enforced else None),
         }
 
-    @api.post("/chaos")
+    @api.post(
+        "/chaos",
+        responses={
+            423: {"description": "Refund dispatch is disabled by tenant control"},
+            503: {"description": "Hosted purpose-specific consent required"},
+        },
+    )
     def run_chaos_simulation(
         body: ChaosSimulationRequest,
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
         """Run a deterministic chaos fault-injection scenario and verify zero double-refunds."""
+        require_live_provider(request)
         _require_tenant_match(request, body.tenant_id, owner)
+        require_write_enabled(request, owner)
         _runtime.chaos_runs += 1
         run_tag = f"sim{_runtime.chaos_runs}"
         now = datetime.now(timezone.utc)
@@ -305,7 +486,9 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 approver=body.approver,
             )
             r1 = _runtime.reconciler.execute_refund(mandate=mandate, ticket_id=f"t_stale_{run_tag}", now=now)
-            rec = _runtime.reconciler.reconcile_intent(r1["intent_id"], webhook_status="succeeded")
+            rec = _runtime.reconciler.reconcile_intent(
+                r1["intent_id"], webhook_status="succeeded", tenant_id=body.tenant_id
+            )
             intents = [rec]
             total_refunded = _runtime.provider.total_refunded_cents(charge_id)
             invariant_ok = rec["status"] == "needs_operator_reconciliation" and total_refunded == 2000
@@ -325,7 +508,9 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
                 approver=body.approver,
             )
             r1 = _runtime.reconciler.execute_refund(mandate=mandate, ticket_id=f"t_ooo_{run_tag}", now=now)
-            rec = _runtime.reconciler.reconcile_intent(r1["intent_id"], webhook_status="failed")
+            rec = _runtime.reconciler.reconcile_intent(
+                r1["intent_id"], webhook_status="failed", tenant_id=body.tenant_id
+            )
             intents = [rec]
             total_refunded = _runtime.provider.total_refunded_cents(charge_id)
             invariant_ok = rec["status"] == "needs_operator_reconciliation" and total_refunded == 1800
@@ -359,11 +544,15 @@ def make_router(tenant_dep: Callable[..., Any] | None = None) -> APIRouter:
             "summary": _summary_counts(tenant_id=owner if enforced else None),
         }
 
-    @api.post("/reset")
+    @api.post(
+        "/reset",
+        responses={503: {"description": "Hosted purpose-specific consent required"}},
+    )
     def reset_runtime(
         request: Request,
         owner: str = Depends(dep),
     ) -> dict[str, Any]:
+        require_simulation_runtime(request)
         reset_write_runtime()
         enforced = _is_auth_enforced(request)
         return {"status": "reset", "summary": _summary_counts(tenant_id=owner if enforced else None)}

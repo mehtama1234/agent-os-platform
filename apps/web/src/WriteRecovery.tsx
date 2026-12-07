@@ -132,7 +132,7 @@ export function WriteRecovery({ tenant = "demo" }: { tenant?: string }) {
 
   async function reconcile(
     intentId: string,
-    opts: { webhook_status?: "succeeded" | "failed" | "pending"; operator_resolution?: "confirm" | "cancel" },
+    opts: { webhook_status?: "succeeded" | "failed" | "pending" },
   ) {
     setBusy(true);
     setError("");
@@ -318,23 +318,6 @@ export function WriteRecovery({ tenant = "demo" }: { tenant?: string }) {
                       onClick={() => void reconcile(item.intent_id, { webhook_status: "failed" })}
                     >
                       Reconcile + webhook (failed)
-                    </button>
-                  </>
-                )}
-                {item.status === "needs_operator_reconciliation" && (
-                  <>
-                    <button
-                      className="primary"
-                      disabled={busy}
-                      onClick={() => void reconcile(item.intent_id, { operator_resolution: "confirm" })}
-                    >
-                      Operator confirm
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() => void reconcile(item.intent_id, { operator_resolution: "cancel" })}
-                    >
-                      Operator cancel
                     </button>
                   </>
                 )}

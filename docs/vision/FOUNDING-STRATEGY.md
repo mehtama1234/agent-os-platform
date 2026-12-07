@@ -2,6 +2,8 @@
 
 Decision memo · 2 December 2026
 
+The current staged partner plan, production architecture, and release gates are maintained in [Production North Star and Execution Roadmap](PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md). Synthetic demos and public market examples do not establish customer demand.
+
 The customer we should seek first is a subscription business whose support team can promise a refund, whose billing system determines whether money moves, and whose operations lead owns the discrepancy when those records diverge. The first discovery question is simple. **Show us the last five tickets that looked resolved to the customer and still needed work from finance.** If the lead cannot find recurring examples or identify who pays to fix them, move on. Public research supports the existence of these failure mechanisms. Their frequency, cost and urgency in this customer segment are hypotheses.
 
 ## What the state of the art does to our thesis
@@ -31,6 +33,14 @@ The VaultOps pilot now compares support and billing exports, identifies related 
 **Where does the agent earn its cost?** Exact charge matches, currency arithmetic, timeout handling and state transitions belong in deterministic code. The candidate model work is reading an ambiguous customer promise, finding the governing policy revision and proposing the missing evidence for a reviewer. Run a rules-only reconciler on the identical queue. Measure the incremental cases the model helps close correctly and the extra minutes spent rejecting its suggestions. If rules capture almost all the value, ship the rules and retire inference for that workflow. A customer buying fewer unresolved cases has no reason to subsidize our training program.
 
 The support lead feels reopened tickets. Finance feels ledger discrepancies. Security can veto a write-capable connector. A buying signal is one named owner willing to provide redacted paired records, define a correct disposition with finance and fund a pilot from an existing operations budget. Begin with a read-only export and deliver the discrepancy list into the current queue. Earn access to a live sandbox before proposing a write grant.
+
+## First three design partners
+
+1. **Partner 1 — validate the job.** Review the last five cases that appeared resolved but required finance work. Obtain lawful redacted support and billing exports, define consecutive eligibility and a finance adjudication protocol, then measure reviewer minutes and discrepancy types in read-only shadow mode. Stop if the partner cannot identify repeated cases, an accountable owner, and a buyer.
+2. **Partner 2 — validate incremental value.** Compare VaultOps with the customer's configured Zendesk or Intercom workflow on identical consecutive cases, using Stripe or equivalent billing evidence. Blind the independent adjudicator and report misses, unnecessary flags, handling time, unresolved cases, integration effort, and uncertainty. Stop if a rules-only or native workflow captures the value with lower total effort.
+3. **Partner 3 — validate repeatability and payment.** Reuse the connector contract, provision an isolated tenant with named roles, retention, audit export, and revocation, and agree on freshness, availability, and recovery SLOs. Stay read-only until a separate narrow write grant, idempotency, authoritative readback, and kill-switch exercise pass. Seek a paid continuation against measured value.
+
+Across all three partners, do not charge per approval. Stop investment when customer-specific connector upkeep and support consume expected customer value or no buyer will fund continuation.
 
 Illustrative account economics: 2,000 eligible refund cases per month × 8% requiring reconciliation × 8 minutes saved × $45/hour = **$960 per month** of recoverable labor value. A $6,000 customer-specific integration would consume over six months of that entire benefit before either side earns a return. At a 2% exception rate the labor value falls to $240 per month. This rules out many small accounts. Treat prevented losses as incremental value only after adjudication and comparison with the customer's current controls. Price a pilot against a fixed scope and a measured baseline. Pricing by refund approvals would reward the wrong behavior.
 

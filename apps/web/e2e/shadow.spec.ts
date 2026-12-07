@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { grantSyntheticTraining } from "./consent";
 
 test("reconciles two imported snapshots into a read-only decision queue", async ({
   page,
@@ -81,7 +82,7 @@ test("records a review and preserves its reasons across reload", async ({
     .locator("details.shadow-case")
     .filter({ has: page.getByText("ch_401", { exact: true }) });
   await card.locator("summary").first().click();
-  await card.getByLabel("Operator name").fill("Case reviewer");
+  await expect(card.getByLabel("Operator name")).toHaveValue("Alex");
   await card
     .getByLabel("How should VaultOps have routed this case?")
     .selectOption("review");
@@ -103,7 +104,7 @@ test("records a review and preserves its reasons across reload", async ({
   await page.getByRole("button", { name: "Agreed (1)" }).click();
   await expect(card.getByText("Confirmed flag.")).toBeVisible();
   await card.locator("summary").first().click();
-  await card.getByLabel("Operator name").fill("Case reviewer");
+  await expect(card.getByLabel("Operator name")).toHaveValue("Alex");
   await card
     .getByLabel("How should VaultOps have routed this case?")
     .selectOption("matched");
@@ -122,11 +123,13 @@ test("records a review and preserves its reasons across reload", async ({
   });
   expect(training.ok()).toBe(true);
   const { run_id } = await training.json();
+  await grantSyntheticTraining(page, "demo", run_id);
   await page.getByText("Compare a candidate checkpoint", { exact: true }).click();
   await page.getByLabel("Training run ID").fill(run_id);
   await page.getByRole("button", { name: "Train and compare" }).click();
   const comparison = page.getByRole("region", { name: "Checkpoint comparison" });
-  await expect(comparison).toContainText("1 of 4 cases evaluated against operator judgments");
+  await expect(comparison).toContainText("1 of 4 cases evaluated");
+  await expect(comparison).toContainText("against operator judgments");
   await expect(comparison).toContainText("Only one operator routing class observed");
   await expect(comparison).toContainText("Operator matched · VaultOps rules review · candidate");
   await page.getByRole("button", { name: "Decision queue" }).click();

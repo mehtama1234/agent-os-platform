@@ -1,25 +1,18 @@
+@import "./signal-desk-ui/src/tokens.css";
+@import "./signal-desk-ui/src/base.css";
 @import "tailwindcss";
 :root {
-  font-family: Inter, "Segoe UI", sans-serif;
-  --bg: #f6f6f2;
-  --paper: #fff;
-  --text: #202c29;
-  --sub: #53615b;
-  --line: #d3dad3;
-  --tint: #e6eee8;
-  --accent: #245845;
+  font-family: var(--font-body);
+  --bg: var(--page);
+  --text: var(--ink);
+  --sub: var(--muted);
+  --tint: var(--sand);
+  --accent: var(--rust);
   color: var(--text);
   background: var(--bg);
   color-scheme: light;
 }
-:root[data-theme="dark"] {
-  --bg: #171d1a;
-  --paper: #202823;
-  --text: #e9eee8;
-  --sub: #b4beb5;
-  --line: #455049;
-  --tint: #2c4235;
-  --accent: #96cbab;
+:root[data-theme="research-dark"] {
   color-scheme: dark;
 }
 * {

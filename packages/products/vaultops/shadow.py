@@ -1,6 +1,8 @@
 """Read-only reconciliation of two tenant-owned snapshots. No connector or journal dependencies."""
 
 from collections import defaultdict
+from hashlib import sha256
+import json
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -84,6 +86,29 @@ class ShadowInput(Source):
                     )
                 seen.add(key)
         return self
+
+
+def _canonical_digest(data) -> str:
+    canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def source_export_sha256(export: Tickets | Billing) -> str:
+    """Digest one normalized export, independent of input row order."""
+    data = export.model_dump(mode="json")
+    id_field = "ticket_id" if isinstance(export, Tickets) else "refund_id"
+    data["records"].sort(key=lambda row: (row["merchant_id"], row[id_field]))
+    return _canonical_digest(data)
+
+
+def shadow_input_sha256(snapshots: ShadowInput) -> str:
+    """Digest both normalized exports using the VaultOps study fingerprint rules."""
+    data = snapshots.model_dump(mode="json")
+    for key, identifier in (("tickets", "ticket_id"), ("billing", "refund_id")):
+        data[key]["records"].sort(
+            key=lambda row: (row["merchant_id"], row[identifier])
+        )
+    return _canonical_digest(data)
 
 
 def reasons_for(tickets, refunds, billing_as_of):

@@ -55,8 +55,20 @@ class ReviewEntry(TypedDict):
     refund_ids: list[Identifier]
 
 
+class ReviewEventTombstone(Source):
+    format: Literal["vaultops-review-event-tombstone/v1"]
+    event_sha256: Fingerprint
+    case_id_sha256: Fingerprint
+    revision: int
+    grant_id_sha256: Fingerprint
+    source_sha256: Fingerprint
+    purge_reason: Literal["purpose_grant_withdrawn"]
+    purged_at: JournalTimestamp
+
+
 class ReviewHistory(Source):
     entries: list[ReviewEntry] = Field(max_length=50)
+    tombstones: list[ReviewEventTombstone] = Field(default_factory=list, max_length=50)
     next_before: int | None
 
 
@@ -95,7 +107,7 @@ class RoutingFamilies(Source):
     review: FamilyScore
 
 
-class RoutingCalibration(Source):
+class RoutingMetrics(Source):
     per_family: RoutingFamilies
     macro_mcc: float
     macro_accuracy: float
@@ -108,7 +120,7 @@ class PilotScorecard(Source):
     needs_review: int
     scored: int
     total: int
-    calibration: RoutingCalibration | None
+    routing_metrics: RoutingMetrics | None
 
 
 class ShadowReport(Source):

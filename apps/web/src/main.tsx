@@ -17,6 +17,7 @@ import { CiteDeskPilot } from "./CiteDeskPilot";
 import { ClosedLoop } from "./ClosedLoop";
 import { ForgeProofPilot } from "./ForgeProofPilot";
 import { FastLoopStudio } from "./FastLoopStudio";
+import { Button } from "./signal-desk-ui/src/components/Button";
 
 const products = [
   {
@@ -89,7 +90,7 @@ function App() {
       : matchMedia("(prefers-color-scheme:dark)").matches,
   );
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.documentElement.dataset.theme = dark ? "research-dark" : "research-light";
     localStorage.theme = dark ? "dark" : "light";
   }, [dark]);
   useEffect(() => {
@@ -169,27 +170,31 @@ function App() {
         </div>
         <span className="header-divider">/</span>
         <span>Supervision</span>
-        <button
+        <Button
           className="theme"
+          variant="quiet"
+          size="sm"
           onClick={() => setDark(!dark)}
           aria-label="Toggle theme"
         >
-          {dark ? "☀ Light" : "◐ Dark"}
-        </button>
+          {dark ? "Use light theme" : "Use dark theme"}
+        </Button>
       </header>
       <div className="shell">
         <nav aria-label="Product workspaces">
           <small>Workspaces</small>
           {products.map((item, i) => (
-            <button
+            <Button
               key={item.id}
+              variant={i === index ? "secondary" : "quiet"}
+              className="workspace-choice"
               disabled={busy}
               aria-current={i === index ? "page" : undefined}
               onClick={() => select(i)}
             >
               <span className="monogram">{["F", "V", "C", "S"][i]}</span>
               {item.name}
-            </button>
+            </Button>
           ))}
           <footer>{session?.tenant_id || "Local"} workspace</footer>
         </nav>
@@ -204,8 +209,10 @@ function App() {
           {p.id === "vaultops" && (
             <div className="shadow-switch" aria-label="VaultOps mode">
               {(session?.study_role === "coordinator" ? ["shadow", "fixture", "study"] : ["shadow", "fixture"]).map((mode) => (
-                <button
+                <Button
                   key={mode}
+                  variant={mode === vaultMode ? "secondary" : "quiet"}
+                  size="sm"
                   aria-pressed={mode === "shadow" ? shadow : mode === vaultMode}
                   onClick={() => {
                     setVaultMode(mode);
@@ -213,7 +220,7 @@ function App() {
                   }}
                 >
                   {mode === "study" ? "Pilot comparison" : mode === "shadow" ? "Shadow pilot" : "Refund simulator"}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -247,13 +254,14 @@ function App() {
                   </details>
                 )}
               </div>
-              <button
-                className="primary"
+              <Button
+                className="launch-run"
+                variant="primary"
                 disabled={!session || busy || !!interrupt || !!question}
                 onClick={launch}
               >
-                {run ? "New run" : "Launch run"} <span>↗</span>
-              </button>
+                {run ? "New run" : "Launch run"}
+              </Button>
             </section>
           )}
           {login && (
@@ -280,7 +288,7 @@ function App() {
                 Workspace credential
                 <input name="token" type="password" required />
               </label>
-              <button>Sign in</button>
+              <Button type="submit">Sign in</Button>
             </form>
           )}
           {error && !interrupt && <p role="alert">{error}</p>}

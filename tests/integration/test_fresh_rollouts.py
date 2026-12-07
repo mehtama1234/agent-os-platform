@@ -17,6 +17,7 @@ from packages.plane3_flywheel.async_grpo_trainer import (
     OfflineLearner,
 )
 from packages.plane3_flywheel.sequence_stitcher import stitch_trajectory
+from tests.support.training_consent import install_synthetic_training_grants
 
 
 @pytest.fixture
@@ -29,6 +30,7 @@ def api(tmp_path, monkeypatch):
         {"a": "one", "b": "two"},
     )
     with TestClient(app, headers={"Authorization": "Bearer one"}) as client:
+        install_synthetic_training_grants(client)
         yield client
 
 
@@ -193,7 +195,15 @@ def test_withdrawal_masks_hosted_checkpoint_in_nested_evaluations(api):
         journal.create,
         "a",
         "vaultops-routing-state",
-        {"revoked_sources": ["withdrawn"]},
+        {
+            "revision": 0,
+            "stack": [],
+            "revoked_checkpoints": [],
+            "revoked_sources": ["withdrawn"],
+            "history": [],
+            "invalidations": [],
+            "history_tombstones": [],
+        },
     )
     response = api.get("/v1/rl/jobs/derived")
     assert response.is_success and path not in response.text

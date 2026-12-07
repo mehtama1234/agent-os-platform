@@ -1,9 +1,38 @@
-"""Paired observational results from a frozen cohort and independent adjudications."""
+"""Paired routing results and receipt references for frozen VaultOps studies."""
 
+from hashlib import sha256
+import json
 from collections import defaultdict
 from math import sqrt
 
 from packages.plane2_verification.macro_mcc import score_macro_mcc
+
+
+DETERMINISTIC_BASELINE_REF = "vaultops-baseline/review-all.v1"
+DETERMINISTIC_BASELINE_RULE = {
+    "id": DETERMINISTIC_BASELINE_REF,
+    "decision": "review",
+    "description": "Route every enrolled case to human review.",
+}
+DETERMINISTIC_BASELINE_SHA256 = sha256(
+    json.dumps(
+        DETERMINISTIC_BASELINE_RULE, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+).hexdigest()
+
+
+def deterministic_baseline(case_id, snapshot_sha256):
+    """Run the frozen review-all lower bound and bind its receipt to this study case."""
+    payload = {
+        "rule_sha256": DETERMINISTIC_BASELINE_SHA256,
+        "snapshot_sha256": snapshot_sha256,
+        "case_id": case_id,
+        "decision": "review",
+    }
+    reference = sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return "review", f"sha256:{reference}"
 
 
 def rate(successes, denominator):
@@ -37,19 +66,39 @@ def routing_score(rows, field):
     return dict(**counts, precision=rate(tp, tp + fp), recall=rate(tp, tp + fn))
 
 
+def three_track_comparison(rows):
+    """Score all three routing tracks on one enrolled-case denominator."""
+    paired = [
+        row
+        for row in rows
+        if row.get("judgment") in ("review", "matched")
+        and row.get("incumbent") is not None
+        and row.get("deterministic_baseline") is not None
+        and row.get("vaultops") is not None
+    ]
+    return dict(
+        denominator=len(paired),
+        coverage=len(paired) / len(rows) if rows else None,
+        partner_workflow=routing_score(paired, "incumbent"),
+        deterministic_baseline=routing_score(paired, "deterministic_baseline"),
+        vaultops=routing_score(paired, "vaultops"),
+    )
+
+
 def summarize(rows):
     paired = [
         r
         for r in rows
-        if r["judgment"] in ("review", "matched") and r["incumbent"] is not None
+        if r.get("judgment") in ("review", "matched") and r.get("incumbent") is not None
     ]
     timed = [
         r
         for r in paired
-        if r["judgment"] == "review"
-        and r["incumbent_time"] is not None
-        and r["vaultops_time"] is not None
+        if r.get("judgment") == "review"
+        and r.get("incumbent_time") is not None
+        and r.get("vaultops_time") is not None
     ]
+    paired_exceptions = sum(r["judgment"] == "review" for r in paired)
     time = None
     if timed:
 
@@ -74,18 +123,28 @@ def summarize(rows):
         enrolled=len(rows),
         pending=sum(r["judgment"] is None for r in rows),
         uncertain=sum(r["judgment"] == "uncertain" for r in rows),
-        missing_incumbent=sum(r["incumbent"] is None for r in rows),
+        missing_incumbent=sum(r.get("incumbent") is None for r in rows),
+        missing_baseline=sum(r.get("deterministic_baseline") is None for r in rows),
         paired=len(paired),
+        score_denominator=len(paired),
+        unscored_cases=len(rows) - len(paired),
+        score_coverage=len(paired) / len(rows) if rows else None,
         incumbent=routing_score(paired, "incumbent"),
         vaultops=routing_score(paired, "vaultops"),
-        paired_exceptions=sum(r["judgment"] == "review" for r in paired),
+        paired_exceptions=paired_exceptions,
         timed_exceptions=len(timed),
+        untimed_exceptions=paired_exceptions - len(timed),
+        exception_time_coverage=(
+            len(timed) / paired_exceptions if paired_exceptions else None
+        ),
         time=time,
+        three_track=three_track_comparison(rows),
     )
 
 
-def results(study):
+def results(study, adjudication_receipts=None):
     rows, merchants = [], defaultdict(list)
+    adjudication_receipts = adjudication_receipts or {}
     for key, case in study["cases"].items():
         history = case["history"]
         observed = case["observation"] or {}
@@ -96,9 +155,16 @@ def results(study):
             charge_id=case["charge_id"],
             vaultops=case["routing"],
             incumbent=observed.get("routing"),
+            deterministic_baseline=case.get(
+                "deterministic_baseline", observed.get("deterministic_baseline")
+            ),
+            baseline_reference=case.get(
+                "baseline_reference", observed.get("baseline_reference")
+            ),
             incumbent_time=observed.get("incumbent_time"),
             vaultops_time=observed.get("vaultops_time"),
             observation_reference=observed.get("record_ref"),
+            adjudication_receipt=adjudication_receipts.get(key),
             judgment=history[-1]["routing"] if history else None,
             history=history,
         )

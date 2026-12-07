@@ -1,0 +1,59 @@
+/* Board: Main (Button · variants × states) and PtButtons (pitch). */
+/* Labels wrap to a second line and the button grows; never cut (SxText). Past two lines, rewrite the label. */
+.sd-btn{box-sizing:border-box;min-height:var(--target-min);max-width:100%;padding:6px 20px;border-radius:var(--radius);border:var(--stroke-board) solid transparent;font:var(--control-weight) var(--control-size)/1.15 var(--control-font);letter-spacing:var(--control-tracking);display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
+.sd-btn__label{min-width:0;overflow-wrap:anywhere}
+.sd-btn .sd-icon{flex:none}
+.sd-btn:focus-visible,.sd-btn[data-force="focus"]{outline:var(--ring);outline-offset:3px}
+.sd-btn--primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.sd-btn--primary:hover,.sd-btn--primary[data-force="hover"]{background:var(--primary-hover);border-color:var(--primary-hover);color:var(--on-primary)}
+.sd-btn--primary:active,.sd-btn--primary[data-force="active"]{background:var(--primary-active);border-color:var(--primary-active)}
+.sd-btn--secondary{background:var(--paper);color:var(--ink);border-color:var(--control-border)}
+.sd-btn--secondary:hover,.sd-btn--secondary[data-force="hover"]{background:var(--hover-fill);color:var(--ink)}
+.sd-btn--secondary:active,.sd-btn--secondary[data-force="active"]{background:var(--active-fill)}
+/* A toggle that is on (aria-pressed): filled, as the icon button and the button group's picked segment (DpButtonGroup). */
+.sd-btn--secondary[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.sd-btn--quiet{background:transparent;color:var(--link);text-decoration:underline;text-underline-offset:3px;padding:6px 8px}
+.sd-btn--quiet:hover,.sd-btn--quiet[data-force="hover"],.sd-btn--quiet:active,.sd-btn--quiet[data-force="active"]{color:var(--link-hover);background:var(--hover-fill)}
+.sd-btn--destructive{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
+.sd-btn--destructive:hover,.sd-btn--destructive[data-force="hover"],.sd-btn--destructive:active,.sd-btn--destructive[data-force="active"]{background:var(--danger-hover);border-color:var(--danger-hover)}
+.sd-btn:disabled,.sd-btn.is-disabled{cursor:not-allowed}
+.sd-btn--primary:disabled,.sd-btn--primary.is-disabled,.sd-btn--destructive:disabled,.sd-btn--destructive.is-disabled{background:var(--disabled-fill);border-color:var(--disabled-fill);color:var(--muted)}
+.sd-btn--secondary:disabled,.sd-btn--secondary.is-disabled{background:var(--paper);color:var(--muted);border-color:var(--line);border-style:dashed}
+.sd-btn--quiet:disabled,.sd-btn--quiet.is-disabled{color:var(--muted);text-decoration:none;background:transparent}
+.sd-btn[aria-busy="true"]{cursor:progress}
+.sd-btn--sm{padding:6px 14px;font-size:var(--text-14)}
+.sd-btn--lg{min-height:52px;padding:8px 26px;font-size:var(--text-body-16)}
+.sd-btn--block{display:flex;width:100%}
+.sd-btn .sd-icon{width:18px;height:18px}
+/* Pitch: secondary border is espresso; quiet is an underline rule, not a link underline. */
+[data-theme="pitch"] .sd-btn--quiet{text-decoration:none;border:0;border-bottom:var(--stroke-board) solid var(--rust);padding:0 2px;border-radius:0}
+[data-theme="pitch"] .sd-btn--quiet:hover,[data-theme="pitch"] .sd-btn--quiet[data-force="hover"]{border-bottom-width:2.5px;border-bottom-color:var(--rust-dark);background:transparent}
+[data-theme="pitch"] .sd-btn--quiet:disabled,[data-theme="pitch"] .sd-btn--quiet.is-disabled{border-bottom:var(--stroke-board) dashed var(--line-strong)}
+/* A row of buttons wraps instead of running off a 320 px phone; each button may shrink and wrap its label. */
+.sd-btnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;min-width:0;max-width:100%}
+.sd-btnrow>.sd-btn{flex:0 1 auto;min-width:0}
+@media (max-width:359px){.sd-btnrow>.sd-btn{flex:1 1 auto;padding-inline:12px}}
+/* Each button kind in each state (PtButtons): one row per kind under the state heads. */
+.sd-bstates{display:flex;flex-direction:column;gap:12px;min-width:0;overflow-x:auto}
+.sd-bstates__head,.sd-bstates__row{display:grid;grid-template-columns:7rem repeat(6,minmax(max-content,1fr));gap:14px;align-items:center}
+.sd-bstates__head{padding-bottom:8px;border-bottom:var(--stroke-board) solid var(--line-strong);font:500 var(--text-13)/1.3 var(--font-label);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sd-bstates__name{font:500 var(--text-13)/1.3 var(--font-label);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sd-bstates__one{display:flex;align-items:center;min-width:0}
+.sd-bstates__why{font:400 var(--text-14)/1.4 var(--font-body);color:var(--muted)}
+.sd-bstates__st{display:none;font:500 var(--text-13)/1.3 var(--font-label);color:var(--muted)}
+@media (max-width:560px){.sd-bstates__head{display:none}.sd-bstates__row{grid-template-columns:minmax(0,1fr);gap:8px}.sd-bstates__one{flex-direction:column;align-items:flex-start;gap:4px}.sd-bstates__st{display:block}}
+/* Colour and edge changes take the MiStates timings: rest 160 ms (the way back), hover 120, press 80; focus is instant. */
+/* Press (DqOverlayMotion): primary and secondary settle 1 px over 80 ms. No shadow, at rest or pressed. */
+.sd-btn--primary:active:not(:disabled,.is-disabled),.sd-btn--secondary:active:not(:disabled,.is-disabled){translate:0 1px}
+@media (prefers-reduced-motion:no-preference){.sd-btn{transition:var(--state-transition),translate var(--motion-press) var(--ease-state)}.sd-btn:hover,.sd-btn:disabled{transition-duration:var(--motion-quick)}.sd-btn:active{transition-duration:var(--motion-press)}.sd-btn[aria-busy="true"]{transition-duration:var(--motion-base)}}
+/* Density (LxDensity): with data-density set, a full-size button is as tall as a field (44, 48 or 56 px). */
+[data-density] .sd-btn:not(.sd-btn--sm,.sd-btn--lg,.sd-btn--quiet){min-height:var(--density-field)}
+/* Equal columns, each button filling its column (PtButtons). */
+.sd-bstates--fill .sd-bstates__head,.sd-bstates--fill .sd-bstates__row{grid-template-columns:7.5rem repeat(6,minmax(0,1fr))}
+.sd-bstates--fill .sd-bstates__one>.sd-btn{flex:1;justify-content:center;padding-inline:10px;white-space:nowrap}
+
+/* ButtonStates fill: a text link keeps its own width (PtButtons) */
+.sd-bstates--fill .sd-bstates__one>.sd-btn--quiet{flex:none;padding-inline:2px}
+
+/* The dark drawing's states (DkComponents, opt in with drawn): primary hovers to the pressed cream, secondary to the line colour. */
+.sd-bstates.is-drawn{--primary-hover:var(--primary-active);--hover-fill:var(--line)}

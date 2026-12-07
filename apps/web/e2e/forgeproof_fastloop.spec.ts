@@ -21,7 +21,7 @@ test("ADR-014 ForgeProof Pilot & ADR-015 Fast-Loop Studio E2E", async ({
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute(
     "data-theme",
-    info.project.name.endsWith("dark") ? "dark" : "light",
+    info.project.name.endsWith("dark") ? "research-dark" : "research-light",
   );
 
   // 1. ForgeProof Workspace — ADR-014 Live Sandbox & Anti-Reward-Hacking Cage

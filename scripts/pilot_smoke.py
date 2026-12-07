@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import secrets
 import sys
 import tempfile
@@ -212,6 +213,69 @@ def validate_live_env(
         "reviewer_count": reviewer_count,
     }
 
+    raw_coverage_owners = env.get("VAULTOPS_COHORT_SOURCE_OWNERS", "").strip()
+    coverage_owners_ok = True
+    coverage_owner_count = 0
+    coverage_owners: dict[str, Any] = {}
+    if raw_coverage_owners:
+        try:
+            coverage_owners = parse_json_mapping(
+                raw_coverage_owners, "VAULTOPS_COHORT_SOURCE_OWNERS"
+            )
+        except ValueError as exc:
+            coverage_owners_ok = False
+            errors.append(str(exc))
+        else:
+            for owner, names in coverage_owners.items():
+                if (
+                    not isinstance(names, list)
+                    or any(not isinstance(name, str) for name in names)
+                    or len(names) != len(set(names))
+                ):
+                    coverage_owners_ok = False
+                    errors.append(
+                        f"VAULTOPS_COHORT_SOURCE_OWNERS['{owner}'] must be a list of unique operator names"
+                    )
+                    continue
+                coverage_owner_count += len(names)
+            if coverage_owners_ok and tokens:
+                try:
+                    validate_reviewer_config(
+                        tokens,
+                        coverage_owners,
+                        role_name="source coverage owner",
+                        setting_name="VAULTOPS_COHORT_SOURCE_OWNERS",
+                    )
+                except ValueError as exc:
+                    coverage_owners_ok = False
+                    errors.append(str(exc))
+            elif coverage_owners_ok and not tokens:
+                coverage_owners_ok = False
+                errors.append(
+                    "VAULTOPS_COHORT_SOURCE_OWNERS requires valid AGENT_TENANT_KEYS"
+                )
+            for owner, names in coverage_owners.items():
+                if set(names) & set(reviewers.get(owner, [])):
+                    coverage_owners_ok = False
+                    errors.append(
+                        f"Source coverage owner credentials for tenant '{owner}' must be separate from routing reviewers"
+                    )
+    elif mode == "live":
+        coverage_owners_ok = False
+        errors.append(
+            "VAULTOPS_COHORT_SOURCE_OWNERS is required for hosted M5 study sealing"
+        )
+    else:
+        warnings.append(
+            "VAULTOPS_COHORT_SOURCE_OWNERS is not set; source denominator attestation is unavailable"
+        )
+
+    checks["cohort_source_owners"] = {
+        "ok": coverage_owners_ok,
+        "configured_tenants": len(coverage_owners),
+        "owner_count": coverage_owner_count,
+    }
+
     # 4. VAULTOPS_STUDY_RETENTION_DAYS & VAULTOPS_AUDIT_PAGE_SIZE
     retention_raw = env.get("VAULTOPS_STUDY_RETENTION_DAYS", "90").strip()
     page_size_raw = env.get("VAULTOPS_AUDIT_PAGE_SIZE", "100").strip()
@@ -317,22 +381,44 @@ def validate_live_env(
     provider_meta["ok"] = policy_ok
     checks["policy"] = provider_meta
 
-    # 7. Optional Modal sandbox readiness
+    # 7. Optional Modal sandbox configuration (credentials are never reported)
     modal_id_set = bool(env.get("MODAL_TOKEN_ID", "").strip())
     modal_secret_set = bool(env.get("MODAL_TOKEN_SECRET", "").strip())
+    modal_environment_set = bool(env.get("MODAL_ENVIRONMENT", "").strip())
+    modal_app_set = bool(env.get("MODAL_APP", "").strip())
+    modal_image_ref = env.get("MODAL_IMAGE_REF", "").strip()
+    modal_image_pinned = bool(
+        re.fullmatch(r"[^\s@]+@sha256:[a-f0-9]{64}", modal_image_ref)
+    )
+    sandbox_backend = env.get("AGENT_SANDBOX", "fixture").strip().lower()
+    modal_backend_requested = sandbox_backend == "modal"
+    modal_values = (
+        modal_id_set,
+        modal_secret_set,
+        modal_environment_set,
+        modal_app_set,
+        bool(modal_image_ref),
+    )
     modal_ok = True
-    if modal_id_set and modal_secret_set:
-        modal_status = "configured"
-    elif not modal_id_set and not modal_secret_set:
+    if sandbox_backend not in {"fixture", "modal"}:
+        modal_status = "invalid_backend"
+        modal_ok = False
+        errors.append("AGENT_SANDBOX must be fixture or modal")
+    elif not any(modal_values) and not modal_backend_requested:
         modal_status = "not_configured"
         warnings.append(
-            "MODAL_TOKEN_ID / MODAL_TOKEN_SECRET not set; ForgeProof Modal sandbox is optional/unconfigured"
+            "Modal sandbox is optional and not configured; ForgeProof hosted execution remains disabled"
+        )
+    elif all(modal_values) and modal_image_pinned and modal_backend_requested:
+        modal_status = "configured_unqualified"
+        warnings.append(
+            "Modal settings are present, but hosted sandbox qualification is still required"
         )
     else:
-        modal_status = "partial"
+        modal_status = "partial_or_invalid"
         modal_ok = False
         errors.append(
-            "Both MODAL_TOKEN_ID and MODAL_TOKEN_SECRET must be set together for Modal sandbox readiness"
+            "Modal requires AGENT_SANDBOX=modal, MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, MODAL_ENVIRONMENT, MODAL_APP, and a SHA-256-pinned MODAL_IMAGE_REF"
         )
 
     checks["modal_sandbox"] = {
@@ -340,6 +426,11 @@ def validate_live_env(
         "status": modal_status,
         "token_id_present": modal_id_set,
         "token_secret_present": modal_secret_set,
+        "environment_set": modal_environment_set,
+        "app_set": modal_app_set,
+        "image_ref_pinned": modal_image_pinned,
+        "backend_requested": modal_backend_requested,
+        "hosted_qualification_required": modal_status == "configured_unqualified",
     }
 
     return {
@@ -355,19 +446,23 @@ async def _run_dry_run_smoke_async() -> dict[str, Any]:
     tenant_id = "pilot-tenant"
     coord_token = f"coord_{secrets.token_urlsafe(24)}"
     rev_token = f"rev_{secrets.token_urlsafe(24)}"
+    source_owner_token = f"source_{secrets.token_urlsafe(24)}"
     access = {
         tenant_id: {
             "pilot-coordinator": coord_token,
             "independent-reviewer": rev_token,
+            "partner-source-owner": source_owner_token,
         }
     }
     reviewers = {tenant_id: ["independent-reviewer"]}
+    source_coverage_owners = {tenant_id: ["partner-source-owner"]}
 
     managed_vars = (
         "AGENT_ENV",
         "AGENT_POLICY",
         "AGENT_TENANT_KEYS",
         "VAULTOPS_STUDY_REVIEWERS",
+        "VAULTOPS_COHORT_SOURCE_OWNERS",
         "VAULTOPS_STUDY_RETENTION_DAYS",
         "VAULTOPS_AUDIT_PAGE_SIZE",
         "DATABASE_URL",
@@ -386,6 +481,9 @@ async def _run_dry_run_smoke_async() -> dict[str, Any]:
             os.environ["AGENT_POLICY"] = "mock"
             os.environ["AGENT_TENANT_KEYS"] = json.dumps(access)
             os.environ["VAULTOPS_STUDY_REVIEWERS"] = json.dumps(reviewers)
+            os.environ["VAULTOPS_COHORT_SOURCE_OWNERS"] = json.dumps(
+                source_coverage_owners
+            )
             os.environ["VAULTOPS_STUDY_RETENTION_DAYS"] = "90"
             os.environ["VAULTOPS_AUDIT_PAGE_SIZE"] = "100"
             os.environ["DATABASE_URL"] = db_url
@@ -601,6 +699,7 @@ async def _run_live_smoke_async(
     env: Mapping[str, str],
     bearer_token: str | None = None,
     timeout: float = 15.0,
+    transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     checks: dict[str, Any] = {}
@@ -628,7 +727,9 @@ async def _run_live_smoke_async(
 
     token = (bearer_token or env.get("PILOT_SMOKE_TOKEN", "")).strip() or None
 
-    async with httpx.AsyncClient(base_url=normalized_url, timeout=timeout) as client:
+    async with httpx.AsyncClient(
+        base_url=normalized_url, timeout=timeout, transport=transport
+    ) as client:
         # 1. GET /healthz
         try:
             r_health = await client.get("/healthz")
@@ -650,7 +751,28 @@ async def _run_live_smoke_async(
             checks["healthz"] = {"ok": False, "error": type(exc).__name__}
             errors.append(f"Live GET /healthz request failed: {type(exc).__name__}")
 
-        # 2. Unauthenticated GET /v1/session -> 401
+        # 2. GET /readyz verifies the production database dependency is available.
+        try:
+            r_ready = await client.get("/readyz")
+            ready_body = r_ready.json() if r_ready.status_code == 200 else {}
+            ready_ok = (
+                r_ready.status_code == 200
+                and ready_body.get("status") == "ready"
+                and ready_body.get("environment") == "production"
+                and set(ready_body.keys()) == {"status", "environment"}
+            )
+            checks["readyz"] = {
+                "ok": ready_ok,
+                "status_code": r_ready.status_code,
+                "environment": ready_body.get("environment"),
+            }
+            if not ready_ok:
+                errors.append("Live GET /readyz failed production readiness check")
+        except httpx.HTTPError as exc:
+            checks["readyz"] = {"ok": False, "error": type(exc).__name__}
+            errors.append(f"Live GET /readyz request failed: {type(exc).__name__}")
+
+        # 3. Unauthenticated GET /v1/session -> 401
         try:
             r_unauth = await client.get("/v1/session")
             unauth_ok = r_unauth.status_code == 401
@@ -671,7 +793,7 @@ async def _run_live_smoke_async(
                 f"Live unauthenticated GET /v1/session failed: {type(exc).__name__}"
             )
 
-        # 3. Optional authenticated GET /v1/session
+        # 4. Optional authenticated GET /v1/session
         if token is not None:
             try:
                 r_auth = await client.get(

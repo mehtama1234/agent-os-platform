@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { grantSyntheticTraining } from "./consent";
 
 for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
   test(product + " supervised fixture", async ({ page }, info) => {
@@ -14,7 +15,7 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute(
       "data-theme",
-      info.project.name.endsWith("dark") ? "dark" : "light",
+      info.project.name.endsWith("dark") ? "research-dark" : "research-light",
     );
     await page.getByRole("button", { name: product, exact: false }).click();
     if (product === "VaultOps")
@@ -23,7 +24,15 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
       await page.getByText("Skills for this run").click();
       await page.getByRole("checkbox", { name: /Scoped review/ }).check();
     }
+    const launchedRunResponse = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/v1/runs" &&
+        response.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Launch run" }).click();
+    const launchedRun = await launchedRunResponse;
+    expect(launchedRun.ok(), await launchedRun.text()).toBe(true);
+    const { run_id: runId } = await launchedRun.json();
     await expect(
       page.getByRole("heading", { name: "Confirm scope" }),
     ).toBeVisible();
@@ -57,6 +66,7 @@ for (const product of ["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"]) {
         proof.getByRole("heading", { name: "Judge calibration" }),
       ).toBeVisible();
       await expect(proof.getByText("v4 · dropped")).toBeVisible();
+      await grantSyntheticTraining(page, "demo", runId);
       await page.getByRole("button", { name: "Sample 8 groups of 64" }).click();
       await expect(page.getByText(/Training completed · 8 groups · checkpoint version [1-9]/)).toBeVisible();
     }

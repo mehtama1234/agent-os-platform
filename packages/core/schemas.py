@@ -11,6 +11,7 @@ from pydantic import (
 )
 
 Product = Literal["forgeproof", "vaultops", "citedesk", "scottystudio"]
+MAX_TITO_TOKEN_COUNT = 131_072
 Status = Literal[
     "clarifying",
     "planning",
@@ -42,6 +43,28 @@ class RunRequest(BaseModel):
     expected_skill_revisions: dict[str, str] = Field(default_factory=dict)
     risk_policy_id: str | None = None
     model_id: str = "mock-policy-v1"
+    source_family_id: str | None = Field(default=None, min_length=1, max_length=256)
+    source_ref: str | None = Field(default=None, min_length=1, max_length=256)
+    source_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    evaluation_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    retention_grant_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+
+    @model_validator(mode="after")
+    def require_complete_source_purpose_binding(self):
+        bindings = (
+            self.source_ref,
+            self.source_sha256,
+            self.evaluation_grant_id,
+            self.retention_grant_id,
+        )
+        if self.source_family_id is None:
+            if any(value is not None for value in bindings):
+                raise ValueError("run purpose grants require a source family")
+        elif any(value is None for value in bindings):
+            raise ValueError(
+                "source-bound runs require exact evaluation and retention grants"
+            )
+        return self
 
 
 class AgentRun(BaseModel):
@@ -89,10 +112,12 @@ class CaptureLineage(BaseModel):
 
 class TITOTurn(BaseModel):
     model_config = ConfigDict(strict=True)
-    prompt_token_ids: list[NonNegativeInt]
-    output_token_ids: list[NonNegativeInt] = Field(min_length=1)
-    sampling_logprobs: list[FiniteFloat]
-    action_loss_mask: list[Literal[0, 1]]
+    prompt_token_ids: list[NonNegativeInt] = Field(max_length=MAX_TITO_TOKEN_COUNT)
+    output_token_ids: list[NonNegativeInt] = Field(
+        min_length=1, max_length=MAX_TITO_TOKEN_COUNT
+    )
+    sampling_logprobs: list[FiniteFloat] = Field(max_length=MAX_TITO_TOKEN_COUNT)
+    action_loss_mask: list[Literal[0, 1]] = Field(max_length=MAX_TITO_TOKEN_COUNT)
     extends_prev_turn: bool = False
     policy_version: NonNegativeInt | None = None
     lineage: CaptureLineage | None = None

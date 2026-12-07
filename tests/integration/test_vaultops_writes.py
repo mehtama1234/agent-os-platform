@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -12,8 +13,10 @@ from packages.products.vaultops.intents import IntentLedger, WriteMandate
 from packages.products.vaultops.reconciler import WriteReconciler
 
 
-def _make_client() -> TestClient:
-    reset_write_runtime()
+def _make_client(db_url: str) -> TestClient:
+    # Other integration suites construct apps with durable SQLite storage;
+    # give this router test an isolated database rather than inheriting it.
+    reset_write_runtime(db_url=db_url)
     app = FastAPI()
     app.include_router(router)
     return TestClient(app)
@@ -142,7 +145,7 @@ def test_chaos_timeout_recovery_and_sqlite_persistence(tmp_path):
     assert provider.total_refunded_cents("ch_persist") == 1200
 
 
-def test_out_of_order_webhook_contradiction_and_operator_resolution():
+def test_out_of_order_webhook_contradiction_and_fresh_readback_resolution():
     now = datetime.now(timezone.utc)
     ledger = IntentLedger()
     provider = ChaosRefundProvider(fault_mode="out_of_order_webhook")
@@ -166,14 +169,14 @@ def test_out_of_order_webhook_contradiction_and_operator_resolution():
     rec = reconciler.reconcile_intent(r1["intent_id"], webhook_status="failed")
     assert rec["status"] == "needs_operator_reconciliation"
 
-    # Operator explicitly resolves after inspecting evidence.
-    resolved = reconciler.reconcile_intent(r1["intent_id"], operator_resolution="confirm")
+    # A later authoritative provider readback can resolve the contradiction.
+    resolved = reconciler.reconcile_intent(r1["intent_id"])
     assert resolved["status"] == "confirmed"
     assert provider.total_refunded_cents("ch_ooo") == 2200
 
 
-def test_fastapi_router_execute_chaos_reconcile_and_list():
-    client = _make_client()
+def test_fastapi_router_execute_chaos_reconcile_and_list(tmp_path):
+    client = _make_client(f"sqlite:///{tmp_path / 'vaultops-router.sqlite3'}")
 
     # 1. Execute a normal supervised refund
     exec_resp = client.post(
@@ -235,7 +238,41 @@ def test_fastapi_router_execute_chaos_reconcile_and_list():
     detail_resp = client.get(f"/v1/vaultops/writes/intents/{pending_intent_id}")
     assert detail_resp.status_code == 200
     assert detail_resp.json()["intent"]["intent_id"] == pending_intent_id
+    assert detail_resp.json()["recovery"] is None
 
     # 6. Unknown intent returns 404
     missing_resp = client.get("/v1/vaultops/writes/intents/int_does_not_exist")
     assert missing_resp.status_code == 404
+
+
+def test_simulation_reset_is_disabled_in_staging_and_production():
+    for environment in ("staging", "production"):
+        app = FastAPI()
+        app.state.runtime = SimpleNamespace(environment=environment)
+        app.include_router(router)
+        with TestClient(app) as client:
+            response = client.post("/v1/vaultops/writes/reset")
+        assert response.status_code == 503
+        assert "simulation controls are disabled" in response.json()["detail"]
+
+
+def test_supervised_dispatch_fails_closed_without_durable_controls(monkeypatch):
+    from apps.api import vaultops_writes
+
+    monkeypatch.setattr(vaultops_writes, "live_recovery_provider_ready", lambda: True)
+    app = FastAPI()
+    app.state.runtime = SimpleNamespace(environment="staging")
+    app.include_router(router)
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/vaultops/writes/execute",
+            json={
+                "tenant_id": "acme",
+                "charge_id": "ch_control_unavailable",
+                "claim_id": "claim_control_unavailable",
+                "ticket_id": "ticket_control_unavailable",
+                "amount_cents": 100,
+            },
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Durable VaultOps controls are unavailable"
