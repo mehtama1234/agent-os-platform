@@ -3312,9 +3312,16 @@ Trap vs. Forced-Pivot`) in `ZeroGpuPlayground.tsx` and Durable Law #9 in
 `recursive-self-improvement-mfl-pivot-gap`). No hosted API routes are modified;
 hosted `503` holds and external M4/M5 gates remain unchanged.
 
-
-
-
-
-
+**ADR-266 Single-Writer / Multi-Reader topology guard, Dual-Ledger orchestration & 95-trend Constellation Atlas (2026-12-11):**
+Introduces Dual-Ledger orchestration (`TaskLedger` + `ProgressLedger` with
+stall-triggered outer-loop replanning), `SingleWriterTopologyGuard` (serialized
+write ownership, parallel read-only intelligence fan-out, and zero-shared-context
+review isolation), and typed stateful `HandoffRoutine` contracts; adds Durable
+Law #10 (`Single-Writer / Multi-Reader Context Topology`) grounded in Cognition,
+Anthropic, Microsoft Research (*Magentic-One*), OpenAI (*Routines and Handoffs*),
+and xAI (*Grok 4.20 In-Model Multi-Agent*) to `docs/vision/durable-laws-vs-hacks.md`
+and `KnowledgeLibrary.tsx`; and refreshes `constellation-index.json` to 95
+SHA-256-pinned Frontier trends (including
+`multi-agent-single-writer-dual-ledger-and-in-model-swarms`). No hosted API
+routes are modified; hosted `503` holds and external M4/M5 gates remain unchanged.
 
