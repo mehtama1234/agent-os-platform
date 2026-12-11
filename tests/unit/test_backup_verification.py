@@ -1081,7 +1081,7 @@ def test_restore_family_quarantine_scrubs_manifest_split_and_receipt_payloads(mo
                     ("tenant-a", "evidence-a", "synthetic-source", "d" * 64,
                      "family-withdrawn", "e" * 64, "encrypted-payload", None,
                      "a" * 64, "citedesk-evidence.v2", "1" * 32, "2" * 32,
-                     "2026-12-08T00:00:00+00:00"),
+                     "2099-12-31T00:00:00+00:00"),
                     ("tenant-a", "evidence-legacy", "synthetic-source", "e" * 64,
                      "family-clean", "f" * 64, "encrypted-legacy", None, None,
                      "citedesk-evidence.v1", None, None, None),

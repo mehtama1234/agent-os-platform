@@ -198,6 +198,12 @@ const FALLBACK_DURABLE_LAWS: KnowledgeIndex["durable_laws"] = {
         "Scalar end-of-trajectory rewards hide which stage failed; use trace-guided reflective optimization in the fast loop before slow-loop RL.",
       category: "durable_law",
     },
+    {
+      title: "Local-Optima Context Anchoring (The 5× Rerun Trap)",
+      detail:
+        "Grounded in Mini-Frontier-Lab (arXiv:2612.17333v1): scaling tokens alone (46M–184M/run) cannot overcome a 5:1 local-tweak bias (<50% Frontier gap, 3.4% pass@1) without an external fresh-context forced-pivot governor (ADR-265).",
+      category: "durable_law",
+    },
   ],
   active_systems_moat: [
     {
@@ -1063,7 +1069,7 @@ export function KnowledgeLibrary() {
             className="kl-tab"
             onClick={() => setStudioTab("atlas")}
           >
-            Constellation &amp; 3-Lens Atlas (93)
+            Constellation &amp; 3-Lens Atlas (94)
           </button>
           <button
             type="button"
@@ -1074,7 +1080,7 @@ export function KnowledgeLibrary() {
             className="kl-tab"
             onClick={() => setStudioTab("playground")}
           >
-            Interactive Lab Playground (4)
+            Interactive Lab Playground (5)
           </button>
           <button
             type="button"

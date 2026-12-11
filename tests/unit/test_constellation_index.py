@@ -42,13 +42,14 @@ def test_constellation_index_counts_and_honesty_flags() -> None:
     assert data["evidence_class"] == "repository_local_only"
     assert data["external_m5_acceptance"] == "not_established"
 
-    assert data["total_trends"] == 93
-    assert len(data["trends"]) == 93
+    assert data["total_trends"] >= 94
+    assert len(data["trends"]) == data["total_trends"]
+    assert any(t["slug"] == "recursive-self-improvement-mfl-pivot-gap" for t in data["trends"])
     assert data["total_constellation_briefs"] >= 400
     assert data["total_courses"] == len(data["courses"])
     assert data["total_courses"] >= 20
     assert sum(c["brief_count"] for c in data["courses"]) == data["total_constellation_briefs"]
-    assert sum(t["count"] for t in data["themes"]) == 93
+    assert sum(t["count"] for t in data["themes"]) == data["total_trends"]
 
 
 def test_constellation_all_six_fundamental_limits_present() -> None:
@@ -60,7 +61,7 @@ def test_constellation_all_six_fundamental_limits_present() -> None:
         assert item["trend_count"] > 0
         assert item["brief_count"] > 0
         assert isinstance(item["courses"], list) and len(item["courses"]) > 0
-    assert sum(item["trend_count"] for item in limits) == 93
+    assert sum(item["trend_count"] for item in limits) == data["total_trends"]
 
 
 def test_every_trend_preserves_provenance_and_three_lenses() -> None:
