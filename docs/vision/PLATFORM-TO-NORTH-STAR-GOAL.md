@@ -3299,6 +3299,19 @@ verifies all four waves across 4 viewport/theme Playwright E2E projects
 (`apps/web/e2e/constellation_studio.spec.ts`). No hosted API routes are
 modified; hosted `503` holds and external M4/M5 gates remain unchanged.
 
+**ADR-265 Mini-Frontier-Lab (`arXiv:2612.17333v1`) anti-rerun pivot guard, stage-gate contract & 5× rerun-trap simulator (2026-12-11):**
+Adds `packages/plane3_flywheel/pivot_guard.py` (`AntiRerunPivotGuard` enforcing
+forced fresh-context structural pivots after `patience_cap` stalled reruns and
+`ChainOfEnvironmentsGate` enforcing SHA-256 checkpoint + structured notes +
+per-capability floor gates to block silent-zero stage collapses), integrates an
+optional backward-compatible `pivot_guard` hook into `gepa_evolver.py` with unit
+tests (`tests/unit/test_pivot_guard.py`), adds Zero-GPU Simulator #5 (`5× Rerun
+Trap vs. Forced-Pivot`) in `ZeroGpuPlayground.tsx` and Durable Law #9 in
+`docs/vision/durable-laws-vs-hacks.md` / `KnowledgeLibrary.tsx`, and refreshes
+`constellation-index.json` to 94 SHA-256-pinned Frontier trends (including
+`recursive-self-improvement-mfl-pivot-gap`). No hosted API routes are modified;
+hosted `503` holds and external M4/M5 gates remain unchanged.
+
 
 
 

@@ -6,7 +6,8 @@ export type SimulatorTabId =
   | "sim-kv-cache"
   | "sim-pass-k"
   | "sim-bayes-verifier"
-  | "sim-async-rl";
+  | "sim-async-rl"
+  | "sim-mfl-pivot-trap";
 
 interface SimulatorTabDef {
   id: SimulatorTabId;
@@ -48,6 +49,14 @@ const SIMULATOR_TABS: readonly SimulatorTabDef[] = [
     limit: "feedback_or_delay",
     summary:
       "Compare synchronous barrier GPU utilization under straggler skew against buffered bounded-staleness producer-consumer RL.",
+  },
+  {
+    id: "sim-mfl-pivot-trap",
+    label: "5× Rerun Trap vs. Forced-Pivot (MFL)",
+    shortLabel: "5× Rerun Trap",
+    limit: "sample_support",
+    summary:
+      "Grounded in Mini-Frontier-Lab (arXiv:2612.17333v1): compare unchecked 5:1 local-tweak hill-climbing (<50% Frontier gap closed) against ADR-265 fresh-context forced-pivot governing.",
   },
 ];
 
@@ -333,6 +342,11 @@ export function ZeroGpuPlayground() {
   const [rolloutWorkers, setRolloutWorkers] = useState<number>(16);
   const [stragglerSkew, setStragglerSkew] = useState<number>(3.5);
 
+  // 5. 5x Rerun Trap vs. Forced-Pivot (MFL) state
+  const [rerunPivotRatio, setRerunPivotRatio] = useState<number>(5);
+  const [patienceCap, setPatienceCap] = useState<number>(2);
+  const [experimentBudget, setExperimentBudget] = useState<number>(16);
+
   const activeMeta = useMemo(
     () => SIMULATOR_TABS.find((t) => t.id === activeTab) ?? SIMULATOR_TABS[0],
     [activeTab],
@@ -430,6 +444,104 @@ export function ZeroGpuPlayground() {
       idleTax,
     };
   }, [rolloutWorkers, stragglerSkew]);
+
+  // --- Simulator 5 Math: 5x Rerun Trap vs. Forced-Pivot (MFL, arXiv:2612.17333v1) ---
+  const mflData = useMemo(() => {
+    const points: {
+      run: number;
+      unchecked: number;
+      governed: number;
+      forcedPivot: boolean;
+    }[] = [];
+
+    let uncheckedScore = 0.16;
+    let uncheckedBasin = 0;
+    let uncheckedLocalStep = 0;
+    let uncheckedReruns = 0;
+
+    let governedScore = 0.16;
+    let governedBasin = 0;
+    let stalledTweaks = 0;
+    let forcedPivotCount = 0;
+
+    for (let r = 1; r <= experimentBudget; r += 1) {
+      let forcedPivot = false;
+      if (r > 1) {
+        // Unchecked local hill-climbing: rare anchored pivots every (ratio + 1) runs
+        const isUncheckedPivot = (r - 1) % (rerunPivotRatio + 1) === 0;
+        if (isUncheckedPivot) {
+          uncheckedBasin += 1;
+          uncheckedLocalStep = 0;
+        } else {
+          uncheckedReruns += 1;
+          uncheckedLocalStep += 1;
+        }
+        const anchoredLift = Math.max(0.025, 0.095 - 0.009 * rerunPivotRatio);
+        const uncheckedCeiling = Math.min(0.76, 0.38 + uncheckedBasin * anchoredLift);
+        if (isUncheckedPivot) {
+          uncheckedScore = Math.min(
+            uncheckedCeiling,
+            uncheckedScore + (uncheckedCeiling - uncheckedScore) * 0.25,
+          );
+        } else {
+          const stepGain =
+            (uncheckedCeiling - uncheckedScore) *
+            (0.38 * Math.pow(0.72, Math.max(0, uncheckedLocalStep - 1)));
+          uncheckedScore = Math.min(uncheckedCeiling, uncheckedScore + Math.max(0.002, stepGain));
+        }
+
+        // ADR-265 Forced-Pivot Governor: after patienceCap local tweaks, force fresh-context pivot
+        if (stalledTweaks >= patienceCap) {
+          governedBasin += 1;
+          stalledTweaks = 0;
+          forcedPivotCount += 1;
+          forcedPivot = true;
+          const governedCeiling = Math.min(
+            0.95,
+            0.42 + 0.53 * (1 - Math.exp(-0.48 * governedBasin)),
+          );
+          governedScore = Math.min(
+            governedCeiling,
+            governedScore + (governedCeiling - governedScore) * 0.44,
+          );
+        } else {
+          stalledTweaks += 1;
+          const governedCeiling = Math.min(
+            0.95,
+            0.42 + 0.53 * (1 - Math.exp(-0.48 * governedBasin)),
+          );
+          governedScore = Math.min(
+            governedCeiling,
+            governedScore + (governedCeiling - governedScore) * 0.42,
+          );
+        }
+      }
+      points.push({
+        run: r,
+        unchecked: uncheckedScore,
+        governed: governedScore,
+        forcedPivot,
+      });
+    }
+
+    const last = points[points.length - 1] ?? {
+      run: 1,
+      unchecked: 0.16,
+      governed: 0.16,
+      forcedPivot: false,
+    };
+    const wastedRerunShare = uncheckedReruns / Math.max(1, experimentBudget - 1);
+    const netPivotGainPp = (last.governed - last.unchecked) * 100;
+
+    return {
+      points,
+      uncheckedFinal: last.unchecked,
+      governedFinal: last.governed,
+      wastedRerunShare,
+      netPivotGainPp,
+      forcedPivotCount,
+    };
+  }, [rerunPivotRatio, patienceCap, experimentBudget]);
 
   return (
     <section className="zgp-root" aria-label="Interactive Zero-GPU Lab Playground">
@@ -937,9 +1049,159 @@ export function ZeroGpuPlayground() {
         </div>
       )}
 
+      {/* TAB 5: 5× Rerun Trap vs. Forced-Pivot (MFL) */}
+      {activeTab === "sim-mfl-pivot-trap" && (
+        <div
+          id="sim-mfl-pivot-trap"
+          role="tabpanel"
+          aria-labelledby="tab-sim-mfl-pivot-trap"
+          className="zgp-panel"
+        >
+          <div className="zgp-controls">
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="mfl-ratio-slider">Rerun:Pivot Ratio</label>
+                <span className="zgp-value">{rerunPivotRatio}:1</span>
+              </div>
+              <input
+                id="mfl-ratio-slider"
+                className="zgp-range"
+                type="range"
+                min={1}
+                max={8}
+                step={1}
+                value={rerunPivotRatio}
+                onChange={(e) => setRerunPivotRatio(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>1:1 (exploratory)</span>
+                <span>MFL avg ~5:1</span>
+                <span>8:1 (anchored)</span>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="mfl-patience-slider">Forced-Pivot Patience Cap</label>
+                <span className="zgp-value">{patienceCap} tweaks</span>
+              </div>
+              <input
+                id="mfl-patience-slider"
+                className="zgp-range"
+                type="range"
+                min={1}
+                max={6}
+                step={1}
+                value={patienceCap}
+                onChange={(e) => setPatienceCap(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>1</span>
+                <span>ADR-265 default: 2</span>
+                <span>6</span>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="mfl-budget-slider">Experiment Budget (Runs)</label>
+                <span className="zgp-value">{experimentBudget} runs</span>
+              </div>
+              <input
+                id="mfl-budget-slider"
+                className="zgp-range"
+                type="range"
+                min={6}
+                max={30}
+                step={2}
+                value={experimentBudget}
+                onChange={(e) => setExperimentBudget(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>6</span>
+                <span>30</span>
+              </div>
+            </div>
+
+            <div className="zgp-metrics">
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Unchecked Frontier Gap Closed (%)</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {formatPct(mflData.uncheckedFinal, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  Stuck in {rerunPivotRatio}:1 local-tweak basin
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Forced-Pivot Gap Closed (%)</span>
+                <span className="zgp-metric-value">{formatPct(mflData.governedFinal, 1)}</span>
+                <span className="zgp-metric-note">
+                  {mflData.forcedPivotCount} fresh-context ADR-265 pivots
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Wasted Rerun Share (%)</span>
+                <span className="zgp-metric-value">
+                  {formatPct(mflData.wastedRerunShare, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  Follow-up runs spent tweaking anchored basin
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Net Pivot Gain (+pp)</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {mflData.netPivotGainPp >= 0 ? "+" : ""}
+                  {mflData.netPivotGainPp.toFixed(1)} pp
+                </span>
+                <span className="zgp-metric-note">
+                  Governor advantage over unchecked reruns
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="zgp-chart-box">
+            <div className="zgp-chart-head">
+              <h3 className="zgp-chart-title">
+                Frontier Gap Closed: Unchecked {rerunPivotRatio}:1 Reruns vs. ADR-265 Forced-Pivot
+              </h3>
+              <div className="zgp-legend">
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--ink)" }} />
+                  ADR-265 Forced-Pivot ({patienceCap}-tweak cap)
+                </span>
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--accent)" }} />
+                  Unchecked Local Hill-Climbing ({rerunPivotRatio}:1)
+                </span>
+              </div>
+            </div>
+            <div className="zgp-svg-wrap">
+              <MflPivotTrapChart
+                points={mflData.points}
+                rerunPivotRatio={rerunPivotRatio}
+                patienceCap={patienceCap}
+              />
+            </div>
+            <p className="zgp-callout">
+              In Mini-Frontier-Lab (arXiv:2612.17333v1), agents rerun local variants ~5× as often as
+              they pivot, closing &lt;50% of the Frontier gap (3.4% pass@1). Across{" "}
+              {experimentBudget} runs at a {rerunPivotRatio}:1 ratio, unchecked hill-climbing stalls
+              at {formatPct(mflData.uncheckedFinal, 1)} ({formatPct(mflData.wastedRerunShare, 1)}{" "}
+              rerun share), whereas forcing a fresh-context pivot every {patienceCap} tweaks reaches{" "}
+              {formatPct(mflData.governedFinal, 1)} (
+              {mflData.netPivotGainPp >= 0 ? "+" : ""}
+              {mflData.netPivotGainPp.toFixed(1)} pp).
+            </p>
+          </div>
+        </div>
+      )}
+
       <footer className="zgp-footer" aria-label="ADR-238 Honesty Disclosure">
         <span>
-          <strong>ADR-238 Honesty Note:</strong> All four curves are deterministic client-side
+          <strong>ADR-238 Honesty Note:</strong> All five curves are deterministic client-side
           mathematical models (<code>repository_local_only</code>), not external production
           benchmarks. Active limit: <code>{activeMeta.limit}</code>.
         </span>
@@ -1428,3 +1690,164 @@ function AsyncRlBarChart({
     </svg>
   );
 }
+
+function MflPivotTrapChart({
+  points,
+  rerunPivotRatio,
+  patienceCap,
+}: {
+  points: { run: number; unchecked: number; governed: number; forcedPivot: boolean }[];
+  rerunPivotRatio: number;
+  patienceCap: number;
+}) {
+  const W = 540;
+  const H = 240;
+  const padL = 48;
+  const padR = 18;
+  const padT = 22;
+  const padB = 34;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const maxRun = Math.max(2, points[points.length - 1]?.run ?? 2);
+
+  const xOf = (r: number) => padL + ((r - 1) / (maxRun - 1)) * innerW;
+  const yOf = (v: number) => padT + innerH - Math.min(1, Math.max(0, v)) * innerH;
+
+  const governedPath = points
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${xOf(p.run).toFixed(1)} ${yOf(p.governed).toFixed(1)}`)
+    .join(" ");
+  const uncheckedPath = points
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${xOf(p.run).toFixed(1)} ${yOf(p.unchecked).toFixed(1)}`)
+    .join(" ");
+  const gainBandPath =
+    points.length > 1
+      ? `${governedPath} ${[...points]
+          .reverse()
+          .map((p) => `L ${xOf(p.run).toFixed(1)} ${yOf(p.unchecked).toFixed(1)}`)
+          .join(" ")} Z`
+      : "";
+
+  const last = points[points.length - 1];
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+
+  return (
+    <svg
+      className="zgp-svg"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="5x Rerun Trap vs Forced-Pivot Trajectory Chart"
+    >
+      <title>
+        5x Rerun Trap ({rerunPivotRatio}:1) vs ADR-265 Forced-Pivot ({patienceCap}-tweak cap) over{" "}
+        {maxRun} runs
+      </title>
+
+      {yTicks.map((ratio) => {
+        const y = padT + innerH * (1 - ratio);
+        return (
+          <g key={ratio}>
+            <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="var(--line)" strokeDasharray="3 3" />
+            <text
+              x={padL - 8}
+              y={y + 4}
+              textAnchor="end"
+              fontSize="10"
+              fill="var(--muted)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {Math.round(ratio * 100)}%
+            </text>
+          </g>
+        );
+      })}
+      <line x1={padL} x2={W - padR} y1={padT + innerH} y2={padT + innerH} stroke="var(--muted)" />
+      <line x1={padL} x2={padL} y1={padT} y2={padT + innerH} stroke="var(--muted)" />
+
+      {/* Dashed Frontier Bar (100%) */}
+      <line
+        x1={padL}
+        x2={W - padR}
+        y1={yOf(1)}
+        y2={yOf(1)}
+        stroke="var(--ink)"
+        strokeWidth={1.6}
+        strokeDasharray="6 4"
+        strokeOpacity={0.7}
+      />
+      <text
+        x={W - padR - 4}
+        y={padT - 6}
+        textAnchor="end"
+        fontSize="10"
+        fontWeight="700"
+        fill="var(--ink)"
+        fontFamily="ui-monospace, monospace"
+      >
+        Frontier Bar (100%)
+      </text>
+
+      {/* Shaded net pivot gain band */}
+      {gainBandPath && <path d={gainBandPath} fill="var(--accent)" fillOpacity={0.12} />}
+
+      {/* Trajectory curves */}
+      {points.length > 1 && (
+        <>
+          <path d={uncheckedPath} fill="none" stroke="var(--accent)" strokeWidth={2.8} />
+          <path d={governedPath} fill="none" stroke="var(--ink)" strokeWidth={3} />
+        </>
+      )}
+
+      {/* Forced-pivot markers on governed curve */}
+      {points
+        .filter((p) => p.forcedPivot)
+        .map((p) => (
+          <circle
+            key={p.run}
+            cx={xOf(p.run)}
+            cy={yOf(p.governed)}
+            r={3.2}
+            fill="var(--bg)"
+            stroke="var(--ink)"
+            strokeWidth={1.8}
+          />
+        ))}
+
+      {/* Endpoint markers & vertical gap indicator */}
+      {last && (
+        <>
+          <line
+            x1={xOf(last.run)}
+            x2={xOf(last.run)}
+            y1={yOf(last.governed)}
+            y2={yOf(last.unchecked)}
+            stroke="var(--accent)"
+            strokeDasharray="4 3"
+          />
+          <circle cx={xOf(last.run)} cy={yOf(last.governed)} r={4.5} fill="var(--ink)" />
+          <circle cx={xOf(last.run)} cy={yOf(last.unchecked)} r={4.5} fill="var(--accent)" />
+        </>
+      )}
+
+      <text
+        x={padL}
+        y={H - 10}
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        Run 1
+      </text>
+      <text
+        x={W - padR}
+        y={H - 10}
+        textAnchor="end"
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        Run {maxRun}
+      </text>
+    </svg>
+  );
+}
+

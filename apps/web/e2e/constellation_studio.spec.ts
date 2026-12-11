@@ -35,7 +35,7 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await expect(
     page.getByRole("img", { name: "Constellation Fundamental Limits Graph" }),
   ).toBeVisible();
-  await expect(page.locator("body")).toContainText(/93/);
+  await expect(page.locator("body")).toContainText(/94/);
   await expect(page.locator("body")).toContainText(/Academia/i);
   await expect(page.locator("body")).toContainText(/Industry/i);
 
@@ -43,7 +43,7 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await expect(trendSearch).toBeVisible();
   await trendSearch.fill("sandbox");
 
-  // Wave 2: Interactive Lab Playground (4)
+  // Wave 2: Interactive Lab Playground (5)
   const playgroundTab = page.getByRole("tab", {
     name: "Interactive Lab Playground",
     exact: false,
@@ -63,6 +63,13 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   const asyncRlTab = page.getByRole("tab", { name: /Async Bounded-Staleness/i });
   await asyncRlTab.click();
   await expect(page.locator("body")).toContainText(/Utilization/i);
+
+  const mflPivotTab = page.getByRole("tab", { name: /5× Rerun Trap/i });
+  await expect(mflPivotTab).toBeVisible();
+  await mflPivotTab.click();
+  await expect(
+    page.getByRole("img", { name: "5x Rerun Trap vs Forced-Pivot Trajectory Chart" }),
+  ).toBeVisible();
 
   // Wave 3: Active Mastery Studio
   const masteryTab = page.getByRole("tab", {

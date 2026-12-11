@@ -23,6 +23,11 @@ import math
 import re
 from typing import Any
 
+from packages.plane3_flywheel.pivot_guard import (
+    AntiRerunPivotGuard,
+    AttemptRecord,
+    PivotDecision,
+)
 from packages.plane3_flywheel.promotion_gate import (
     HOSTED_RELEASE_AUTHORIZED,
     PromotionThresholds,
@@ -199,6 +204,38 @@ def reflect_and_propose(
     )
 
 
+def check_pivot_guard(
+    pivot_guard: AntiRerunPivotGuard,
+    *,
+    hypothesis_family: str,
+    candidate: PromptCandidate,
+    tokens_spent: int = 0,
+    metric_score: float | None = None,
+    note: str = "",
+) -> PivotDecision:
+    """Record a GEPA candidate against an `AntiRerunPivotGuard` and return its decision."""
+    if not isinstance(pivot_guard, AntiRerunPivotGuard):
+        raise ValueError("pivot_guard must be an AntiRerunPivotGuard instance")
+    if not isinstance(candidate, PromptCandidate):
+        raise ValueError("candidate must be a PromptCandidate instance")
+
+    if metric_score is None:
+        if not candidate.slice_scores:
+            raise ValueError("metric_score must be provided when candidate.slice_scores is empty")
+        score = sum(float(v) for v in candidate.slice_scores.values()) / len(candidate.slice_scores)
+    else:
+        score = float(metric_score)
+
+    attempt = AttemptRecord(
+        hypothesis_family=hypothesis_family,
+        candidate_id=candidate.candidate_id,
+        metric_score=score,
+        tokens_spent=tokens_spent,
+        note=note,
+    )
+    return pivot_guard.record_attempt(attempt)
+
+
 def evolve_and_gate_candidate(
     *,
     parent: PromptCandidate,
@@ -215,6 +252,9 @@ def evolve_and_gate_candidate(
     actual_defects: list[bool],
     regressions: int = 0,
     thresholds: PromotionThresholds | None = None,
+    pivot_guard: AntiRerunPivotGuard | None = None,
+    hypothesis_family: str | None = None,
+    tokens_spent: int = 0,
 ) -> dict[str, Any]:
     """Propose a GEPA prompt mutation, verify Pareto non-dominance, and run ADR-253 gating."""
     _validate_slice_scores(candidate_slice_scores, allow_empty=False)
@@ -250,9 +290,25 @@ def evolve_and_gate_candidate(
         blocking_reasons.append("pareto_dominated")
     blocking_reasons.extend(gate["blocking_reasons"])
 
-    admitted = on_pareto_frontier and bool(gate["promotion_allowed"])
+    pivot_decision: PivotDecision | None = None
+    if pivot_guard is not None:
+        family = hypothesis_family if hypothesis_family is not None else parent.candidate_id
+        pivot_decision = check_pivot_guard(
+            pivot_guard,
+            hypothesis_family=family,
+            candidate=candidate,
+            tokens_spent=tokens_spent,
+        )
+        if pivot_decision.action == "force_structural_pivot":
+            blocking_reasons.append("structural_pivot_required")
 
-    return {
+    admitted = (
+        on_pareto_frontier
+        and bool(gate["promotion_allowed"])
+        and (pivot_decision is None or pivot_decision.action == "allow_iteration")
+    )
+
+    result: dict[str, Any] = {
         "candidate_id": candidate.candidate_id,
         "parent_id": candidate.parent_id,
         "instruction_sha256": candidate.instruction_sha256,
@@ -266,3 +322,6 @@ def evolve_and_gate_candidate(
         "external_m5_acceptance": EXTERNAL_M5_ACCEPTANCE,
         "hosted_release_authorized": HOSTED_RELEASE_AUTHORIZED,
     }
+    if pivot_decision is not None:
+        result["pivot_decision"] = asdict(pivot_decision)
+    return result
