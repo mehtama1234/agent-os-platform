@@ -100,8 +100,8 @@ Cross-product trajectory proposals use `POST /v1/trajectories`; inspect one with
 - **`AGENTS.md`** — Master Codex engineering standard and 6 Non-Negotiable Architectural Invariants.
 - **`CODEX-PROMPT.md`** — Ready-to-paste master kickoff prompt for Codex (Stage A: Deepen Vision → Stage B: Build End-to-End).
 - **`docs/vision/`** — [PLATFORM-NORTH-STAR.md](docs/vision/PLATFORM-NORTH-STAR.md), [PRODUCT-PORTFOLIO.md](docs/vision/PRODUCT-PORTFOLIO.md), [SYSTEM-DESIGN-BACKEND.md](docs/vision/SYSTEM-DESIGN-BACKEND.md), [SYSTEM-DESIGN-FRONTEND.md](docs/vision/SYSTEM-DESIGN-FRONTEND.md), [CODEX-HANDOFF-SPEC.md](docs/vision/CODEX-HANDOFF-SPEC.md), [durable-laws-vs-hacks.md](docs/vision/durable-laws-vs-hacks.md).
-- **`specs/`** — `contracts/` (OpenAPI 3.1 + SSE & Proof-Bundle JSON Schemas), `fixtures/` (4 offline golden product fixtures), `acceptance/test_invariants.py` (red-green pytest harness), `ADRs/`, and `EXTENSION-GUIDE.md`.
-- **`knowledge/`** — Curated, lightweight agentic course research (`cmu-11768/`, `stanford-cs146s/`, `stanford-cs329a/`) — add future agentic courses here instead of creating new repos.
+- **`specs/`** — `contracts/` (OpenAPI 3.1 + SSE, Proof-Bundle and VaultOps pilot economics ledger JSON Schemas), `fixtures/` (4 offline golden product fixtures), `acceptance/test_invariants.py` (red-green pytest harness), `ADRs/`, `goals/`, and `EXTENSION-GUIDE.md`.
+- **`knowledge/`** — Curated, lightweight agentic course research (`cmu-11768/`, `stanford-cs146s/`, `stanford-cs329a/`, `stanford-cs329z/`, `google-advent-of-agents/`) — add future agentic courses here instead of creating new repos.
 
 ## The Four North-Star Products on One 4-Plane Substrate
 1. **ForgeProof** — Verified Software Factory (*immutable test cages + minimal diffs + PR Proof Bundles*).
