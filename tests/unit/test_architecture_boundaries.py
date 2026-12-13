@@ -76,3 +76,26 @@ def test_no_new_packages_to_apps_coupling() -> None:
         "New packages -> apps coupling detected (extract shared contract to packages/core instead):\n"
         + "\n".join(new_coupling)
     )
+
+
+def test_main_py_has_zero_inline_http_routes() -> None:
+    """Permanent ADR-274 modularity gate: apps/api/main.py is a pure composition root."""
+    main_py = ROOT / "apps" / "api" / "main.py"
+    tree = ast.parse(main_py.read_text(encoding="utf-8"))
+    http_methods = {"get", "post", "put", "patch", "delete"}
+    inline_routes: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for dec in node.decorator_list:
+                if (
+                    isinstance(dec, ast.Call)
+                    and isinstance(dec.func, ast.Attribute)
+                    and isinstance(dec.func.value, ast.Name)
+                    and dec.func.value.id == "app"
+                    and dec.func.attr in http_methods
+                ):
+                    inline_routes.append(f"L{node.lineno}: @app.{dec.func.attr} {node.name}")
+    assert not inline_routes, (
+        "Inline HTTP routes found in apps/api/main.py (mount via apps/api/routers/ instead):\n"
+        + "\n".join(inline_routes)
+    )
