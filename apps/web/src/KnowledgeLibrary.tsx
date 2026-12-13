@@ -2,6 +2,7 @@ import { Suspense, lazy, useMemo, useState } from "react";
 import knowledgeIndexRaw from "./generated/knowledge-index.json";
 import { Button } from "./signal-desk-ui/src/components/Button";
 import { StatusTag, type StatusKind } from "./signal-desk-ui/src/components/Status";
+import { ConceptDiagram, DeepWhyStaircase } from "./ConceptDiagram";
 
 const ConstellationAtlas = lazy(() =>
   import("./ConstellationAtlas").then((m) => ({ default: m.ConstellationAtlas })),
@@ -1272,6 +1273,16 @@ export function KnowledgeLibrary() {
 
                     {conceptLayer === "layer1" && (
                       <div className="kl-rung-list">
+                        <ConceptDiagram
+                          title={activePacket.title}
+                          fundamentalLimit={activePacket.fundamental_limit}
+                          everydayWords={activePacket.layer_1.everyday_words}
+                          whatChanged={activePacket.why_ladder.what_changed}
+                          simplePicture={activePacket.why_ladder.simple_picture}
+                          answerChangingCondition={
+                            activePacket.layer_1.answer_changing_condition
+                          }
+                        />
                         <div className="kl-block">
                           <h3>Everyday Puzzle</h3>
                           <p>{activePacket.layer_1.question || activePacket.title}</p>
@@ -1392,30 +1403,13 @@ export function KnowledgeLibrary() {
                     )}
 
                     {conceptLayer === "whyladder" && (
-                      <div className="kl-rung-list">
-                        <div className="kl-block">
-                          <h3>Rung 1 · What Changed</h3>
-                          <p>{activePacket.why_ladder.what_changed}</p>
-                        </div>
-                        <div className="kl-block">
-                          <h3>Rung 2 · Why It Helps (Causal Mechanism)</h3>
-                          <p>{activePacket.why_ladder.why_it_helps}</p>
-                        </div>
-                        <div className="kl-block">
-                          <h3>
-                            Rung 3 · Why That Matters ({activePacket.fundamental_limit})
-                          </h3>
-                          <p>{activePacket.why_ladder.why_that_matters}</p>
-                        </div>
-                        <div className="kl-block">
-                          <h3>Rung 4 · Simple Picture</h3>
-                          <p>{activePacket.why_ladder.simple_picture}</p>
-                        </div>
-                        <div className="kl-block">
-                          <h3>Rung 5 · Disproof Test</h3>
-                          <p>{activePacket.why_ladder.disproof_test}</p>
-                        </div>
-                      </div>
+                      <DeepWhyStaircase
+                        title={activePacket.title}
+                        fundamentalLimit={activePacket.fundamental_limit}
+                        plainAnswer={activePacket.layer_1.plain_answer}
+                        sourceSha256={activePacket.source_sha256}
+                        whyLadder={activePacket.why_ladder}
+                      />
                     )}
                   </article>
                 )}

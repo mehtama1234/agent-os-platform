@@ -70,6 +70,9 @@ test("ADR-263 Knowledge Library Studio: 3-Layer MML, Why-Ladder, Labs & Durable 
 
   await layer1Btn.first().click();
   await expect(layer1Btn.first()).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /Conceptual diagram:/i }),
+  ).toBeVisible();
 
   await layer2Btn.first().click();
   const revealRubricBtn = page.getByRole("button", {
@@ -87,6 +90,8 @@ test("ADR-263 Knowledge Library Studio: 3-Layer MML, Why-Ladder, Labs & Durable 
 
   await whyLadderBtn.first().click();
   await expect(whyLadderBtn.first()).toBeVisible();
+  await expect(page.getByLabel("Deep Why Staircase")).toBeVisible();
+  await expect(page.getByLabel("Deep Why Staircase")).toContainText(/0 clichés/i);
 
   // 4. Switch to Zero-GPU Labs tab and verify lab cards render
   const labsTabBtn = page.getByRole("tab", {

@@ -81,9 +81,16 @@ def _collect_mml_packets() -> list[dict[str, Any]]:
                 continue
             wl = raw.get("why_ladder", {})
             mml = raw.get("mml") if isinstance(raw.get("mml"), dict) else {}
-            l1 = mml.get("layer_1") if isinstance(mml.get("layer_1"), dict) else raw
-            l2 = mml.get("layer_2") if isinstance(mml.get("layer_2"), dict) else raw
-            l3 = mml.get("layer_3") if isinstance(mml.get("layer_3"), dict) else raw
+            mml_fallback = mml if mml else raw
+            l1 = mml.get("layer_1") if isinstance(mml.get("layer_1"), dict) else mml_fallback
+            l2 = mml.get("layer_2") if isinstance(mml.get("layer_2"), dict) else mml_fallback
+            l3 = mml.get("layer_3") if isinstance(mml.get("layer_3"), dict) else mml_fallback
+            raw_everyday_words = (
+                l1.get("everyday_words")
+                or mml.get("everyday_words")
+                or raw.get("everyday_words")
+                or []
+            )
             limit = str(wl.get("fundamental_limit", "information"))
             transfer = l2.get("transfer", {}) if isinstance(l2.get("transfer"), dict) else {}
             rubric = (
@@ -118,7 +125,7 @@ def _collect_mml_packets() -> list[dict[str, Any]]:
                     },
                     "layer_1": {
                         "question": str(l1.get("question_and_purpose", "")),
-                        "everyday_words": [str(w) for w in l1.get("everyday_words", [])],
+                        "everyday_words": [str(w) for w in raw_everyday_words],
                         "plain_answer": str(l1.get("layer_1_plain_answer", "")),
                         "answer_changing_condition": str(l1.get("answer_changing_condition", "")),
                     },
