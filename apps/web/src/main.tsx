@@ -55,6 +55,9 @@ const KnowledgeLibrary = lazy(() =>
 const PlatformBlueprint = lazy(() =>
   import("./PlatformBlueprint").then((m) => ({ default: m.PlatformBlueprint })),
 );
+const SwarmGovernancePanel = lazy(() =>
+  import("./SwarmGovernancePanel").then((m) => ({ default: m.SwarmGovernancePanel })),
+);
 
 const products = [
   {
@@ -527,6 +530,14 @@ function WorkspaceApp() {
                 <PanelBoundary name="Signal Desk Boards">
                   <Suspense fallback={<p>Loading Signal Desk boards…</p>}>
                     <SignalDeskBoards tenant={session?.tenant_id} />
+                  </Suspense>
+                </PanelBoundary>
+              </details>
+              <details className="card" style={{ marginTop: "1rem" }}>
+                <summary><strong>Swarm Governance Control Plane (ADR-265/266)</strong></summary>
+                <PanelBoundary name="Swarm Governance Control Plane">
+                  <Suspense fallback={<p>Loading Swarm Governance Control Plane…</p>}>
+                    <SwarmGovernancePanel tenant={session?.tenant_id} />
                   </Suspense>
                 </PanelBoundary>
               </details>

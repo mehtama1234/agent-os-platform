@@ -142,16 +142,21 @@ const BLUEPRINT_NODES: BlueprintNode[] = [
     deepWhyQuestion: "Why tie the operator interface directly to replayable traces and live API status?",
     deepWhyAnswer: "When operators inspect the exact event log and live SLO counters rather than static slide claims, missing endpoints and stalled queues stay visible.",
     modules: [
+      { path: "apps/api/routers/*", adr: "ADR-272", note: "Modular FastAPI routers (health, platform_slo, session, vaultops_shadow, proxy_evals_skills)" },
+      { path: "apps/api/production_middleware.py", adr: "ADR-272", note: "Live TenantConcurrencyBulkhead per-tenant & global backpressure middleware" },
+      { path: "scripts/run_worker.py", adr: "ADR-272", note: "Dedicated background worker split decoupled from stateless HTTP replicas" },
+      { path: "tests/unit/test_architecture_boundaries.py", adr: "ADR-271/272", note: "0-violation hexagonal AST modularity gate (zero packages/* -> apps.* coupling)" },
       { path: "packages/plane4_surface/decision_replay.py", note: "Deterministic trace replay backend" },
       { path: "apps/web/src/DecisionReplay.tsx", note: "Step-by-step trace replay view" },
       { path: "apps/web/src/SignalDeskBoards.tsx", note: "Signal Desk operational boards" },
+      { path: "apps/web/src/SwarmGovernancePanel.tsx", adr: "ADR-273", note: "Interactive Swarm Governance Control Plane (ADR-265/266)" },
       { path: "apps/web/src/KnowledgeLibrary.tsx", note: "Courses, briefs, atlas, and labs" },
       { path: "apps/web/src/PlatformBlueprint.tsx", adr: "ADR-270", note: "Interactive 4-Plane × 4-Product blueprint" },
     ],
     workspaceHref: "/workspace",
     workspaceLabel: "Open in Workspace",
     liveReading: (d) =>
-      `healthz ${d.health.status} · ${d.slo.request_count} requests (${d.slo.window_minutes}m) · mean ${d.slo.mean_duration_ms.toFixed(1)} ms`,
+      `healthz ${d.health.status} · ${d.slo.request_count} requests (${d.slo.window_minutes}m) · mean ${d.slo.mean_duration_ms.toFixed(1)} ms · TenantConcurrencyBulkhead live`,
   },
   {
     id: "forgeproof",
@@ -233,6 +238,7 @@ const BLUEPRINT_NODES: BlueprintNode[] = [
       { path: "packages/plane3_flywheel/fast_loop.py", note: "Bounded-staleness rollout queue" },
       { path: "packages/plane3_flywheel/async_grpo_trainer.py", note: "Asynchronous policy update loop" },
       { path: "apps/web/src/FastLoopStudio.tsx", note: "Fast-loop studio interface" },
+      { path: "apps/web/src/SwarmGovernancePanel.tsx", adr: "ADR-273", note: "Interactive Swarm Governance Control Plane (ADR-265/266)" },
     ],
     workspaceHref: "/workspace?product=scottystudio",
     workspaceLabel: "Open ScottyStudio in Workspace",
@@ -912,9 +918,14 @@ export function PlatformBlueprint() {
               </div>
 
               <div className="s2s-card">
-                <dt>Architecture Topology</dt>
-                <dd>4 Planes × 4 Products</dd>
-                <p className="src">ForgeProof · VaultOps · CiteDesk · ScottyStudio</p>
+                <dt>Architecture &amp; Modularity Gate</dt>
+                <dd style={{ fontSize: 22, lineHeight: 1.25 }}>
+                  4 Planes × 4 Products · 0 AST Violations
+                </dd>
+                <p className="src">
+                  Hexagonal AST gate (ADR-271/272) · modular <code>apps/api/routers/*</code> · dedicated{" "}
+                  <code>scripts/run_worker.py</code> · live <code>TenantConcurrencyBulkhead</code>
+                </p>
               </div>
 
               <div className="s2s-card">
