@@ -621,7 +621,7 @@ class ClosedLoopOrchestrator:
                             expires_at = datetime.fromisoformat(grant["expires_at"]) if grant else None
                         except (TypeError, ValueError, KeyError):
                             expires_at = None
-                        from apps.api.purpose_consent import purpose_grant_intent_matches
+                        from packages.plane3_flywheel.purpose_consent import purpose_grant_intent_matches
                         if (
                             grant is None
                             or not purpose_grant_intent_matches(grant)
@@ -955,7 +955,7 @@ class ClosedLoopOrchestrator:
                     expires_at = datetime.fromisoformat(grant["expires_at"]) if grant else None
                 except (TypeError, ValueError, KeyError):
                     return False
-                from apps.api.purpose_consent import purpose_grant_intent_matches
+                from packages.plane3_flywheel.purpose_consent import purpose_grant_intent_matches
                 if (
                     grant is None
                     or not purpose_grant_intent_matches(grant)

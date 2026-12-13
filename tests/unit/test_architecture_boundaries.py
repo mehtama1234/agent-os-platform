@@ -33,17 +33,8 @@ FORBIDDEN_PLANE_IMPORTS: dict[str, set[str]] = {
 }
 
 # Frozen legacy ratchet: existing packages/* -> apps.* imports may shrink, never grow.
-LEGACY_APP_IMPORT_ALLOWLIST: frozenset[str] = frozenset(
-    {
-        "packages/plane3_flywheel/closed_loop.py",
-        "packages/plane3_flywheel/evidence_verifier.py",
-        "packages/plane3_flywheel/retention.py",
-        "packages/plane3_flywheel/tito_training.py",
-        "packages/plane3_flywheel/vaultops_receipts.py",
-        "packages/products/forgeproof/pilot_cage.py",
-        "packages/products/forgeproof/training_outcomes.py",
-    }
-)
+# ADR-272: All legacy packages/* -> apps.api.* imports have been eliminated (0 remaining).
+LEGACY_APP_IMPORT_ALLOWLIST: frozenset[str] = frozenset()
 
 
 def _iter_imported_modules(py_file: Path) -> list[str]:

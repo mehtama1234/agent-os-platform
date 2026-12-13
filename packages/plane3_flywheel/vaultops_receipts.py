@@ -321,7 +321,7 @@ async def _receipt_grants_active(connection, tenant_id, payload):
     bindings = _receipt_grant_bindings(payload)
     if bindings is None:
         return None
-    from apps.api.purpose_consent import (
+    from packages.plane3_flywheel.purpose_consent import (
         purpose_consent_grants,
         purpose_consent_withdrawals,
         purpose_grant_intent_matches,
@@ -700,7 +700,7 @@ async def _lock_active_receipt_grants(
     *, require_source_family_registration: bool = True,
 ):
     """Validate and lock the exact study grants before minting a receipt."""
-    from apps.api.purpose_consent import (
+    from packages.plane3_flywheel.purpose_consent import (
         purpose_consent_grants,
         purpose_consent_withdrawals,
         purpose_grant_intent_matches,

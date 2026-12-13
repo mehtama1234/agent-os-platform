@@ -3325,3 +3325,16 @@ SHA-256-pinned Frontier trends (including
 `multi-agent-single-writer-dual-ledger-and-in-model-swarms`). No hosted API
 routes are modified; hosted `503` holds and external M4/M5 gates remain unchanged.
 
+**ADR-272 Hexagonal zero-coupling boundary completion & Zero-GPU Simulator #6 (Single-Writer vs. Parallel Swarm) (2026-12-13):**
+Completes strict hexagonal inward-only boundaries across `packages/` (zero
+`packages/* -> apps.*` coupling) and adds Zero-GPU Simulator #6
+(`sim-swarm-topology`: `Single-Writer vs. Parallel Swarm (ADR-266)`, limit
+`information`) in `apps/web/src/ZeroGpuPlayground.tsx`, grounded in Cognition
+(*Don't Build Multi-Agents* / *What's Actually Working*), Anthropic (*Multi-Agent
+Research System*), and `ADR-266` (`SingleWriterTopologyGuard`), with live
+sliders (`Parallel Agents`, `Shared-State Coupling`, `Read-Only Research Fan-Out
+Bonus`), a zero-dependency SVG chart, updated `KnowledgeLibrary.tsx` tab count
+(`Interactive Lab Playground (6)`), and Playwright E2E coverage in
+`apps/web/e2e/constellation_studio.spec.ts`. No hosted API routes are modified;
+hosted `503` holds and external M4/M5 gates remain unchanged.
+

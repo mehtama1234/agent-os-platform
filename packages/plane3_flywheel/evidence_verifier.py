@@ -25,7 +25,7 @@ from packages.core.database import (
     source_family_members,
     scottystudio_run_tombstones,
 )
-from apps.api.citedesk_evidence import (
+from packages.products.citedesk.evidence import (
     CITEDESK_EVIDENCE_VERSION,
     CiteDeskEvidenceStore,
     evidence_authorization_digest,
@@ -37,7 +37,7 @@ from packages.products.forgeproof.pilot_cage import (
     ForgeProofPilotCage,
     PROOF_SCHEMA_VERSION,
 )
-from apps.api import purpose_consent as purpose_consent_module
+from packages.plane3_flywheel import purpose_consent as purpose_consent_module
 from .trajectory_manifest import PRODUCTS, ProductEvidenceReference, TrajectoryManifest
 from .vaultops_receipts import (
     VaultOpsReceiptStore,

@@ -489,7 +489,7 @@ class ForgeProofPilotCage:
         if self.db.engine.dialect.name == "sqlite":
             # Standalone synthetic ForgeProof databases need the same exact-grant
             # withdrawal rows referenced by the deletion guard as the shared API DB.
-            from apps.api.purpose_consent import (
+            from packages.plane3_flywheel.purpose_consent import (
                 purpose_consent_grants,
                 purpose_consent_withdrawals,
             )
@@ -844,7 +844,7 @@ class ForgeProofPilotCage:
         self, tenant_id: str, row, bundle: dict, now: datetime
     ) -> bool:
         """Recheck and lock current family, grant, and bundle rows for one read."""
-        from apps.api.purpose_consent import purpose_grant_intent_matches
+        from packages.plane3_flywheel.purpose_consent import purpose_grant_intent_matches
 
         lock = " FOR SHARE" if self.db.engine.dialect.name == "postgresql" else ""
         family_id = bundle.get("source_family_id")
@@ -1163,7 +1163,7 @@ class ForgeProofPilotCage:
                         + grant_lock,
                         (tenant_id, binding["grant_id"]),
                     ).fetchone()
-                    from apps.api.purpose_consent import purpose_grant_intent_matches
+                    from packages.plane3_flywheel.purpose_consent import purpose_grant_intent_matches
                     withdrawal = conn.execute(
                         "SELECT 1 FROM purpose_consent_withdrawals "
                         "WHERE tenant_id = ? AND grant_id = ?",

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from apps.api.purpose_consent import (
+from packages.plane3_flywheel.purpose_consent import (
     purpose_consent_grants,
     purpose_consent_withdrawals,
     purpose_grant_intent_matches,
