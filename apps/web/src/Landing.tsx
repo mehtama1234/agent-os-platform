@@ -74,6 +74,8 @@ function ProductPage({ id }: { id: string }) {
         <a className="landing-brand" href="/" aria-label="Agent OS home"><i>∷</i> Agent OS</a>
         <nav aria-label="Main navigation">
           <a href="/#products">Products</a>
+          <a href="/library">Library</a>
+          <a href="/s2s">Sense-to-Silicon</a>
           <a href="/workspace">Workspace</a>
         </nav>
         <ThemeToggle />
@@ -111,8 +113,59 @@ function ProductPage({ id }: { id: string }) {
   );
 }
 
+const researchSurfaces = [
+  {
+    mark: "M",
+    category: "5 Courses · 43 Briefs",
+    title: "Course MML Studio",
+    headline: "Everyday words first, formal proofs second.",
+    description:
+      "Browse source-pinned 5-Rung Why-Ladder and 3-Layer MML briefs across CMU 11-768, Stanford CS146S, CS329A, CS329Z, and Google Cloud Advent of Agents.",
+    href: "/library?tab=briefs",
+    cta: "Open Course MML Studio",
+  },
+  {
+    mark: "A",
+    category: "95 Trends · 28 Courses",
+    title: "3-Lens Frontier Atlas",
+    headline: "Triangulate academia, frontier labs, and industry.",
+    description:
+      "Inspect 95 SHA-256-pinned trends and 461 cross-course briefs mapped across the 6 Fundamental Limits with interactive Constellation filtering.",
+    href: "/library?tab=atlas",
+    cta: "Open 3-Lens Frontier Atlas",
+  },
+  {
+    mark: "L",
+    category: "5 Simulators · 10 Laws",
+    title: "Zero-GPU Lab Playground",
+    headline: "Test the math before burning GPU hours.",
+    description:
+      "Run deterministic client-side simulators for KV-cache prefill, Pass@k vs. Pass^k, Bayes verifier ceilings, async RL, and the MFL 5× rerun trap.",
+    href: "/library?tab=playground",
+    cta: "Launch Lab Playground",
+  },
+  {
+    mark: "S",
+    category: "Live Scale Evidence",
+    title: "Sense-to-Silicon (/s2s)",
+    headline: "Trace workload economics down to the hardware.",
+    description:
+      "Inspect live scale models, latency and throughput envelopes, and verified runtime evidence directly from the platform API.",
+    href: "/s2s",
+    cta: "Open Sense-to-Silicon",
+  },
+];
+
 function LandingFooter() {
-  return <footer className="landing-footer"><a href="/">Agent OS</a><span>Evidence-first agent systems</span><a href="/workspace">Open workspace →</a></footer>;
+  return (
+    <footer className="landing-footer">
+      <a href="/">Agent OS</a>
+      <span>Evidence-first agent systems</span>
+      <a href="/library">Research Library</a>
+      <a href="/s2s">Sense-to-Silicon</a>
+      <a href="/workspace">Open workspace →</a>
+    </footer>
+  );
 }
 
 export function LandingPage() {
@@ -123,7 +176,12 @@ export function LandingPage() {
     <>
       <header className="landing-header">
         <a className="landing-brand" href="/" aria-label="Agent OS home"><i>∷</i> Agent OS</a>
-        <nav aria-label="Main navigation"><a href="#products">Products</a><a href="#approach">Approach</a></nav>
+        <nav aria-label="Main navigation">
+          <a href="#products">Products</a>
+          <a href="#research-library">Research Library</a>
+          <a href="/s2s">Sense-to-Silicon</a>
+          <a href="#approach">Approach</a>
+        </nav>
         <ThemeToggle />
       </header>
       <main>
@@ -134,6 +192,7 @@ export function LandingPage() {
             <p className="landing-lede">Agent OS connects supervised execution, verification, and source-bound learning in one workspace.</p>
             <div className="landing-actions">
               <a className="button-link" href="/workspace">Open the workspace</a>
+              <a className="text-link" href="/library">Explore Research Library →</a>
               <a className="text-link" href="#products">Explore the products ↓</a>
             </div>
             <p className="landing-note">Hosted capabilities remain gated by tenant policy, authorization, and field evidence.</p>
@@ -156,6 +215,29 @@ export function LandingPage() {
                 <p className="product-headline">{product.headline}</p>
                 <p>{product.description}</p>
                 <a href={`/products/${product.id}`} aria-label={`Explore ${product.name}`}>Explore product <span aria-hidden="true">↗</span></a>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="product-section" id="research-library" aria-labelledby="library-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">First-principles research &amp; course studio</p>
+              <h2 id="library-title">Courses, 95 frontier trends, and live Zero-GPU labs.</h2>
+            </div>
+            <span>01 — 04</span>
+          </div>
+          <div className="product-grid">
+            {researchSurfaces.map((item) => (
+              <article className="product-card" key={item.title}>
+                <div className="product-card-top">
+                  <span className="product-mark" aria-hidden="true">{item.mark}</span>
+                  <span className="product-category">{item.category}</span>
+                </div>
+                <h3>{item.title}</h3>
+                <p className="product-headline">{item.headline}</p>
+                <p>{item.description}</p>
+                <a href={item.href} aria-label={item.cta}>{item.cta} <span aria-hidden="true">↗</span></a>
               </article>
             ))}
           </div>
