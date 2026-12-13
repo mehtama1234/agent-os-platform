@@ -88,3 +88,21 @@ def test_tenant_rate_limit_enforces_429_and_exempts_probes(tmp_path, monkeypatch
         # Probes remain exempt even when client is rate-limited
         assert client.get("/healthz").status_code == 200
         assert client.get("/readyz").status_code == 200
+
+
+def test_run_api_validates_pool_scale_budget_for_multi_worker(monkeypatch):
+    from scripts.run_api import build_uvicorn_argv
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://app:secret@db:5432/agent_os")
+    monkeypatch.setenv("AGENT_WORKERS", "4")
+    monkeypatch.setenv("AGENT_DB_POOL_SIZE", "10")
+    monkeypatch.setenv("AGENT_DB_MAX_OVERFLOW", "10")
+    monkeypatch.setenv("AGENT_DB_MAX_CONNECTIONS", "100")
+    monkeypatch.setenv("AGENT_DB_RESERVED_CONNECTIONS", "10")
+    argv = build_uvicorn_argv()
+    assert "--workers" in argv and "4" in argv
+
+    # Exceeding DB max_connections fails closed before spawning workers
+    monkeypatch.setenv("AGENT_WORKERS", "8")
+    with pytest.raises(ValueError, match="exceeds"):
+        build_uvicorn_argv()

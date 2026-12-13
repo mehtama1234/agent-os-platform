@@ -62,6 +62,8 @@ services:
       AGENT_DB_MAX_OVERFLOW: ${AGENT_DB_MAX_OVERFLOW:-20}
       AGENT_RATE_LIMIT_RPM: ${AGENT_RATE_LIMIT_RPM:-600}
       AGENT_STRUCTURED_LOGS: ${AGENT_STRUCTURED_LOGS:-1}
+      AGENT_WORKERS: ${AGENT_WORKERS:-1}
+      AGENT_DISABLE_IN_PROCESS_WORKERS: ${AGENT_DISABLE_IN_PROCESS_WORKERS:-0}
     ports:
       - "127.0.0.1:${AGENT_API_PORT:-8787}:8000"
     healthcheck:
@@ -75,6 +77,31 @@ services:
         limits:
           cpus: "2.0"
           memory: 1G
+
+  worker:
+    profiles: ["worker"]
+    image: agent-os-platform:pilot
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      AGENT_ENV: ${AGENT_ENV:-staging}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to the restricted app-role URL}
+      AGENT_TENANT_KEYS: ${AGENT_TENANT_KEYS:?Set AGENT_TENANT_KEYS in .env}
+      PILOT_SLO_THRESHOLDS: ${PILOT_SLO_THRESHOLDS:-{}}
+      PILOT_SLO_ALERT_WEBHOOKS: ${PILOT_SLO_ALERT_WEBHOOKS:-{}}
+      AGENT_DB_POOL_SIZE: ${AGENT_DB_POOL_SIZE:-5}
+      AGENT_DB_MAX_OVERFLOW: ${AGENT_DB_MAX_OVERFLOW:-5}
+    command: ["python", "-m", "scripts.run_worker"]
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
 
 volumes:
   agent-os-postgres:

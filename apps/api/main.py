@@ -735,19 +735,21 @@ def create_app(url=None, access=None):
         recovery_worker = None
         telemetry_retention_worker = None
         slo_alert_worker = None
+        in_process_workers_enabled = os.getenv("AGENT_DISABLE_IN_PROCESS_WORKERS", "").strip().lower() not in {"1", "true", "yes"}
         if (
-            runtime.environment in {"staging", "production"}
+            in_process_workers_enabled
+            and runtime.environment in {"staging", "production"}
             and tokens
             and vaultops_writes.live_recovery_provider_ready()
         ):
             recovery_worker = asyncio.create_task(
                 vaultops_writes.run_outbox_worker(tokens.keys(), controls=write_controls)
             )
-        if runtime.environment in {"staging", "production"} and tokens:
+        if in_process_workers_enabled and runtime.environment in {"staging", "production"} and tokens:
             telemetry_retention_worker = asyncio.create_task(
                 service_telemetry.run_retention_worker(list(tokens.keys()))
             )
-        if runtime.environment in {"staging", "production"} and (
+        if in_process_workers_enabled and runtime.environment in {"staging", "production"} and (
             set(slo_thresholds) & set(slo_alert_webhooks)
         ):
             slo_alert_worker = asyncio.create_task(slo_alert_dispatcher.run_worker())
@@ -2451,20 +2453,18 @@ def create_app(url=None, access=None):
             )
         return registration
 
-    @app.get(
-        "/v1/platform/slo",
-        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
-    )
-    async def read_service_slo(
-        window_minutes: int = Query(default=60, ge=1, le=1440),
-        owner=Depends(tenant),
-    ):
-        snapshot = await service_telemetry.snapshot(owner, window_minutes=window_minutes)
-        snapshot["alert_evaluation"] = evaluate_slo(
-            snapshot, slo_thresholds.get(owner, {})
+    from apps.api.routers.platform_slo import build_platform_slo_router
+
+    app.include_router(
+        build_platform_slo_router(
+            tenant=tenant,
+            service_telemetry=service_telemetry,
+            evaluate_slo=evaluate_slo,
+            slo_thresholds=slo_thresholds,
+            slo_alert_dispatcher=slo_alert_dispatcher,
+            cache_control_header=CACHE_CONTROL_NO_STORE_HEADER,
         )
-        snapshot["alert_delivery"] = await slo_alert_dispatcher.delivery_status(owner)
-        return snapshot
+    )
 
     async def load(owner, key, *, run=True):
         row = await journal.load(owner, key)
@@ -3173,139 +3173,30 @@ def create_app(url=None, access=None):
             {"detail": "Run changed. Refresh before retrying."}, status_code=409
         )
 
-    @app.get(
-        "/v1/session",
-        response_model=SessionResponse,
-        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
-    )
-    async def session(request: Request, response: Response, owner=Depends(identify)):
-        response.headers["Cache-Control"] = "no-store"
-        result = {"tenant_id": owner, "model_id": policy.model_id}
-        if getattr(request.state, "blind_reviewer", False):
-            return dict(
-                **result,
-                operator=request.state.operator,
-                study_role="reviewer",
-                skills=[],
-                can_manage_governance=False,
-            )
-        catalog, _, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
-        result["skills"] = [
-            dict(
-                slug=skill.slug,
-                name=skill.name,
-                description=skill.description,
-                sha256=fingerprint(skill),
-            )
-            for skill in catalog.values()
-        ]
-        if operator := getattr(request.state, "operator", None):
-            result["operator"] = operator
-            if blind_reviewers.get(owner):
-                result["study_role"] = "coordinator"
-            result["can_manage_routing"] = operator in managers.get(owner, [])
-            result["can_manage_governance"] = operator in purpose_grantors.get(owner, [])
-        return result
+    from apps.api.routers.session import build_session_router
+    from apps.api.routers.vaultops_shadow import build_vaultops_shadow_router
 
-    pilot_responses = {
-        200: {
-            "headers": {
-                "Cache-Control": {"schema": {"type": "string", "const": "no-store"}}
-            }
-        },
-        401: {"model": PilotError, "description": "Tenant credential required."},
-        503: {
-            "model": PilotError,
-            "description": "Hosted data-purpose operation is disabled until purpose-specific consent is enforced",
-        },
-    }
-    snapshot_responses = {
-        **pilot_responses,
-        403: {
-            "model": PilotError,
-            "description": "Export tenant or operator attribution differs from the credential.",
-        },
-    }
-
-    @app.post(
-        "/v1/vaultops/shadow/reconcile",
-        response_model=ShadowReport,
-        summary="Reconcile support and billing exports",
-        responses=snapshot_responses,
-    )
-    async def shadow(body: ShadowInput, response: Response, owner=Depends(tenant)):
-        """Compare one current row per merchant and source ID as of its export time.
-        Both exports must belong to the caller's tenant. Scoring uses the latest
-        assessment for identical evidence. The source records remain read-only.
-        """
-        response.headers["Cache-Control"] = "no-store"
-        return await reviews.report(owner, body)
-
-    @app.post(
-        "/v1/vaultops/shadow/cases/{case_id}/decisions",
-        response_model=ReviewEntry,
-        summary="Append an operator decision",
-        responses={
-            **snapshot_responses,
-            404: {
-                "model": PilotError,
-                "description": "Case absent from the supplied import.",
-            },
-            409: {
-                "model": PilotError,
-                "description": "Stale evidence, conflicting revision, or missing routing assessment for a match.",
-            },
-        },
-    )
-    async def record_decision(
-        case_id: str,
-        body: Decision,
-        request: Request,
-        response: Response,
-        owner=Depends(tenant),
-    ):
-        """Use the current case ID, evidence hash and revision from reconciliation.
-        An exact retry returns the original entry. This appends only to the tenant audit journal.
-        """
-        response.headers["Cache-Control"] = "no-store"
-        operator = getattr(request.state, "operator", None)
-        if operator and body.operator != operator:
-            raise HTTPException(
-                403, "Operator does not match the authenticated credential"
-            )
-        return await reviews.record(owner, case_id, body, authenticated=bool(operator))
-
-    @app.get(
-        "/v1/vaultops/shadow/audit",
-        response_model=ReviewHistory,
-        summary="Read the tenant decision history",
-        responses=pilot_responses,
-    )
-    async def audit(
-        response: Response,
-        case_id: str | None = None,
-        before: int | None = None,
-        owner=Depends(tenant),
-    ):
-        """Return up to 50 entries, newest first. Pass next_before as before to read the next page."""
-        response.headers["Cache-Control"] = "no-store"
-        return await reviews.history(owner, case_id, before)
-
-    @app.post(
-        "/v1/session",
-        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
-    )
-    def login(response: Response, request: Request, owner=Depends(identify)):
-        response.headers["Cache-Control"] = "no-store"
-        credential = request.headers.get("authorization", "").removeprefix("Bearer ")
-        response.set_cookie(
-            "agent_session",
-            credential,
-            httponly=True,
-            samesite="strict",
-            secure=request.url.scheme == "https",
+    app.include_router(
+        build_session_router(
+            identify=identify,
+            journal=journal,
+            root=ROOT,
+            policy=policy,
+            tenant_catalog=tenant_catalog,
+            fingerprint=fingerprint,
+            blind_reviewers=blind_reviewers,
+            managers=managers,
+            purpose_grantors=purpose_grantors,
+            session_response_model=SessionResponse,
+            cache_control_header=CACHE_CONTROL_NO_STORE_HEADER,
         )
-        return {"tenant_id": owner}
+    )
+    app.include_router(
+        build_vaultops_shadow_router(
+            tenant=tenant,
+            reviews=reviews,
+        )
+    )
 
     @app.post(
         "/v1/runs",
@@ -3556,84 +3447,30 @@ def create_app(url=None, access=None):
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
 
-    @app.post(
-        "/v1/proxy/execute",
-        responses={
-            **hosted_sensitive_purpose_response,
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-        },
-    )
-    async def proxy(
-        body: ProxyCall, x_run_token: str = Header(), x_tenant_id: str = Header()
-    ):
-        _, doc = await load(x_tenant_id, body.run_id)
-        return execute_preview(doc, x_run_token, body)
+    from apps.api.routers.proxy_evals_skills import build_proxy_evals_skills_router
 
-    @app.post(
-        "/v1/evals/score",
-        responses={
-            **hosted_sensitive_purpose_response,
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-        },
-    )
-    def score(body: EvaluationRequest, response: Response, owner=Depends(tenant)):
-        payload, binding = authorize_evaluation_request(
-            owner, body, response, purpose_consents
+    app.include_router(
+        build_proxy_evals_skills_router(
+            tenant=tenant,
+            load=load,
+            execute_preview=execute_preview,
+            authorize_evaluation_request=authorize_evaluation_request,
+            purpose_consents=purpose_consents,
+            score_macro_mcc=score_macro_mcc,
+            products=PRODUCTS,
+            journal=journal,
+            root=ROOT,
+            policy=policy,
+            tenant_catalog=tenant_catalog,
+            ablate=ablate,
+            apply_trigger_gate=apply_trigger_gate,
+            proxy_call_model=ProxyCall,
+            evaluation_request_model=EvaluationRequest,
+            ablation_model=Ablation,
+            hosted_sensitive_purpose_response=hosted_sensitive_purpose_response,
+            cache_control_header=CACHE_CONTROL_NO_STORE_HEADER,
         )
-        try:
-            report = score_macro_mcc(**payload)
-            report.update(binding)
-            return report
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-
-    @app.post(
-        "/v1/skills/ablate",
-        responses={
-            **hosted_sensitive_purpose_response,
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-        },
     )
-    async def ablation(
-        response: Response,
-        body: Ablation | None = None,
-        owner=Depends(tenant),
-    ):
-        response.headers["Cache-Control"] = "no-store"
-        binding = None
-        if body is not None:
-            payload, binding = authorize_evaluation_request(
-                owner, body, response, purpose_consents
-            )
-            body = Ablation.model_validate(payload)
-        if body is None:
-            fx = PRODUCTS["scottystudio"][0].fixture()
-            baseline = fx["rubber_stamp_predictions"]
-            body = Ablation(
-                families=fx["eval_families"],
-                terminal_family=fx["terminal_family"],
-                ground_truth=fx["ground_truth"],
-                predictions=baseline,
-                candidate=baseline,
-            )
-        catalog, _, _ = await tenant_catalog(journal, owner, ROOT / "skills", policy)
-        skill = catalog.get(body.skill_slug)
-        if skill is None:
-            raise HTTPException(422, "Unknown skill")
-        try:
-            report = ablate(
-                body.families,
-                body.terminal_family,
-                body.ground_truth,
-                body.predictions,
-                body.candidate,
-            )
-            result = apply_trigger_gate(report, skill)
-            if binding is not None:
-                result.update(binding)
-            return result
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
 
     @app.post(
         "/v1/rl/tito-training-sources",
