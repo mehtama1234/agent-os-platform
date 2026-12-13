@@ -183,6 +183,9 @@ function Chrome({ current, children }: { current: "model" | "evidence"; children
             <li><a href="/s2s">Scale model</a></li>
             <li><a href="/s2s/evidence">Evidence</a></li>
             <li><a href="/s2s/fonts/OFL-Fraunces.txt">Font licences (OFL)</a></li>
+            <li><a href="https://mehtama1234.github.io/stanford-cs146s-modern-software-dev-concepts-research/s2s/index.html" target="_blank" rel="noopener">ForgeOS S2S ↗</a></li>
+            <li><a href="https://mehtama1234.github.io/stanford-cs329a-self-improving-ai-agents-concepts-research/s2s/index.html" target="_blank" rel="noopener">VeriLoopOS S2S ↗</a></li>
+            <li><a href="https://mehtama1234.github.io/frontier-signal-atlas/s2s/index.html" target="_blank" rel="noopener">Signal Atlas S2S ↗</a></li>
           </ul>
         </div>
       </footer>
