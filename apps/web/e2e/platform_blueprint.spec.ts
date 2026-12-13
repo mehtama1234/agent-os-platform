@@ -72,6 +72,34 @@ for (const width of [1440, 390]) {
     // 69 held ops honesty disclosure
     await expect(page.getByText(/69 of 101 ops held/i).first()).toBeVisible();
 
+    // Section 4 — Verified Swarm Runtime Proof Sheet (DWG AOS-SWM-01)
+    const swarmProofSection = page.locator('section[aria-labelledby="plt-swarm-proof"]');
+    await expect(swarmProofSection).toBeVisible();
+    await expect(
+      swarmProofSection.getByRole("img", { name: /Title block DWG AOS-SWM-01/ }),
+    ).toBeVisible();
+    await expect(swarmProofSection).toContainText("3 / 3 Deterministic Swarm Scenarios Verified");
+    await expect(swarmProofSection).toContainText("repository_local_only");
+
+    const scenarioCards = swarmProofSection.locator("[data-scenario-id]");
+    await expect(scenarioCards).toHaveCount(3);
+    for (let i = 0; i < 3; i += 1) {
+      await expect(scenarioCards.nth(i)).toBeVisible();
+      await expect(scenarioCards.nth(i)).toContainText(/bundle_sha256/i);
+    }
+
+    const controlPlaneLink = swarmProofSection.getByRole("link", {
+      name: /Open Swarm Governance Control Plane/i,
+    });
+    await expect(controlPlaneLink).toBeVisible();
+    await expect(controlPlaneLink).toHaveAttribute("href", "/workspace?product=scottystudio");
+
+    const simulatorLink = swarmProofSection.getByRole("link", {
+      name: /Open Zero-GPU Swarm Simulator/i,
+    });
+    await expect(simulatorLink).toBeVisible();
+    await expect(simulatorLink).toHaveAttribute("href", "/library?tab=playground");
+
     // Zero horizontal overflow
     const hasNoOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

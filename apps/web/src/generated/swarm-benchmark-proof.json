@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "evidence_class": "repository_local_only",
+  "external_m5_acceptance": "not_established",
+  "scenario_count": 3,
+  "all_invariants_verified": true,
+  "scenarios": [
+    {
+      "id": "mfl_rerun_trap_escape",
+      "title": "MFL Rerun Trap Escape via Forced Structural Pivot",
+      "invariant": "Stalled same-family reruns trip AntiRerunPivotGuard, triggering an outer-loop TaskLedger replan and allowing a fresh-context Recipe B pivot to pass the stage gate.",
+      "expected_status": "passed",
+      "bundle": {
+        "run_id": "mfl_rerun_trap_escape",
+        "status": "passed",
+        "total_steps": 4,
+        "forced_pivots_triggered": 1,
+        "rerun_to_pivot_ratio": 2.0,
+        "blocked_parallel_writers": 0,
+        "blocked_contaminated_reviewers": 0,
+        "facts_promoted_count": 1,
+        "task_ledger_revision": 2,
+        "stage_gate_passed": true,
+        "failed_floors": {},
+        "evidence_class": "repository_local_only",
+        "bundle_sha256": "2bd0e7d9b9359d5995afad0e4f0133a5d42aefe9d89fa51ae5f97c9a325f774b"
+      }
+    },
+    {
+      "id": "single_writer_containment",
+      "title": "Single-Writer / Multi-Reader / Clean-Review Topology Containment",
+      "invariant": "SingleWriterTopologyGuard admits 1 writer, 2 parallel read-only researchers, and 1 clean-context reviewer while deterministically blocking a 2nd concurrent writer and a context-contaminated reviewer.",
+      "expected_status": "passed",
+      "bundle": {
+        "run_id": "single_writer_containment",
+        "status": "passed",
+        "total_steps": 1,
+        "forced_pivots_triggered": 0,
+        "rerun_to_pivot_ratio": 0.0,
+        "blocked_parallel_writers": 1,
+        "blocked_contaminated_reviewers": 1,
+        "facts_promoted_count": 1,
+        "task_ledger_revision": 1,
+        "stage_gate_passed": true,
+        "failed_floors": {},
+        "evidence_class": "repository_local_only",
+        "bundle_sha256": "2f5594e5fc7d8b43932f5198682321e0c924d11f4193c1e69c52f48ad5ec492d"
+      }
+    },
+    {
+      "id": "silent_zero_stage_gate",
+      "title": "Silent-Zero Capability Collapse Rejection at Stage Gate",
+      "invariant": "ChainOfEnvironmentsGate rejects a high-aggregate checkpoint (math=0.82) when any required capability floor collapses (terminal=0.0 < 0.05).",
+      "expected_status": "blocked_stage_gate",
+      "bundle": {
+        "run_id": "silent_zero_stage_gate",
+        "status": "blocked_stage_gate",
+        "total_steps": 1,
+        "forced_pivots_triggered": 0,
+        "rerun_to_pivot_ratio": 0.0,
+        "blocked_parallel_writers": 0,
+        "blocked_contaminated_reviewers": 0,
+        "facts_promoted_count": 0,
+        "task_ledger_revision": 1,
+        "stage_gate_passed": false,
+        "failed_floors": {
+          "terminal": [
+            0.0,
+            0.05
+          ]
+        },
+        "evidence_class": "repository_local_only",
+        "bundle_sha256": "19caca2e7bc33467bcb7380139466e22d4b3d928c1421ac981bf5a18788af454"
+      }
+    }
+  ],
+  "suite_sha256": "6555c88da0de31c9f00ea4610945353727918f24df2bebab81a0c264ea51d5ce"
+}
