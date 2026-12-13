@@ -43,7 +43,7 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await expect(trendSearch).toBeVisible();
   await trendSearch.fill("sandbox");
 
-  // Wave 2: Interactive Lab Playground (5)
+  // Wave 2: Interactive Lab Playground (6)
   const playgroundTab = page.getByRole("tab", {
     name: "Interactive Lab Playground",
     exact: false,
@@ -69,6 +69,13 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await mflPivotTab.click();
   await expect(
     page.getByRole("img", { name: "5x Rerun Trap vs Forced-Pivot Trajectory Chart" }),
+  ).toBeVisible();
+
+  const swarmTopologyTab = page.getByRole("tab", { name: /Single-Writer vs\. Parallel Swarm/i });
+  await expect(swarmTopologyTab).toBeVisible();
+  await swarmTopologyTab.click();
+  await expect(
+    page.getByRole("img", { name: "Single-Writer vs Parallel-Writer Swarm Reliability Chart" }),
   ).toBeVisible();
 
   // Wave 3: Active Mastery Studio

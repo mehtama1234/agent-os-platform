@@ -83,7 +83,7 @@ RETENTION_GUARD_CONTRACTS = {
         "set(completed).isdisjoint(failed)",
         "lists_valid = cleanup_component_lists_valid(completed, failed)",
     ),
-    "apps/api/purpose_consent.py": (
+    "packages/plane3_flywheel/purpose_consent.py": (
         "cleanup_event_timestamps_valid(event_report)",
         "cleanup_component_lists_valid(completed, failed)",
         "def cleanup_attempt_history_truncated(",
@@ -162,7 +162,7 @@ RETENTION_GUARD_CONTRACTS = {
     ),
 }
 COMPARE_AND_DELETE_CONTRACTS = {
-    "apps/api/purpose_consent.py": (
+    "packages/plane3_flywheel/purpose_consent.py": (
         'DELETE FROM purpose_consent_uses WHERE tenant_id = ? AND use_id = ? ',
         'AND snapshot_sha256 = ? AND retention_until = ? AND retention_until <= ?',
         'if result.rowcount == 1:',
@@ -489,7 +489,7 @@ def _purpose_use_operation_findings() -> list[str]:
         return ["purpose-use operation/purpose registry differs from the reviewed contract"]
     findings = []
     observed = set()
-    for root in (ROOT / "apps/api", ROOT / "packages/plane3_flywheel"):
+    for root in (ROOT / "apps/api", ROOT / "packages/plane3_flywheel", ROOT / "packages/products"):
         for path in sorted(root.rglob("*.py")):
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8"))

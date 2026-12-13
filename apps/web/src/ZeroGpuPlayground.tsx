@@ -7,7 +7,8 @@ export type SimulatorTabId =
   | "sim-pass-k"
   | "sim-bayes-verifier"
   | "sim-async-rl"
-  | "sim-mfl-pivot-trap";
+  | "sim-mfl-pivot-trap"
+  | "sim-swarm-topology";
 
 interface SimulatorTabDef {
   id: SimulatorTabId;
@@ -57,6 +58,14 @@ const SIMULATOR_TABS: readonly SimulatorTabDef[] = [
     limit: "sample_support",
     summary:
       "Grounded in Mini-Frontier-Lab (arXiv:2612.17333v1): compare unchecked 5:1 local-tweak hill-climbing (<50% Frontier gap closed) against ADR-265 fresh-context forced-pivot governing.",
+  },
+  {
+    id: "sim-swarm-topology",
+    label: "Single-Writer vs. Parallel Swarm (ADR-266)",
+    shortLabel: "Swarm Topology",
+    limit: "information",
+    summary:
+      "Grounded in Cognition (Don't Build Multi-Agents / What's Actually Working), Anthropic (Multi-Agent Research System), and ADR-266 SingleWriterTopologyGuard: contrast parallel-writer assumption collisions against serialized single-writer execution with parallel read-only scouts.",
   },
 ];
 
@@ -347,6 +356,11 @@ export function ZeroGpuPlayground() {
   const [patienceCap, setPatienceCap] = useState<number>(2);
   const [experimentBudget, setExperimentBudget] = useState<number>(16);
 
+  // 6. Single-Writer vs. Parallel Swarm (ADR-266) state
+  const [parallelAgents, setParallelAgents] = useState<number>(6);
+  const [sharedCoupling, setSharedCoupling] = useState<number>(0.35);
+  const [fanOutBonus, setFanOutBonus] = useState<number>(0.2);
+
   const activeMeta = useMemo(
     () => SIMULATOR_TABS.find((t) => t.id === activeTab) ?? SIMULATOR_TABS[0],
     [activeTab],
@@ -542,6 +556,41 @@ export function ZeroGpuPlayground() {
       forcedPivotCount,
     };
   }, [rerunPivotRatio, patienceCap, experimentBudget]);
+
+  // --- Simulator 6 Math: Single-Writer vs. Parallel-Writer Swarm (ADR-266) ---
+  const swarmData = useMemo(() => {
+    const points: {
+      agents: number;
+      parallelWriterPct: number;
+      singleWriterPct: number;
+    }[] = [];
+
+    for (let n = 1; n <= parallelAgents; n += 1) {
+      const parallelWriterPct = Math.pow(1 - sharedCoupling, (n - 1) * 0.65) * 100;
+      const singleWriterPct = Math.min(96, 62 + fanOutBonus * 100 * Math.log(n));
+      points.push({
+        agents: n,
+        parallelWriterPct,
+        singleWriterPct,
+      });
+    }
+
+    const last = points[points.length - 1] ?? {
+      agents: 1,
+      parallelWriterPct: 100,
+      singleWriterPct: 62,
+    };
+    const writeConflictFailurePct = Math.max(0, 100 - last.parallelWriterPct);
+    const netTopologyAdvantagePp = last.singleWriterPct - last.parallelWriterPct;
+
+    return {
+      points,
+      parallelWriterPct: last.parallelWriterPct,
+      singleWriterPct: last.singleWriterPct,
+      writeConflictFailurePct,
+      netTopologyAdvantagePp,
+    };
+  }, [parallelAgents, sharedCoupling, fanOutBonus]);
 
   return (
     <section className="zgp-root" aria-label="Interactive Zero-GPU Lab Playground">
@@ -1199,9 +1248,163 @@ export function ZeroGpuPlayground() {
         </div>
       )}
 
+      {/* TAB 6: Single-Writer vs. Parallel Swarm (ADR-266) */}
+      {activeTab === "sim-swarm-topology" && (
+        <div
+          id="sim-swarm-topology"
+          role="tabpanel"
+          aria-labelledby="tab-sim-swarm-topology"
+          className="zgp-panel"
+        >
+          <div className="zgp-controls">
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="swarm-agents-slider">Parallel Agents (N)</label>
+                <span className="zgp-value">{parallelAgents} agents</span>
+              </div>
+              <input
+                id="swarm-agents-slider"
+                className="zgp-range"
+                type="range"
+                min={2}
+                max={12}
+                step={1}
+                value={parallelAgents}
+                onChange={(e) => setParallelAgents(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>2</span>
+                <span>default: 6</span>
+                <span>12</span>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="swarm-coupling-slider">Shared-State Coupling</label>
+                <span className="zgp-value">{sharedCoupling.toFixed(2)}</span>
+              </div>
+              <input
+                id="swarm-coupling-slider"
+                className="zgp-range"
+                type="range"
+                min={0.1}
+                max={0.9}
+                step={0.05}
+                value={sharedCoupling}
+                onChange={(e) => setSharedCoupling(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>0.10 (loose)</span>
+                <span>0.90 (tight)</span>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="swarm-bonus-slider">Read-Only Research Fan-Out Bonus</label>
+                <span className="zgp-value">{fanOutBonus.toFixed(2)}</span>
+              </div>
+              <input
+                id="swarm-bonus-slider"
+                className="zgp-range"
+                type="range"
+                min={0.05}
+                max={0.4}
+                step={0.05}
+                value={fanOutBonus}
+                onChange={(e) => setFanOutBonus(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>0.05</span>
+                <span>0.40</span>
+              </div>
+            </div>
+
+            <div className="zgp-metrics">
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Parallel-Writer Coherent Delivery (%)</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {swarmData.parallelWriterPct.toFixed(1)}%
+                </span>
+                <span className="zgp-metric-note">
+                  Decays via conflicting implicit write assumptions
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Single-Writer + Multi-Reader Delivery (%)</span>
+                <span className="zgp-metric-value">
+                  {swarmData.singleWriterPct.toFixed(1)}%
+                </span>
+                <span className="zgp-metric-note">
+                  0% write-conflict corruption · read-only scouts fan out
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Write-Conflict Failure Rate (%)</span>
+                <span className="zgp-metric-value">
+                  {swarmData.writeConflictFailurePct.toFixed(1)}%
+                </span>
+                <span className="zgp-metric-note">
+                  Parallel-writer collision loss at N = {parallelAgents}
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Net Topology Advantage (+pp)</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {swarmData.netTopologyAdvantagePp >= 0 ? "+" : ""}
+                  {swarmData.netTopologyAdvantagePp.toFixed(1)} pp
+                </span>
+                <span className="zgp-metric-note">
+                  ADR-266 SingleWriterTopologyGuard lift over parallel writers
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="zgp-chart-box">
+            <div className="zgp-chart-head">
+              <h3 className="zgp-chart-title">
+                Coherent Delivery: Single-Writer + Read-Only Scouts vs. Parallel-Writer Swarm
+              </h3>
+              <div className="zgp-legend">
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--ink)" }} />
+                  Single-Writer + Parallel Read-Only (ADR-266)
+                </span>
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--accent)" }} />
+                  Parallel-Writer Swarm
+                </span>
+              </div>
+            </div>
+            <div className="zgp-svg-wrap">
+              <SwarmTopologyChart
+                points={swarmData.points}
+                sharedCoupling={sharedCoupling}
+                fanOutBonus={fanOutBonus}
+              />
+            </div>
+            <p className="zgp-callout">
+              Grounded in Cognition (<em>Don&apos;t Build Multi-Agents</em> /{" "}
+              <em>What&apos;s Actually Working</em>), Anthropic (
+              <em>Multi-Agent Research System</em>), and ADR-266{" "}
+              <code>SingleWriterTopologyGuard</code>: at N = {parallelAgents} agents and{" "}
+              {sharedCoupling.toFixed(2)} shared-state coupling, parallel writers drop to{" "}
+              {swarmData.parallelWriterPct.toFixed(1)}% coherent delivery (
+              {swarmData.writeConflictFailurePct.toFixed(1)}% write-conflict failure), while
+              serializing writes behind one owner with parallel read-only scouts reaches{" "}
+              {swarmData.singleWriterPct.toFixed(1)}% (0% write-conflict corruption,{" "}
+              {swarmData.netTopologyAdvantagePp >= 0 ? "+" : ""}
+              {swarmData.netTopologyAdvantagePp.toFixed(1)} pp).
+            </p>
+          </div>
+        </div>
+      )}
+
       <footer className="zgp-footer" aria-label="ADR-238 Honesty Disclosure">
         <span>
-          <strong>ADR-238 Honesty Note:</strong> All five curves are deterministic client-side
+          <strong>ADR-238 Honesty Note:</strong> All six curves are deterministic client-side
           mathematical models (<code>repository_local_only</code>), not external production
           benchmarks. Active limit: <code>{activeMeta.limit}</code>.
         </span>
@@ -1850,4 +2053,175 @@ function MflPivotTrapChart({
     </svg>
   );
 }
+
+function SwarmTopologyChart({
+  points,
+  sharedCoupling,
+  fanOutBonus,
+}: {
+  points: { agents: number; parallelWriterPct: number; singleWriterPct: number }[];
+  sharedCoupling: number;
+  fanOutBonus: number;
+}) {
+  const W = 540;
+  const H = 240;
+  const padL = 48;
+  const padR = 18;
+  const padT = 22;
+  const padB = 34;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const maxN = Math.max(2, points[points.length - 1]?.agents ?? 2);
+
+  const xOf = (n: number) => padL + ((n - 1) / (maxN - 1)) * innerW;
+  const yOf = (pct: number) => padT + innerH - (Math.min(100, Math.max(0, pct)) / 100) * innerH;
+
+  const singlePath = points
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"} ${xOf(p.agents).toFixed(1)} ${yOf(p.singleWriterPct).toFixed(1)}`,
+    )
+    .join(" ");
+  const parallelPath = points
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"} ${xOf(p.agents).toFixed(1)} ${yOf(p.parallelWriterPct).toFixed(1)}`,
+    )
+    .join(" ");
+  const bandPath =
+    points.length > 1
+      ? `${singlePath} ${[...points]
+          .reverse()
+          .map((p) => `L ${xOf(p.agents).toFixed(1)} ${yOf(p.parallelWriterPct).toFixed(1)}`)
+          .join(" ")} Z`
+      : "";
+
+  const last = points[points.length - 1];
+  const yTicks = [0, 25, 50, 75, 100];
+
+  return (
+    <svg
+      className="zgp-svg"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="Single-Writer vs Parallel-Writer Swarm Reliability Chart"
+    >
+      <title>
+        Single-Writer + Read-Only Scouts (bonus {fanOutBonus.toFixed(2)}) vs Parallel-Writer Swarm
+        (coupling {sharedCoupling.toFixed(2)}) across N = 1..{maxN} agents
+      </title>
+
+      {yTicks.map((pct) => {
+        const y = yOf(pct);
+        return (
+          <g key={pct}>
+            <line
+              x1={padL}
+              x2={W - padR}
+              y1={y}
+              y2={y}
+              stroke="var(--line)"
+              strokeDasharray="3 3"
+            />
+            <text
+              x={padL - 8}
+              y={y + 4}
+              textAnchor="end"
+              fontSize="10"
+              fill="var(--muted)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {pct}%
+            </text>
+          </g>
+        );
+      })}
+      <line x1={padL} x2={W - padR} y1={padT + innerH} y2={padT + innerH} stroke="var(--muted)" />
+      <line x1={padL} x2={padL} y1={padT} y2={padT + innerH} stroke="var(--muted)" />
+
+      {/* 96% read-only saturation cap reference */}
+      <line
+        x1={padL}
+        x2={W - padR}
+        y1={yOf(96)}
+        y2={yOf(96)}
+        stroke="var(--ink)"
+        strokeWidth={1.2}
+        strokeDasharray="5 4"
+        strokeOpacity={0.55}
+      />
+      <text
+        x={W - padR - 4}
+        y={padT - 6}
+        textAnchor="end"
+        fontSize="10"
+        fontWeight="700"
+        fill="var(--ink)"
+        fontFamily="ui-monospace, monospace"
+      >
+        Read-Only Ceiling (96%)
+      </text>
+
+      {/* Shaded topology divergence band */}
+      {bandPath && <path d={bandPath} fill="var(--accent)" fillOpacity={0.12} />}
+
+      {/* Trajectory curves */}
+      {points.length > 1 && (
+        <>
+          <path d={parallelPath} fill="none" stroke="var(--accent)" strokeWidth={2.8} />
+          <path d={singlePath} fill="none" stroke="var(--ink)" strokeWidth={3} />
+        </>
+      )}
+
+      {/* Data nodes & endpoint gap indicator */}
+      {points.map((p) => (
+        <g key={p.agents}>
+          <circle cx={xOf(p.agents)} cy={yOf(p.singleWriterPct)} r={2.6} fill="var(--ink)" />
+          <circle cx={xOf(p.agents)} cy={yOf(p.parallelWriterPct)} r={2.6} fill="var(--accent)" />
+        </g>
+      ))}
+
+      {last && (
+        <>
+          <line
+            x1={xOf(last.agents)}
+            x2={xOf(last.agents)}
+            y1={yOf(last.singleWriterPct)}
+            y2={yOf(last.parallelWriterPct)}
+            stroke="var(--accent)"
+            strokeDasharray="4 3"
+          />
+          <circle cx={xOf(last.agents)} cy={yOf(last.singleWriterPct)} r={4.5} fill="var(--ink)" />
+          <circle
+            cx={xOf(last.agents)}
+            cy={yOf(last.parallelWriterPct)}
+            r={4.5}
+            fill="var(--accent)"
+          />
+        </>
+      )}
+
+      <text
+        x={padL}
+        y={H - 10}
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        N = 1
+      </text>
+      <text
+        x={W - padR}
+        y={H - 10}
+        textAnchor="end"
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        N = {maxN} agents
+      </text>
+    </svg>
+  );
+}
+
 

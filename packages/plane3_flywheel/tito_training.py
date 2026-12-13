@@ -447,7 +447,7 @@ def resolve_vaultops_finance_outcome(
     blind_reviewers: dict[str, list[str]],
 ) -> dict | None:
     """Resolve a current independent VaultOps receipt inside a caller transaction."""
-    from apps.api.purpose_consent import (
+    from packages.plane3_flywheel.purpose_consent import (
         purpose_consent_grants,
         purpose_consent_withdrawals,
         purpose_grant_intent_matches,
@@ -662,7 +662,7 @@ class TitoTrainingSourceStore:
             # transaction. Grant withdrawal and family withdrawal lock these
             # same identity rows, so either registration commits first and the
             # withdrawal cleanup sees it, or registration observes withdrawal.
-            from apps.api.purpose_consent import (
+            from packages.plane3_flywheel.purpose_consent import (
                 purpose_consent_grants,
                 purpose_consent_withdrawals,
                 purpose_grant_intent_matches,
@@ -943,7 +943,7 @@ class TitoTrainingSourceStore:
             ],
         })).hexdigest()
 
-        from apps.api.purpose_consent import (
+        from packages.plane3_flywheel.purpose_consent import (
             purpose_consent_grants,
             purpose_consent_uses,
             purpose_consent_withdrawals,
@@ -1351,7 +1351,7 @@ class TitoTrainingSourceStore:
                 return False
         with self.database.connect(manifest.tenant_id) as connection:
             if verify_outcome_in_transaction is not None:
-                from apps.api.purpose_consent import (
+                from packages.plane3_flywheel.purpose_consent import (
                     purpose_consent_grants,
                     purpose_consent_withdrawals,
                     purpose_grant_intent_matches,

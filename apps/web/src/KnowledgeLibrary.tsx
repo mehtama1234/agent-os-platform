@@ -1091,7 +1091,7 @@ export function KnowledgeLibrary() {
             className="kl-tab"
             onClick={() => setStudioTab("playground")}
           >
-            Interactive Lab Playground (5)
+            Interactive Lab Playground (6)
           </button>
           <button
             type="button"
