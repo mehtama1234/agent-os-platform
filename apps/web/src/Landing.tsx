@@ -161,6 +161,7 @@ function LandingFooter() {
     <footer className="landing-footer">
       <a href="/">Agent OS</a>
       <span>Evidence-first agent systems</span>
+      <a href="/platform">Platform Blueprint</a>
       <a href="/library">Research Library</a>
       <a href="/s2s">Sense-to-Silicon</a>
       <a href="/workspace">Open workspace →</a>
@@ -178,6 +179,7 @@ export function LandingPage() {
         <a className="landing-brand" href="/" aria-label="Agent OS home"><i>∷</i> Agent OS</a>
         <nav aria-label="Main navigation">
           <a href="#products">Products</a>
+          <a href="/platform">Platform Blueprint</a>
           <a href="#research-library">Research Library</a>
           <a href="/s2s">Sense-to-Silicon</a>
           <a href="#approach">Approach</a>

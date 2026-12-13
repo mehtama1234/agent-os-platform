@@ -169,6 +169,8 @@ function Chrome({ current, children }: { current: "model" | "evidence"; children
             <ul className="s2s-nav">
               <li><a href="/s2s" aria-current={current === "model" ? "page" : undefined}>Scale model</a></li>
               <li><a href="/s2s/evidence" aria-current={current === "evidence" ? "page" : undefined}>Evidence</a></li>
+              <li><a href="/platform">Platform Blueprint</a></li>
+              <li><a href="/library">Library</a></li>
               <li><a href="/">Platform home</a></li>
               <li><a href="/workspace">Workspace</a></li>
             </ul>
