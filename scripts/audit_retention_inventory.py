@@ -97,10 +97,12 @@ RETENTION_GUARD_CONTRACTS = {
         "_encode_cleanup_history_cursor(payload)",
     ),
     "apps/api/main.py": (
+        "PURPOSE_WITHDRAWAL_CLEANUP_RETENTION_DAYS",
+    ),
+    "apps/api/routers/consents.py": (
         "page_cleanup_attempts(",
         "cursor=cursor,",
         "except CleanupHistoryChanged as exc:",
-        "PURPOSE_WITHDRAWAL_CLEANUP_RETENTION_DAYS",
     ),
     "scripts/retry_withdrawal_cleanup.py": (
         "MAX_RESPONSE_BYTES = 1024 * 1024",
