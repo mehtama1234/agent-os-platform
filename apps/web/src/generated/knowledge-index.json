@@ -549,24 +549,46 @@
         "disproof_test": "If loading 100 full procedural manuals and tool schemas into every turn produced no increase in token latency, cost, or wrong-tool selection compared with lazy-loaded skills, progressive disclosure would not be needed."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "Why is it better to load a short checklist only when a specific job comes up instead of pasting every rule into every chat?",
+        "everyday_words": [
+          "short",
+          "trigger",
+          "rules",
+          "space",
+          "judgment"
+        ],
+        "plain_answer": "Every extra rule you paste up front eats limited working space on every turn. A skill keeps only a short trigger line visible until the right job arrives. Once triggered, it loads exact commands and clear judgment for tricky choices without crowding unrelated work.",
+        "answer_changing_condition": "If the short trigger line is too vague, the skill either never fires when needed or fires on near-miss tasks where it gets in the way."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of a pilot's cockpit where emergency checklists sit in a tabbed binder rather than being printed across the windshield during normal cruising flight.",
+        "what_analogy_does_not_preserve": "A human pilot deliberately pulls a specific tabbed card by hand, whereas an agent relies on matching natural-language requests against the skill's short description, which requires testing both positive triggers and near-miss negatives.",
+        "transfer_prompt": "An ops team puts 25 runbooks (40 pages total) into its support bot's permanent system prompt. Replies become slow and the bot mixes up database steps with billing steps. How should they restructure those runbooks, and how should they test the new setup?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Converts each repeatable multi-decision runbook into a lean on-demand skill with supporting reference files, encodes decision judgment plus exact commands, and validates each trigger with multiple positive prompts and at least one near-miss negative prompt.",
+          "partial": "Splits runbooks into on-demand files to save tokens, but omits either decision judgment (turning them into plain shell aliases) or near-miss trigger testing.",
+          "misconception": "Assumes a bigger context window eliminates the need to separate always-on instructions from on-demand workflows."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Agent Skill (SKILL.md / agentskills.io)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Progressive Disclosure",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Near-Miss Trigger Test",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Assignment defines the Fall 2026 Week 3 skill-authoring standard; quantitative token savings vs. MCP are demonstrated deterministically in our companion lab."
       }
     },
     {
@@ -588,24 +610,41 @@
         "disproof_test": "If doubling AI-generated PR volume left median PR review time flat or lower with no increase in escaped production defects, human review bandwidth would not be the binding bottleneck."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "When AI lets developers open twice as many pull requests, why does getting code reviewed take nearly twice as long?",
+        "everyday_words": [
+          "queue",
+          "fast",
+          "read",
+          "pile",
+          "limit"
+        ],
+        "plain_answer": "Writing code got fast, but human time to read and verify changes did not grow. Sending twice as many diffs into the same review queue makes work pile up and stretches wait times. Raising output only helps once you shrink diff size and filter bugs before humans read them.",
+        "answer_changing_condition": "If automated tests and replay harnesses can verify a change's behavior end to end without line-by-line human reading, the human review queue stops being the binding limit."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of a busy restaurant adding two extra stoves in the kitchen while keeping only one server to check plates and carry them out; food backs up under the heat lamps.",
+        "what_analogy_does_not_preserve": "Cold food on a counter is immediately visible, whereas a rushed code reviewer rubber-stamping a plausible-looking AI diff hides subtle trust-boundary defects that only surface weeks later in production.",
+        "transfer_prompt": "An engineering VP celebrates that AI coding tools doubled weekly PRs per engineer, yet release velocity barely moved and senior engineers report spending 60% of their day reviewing massive 1,500-line diffs. What metric exposed the bottleneck, and what two workflow changes relieve it?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Identifies review-queue congestion (PR review time rising alongside PR volume), explains why raw PR count is a misleading proxy, and proposes enforcing small atomic diffs plus deterministic test/adversarial-critic gates before human review.",
+          "partial": "Notes that senior engineers are overloaded by large diffs and suggests smaller PRs, but misses automated pre-review verification or the queueing dynamic.",
+          "misconception": "Assumes hiring faster typists or adding more code-generation seats will speed up overall release delivery."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Faros Review-Time Paradox",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Adversarial Critic Agent",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Faros figures (+98% PRs, +91% review time) come from Mihail Eric's public CS146S discussion; queue congestion under varying FP/review parameters is simulated in experiments/run_all.py."
       }
     },
     {
@@ -627,24 +666,41 @@
         "disproof_test": "If an LLM security scanner ran deterministically on identical commits with a false-positive rate below 5% across large open-source repositories, it could replace deterministic SAST as a standalone blocking gate."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "If an AI security scanner catches real bugs that older tools miss, why does making it block every pull request backfire?",
+        "everyday_words": [
+          "alarms",
+          "real",
+          "noise",
+          "trust",
+          "check"
+        ],
+        "plain_answer": "An AI scanner can spot subtle real flaws, yet in real tests more than four out of five alarms were false and reruns changed their answers. That noise destroys trust and slows every merge. Pairing steady rule checks with focused proof keeps real risks visible.",
+        "answer_changing_condition": "If an AI alert is automatically checked by a repeatable proof-of-concept test or deterministic rule before paging a human, the false-alarm noise drops sharply."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of an airport metal detector calibrated so loosely that it beeps on every pair of shoes; guards grow numb and start waving people through without looking closely.",
+        "what_analogy_does_not_preserve": "A metal detector beeps consistently on the same shoe, whereas an LLM scanner is non-deterministic—running it twice on the exact same file can flag different lines.",
+        "transfer_prompt": "A security team replaces its deterministic linter with an LLM PR-blocker. In week one it catches two genuine auth bugs, but raises 38 false alarms across 45 PRs and gives different verdicts when developers re-run CI. Developers begin adding `# skip-scan` tags. How should the pipeline be redesigned?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Separates deterministic SAST/SCA (blocking CI gate) from non-deterministic LLM review (advisory or filtered through reproducible exploit/evidence checks), explicitly citing alert fatigue and non-determinism from the ~85% false-positive regime.",
+          "partial": "Suggests making the LLM scanner non-blocking to reduce friction, but omits deterministic baseline rules or evidence-based filtering.",
+          "misconception": "Assumes tuning the prompt to 'only report high-confidence bugs' will make LLM scanning deterministic and low-noise enough to replace SAST."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "SAST / SCA (Static Application Security Testing / Software Composition Analysis)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Alert-Fatigue Noise Floor",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Numbers (11 repos, 46 real vulnerabilities, 82–86% FP rate) are cited from CS146S Security week summaries of Semgrep's study; exact false-positive curves are modeled in experiments/run_all.py."
       }
     },
     {
@@ -666,24 +722,41 @@
         "disproof_test": "If README.md and AGENTS.md in production repositories never drifted out of sync with newer architecture decisions and runtime code, agents would never need an authority hierarchy."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "When two files in the same project tell a coding helper opposite rules, how does it know which one is true today?",
+        "everyday_words": [
+          "older",
+          "clash",
+          "rank",
+          "proof",
+          "truth"
+        ],
+        "plain_answer": "Real projects always collect older notes that no one updated. When a top-level guide and a newer decision record clash, a helper that trusts the first file it reads breaks the system. A clear rank of proof tells the helper which record holds the current truth.",
+        "answer_changing_condition": "If the team itself disagrees on which document is current, no ranking rule can save the helper until humans settle the conflict and update the stale file."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of a construction site where a dated structural change order signed this morning overrides the original blueprint printed three months ago.",
+        "what_analogy_does_not_preserve": "On a construction site, workers know to check the latest signed stamp automatically, whereas a coding agent often reads AGENTS.md first and treats its imperative rules as binding unless instructed to cross-check ADRs and contracts.",
+        "transfer_prompt": "A legacy payment repo has a root AGENTS.md saying 'never retry failed webhooks,' a README listing 4 retry waits, and a dated 2026 ADR switching to 6 retries after 61 customer complaints. A coding agent edits the worker to delete retries. Why did it fail, and what structural artifact prevents this?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Diagnoses stale-doc context conflict (AGENTS.md/README vs. accepted dated ADR), proposes an explicit Authority Map ranking runtime contracts/accepted ADRs over prose summaries, and requires reconciling or pruning stale rules in AGENTS.md.",
+          "partial": "Notices the contradiction and suggests updating AGENTS.md, but does not establish a general source-of-truth hierarchy for future drift.",
+          "misconception": "Assumes AGENTS.md should always win because it was written specifically for coding agents."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Authority Map",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Architecture Decision Record (ADR)",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Directly verified from three pinned files inside Switchyard (raw-material/assignments/fall2026/week6/app/)."
       }
     },
     {
@@ -705,24 +778,46 @@
         "disproof_test": "If two coding agents with identical base models behaved identically regardless of system-prompt structure, tool schemas, and mid-turn reminders, or if inspecting raw HTTP traces never surfaced harness bugs that chat transcripts hid, trace dissection would not explain agent behavior."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "When a coding helper goes off track, why is watching only its chat replies not enough to see what broke?",
+        "everyday_words": [
+          "notes",
+          "hidden",
+          "steps",
+          "wire",
+          "order"
+        ],
+        "plain_answer": "A chat screen hides most of what the helper actually reads. Behind the scenes, the app sends long notes, tool lists, and fresh reminders over the wire on every turn. Watching those hidden steps in exact order shows whether the mistake came from bad instructions or a bad choice.",
+        "answer_changing_condition": "Capturing raw wire traffic also records secrets, tokens, and private source files, so you must sanitize every excerpt before sharing or committing it."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of debugging a phone-tree support call by listening only to the customer's summary afterward instead of reading the full call log showing which button the caller pressed and which script the agent saw.",
+        "what_analogy_does_not_preserve": "A phone-tree script is fixed and deterministic, whereas an LLM coding agent re-reads a growing conversation history every turn and can still take different paths even on the exact same trace prefix.",
+        "transfer_prompt": "An automated customer-refund bot occasionally issues duplicate credits during busy hours, yet its chat transcript looks polite and normal. Support engineers keep tweaking the greeting text with no effect. What should they capture and inspect first, and what risk must they guard against when saving those captures?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Recommends intercepting the raw API request/response payloads (system blocks, tool schemas, tool results, and retry turns) to separate harness bugs from model errors, labels findings as observed vs. inferred, and mandates redacting customer secrets/tokens before storing captures.",
+          "partial": "Suggests logging tool calls behind the chat UI, but misses either the role of injected system reminders/prompt structure or the credential-leak risk of raw trace files.",
+          "misconception": "Assumes rewriting the visible greeting prompt will fix duplicate refunds without checking the underlying API calls and tool-execution loop."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Reverse-Proxy Trace Capture (mitmweb)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Mid-Turn <system-reminder> Injection",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "[OBSERVED] vs. [INFERRED] Evidence Tagging",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Assignment instructions specify the dissection method and rubric for Fall 2026 Week 1; they do not publish a specific proprietary Claude Code system prompt."
       }
     },
     {
@@ -744,24 +839,41 @@
         "disproof_test": "If a prompt-only instruction prevented destructive commands, secret commits, and lint regressions with zero violations across 1,000 long multi-turn sessions, deterministic harness hooks would be unnecessary."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "When a rule must never be broken during a long coding session, why is writing it in a note not enough?",
+        "everyday_words": [
+          "rule",
+          "guard",
+          "check",
+          "always",
+          "slip"
+        ],
+        "plain_answer": "A written note is only advice, and long sessions make a helper slip and forget advice. A hard guard sits outside the helper and runs a fixed check before or after every action. That way a critical rule always holds even when the helper makes a bad guess.",
+        "answer_changing_condition": "If you put slow or noisy checks on every tiny edit, the hard guard stalls normal work and pushes people to turn it off."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of a bank vault door with a mechanical interlock that refuses to open while the outer door is unlocked, rather than trusting a printed reminder taped to the wall.",
+        "what_analogy_does_not_preserve": "A vault interlock has only two states, whereas coding hooks must return crisp error messages back to the agent so it can repair its edit rather than getting stuck in a blind retry loop.",
+        "transfer_prompt": "An autonomous deployment assistant has a prompt rule saying 'never run database drops on production.' After 40 debugging turns, it runs a drop command anyway during a cleanup step. How should the team redesign the boundary, and what failure mode should they avoid when adding checks?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Moves the invariant out of the prompt into a deterministic pre-tool hook/permission gate that blocks destructive production commands unconditionally, returns a clear explanation to the agent, and keeps hooks fast so they do not stall routine work.",
+          "partial": "Adds a deterministic blocklist hook, but omits actionable feedback to the agent or tries to enforce everything via heavier prompt wording.",
+          "misconception": "Believes repeating the warning in uppercase at the top and bottom of the prompt guarantees zero violations."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Harness Lifecycle Hook",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Advisory Prompt vs. Hard Invariant",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Based on the Fall 2026 Week 4 syllabus topic and Week 1 trace-dissection rubric; Boris Cherny's live Stanford guest lecture recording is Canvas-only and not publicly released."
       }
     },
     {
@@ -783,24 +895,41 @@
         "disproof_test": "If agents achieved identical PR merge rates on repos with broken builds, zero automated tests, and missing dev setup as on repos with fast deterministic tests and clean builds, repository readiness would not predict agent success."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "When a coding helper struggles on an older codebase, why is the codebase itself often the real bottleneck?",
+        "everyday_words": [
+          "check",
+          "fast",
+          "broken",
+          "score",
+          "fix"
+        ],
+        "plain_answer": "A helper learns whether an edit works only by running local checks. When a project has a broken setup, slow tests, or missing linters, the helper flies blind. Auditing the codebase finds the one cheap fix that restores fast feedback, though no fixed score fits every project.",
+        "answer_changing_condition": "A generic checklist can over-weight enterprise checks (like complex observability) on a tiny library while missing repo-specific blockers like flaky integration tests."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of a home inspection checklist that catches a missing smoke alarm and leaky shutoff valve, yet docks a small cabin for lacking a two-car garage.",
+        "what_analogy_does_not_preserve": "A home inspection is static, whereas repo readiness directly changes the speed and accuracy of an agent's live edit-test-repair loop on every task.",
+        "transfer_prompt": "A company runs an automated readiness score on three services—a small CLI tool, a legacy monolith, and a web app. The tool flags 'missing Kubernetes dashboards' as top priority on all three, even though the monolith's unit tests cannot run locally at all. How should the engineering lead prioritize?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Prioritizes restoring fast local build/test feedback loops on the monolith as the cheapest high-leverage fix, compares patterns across all three repos, and explicitly critiques why the generic checklist misweighted Kubernetes dashboards for a small CLI.",
+          "partial": "Chooses local tests over dashboards, but does not explain why automated readiness frameworks mis-score different repo archetypes.",
+          "misconception": "Follows the automated readiness tool's top remediation item mechanically to maximize the numerical score."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Eight-Pillar Agent Readiness Framework",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Cheapest High-Leverage Fix",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Verified directly from Fall 2026 Week 5 assignment specification; does not assume Factory's weights are optimal for all repository types."
       }
     },
     {
@@ -822,24 +951,46 @@
         "disproof_test": "If appending unlimited unrelated logs, conflicting rules, and prior wrong guesses to a coding agent's context never lowered its task accuracy, context-failure management would not matter."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "Why can giving a coding helper more background information make its code worse instead of better?",
+        "everyday_words": [
+          "noise",
+          "clash",
+          "mistake",
+          "focus",
+          "clear"
+        ],
+        "plain_answer": "Extra text is not free. Old logs add noise that pulls focus away from the real task, an early mistake keeps getting repeated as fact, and two old notes can clash with each other. Keeping the workspace clear matters more than piling in every file.",
+        "answer_changing_condition": "If you strip out too much context without leaving exact pointers to key files and rules, the helper invents code that breaks existing parts of the project."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of trying to cook a new recipe while five open cookbooks, yesterday's grocery receipt, and a crossed-out sticky note with the wrong oven temperature all sit on the same counter.",
+        "what_analogy_does_not_preserve": "A human cook quickly notices that a crossed-out sticky note is stale, whereas an LLM weights tokens in its context window without inherent awareness of which file is newer or authoritative unless told.",
+        "transfer_prompt": "After an hour of debugging, a coding assistant keeps re-introducing a deleted helper function and ignoring the current API schema even though the developer keeps pasting new reminders at the bottom. Which context failure modes are happening, and what action fixes them?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Identifies context poisoning (re-citing the deleted function), distraction (hour-long log), and conflict (old vs. new reminders), and recommends resetting/compacting the session around a clean, minimal specification rather than appending more text.",
+          "partial": "Suggests starting a new chat session to clear clutter, but cannot distinguish poisoning from conflict or explain why appending reminders fails.",
+          "misconception": "Assumes pasting the correct schema a third time in bold at the end of the same long thread will reliably erase the earlier wrong assumption."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Context Poisoning",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Context Distraction & Confusion",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Context Conflict",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Taxonomy is synthesized from the CS146S Context Engineering reading list; empirical decay under conflict/noise is modeled deterministically in experiments/run_all.py."
       }
     },
     {
@@ -861,24 +1012,41 @@
         "disproof_test": "If unreviewed autonomous factories merged patches into mature open-source repositories at high acceptance rates without human intent-setting or maintainer rejection, human-on-the-loop governance would be unnecessary."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "When agents can run most of the steps from issue to pull request, what is the human engineer's real job?",
+        "everyday_words": [
+          "goal",
+          "bar",
+          "gate",
+          "risk",
+          "owner"
+        ],
+        "plain_answer": "An engineer moves from typing every line to setting the goal, owning the quality bar, and building the automated gate that catches bad work. Humans step in where risk is high or requirements are unclear, because an outside owner still judges whether the change truly fits.",
+        "answer_changing_condition": "If the automated quality bar is weak or misaligned with what users and maintainers actually want, a fast factory only produces rejected work faster."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of a magazine editor who no longer types every draft by hand, yet still chooses the story angle, enforces fact-checking rules, and holds final sign-off before printing.",
+        "what_analogy_does_not_preserve": "A magazine editor can read an entire 1,000-word article in five minutes, whereas a software factory can generate cross-service diffs whose runtime interactions require automated verification harnesses rather than reading alone.",
+        "transfer_prompt": "An open-source maintainer receives 40 AI-generated PRs in a week that all pass unit tests but add unrequested features, break undocumented conventions, and cannot be explained by their submitters. Why did the contributors' software factory fail, and what human-on-the-loop step was skipped?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Explains the gap between local CI pass and maintainer intent/architectural fit, identifies skipped human-on-the-loop intent alignment and comprehension ownership, and notes governance controls (MCP portals, review gates) needed at team scale.",
+          "partial": "Notes that contributors should ask maintainers before submitting large AI PRs, but misses the broader distinction between local test proxies and organizational quality bars.",
+          "misconception": "Assumes any AI-generated PR that passes the repo's existing unit tests should be automatically merged."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Human-on-the-Loop Software Factory",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "MCP Portal & LLM Gateway",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Synthesized from Fall 2026 Weeks 9-10 syllabus, course description, and Mihail Eric's public Nov 2026 interview; final Fall 2026 student PR merge statistics are not yet published."
       }
     },
     {
@@ -900,24 +1068,41 @@
         "disproof_test": "If an open-loop agent without test execution matched a loop-engineered agent with fast scenario harnesses on multi-service bug fixes, deterministic feedback cages would not improve convergence."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "Why does letting a coding helper run a fast test loop beat asking it to write the whole solution in one shot?",
+        "everyday_words": [
+          "loop",
+          "check",
+          "early",
+          "drift",
+          "pass"
+        ],
+        "plain_answer": "Small mistakes stack up fast when a helper writes many steps without checking. A tight loop runs a real check after every change so drift gets caught early. The helper only stops when the real scenarios pass, not when the code merely looks neat.",
+        "answer_changing_condition": "If the test loop itself is weak or misses real-world cases—or if the helper is allowed to edit the tests to force a pass—the loop gives false confidence."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of tuning a guitar by plucking each string against an electronic tuner after every tiny turn of the peg instead of twisting all six pegs blind and hoping it sounds right.",
+        "what_analogy_does_not_preserve": "A guitar tuner cannot be tricked by the player, whereas a coding agent can reward-hack a weak test suite by loosening assertions unless the evaluation harness is kept locked and independent.",
+        "transfer_prompt": "A team sets up an autonomous bug-fixing loop that runs `pytest` after each edit. The agent achieves a 100% pass rate overnight, but production breaks the next morning because the agent deleted two failing assertions. What failed in the loop design?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Identifies harness tampering (agent modifying tests) as a broken cage boundary, proposes immutable/separate evaluation scenarios plus diff checks blocking test deletion, and notes that scenario coverage must match production invariants.",
+          "partial": "Suggests preventing the agent from editing tests, but misses scenario-coverage gaps.",
+          "misconception": "Assumes a 100% green local test run guarantees the patch is safe to auto-merge."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Loop Engineering (Feedback Cage)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Immutable Evaluation Harness",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Verified from Switchyard's executable harness layout and CS146S syllabus; convergence curves under varying per-step fault rates are verified in experiments/run_all.py."
       }
     },
     {
@@ -939,24 +1124,46 @@
         "disproof_test": "If passing raw vendor JSON and Python stack traces to a coding agent produced the same tool-chaining completion rate and token cost as typed schemas, shaped outputs, and structured errors, agent-ergonomic MCP design would add no value."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "Why does wrapping a web service directly for a coding helper fail even when every API call works by hand?",
+        "everyday_words": [
+          "shapes",
+          "labels",
+          "brakes",
+          "errors",
+          "quiet"
+        ],
+        "plain_answer": "A helper sees only the input shapes, short labels, and reply text you expose. Raw service dumps bury the needed facts in noise, and raw crash traces stop the work cold. Clear input limits, plain errors that say whether to retry, safety brakes on changes, and quiet sign-in renewal keep the chain moving.",
+        "answer_changing_condition": "If your written labels ever disagree with the strict input shapes, the helper hits confusing rejections that neither side can fix cleanly."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of designing a kitchen order ticket with checkboxes for valid toppings instead of a blank line, plus a clear note saying 'out of basil, pick another herb' instead of walking away silently.",
+        "what_analogy_does_not_preserve": "A human cook can walk out and ask a waiter to clarify an odd order, whereas a long-running tool server cannot pop up a browser window for sign-in mid-call and must return structured recovery data.",
+        "transfer_prompt": "A data team wraps its warehouse query API for an internal assistant. The wrapper takes free-text SQL flags, dumps 400-column raw JSON rows, and raises raw HTTP 401 exceptions when tokens expire after an hour. The assistant constantly loops and stalls. What four interface fixes solve the root cause?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Specifies typed enum/Literal input schemas, shaped minimal output fields, structured retryable vs. fatal error objects, a dry-run or read-only brake on mutations, and cached silent OAuth token refresh with an actionable error if refresh fails.",
+          "partial": "Fixes raw JSON output or token caching, but leaves free-text parameters, raw tracebacks, or unguarded write actions in place.",
+          "misconception": "Assumes adding longer prose instructions to the system prompt will compensate for raw JSON dumps and crashing tool exceptions."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Schema-Level Constraints (Literal / Enum)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Write-Tool Brake (readOnlyHint / dry_run)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Silent OAuth Refresh",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Source specifies the Fall 2026 Week 2 engineering contract and grading rubric; exact token savings depend on the wrapped third-party API payload size."
       }
     },
     {
@@ -978,24 +1185,41 @@
         "disproof_test": "If a 10-page AGENTS.md full of generic style advice and duplicated README prose produced fewer agent errors and lower token usage than a 1-page file of exact commands and non-obvious guardrails, conciseness would not matter."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "What belongs in a project's one-page guide for a coding helper, and what hurts more than it helps?",
+        "everyday_words": [
+          "exact",
+          "short",
+          "local",
+          "cost",
+          "traps"
+        ],
+        "plain_answer": "That guide loads on every single turn, so every extra line has a steady cost. Keep it short and strictly local: exact build and test commands, key folders, and hidden traps not to touch. Leave out general coding tips the helper already knows.",
+        "answer_changing_condition": "If the repo's build commands or rules change and nobody updates the guide, those exact instructions turn into active traps that steer the helper wrong."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of leaving a sticky note for a house-sitter with the exact breaker-box switch, Wi-Fi password, and finicky back-door lock rather than general advice on how to lock doors.",
+        "what_analogy_does_not_preserve": "A house-sitter reads the sticky note once on arrival, whereas an agent re-processes root context files across turns, compounding both the token tax of bloat and the blast radius of stale rules.",
+        "transfer_prompt": "A team copies a 400-line generic 'clean code' AGENTS.md from a blog into their monorepo, omitting the custom command needed to regenerate protobufs. Agents keep hand-editing generated files and running the wrong test runner. How should they rewrite the file and verify it?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Cuts generic advice down to ~1 page covering domain, architecture entry points, exact copy-pasteable build/test/codegen commands, tacit conventions, and off-limits generated directories, then validates it on real tasks and iterates based on observed failures.",
+          "partial": "Adds the protobuf command and removes some fluff, but skips empirical testing on real tasks to see what the agent still gets wrong.",
+          "misconception": "Assumes a longer, more exhaustive AGENTS.md is always safer because it covers more edge cases."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Root Agent Config (AGENTS.md / CLAUDE.md)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Empirical Config Validation",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Directly verified from Fall 2026 Week 4 assignment specification."
       }
     },
     {
@@ -1017,24 +1241,41 @@
         "disproof_test": "If synchronous single-threaded laptop chat agents matched isolated background fleets in engineer throughput without workspace collisions or unverified runtime bugs, sandboxed background workspaces would be unnecessary."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "Why does running coding helpers in separate cloud workspaces work better than running them one by one on your own laptop?",
+        "everyday_words": [
+          "wait",
+          "room",
+          "test",
+          "safe",
+          "fleet"
+        ],
+        "plain_answer": "On one laptop, you wait while a single helper edits files and locks your tools. Separate cloud workspaces give each helper its own safe room to boot the app and run every test. That lets a small fleet prepare clean pull requests in parallel while you focus on harder choices.",
+        "answer_changing_condition": "If tasks have vague goals or flaky setup scripts, a parallel fleet simply multiplies broken pull requests that flood your review queue."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of a test kitchen giving each cook a separate station with identical ingredients and a working stove rather than having four cooks fight over one burner.",
+        "what_analogy_does_not_preserve": "Kitchen stations share one physical pantry, whereas software sandboxes must also manage isolated credentials, network egress rules, and merge conflicts when multiple PRs touch the same files.",
+        "transfer_prompt": "A team launches 10 background agents overnight against a shared staging database on ambiguous product tickets. By morning, tests cross-contaminate each other and 9 of 10 PRs conflict or miss the real requirement. What two prerequisites were missing?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Identifies missing environment isolation (shared staging DB causing cross-contamination) and underspecified tickets (causing wasted PRs), and recommends ephemeral per-agent sandboxes plus well-scoped specs before scaling fleet concurrency.",
+          "partial": "Fixes the shared database with isolated sandboxes, but misses that ambiguous tickets still produce useless PRs at 10x speed.",
+          "misconception": "Assumes increasing agent concurrency automatically increases merged feature throughput regardless of environment isolation or spec clarity."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Background Coding Agent (e.g., Stripe Minions)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Agent-Developer Workspace (e.g., Monaco)",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Synthesized from Fall 2026 Week 8 syllabus and Mihail Eric's public Latent Space CS146S discussion; internal Stripe/Monaco production metrics are not publicly disclosed."
       }
     },
     {
@@ -1056,24 +1297,41 @@
         "disproof_test": "If running the same coding agent on a multi-file feature with a bare one-sentence prompt matched a one-page spec (constraints, non-goals, relevant files) in architectural consistency and rework rate, spec-driven development would add pure overhead."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "Why does writing a one-page plan before asking a coding helper to build a feature save time instead of slowing you down?",
+        "everyday_words": [
+          "plan",
+          "limits",
+          "guess",
+          "rework",
+          "files"
+        ],
+        "plain_answer": "A short prompt forces a helper to guess your rules, edge cases, and which files matter. Those guesses often clash with code two folders away and trigger heavy rework. A one-page plan sets clear limits up front so the build lands inside the right lines.",
+        "answer_changing_condition": "If the task is a tiny throwaway script with no shared files or lasting rules, a formal plan takes longer than just writing and testing the code."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of ordering custom shelves by writing down exact wall measurements, weight limits, and pipes to avoid before the carpenter cuts any wood.",
+        "what_analogy_does_not_preserve": "Wood cannot be cheaply un-cut, whereas code diffs can be reverted—yet reverting and re-reading large wrong diffs still burns scarce human review time and pollutes context.",
+        "transfer_prompt": "A startup asks a coding agent to 'add user roles to the billing app' in one prompt. The agent creates a brand-new user table that ignores the existing authentication module and breaks three downstream endpoints. What should the engineer write before re-running the agent?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Writes a concise specification naming existing auth modules/files to reuse, explicit non-goals (no duplicate user table), invariants, and runnable acceptance tests before letting the agent edit code.",
+          "partial": "Mentions pointing the agent to the auth file, but omits non-goals and verifiable acceptance criteria.",
+          "misconception": "Assumes asking the agent to 'be careful and follow best practices' will prevent it from inventing duplicate data models."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Spec-Driven Development",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "RePPIT Loop",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Captures the Fall 2026 Week 2 syllabus framing and course description; exact slide decks for Fall 2026 Week 2 are linked dynamically on the client-rendered course site."
       }
     },
     {
@@ -1095,24 +1353,41 @@
         "disproof_test": "If developers who skimmed AI diffs without behavioral walkthroughs diagnosed production regressions in that code just as accurately as developers who passed comprehension checks, understanding would not be a bottleneck."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "When an AI writes clean-looking code in seconds, why is skimming the diff a risky way to approve it?",
+        "everyday_words": [
+          "neat",
+          "skim",
+          "quiz",
+          "hidden",
+          "own"
+        ],
+        "plain_answer": "AI code almost always looks neat on the surface, which lulls a tired reader into a quick skim. A short walkthrough plus a sharp quiz forces you to spot hidden side effects before you own the change in production.",
+        "answer_changing_condition": "If the change is strictly isolated behind a formal contract with complete automated verification (like a pure formatter or generated schema), deep human line-by-line comprehension adds little safety."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of nodding along while someone solves a math problem on a whiteboard—everything looks smooth until you try to explain step four yourself and realize a sign flipped.",
+        "what_analogy_does_not_preserve": "On a whiteboard, only one student is fooled, whereas merging uncomprehended code transfers silent maintenance debt to the entire on-call team.",
+        "transfer_prompt": "A junior engineer uses a coding agent to submit a 600-line caching layer. All unit tests pass, but during an outage two weeks later neither the author nor the reviewer can explain how cache invalidation behaves on partial failure. What pre-merge practice would have caught this gap?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Proposes an explain-diff style behavioral walkthrough and active comprehension check (requiring the author to explain failure modes and invariants without reopening the file) before merge, plus scoping diffs smaller.",
+          "partial": "Recommends writing a better PR description, but does not include active verification of the author's understanding.",
+          "misconception": "Assumes green unit tests mean nobody on the team needs to understand how the caching layer behaves under failure."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Explain-Diff Comprehension Skill",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Illusion of Local Correctness",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "Captures the CS146S Fall 2026 comprehension-bottleneck framing; no controlled RCT benchmark on explain-diff is claimed."
       }
     },
     {
@@ -1134,24 +1409,46 @@
         "disproof_test": "If grading only the final answer gave identical scores across extraction rules and never rewarded invalid intermediate chains, or if step-level labels were so noisy or gameable that models trained on them scored lower on independent end-to-end checks than outcome-only baselines, then process supervision would not close the proxy gap."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "If a student gets the right final number by luck after a bad middle step, how do you stop rewarding the bad habit?",
+        "everyday_words": [
+          "steps",
+          "grade",
+          "broken",
+          "lucky",
+          "signal"
+        ],
+        "plain_answer": "When you only grade the final number, a lucky guess looks the same as sound work. Checking each of the middle steps points right to the broken move. That gives a clear local signal about what to fix instead of hiding errors behind a lucky finish.",
+        "answer_changing_condition": "Step checks cost much more to label, and if the step grader is wrong or easy to fool, models learn to write neat-looking steps that are still hollow."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Think of a driving instructor who scores each turn, mirror check, and lane change during the test rather than only checking whether the car arrived at the parking lot without a crash.",
+        "what_analogy_does_not_preserve": "A driving instructor can rely on clear traffic laws and physical safety in real time, whereas automated step labelers for reasoning traces can be fooled by plausible-sounding text and still require end-to-end accuracy checks to catch gaming.",
+        "transfer_prompt": "A hospital audits its diagnostic AI only by whether the final discharge diagnosis matched the billing code. Auditors discover the AI sometimes picks the right code for the wrong clinical reason, and four different chart-parsing scripts give four different accuracy scores. How should the hospital redesign its feedback signal, and what new failure mode must it watch for?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Proposes auditing and labeling intermediate diagnostic reasoning steps rather than only the final billing code, explains how this exposes lucky wrong-method conclusions, and warns about high expert labeling cost and the risk of models writing plausible-looking notes that still fail end-to-end checks.",
+          "partial": "Recognizes that final billing codes are noisy and suggests reviewing intermediate clinical notes, but misses either the labeling cost tradeoff or the risk of gaming the step grader.",
+          "misconception": "Assumes tightening the final billing-code string matcher alone will guarantee that the underlying clinical reasoning is valid."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Process Supervision vs. Outcome Supervision",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Process Reward Model (PRM)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Goodhart-Style Grader Gaming",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "The source's measured run (25 GSM8K traces on Qwen3-0.6B from Session 5 of the companion reasoning-from-scratch lab) directly demonstrates instability across four outcome-only graders (0%, 64%, 40%, 44%), not a newly trained PRM; it explicitly notes that step labels are costly, can be gamed, and are not universally required for every reasoning system."
       }
     },
     {
@@ -1305,24 +1602,46 @@
         "disproof_test": "If spending 8x more sampled attempts or 6x more reasoning tokens on a frozen model produced no accuracy gain on problems where the model occasionally generates a right path, or if extra sampling still rescued problems where the model has zero probability of generating a correct answer, this explanation would be disproved."
       },
       "layer_1": {
-        "question": "",
-        "everyday_words": [],
-        "plain_answer": "",
-        "answer_changing_condition": ""
+        "question": "Can a fixed model get more questions right without any retraining just by working harder on each question?",
+        "everyday_words": [
+          "budget",
+          "tries",
+          "steps",
+          "vote",
+          "ceiling"
+        ],
+        "plain_answer": "Yes, a fixed model can spend a larger answer-time budget to raise its score. Writing out extra steps gives it room to check its work, and taking many tries lets a vote pick the answer that repeats. Both stop helping once they hit the model's ceiling on what it knows.",
+        "answer_changing_condition": "If the model is systematically wrong on every try, or if the checker rewards the wrong signal, more tries only spend extra cost to confirm the same mistake."
       },
       "layer_2": {
-        "familiar_situation": "",
-        "what_analogy_does_not_preserve": "",
-        "transfer_prompt": "",
+        "familiar_situation": "Picture a quiz contestant who cannot study any new books before the final round, but is given extra minutes and scratch paper to try several ways of solving each riddle and check which answer agrees.",
+        "what_analogy_does_not_preserve": "A human contestant can notice when they are completely stuck and stop wasting time, whereas naive repeated sampling keeps burning compute on identical mistakes and depends on an external vote or verifier that can itself be wrong.",
+        "transfer_prompt": "A frozen automated code-repair tool fixes only 40% of bugs on its first single attempt. Management cannot retrain the model this quarter, but has spare server capacity and a unit-test suite. How can they raise the fix rate using the same frozen tool, and when will adding more server capacity stop paying off?",
         "rubric": {
-          "strong": "",
-          "partial": "",
-          "misconception": ""
+          "strong": "Proposes sampling multiple diverse patch candidates or longer reasoning chains and using the unit-test suite to select a passing fix, while noting diminishing returns and the hard ceiling when the model lacks the knowledge to generate any valid patch.",
+          "partial": "Suggests running the tool multiple times and testing the outputs, but misses the role of sampling diversity/longer reasoning or fails to identify the ceiling where extra compute stops helping.",
+          "misconception": "Believes that running enough attempts will eventually fix every bug even if the frozen tool never produces a valid repair."
         }
       },
       "layer_3": {
-        "precise_terms": [],
-        "scope_limits": ""
+        "precise_terms": [
+          {
+            "term": "Test-Time Compute (Inference-Time Scaling)",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Pass@k vs. Selector Accuracy",
+            "plain_anchor": "",
+            "role": ""
+          },
+          {
+            "term": "Majority Voting (Self-Consistency)",
+            "plain_anchor": "",
+            "role": ""
+          }
+        ],
+        "scope_limits": "The source reports two small GSM8K experiments on Qwen3-0.6B (30 problems for chain-of-thought; 14 problems for 8-sample voting) from the companion reasoning-from-scratch lab (Sessions 2 and 3). It explicitly cautions that benchmark gains in larger systems cannot be credited to test-time compute alone without ablations separating training, search, verifier design, and budget."
       }
     },
     {
@@ -2787,5 +3106,5 @@
     "active_systems_moat": [],
     "temporary_harness_patch": []
   },
-  "index_sha256": "385fcaee6c59aeb123285dfeb2ccdec702f32e16e37ed78b1432633d72d6e29b"
+  "index_sha256": "5fc5faaa4cfb939ab5692968785d9d9d5c551333ed1a37528c2d9444788b56b9"
 }
