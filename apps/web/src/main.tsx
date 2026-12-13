@@ -18,6 +18,7 @@ import { CommandPalette, type PaletteAction } from "./CommandPalette";
 import { PanelBoundary } from "./PanelBoundary";
 import { ReliabilityGauges } from "./ReliabilityGauges";
 
+const S2SApp = lazy(() => import("./S2S").then((m) => ({ default: m.S2SApp })));
 const WriteRecovery = lazy(() =>
   import("./WriteRecovery").then((m) => ({ default: m.WriteRecovery })),
 );
@@ -552,6 +553,13 @@ function App() {
       : matchMedia("(prefers-color-scheme:dark)").matches;
     document.documentElement.dataset.theme = isDark ? "research-dark" : "research-light";
   }, []);
+  if (/^\/s2s(\/|$)/.test(window.location.pathname)) {
+    return (
+      <Suspense fallback={<main aria-busy="true">Opening scale model…</main>}>
+        <S2SApp path={window.location.pathname} />
+      </Suspense>
+    );
+  }
   if (window.location.pathname === "/library") {
     return (
       <PanelBoundary name="Knowledge Library">

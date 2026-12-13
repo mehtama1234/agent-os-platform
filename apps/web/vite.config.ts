@@ -4,6 +4,6 @@ export default defineConfig({
   plugins: [tailwind()],
   server: {
     host: "127.0.0.1",
-    proxy: { "/v1": process.env.AGENT_API_URL || "http://127.0.0.1:8000" },
+    proxy: Object.fromEntries(["/v1", "/healthz", "/readyz"].map((path) => [path, process.env.AGENT_API_URL || "http://127.0.0.1:8000"])),
   },
 });
