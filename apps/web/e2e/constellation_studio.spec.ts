@@ -92,6 +92,20 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await page.getByRole("button", { name: /^Strong$/i }).first().click();
   await expect(page.locator("body")).toContainText(/Mastery/i);
 
+  // ADR-269: 2026 SOTA Research Map (8 Pillars · 24 Subtopics)
+  const sotaTab = page.getByRole("tab", {
+    name: "SOTA Research Map",
+    exact: false,
+  });
+  await expect(sotaTab).toBeVisible();
+  await sotaTab.click();
+  await expect(page.locator("body")).toContainText(/8 Pillars/i);
+  await expect(page.locator("body")).toContainText(/24 Subtopics/i);
+  const sotaSearch = page.getByLabel("Search SOTA topics, problems, and solutions");
+  await expect(sotaSearch).toBeVisible();
+  await sotaSearch.fill("Rerun Trap");
+  await expect(page.locator("body")).toContainText(/5× Rerun Trap/i);
+
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

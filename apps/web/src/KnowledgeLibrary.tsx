@@ -13,6 +13,9 @@ const ZeroGpuPlayground = lazy(() =>
 const MasteryWorkbench = lazy(() =>
   import("./MasteryWorkbench").then((m) => ({ default: m.MasteryWorkbench })),
 );
+const SotaResearchMap = lazy(() =>
+  import("./SotaResearchMap").then((m) => ({ default: m.SotaResearchMap })),
+);
 
 interface CourseMeta {
   slug: string;
@@ -105,7 +108,7 @@ interface KnowledgeIndex {
 
 const knowledgeIndex = knowledgeIndexRaw as unknown as KnowledgeIndex;
 
-type StudioTab = "briefs" | "labs" | "laws" | "atlas" | "playground" | "mastery";
+type StudioTab = "briefs" | "labs" | "laws" | "atlas" | "playground" | "mastery" | "sota";
 type ConceptLayerTab = "layer1" | "layer2" | "layer3" | "whyladder";
 
 const PLANES = [
@@ -833,7 +836,8 @@ export function KnowledgeLibrary() {
       raw === "laws" ||
       raw === "atlas" ||
       raw === "playground" ||
-      raw === "mastery"
+      raw === "mastery" ||
+      raw === "sota"
     ) {
       return raw;
     }
@@ -1099,6 +1103,17 @@ export function KnowledgeLibrary() {
             onClick={() => setStudioTab("mastery")}
           >
             Active Mastery Studio
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-sota"
+            aria-selected={studioTab === "sota"}
+            aria-controls="panel-sota"
+            className="kl-tab"
+            onClick={() => setStudioTab("sota")}
+          >
+            SOTA Research Map (8 Pillars)
           </button>
         </div>
 
@@ -1564,6 +1579,26 @@ export function KnowledgeLibrary() {
                   setActivePacketId(packetId);
                   setConceptLayer("layer2");
                   setStudioTab("briefs");
+                }}
+              />
+            </Suspense>
+          </section>
+        )}
+
+        {/* ADR-269: 2026 SOTA Research Map (8 Pillars · 24 Subtopics) */}
+        {studioTab === "sota" && (
+          <section id="panel-sota" role="tabpanel" aria-labelledby="tab-sota">
+            <Suspense fallback={<div className="kl-card">Loading 2026 SOTA Research Map…</div>}>
+              <SotaResearchMap
+                onJump={(tab, limit) => {
+                  if (tab === "s2s") {
+                    window.location.href = "/s2s";
+                    return;
+                  }
+                  if (limit && (FUNDAMENTAL_LIMITS as readonly string[]).includes(limit)) {
+                    setSelectedLimit(limit);
+                  }
+                  setStudioTab(tab);
                 }}
               />
             </Suspense>

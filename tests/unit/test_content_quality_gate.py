@@ -8,6 +8,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 KNOWLEDGE_INDEX_JSON = ROOT / "apps" / "web" / "src" / "generated" / "knowledge-index.json"
 CONSTELLATION_INDEX_JSON = ROOT / "apps" / "web" / "src" / "generated" / "constellation-index.json"
+SOTA_RESEARCH_MAP_JSON = ROOT / "apps" / "web" / "src" / "generated" / "sota-research-map.json"
+
+SOTA_VALID_PLANES = {"Plane 1", "Plane 2", "Plane 3", "Plane 4"}
+SOTA_VALID_MATURITIES = {"systems_moat", "inflecting", "open_bottleneck"}
+SOTA_VALID_JUMP_TABS = {"briefs", "playground", "atlas", "laws", "s2s"}
 
 FUNDAMENTAL_LIMITS = {
     "information",
@@ -176,3 +181,140 @@ def test_constellation_trends_complete_three_lenses() -> None:
     assert not violations, "Missing 3-Lens fields in Frontier Signal Atlas trends:\n" + "\n".join(
         violations
     )
+
+
+def test_sota_research_map_structure_and_provenance() -> None:
+    data = _load_json(SOTA_RESEARCH_MAP_JSON)
+    assert data.get("schema_version") == "1.0.0"
+    assert data.get("evidence_class") == "repository_local_only"
+    assert data.get("external_m5_acceptance") == "not_established"
+    assert str(data.get("title", "")).strip()
+
+    pillars = data.get("pillars", [])
+    assert len(pillars) == 8, f"Expected 8 pillars, got {len(pillars)}"
+
+    expected_numbers = [f"{i:02d}" for i in range(1, 9)]
+    actual_numbers = [p.get("number") for p in pillars]
+    assert actual_numbers == expected_numbers, (
+        f"Expected pillar numbers {expected_numbers}, got {actual_numbers}"
+    )
+
+    pillar_ids: set[str] = set()
+    subtopic_ids: set[str] = set()
+    total_subtopics = 0
+
+    for p in pillars:
+        pid = str(p.get("id", "")).strip()
+        assert pid and pid not in pillar_ids, f"Missing or duplicate pillar id: {pid!r}"
+        pillar_ids.add(pid)
+        assert str(p.get("title", "")).strip(), f"Empty title for pillar {pid}"
+        assert p.get("plane") in SOTA_VALID_PLANES, f"Invalid plane for {pid}: {p.get('plane')!r}"
+        assert str(p.get("summary", "")).strip(), f"Empty summary for pillar {pid}"
+
+        subtopics = p.get("subtopics", [])
+        assert len(subtopics) == 3, f"Pillar {pid}: expected 3 subtopics, got {len(subtopics)}"
+        total_subtopics += len(subtopics)
+        for st in subtopics:
+            sid = str(st.get("id", "")).strip()
+            assert sid and sid not in subtopic_ids, f"Missing or duplicate subtopic id: {sid!r}"
+            subtopic_ids.add(sid)
+
+    assert total_subtopics == 24, f"Expected 24 subtopics, got {total_subtopics}"
+
+
+def test_sota_research_map_subtopics_complete_and_valid() -> None:
+    data = _load_json(SOTA_RESEARCH_MAP_JSON)
+    violations: list[str] = []
+
+    for p in data["pillars"]:
+        for st in p["subtopics"]:
+            sid = st.get("id", "<missing>")
+            if not str(st.get("title", "")).strip():
+                violations.append(f"{sid}: empty title")
+
+            why_q = str(st.get("deep_why_question", "")).strip()
+            if not why_q or not why_q.endswith("?"):
+                violations.append(f"{sid}: deep_why_question must be non-empty and end with '?'")
+
+            if st.get("fundamental_limit") not in FUNDAMENTAL_LIMITS:
+                violations.append(
+                    f"{sid}: invalid fundamental_limit={st.get('fundamental_limit')!r}"
+                )
+
+            if st.get("maturity") not in SOTA_VALID_MATURITIES:
+                violations.append(f"{sid}: invalid maturity={st.get('maturity')!r}")
+
+            if not str(st.get("research_problem", "")).strip():
+                violations.append(f"{sid}: empty research_problem")
+
+            approaches = st.get("solution_approaches", [])
+            clean_approaches = [str(a).strip() for a in approaches if str(a).strip()]
+            if len(clean_approaches) < 2:
+                violations.append(
+                    f"{sid}: expected >= 2 non-empty solution_approaches, got {len(clean_approaches)}"
+                )
+
+            if not str(st.get("what_still_fails", "")).strip():
+                violations.append(f"{sid}: empty what_still_fails")
+
+            controls = st.get("platform_controls", [])
+            clean_controls = [str(c).strip() for c in controls if str(c).strip()]
+            if not (1 <= len(clean_controls) <= 3):
+                violations.append(
+                    f"{sid}: expected 1-3 non-empty platform_controls, got {len(clean_controls)}"
+                )
+
+            if st.get("jump_tab") not in SOTA_VALID_JUMP_TABS:
+                violations.append(f"{sid}: invalid jump_tab={st.get('jump_tab')!r}")
+
+            if not str(st.get("jump_label", "")).strip():
+                violations.append(f"{sid}: empty jump_label")
+
+    assert not violations, "SOTA Research Map subtopic schema violations:\n" + "\n".join(violations)
+
+
+def test_sota_research_map_no_cliches_or_circular_words() -> None:
+    data = _load_json(SOTA_RESEARCH_MAP_JSON)
+    forbidden = MARKETING_CLICHES + CIRCULAR_RESULT_WORDS
+    violations: list[str] = []
+
+    top_title = str(data.get("title", ""))
+    hits = _find_forbidden_phrases(top_title, forbidden)
+    if hits:
+        violations.append(f"title: {hits}")
+
+    for p in data["pillars"]:
+        pid = p.get("id", "<missing>")
+        for field in ("title", "summary"):
+            hits = _find_forbidden_phrases(str(p.get(field, "")), forbidden)
+            if hits:
+                violations.append(f"{pid}.{field}: {hits}")
+
+        for st in p["subtopics"]:
+            sid = st.get("id", "<missing>")
+            for field in (
+                "title",
+                "deep_why_question",
+                "research_problem",
+                "what_still_fails",
+                "jump_label",
+            ):
+                hits = _find_forbidden_phrases(str(st.get(field, "")), forbidden)
+                if hits:
+                    violations.append(f"{sid}.{field}: {hits}")
+
+            for idx, approach in enumerate(st.get("solution_approaches", [])):
+                hits = _find_forbidden_phrases(str(approach), forbidden)
+                if hits:
+                    violations.append(f"{sid}.solution_approaches[{idx}]: {hits}")
+
+            for idx, control in enumerate(st.get("platform_controls", [])):
+                hits = _find_forbidden_phrases(str(control), forbidden)
+                if hits:
+                    violations.append(f"{sid}.platform_controls[{idx}]: {hits}")
+
+    assert not violations, (
+        "Banned clichés or circular result-words found in sota-research-map.json:\n"
+        + "\n".join(violations)
+    )
+
