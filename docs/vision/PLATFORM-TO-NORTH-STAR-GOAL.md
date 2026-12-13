@@ -3338,3 +3338,18 @@ Bonus`), a zero-dependency SVG chart, updated `KnowledgeLibrary.tsx` tab count
 `apps/web/e2e/constellation_studio.spec.ts`. No hosted API routes are modified;
 hosted `503` holds and external M4/M5 gates remain unchanged.
 
+**ADR-273 Interactive Swarm Governance Control Plane, Live Blueprint Telemetry & 4-Viewport E2E (2026-12-13):**
+Adds lazy-loaded `apps/web/src/SwarmGovernancePanel.tsx` inside ScottyStudio
+(`Swarm Governance Control Plane (ADR-265/266)`) providing a zero-external-dep
+3-tab workbench (`Anti-Rerun Pivot Guard`, `Single-Writer Topology Guard`, and
+`Dual-Ledger Orchestrator`) with an explicit ADR-238 `repository_local_only`
+honesty strip mirroring `packages/plane3_flywheel/{pivot_guard,dual_ledger}.py`,
+updates `apps/web/src/PlatformBlueprint.tsx` with modular API routers
+(`apps/api/routers/*`), dedicated worker split (`scripts/run_worker.py`), live
+`TenantConcurrencyBulkhead` middleware, and the `0`-violation hexagonal AST
+modularity gate (`ADR-271/272`), and verifies all 3 governance tabs across all 4
+viewport/theme Playwright projects (`apps/web/e2e/swarm_governance.spec.ts`). No
+hosted API routes are modified; hosted `503` holds and external M4/M5 gates
+remain unchanged.
+
+
