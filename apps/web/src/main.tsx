@@ -52,6 +52,9 @@ const SignalDeskBoards = lazy(() =>
 const KnowledgeLibrary = lazy(() =>
   import("./KnowledgeLibrary").then((m) => ({ default: m.KnowledgeLibrary })),
 );
+const PlatformBlueprint = lazy(() =>
+  import("./PlatformBlueprint").then((m) => ({ default: m.PlatformBlueprint })),
+);
 
 const products = [
   {
@@ -236,6 +239,15 @@ function WorkspaceApp() {
         },
       },
       {
+        id: "nav-platform",
+        label: "Platform Blueprint — 4 Planes × 4 Products (S2S)",
+        group: "Architecture",
+        keywords: "platform blueprint planes isometric s2s architecture",
+        run: () => {
+          window.location.href = "/platform";
+        },
+      },
+      {
         id: "toggle-theme",
         label: dark ? "Switch to Light Theme" : "Switch to Dark Theme",
         group: "Appearance",
@@ -258,6 +270,7 @@ function WorkspaceApp() {
         </div>
         <span className="header-divider">/</span>
         <span>Supervision</span>
+        <a className="governance-link" href="/platform">Blueprint</a>
         <a className="governance-link" href="/library">Library</a>
         <a className="governance-link" href="/workspace/governance">Governance controls</a>
         <a className="governance-link" href="/workspace/operations">Operations</a>
@@ -558,6 +571,15 @@ function App() {
       <Suspense fallback={<main aria-busy="true">Opening scale model…</main>}>
         <S2SApp path={window.location.pathname} />
       </Suspense>
+    );
+  }
+  if (/^\/platform(\/|$)/.test(window.location.pathname)) {
+    return (
+      <PanelBoundary name="Platform Blueprint">
+        <Suspense fallback={<main aria-busy="true">Opening platform blueprint…</main>}>
+          <PlatformBlueprint />
+        </Suspense>
+      </PanelBoundary>
     );
   }
   if (window.location.pathname === "/library") {
