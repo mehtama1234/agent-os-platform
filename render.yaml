@@ -45,6 +45,14 @@ services:
         sync: false
       - key: TITO_UPSTREAM_API_KEY
         sync: false
+      - key: AGENT_DB_POOL_SIZE
+        value: "10"
+      - key: AGENT_DB_MAX_OVERFLOW
+        value: "20"
+      - key: AGENT_RATE_LIMIT_RPM
+        value: "600"
+      - key: AGENT_STRUCTURED_LOGS
+        value: "1"
   - type: web
     name: agent-os-tito-shim
     runtime: docker

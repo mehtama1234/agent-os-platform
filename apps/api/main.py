@@ -769,9 +769,25 @@ def create_app(url=None, access=None):
                 await asyncio.gather(slo_alert_worker, return_exceptions=True)
             await journal.engine.dispose()
 
+    from apps.api.production_middleware import (
+        RequestCorrelationAndSecurityMiddleware,
+        TenantRateLimitMiddleware,
+        parse_rate_limit_rpm,
+    )
+    from apps.api.routers.health import build_health_router
+
     app = FastAPI(title="Agent OS", lifespan=lifespan)
     app.add_middleware(
         RequestBodyLimitMiddleware, paths=MODEL_INGESTION_BODY_LIMIT_PATHS
+    )
+    rate_limit_rpm = parse_rate_limit_rpm()
+    if rate_limit_rpm > 0:
+        app.add_middleware(TenantRateLimitMiddleware, rpm=rate_limit_rpm)
+    app.add_middleware(
+        RequestCorrelationAndSecurityMiddleware, environment=runtime.environment
+    )
+    app.include_router(
+        build_health_router(journal=journal, environment=runtime.environment)
     )
     app.state.journal = journal
     app.state.tito_proxy = None
@@ -2928,18 +2944,7 @@ def create_app(url=None, access=None):
         )
     )
 
-    @app.get("/healthz", include_in_schema=False)
-    async def healthz():
-        return {"status": "ok", "environment": runtime.environment}
-
-    @app.get("/readyz", include_in_schema=False)
-    async def readyz():
-        try:
-            async with journal.engine.connect() as connection:
-                await connection.execute(select(1))
-        except SQLAlchemyError as exc:
-            raise HTTPException(status_code=503, detail="Database readiness check failed") from exc
-        return {"status": "ready", "environment": runtime.environment}
+    # /healthz and /readyz are mounted via apps.api.routers.health.build_health_router
 
     async def release_state(owner):
         row = await journal.load(owner, RELEASE_STATE_KEY)

@@ -817,6 +817,31 @@ def sync_database_url(url: str | Path) -> str:
     raise ValueError("Unsupported DATABASE_URL scheme for synchronous pilot stores")
 
 
+def postgres_pool_options() -> dict[str, Any]:
+    """Bounded connection-pool defaults for multi-replica PostgreSQL deployments."""
+    import os
+
+    def _int_env(name: str, default: int, lo: int, hi: int) -> int:
+        raw = os.getenv(name, "").strip()
+        if not raw:
+            return default
+        try:
+            val = int(raw)
+        except ValueError as exc:
+            raise ValueError(f"{name} must be an integer") from exc
+        if not lo <= val <= hi:
+            raise ValueError(f"{name} must be between {lo} and {hi}")
+        return val
+
+    return {
+        "pool_pre_ping": True,
+        "pool_size": _int_env("AGENT_DB_POOL_SIZE", 10, 1, 200),
+        "max_overflow": _int_env("AGENT_DB_MAX_OVERFLOW", 20, 0, 200),
+        "pool_timeout": _int_env("AGENT_DB_POOL_TIMEOUT", 30, 1, 300),
+        "pool_recycle": _int_env("AGENT_DB_POOL_RECYCLE", 1800, 60, 86400),
+    }
+
+
 class PilotDatabase:
     """Shared synchronous SQLAlchemy access for legacy synchronous pilot components.
 
@@ -828,7 +853,10 @@ class PilotDatabase:
         self.url = sync_database_url(url)
         engine = _sync_engines.get(self.url)
         if engine is None:
-            options = {"connect_args": {"check_same_thread": False}} if self.url.startswith("sqlite:") else {}
+            if self.url.startswith("sqlite:"):
+                options: dict[str, Any] = {"connect_args": {"check_same_thread": False}}
+            else:
+                options = postgres_pool_options()
             engine = create_engine(self.url, **options)
             _sync_engines[self.url] = engine
         self.engine = engine
@@ -868,7 +896,10 @@ class Conflict(Exception):
 class Journal:
     def __init__(self, url):
         self.url = url
-        options = {"connect_args": {"timeout": 30}} if url.startswith("sqlite+") else {}
+        if url.startswith("sqlite+"):
+            options: dict[str, Any] = {"connect_args": {"timeout": 30}}
+        else:
+            options = postgres_pool_options()
         self.engine = create_async_engine(url, **options)
 
     async def open(self):
