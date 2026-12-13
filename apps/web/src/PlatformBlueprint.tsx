@@ -1,9 +1,45 @@
 import { useCallback, useEffect, useState } from "react";
+import swarmBenchmarkProofRaw from "./generated/swarm-benchmark-proof.json";
 import "./s2s.css";
 
-/* ADR-270: S2S-Grade Interactive 4-Plane × 4-Product Platform Blueprint (/platform).
+/* ADR-270 / ADR-275: S2S-Grade Interactive 4-Plane × 4-Product Platform Blueprint (/platform)
+   and Verified Swarm Runtime Proof Sheet (DWG AOS-SWM-01).
    Reuses ./s2s.css (Fraunces / Inter Tight / JetBrains Mono architectural drawing aesthetic).
    Issues read-only GET requests to /healthz, /readyz, /v1/session, and /v1/platform/slo. */
+
+type SwarmProofBundle = {
+  run_id: string;
+  status: "passed" | "blocked_stage_gate";
+  total_steps: number;
+  forced_pivots_triggered: number;
+  rerun_to_pivot_ratio: number;
+  blocked_parallel_writers: number;
+  blocked_contaminated_reviewers: number;
+  facts_promoted_count: number;
+  task_ledger_revision: number;
+  stage_gate_passed: boolean;
+  failed_floors: Record<string, number[]>;
+  evidence_class: string;
+  bundle_sha256: string;
+};
+
+type SwarmBenchmarkProof = {
+  schema_version: string;
+  evidence_class: string;
+  external_m5_acceptance: string;
+  scenario_count: number;
+  all_invariants_verified: boolean;
+  scenarios: {
+    id: string;
+    title: string;
+    invariant: string;
+    expected_status: "passed" | "blocked_stage_gate";
+    bundle: SwarmProofBundle;
+  }[];
+  suite_sha256: string;
+};
+
+const SWARM_BENCHMARK_PROOF = swarmBenchmarkProofRaw as unknown as SwarmBenchmarkProof;
 
 type Health = { status: string; environment: string };
 type Session = { tenant_id: string; skills?: { slug: string }[] };
@@ -379,7 +415,7 @@ function TitleBlock({ dwg, ops, status }: { dwg: string; ops: string; status: st
               fontFamily="'JetBrains Mono', monospace"
               fontSize="13"
               fontWeight="500"
-              fill={k === "STATUS" && status === "LIVE" ? C.rust : C.ink}
+              fill={k === "STATUS" && (status === "LIVE" || status === "VERIFIED") ? C.rust : C.ink}
             >
               {v}
             </text>
@@ -954,6 +990,176 @@ export function PlatformBlueprint() {
                 </p>
               </div>
             </dl>
+          </div>
+        </section>
+
+        {/* Section 4 — Verified Swarm Runtime Proof Sheet (DWG AOS-SWM-01) */}
+        <section className="s2s-sec" style={{ paddingTop: 0 }} aria-labelledby="plt-swarm-proof">
+          <div className="s2s-wrap">
+            <p className="s2s-eyebrow">ADR-275 · Unified Proof-Carrying Swarm Runtime</p>
+            <h2 id="plt-swarm-proof">
+              Verified Swarm Runtime Proof Sheet, <em>sealed by SHA-256</em>
+            </h2>
+
+            <figure className="s2s-sheet" style={{ marginBottom: 0 }}>
+              <div className="s2s-fighead">
+                <div style={{ minWidth: 0, maxWidth: "62ch" }}>
+                  <p className="s2s-lead" style={{ margin: 0, fontSize: 16 }}>
+                    Drawing <code>AOS-SWM-01</code>.{" "}
+                    <strong style={{ color: "var(--ink)" }}>
+                      {
+                        SWARM_BENCHMARK_PROOF.scenarios.filter(
+                          (scenario) => scenario.bundle.status === scenario.expected_status,
+                        ).length
+                      }{" "}
+                      / {SWARM_BENCHMARK_PROOF.scenario_count} Deterministic Swarm Scenarios Verified
+                    </strong>{" "}
+                    · <code>suite_sha256 {SWARM_BENCHMARK_PROOF.suite_sha256.slice(0, 12)}</code>.
+                  </p>
+                  <p className="s2s-cap" style={{ marginTop: 8 }}>
+                    Evidence class: <code>{SWARM_BENCHMARK_PROOF.evidence_class}</code> ·{" "}
+                    <code>external_m5_acceptance: {SWARM_BENCHMARK_PROOF.external_m5_acceptance}</code>.
+                    Deterministic repository-local verification suite; does not establish hosted
+                    qualification or external M5 partner acceptance.
+                  </p>
+                </div>
+                <div className="s2s-tb">
+                  <TitleBlock
+                    dwg="AOS-SWM-01"
+                    ops={`${
+                      SWARM_BENCHMARK_PROOF.scenarios.filter(
+                        (scenario) => scenario.bundle.status === scenario.expected_status,
+                      ).length
+                    }/${SWARM_BENCHMARK_PROOF.scenario_count}`}
+                    status={SWARM_BENCHMARK_PROOF.all_invariants_verified ? "VERIFIED" : "CHECK"}
+                  />
+                </div>
+              </div>
+
+              <div className="s2s-grid" style={{ marginTop: 20 }}>
+                {SWARM_BENCHMARK_PROOF.scenarios.map((scenario) => {
+                  const { bundle } = scenario;
+                  const isBlockedGate = bundle.status === "blocked_stage_gate";
+                  return (
+                    <article
+                      key={scenario.id}
+                      data-scenario-id={scenario.id}
+                      className={isBlockedGate ? "s2s-card" : "s2s-card focus"}
+                      style={
+                        isBlockedGate
+                          ? {
+                              borderStyle: "dashed",
+                              borderColor: "var(--ctl)",
+                              background: "var(--pg)",
+                            }
+                          : undefined
+                      }
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: "6px 10px",
+                        }}
+                      >
+                        <p className="s2s-eyebrow">{scenario.id}</p>
+                        <code
+                          style={{
+                            color: isBlockedGate ? "var(--mut)" : "#9b4019",
+                            fontWeight: 500,
+                          }}
+                        >
+                          {bundle.status}
+                        </code>
+                      </div>
+
+                      <h3 style={{ marginTop: 8, fontSize: 20, lineHeight: 1.25 }}>
+                        {scenario.title}
+                      </h3>
+                      <p style={{ margin: "8px 0 0", fontSize: 14, color: "var(--mut)" }}>
+                        {scenario.invariant}
+                      </p>
+
+                      <dl
+                        style={{
+                          margin: "14px 0 0",
+                          paddingTop: 12,
+                          borderTop: "1px solid var(--ln)",
+                          display: "grid",
+                          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                          gap: "8px 12px",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        <div>
+                          <dt style={{ fontSize: 11.5 }}>status</dt>
+                          <dd style={{ fontSize: 13.5, fontFamily: "'JetBrains Mono', monospace" }}>
+                            {bundle.status}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: 11.5 }}>stage_gate_passed</dt>
+                          <dd style={{ fontSize: 13.5, fontFamily: "'JetBrains Mono', monospace" }}>
+                            {String(bundle.stage_gate_passed)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: 11.5 }}>forced_pivots_triggered</dt>
+                          <dd style={{ fontSize: 15, fontFamily: "'JetBrains Mono', monospace" }}>
+                            {bundle.forced_pivots_triggered}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: 11.5 }}>blocked_parallel_writers</dt>
+                          <dd style={{ fontSize: 15, fontFamily: "'JetBrains Mono', monospace" }}>
+                            {bundle.blocked_parallel_writers}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: 11.5 }}>blocked_contaminated_reviewers</dt>
+                          <dd style={{ fontSize: 15, fontFamily: "'JetBrains Mono', monospace" }}>
+                            {bundle.blocked_contaminated_reviewers}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: 11.5 }}>bundle_sha256</dt>
+                          <dd style={{ fontSize: 13.5, fontFamily: "'JetBrains Mono', monospace" }}>
+                            {bundle.bundle_sha256.slice(0, 12)}
+                          </dd>
+                        </div>
+                      </dl>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div
+                className="s2s-foot"
+                style={{
+                  alignItems: "center",
+                }}
+              >
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+                  <a
+                    className="s2s-btn"
+                    href="/workspace?product=scottystudio"
+                    style={{ textDecoration: "none" }}
+                  >
+                    Open Swarm Governance Control Plane →
+                  </a>
+                  <a
+                    className="s2s-btn ghost"
+                    href="/library?tab=playground"
+                    style={{ textDecoration: "none" }}
+                  >
+                    Open Zero-GPU Swarm Simulator →
+                  </a>
+                </div>
+                <span className="s2s-ghost">{SWARM_BENCHMARK_PROOF.evidence_class}</span>
+              </div>
+            </figure>
           </div>
         </section>
       </main>

@@ -3352,4 +3352,18 @@ viewport/theme Playwright projects (`apps/web/e2e/swarm_governance.spec.ts`). No
 hosted API routes are modified; hosted `503` holds and external M4/M5 gates
 remain unchanged.
 
+**ADR-275 Unified Proof-Carrying Swarm Runtime & Verified Blueprint Proof Sheet (`DWG AOS-SWM-01`) (2026-12-13):**
+Publishes deterministic SHA-256-sealed swarm benchmark proof bundles
+(`apps/web/src/generated/swarm-benchmark-proof.json`, `repository_local_only`,
+`external_m5_acceptance: not_established`) covering ADR-265/266 anti-rerun pivot
+guards, single-writer/clean-reviewer topology isolation, and stage-gate floor
+enforcement; upgrades `/platform` (`apps/web/src/PlatformBlueprint.tsx`) with
+Section 4 (`DWG AOS-SWM-01`, `.s2s-sheet` + `TitleBlock`) displaying the 3/3
+verified scenario proof cards and 1-click links to ScottyStudio and the Zero-GPU
+Swarm Simulator; and extends `apps/web/e2e/platform_blueprint.spec.ts` to verify
+`DWG AOS-SWM-01` and all 3 scenarios at `1440px` and `390px` with zero horizontal
+overflow. No hosted API routes are modified; hosted `503` holds and external
+M4/M5 gates remain unchanged.
+
+
 
