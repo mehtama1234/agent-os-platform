@@ -42,9 +42,13 @@ def test_constellation_index_counts_and_honesty_flags() -> None:
     assert data["evidence_class"] == "repository_local_only"
     assert data["external_m5_acceptance"] == "not_established"
 
-    assert data["total_trends"] >= 94
+    assert data["total_trends"] >= 95
     assert len(data["trends"]) == data["total_trends"]
     assert any(t["slug"] == "recursive-self-improvement-mfl-pivot-gap" for t in data["trends"])
+    assert any(
+        t["slug"] == "multi-agent-single-writer-dual-ledger-and-in-model-swarms"
+        for t in data["trends"]
+    )
     assert data["total_constellation_briefs"] >= 400
     assert data["total_courses"] == len(data["courses"])
     assert data["total_courses"] >= 20

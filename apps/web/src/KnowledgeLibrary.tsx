@@ -204,6 +204,12 @@ const FALLBACK_DURABLE_LAWS: KnowledgeIndex["durable_laws"] = {
         "Grounded in Mini-Frontier-Lab (arXiv:2612.17333v1): scaling tokens alone (46M–184M/run) cannot overcome a 5:1 local-tweak bias (<50% Frontier gap, 3.4% pass@1) without an external fresh-context forced-pivot governor (ADR-265).",
       category: "durable_law",
     },
+    {
+      title: "Single-Writer / Multi-Reader Context Topology",
+      detail:
+        "Serialize state mutations behind one writer, fan out parallel read-only scouts (~15× research token multiplier), audit via zero-shared-context reviewers, and govern stalls with Dual Ledgers + typed handoffs (Cognition, Anthropic, Magentic-One, OpenAI, xAI Grok 4.20 ~4× throughput/observability trade-off; ADR-266).",
+      category: "durable_law",
+    },
   ],
   active_systems_moat: [
     {
@@ -1069,7 +1075,7 @@ export function KnowledgeLibrary() {
             className="kl-tab"
             onClick={() => setStudioTab("atlas")}
           >
-            Constellation &amp; 3-Lens Atlas (94)
+            Constellation &amp; 3-Lens Atlas (95)
           </button>
           <button
             type="button"
