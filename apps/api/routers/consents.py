@@ -397,7 +397,7 @@ def build_consents_router(
             )
             study_cleanup = await attempt_cleanup(
                 "vaultops",
-                lambda: purge_expired_studies(
+                lambda: _m.purge_expired_studies(
                     journal,
                     owner,
                     purpose_consents=purpose_consents,
