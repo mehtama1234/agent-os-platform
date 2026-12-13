@@ -1353,72 +1353,16 @@ def create_app(url=None, access=None):
         }
     }
 
-    @app.post(
-        "/v1/operator/provider-deletion-evidence",
-        status_code=201,
-        responses={201: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
-    )
-    def report_provider_deletion_evidence(
-        body: ProviderDeletionEvidenceInput,
-        auth=Depends(named_tenant_operator),
-    ):
-        owner, actor = auth
-        event_id = uuid4().hex
-        try:
-            result = provider_deletion_evidence.report(
-                owner,
-                event_id=event_id,
-                actor_id=actor,
-                target_type=body.target_type,
-                checkpoint_id_sha256=body.checkpoint_id_sha256,
-                target_id_sha256=body.target_id_sha256,
-                source_family_id=body.source_family_id,
-                worklist_sha256=body.worklist_sha256,
-                provider_code=body.provider_code,
-                outcome=body.outcome,
-                evidence_sha256=body.evidence_sha256,
-                reason_code=body.reason_code,
-            )
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        return result
+    from apps.api.routers.operator_deletion import build_operator_deletion_router
 
-    @app.get(
-        "/v1/operator/provider-deletion-evidence/{submission_id}",
-        responses={200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
+    app.include_router(
+        build_operator_deletion_router(
+            named_tenant_operator=named_tenant_operator,
+            provider_deletion_evidence=provider_deletion_evidence,
+            evidence_input_model=ProviderDeletionEvidenceInput,
+            evidence_review_input_model=ProviderDeletionEvidenceReviewInput,
+        )
     )
-    def get_provider_deletion_evidence(
-        submission_id: str, auth=Depends(named_tenant_operator)
-    ):
-        owner, _actor = auth
-        evidence = provider_deletion_evidence.get_submission(owner, submission_id)
-        if evidence is None:
-            raise HTTPException(404, "Provider deletion evidence submission not found")
-        return evidence
-
-    @app.post(
-        "/v1/operator/provider-deletion-evidence/{submission_id}/review",
-        responses={200: {"headers": {"Cache-Control": {"schema": {"type": "string"}}}}},
-    )
-    def review_provider_deletion_evidence(
-        submission_id: str,
-        body: ProviderDeletionEvidenceReviewInput,
-        auth=Depends(named_tenant_operator),
-    ):
-        owner, actor = auth
-        try:
-            return provider_deletion_evidence.review(
-                owner,
-                event_id=uuid4().hex,
-                submission_id=submission_id,
-                actor_id=actor,
-                accepted=body.accepted,
-                reason_code=body.reason_code,
-            )
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        except IntegrityError as exc:
-            raise HTTPException(409, "Provider deletion submission has already been reviewed") from exc
 
     @app.post(
         "/v1/consents/grants",
@@ -2549,337 +2493,26 @@ def create_app(url=None, access=None):
             record_use=False,
         )
 
-    @app.post("/v1/trajectories", status_code=201, responses=hosted_purpose_response)
-    async def submit_trajectory(manifest: TrajectoryManifest, owner=Depends(tenant)):
-        """Persist a tenant-submitted proposal without treating claims as verified."""
-        if manifest.tenant_id != owner:
-            raise HTTPException(403, "Tenant mismatch")
-        try:
-            payload = await trajectories.put(owner, manifest)
-        except Conflict as exc:
-            raise HTTPException(409, str(exc)) from exc
-        return {
-            "status": "proposed_unverified",
-            "eligible_for_evaluation": False,
-            "eligible_for_training": False,
-            "manifest": payload,
-            "revocation": None,
-        }
+    from apps.api.routers.rl_kill_switch import build_rl_kill_switch_router
+    from apps.api.routers.trajectories import build_trajectories_router
 
-    @app.get("/v1/trajectories/{trajectory_id}", responses=hosted_purpose_response)
-    async def get_trajectory(trajectory_id: str, owner=Depends(tenant)):
-        payload = await trajectories.get(owner, trajectory_id)
-        if payload is None:
-            raise HTTPException(404, "Trajectory unavailable")
-        revocation = await trajectories.get_revocation(owner, trajectory_id)
-        return {
-            "status": "revoked" if revocation else "proposed_unverified",
-            "eligible_for_evaluation": False,
-            "eligible_for_training": False,
-            "manifest": payload,
-            "revocation": revocation,
-        }
-
-    @app.get(
-        "/v1/trajectories/{trajectory_id}/integrity",
-        responses=hosted_purpose_response,
-    )
-    async def verify_trajectory_record_integrity(trajectory_id: str, owner=Depends(tenant)):
-        """Check supported persisted record identity without granting eligibility."""
-        payload = await trajectories.get(owner, trajectory_id)
-        if payload is None:
-            tombstone = await trajectories.get_withdrawal_tombstone(owner, trajectory_id)
-            if tombstone is not None:
-                family_id = tombstone["source_family_id"]
-                family = await source_family_registry.get(owner, family_id)
-                if family is not None and family["status"] == "withdrawn":
-                    checks = [
-                        {
-                            "product": member["product"],
-                            "record_id": member["record_id"],
-                            "record_integrity_status": "revoked",
-                            "reason": f"{member['product']}_source_family_withdrawn",
-                            "digest_matches": False,
-                            "version_matches": False,
-                        }
-                        for member in family["members"]
-                    ]
-                    resolution = await source_family_registry.resolve_verified_records(
-                        owner, family_id, checks
-                    )
-                    return {
-                        "trajectory_id": trajectory_id,
-                        "record_integrity_checks": checks,
-                        "source_family_resolution": resolution,
-                        "revoked": True,
-                        "evaluation_eligible": False,
-                        "training_eligible": False,
-                        "eligibility_reasons": ["source_family_withdrawn"],
-                    }
-            raise HTTPException(404, "Trajectory unavailable")
-        manifest = TrajectoryManifest.model_validate(payload)
-        result = await evidence_verifier.verify(owner, manifest)
-        revocation = await trajectories.get_revocation(owner, trajectory_id)
-        result["revoked"] = revocation is not None
-        return result
-
-    @app.post(
-        "/v1/trajectories/{trajectory_id}/integrity/receipts",
-        status_code=201,
-        responses={
-            **hosted_purpose_response,
-            409: {"description": "Current four-product evidence verification failed"},
-        },
-    )
-    async def record_trajectory_integrity_receipt(
-        trajectory_id: str, owner=Depends(tenant)
-    ):
-        """Persist a receipt only after the server verifies all current evidence."""
-        payload = await trajectories.get(owner, trajectory_id)
-        if payload is None:
-            raise HTTPException(404, "Trajectory unavailable")
-        if await trajectories.get_revocation(owner, trajectory_id):
-            raise HTTPException(409, "Revoked trajectories cannot receive integrity receipts")
-        manifest = TrajectoryManifest.model_validate(payload)
-        report = await evidence_verifier.verify(owner, manifest)
-        if not report.get("cross_product_record_identity_match", False):
-            raise HTTPException(
-                409,
-                "Current four-product evidence and source-family verification failed",
-            )
-        try:
-            result = await integrity_index.record(owner, manifest, report)
-        except IntegrityReceiptConflict as exc:
-            raise HTTPException(409, str(exc)) from exc
-        return {
-            **result,
-            "receipt_integrity_valid": True,
-            "currently_verified": True,
-            "eligible_for_evaluation": False,
-            "eligible_for_training": False,
-        }
-
-    @app.get(
-        "/v1/trajectories/{trajectory_id}/integrity/receipts/{receipt_id}",
-        responses={
-            **hosted_purpose_response,
-            404: {"description": "Integrity receipt unavailable"},
-        },
-    )
-    async def get_trajectory_integrity_receipt(
-        trajectory_id: str, receipt_id: str, owner=Depends(tenant)
-    ):
-        stored = await integrity_index.get(owner, trajectory_id, receipt_id)
-        if stored is None:
-            raise HTTPException(404, "Integrity receipt unavailable")
-        manifest_payload = await trajectories.get(owner, trajectory_id)
-        revoked = await trajectories.get_revocation(owner, trajectory_id) is not None
-        current = False
-        current_sha256 = None
-        if manifest_payload is not None:
-            manifest = TrajectoryManifest.model_validate(manifest_payload)
-            current_sha256 = manifest_digest(manifest)
-            if not revoked:
-                report = await evidence_verifier.verify(owner, manifest)
-                latest = receipt_payload(
-                    owner, manifest, report, stored["receipt"].get("checked_at", "")
-                )
-                current = (
-                    stored["receipt_integrity_valid"]
-                    and current_sha256 == stored["receipt"]["manifest_sha256"]
-                    and latest["record_integrity_checks"]
-                    == stored["receipt"]["record_integrity_checks"]
-                    and latest["source_family_resolution"]
-                    == stored["receipt"].get("source_family_resolution")
-                    and report.get("cross_product_record_identity_match") is True
-                )
-        return {
-            **stored,
-            "currently_verified": current,
-            "revoked": revoked,
-            "current_manifest_sha256": current_sha256,
-            "eligible_for_evaluation": False,
-            "eligible_for_training": False,
-        }
-
-    @app.post(
-        "/v1/trajectories/{trajectory_id}/revoke",
-        responses={
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-            202: {
-                "description": "Revocation recorded; dependent training cleanup needs owner review",
-                "headers": CACHE_CONTROL_NO_STORE_HEADER,
-            },
-        },
-    )
-    async def revoke_trajectory(
-        trajectory_id: str,
-        body: TrajectoryRevocationRequest,
-        request: Request,
-        response: Response,
-        owner=Depends(tenant),
-    ):
-        event = await trajectories.revoke(
-            owner,
-            trajectory_id,
-            body.reason,
-            getattr(request.state, "operator", None) or owner,
+    app.include_router(
+        build_trajectories_router(
+            tenant=tenant,
+            trajectories=trajectories,
+            source_family_registry=source_family_registry,
+            evidence_verifier=evidence_verifier,
+            integrity_index=integrity_index,
+            splits=splits,
+            scrub_training_jobs_for_revocation=scrub_training_jobs_for_revocation,
+            digest=digest,
+            logger=logger,
+            revocation_request_model=TrajectoryRevocationRequest,
+            freeze_split_request_model=FreezeSplitRequest,
+            hosted_purpose_response=hosted_purpose_response,
+            cache_control_header=CACHE_CONTROL_NO_STORE_HEADER,
         )
-        if event is None:
-            raise HTTPException(404, "Trajectory unavailable")
-        response.headers["Cache-Control"] = "no-store"
-        training_cleanup_status = "complete"
-        try:
-            await scrub_training_jobs_for_revocation(
-                owner,
-                source_run_id=trajectory_id,
-                reason="trajectory_revoked",
-            )
-        except Exception:
-            logger.error("Trajectory revocation training cleanup needs owner review")
-            response.status_code = 202
-            training_cleanup_status = "review_required"
-        return {
-            "status": "revoked",
-            "training_cleanup_status": training_cleanup_status,
-            "eligible_for_evaluation": False,
-            "eligible_for_training": False,
-            "revocation": event,
-        }
-
-    @app.post(
-        "/v1/trajectory-splits", status_code=201, responses=hosted_purpose_response
     )
-    async def freeze_trajectory_split(body: FreezeSplitRequest, owner=Depends(tenant)):
-        if body.tenant_id != owner:
-            raise HTTPException(403, "Tenant mismatch")
-        withdrawn_holdouts = await source_family_registry.list_withdrawn(
-            owner, set(body.holdout_source_families)
-        )
-        if withdrawn_holdouts:
-            raise HTTPException(
-                409,
-                "Withdrawn source families cannot enter a new split",
-            )
-        manifests = []
-        for trajectory_id in body.trajectory_ids:
-            if await trajectories.get_revocation(owner, trajectory_id):
-                raise HTTPException(409, "Revoked trajectories cannot enter new splits")
-            payload = await trajectories.get(owner, trajectory_id)
-            if payload is None:
-                raise HTTPException(404, "Trajectory unavailable")
-            manifests.append(TrajectoryManifest.model_validate(payload))
-        try:
-            split = freeze_grouped_split(
-                tenant_id=owner,
-                split_id=body.split_id,
-                manifests=manifests,
-                holdout_source_families=set(body.holdout_source_families),
-            )
-            revoked_families = await source_family_registry.list_withdrawn(
-                owner,
-                set(split.train_source_families) | set(split.holdout_source_families),
-            )
-            if revoked_families:
-                raise HTTPException(
-                    409,
-                    "Withdrawn source families cannot enter a new split",
-                )
-            payload = await splits.put(owner, split)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        except Conflict as exc:
-            raise HTTPException(409, str(exc)) from exc
-        return await get_trajectory_split(body.split_id, owner)
-
-    @app.get(
-        "/v1/trajectory-splits/{split_id}", responses=hosted_purpose_response
-    )
-    async def get_trajectory_split(split_id: str, owner=Depends(tenant)):
-        payload = await splits.get(owner, split_id)
-        if payload is None:
-            raise HTTPException(404, "Split unavailable")
-        try:
-            split = GroupedSplit.model_validate(payload)
-        except (TypeError, ValueError):
-            return {
-                "status": "lineage_review_required",
-                "eligible_for_evaluation": False,
-                "eligible_for_training": False,
-                "split": None,
-                "revoked_trajectory_ids": [],
-                "revoked_source_family_ids": [],
-                "lineage_review_candidate_count": 1,
-                "lineage_review_candidate_ids_sha256": digest([owner, split_id]),
-            }
-        train_ids = list(split.train_trajectory_ids)
-        holdout_ids = list(split.holdout_trajectory_ids)
-        all_trajectory_ids = train_ids + holdout_ids
-        revoked_ids = sorted(
-            await trajectories.list_revoked(owner, all_trajectory_ids)
-        )
-        split_families = set(split.train_source_families) | set(split.holdout_source_families)
-        revoked_families = sorted(
-            await source_family_registry.list_withdrawn(owner, split_families)
-        )
-        current_manifests = await trajectories.get_many(owner, all_trajectory_ids)
-        missing_ids = sorted(set(all_trajectory_ids) - set(current_manifests))
-        expired_ids: list[str] = []
-        lineage_review_ids: set[str] = set(missing_ids)
-        manifest_models: list[TrajectoryManifest] = []
-        expected_family_by_id = {
-            **{trajectory_id: set(split.train_source_families) for trajectory_id in train_ids},
-            **{trajectory_id: set(split.holdout_source_families) for trajectory_id in holdout_ids},
-        }
-        current_time = datetime.now(timezone.utc)
-        for trajectory_id, document in current_manifests.items():
-            try:
-                manifest = TrajectoryManifest.model_validate(document)
-            except (TypeError, ValueError):
-                lineage_review_ids.add(trajectory_id)
-                continue
-            if manifest.tenant_id != owner or manifest.trajectory_id != trajectory_id:
-                lineage_review_ids.add(trajectory_id)
-                continue
-            if manifest.source_family_id not in expected_family_by_id[trajectory_id]:
-                lineage_review_ids.add(trajectory_id)
-            if manifest.retention_until <= current_time:
-                expired_ids.append(trajectory_id)
-            manifest_models.append(manifest)
-        if not missing_ids and not lineage_review_ids and not expired_ids:
-            try:
-                recomputed = freeze_grouped_split(
-                    tenant_id=owner,
-                    split_id=split_id,
-                    manifests=manifest_models,
-                    holdout_source_families=set(split.holdout_source_families),
-                )
-                if recomputed.model_dump(mode="json") != split.model_dump(mode="json"):
-                    lineage_review_ids.update(all_trajectory_ids)
-            except ValueError:
-                lineage_review_ids.update(all_trajectory_ids)
-        invalidated = bool(revoked_ids or revoked_families or expired_ids or lineage_review_ids)
-        status = (
-            "invalidated_by_revocation"
-            if revoked_ids or revoked_families
-            else "invalidated_by_retention"
-            if expired_ids
-            else "lineage_review_required"
-            if lineage_review_ids
-            else "frozen_unverified"
-        )
-        return {
-            "status": status,
-            "eligible_for_evaluation": False,
-            "eligible_for_training": False,
-            "split": None if invalidated else payload,
-            "revoked_trajectory_ids": revoked_ids,
-            "revoked_source_family_ids": revoked_families,
-            "expired_trajectory_count": len(expired_ids),
-            "expired_trajectory_ids_sha256": digest(sorted(expired_ids)),
-            "lineage_review_candidate_count": len(lineage_review_ids),
-            "lineage_review_candidate_ids_sha256": digest(sorted(lineage_review_ids)),
-        }
 
     managers = json.loads(os.getenv("VAULTOPS_RELEASE_OPERATORS", "{}"))
     if not isinstance(managers, dict) or any(
@@ -2890,33 +2523,14 @@ def create_app(url=None, access=None):
             "VAULTOPS_RELEASE_OPERATORS must map tenants to lists of operator names"
         )
 
-    class LearningStopRequest(BaseModel):
-        disabled: bool
-        reason: str = Field(min_length=1, max_length=512)
-
-    @app.get(
-        "/v1/rl/kill-switch",
-        responses={200: {"headers": CACHE_CONTROL_NO_STORE_HEADER}},
+    app.include_router(
+        build_rl_kill_switch_router(
+            tenant=tenant,
+            learning_controls=learning_controls,
+            managers=managers,
+            cache_control_header=CACHE_CONTROL_NO_STORE_HEADER,
+        )
     )
-    def get_learning_kill_switch(owner=Depends(tenant)):
-        return learning_controls.get(owner)
-
-    @app.put(
-        "/v1/rl/kill-switch",
-        responses={
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-            403: {"description": "Operator lacks control authority"},
-        },
-    )
-    def set_learning_kill_switch(
-        body: LearningStopRequest, request: Request, owner=Depends(tenant)
-    ):
-        actor = getattr(request.state, "operator", None)
-        if not actor:
-            raise HTTPException(403, "A named operator credential is required")
-        if not body.disabled and actor not in managers.get(owner, []):
-            raise HTTPException(403, "Only a configured release operator can re-enable learning")
-        return learning_controls.set(owner, body.disabled, actor, body.reason)
 
     app.include_router(
         release_routes(
@@ -3198,254 +2812,35 @@ def create_app(url=None, access=None):
         )
     )
 
-    @app.post(
-        "/v1/runs",
-        status_code=201,
-        response_model=AgentRun,
-        responses={
-            **hosted_sensitive_purpose_response,
-            201: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-        },
-    )
-    async def launch(body: RunRequest, owner=Depends(tenant)):
-        if owner != body.tenant_id:
-            raise HTTPException(403, "Tenant mismatch")
-        if body.product == "forgeproof" and runtime.environment in {"staging", "production"}:
-            raise HTTPException(
-                503,
-                "ForgeProof execution is disabled until the hosted sandbox passes qualification.",
-            )
-        if body.model_id != policy.model_id or body.risk_policy_id not in (
-            None,
-            "fixture",
-        ):
-            raise HTTPException(422, "Unknown model or policy")
-        purpose_binding = None
-        if body.source_family_id is not None:
-            family = await source_family_registry.get(owner, body.source_family_id)
-            if family is None or family.get("status") != "active":
-                raise HTTPException(403, "An active registered source family is required")
-            if not any(
-                isinstance(member, dict)
-                and
-                member.get("product") == body.product
-                and member.get("source_ref") == body.source_ref
-                and member.get("source_sha256") == body.source_sha256
-                for member in family.get("members", [])
-            ):
-                raise HTTPException(403, "Run source does not match the registered family member")
-            retention_until = product_artifact_retention_deadline(owner)
-            if retention_until is None:
-                raise HTTPException(
-                    503,
-                    "Source-bound runs require an owner-configured product retention horizon.",
-                )
-            grant_bindings = [
-                {
-                    "grant_id": body.evaluation_grant_id,
-                    "purpose": "evaluation",
-                    "source_ref": body.source_ref,
-                    "source_sha256": body.source_sha256,
-                },
-                {
-                    "grant_id": body.retention_grant_id,
-                    "purpose": "retention",
-                    "source_ref": body.source_ref,
-                    "source_sha256": body.source_sha256,
-                },
-            ]
-            snapshot_sha256 = digest(body.model_dump(mode="json"))
-            purpose_binding = {
-                "schema_version": "run-purpose-binding.v1",
-                "tenant_id": owner,
-                "source_family_id": body.source_family_id,
-                "source_ref": body.source_ref,
-                "source_sha256": body.source_sha256,
-                "snapshot_sha256": snapshot_sha256,
-                "grant_bindings": grant_bindings,
-                "retention_until": retention_until,
-            }
-        catalog, releases, _ = await tenant_catalog(
-            journal, owner, ROOT / "skills", policy
+    from apps.api.routers.runs import build_runs_router
+
+    app.include_router(
+        build_runs_router(
+            tenant=tenant,
+            runtime=runtime,
+            policy=policy,
+            source_family_registry=source_family_registry,
+            product_artifact_retention_deadline=product_artifact_retention_deadline,
+            digest=digest,
+            tenant_catalog=tenant_catalog,
+            journal=journal,
+            root=ROOT,
+            fingerprint=fingerprint,
+            products=PRODUCTS,
+            emit=emit,
+            purpose_consents=purpose_consents,
+            advance=advance,
+            load=load,
+            training_source_digest=training_source_digest,
+            approve=approve,
+            terminal_statuses=TERMINAL,
+            run_request_model=RunRequest,
+            clarification_model=Clarification,
+            approval_model=Approval,
+            hosted_sensitive_purpose_response=hosted_sensitive_purpose_response,
+            cache_control_header=CACHE_CONTROL_NO_STORE_HEADER,
         )
-        if set(body.skill_slugs) - catalog.keys():
-            raise HTTPException(422, "Unknown skill")
-        if any(
-            slug not in body.skill_slugs or fingerprint(catalog[slug]) != expected
-            for slug, expected in body.expected_skill_revisions.items()
-        ):
-            raise HTTPException(
-                409, "The selected skill changed. Refresh and review its revision."
-            )
-        run = AgentRun(
-            run_id=uuid4().hex,
-            tenant_id=owner,
-            product=body.product,
-            model_id=policy.model_id,
-            status="clarifying",
-            pinned_rules_sha256=digest(body.pinned_rules),
-        )
-        doc = dict(
-            run=run.model_dump(),
-            request=body.model_dump(),
-            skill_snapshot={
-                slug: catalog[slug].model_dump() for slug in body.skill_slugs
-            },
-            skill_revisions={
-                slug: {
-                    "sha256": fingerprint(catalog[slug]),
-                    "proof_id": releases.get(slug, {}).get("proof_id"),
-                }
-                for slug in body.skill_slugs
-            },
-            events=[],
-            turns=[],
-            answers={},
-            cap_hash=None,
-            purpose_binding=purpose_binding,
-            retention_until=(purpose_binding or {}).get("retention_until"),
-        )
-        if body.clarify_first or body.product in {"forgeproof", "vaultops"}:
-            questions = PRODUCTS[body.product][0].clarification_questions(body.task)
-            emit(
-                doc,
-                "clarification_needed",
-                questions=[q.model_dump() for q in questions],
-            )
-        if purpose_binding is not None and not purpose_consents.authorize_and_record_use_bundle(
-            owner,
-            purpose_binding["grant_bindings"],
-            source_family_id=purpose_binding["source_family_id"],
-            product=body.product,
-            operation="supervised_run",
-            snapshot_sha256=purpose_binding["snapshot_sha256"],
-        ):
-            raise HTTPException(
-                403,
-                "Active exact-source evaluation and retention grants are required.",
-            )
-        await journal.create(owner, run.run_id, doc)
-        if not doc["events"]:
-            await execute(doc, owner, 0)
-        return doc["run"]
-
-    async def execute(doc, owner, revision):
-        if doc["run"]["product"] == "forgeproof" and runtime.environment in {"staging", "production"}:
-            raise HTTPException(
-                503,
-                "ForgeProof execution is disabled until the hosted sandbox passes qualification.",
-            )
-        async def persist():
-            nonlocal revision
-            doc["lease_until"] = time.time() + 90
-            await journal.save(owner, doc["run"]["run_id"], revision, doc)
-            revision += 1
-
-        try:
-            await advance(doc, policy, persist)
-        except Conflict:
-            raise
-        except Exception:
-            doc["run"]["status"] = "failed"
-            doc["cap_hash"] = None
-            emit(
-                doc,
-                "verifier_completed",
-                verified=False,
-                reason="Execution failed before proof. Inspect provider or sandbox configuration.",
-            )
-        doc["lease_until"] = 0
-        await journal.save(owner, doc["run"]["run_id"], revision, doc)
-
-    @app.get(
-        "/v1/runs/{key}",
-        responses={
-            **hosted_sensitive_purpose_response,
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-        },
     )
-    async def read_run(key: str, owner=Depends(tenant)):
-        _, doc = await load(owner, key)
-        return {
-            "run": doc["run"],
-            "proof": doc.get("proof"),
-            "draft_rule": doc.get("draft_rule"),
-            "training_source_sha256": training_source_digest(doc),
-        }
-
-    @app.post(
-        "/v1/runs/{key}/clarify",
-        responses={
-            **hosted_sensitive_purpose_response,
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-        },
-    )
-    async def clarify(key: str, body: Clarification, owner=Depends(tenant)):
-        revision, doc = await load(owner, key)
-        recovering = (
-            doc["run"]["status"] == "running"
-            and doc.get("lease_until", 0) < time.time()
-            and doc["answers"] == body.answers
-        )
-        if doc["run"]["status"] != "clarifying" and not recovering:
-            if doc["answers"] == body.answers:
-                return doc["run"]
-            raise HTTPException(409, "No clarification pending")
-        if set(body.answers) != {"scope"} or not body.answers["scope"].strip():
-            raise HTTPException(422, "Answer the scope question")
-        doc["answers"] = body.answers
-        await execute(doc, owner, revision)
-        return doc["run"]
-
-    @app.post(
-        "/v1/runs/{key}/approve",
-        responses={
-            **hosted_sensitive_purpose_response,
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-        },
-    )
-    async def review(key: str, body: Approval, owner=Depends(tenant)):
-        revision, doc = await load(owner, key)
-        if doc.get("artifacts", {}).get("review") == body.model_dump():
-            return doc["run"]
-        try:
-            approve(doc, body)
-        except ValueError as exc:
-            raise HTTPException(409, str(exc)) from exc
-        await journal.save(owner, key, revision, doc)
-        return doc["run"]
-
-    @app.get(
-        "/v1/runs/{key}/stream",
-        responses={
-            **hosted_sensitive_purpose_response,
-            200: {"headers": CACHE_CONTROL_NO_STORE_HEADER},
-        },
-    )
-    async def stream(
-        key: str,
-        request: Request,
-        owner=Depends(tenant),
-        last_event_id: int = Header(0, ge=0),
-    ):
-        await load(owner, key)
-
-        async def events():
-            cursor = last_event_id
-            while not await request.is_disconnected():
-                _, doc = await load(owner, key)
-                for event in doc["events"][cursor:]:
-                    cursor = int(event["event_id"])
-                    yield f"id: {cursor}\ndata: {json.dumps(event)}\n\n"
-                if doc["run"]["status"] in TERMINAL:
-                    break
-                await asyncio.sleep(0.15)
-
-        return StreamingResponse(
-            events(),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-        )
 
     from apps.api.routers.proxy_evals_skills import build_proxy_evals_skills_router
 

@@ -53,6 +53,31 @@ services:
         value: "600"
       - key: AGENT_STRUCTURED_LOGS
         value: "1"
+      - key: AGENT_DISABLE_IN_PROCESS_WORKERS
+        value: "1"
+  - type: worker
+    name: agent-os-worker
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    startCommand: python -m scripts.run_worker
+    autoDeploy: false
+    envVars:
+      - key: AGENT_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: AGENT_TENANT_KEYS
+        sync: false
+      - key: PILOT_SLO_THRESHOLDS
+        value: "{}"
+      - key: PILOT_SLO_ALERT_WEBHOOKS
+        value: "{}"
+      - key: AGENT_DB_POOL_SIZE
+        value: "5"
+      - key: AGENT_DB_MAX_OVERFLOW
+        value: "5"
   - type: web
     name: agent-os-tito-shim
     runtime: docker
