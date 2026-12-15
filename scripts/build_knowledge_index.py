@@ -222,10 +222,19 @@ def _collect_durable_laws() -> dict[str, list[dict[str, str]]]:
     return buckets
 
 
+def _load_cmu_curriculum() -> dict[str, Any]:
+    fp = KNOWLEDGE_DIR / "cmu-11768" / "curriculum.json"
+    if not fp.is_file():
+        return {"assignments": [], "lectures": [], "grading": {}}
+    raw = json.loads(fp.read_text(encoding="utf-8"))
+    return raw if isinstance(raw, dict) else {"assignments": [], "lectures": [], "grading": {}}
+
+
 def build_index() -> dict[str, Any]:
     packets = _collect_mml_packets()
     labs = _collect_labs()
     laws = _collect_durable_laws()
+    cmu_curriculum = _load_cmu_curriculum()
     courses = []
     for slug, meta in COURSE_META.items():
         c_packets = [p for p in packets if p["course"] == slug]
@@ -247,6 +256,7 @@ def build_index() -> dict[str, Any]:
         "packets": packets,
         "labs": labs,
         "durable_laws": laws,
+        "cmu_curriculum": cmu_curriculum,
     }
     canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     payload["index_sha256"] = hashlib.sha256(canonical).hexdigest()
@@ -257,10 +267,13 @@ def main() -> int:
     payload = build_index()
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    cmu_lecs = len(payload.get("cmu_curriculum", {}).get("lectures", []))
+    cmu_asgns = len(payload.get("cmu_curriculum", {}).get("assignments", []))
     print(
         f"Built {OUT_JSON.relative_to(ROOT)}: "
         f"{len(payload['courses'])} courses, {payload['total_packets']} MML briefs, "
-        f"{payload['total_labs']} Zero-GPU labs, sha256={payload['index_sha256'][:12]}"
+        f"{payload['total_labs']} Zero-GPU labs, {cmu_lecs} CMU lectures, {cmu_asgns} assignments, "
+        f"sha256={payload['index_sha256'][:12]}"
     )
     return 0
 

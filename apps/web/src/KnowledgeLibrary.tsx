@@ -16,6 +16,10 @@ const MasteryWorkbench = lazy(() =>
 const SotaResearchMap = lazy(() =>
   import("./SotaResearchMap").then((m) => ({ default: m.SotaResearchMap })),
 );
+const CmuCurriculumHub = lazy(() =>
+  import("./CmuCurriculumHub").then((m) => ({ default: m.CmuCurriculumHub })),
+);
+import type { CmuCurriculumData } from "./CmuCurriculumHub";
 
 interface CourseMeta {
   slug: string;
@@ -103,12 +107,13 @@ interface KnowledgeIndex {
     active_systems_moat: DurableLawItem[];
     temporary_harness_patch: DurableLawItem[];
   };
+  cmu_curriculum?: CmuCurriculumData;
   index_sha256: string;
 }
 
 const knowledgeIndex = knowledgeIndexRaw as unknown as KnowledgeIndex;
 
-type StudioTab = "briefs" | "labs" | "laws" | "atlas" | "playground" | "mastery" | "sota";
+type StudioTab = "briefs" | "labs" | "laws" | "atlas" | "playground" | "mastery" | "sota" | "cmu";
 type ConceptLayerTab = "layer1" | "layer2" | "layer3" | "whyladder";
 
 const PLANES = [
@@ -837,7 +842,8 @@ export function KnowledgeLibrary() {
       raw === "atlas" ||
       raw === "playground" ||
       raw === "mastery" ||
-      raw === "sota"
+      raw === "sota" ||
+      raw === "cmu"
     ) {
       return raw;
     }
@@ -1113,7 +1119,18 @@ export function KnowledgeLibrary() {
             className="kl-tab"
             onClick={() => setStudioTab("sota")}
           >
-            SOTA Research Map (8 Pillars)
+            SOTA Research Map (9 Pillars)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-cmu"
+            aria-selected={studioTab === "cmu"}
+            aria-controls="panel-cmu"
+            className="kl-tab"
+            onClick={() => setStudioTab("cmu")}
+          >
+            CMU 11-768 Hub (23 Lectures · 4 Assignments)
           </button>
         </div>
 
@@ -1585,7 +1602,7 @@ export function KnowledgeLibrary() {
           </section>
         )}
 
-        {/* ADR-269: 2026 SOTA Research Map (8 Pillars · 24 Subtopics) */}
+        {/* ADR-269 & ADR-276: 2026 SOTA Research Map (9 Pillars · 27 Subtopics) */}
         {studioTab === "sota" && (
           <section id="panel-sota" role="tabpanel" aria-labelledby="tab-sota">
             <Suspense fallback={<div className="kl-card">Loading 2026 SOTA Research Map…</div>}>
@@ -1600,6 +1617,33 @@ export function KnowledgeLibrary() {
                   }
                   setStudioTab(tab);
                 }}
+              />
+            </Suspense>
+          </section>
+        )}
+
+        {/* ADR-276: CMU 11-768 Assignments & All 23 Technical Lectures Hub */}
+        {studioTab === "cmu" && (
+          <section id="panel-cmu" role="tabpanel" aria-labelledby="tab-cmu">
+            <Suspense fallback={<div className="kl-card">Loading CMU 11-768 Hub…</div>}>
+              <CmuCurriculumHub
+                curriculum={
+                  knowledgeIndex.cmu_curriculum ?? { assignments: [], lectures: [] }
+                }
+                onOpenMmlBrief={(slug) => {
+                  const found = knowledgeIndex.packets.find(
+                    (p) => p.course === "cmu-11768" && p.slug === slug,
+                  );
+                  if (found) {
+                    setSelectedCourse("cmu-11768");
+                    setSelectedPlane("all");
+                    setSelectedLimit("all");
+                    setActivePacketId(found.id);
+                    setConceptLayer("layer1");
+                    setStudioTab("briefs");
+                  }
+                }}
+                onJumpToSota={() => setStudioTab("sota")}
               />
             </Suspense>
           </section>

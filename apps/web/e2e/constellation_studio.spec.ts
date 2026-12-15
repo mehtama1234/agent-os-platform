@@ -99,19 +99,30 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await page.getByRole("button", { name: /^Strong$/i }).first().click();
   await expect(page.locator("body")).toContainText(/Mastery/i);
 
-  // ADR-269: 2026 SOTA Research Map (8 Pillars · 24 Subtopics)
+  // ADR-269 & ADR-276: 2026 SOTA Research Map (9 Pillars · 27 Subtopics)
   const sotaTab = page.getByRole("tab", {
     name: "SOTA Research Map",
     exact: false,
   });
   await expect(sotaTab).toBeVisible();
   await sotaTab.click();
-  await expect(page.locator("body")).toContainText(/8 Pillars/i);
-  await expect(page.locator("body")).toContainText(/24 Subtopics/i);
+  await expect(page.locator("body")).toContainText(/9 Pillars/i);
+  await expect(page.locator("body")).toContainText(/27 Subtopics/i);
   const sotaSearch = page.getByLabel("Search SOTA topics, problems, and solutions");
   await expect(sotaSearch).toBeVisible();
   await sotaSearch.fill("Rerun Trap");
   await expect(page.locator("body")).toContainText(/5× Rerun Trap/i);
+
+  // ADR-276: CMU 11-768 Hub (23 Lectures · 4 Assignments)
+  const cmuTab = page.getByRole("tab", {
+    name: "CMU 11-768 Hub",
+    exact: false,
+  });
+  await expect(cmuTab).toBeVisible();
+  await cmuTab.click();
+  await expect(page.locator("body")).toContainText(/Assignment 1/i);
+  await expect(page.locator("body")).toContainText(/Assignment 3/i);
+  await expect(page.locator("body")).toContainText(/All 23 Technical Lectures/i);
 
   expect(
     await page.evaluate(

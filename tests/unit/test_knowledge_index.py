@@ -44,8 +44,11 @@ def test_build_index_counts_and_courses() -> None:
     assert course_slugs == EXPECTED_COURSES
     assert len(idx["courses"]) == 5
 
-    assert idx["total_packets"] == 43
-    assert len(idx["packets"]) == 43
+    assert idx["total_packets"] == 47
+    assert len(idx["packets"]) == 47
+    cmu = idx.get("cmu_curriculum", {})
+    assert len(cmu.get("assignments", [])) == 4
+    assert len(cmu.get("lectures", [])) == 23
 
     assert idx["total_labs"] == 16
     assert len(idx["labs"]) == 16

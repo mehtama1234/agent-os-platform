@@ -154,6 +154,15 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
 
   const totalSubtopics = allEntries.length;
 
+  const totalApproaches = useMemo(
+    () =>
+      allEntries.reduce(
+        (sum, { subtopic }) => sum + (subtopic.solution_approaches?.length ?? 0),
+        0,
+      ),
+    [allEntries],
+  );
+
   const limitCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const limit of FUNDAMENTAL_LIMITS) {
@@ -332,7 +341,7 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
         }
         .srm-pillar-grid {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 12px;
           min-width: 0;
         }
@@ -736,7 +745,8 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
             <h2 className="srm-title">{DATA.title}</h2>
             <p className="srm-metrics-line">
               {pillars.length} Pillars · {totalSubtopics} Subtopics · {totalSubtopics} Open Research
-              Problems · {FUNDAMENTAL_LIMITS.length} Fundamental Limits
+              Problems · {totalApproaches} Solution Approaches · {FUNDAMENTAL_LIMITS.length}{" "}
+              Fundamental Limits
             </p>
           </div>
           <div className="srm-honesty-badge" title="ADR-238 Evidence Boundary & Plain-Language Gate">
@@ -745,9 +755,11 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
         </div>
       </header>
 
-      {/* 2. Interactive 8-Pillar Overview Grid */}
+      {/* 2. Interactive Pillar Overview Grid */}
       <div className="srm-section-head">
-        <h3 className="srm-section-title">8 Pillars Overview (Select a Pillar to Filter)</h3>
+        <h3 className="srm-section-title">
+          {pillars.length} Pillars Overview (Select a Pillar to Filter)
+        </h3>
         <Button
           variant={selectedPillarId === "all" ? "primary" : "secondary"}
           size="sm"

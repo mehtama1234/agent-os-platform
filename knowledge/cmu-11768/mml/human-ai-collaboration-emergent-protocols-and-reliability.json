@@ -1,0 +1,111 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "course_concept:human-ai-collaboration-emergent-protocols-and-reliability",
+  "kind": "course_concept",
+  "domain_id": "cmu-11768-ai-agents-concepts-research",
+  "title": "Why does fast one-shot automation still break human trust, team understanding, and multi-agent coordination?",
+  "question_and_purpose": "Why can an agent finish a task quickly in one shot yet leave a human reviewer slower, less informed, and unable to trust the result?",
+  "prior_understanding": "familiar_with_llm_chat_not_agent_systems",
+  "everyday_words": [
+    "check",
+    "proof",
+    "ask",
+    "handover",
+    "trust"
+  ],
+  "layer_1_plain_answer": "Writing a huge answer is now fast, so the real bottleneck is the human check at the end. When an agent never stops to ask about unclear goals, it ships a big handover with no clear proof. Real trust grows when the agent asks early, shares small steps, and attaches proof a person can verify fast.",
+  "answer_changing_condition": "If the task specification is completely unambiguous, reversible, and checked by an exact automated test suite, autonomous one-shot execution beats frequent human interruptions.",
+  "why_ladder": {
+    "what_changed": "Late-semester CMU 11-768 modules (Lectures 17–19, Lecture 22, and the Half-Semester Research Project) shift from one-shot completion benchmarks to mixed-initiative human-agent collaboration, calibrated multi-agent communication protocols (blackboards, uncertainty-aware self-play, truth-seeking debate), and verification-first trust interfaces.",
+    "why_it_helps": "Asking clarifying questions before large edits prevents misaligned work when goals are underspecified, attaching compact verification proof reduces human review cost under generation-verification asymmetry, and grounding multi-agent messages in calibrated certainty stops persuasive bluffs from propagating across sub-agents.",
+    "why_that_matters": "It addresses feedback_or_delay—the compounding cost of acting autonomously for dozens of steps before receiving human intent corrections or grounded truth checks.",
+    "fundamental_limit": "feedback_or_delay",
+    "simple_picture": "A contractor who tears down three walls before asking which room you wanted remodeled forces a painful rebuild, whereas one who sketches a quick floor plan and checks with you first finishes cleanly.",
+    "disproof_test": "If one-shot autonomous agents on underspecified real-world work matched mixed-initiative collaborators in both outcome quality and human comprehension, and if uncalibrated multi-agent debate never amplified shared errors, structured clarification and verification-first handovers would be unnecessary."
+  },
+  "familiar_situation": {
+    "example": "A junior analyst sends a 40-page slide deck with no source links or summary of assumptions, forcing the manager to spend longer auditing it than writing it from scratch.",
+    "what_analogy_does_not_preserve": "A human analyst usually hesitates or admits uncertainty when data is missing, whereas language agents generate fluent, high-confidence prose and diffs even when key requirements are guessed."
+  },
+  "what_analogy_does_not_preserve": "A human analyst usually hesitates or admits uncertainty when data is missing, whereas language agents generate fluent, high-confidence prose and diffs even when key requirements are guessed.",
+  "concepts": [
+    {
+      "word": "check",
+      "meaning": "The human or automated audit required to verify that an agent's output actually satisfies intent."
+    },
+    {
+      "word": "proof",
+      "meaning": "Reproducible tests, diffs, citations, or trace summaries attached to a handover so reviewers do not inspect from scratch."
+    },
+    {
+      "word": "ask",
+      "meaning": "Early mixed-initiative clarification when user goals or constraints are underspecified."
+    },
+    {
+      "word": "handover",
+      "meaning": "The scoped artifact and state summary passed between an agent and a human—or between collaborating agents."
+    },
+    {
+      "word": "trust",
+      "meaning": "Appropriate reliance calibrated to actual capability and evidence rather than blind acceptance."
+    }
+  ],
+  "relationships": [
+    "Because generation is cheaper than verification, unverified volume shifts time cost onto the human reviewer.",
+    "In multi-agent teams, uncalibrated persuasion without shared grounded state amplifies errors just as silent assumptions break human-agent handovers."
+  ],
+  "mechanism": [
+    "Detect underspecified goals or high-stakes irreversible actions and trigger targeted upfront clarification instead of silent guessing.",
+    "Structure multi-agent coordination around shared verifiable state (such as blackboards or calibrated uncertainty signals) rather than unconstrained rhetoric.",
+    "Deliver scoped diffs paired with deterministic verification proof so humans can calibrate reliance and preserve system comprehension."
+  ],
+  "boundary": "Excessive clarification slows down simple, reversible, well-tested tasks; the right handover cadence depends on ambiguity, stakes, and verification cost.",
+  "precise_terms": [
+    {
+      "term": "Generation-Verification Asymmetry",
+      "plain_anchor": "Writing answers is cheap while the final human check is the slow bottleneck",
+      "role": "Explains why raw output volume lowers team velocity unless paired with verification proof"
+    },
+    {
+      "term": "Appropriate Reliance",
+      "plain_anchor": "Calibrated trust matched to actual evidence rather than blind acceptance",
+      "role": "Prevents both silent error acceptance and unnecessary abandonment of helpful agents"
+    },
+    {
+      "term": "Mixed-Initiative Collaboration",
+      "plain_anchor": "Stopping to ask and align on unclear goals before a large handover",
+      "role": "Closes the gap between one-shot completion benchmarks and iterative real-world work"
+    },
+    {
+      "term": "Calibrated Multi-Agent Communication",
+      "plain_anchor": "Sharing grounded state and honest uncertainty across agents instead of persuasive bluffs",
+      "role": "Keeps multi-agent debate and delegation aligned with truth"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/cmu-11768/deep-surveys/human-ai-collaboration-emergent-protocols-and-reliability.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Controlled developer studies (such as (Im)Paired Programming and Completion != Collaboration) measure short-term productivity and comprehension; long-term organizational maintenance effects across years remain open.",
+    "evidence_boundaries": "Grounded in CMU 11-768 Fall 2026 Lectures 17 (Zora Wang), 18 (Saujas Vaduguru), 19 (Valerie Chen), 22 (Karthik Narasimhan), and Half-Semester Research Project curriculum (course bundle SHA-256: 01c6c9ebd7946093762ca2832924ed6e430901a7d4c6f3c90e819f57b4384312).",
+    "source_sha256": "8f438d73bdd49eb616a81ccb3f3e526784c2492412a16389daf8e830d8acc912"
+  },
+  "source_sha256": "8f438d73bdd49eb616a81ccb3f3e526784c2492412a16389daf8e830d8acc912",
+  "challenge": "Why can adding a second debating agent make answers worse instead of better? If neither agent is calibrated on what it knows and the judge rewards fluent persuasion over grounded checks, the more persuasive agent can talk the team into a wrong answer.",
+  "transfer": {
+    "scenario": "A product team deploys an autonomous coding agent that opens 800-line pull requests overnight from brief Slack messages, and senior engineers start rubber-stamping them because review queues back up.",
+    "question": "Which fundamental limit is failing here, and what three collaboration/protocol changes restore appropriate reliance?",
+    "prompt": "A product team deploys an autonomous coding agent that opens 800-line pull requests overnight from brief Slack messages, and senior engineers start rubber-stamping them because review queues back up. Which fundamental limit is failing here, and what three collaboration/protocol changes restore appropriate reliance?"
+  },
+  "rubric": {
+    "strong": "Identifies feedback_or_delay and generation-verification asymmetry; proposes upfront clarification on ambiguous Slack requests, smaller scoped diffs, and mandatory attached verification proof (passing tests, trace summary, explicit assumptions) so engineers can audit rather than rubber-stamp.",
+    "partial": "Suggests smaller pull requests or better prompts, without naming generation-verification asymmetry, upfront clarification, or attached verification proof.",
+    "misconception": "Assumes faster overnight code generation automatically increases team shipping reliability even when human review collapses into rubber-stamping."
+  },
+  "review_status": "draft_awaiting_meaning_review",
+  "claims_allowed": false,
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

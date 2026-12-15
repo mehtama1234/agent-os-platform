@@ -1,0 +1,111 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "course_concept:assignment-1-harness-compaction-and-chess-ab",
+  "kind": "course_concept",
+  "domain_id": "cmu-11768-ai-agents-concepts-research",
+  "title": "Why compact old notes, reveal manuals on demand, and show legal moves instead of dumping everything into one prompt?",
+  "question_and_purpose": "How do you keep a long-running helper from drowning in its own past notes or wasting turns on illegal moves?",
+  "prior_understanding": "familiar_with_llm_chat_not_agent_systems",
+  "everyday_words": [
+    "notes",
+    "manual",
+    "summary",
+    "moves",
+    "script"
+  ],
+  "layer_1_plain_answer": "Keep only a short menu of each manual up front and open the full guide only when needed. When old notes grow past a set limit, fold the oldest pages into a tight summary while keeping the goal and latest turn untouched. Give the helper the list of legal moves up front, or let it run a short script to test ideas before acting.",
+  "answer_changing_condition": "If every task finishes in two or three short turns and every rule fits in a few lines, compaction and on-demand manuals add overhead without saving space.",
+  "why_ladder": {
+    "what_changed": "Assignment 1 pairs a shared ReAct loop with YAML-frontmatter progressive-disclosure skills, a 6000-token prefix compaction step that preserves system/task prompts and the latest assistant-tool turn, a 4-way Chess observation A/B (board-only vs. board plus legal moves), and sandboxed Python programmatic tool calling with simulate_move.",
+    "why_it_helps": "Loading only skill metadata until invoke_skill is called keeps unused instructions out of every prompt, prefix compaction caps per-turn token growth without losing active state, showing legal moves prevents repeated illegal-move retries, and running Python in the sandbox evaluates multi-ply move trees in one turn instead of many round trips.",
+    "why_that_matters": "It directly reduces waiting_or_movement—the cost of moving bloated prompt prefixes, unused manuals, and multi-turn trial-and-error round trips through the model on every step.",
+    "fundamental_limit": "waiting_or_movement",
+    "simple_picture": "A mechanic at a crowded workbench keeps a one-line index of repair manuals on the wall, summarizes yesterday's scratchpad onto one index card while keeping the current wrench in hand, and checks a printed list of valid parts before ordering.",
+    "disproof_test": "If dumping every full manual and raw terminal log into every turn used the same tokens and wall time as progressive disclosure plus 6000-token compaction, or if hiding legal moves produced the same invalid-move rate as showing them across both tested models, these harness controls would be unnecessary."
+  },
+  "familiar_situation": {
+    "example": "A pilot uses a short laminated checklist in the cockpit and opens the thick emergency binder only when a specific warning light turns on.",
+    "what_analogy_does_not_preserve": "A pilot retains long-term memory of what happened ten minutes ago outside the binder, whereas a stateless language model loses any earlier file path, failed command, or test output that compaction omits from the prompt."
+  },
+  "what_analogy_does_not_preserve": "A pilot retains long-term memory of what happened ten minutes ago outside the binder, whereas a stateless language model loses any earlier file path, failed command, or test output that compaction omits from the prompt.",
+  "concepts": [
+    {
+      "word": "notes",
+      "meaning": "The growing transcript of past commands, tool outputs, and model replies sent on every turn."
+    },
+    {
+      "word": "manual",
+      "meaning": "A reusable SKILL.md workflow whose short description sits in the system prompt until invoke_skill loads the full text."
+    },
+    {
+      "word": "summary",
+      "meaning": "A model-written working memory replacing only an old prefix once active tokens cross the 6000-token threshold."
+    },
+    {
+      "word": "moves",
+      "meaning": "The valid next actions surfaced directly in the observation so the agent stops guessing illegal commands."
+    },
+    {
+      "word": "script",
+      "meaning": "Sandboxed Python code that calls simulate_move in a loop before committing one live play_move."
+    }
+  ],
+  "relationships": [
+    "Progressive-disclosure skills shrink the static system prompt, while 6000-token prefix compaction bounds the dynamic trajectory.",
+    "Exposing legal moves cuts per-turn interface friction, and sandboxed run_python collapses multi-step lookahead into a single tool turn."
+  ],
+  "mechanism": [
+    "Discover one SKILL.md per folder under skills_path, parse YAML frontmatter into a compact catalog, and serve full content via invoke_skill.",
+    "Before each new model call, run maybe_compact_context() at COMPACT_THRESHOLD=6000 to fold old turns into factual working memory while preserving system/task messages and the latest assistant-tool exchange.",
+    "Surface board state plus legal moves in observations and dispatch run_python via /opt/assignment/sandbox_python.py inside Modal, then refresh the live board state."
+  ],
+  "boundary": "Compaction can drop fine-grained earlier details if the summary omits a key constraint or file path, and showing legal moves removes illegal-move errors without teaching deep chess strategy on its own.",
+  "precise_terms": [
+    {
+      "term": "Progressive-Disclosure Skills",
+      "plain_anchor": "Short manual catalog up front with full SKILL.md loaded on demand via invoke_skill",
+      "role": "Prevents unused workflow text from bloating every prompt turn"
+    },
+    {
+      "term": "Prefix Context Compaction",
+      "plain_anchor": "Folding old notes past 6000 tokens into a factual working-memory summary",
+      "role": "Bounds active prompt tokens while preserving task instructions and the latest tool step"
+    },
+    {
+      "term": "Observation Space A/B",
+      "plain_anchor": "Controlled 4-way test comparing board-only vs. board plus legal moves across two models",
+      "role": "Quantifies how observation design changes invalid-move rate and game completion"
+    },
+    {
+      "term": "Programmatic Tool Calling (run_python + simulate_move)",
+      "plain_anchor": "Running a short sandboxed script to test moves before committing one live move",
+      "role": "Replaces many sequential model round trips with local code search inside the sandbox"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/cmu-11768/assignments/assignment-1-harness.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Passing offline unit tests does not guarantee private-test coverage (cleanup on failure, parallel chess call rejection, transport errors, or live Modal integration), and lower active tokens do not guarantee fewer total ReAct steps on every stochastic run.",
+    "evidence_boundaries": "Grounded in CMU 11-768 Assignment 1 specification (Parts 1–3, django__django-15368 compaction run at COMPACT_THRESHOLD=6000 vs 0, and 4-way Chess observation A/B across deepseek-v4-flash and gpt-oss).",
+    "source_sha256": "20886a35b3b348aaf6e1e992d38d6d4f3c4ba86bdb3e2fbe7943f0384ee00995"
+  },
+  "source_sha256": "20886a35b3b348aaf6e1e992d38d6d4f3c4ba86bdb3e2fbe7943f0384ee00995",
+  "challenge": "Why must run_python re-read the live chess board after executing a snippet? Because if the snippet called play_move inside the sandbox, failing to append the refreshed board leaves the model thinking the old position is still live and causes it to replay an already-committed move.",
+  "transfer": {
+    "scenario": "A DevOps agent fixes multi-hour cloud outages across 40 internal runbooks and repeatedly guesses invalid CLI flags while its prompt crosses 80,000 tokens.",
+    "question": "Which three harness changes from Assignment 1 cut token waste and invalid commands without retraining the model, and what must stay uncompacted?",
+    "prompt": "A DevOps agent fixes multi-hour cloud outages across 40 internal runbooks and repeatedly guesses invalid CLI flags while its prompt crosses 80,000 tokens. Which three harness changes from Assignment 1 cut token waste and invalid commands without retraining the model, and what must stay uncompacted?"
+  },
+  "rubric": {
+    "strong": "Proposes progressive-disclosure runbook skills (catalog + invoke_skill), threshold-triggered prefix compaction keeping system/task prompts and the latest assistant-tool turn verbatim, and surfacing valid CLI subcommands/flags in observations (plus sandboxed script batching for multi-step probes).",
+    "partial": "Suggests summarizing old logs or shortening prompts, but omits preserving the latest complete tool turn or misses progressive disclosure and observation-level valid-action hints.",
+    "misconception": "Assumes a larger context window alone fixes runbook bloat and invalid CLI calls without changing what the harness puts into each turn."
+  },
+  "review_status": "draft_awaiting_meaning_review",
+  "claims_allowed": false,
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}
