@@ -1,0 +1,106 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "course_concept:assignment-2-vlm-validator-and-harbor-evals",
+  "kind": "course_concept",
+  "domain_id": "cmu-11768-ai-agents-concepts-research",
+  "title": "Why pair deterministic Harbor tests with a calibrated VLM judge and test both against deliberate mutants?",
+  "question_and_purpose": "How do you know when an automated chart grader is catching real mistakes instead of passing unreadable or faked figures?",
+  "prior_understanding": "familiar_with_llm_chat_not_agent_systems",
+  "everyday_words": [
+    "grader",
+    "numbers",
+    "picture",
+    "decoy",
+    "gap"
+  ],
+  "layer_1_plain_answer": "A code grader checks exact numbers fast, while a vision grader checks whether the final picture is readable. Test your grader with two deliberate decoy solutions: one fake answer it must reject and one broken picture it still misses. That pair reveals the exact gap between what code tests prove and what human eyes catch.",
+  "answer_changing_condition": "If the task has no visual or perceptual criteria and every success rule reduces to exact file outputs, deterministic container tests alone are enough.",
+  "why_ladder": {
+    "what_changed": "Assignment 2 grades single data-visualization runs across four error families (execution_failure, wrong_data, wrong_chart, hard_to_read) using macro-MCC on a fixed VLM (Qwen3-VL-30B-A3B-Instruct-FP8), adds 5 adversarial out-of-distribution tasks across 3 fixed agents, packages them into Harbor containers requiring plot.py and plotted_values.json, and validates each verifier with mutant solutions (forgery, hardcoded, illegible, sum_crates).",
+    "why_it_helps": "MCC penalizes constant-class shortcuts under imbalanced errors, adversarial OOD tasks expose validator blind spots that seed runs hide, Harbor verifiers catch forged or wrong numbers deterministically, and the mandatory passing-mutant (such as illegible 2pt text) pinpoints exactly where deterministic assertions fail to guard visual quality.",
+    "why_that_matters": "It exposes and narrows the incentive_or_proxy_gap—the distance between a cheap automated test score (reward 1.0 on plotted_values.json) and true task quality as seen by a human reader.",
+    "fundamental_limit": "incentive_or_proxy_gap",
+    "simple_picture": "A restaurant health inspector checks fridge temperatures with a digital thermometer and also tastes the soup; a decoy dish kept at the exact right temperature can still be too salty for any diner to eat.",
+    "disproof_test": "If deterministic unit tests on plotted_values.json and plot.py rejected every unreadable, overlapping, or low-contrast chart (scoring 0.0 on the illegible mutant) with zero false alarms, a separate VLM visual judge would add no value."
+  },
+  "familiar_situation": {
+    "example": "A spell-checker marks a resume error-free because every word is in the dictionary, even though the font is 3pt gray text overlapping the margins.",
+    "what_analogy_does_not_preserve": "A spell-checker checks only static text strings, whereas a Harbor verifier executes container code and compares computed numeric arrays while still remaining blind to rendered pixel legibility."
+  },
+  "what_analogy_does_not_preserve": "A spell-checker checks only static text strings, whereas a Harbor verifier executes container code and compares computed numeric arrays while still remaining blind to rendered pixel legibility.",
+  "concepts": [
+    {
+      "word": "grader",
+      "meaning": "Either a deterministic Harbor pytest suite or the fixed VLM validator scoring a single agent run."
+    },
+    {
+      "word": "numbers",
+      "meaning": "Exact values exported in plotted_values.json and verified against hand-derived expected literals."
+    },
+    {
+      "word": "picture",
+      "meaning": "The rendered figure.png inspected for clipped labels, overlapping text, low contrast, or squeezed axes."
+    },
+    {
+      "word": "decoy",
+      "meaning": "A deliberate mutant solution (forgery, hardcoded, sum_crates, or illegible) built to test whether the verifier catches or misses specific failures."
+    },
+    {
+      "word": "gap",
+      "meaning": "The measurable boundary between what deterministic assertions reject (reward 0.0) and what broken visual outputs slip past (reward 1.0)."
+    }
+  ],
+  "relationships": [
+    "Macro-MCC across four error families prevents high accuracy from masking failure on rare error classes.",
+    "Pairing a rejected numeric mutant (0.0) with an accepted unreadable mutant (1.0) proves both the strength and the boundary of a Harbor verifier."
+  ],
+  "mechanism": [
+    "Run validate(run) on one trajectory plus figure.png at a time using fixed Qwen3-VL-30B-A3B-Instruct-FP8 and score per-family MCC and macro-MCC.",
+    "Author 5 OOD tasks across two validator weakness classes, run 3 fixed agents (15+ runs), and human-label all four error families with grounded evidence.",
+    "Package each task into Harbor with solve.sh (reward 1.0), deterministic test_state.py checks on plot.py and plotted_values.json, one caught mutant (0.0), and one passing mutant (1.0)."
+  ],
+  "boundary": "MCC measures binary family classification only—not whether the validator's written evidence is truthful—and small self-authored task sets can trigger insufficient-support warnings when a family never occurs.",
+  "precise_terms": [
+    {
+      "term": "Matthews Correlation Coefficient (macro-MCC)",
+      "plain_anchor": "Balanced four-family grader score that penalizes constant-class shortcuts",
+      "role": "Evaluates binary detection across execution_failure, wrong_data, wrong_chart, and hard_to_read"
+    },
+    {
+      "term": "Harbor Containerized Verifier",
+      "plain_anchor": "Self-contained sandbox running deterministic code and numeric checks",
+      "role": "Verifies exact data integrity via plot.py and plotted_values.json with reproducible rewards"
+    },
+    {
+      "term": "Mutant Boundary Test (caught vs. illegible)",
+      "plain_anchor": "Two decoy solutions proving what the code grader catches and what it misses",
+      "role": "Measures the exact proxy gap that requires a calibrated VLM judge"
+    }
+  ],
+  "evidence": {
+    "source": "knowledge/cmu-11768/assignments/assignment-2-evals-harbor.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "High macro-MCC on public seed runs does not guarantee generalization to private unseen chart types, and passing Harbor oracle/mutant checks does not verify human label quality or report rigor.",
+    "evidence_boundaries": "Grounded in CMU 11-768 Assignment 2 specification (Parts 1–4, Qwen3-VL-30B-A3B-Instruct-FP8 validator, 3 fixed generation agents, Harbor packaging, and mutants forgery/hardcoded/illegible/sum_crates).",
+    "source_sha256": "e7b30362645f95550ec403e2833b48179796208173906aeddf86da7a347e9907"
+  },
+  "source_sha256": "e7b30362645f95550ec403e2833b48179796208173906aeddf86da7a347e9907",
+  "challenge": "Why does Assignment 2 lock the validator to Qwen3-VL-30B-A3B-Instruct-FP8 and forbid swapping in a stronger frontier model? Because swapping models hides evaluation engineering flaws behind raw judge size; locking the model forces context budgeting, structured checks, and OOD stress-testing.",
+  "transfer": {
+    "scenario": "A frontend agent team grades generated web dashboards solely with DOM unit tests that check whether every metric number appears in the HTML tree.",
+    "question": "What decoy failure will still score 1.0 under those DOM tests, and how should the team combine deterministic checks with a calibrated judge?",
+    "prompt": "A frontend agent team grades generated web dashboards solely with DOM unit tests that check whether every metric number appears in the HTML tree. What decoy failure will still score 1.0 under those DOM tests, and how should the team combine deterministic checks with a calibrated judge?"
+  },
+  "rubric": {
+    "strong": "Identifies visual rendering failures (white text on white background, overlapping cards, off-screen clipping) that pass DOM text assertions with reward 1.0, and pairs deterministic DOM/data checks with a screenshot VLM judge calibrated via balanced MCC and OOD adversarial cases.",
+    "partial": "Notes that screenshots should also be checked, without naming a concrete passing decoy or a balanced metric like MCC for judge calibration.",
+    "misconception": "Assumes 100% DOM unit-test pass rate guarantees the rendered dashboard is usable and visually legible."
+  },
+  "review_status": "draft_awaiting_meaning_review",
+  "claims_allowed": false,
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

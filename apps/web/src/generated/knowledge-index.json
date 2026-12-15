@@ -9,7 +9,7 @@
       "term": "Fall 2026",
       "instructors": "Graham Neubig & Daniel Fried",
       "plane_focus": "Planes 1–3 · Agents, Sandboxes & Async RL",
-      "packet_count": 8,
+      "packet_count": 12,
       "lab_count": 0
     },
     {
@@ -49,7 +49,7 @@
       "lab_count": 8
     }
   ],
-  "total_packets": 43,
+  "total_packets": 47,
   "total_labs": 16,
   "packets": [
     {
@@ -111,6 +111,199 @@
           }
         ],
         "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:assignment-1-harness-compaction-and-chess-ab",
+      "slug": "assignment-1-harness-compaction-and-chess-ab",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why compact old notes, reveal manuals on demand, and show legal moves instead of dumping everything into one prompt?",
+      "fundamental_limit": "waiting_or_movement",
+      "plane": "Plane 1 · Execution & Context",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "20886a35b3b348aaf6e1e992d38d6d4f3c4ba86bdb3e2fbe7943f0384ee00995",
+      "why_ladder": {
+        "what_changed": "Assignment 1 pairs a shared ReAct loop with YAML-frontmatter progressive-disclosure skills, a 6000-token prefix compaction step that preserves system/task prompts and the latest assistant-tool turn, a 4-way Chess observation A/B (board-only vs. board plus legal moves), and sandboxed Python programmatic tool calling with simulate_move.",
+        "why_it_helps": "Loading only skill metadata until invoke_skill is called keeps unused instructions out of every prompt, prefix compaction caps per-turn token growth without losing active state, showing legal moves prevents repeated illegal-move retries, and running Python in the sandbox evaluates multi-ply move trees in one turn instead of many round trips.",
+        "why_that_matters": "It directly reduces waiting_or_movement—the cost of moving bloated prompt prefixes, unused manuals, and multi-turn trial-and-error round trips through the model on every step.",
+        "simple_picture": "A mechanic at a crowded workbench keeps a one-line index of repair manuals on the wall, summarizes yesterday's scratchpad onto one index card while keeping the current wrench in hand, and checks a printed list of valid parts before ordering.",
+        "disproof_test": "If dumping every full manual and raw terminal log into every turn used the same tokens and wall time as progressive disclosure plus 6000-token compaction, or if hiding legal moves produced the same invalid-move rate as showing them across both tested models, these harness controls would be unnecessary."
+      },
+      "layer_1": {
+        "question": "How do you keep a long-running helper from drowning in its own past notes or wasting turns on illegal moves?",
+        "everyday_words": [
+          "notes",
+          "manual",
+          "summary",
+          "moves",
+          "script"
+        ],
+        "plain_answer": "Keep only a short menu of each manual up front and open the full guide only when needed. When old notes grow past a set limit, fold the oldest pages into a tight summary while keeping the goal and latest turn untouched. Give the helper the list of legal moves up front, or let it run a short script to test ideas before acting.",
+        "answer_changing_condition": "If every task finishes in two or three short turns and every rule fits in a few lines, compaction and on-demand manuals add overhead without saving space."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A pilot uses a short laminated checklist in the cockpit and opens the thick emergency binder only when a specific warning light turns on.', 'what_analogy_does_not_preserve': 'A pilot retains long-term memory of what happened ten minutes ago outside the binder, whereas a stateless language model loses any earlier file path, failed command, or test output that compaction omits from the prompt.'}",
+        "what_analogy_does_not_preserve": "A pilot retains long-term memory of what happened ten minutes ago outside the binder, whereas a stateless language model loses any earlier file path, failed command, or test output that compaction omits from the prompt.",
+        "transfer_prompt": "A DevOps agent fixes multi-hour cloud outages across 40 internal runbooks and repeatedly guesses invalid CLI flags while its prompt crosses 80,000 tokens. Which three harness changes from Assignment 1 cut token waste and invalid commands without retraining the model, and what must stay uncompacted?",
+        "rubric": {
+          "strong": "Proposes progressive-disclosure runbook skills (catalog + invoke_skill), threshold-triggered prefix compaction keeping system/task prompts and the latest assistant-tool turn verbatim, and surfacing valid CLI subcommands/flags in observations (plus sandboxed script batching for multi-step probes).",
+          "partial": "Suggests summarizing old logs or shortening prompts, but omits preserving the latest complete tool turn or misses progressive disclosure and observation-level valid-action hints.",
+          "misconception": "Assumes a larger context window alone fixes runbook bloat and invalid CLI calls without changing what the harness puts into each turn."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Progressive-Disclosure Skills",
+            "plain_anchor": "Short manual catalog up front with full SKILL.md loaded on demand via invoke_skill",
+            "role": "Prevents unused workflow text from bloating every prompt turn"
+          },
+          {
+            "term": "Prefix Context Compaction",
+            "plain_anchor": "Folding old notes past 6000 tokens into a factual working-memory summary",
+            "role": "Bounds active prompt tokens while preserving task instructions and the latest tool step"
+          },
+          {
+            "term": "Observation Space A/B",
+            "plain_anchor": "Controlled 4-way test comparing board-only vs. board plus legal moves across two models",
+            "role": "Quantifies how observation design changes invalid-move rate and game completion"
+          },
+          {
+            "term": "Programmatic Tool Calling (run_python + simulate_move)",
+            "plain_anchor": "Running a short sandboxed script to test moves before committing one live move",
+            "role": "Replaces many sequential model round trips with local code search inside the sandbox"
+          }
+        ],
+        "scope_limits": "Grounded in CMU 11-768 Assignment 1 specification (Parts 1–3, django__django-15368 compaction run at COMPACT_THRESHOLD=6000 vs 0, and 4-way Chess observation A/B across deepseek-v4-flash and gpt-oss)."
+      }
+    },
+    {
+      "id": "course_concept:assignment-2-vlm-validator-and-harbor-evals",
+      "slug": "assignment-2-vlm-validator-and-harbor-evals",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why pair deterministic Harbor tests with a calibrated VLM judge and test both against deliberate mutants?",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "plane": "Plane 2 · Verification & Evals",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "e7b30362645f95550ec403e2833b48179796208173906aeddf86da7a347e9907",
+      "why_ladder": {
+        "what_changed": "Assignment 2 grades single data-visualization runs across four error families (execution_failure, wrong_data, wrong_chart, hard_to_read) using macro-MCC on a fixed VLM (Qwen3-VL-30B-A3B-Instruct-FP8), adds 5 adversarial out-of-distribution tasks across 3 fixed agents, packages them into Harbor containers requiring plot.py and plotted_values.json, and validates each verifier with mutant solutions (forgery, hardcoded, illegible, sum_crates).",
+        "why_it_helps": "MCC penalizes constant-class shortcuts under imbalanced errors, adversarial OOD tasks expose validator blind spots that seed runs hide, Harbor verifiers catch forged or wrong numbers deterministically, and the mandatory passing-mutant (such as illegible 2pt text) pinpoints exactly where deterministic assertions fail to guard visual quality.",
+        "why_that_matters": "It exposes and narrows the incentive_or_proxy_gap—the distance between a cheap automated test score (reward 1.0 on plotted_values.json) and true task quality as seen by a human reader.",
+        "simple_picture": "A restaurant health inspector checks fridge temperatures with a digital thermometer and also tastes the soup; a decoy dish kept at the exact right temperature can still be too salty for any diner to eat.",
+        "disproof_test": "If deterministic unit tests on plotted_values.json and plot.py rejected every unreadable, overlapping, or low-contrast chart (scoring 0.0 on the illegible mutant) with zero false alarms, a separate VLM visual judge would add no value."
+      },
+      "layer_1": {
+        "question": "How do you know when an automated chart grader is catching real mistakes instead of passing unreadable or faked figures?",
+        "everyday_words": [
+          "grader",
+          "numbers",
+          "picture",
+          "decoy",
+          "gap"
+        ],
+        "plain_answer": "A code grader checks exact numbers fast, while a vision grader checks whether the final picture is readable. Test your grader with two deliberate decoy solutions: one fake answer it must reject and one broken picture it still misses. That pair reveals the exact gap between what code tests prove and what human eyes catch.",
+        "answer_changing_condition": "If the task has no visual or perceptual criteria and every success rule reduces to exact file outputs, deterministic container tests alone are enough."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A spell-checker marks a resume error-free because every word is in the dictionary, even though the font is 3pt gray text overlapping the margins.', 'what_analogy_does_not_preserve': 'A spell-checker checks only static text strings, whereas a Harbor verifier executes container code and compares computed numeric arrays while still remaining blind to rendered pixel legibility.'}",
+        "what_analogy_does_not_preserve": "A spell-checker checks only static text strings, whereas a Harbor verifier executes container code and compares computed numeric arrays while still remaining blind to rendered pixel legibility.",
+        "transfer_prompt": "A frontend agent team grades generated web dashboards solely with DOM unit tests that check whether every metric number appears in the HTML tree. What decoy failure will still score 1.0 under those DOM tests, and how should the team combine deterministic checks with a calibrated judge?",
+        "rubric": {
+          "strong": "Identifies visual rendering failures (white text on white background, overlapping cards, off-screen clipping) that pass DOM text assertions with reward 1.0, and pairs deterministic DOM/data checks with a screenshot VLM judge calibrated via balanced MCC and OOD adversarial cases.",
+          "partial": "Notes that screenshots should also be checked, without naming a concrete passing decoy or a balanced metric like MCC for judge calibration.",
+          "misconception": "Assumes 100% DOM unit-test pass rate guarantees the rendered dashboard is usable and visually legible."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Matthews Correlation Coefficient (macro-MCC)",
+            "plain_anchor": "Balanced four-family grader score that penalizes constant-class shortcuts",
+            "role": "Evaluates binary detection across execution_failure, wrong_data, wrong_chart, and hard_to_read"
+          },
+          {
+            "term": "Harbor Containerized Verifier",
+            "plain_anchor": "Self-contained sandbox running deterministic code and numeric checks",
+            "role": "Verifies exact data integrity via plot.py and plotted_values.json with reproducible rewards"
+          },
+          {
+            "term": "Mutant Boundary Test (caught vs. illegible)",
+            "plain_anchor": "Two decoy solutions proving what the code grader catches and what it misses",
+            "role": "Measures the exact proxy gap that requires a calibrated VLM judge"
+          }
+        ],
+        "scope_limits": "Grounded in CMU 11-768 Assignment 2 specification (Parts 1–4, Qwen3-VL-30B-A3B-Instruct-FP8 validator, 3 fixed generation agents, Harbor packaging, and mutants forgery/hardcoded/illegible/sum_crates)."
+      }
+    },
+    {
+      "id": "course_concept:assignment-3-scottyrl-sync-async-grpo",
+      "slug": "assignment-3-scottyrl-sync-async-grpo",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why compare group-baseline GRPO against REINFORCE and correct stale async rollouts with importance weights?",
+      "fundamental_limit": "sample_support",
+      "plane": "Plane 3 · Self-Improving Flywheel",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "4cd525a37999d5e61b926ea5b0caaf29c3ccc81d1a63c2fb6f8d8e0555519920",
+      "why_ladder": {
+        "what_changed": "Assignment 3 builds ScottyRL on the Tinker API (Qwen3.5-4B LoRA rank 32) with token-space sequence stitching, completion-only loss masking, group-baseline Dr.GRPO (G=2 and G=8 vs. G=1 REINFORCE), a bounded-queue producer-consumer AsyncGRPOTrainer with max_staleness filtering, and a stale4_iw (clipped PPO) vs. stale4_noiw (uncorrected cross-entropy) ablation across Number Search and TextCraft-Synth.",
+        "why_it_helps": "Subtracting the group mean reward removes task-difficulty noise from advantage estimates and skips degenerate all-pass or all-fail groups, completion-only masking stops the model from fitting environment text, producer-consumer queuing overlaps sampling with updates to cut learner wait time, and clipped importance ratios re-scale off-policy stale tokens before they push weights off-distribution.",
+        "why_that_matters": "It directly targets sample_support—extracting usable, low-variance gradient signal from sparse binary-reward episodes while keeping off-policy stale samples inside the support of the updated policy.",
+        "simple_picture": "A basketball coach films eight free-throw tries per player to judge form against each player's own average, and lets assistants keep filming during film review while discarding week-old clips and down-weighting slightly outdated ones.",
+        "disproof_test": "If G=1 REINFORCE reached the same validation success rate in the same steps as G=8 GRPO, or if stale4_noiw matched stale4_iw without gradient spikes or collapse at max_staleness=4, group baselines and importance-weight clipping would be unnecessary."
+      },
+      "layer_1": {
+        "question": "How do you train an agent from sparse pass-or-fail outcomes without wasting GPU idle time or letting old practice runs wreck the update?",
+        "everyday_words": [
+          "group",
+          "average",
+          "queue",
+          "stale",
+          "weight"
+        ],
+        "plain_answer": "Score each attempt against the average of a small group trying the same puzzle, so easy puzzles stop drowning out hard ones. Run workers in parallel through a bounded queue so GPUs stop waiting, then drop runs that are too stale. Re-weight surviving older runs by how likely the current policy would take those exact steps.",
+        "answer_changing_condition": "If rollouts finish faster than a single weight update and every task has dense per-step rewards, synchronous single-rollout training avoids staleness complexity."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': \"A grading curve compares each student's exam score against the class average on the same hard test rather than judging raw points alone.\", 'what_analogy_does_not_preserve': 'A classroom curve only ranks fixed exams, whereas RL rollouts change the policy itself—making older queued trajectories off-policy so their probability ratios drift away from 1.0.'}",
+        "what_analogy_does_not_preserve": "A classroom curve only ranks fixed exams, whereas RL rollouts change the policy itself—making older queued trajectories off-policy so their probability ratios drift away from 1.0.",
+        "transfer_prompt": "An RL team switches its coding-agent trainer from synchronous to asynchronous rollouts with 16 workers and max_staleness=4, keeps plain advantage-weighted cross-entropy, and sees grad_norm explode after step 20. Why did the async switch destabilize updates, and which two safeguards plus three diagnostic curves should they add?",
+        "rubric": {
+          "strong": "Explains that queued trajectories come from older policy versions (off-policy drift) and uncorrected cross-entropy applies large updates to low-probability stale tokens; adds clipped PPO importance ratios plus strict learner-side max_staleness dropping, and monitors importance_weight_max/std, grad_norm, and entropy_proxy.",
+          "partial": "Identifies stale data as the cause and lowers learning rate or staleness, without introducing importance-ratio clipping or tail diagnostics.",
+          "misconception": "Assumes asynchronous rollouts are mathematically identical to synchronous batches as long as the mean importance weight stays near 1.0."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Dr.GRPO Group Advantage",
+            "plain_anchor": "Subtracting the group average reward without std-dev division or KL penalty",
+            "role": "Removes task-difficulty variance from sparse binary episode rewards"
+          },
+          {
+            "term": "Sequence Extension Stitching",
+            "plain_anchor": "Packing multi-turn episodes into one token sequence with completion-only masks",
+            "role": "Eliminates redundant prefix compute while ensuring the loss never trains on environment observations"
+          },
+          {
+            "term": "Async Staleness & Clipped Importance Ratio",
+            "plain_anchor": "Dropping overly stale queued runs and re-weighting surviving ones by policy probability ratio",
+            "role": "Keeps overlapped producer-consumer RL updates stable under policy lag"
+          },
+          {
+            "term": "Tinker API Decoupling",
+            "plain_anchor": "Separating the RL loop from distributed GPU execution via forward_backward, optim_step, and sample",
+            "role": "Lets one minimal trainer run locally for tests and scale on Modal/SkyRL for hero runs"
+          }
+        ],
+        "scope_limits": "Grounded in CMU 11-768 Assignment 3 specification (Parts 0–5, Qwen/Qwen3.5-4B LoRA r=32, Number Search vs. TextCraft-Synth, stale4_iw vs. stale4_noiw)."
       }
     },
     {
@@ -289,6 +482,72 @@
           }
         ],
         "scope_limits": ""
+      }
+    },
+    {
+      "id": "course_concept:human-ai-collaboration-emergent-protocols-and-reliability",
+      "slug": "human-ai-collaboration-emergent-protocols-and-reliability",
+      "course": "cmu-11768",
+      "course_name": "CMU 11-768: AI Agents",
+      "title": "Why does fast one-shot automation still break human trust, team understanding, and multi-agent coordination?",
+      "fundamental_limit": "feedback_or_delay",
+      "plane": "Plane 4 · Trust & Human Control",
+      "review_status": "draft_awaiting_meaning_review",
+      "claims_allowed": false,
+      "source_sha256": "8f438d73bdd49eb616a81ccb3f3e526784c2492412a16389daf8e830d8acc912",
+      "why_ladder": {
+        "what_changed": "Late-semester CMU 11-768 modules (Lectures 17–19, Lecture 22, and the Half-Semester Research Project) shift from one-shot completion benchmarks to mixed-initiative human-agent collaboration, calibrated multi-agent communication protocols (blackboards, uncertainty-aware self-play, truth-seeking debate), and verification-first trust interfaces.",
+        "why_it_helps": "Asking clarifying questions before large edits prevents misaligned work when goals are underspecified, attaching compact verification proof reduces human review cost under generation-verification asymmetry, and grounding multi-agent messages in calibrated certainty stops persuasive bluffs from propagating across sub-agents.",
+        "why_that_matters": "It addresses feedback_or_delay—the compounding cost of acting autonomously for dozens of steps before receiving human intent corrections or grounded truth checks.",
+        "simple_picture": "A contractor who tears down three walls before asking which room you wanted remodeled forces a painful rebuild, whereas one who sketches a quick floor plan and checks with you first finishes cleanly.",
+        "disproof_test": "If one-shot autonomous agents on underspecified real-world work matched mixed-initiative collaborators in both outcome quality and human comprehension, and if uncalibrated multi-agent debate never amplified shared errors, structured clarification and verification-first handovers would be unnecessary."
+      },
+      "layer_1": {
+        "question": "Why can an agent finish a task quickly in one shot yet leave a human reviewer slower, less informed, and unable to trust the result?",
+        "everyday_words": [
+          "check",
+          "proof",
+          "ask",
+          "handover",
+          "trust"
+        ],
+        "plain_answer": "Writing a huge answer is now fast, so the real bottleneck is the human check at the end. When an agent never stops to ask about unclear goals, it ships a big handover with no clear proof. Real trust grows when the agent asks early, shares small steps, and attaches proof a person can verify fast.",
+        "answer_changing_condition": "If the task specification is completely unambiguous, reversible, and checked by an exact automated test suite, autonomous one-shot execution beats frequent human interruptions."
+      },
+      "layer_2": {
+        "familiar_situation": "{'example': 'A junior analyst sends a 40-page slide deck with no source links or summary of assumptions, forcing the manager to spend longer auditing it than writing it from scratch.', 'what_analogy_does_not_preserve': 'A human analyst usually hesitates or admits uncertainty when data is missing, whereas language agents generate fluent, high-confidence prose and diffs even when key requirements are guessed.'}",
+        "what_analogy_does_not_preserve": "A human analyst usually hesitates or admits uncertainty when data is missing, whereas language agents generate fluent, high-confidence prose and diffs even when key requirements are guessed.",
+        "transfer_prompt": "A product team deploys an autonomous coding agent that opens 800-line pull requests overnight from brief Slack messages, and senior engineers start rubber-stamping them because review queues back up. Which fundamental limit is failing here, and what three collaboration/protocol changes restore appropriate reliance?",
+        "rubric": {
+          "strong": "Identifies feedback_or_delay and generation-verification asymmetry; proposes upfront clarification on ambiguous Slack requests, smaller scoped diffs, and mandatory attached verification proof (passing tests, trace summary, explicit assumptions) so engineers can audit rather than rubber-stamp.",
+          "partial": "Suggests smaller pull requests or better prompts, without naming generation-verification asymmetry, upfront clarification, or attached verification proof.",
+          "misconception": "Assumes faster overnight code generation automatically increases team shipping reliability even when human review collapses into rubber-stamping."
+        }
+      },
+      "layer_3": {
+        "precise_terms": [
+          {
+            "term": "Generation-Verification Asymmetry",
+            "plain_anchor": "Writing answers is cheap while the final human check is the slow bottleneck",
+            "role": "Explains why raw output volume lowers team velocity unless paired with verification proof"
+          },
+          {
+            "term": "Appropriate Reliance",
+            "plain_anchor": "Calibrated trust matched to actual evidence rather than blind acceptance",
+            "role": "Prevents both silent error acceptance and unnecessary abandonment of helpful agents"
+          },
+          {
+            "term": "Mixed-Initiative Collaboration",
+            "plain_anchor": "Stopping to ask and align on unclear goals before a large handover",
+            "role": "Closes the gap between one-shot completion benchmarks and iterative real-world work"
+          },
+          {
+            "term": "Calibrated Multi-Agent Communication",
+            "plain_anchor": "Sharing grounded state and honest uncertainty across agents instead of persuasive bluffs",
+            "role": "Keeps multi-agent debate and delegation aligned with truth"
+          }
+        ],
+        "scope_limits": "Grounded in CMU 11-768 Fall 2026 Lectures 17 (Zora Wang), 18 (Saujas Vaduguru), 19 (Valerie Chen), 22 (Karthik Narasimhan), and Half-Semester Research Project curriculum (course bundle SHA-256: 01c6c9ebd7946093762ca2832924ed6e430901a7d4c6f3c90e819f57b4384312)."
       }
     },
     {
@@ -3106,5 +3365,888 @@
     "active_systems_moat": [],
     "temporary_harness_patch": []
   },
-  "index_sha256": "5fc5faaa4cfb939ab5692968785d9d9d5c551333ed1a37528c2d9444788b56b9"
+  "cmu_curriculum": {
+    "schema_version": "cmu-11768-curriculum/v1",
+    "course_code": "CMU 11-768",
+    "course_title": "AI Agents",
+    "term": "Fall 2026",
+    "instructors": [
+      "Graham Neubig",
+      "Daniel Fried"
+    ],
+    "course_url": "https://www.cmu-agents.com/",
+    "source_bundle_sha256": "01c6c9ebd7946093762ca2832924ed6e430901a7d4c6f3c90e819f57b4384312",
+    "grading": {
+      "assignment_1_harness_pct": 10,
+      "assignment_2_eval_pct": 15,
+      "assignment_3_training_pct": 15,
+      "lecture_highlights_pct": 10,
+      "project_hours_pct": 5,
+      "project_poster_pct": 15,
+      "project_report_pct": 30,
+      "total_pct": 100
+    },
+    "assignments": [
+      {
+        "id": "assignment-1",
+        "title": "Assignment 1 · Harness",
+        "due_date": "Mon, Sep 14, 2026",
+        "weight_pct": 10,
+        "repo_url": "https://github.com/cmu-agents/assignment-1",
+        "companion_repo_url": "https://github.com/cmu-agents/chess-app",
+        "summary": "Build the harness infrastructure for a coding agent and chess agent on top of an open-source LLM.",
+        "deliverables": [
+          "Shared domain-agnostic ReAct loop (Agent.build_prompt, Agent.run, recoverable tool errors, Modal cleanup)",
+          "Progressive-disclosure Skills via YAML frontmatter discovery and invoke_skill",
+          "Model-generated prefix context compaction at COMPACT_THRESHOLD=6000 (django__django-15368 vs. baseline)",
+          "4-way Chess Observation A/B (board-only vs. board + legal moves across DeepSeek-V4-Flash and GPT-OSS) plus simulate_move and sandboxed run_python"
+        ],
+        "planes": [
+          "Plane 1"
+        ],
+        "plane": "Plane 1",
+        "fundamental_limit": "waiting_or_movement",
+        "mml_slug": "assignment-1-harness-compaction-and-chess-ab",
+        "local_spec": "knowledge/cmu-11768/assignments/assignment-1-harness.md",
+        "spec_sha256": "20886a35b3b348aaf6e1e992d38d6d4f3c4ba86bdb3e2fbe7943f0384ee00995"
+      },
+      {
+        "id": "assignment-2",
+        "title": "Assignment 2 · Eval",
+        "due_date": "Thu, Oct 1, 2026",
+        "weight_pct": 15,
+        "repo_url": "https://github.com/cmu-agents/assignment-2",
+        "summary": "Design and calibrate a single-run VLM validator and Harbor containerized benchmark suite for data-visualization agents.",
+        "deliverables": [
+          "Data-Vis VLM validator calibration on fixed Qwen/Qwen3-VL-30B-A3B-Instruct-FP8 scored by per-family MCC and macro-MCC",
+          "5 adversarial out-of-distribution visualization tasks across 2 validator weakness classes and 3 fixed agents (15+ human-labeled runs)",
+          "5 Harbor containerized tasks with deterministic verifiers (plot.py, plotted_values.json) and oracle solve.sh (reward 1.0)",
+          "Mutation tests modeled on forgery/hardcoded/illegible/sum_crates: one rejected mutant (reward 0.0) and one genuinely broken passing mutant (reward 1.0)"
+        ],
+        "planes": [
+          "Plane 2"
+        ],
+        "plane": "Plane 2",
+        "fundamental_limit": "incentive_or_proxy_gap",
+        "mml_slug": "assignment-2-vlm-validator-and-harbor-evals",
+        "local_spec": "knowledge/cmu-11768/assignments/assignment-2-evals-harbor.md",
+        "spec_sha256": "e7b30362645f95550ec403e2833b48179796208173906aeddf86da7a347e9907"
+      },
+      {
+        "id": "assignment-3",
+        "title": "Assignment 3 · Training (ScottyRL)",
+        "due_date": "Thu, Oct 29, 2026",
+        "weight_pct": 15,
+        "repo_url": "https://github.com/cmu-agents/assignment-3",
+        "summary": "Implement ScottyRL on the Tinker API to compare synchronous REINFORCE, group-baseline GRPO, and asynchronous staleness-corrected GRPO.",
+        "deliverables": [
+          "Token-space sequence stitching, next-token completion loss masking, and Dr.GRPO group advantages",
+          "Minimal synchronous RL loop comparing REINFORCE (G=1) vs. GRPO (G=2, G=8) on Qwen/Qwen3.5-4B LoRA",
+          "AsyncGRPOTrainer with bounded asyncio.Queue backpressure and staleness importance-weighting ablation (stale4_iw vs. stale4_noiw)",
+          "Multi-turn agent training across NumberSearch (CoT off, ablations) and TextCraft-Synth (CoT on, hero run + HF export)"
+        ],
+        "planes": [
+          "Plane 3"
+        ],
+        "plane": "Plane 3",
+        "fundamental_limit": "sample_support",
+        "mml_slug": "assignment-3-scottyrl-sync-async-grpo",
+        "local_spec": "knowledge/cmu-11768/assignments/assignment-3-scottyrl.md",
+        "spec_sha256": "4cd525a37999d5e61b926ea5b0caaf29c3ccc81d1a63c2fb6f8d8e0555519920"
+      },
+      {
+        "id": "research-project",
+        "title": "Half-Semester Research Project",
+        "due_date": "Fri, Dec 4, 2026",
+        "weight_pct": 50,
+        "weight_breakdown": {
+          "project_hours_pct": 5,
+          "poster_pct": 15,
+          "report_pct": 30
+        },
+        "poster_dates": [
+          "Tue, Dec 1, 2026",
+          "Thu, Dec 3, 2026"
+        ],
+        "team_size": "2-4 students",
+        "repo_url": "https://www.cmu-agents.com/#/assignments",
+        "summary": "Teams of 2-4 investigate an open problem in LLM agents across execution harnesses, evaluation, training, and human-agent collaboration.",
+        "deliverables": [
+          "Project Hours check-ins (5%, Thu Nov 5 milestone)",
+          "Final Poster Presentation (15%, Tue Dec 1 & Thu Dec 3, 2026)",
+          "Final Research Report (30%, due Fri Dec 4, 2026 at 11:59 PM)"
+        ],
+        "planes": [
+          "Plane 1",
+          "Plane 2",
+          "Plane 3",
+          "Plane 4"
+        ],
+        "plane": "Planes 1–4",
+        "fundamental_limit": "feedback_or_delay",
+        "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability",
+        "local_spec": "knowledge/cmu-11768/deep-surveys/human-ai-collaboration-emergent-protocols-and-reliability.md",
+        "spec_sha256": "8f438d73bdd49eb616a81ccb3f3e526784c2492412a16389daf8e830d8acc912"
+      }
+    ],
+    "lectures": [
+      {
+        "number": 1,
+        "code": "1a",
+        "date": "Tue, Aug 25",
+        "title": "Course Overview: What Is an Agent?",
+        "module": "Introduction and Agent Capabilities",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-01-agents.pdf",
+        "video_url": "https://www.youtube.com/watch?v=UwfjzyLnvMg&list=PLSN0qpDfUvTM&index=1",
+        "readings": [
+          {
+            "label": "Toolformer",
+            "url": "https://arxiv.org/abs/2302.04761"
+          },
+          {
+            "label": "ReAct",
+            "url": "https://arxiv.org/abs/2210.03629"
+          },
+          {
+            "label": "Mini-SWE-Agent",
+            "url": "https://github.com/swe-agent/mini-swe-agent"
+          }
+        ],
+        "first_principles_takeaway": "An agent wraps a frozen text model in an outer observe-act loop so you can fix tool and state errors in code before paying to retrain weights.",
+        "deep_why_question": "Why solve recurring agent failures in the outer harness first instead of jumping straight to retraining model weights?",
+        "fundamental_limit": "boundary_constraint",
+        "plane": "Plane 1",
+        "mml_slug": "harness-loops-and-tool-protocols"
+      },
+      {
+        "number": 2,
+        "code": "1b",
+        "date": "Thu, Aug 27",
+        "title": "Agent Capabilities 1: Tool Use",
+        "module": "Introduction and Agent Capabilities",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-02-tool-use.pdf",
+        "video_url": "https://www.youtube.com/watch?v=jXChFB4JSyw&list=PLSN0qpDfUvTM&index=2",
+        "readings": [
+          {
+            "label": "What Are Tools Anyway?",
+            "url": "https://arxiv.org/abs/2403.15452"
+          },
+          {
+            "label": "CodeAct",
+            "url": "https://arxiv.org/abs/2402.01030"
+          },
+          {
+            "label": "Toolformer",
+            "url": "https://arxiv.org/abs/2302.04761"
+          },
+          {
+            "label": "XGrammar",
+            "url": "https://arxiv.org/abs/2411.15100"
+          }
+        ],
+        "first_principles_takeaway": "Grammar masks keep tool calls in valid JSON shape and sandboxed code turns batch several actions together, yet shape checks never prove safety or truth.",
+        "deep_why_question": "Why do strict grammar masks stop syntax crashes without guaranteeing safe or truthful tool actions?",
+        "fundamental_limit": "boundary_constraint",
+        "plane": "Plane 1",
+        "mml_slug": "harness-loops-and-tool-protocols"
+      },
+      {
+        "number": 3,
+        "code": "2a",
+        "date": "Tue, Sep 1",
+        "title": "Agent Capabilities 2: Context Management for Long-Context Agents",
+        "module": "Introduction and Agent Capabilities",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-03-long-context.pdf",
+        "video_url": "https://www.youtube.com/watch?v=AiwCCvFW1uE&list=PLSN0qpDfUvTM&index=3",
+        "readings": [],
+        "first_principles_takeaway": "Every extra turn replays the whole prompt prefix, so KV-cache reuse and prefix compaction govern both latency and dollar cost on long tasks.",
+        "deep_why_question": "Why does mutating an early prompt token erase KV-cache savings and multiply latency across a 50-turn trajectory?",
+        "fundamental_limit": "waiting_or_movement",
+        "plane": "Plane 1",
+        "mml_slug": "context-economics-and-compaction"
+      },
+      {
+        "number": 4,
+        "code": "2b",
+        "date": "Thu, Sep 3",
+        "title": "Agent Capabilities 3: Skills and Memory",
+        "module": "Introduction and Agent Capabilities",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-04-memory-and-skills.pdf",
+        "video_url": "https://www.youtube.com/watch?v=6zigF2a-2Pw&list=PLSN0qpDfUvTM&index=4",
+        "readings": [
+          {
+            "label": "OpenHands: How to Create Effective Agent Skills",
+            "url": "https://www.openhands.dev/blog/20260227-creating-effective-agent-skills"
+          },
+          {
+            "label": "SkillsBench",
+            "url": "https://arxiv.org/abs/2602.12670"
+          },
+          {
+            "label": "MemGPT",
+            "url": "https://arxiv.org/abs/2310.08560"
+          },
+          {
+            "label": "Agent Workflow Memory (AWM)",
+            "url": "https://arxiv.org/abs/2409.07429"
+          },
+          {
+            "label": "Agent Skill Induction (ASI)",
+            "url": "https://arxiv.org/abs/2504.06821"
+          },
+          {
+            "label": "ReasoningBank",
+            "url": "https://arxiv.org/abs/2509.25140"
+          }
+        ],
+        "first_principles_takeaway": "Progressive-disclosure skills keep a short catalog in the prompt and load full guides on demand, while workflow memory carries proven steps across tasks.",
+        "deep_why_question": "Why does dumping every skill manual into the system prompt hurt recall compared to loading one skill on demand?",
+        "fundamental_limit": "waiting_or_movement",
+        "plane": "Plane 1",
+        "mml_slug": "skills-memory-and-grounded-planning"
+      },
+      {
+        "number": 5,
+        "code": "3a",
+        "date": "Tue, Sep 8",
+        "title": "Agent Capabilities 4: Planning, Task Decomposition, and Multi-Agent Coordination",
+        "module": "Introduction and Agent Capabilities",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-05-planning.pdf",
+        "video_url": "https://www.youtube.com/watch?v=S8v-dR4s29M&list=PLSN0qpDfUvTM&index=5",
+        "readings": [
+          {
+            "label": "Cursor: Introducing Plan Mode",
+            "url": "https://cursor.com/blog/plan-mode"
+          },
+          {
+            "label": "Least-to-Most Prompting",
+            "url": "https://arxiv.org/abs/2205.10625"
+          },
+          {
+            "label": "Decomposed Prompting",
+            "url": "https://arxiv.org/abs/2210.02406"
+          },
+          {
+            "label": "Code as Policies",
+            "url": "https://arxiv.org/abs/2209.07753"
+          },
+          {
+            "label": "SayCan",
+            "url": "https://arxiv.org/abs/2204.01691"
+          },
+          {
+            "label": "Plan-and-Act",
+            "url": "https://arxiv.org/abs/2503.09572"
+          },
+          {
+            "label": "Thinking vs. Doing",
+            "url": "https://arxiv.org/abs/2506.07976"
+          },
+          {
+            "label": "Calibrate-Then-Act",
+            "url": "https://arxiv.org/abs/2602.16699"
+          },
+          {
+            "label": "Recursive Agent Optimization (RAO)",
+            "url": "https://arxiv.org/abs/2605.06639"
+          },
+          {
+            "label": "Multi-Agent Computer Use (MACU)",
+            "url": "https://arxiv.org/abs/2606.01533"
+          }
+        ],
+        "first_principles_takeaway": "Upfront planning helps when sub-tasks are independent and observable, while premature rigid plans waste turns when the environment reveals surprises.",
+        "deep_why_question": "When does stopping to write a detailed plan save steps versus when does acting to gather fresh observations beat planning?",
+        "fundamental_limit": "information",
+        "plane": "Plane 1",
+        "mml_slug": "skills-memory-and-grounded-planning"
+      },
+      {
+        "number": 6,
+        "code": "3b",
+        "date": "Thu, Sep 10",
+        "title": "Domains 1: Coding Agents",
+        "module": "Domains",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-06-coding-agents.pdf",
+        "video_url": "https://www.youtube.com/watch?v=1BWeH1oOM7k&list=PLSN0qpDfUvTM&index=6",
+        "readings": [],
+        "first_principles_takeaway": "Coding agents win or lose on repository localization, clean edit formats, and fast test-loop feedback inside isolated sandboxes.",
+        "deep_why_question": "Why do small changes in file-editing tools and terminal observation formatting change coding-agent solve rates even with the same base model?",
+        "fundamental_limit": "waiting_or_movement",
+        "plane": "Plane 1",
+        "mml_slug": "assignment-1-harness-compaction-and-chess-ab",
+        "milestone": "Assignment 1 due Mon, Sep 14: Harness"
+      },
+      {
+        "number": 7,
+        "code": "4a",
+        "date": "Tue, Sep 15",
+        "title": "Computer Use Agents",
+        "module": "Domains",
+        "lecturer": "JY Koh",
+        "lecturer_url": "https://jykoh.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-07-computer-use-agents.pdf",
+        "video_url": "https://www.youtube.com/watch?v=jwGluLrrqjQ&list=PLSN0qpDfUvTM&index=7",
+        "readings": [
+          {
+            "label": "WebArena",
+            "url": "https://arxiv.org/abs/2307.13854"
+          },
+          {
+            "label": "VisualWebArena",
+            "url": "https://arxiv.org/abs/2401.13649"
+          },
+          {
+            "label": "OSWorld",
+            "url": "https://arxiv.org/abs/2404.07972"
+          },
+          {
+            "label": "OpenCUA",
+            "url": "https://arxiv.org/abs/2508.09123"
+          },
+          {
+            "label": "CUA-Gym",
+            "url": "https://arxiv.org/abs/2605.25624"
+          },
+          {
+            "label": "Multi-Agent Computer Use (MACU)",
+            "url": "https://arxiv.org/abs/2606.01533"
+          }
+        ],
+        "first_principles_takeaway": "Desktop and browser agents bridge pixels to clicks across brittle UI trees, where one misclicked coordinate can derail a multi-step flow.",
+        "deep_why_question": "Why do structured accessibility trees and grounded visual coordinates fail in opposite ways on real desktop and web apps?",
+        "fundamental_limit": "boundary_constraint",
+        "plane": "Plane 1",
+        "mml_slug": "coding-gui-and-deep-research-domains"
+      },
+      {
+        "number": 8,
+        "code": "4b",
+        "date": "Thu, Sep 17",
+        "title": "Training 1: Supervised Fine-Tuning (SFT)",
+        "module": "Training Methods",
+        "lecturer": "Yueqi Song",
+        "lecturer_url": "https://yueqis.github.io/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-08-sft.pdf",
+        "video_url": "https://www.youtube.com/watch?v=O3HSU0AoILc&list=PLSN0qpDfUvTM&index=8",
+        "readings": [],
+        "first_principles_takeaway": "Trajectory supervised fine-tuning copies verified multi-turn traces quickly, yet pure imitation cannot easily recover once the agent drifts off the demo path.",
+        "deep_why_question": "Why does cloning successful trajectories teach basic tool format quickly yet still leave agents fragile when a real run goes off-script?",
+        "fundamental_limit": "sample_support",
+        "plane": "Plane 3",
+        "mml_slug": "trajectory-sft-and-group-rl"
+      },
+      {
+        "number": 9,
+        "code": "5a",
+        "date": "Tue, Sep 22",
+        "title": "Training 2: Reinforcement Learning Basics",
+        "module": "Training Methods",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-09-rl-basics.pdf",
+        "video_url": "https://www.youtube.com/watch?v=paAcPaaYZGM&list=PLSN0qpDfUvTM&index=9",
+        "readings": [
+          {
+            "label": "ReST",
+            "url": "https://arxiv.org/abs/2308.08998"
+          },
+          {
+            "label": "ReST-EM",
+            "url": "https://arxiv.org/abs/2312.06585"
+          },
+          {
+            "label": "DeepSeekMath",
+            "url": "https://arxiv.org/abs/2402.03300"
+          },
+          {
+            "label": "DrGRPO",
+            "url": "https://arxiv.org/abs/2503.20783"
+          }
+        ],
+        "first_principles_takeaway": "Reinforcement learning lets agents learn from their own trials using outcome rewards, while group baselines cut noise from uneven task difficulty.",
+        "deep_why_question": "Why does subtracting a group average reward extract cleaner learning signal from sparse pass-or-fail episodes than raw REINFORCE?",
+        "fundamental_limit": "sample_support",
+        "plane": "Plane 3",
+        "mml_slug": "trajectory-sft-and-group-rl"
+      },
+      {
+        "number": 10,
+        "code": "5b",
+        "date": "Thu, Sep 24",
+        "title": "Domains 3: Deep Research Agents",
+        "module": "Domains",
+        "lecturer": "Akari Asai",
+        "lecturer_url": "https://akariasai.github.io/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-10-deep-research-agents.pdf",
+        "video_url": "https://www.youtube.com/watch?v=nKUBrXFQBUM&list=PLSN0qpDfUvTM&index=10",
+        "readings": [
+          {
+            "label": "OpenScholar",
+            "url": "https://www.nature.com/articles/s41586-025-10072-4"
+          },
+          {
+            "label": "BrowseComp",
+            "url": "https://arxiv.org/abs/2504.12516"
+          },
+          {
+            "label": "DeepResearch Bench",
+            "url": "https://arxiv.org/abs/2506.11763"
+          },
+          {
+            "label": "Tongyi DeepResearch",
+            "url": "https://arxiv.org/abs/2510.24701"
+          },
+          {
+            "label": "DR Tulu",
+            "url": "https://arxiv.org/abs/2511.19399"
+          },
+          {
+            "label": "AgentIR",
+            "url": "https://arxiv.org/abs/2603.04384"
+          }
+        ],
+        "first_principles_takeaway": "Deep research agents must plan queries, read primary sources, and verify citations so long reports stay grounded instead of stitching plausible guesses.",
+        "deep_why_question": "Why do open-ended research tasks require evolving verification rubrics rather than simple short-answer string matching?",
+        "fundamental_limit": "information",
+        "plane": "Plane 2",
+        "mml_slug": "coding-gui-and-deep-research-domains"
+      },
+      {
+        "number": 11,
+        "code": "6a",
+        "date": "Tue, Sep 29",
+        "title": "Training 3: Advanced RL Algorithms",
+        "module": "Training Methods",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-11-rl-advanced.pdf",
+        "video_url": "https://www.youtube.com/watch?v=jKx7_fOZRzg&list=PLSN0qpDfUvTM&index=11",
+        "readings": [],
+        "first_principles_takeaway": "Advanced policy updates guard against degenerate zero-variance groups, off-policy staleness, and entropy collapse across long multi-turn horizons.",
+        "deep_why_question": "Why can a healthy-looking average importance weight hide a heavy tail that destabilizes multi-turn policy updates?",
+        "fundamental_limit": "sample_support",
+        "plane": "Plane 3",
+        "mml_slug": "assignment-3-scottyrl-sync-async-grpo"
+      },
+      {
+        "number": 12,
+        "code": "6b",
+        "date": "Thu, Oct 1",
+        "title": "Training 4: RL Systems",
+        "module": "Training Methods",
+        "lecturer": "Apurva Gandhi",
+        "lecturer_url": "https://apga.github.io/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-12-rl-systems.pdf",
+        "video_url": "https://www.youtube.com/watch?v=dwR6NP9nI-8&list=PLSN0qpDfUvTM&index=12",
+        "readings": [],
+        "first_principles_takeaway": "Token-in-token-out sequence stitching and asynchronous rollout queues keep GPUs busy while preserving exact logprob alignment across turns.",
+        "deep_why_question": "Why does re-tokenizing chat transcripts between sampling and training create silent logprob mismatches that corrupt RL updates?",
+        "fundamental_limit": "waiting_or_movement",
+        "plane": "Plane 3",
+        "mml_slug": "tito-sequence-extension-and-async-rl",
+        "milestone": "Assignment 2 due: Eval"
+      },
+      {
+        "number": 13,
+        "code": "7a",
+        "date": "Tue, Oct 6",
+        "title": "Safety 1: Agent Safety",
+        "module": "Agent Safety",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-13-agent-safety.pdf",
+        "video_url": "https://www.youtube.com/watch?v=Mbonnq-PUGM&list=PLSN0qpDfUvTM&index=13",
+        "readings": [],
+        "first_principles_takeaway": "Prompt instructions alone cannot stop indirect prompt injection, so untrusted data must stay separated from privileged tool execution by hard sandboxes.",
+        "deep_why_question": "Why do system-prompt warnings fail against indirect prompt injection when an agent reads untrusted web or file content?",
+        "fundamental_limit": "boundary_constraint",
+        "plane": "Plane 2",
+        "mml_slug": "agent-evals-sandboxing-and-monitoring"
+      },
+      {
+        "number": 14,
+        "code": "7b",
+        "date": "Thu, Oct 8",
+        "title": "Frameworks 1: OpenHands",
+        "module": "Agent Frameworks",
+        "lecturer": "Graham Neubig",
+        "lecturer_url": "https://www.phontron.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-14-openhands.pdf",
+        "video_url": "https://www.youtube.com/watch?v=VAzZkT68h2Q&list=PLSN0qpDfUvTM&index=14",
+        "readings": [],
+        "first_principles_takeaway": "OpenHands separates the event-stream agent loop from containerized runtime sandboxes so teams can inspect, replay, and supervise coding runs cleanly.",
+        "deep_why_question": "Why does recording every agent step as a typed event stream make debugging, replay, and permission checks easier than raw text logs?",
+        "fundamental_limit": "boundary_constraint",
+        "plane": "Plane 1",
+        "mml_slug": "harness-loops-and-tool-protocols"
+      },
+      {
+        "number": 15,
+        "code": "9a",
+        "date": "Tue, Oct 20",
+        "title": "Frameworks 2: Orchestration and Monitoring",
+        "module": "Agent Frameworks",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-15-orchestration-and-monitoring.pdf",
+        "video_url": "https://www.youtube.com/watch?v=qX8_ct9cqC0",
+        "readings": [
+          {
+            "label": "Building effective agents",
+            "url": "https://www.anthropic.com/engineering/building-effective-agents"
+          },
+          {
+            "label": "Thinking in LangGraph",
+            "url": "https://docs.langchain.com/oss/python/langgraph/thinking-in-langgraph"
+          },
+          {
+            "label": "Diagnosing a performance regression on Terminal-Bench with Docent",
+            "url": "https://transluce.org/docent/blog/terminal-bench"
+          },
+          {
+            "label": "Hodoscope: Unsupervised Monitoring for AI Misbehaviors",
+            "url": "https://arxiv.org/abs/2604.11072"
+          }
+        ],
+        "first_principles_takeaway": "Predictable pipelines belong in fixed workflow graphs, open-ended tasks need monitored agent loops, and trace tools catch regressions that aggregate scores hide.",
+        "deep_why_question": "Why can two agent runs share the same aggregate benchmark score while hiding opposite regression bugs inside their execution traces?",
+        "fundamental_limit": "incentive_or_proxy_gap",
+        "plane": "Plane 2",
+        "mml_slug": "assignment-2-vlm-validator-and-harbor-evals"
+      },
+      {
+        "number": 16,
+        "code": "9b",
+        "date": "Thu, Oct 22",
+        "title": "Safety 2: Observability and Monitoring",
+        "module": "Frameworks and Safety",
+        "lecturer": "Eric Wallace",
+        "lecturer_url": "https://www.ericswallace.com/",
+        "slides_url": null,
+        "video_url": null,
+        "readings": [
+          {
+            "label": "Securing our frontier model training environment",
+            "url": "https://openai.com/index/securing-our-frontier-model-training-environment/"
+          }
+        ],
+        "first_principles_takeaway": "Production observability logs tool calls, anomalies, and security boundaries continuously so silent misbehavior is caught before it causes irreversible damage.",
+        "deep_why_question": "Why is passive post-hoc logging too slow for high-privilege agents unless paired with live anomaly monitors and hard isolation?",
+        "fundamental_limit": "information",
+        "plane": "Plane 2",
+        "mml_slug": "agent-evals-sandboxing-and-monitoring",
+        "video_note": "Guest lecture recording not posted publicly."
+      },
+      {
+        "number": 17,
+        "code": "10a",
+        "date": "Tue, Oct 27",
+        "title": "Agents and the Future of Work",
+        "module": "Interaction",
+        "lecturer": "Zora Wang",
+        "lecturer_url": "https://zorazrw.github.io/",
+        "slides_url": "https://www.cmu-agents.com/slides/2026-10-27-zora-wang.pdf",
+        "video_url": "https://www.youtube.com/watch?v=rhj9AdsWDYM",
+        "readings": [
+          {
+            "label": "How Well Does Agent Development Reflect Real-World Work?",
+            "url": "https://arxiv.org/abs/2603.01203"
+          },
+          {
+            "label": "GDPval: Evaluating AI Model Performance on Real-World Economically Valuable Tasks",
+            "url": "https://arxiv.org/abs/2510.04374"
+          },
+          {
+            "label": "CollabSkill: Evaluating Human-Agent Collaboration on Real-World Tasks",
+            "url": "https://arxiv.org/abs/2606.09833"
+          },
+          {
+            "label": "Efficient Test-Time Adaptation through Human-AI Interaction",
+            "url": "https://arxiv.org/abs/2609.04141"
+          },
+          {
+            "label": "Future of Work with AI Agents: Auditing Automation and Augmentation Potential across the U.S. Workforce",
+            "url": "https://arxiv.org/abs/2506.06576"
+          }
+        ],
+        "first_principles_takeaway": "Synthetic benchmarks overstate workplace readiness because real jobs mix tacit context, multi-stakeholder handoffs, and judgment calls that one-shot tasks omit.",
+        "deep_why_question": "Why do high scores on isolated coding benchmarks still leave a wide gap on real-world economically valuable work?",
+        "fundamental_limit": "incentive_or_proxy_gap",
+        "plane": "Plane 4",
+        "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability"
+      },
+      {
+        "number": 18,
+        "code": "10b",
+        "date": "Thu, Oct 29",
+        "title": "Interaction 1: Multi-Agent Interaction",
+        "module": "Interaction",
+        "lecturer": "Saujas Vaduguru",
+        "lecturer_url": "https://saujasv.github.io/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-18-multi-agent-systems.pdf",
+        "video_url": "https://www.youtube.com/watch?v=t3zeTlQBt3Y",
+        "readings": [
+          {
+            "label": "Improving Factuality and Reasoning in Language Models through Multiagent Debate",
+            "url": "https://arxiv.org/abs/2305.14325"
+          },
+          {
+            "label": "Multi-Agent Computer Use",
+            "url": "https://arxiv.org/abs/2606.01533"
+          },
+          {
+            "label": "Scaling Discovery through Test-Time Communication",
+            "url": "https://arxiv.org/abs/2609.21032"
+          },
+          {
+            "label": "SWEET-RL: Training Multi-Turn LLM Agents on Collaborative Reasoning Tasks",
+            "url": "https://arxiv.org/abs/2503.15478"
+          },
+          {
+            "label": "Don’t lie to your friends: Learning what you know from collaborative self-play",
+            "url": "https://arxiv.org/abs/2503.14481"
+          },
+          {
+            "label": "Debating with More Persuasive LLMs Leads to More Truthful Answers",
+            "url": "https://arxiv.org/abs/2402.06782"
+          }
+        ],
+        "first_principles_takeaway": "Multi-agent teams help only when agents share grounded state and calibrated uncertainty; ungrounded debate lets persuasive bluffs outvote quiet facts.",
+        "deep_why_question": "Why can adding more debating agents reduce truthfulness unless communication protocols reward calibrated honesty over persuasion?",
+        "fundamental_limit": "feedback_or_delay",
+        "plane": "Plane 4",
+        "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability",
+        "milestone": "Assignment 3 due: Training"
+      },
+      {
+        "number": 19,
+        "code": "12a",
+        "date": "Tue, Nov 10",
+        "title": "Interaction 2: Human-Agent Interaction",
+        "module": "Interaction",
+        "lecturer": "Valerie Chen",
+        "lecturer_url": "https://valeriechen.github.io/",
+        "slides_url": "https://www.cmu-agents.com/slides/2026-11-10-valerie-chen.pdf",
+        "video_url": "https://www.youtube.com/watch?v=BpIVqnbSwuM",
+        "readings": [
+          {
+            "label": "Guidelines for Human-AI Interaction",
+            "url": "https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/"
+          },
+          {
+            "label": "Completion ≠ Collaboration: Scaling Collaborative Effort with Agents",
+            "url": "https://arxiv.org/abs/2510.25744"
+          },
+          {
+            "label": "How can we assess human-agent interactions? Case studies in software agent design",
+            "url": "https://arxiv.org/abs/2510.09801"
+          },
+          {
+            "label": "Code with Me or for Me? How Increasing AI Automation Transforms Developer Workflows",
+            "url": "https://arxiv.org/abs/2507.08149"
+          },
+          {
+            "label": "(Im)Paired Programming: Coding Agents Improve Productivity but Harm Understanding",
+            "url": "https://arxiv.org/abs/2607.26375"
+          }
+        ],
+        "first_principles_takeaway": "One-shot completion is not collaboration: agents that ask early and keep humans in the loop preserve developer understanding instead of shipping opaque diffs.",
+        "deep_why_question": "Why can full one-shot coding automation speed up a single ticket while slowing down a team's long-term understanding of its codebase?",
+        "fundamental_limit": "feedback_or_delay",
+        "plane": "Plane 4",
+        "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability"
+      },
+      {
+        "number": 20,
+        "code": "12b",
+        "date": "Thu, Nov 12",
+        "title": "Search 1: Reranking and Critic Models",
+        "module": "Search and Inference",
+        "lecturer": "Graham Neubig & Daniel Fried",
+        "lecturer_url": "https://www.cmu-agents.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/lecture-20-search-basics.pdf",
+        "video_url": null,
+        "readings": [
+          {
+            "label": "Large Language Monkeys: Scaling Inference Compute with Repeated Sampling",
+            "url": "https://arxiv.org/abs/2407.21787v3"
+          },
+          {
+            "label": "Rethinking Thinking Tokens: LLMs as Improvement Operators (PDR)",
+            "url": "https://arxiv.org/abs/2510.01123v1"
+          },
+          {
+            "label": "Scaling Test-Time Compute for Agentic Coding",
+            "url": "https://arxiv.org/abs/2604.16529v1"
+          },
+          {
+            "label": "Meta-Harness: End-to-End Optimization of Model Harnesses",
+            "url": "https://arxiv.org/abs/2603.28052v1"
+          }
+        ],
+        "first_principles_takeaway": "Sampling many candidate rollouts raises the chance that one succeeds, yet an imperfect verifier caps final pick accuracy unless candidates are distilled and refined.",
+        "deep_why_question": "Why does drawing 64 samples plateau far below oracle Pass@64 whenever the critic model has even a small false-positive rate?",
+        "fundamental_limit": "incentive_or_proxy_gap",
+        "plane": "Plane 2",
+        "mml_slug": "trajectory-search-frameworks-and-trust",
+        "video_note": "Slides hosted on cmu-agents.com; video hosted on Graham Neubig's channel."
+      },
+      {
+        "number": 21,
+        "code": "13a",
+        "date": "Tue, Nov 17",
+        "title": "Search 2: Tree Search",
+        "module": "Search and Inference",
+        "lecturer": "JY Koh",
+        "lecturer_url": "https://jykoh.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/2026-11-17-jy-koh.pdf",
+        "video_url": "https://www.youtube.com/watch?v=ynZna2zE-Dk",
+        "readings": [
+          {
+            "label": "Tree of Thoughts",
+            "url": "https://arxiv.org/abs/2305.10601"
+          },
+          {
+            "label": "Stream of Search (SoS)",
+            "url": "https://arxiv.org/abs/2404.03683"
+          },
+          {
+            "label": "Tree Search for Language Model Agents",
+            "url": "https://arxiv.org/abs/2407.01476"
+          },
+          {
+            "label": "WebDreamer: Model-Based Planning for Web Agents",
+            "url": "https://arxiv.org/abs/2411.06559"
+          },
+          {
+            "label": "Recursive Language Models",
+            "url": "https://arxiv.org/abs/2512.24601"
+          },
+          {
+            "label": "Multi-Agent Computer Use (MACU)",
+            "url": "https://arxiv.org/abs/2606.01533"
+          }
+        ],
+        "first_principles_takeaway": "Tree search and world models save wasted exploration by branching from saved intermediate states, but only when environments support cheap snapshots or simulation.",
+        "deep_why_question": "Why does tree search beat flat retries in reversible sandboxes yet break down on irreversible live web or payment actions?",
+        "fundamental_limit": "waiting_or_movement",
+        "plane": "Plane 2",
+        "mml_slug": "trajectory-search-frameworks-and-trust"
+      },
+      {
+        "number": 22,
+        "code": "13b",
+        "date": "Thu, Nov 19",
+        "title": "How to Trust Your AI Agents",
+        "module": "Advanced Topics",
+        "lecturer": "Karthik Narasimhan",
+        "lecturer_url": "https://karthiknarasimhan.com/",
+        "slides_url": "https://www.cmu-agents.com/slides/2026-11-19-karthik-narasimhan.pdf",
+        "video_url": "https://www.youtube.com/watch?v=Npwta2MZFEk",
+        "readings": [
+          {
+            "label": "WebShop: Towards Scalable Real-World Web Interaction with Grounded Language Agents",
+            "url": "https://arxiv.org/abs/2207.01206"
+          },
+          {
+            "label": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?",
+            "url": "https://arxiv.org/abs/2310.06770"
+          },
+          {
+            "label": "τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains",
+            "url": "https://arxiv.org/abs/2406.12045"
+          },
+          {
+            "label": "Establishing Best Practices for Building Rigorous Agentic Benchmarks (Agentic Benchmark Checklist)",
+            "url": "https://arxiv.org/abs/2507.02825"
+          },
+          {
+            "label": "Trust in Automation: Designing for Appropriate Reliance",
+            "url": "https://doi.org/10.1518/hfes.46.1.50_30392"
+          }
+        ],
+        "first_principles_takeaway": "Because generation is cheap and human review is slow, trustworthy agents earn calibrated reliance through strict benchmarks, clear limits, and attached proof.",
+        "deep_why_question": "Why does designing for appropriate reliance require making an agent's uncertainty and verification proof visible rather than maximizing polish?",
+        "fundamental_limit": "feedback_or_delay",
+        "plane": "Plane 4",
+        "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability"
+      },
+      {
+        "number": 23,
+        "code": "14a",
+        "date": "Tue, Nov 24",
+        "title": "Lessons in Building a Coding Agent",
+        "module": "Advanced Topics",
+        "lecturer": "Sasha Rush",
+        "lecturer_url": "https://rush-nlp.com/",
+        "slides_url": null,
+        "video_url": null,
+        "readings": [],
+        "first_principles_takeaway": "Shipping a practical coding agent comes down to disciplined tool boundaries, clean context budgets, fast edit-test loops, and honest failure recovery.",
+        "deep_why_question": "Which simple harness invariants keep a production coding agent dependable after model weights change from month to month?",
+        "fundamental_limit": "boundary_constraint",
+        "plane": "Plane 1",
+        "mml_slug": "assignment-1-harness-compaction-and-chess-ab",
+        "video_note": "Guest lecture recording not posted publicly."
+      }
+    ],
+    "milestones": [
+      {
+        "code": "8a",
+        "date": "Tue, Oct 13",
+        "title": "Fall Break - No class",
+        "type": "milestone"
+      },
+      {
+        "code": "8b",
+        "date": "Thu, Oct 15",
+        "title": "Fall Break - No class",
+        "type": "milestone"
+      },
+      {
+        "code": "11a",
+        "date": "Tue, Nov 3",
+        "title": "University holiday (no class)",
+        "type": "milestone"
+      },
+      {
+        "code": "11b",
+        "date": "Thu, Nov 5",
+        "title": "Project hours",
+        "type": "milestone"
+      },
+      {
+        "code": "14b",
+        "date": "Thu, Nov 26",
+        "title": "Thanksgiving - No class",
+        "type": "milestone"
+      },
+      {
+        "code": "15a",
+        "date": "Tue, Dec 1",
+        "title": "Final presentations (posters)",
+        "type": "milestone"
+      },
+      {
+        "code": "15b",
+        "date": "Thu, Dec 3",
+        "title": "Final presentations (posters)",
+        "type": "milestone"
+      }
+    ]
+  },
+  "index_sha256": "25d39e6f320f98c946917412ffa917b40033aab91c8aa65d499ac007493fc160"
 }

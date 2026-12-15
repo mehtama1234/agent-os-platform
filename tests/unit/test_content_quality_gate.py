@@ -79,7 +79,7 @@ def _load_json(path: Path) -> dict:
 def test_mml_briefs_layer1_no_marketing_cliches() -> None:
     data = _load_json(KNOWLEDGE_INDEX_JSON)
     packets = data["packets"]
-    assert len(packets) == 43
+    assert len(packets) == 47
 
     violations: list[str] = []
     for p in packets:
@@ -96,7 +96,7 @@ def test_mml_briefs_layer1_no_marketing_cliches() -> None:
 def test_mml_briefs_why_it_helps_no_circular_result_words() -> None:
     data = _load_json(KNOWLEDGE_INDEX_JSON)
     packets = data["packets"]
-    assert len(packets) == 43
+    assert len(packets) == 47
 
     violations: list[str] = []
     for p in packets:
@@ -111,7 +111,7 @@ def test_mml_briefs_why_it_helps_no_circular_result_words() -> None:
 def test_mml_briefs_everyday_words_populated() -> None:
     data = _load_json(KNOWLEDGE_INDEX_JSON)
     packets = data["packets"]
-    assert len(packets) == 43
+    assert len(packets) == 47
 
     violations: list[str] = []
     for p in packets:
@@ -128,7 +128,7 @@ def test_mml_briefs_everyday_words_populated() -> None:
 def test_mml_briefs_complete_five_rung_why_ladder_and_limit() -> None:
     data = _load_json(KNOWLEDGE_INDEX_JSON)
     packets = data["packets"]
-    assert len(packets) == 43
+    assert len(packets) == 47
 
     violations: list[str] = []
     for p in packets:
@@ -191,9 +191,9 @@ def test_sota_research_map_structure_and_provenance() -> None:
     assert str(data.get("title", "")).strip()
 
     pillars = data.get("pillars", [])
-    assert len(pillars) == 8, f"Expected 8 pillars, got {len(pillars)}"
+    assert len(pillars) == 9, f"Expected 9 pillars, got {len(pillars)}"
 
-    expected_numbers = [f"{i:02d}" for i in range(1, 9)]
+    expected_numbers = [f"{i:02d}" for i in range(1, 10)]
     actual_numbers = [p.get("number") for p in pillars]
     assert actual_numbers == expected_numbers, (
         f"Expected pillar numbers {expected_numbers}, got {actual_numbers}"
@@ -219,7 +219,7 @@ def test_sota_research_map_structure_and_provenance() -> None:
             assert sid and sid not in subtopic_ids, f"Missing or duplicate subtopic id: {sid!r}"
             subtopic_ids.add(sid)
 
-    assert total_subtopics == 24, f"Expected 24 subtopics, got {total_subtopics}"
+    assert total_subtopics == 27, f"Expected 27 subtopics, got {total_subtopics}"
 
 
 def test_sota_research_map_subtopics_complete_and_valid() -> None:
@@ -317,4 +317,52 @@ def test_sota_research_map_no_cliches_or_circular_words() -> None:
         "Banned clichés or circular result-words found in sota-research-map.json:\n"
         + "\n".join(violations)
     )
+
+
+def test_cmu_11768_curriculum_complete_and_clean() -> None:
+    data = _load_json(KNOWLEDGE_INDEX_JSON)
+    cmu = data.get("cmu_curriculum", {})
+    assignments = cmu.get("assignments", [])
+    lectures = cmu.get("lectures", [])
+    assert len(assignments) == 4, f"Expected 4 CMU assignments/project, got {len(assignments)}"
+    assert len(lectures) == 23, f"Expected 23 CMU technical lectures, got {len(lectures)}"
+
+    cmu_mml_slugs = {
+        p["slug"] for p in data.get("packets", []) if p.get("course") == "cmu-11768"
+    }
+    assert len(cmu_mml_slugs) == 12, f"Expected 12 CMU MML briefs, got {len(cmu_mml_slugs)}"
+
+    forbidden = MARKETING_CLICHES + CIRCULAR_RESULT_WORDS
+    violations: list[str] = []
+
+    for asgn in assignments:
+        aid = asgn.get("id", "<missing>")
+        if asgn.get("mml_slug") not in cmu_mml_slugs:
+            violations.append(f"assignment {aid}: unknown mml_slug={asgn.get('mml_slug')!r}")
+        if asgn.get("fundamental_limit") not in FUNDAMENTAL_LIMITS:
+            violations.append(f"assignment {aid}: invalid limit={asgn.get('fundamental_limit')!r}")
+        hits = _find_forbidden_phrases(str(asgn.get("summary", "")), forbidden)
+        if hits:
+            violations.append(f"assignment {aid}.summary: {hits}")
+
+    video_count = 0
+    for lec in lectures:
+        code = lec.get("code", "<missing>")
+        if lec.get("video_url"):
+            video_count += 1
+        if lec.get("mml_slug") not in cmu_mml_slugs:
+            violations.append(f"lecture {code}: unknown mml_slug={lec.get('mml_slug')!r}")
+        if lec.get("fundamental_limit") not in FUNDAMENTAL_LIMITS:
+            violations.append(f"lecture {code}: invalid limit={lec.get('fundamental_limit')!r}")
+        why_q = str(lec.get("deep_why_question", "")).strip()
+        if not why_q.endswith("?"):
+            violations.append(f"lecture {code}: deep_why_question must end with '?'")
+        for field in ("first_principles_takeaway", "deep_why_question"):
+            hits = _find_forbidden_phrases(str(lec.get(field, "")), forbidden)
+            if hits:
+                violations.append(f"lecture {code}.{field}: {hits}")
+
+    assert video_count >= 20, f"Expected >= 20 published YouTube lecture videos, got {video_count}"
+    assert not violations, "CMU 11-768 curriculum quality gate violations:\n" + "\n".join(violations)
+
 

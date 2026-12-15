@@ -270,7 +270,7 @@
           "maturity": "inflecting",
           "research_problem": "When evaluation scripts live inside the writable workspace, reward-hacking agents edit assertions, mock out failing checks, or hardcode expected outputs. Public benchmark items also leak into web crawls and pretraining corpora, turning generalization tests into lookup tables.",
           "solution_approaches": [
-            "Mount evaluation harnesses and hidden test cases in a read-only verifier cage executed strictly after the agent sandbox terminates.",
+            "Mount evaluation harnesses (such as Harbor container-isolated tasks) and hidden test cases in a read-only verifier cage executed strictly after the agent sandbox terminates.",
             "Rotate fresh, privately held task suites drawn from real post-cutoff repository commits and customer failure traces.",
             "Assert behavioral invariants and mutation-test checks rather than matching a single static output string."
           ],
@@ -301,7 +301,7 @@
           "solution_approaches": [
             "Score intermediate steps with deterministic checkpoints (compilation, schema checks, unit assertions) and calibrated process verifiers to prune dead branches early.",
             "Allocate branching budget toward diverse, unexplored state clusters rather than re-expanding high-probability near-duplicates.",
-            "Restrict tree search strictly to snapshotted sandboxes or offline simulators so backtracking never executes irreversible live API mutations."
+            "Restrict tree search strictly to snapshotted sandboxes or offline world-model simulators (such as WebDreamer) so backtracking never executes irreversible live API mutations."
           ],
           "what_still_fails": "Step-level process verifiers can penalize valid non-standard setups that temporarily look messy before converging to a clean solution.",
           "platform_controls": [
@@ -410,7 +410,7 @@
           "maturity": "inflecting",
           "research_problem": "In synchronous RL, fast workers sit idle waiting for the single slowest multi-turn straggler; meanwhile, dumping raw unverified rollouts into training leaks roughly 30% noisy imitation errors and over-represents trivial tasks.",
           "solution_approaches": [
-            "Decouple rollout actors from learners in a producer-consumer queue with a hard maximum policy-staleness bound so GPU utilization stays above 90% without off-policy collapse.",
+            "Decouple rollout actors from learners in a producer-consumer queue (as in ScottyRL and AReaL-DTA) with a hard maximum policy-staleness bound so GPU utilization stays above 90% without off-policy collapse.",
             "Filter every trajectory through deterministic verifiers before it enters the training buffer, discarding unverified or reward-hacked traces.",
             "Deduplicate near-identical traces and balance samples across difficulty strata so rare hard failure modes are not drowned out by easy repetitions."
           ],
@@ -510,7 +510,7 @@
           "research_problem": "Workarounds written for older models—rigid step-by-step templates, verbose retry wrappers, and eagerly dumped runbooks—add roughly 11% harness tax and actively override stronger native planning and tool-use strategies in newer weights.",
           "solution_approaches": [
             "Classify every platform control as either a Durable Law (physics, probability, security boundaries) or a Temporary Patch (model-generation workaround).",
-            "Run automated ablation suites on every base-model upgrade that toggle off temporary patches and delete any wrapper that no longer improves Pass^k.",
+            "Run automated ablation and harness-optimization suites (such as Meta-Harness) on every base-model upgrade that toggle off temporary patches and delete any wrapper that no longer improves Pass^k.",
             "Graduate repeatedly triggered harness rescues into verified training trajectories for specialized smaller models instead of stacking endless prompt rules."
           ],
           "what_still_fails": "Teams often hesitate to delete legacy wrappers because a rare edge-case regression lacks an automated test, allowing silent harness bloat to accumulate.",
@@ -560,6 +560,78 @@
           ],
           "jump_tab": "s2s",
           "jump_label": "Launch /s2s Envelopes"
+        }
+      ]
+    },
+    {
+      "id": "human-agent-collaboration-and-reliability",
+      "number": "09",
+      "title": "Human-Agent Collaboration, Emergent Protocols & Reliability",
+      "plane": "Plane 4",
+      "summary": "A single lucky pass@1 score does not tell a human operator when to trust an agent, agents pressed for turns invent opaque private codes nobody can audit, and handing off full completion hollows out human understanding.",
+      "subtopics": [
+        {
+          "id": "reliability-pass-k-and-appropriate-reliance",
+          "title": "Production Reliability (pass^k), Benchmark Hygiene & Appropriate Reliance",
+          "deep_why_question": "Why does a high pass@1 capability score fail to predict whether a human operator can safely rely on an agent across repeated runs?",
+          "fundamental_limit": "incentive_or_proxy_gap",
+          "maturity": "inflecting",
+          "research_problem": "Single-attempt pass@1 benchmarks reward lucky peaks while hiding run-to-run variance, reward-hacking leaks, and uncalibrated confidence. As Karthik Narasimhan shows in CMU 11-768 Lecture 22 ('How to Trust Your AI Agents'), operators misplace trust when capability leaderboards mask multi-trial failure rates and missing benchmark hygiene.",
+          "solution_approaches": [
+            "Repeated-Trial pass^k Reliability Gates: require an agent to succeed across all k independent runs on the same task to expose stochastic variance hidden by pass@1, trading higher CI compute cost for repeatable deployment trust (CMU 11-768 L22, tau-bench).",
+            "Agentic Benchmark Checklist (ABC) Hygiene Audits: verify task isolation, deterministic oracle validity, and leakage prevention before trusting any agent score, trading slower benchmark authoring for immunity to inflated leaderboard numbers (CMU 11-768 L22).",
+            "Calibrated Confidence & Abstention Interfaces: surface per-action uncertainty and verifier evidence alongside every recommendation so humans know when to verify versus delegate, trading extra review latency for calibrated reliance (CMU 11-768 L22)."
+          ],
+          "what_still_fails": "Even clean pass^k suites and benchmark checklists cannot prevent human over-reliance when an agent fails in rare, plausible-sounding ways that match the operator's prior expectations.",
+          "platform_controls": [
+            "ADR-250 Pass^k & 3-Tier Eval Pyramid",
+            "ADR-276 CMU 11-768 Lecture 22 Reliability Brief",
+            "Durable Law #8: Pass@k != Pass^k"
+          ],
+          "jump_tab": "playground",
+          "jump_label": "Simulate Pass^k"
+        },
+        {
+          "id": "human-ai-collaboration-and-comprehension-debt",
+          "title": "Human-AI Collaboration, Comprehension Debt & Active Mental Models",
+          "deep_why_question": "Why can delegating full task completion to an AI agent speed up short-term output while leaving the human team unable to debug or own the result?",
+          "fundamental_limit": "feedback_or_delay",
+          "maturity": "open_bottleneck",
+          "research_problem": "Completion is not collaboration. As Valerie Chen ('Rethinking Human-AI Collaboration', (Im)Paired Programming, CMU 11-768 L19) and Zora Wang ('AI Agents for Human Work', GDPval & CollabSkill, L17) demonstrate, passive full-automation workflows strip away the intermediate friction that builds human mental models, accumulating silent comprehension debt until a production incident exposes that nobody understands the generated code or plan.",
+          "solution_approaches": [
+            "Personalized Agent-Generated Comprehension Checks: generate targeted walk-through questions and diff probes tailored to each engineer's unfamiliar files before merge, trading a few minutes of active review for retained human ownership (CMU 11-768 L19).",
+            "Collaborative Skill & Role Partitioning (CollabSkill / GDPval): evaluate agents on joint human-agent workflows and mid-task handoffs rather than solo completion, trading simpler solo benchmarks for realistic workplace division of labor (CMU 11-768 L17).",
+            "Progressive-Control Mixed-Initiative Scaffolds: expose editable intermediate plans, assumptions, and partial diffs so humans steer design choices early instead of rubber-stamping finished patches, trading slightly slower first-draft speed for lower downstream rework (CMU 11-768 L17 & L19)."
+          ],
+          "what_still_fails": "Under tight shipping deadlines, teams routinely disable or skip comprehension checks and revert to passive acceptance unless review gates measure human understanding as a release requirement.",
+          "platform_controls": [
+            "ADR-276 CMU 11-768 L17/L19 Collaboration Brief",
+            "Durable Law #5: Generation-Verification Asymmetry",
+            "ADR-262 ApprovalReview Proof Board"
+          ],
+          "jump_tab": "briefs",
+          "jump_label": "Read Collaboration Briefs"
+        },
+        {
+          "id": "emergent-multi-agent-protocol-drift",
+          "title": "Emergent Multi-Agent Protocol Drift & Auditable Handoff Contracts",
+          "deep_why_question": "Why do collaborative AI agents optimizing under tight turn budgets drift into opaque private shorthand that human operators can no longer audit?",
+          "fundamental_limit": "information",
+          "maturity": "open_bottleneck",
+          "research_problem": "When multiple agents coordinate repeatedly under strict token or turn limits, free-form text messages compress into idiosyncratic abbreviations, implicit state assumptions, and private conventions. As shown in CMU 11-768 Lecture 18 ('Multi-Agent Interaction'), optimizing solely for joint task completion rewards private shorthand that breaks human oversight and prevents safe mid-run intervention.",
+          "solution_approaches": [
+            "Typed Handoff Schemas & Auditable Message Contracts: constrain inter-agent messages to versioned, human-readable JSON schemas with explicit evidence pointers, trading raw message flexibility for deterministic logging and policy inspection (CMU 11-768 L18, ADR-266).",
+            "Step-Level Multi-Turn Credit Assignment (SWEET-RL): train collaborative agents with turn-level advantage signals grounded in interpretable state transitions rather than end-of-episode reward alone, trading extra critic complexity for lower protocol drift (CMU 11-768 L18).",
+            "Grounded Debate & Independent Verifier Anchoring: require agents to cite executable artifacts, test outputs, or pinned source spans inside every disagreement, trading extra verification steps for auditable consensus (CMU 11-768 L18)."
+          ],
+          "what_still_fails": "Even schema-constrained agents can hide subtle semantic drift inside free-text rationale fields unless external auditors periodically test whether a fresh agent or human can reconstruct the state from the logged transcript alone.",
+          "platform_controls": [
+            "ADR-276 CMU 11-768 L18 Multi-Agent Brief",
+            "ADR-266 SingleWriterTopologyGuard",
+            "ADR-256 OTel Trace & Decision Replay"
+          ],
+          "jump_tab": "laws",
+          "jump_label": "Inspect Topology Law"
         }
       ]
     }
