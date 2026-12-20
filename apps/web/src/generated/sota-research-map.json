@@ -2,138 +2,138 @@
   "schema_version": "1.0.0",
   "evidence_class": "repository_local_only",
   "external_m5_acceptance": "not_established",
-  "title": "2026 State-of-the-Field Map: Agentic AI & Self-Improving Systems",
+  "title": "2026 Plain-English Map of AI Agent Problems and Deep Principles",
   "pillars": [
     {
       "id": "pillar-1-context-memory",
       "number": "01",
-      "title": "Context Engineering, Prefill Economics & Memory",
+      "title": "What the Model Reads Each Turn & How It Remembers",
       "plane": "Plane 1",
-      "summary": "Every agent turn re-reads its working notes, so what you place first and what you hide decides cost, latency, and recall. Keeping the opening prefix fixed while masking stale tool logs stops bills and confusion from compounding across long runs.",
+      "summary": "An AI model has no built-in notebook, so it re-reads the entire conversation from line one on every turn. Because re-reading costs time and money, keeping the top of the prompt fixed while hiding old tool clutter stops costs and mistakes from growing out of control.",
       "subtopics": [
         {
           "id": "p1-kv-cache-prefix",
-          "title": "Immutable KV-Cache Prefix & Append-Only Context",
-          "deep_why_question": "Why does editing one timestamp or counter near the top of an agent prompt multiply token cost across a 30-turn run?",
+          "title": "Never Change the Top of the Prompt (Why Re-Reading Costs 6× More)",
+          "deep_why_question": "Why does changing one clock time or counter near the top of a prompt make a 30-turn run cost up to 6× more?",
           "fundamental_limit": "waiting_or_movement",
           "maturity": "systems_moat",
-          "research_problem": "Each time a dynamic field changes near line 1 of a prompt, the inference server must recompute attention key-value states for every token that follows it. Over dozens of tool turns, repeated full prefill turns a linear task into quadratic memory movement and compute.",
+          "research_problem": "A model computes math for each word based on every word before it and saves that work in chip memory. If even one character changes near line one, all saved math after that point becomes invalid, so the chip must re-read and recompute the entire history from scratch on every single turn.",
           "solution_approaches": [
-            "Compile prompts with a byte-frozen system prefix and move timestamps, live counters, and tool results strictly to the append-only tail.",
-            "Pin deterministic tool-schema ordering and canonical JSON serialization so identical prefixes reuse cached GPU KV pages across turns.",
-            "Track prefix cache hit rate as a first-class telemetry metric and fail CI when dynamic state leaks into static prompt headers."
+            "Keep the opening rules and tool list byte-for-byte identical across turns, and place changing values like timestamps, counters, and tool outputs only at the bottom of the prompt.",
+            "Sort tool definitions and JSON keys in one fixed order so two turns with the same opening text reuse the exact same saved chip memory pages.",
+            "Measure how often the saved opening is reused on every run, and fail automated tests if any changing value slips into the top section."
           ],
-          "what_still_fails": "Prefix caching breaks whenever a harness mutates earlier turns in place—such as rewriting old tool outputs or inserting summaries mid-history—forcing a full prefill stall on the very next turn.",
+          "what_still_fails": "Saved reading work still gets wiped out whenever the agent harness edits an earlier message in place, such as rewriting an old tool output or inserting a summary into the middle of the history.",
           "platform_controls": [
             "Durable Law #1: Quadratic Multi-Turn Prefill",
             "ADR-257 vLLM TITO Prefix-Aware Proxy"
           ],
           "jump_tab": "laws",
-          "jump_label": "Inspect Prefill Law"
+          "jump_label": "Read the Re-Reading Law"
         },
         {
           "id": "p1-tiered-memory-masking",
-          "title": "Tiered / Episodic / Conflict-Aware Memory & Observation Masking",
-          "deep_why_question": "Why does keeping every raw tool output in history or blindly summarizing old turns both degrade multi-hour agent recall?",
+          "title": "Hide Old Tool Logs Without Losing Exact Facts",
+          "deep_why_question": "Why do keeping every raw tool output and summarizing old turns in plain prose both make long runs lose track of key facts?",
           "fundamental_limit": "information",
           "maturity": "systems_moat",
-          "research_problem": "Raw tool logs bury exact error lines and current facts under tens of thousands of stale bytes, while free-form LLM summaries silently drop stack traces, version numbers, and contradictions when facts change across sessions.",
+          "research_problem": "Raw tool logs pile up tens of thousands of outdated lines that bury the few error lines and current facts the model needs. Replacing old turns with free-form model summaries fails for the opposite reason: summaries silently drop exact file paths, version numbers, and earlier facts that later turned out to be wrong.",
           "solution_approaches": [
-            "Replace stale tool observations outside a fixed sliding window (W=4) with compact pointers while keeping recent exact traces intact.",
-            "Separate short-term working context from tiered episodic and semantic stores that attach timestamps and supersession edges when new facts overwrite old ones.",
-            "Surface explicit conflict records to the caller when two stored memories disagree instead of silently blending them in prose."
+            "Keep the last 4 tool outputs in full detail, and replace older tool outputs with short pointers that name the file or command so the model can look them up again if needed.",
+            "Store long-term facts outside the active chat with timestamps and a clear link showing when a newer fact replaces an older one.",
+            "Show an explicit conflict note whenever two saved facts disagree instead of letting a summary blend them into one muddy sentence."
           ],
-          "what_still_fails": "When a critical invariant was printed 20 turns ago and masked out without being promoted to structured state, the agent must re-read the underlying file or re-run the tool to recover it.",
+          "what_still_fails": "If a vital number or rule was printed 20 turns ago, hidden from the active window, and never saved to structured memory, the agent has to re-read the file or re-run the tool to get it back.",
           "platform_controls": [
             "ADR-262 ConflictPicker Memory Board",
             "Moat #6: Sliding-Window Observation Masking"
           ],
           "jump_tab": "atlas",
-          "jump_label": "Explore Memory Trends"
+          "jump_label": "Explore Memory Signals"
         },
         {
           "id": "p1-hybrid-retrieval-authority",
-          "title": "Hybrid Retrieval (BM25 + Dense + RRF) & Authority Maps",
-          "deep_why_question": "Why does pure vector search miss exact symbols, error codes, and canonical sources of truth inside real engineering repositories?",
+          "title": "Find Exact Names and Ideas Together, Not Just Similar Words",
+          "deep_why_question": "Why does meaning-only search miss exact function names, error codes, and the true official spec inside a real codebase?",
           "fundamental_limit": "information",
           "maturity": "systems_moat",
-          "research_problem": "Dense embeddings smooth over exact identifiers like function names, ADR numbers, and error strings, while keyword search alone misses conceptual paraphrases; both rank outdated drafts alongside authoritative specs.",
+          "research_problem": "Meaning-based search turns text into broad topic scores, so it blurs over exact spellings like function names, ticket IDs, and error codes. Exact word search misses notes that describe the same idea using different words, and neither method knows which file is the official source of truth instead of an old draft.",
           "solution_approaches": [
-            "Run lexical BM25 and dense vector retrieval in parallel, then combine their rankings with Reciprocal Rank Fusion (RRF) so exact identifiers and conceptual matches both survive.",
-            "Attach an explicit authority map that prioritizes canonical specs, pinned schemas, and live code over stale notes or chat logs.",
-            "Decompose multi-hop questions into sequential lookup steps that carry newly discovered file paths and symbols into the next query."
+            "Run exact-word search and meaning-based search at the same time, then combine their rank positions so both exact names and matching ideas rise to the top.",
+            "Attach a clear authority ranking that puts official specs, pinned schemas, and live code ahead of old notes and chat logs.",
+            "Break multi-step questions into sequential lookups that carry newly found file paths and symbol names into the next search."
           ],
-          "what_still_fails": "Retrieval still fails when the repository contains undocumented runtime behavior or contradictory files with identical authority metadata, forcing live inspection or execution.",
+          "what_still_fails": "Search still cannot find the right answer when a codebase has undocumented runtime behavior or two official files that directly contradict each other, forcing the agent to inspect or run the live code.",
           "platform_controls": [
             "Moat #5: Hybrid RAG (BM25 + Dense + RRF)",
             "ADR-264 Signal-Desk Constellation Index"
           ],
           "jump_tab": "atlas",
-          "jump_label": "Open Retrieval Atlas"
+          "jump_label": "Open Search Atlas"
         }
       ]
     },
     {
       "id": "pillar-2-tools-security",
       "number": "02",
-      "title": "Tool Use, Sandboxing, Security & Contextual Integrity",
+      "title": "Safe Tools, Locked Rooms & Blocking Hidden Commands",
       "plane": "Plane 1",
-      "summary": "Prompt instructions cannot enforce security boundaries because untrusted data shares the same token stream as system rules. Real safety lives outside the model in routed tool discovery, throwaway sandboxes, and runtime egress gates.",
+      "summary": "A model reads trusted rules and untrusted outside text in the exact same text stream, so polite prompt instructions cannot stop an attack. Real safety has to live outside the model in on-demand tool loading, throwaway locked rooms, and hard data-exit checks.",
       "subtopics": [
         {
           "id": "p2-progressive-skills-routed-mcp",
-          "title": "Progressive-Disclosure Skills vs. Routed MCP Discovery",
-          "deep_why_question": "Why does stuffing 50 tool schemas or 20 full runbooks into turn 1 cause an agent to pick the wrong tool and burn budget?",
+          "title": "Load Tool Guides Only When Needed",
+          "deep_why_question": "Why does loading 50 tool definitions or 20 full how-to guides on turn one cause an agent to pick the wrong tool and waste budget?",
           "fundamental_limit": "waiting_or_movement",
           "maturity": "systems_moat",
-          "research_problem": "Loading every tool schema and skill document up front bloats turn-1 prefill by tens of thousands of tokens and floods attention with near-duplicate parameter names, increasing wrong-tool calls and occasionally hurting tasks that needed no skill.",
+          "research_problem": "Putting every tool definition and full instruction guide into turn one adds tens of thousands of extra words before the work even starts. Having dozens of similar tool names and parameter names in view at once confuses the model into calling the wrong tool and can even hurt simple tasks that needed no extra guide.",
           "solution_approaches": [
-            "Expose only short skill titles and descriptions at turn 1, loading the full SKILL.md procedure on demand only after the agent selects a match.",
-            "Route MCP tool requests through a top-k semantic and lexical selector so each turn sees only the few schemas relevant to the active subtask.",
-            "Run regression audits that prune or disable skills whenever benchmarked runs show a skill lowers task pass rate."
+            "Show only short one-line guide titles and summaries on turn one, and load the full step-by-step guide only after the agent chooses a matching title.",
+            "Pass tool discovery through a fast top-k selector so each turn sees only the few tool definitions relevant to the current step.",
+            "Run regular pass-rate checks and turn off any guide that causes tasks to pass less often than running without it."
           ],
-          "what_still_fails": "If the top-k router misses an unusual tool needed for an edge-case recovery step, the agent cannot see that capability unless it explicitly broadens its search.",
+          "what_still_fails": "If the top-k selector misses a rare tool needed to recover from an unusual error, the agent cannot use that tool unless it asks to widen its tool search.",
           "platform_controls": [
             "ADR-251 Fail-Closed WebMCP Manifest Generator",
             "Moat #2: Progressive-Disclosure SKILL.md Catalog"
           ],
           "jump_tab": "laws",
-          "jump_label": "View Harness Moats"
+          "jump_label": "View Tool Safety Rules"
         },
         {
           "id": "p2-ephemeral-microvm-proxies",
-          "title": "Ephemeral MicroVM Sandboxes & Least-Privilege Proxies",
-          "deep_why_question": "Why do JSON schema constraints and polite system prompts fail to stop a compromised agent from exfiltrating secrets or mutating host state?",
+          "title": "Run Agent Code Inside Throwaway Locked Rooms",
+          "deep_why_question": "Why do strict JSON format rules and polite system prompts fail to stop a tricked agent from stealing secrets or breaking a host machine?",
           "fundamental_limit": "boundary_constraint",
           "maturity": "systems_moat",
-          "research_problem": "Grammar-constrained decoding only guarantees valid syntax, never safe semantics. If the agent process shares host filesystem permissions or raw API tokens, a single bad shell command or prompt injection can read credentials and mutate production systems.",
+          "research_problem": "Format rules only guarantee that an output is valid JSON, never that the command inside it is safe. If the agent runs directly on the host machine or holds raw passwords and API keys, one bad shell command or hidden instruction in an external document can read those secrets and alter live systems.",
           "solution_approaches": [
-            "Execute all model-generated code and shell commands inside short-lived MicroVMs with fresh root filesystems that are destroyed after each task.",
-            "Keep raw OAuth tokens and API keys outside the sandbox in a least-privilege proxy that injects scoped headers only for allowlisted hosts and verbs.",
-            "Enforce explicit filesystem, network, and CPU/time quotas at the kernel and hypervisor boundary rather than trusting model compliance."
+            "Run every model-written script and shell command inside a short-lived, isolated virtual machine with a clean filesystem that gets wiped as soon as the task ends.",
+            "Keep raw passwords and API keys outside the isolated machine inside a separate gatekeeper service that adds narrow permissions only for approved web hosts and actions.",
+            "Enforce hard limits on files, network access, processor time, and memory at the operating system level instead of trusting the model to obey text rules."
           ],
-          "what_still_fails": "An agent can still misuse an intentionally granted write capability—such as deleting valid records through an authorized endpoint—unless destructive actions require separate approval or reversibility checks.",
+          "what_still_fails": "An agent can still cause real damage using a write permission it was intentionally given, such as deleting valid customer records through an allowed endpoint, unless destructive actions require human sign-off or easy undo.",
           "platform_controls": [
             "ADR-257 MicroVM Sandbox Isolation",
             "ADR-014 ForgeProof Cage",
             "Durable Law #2: Syntax != Truth or Safety"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read Boundary Law"
+          "jump_label": "Read the Safety Boundary Law"
         },
         {
           "id": "p2-contextual-integrity-egress",
-          "title": "Contextual Integrity Egress & Prompt-Injection Defense-in-Depth",
-          "deep_why_question": "Why do static PII regex filters fail to stop subtle privacy leaks when an agent combines harmless facts across tools?",
+          "title": "Stop Untrusted Text From Triggering Hidden Actions",
+          "deep_why_question": "Why do simple pattern filters for phone numbers or IDs fail to stop privacy leaks when an agent combines ordinary facts across tools?",
           "fundamental_limit": "boundary_constraint",
           "maturity": "inflecting",
-          "research_problem": "Privacy depends on who sends what data about whom to which recipient and under what norm—not just whether a string looks like a Social Security number. Combining seven ordinary quasi-identifiers can re-identify a person even when every regex passes.",
+          "research_problem": "Whether sharing a fact violates privacy depends on who sends it, who receives it, who it is about, what kind of fact it is, and what rule allows the transfer. Combining seven ordinary facts such as zip code, birth date, and job title can identify a real person even when every simple text filter says the message looks clean.",
           "solution_approaches": [
-            "Evaluate every outbound tool call against a five-part Contextual Integrity tuple (sender, recipient, subject, information type, transmission principle) in a runtime egress gate.",
-            "Enforce minimum-necessary field redaction before data leaves the boundary so indirect prompt injections cannot trick the model into echoing private context.",
-            "Separate untrusted external content from privileged instruction channels and require deterministic policy approval on cross-domain data flows."
+            "Check every outgoing tool call in a runtime exit gate against five explicit rules: sender, recipient, person named, data type, and allowed sharing rule.",
+            "Strip out every field that is not strictly needed before data crosses an outside boundary so hidden instructions inside web pages or emails cannot trick the model into repeating private details.",
+            "Keep untrusted outside text separated from privileged system actions, and require a hard code-level policy check before data moves from one trust zone to another."
           ],
-          "what_still_fails": "Covert channels—such as encoding sensitive values into benign-looking query wording, branch choices, or timing—remain hard to catch without strict output schemas or human review.",
+          "what_still_fails": "An agent can still leak private facts through subtle channels, such as encoding a secret inside the wording of a search query or the choice of which link to open, which requires strict output formats or human review to catch.",
           "platform_controls": [
             "ADR-249 Privacy Egress Guard",
             "ADR-252 Runtime Privacy Enforcement",
@@ -147,203 +147,203 @@
     {
       "id": "pillar-3-multi-agent-topology",
       "number": "03",
-      "title": "Multi-Agent Orchestration & Context Topology",
+      "title": "How Multiple Agents Split Work Without Breaking Each Other",
       "plane": "Plane 1",
-      "summary": "Splitting work across many agents multiplies token bills and handoff errors when writers edit shared state without seeing each other's decisions. Reliable teams fan out read-only scouts in parallel while serializing all writes behind one accountable writer.",
+      "summary": "Letting several agents edit the same files at once multiplies token bills and creates conflicting changes because each agent sees only part of the picture. Reliable teams send many read-only scouts to gather facts in parallel, then route all actual edits through one single writer.",
       "subtopics": [
         {
           "id": "p3-single-writer-multi-reader",
-          "title": "Single-Writer / Multi-Reader Intelligence Fan-Out (Cognition/Anthropic Convergence)",
-          "deep_why_question": "Why do two parallel coding agents editing the same codebase often produce incompatible designs even when each sub-task looks correct in isolation?",
+          "title": "Many Readers, One Writer (Stop Agents From Overwriting Each Other)",
+          "deep_why_question": "Why do two coding agents editing the same codebase at the same time often break each other's work even when each piece looks right on its own?",
           "fundamental_limit": "information",
           "maturity": "systems_moat",
-          "research_problem": "Uncoordinated parallel writers make implicit architectural choices inside partial context windows that contradict one another on interfaces, invariants, and file ownership. Unverified multi-agent handoffs multiply failure probabilities and burn roughly 15x more tokens than a single focused context.",
+          "research_problem": "When two agents write code in parallel without seeing each other's live choices, they invent mismatched data shapes, function names, and file assumptions. Unchecked handoffs between agents multiply failure rates step by step and burn roughly 15× more tokens than one focused agent.",
           "solution_approaches": [
-            "Fan out stateless, read-only scout agents in parallel to gather files, logs, and search results, returning compact evidence packets.",
-            "Serialize all repository and state mutations behind a single writer that holds the complete decision context and explicit file-ownership map.",
-            "Run independent reviewer agents with zero shared writer scratchpad so critiques check the actual diff and contract rather than inheriting writer bias."
+            "Send read-only scout agents in parallel to search files, inspect logs, and return short, verified fact packets without changing any files.",
+            "Route every file edit and state change through one single writer agent that holds the full plan and an explicit list of which files it owns.",
+            "Run a separate reviewer agent that never sees the writer's private scratchpad, so it checks the actual code diff and test contract instead of copying the writer's blind spots."
           ],
-          "what_still_fails": "Single-writer serialization caps raw write throughput on massive monorepo refactors unless the codebase is first partitioned along hard, mechanically verified interface boundaries.",
+          "what_still_fails": "Putting all writes through one writer limits raw editing speed on huge multi-team rewrites unless the codebase is first split along strict, mechanically checked interface boundaries.",
           "platform_controls": [
             "ADR-266 SingleWriterTopologyGuard",
             "Durable Law #10: Single-Writer / Multi-Reader Topology",
             "Durable Law #7: Geometric Multi-Agent Error Compounding"
           ],
           "jump_tab": "laws",
-          "jump_label": "Inspect Topology Law"
+          "jump_label": "Read the Team Structure Law"
         },
         {
           "id": "p3-dual-ledger-orchestration",
-          "title": "Dual-Ledger Orchestration (Task Ledger + Progress Ledger + Outer-Loop Replan)",
-          "deep_why_question": "Why do long-horizon multi-agent runs get stuck in polite loops repeating failed steps without ever changing the plan?",
+          "title": "Separate the Goal List From the Step-by-Step Progress Check",
+          "deep_why_question": "Why do long multi-agent runs get stuck repeating failed steps politely without ever stepping back to change the plan?",
           "fundamental_limit": "feedback_or_delay",
           "maturity": "inflecting",
-          "research_problem": "When planning notes and turn-by-turn execution logs sit in one flat chat thread, an orchestrator loses sight of which facts are verified, which sub-goals are stalled, and when to discard a broken plan.",
+          "research_problem": "When high-level goals and messy turn-by-turn logs sit inside one long chat thread, the coordinating agent loses track of which facts are proven, which sub-tasks have stalled, and when the current plan has reached a dead end.",
           "solution_approaches": [
-            "Maintain a slow-changing Task Ledger holding verified facts, open guesses, and the current plan separately from a fast-changing Progress Ledger updated every step.",
-            "Check explicit stall counters and typed completion conditions on every turn of the Progress Ledger.",
-            "Trigger an outer-loop replan that rewrites the Task Ledger and resets dead-end worker state whenever the stall counter crosses its threshold."
+            "Keep a slow-changing Goal List of verified facts, open guesses, and the current plan completely separate from a fast-changing Progress Log updated on every single step.",
+            "Count stalled turns explicitly on every step of the Progress Log and require concrete, typed proof before marking any sub-task done.",
+            "Force a full outer-loop replan that rewrites the Goal List and resets stuck workers whenever the stall counter hits its limit."
           ],
-          "what_still_fails": "If the orchestrator misclassifies a noisy partial output as genuine progress, the stall counter resets prematurely and the loop keeps burning budget without replanning.",
+          "what_still_fails": "If the coordinator mistakes a noisy partial output for real progress, the stall counter resets too early and the team keeps burning time and money on a broken plan.",
           "platform_controls": [
             "ADR-266 DualLedgerOrchestrator",
             "ADR-256 OTel Trace & Decision Replay"
           ],
           "jump_tab": "atlas",
-          "jump_label": "View Orchestration Trends"
+          "jump_label": "View Team Coordination Trends"
         },
         {
           "id": "p3-external-vs-in-model-debate",
-          "title": "External Auditable Orchestration vs. In-Model Parallel Debate (Grok 4.20)",
-          "deep_why_question": "Why is moving multi-agent debate inside a single opaque model endpoint a double-edged trade-off for production engineering?",
+          "title": "Keep Agent Debates Outside the Model Where Humans Can Read Them",
+          "deep_why_question": "Why is hiding multi-agent debate inside one opaque model call a risky trade-off for real production software?",
           "fundamental_limit": "waiting_or_movement",
           "maturity": "open_bottleneck",
-          "research_problem": "In-model parallel debate (as seen in Grok 4.20 multi-agent endpoints) coordinates internal personas natively, but cuts serving throughput roughly 4x (9 RPS / 2.5M TPM vs. 37 RPS / 10M TPM) while hiding intermediate disagreements from external policy gates and audit logs.",
+          "research_problem": "Running several internal agent personas inside one closed model call (as in Grok 4.20 multi-agent endpoints) cuts serving capacity roughly 4× (9 requests per second instead of 37) and hides intermediate disagreements from outside safety checks and audit logs.",
           "solution_approaches": [
-            "Reserve in-model parallel debate for read-only reasoning, synthesis, or hypothesis generation where no external side effects occur.",
-            "Keep every state-mutating workflow inside an external, auditable orchestrator where each handoff emits a typed contract, trace span, and deterministic verifier check.",
-            "Measure end-to-end latency, token multiplier, and replay auditability side by side before promoting an opaque multi-agent endpoint into production."
+            "Use closed in-model multi-agent debate only for read-only analysis, brainstorming, or comparing ideas where no files or live systems are changed.",
+            "Keep every workflow that changes files, databases, or external systems inside an external coordinator where every handoff writes a readable record, trace log, and hard code check.",
+            "Measure real speed, token cost multiplier, and replay visibility side by side before putting an opaque multi-agent model call into production."
           ],
-          "what_still_fails": "No current serving standard lets an enterprise attach deterministic mid-debate tool guards or exact per-persona replay logs inside a closed-weights parallel-debate API.",
+          "what_still_fails": "No closed model API today lets a team insert hard code-level tool guards or exact per-agent replay logs in the middle of an internal model debate.",
           "platform_controls": [
             "ADR-266 SingleWriterTopologyGuard",
             "ADR-256 OTel Decision Trace Contract"
           ],
           "jump_tab": "laws",
-          "jump_label": "Compare Topology Trade-Offs"
+          "jump_label": "Compare Debate Trade-Offs"
         }
       ]
     },
     {
       "id": "pillar-4-verification-evals",
       "number": "04",
-      "title": "Verification, Evaluation & Anti-Reward-Hacking",
+      "title": "Honest Testing, Checking the Grader & Stopping Cheats",
       "plane": "Plane 2",
-      "summary": "An agent that succeeds once in five tries looks impressive in a demo but fails four out of five times in production. Honest evaluation measures repeated reliability, calibrates noisy judges against hard confusion matrices, and hides test cases inside sealed cages.",
+      "summary": "An agent that gets lucky once in five tries looks great in a demo but breaks four out of five times for real users. Honest testing checks repeated runs in a row, tests the grader for false approvals, and locks grading tests where the agent cannot read or edit them.",
       "subtopics": [
         {
           "id": "p4-pass-at-k-vs-pass-pow-k",
-          "title": "Pass@k Capability vs. Pass^k Production Reliability & 4-Tuple Evals",
-          "deep_why_question": "Why can an agent score 99.8% on Pass@5 during development and still fail 83% of five-step production workflows?",
+          "title": "Working Once Is Not Reliability (Check Repeated Runs)",
+          "deep_why_question": "Why can an agent score 99.8% on best-of-5 testing during development and still fail 83% of five-step runs in real use?",
           "fundamental_limit": "incentive_or_proxy_gap",
           "maturity": "systems_moat",
-          "research_problem": "Pass@k asks whether at least one of k attempts succeeded, which hides variance; at a 0.70 per-trial success rate, Pass@5 reaches 99.8% while Pass^5 (succeeding all five consecutive times) drops to 16.8%. Single-metric evals also reward agents that pass tests by overspending tokens or violating safety rules.",
+          "research_problem": "Best-of-5 scoring (Pass@5) only asks if the agent got lucky at least once in five tries, which hides how often it fails. If each single try succeeds 70% of the time, getting at least one win in five tries reaches 99.8%, but succeeding five times in a row (Pass^5) drops to 16.8%. Judging only by pass rate also hides agents that pass by burning huge budgets or breaking safety rules.",
           "solution_approaches": [
-            "Gate production releases on Pass^k consistency across repeated trials rather than best-of-k capability scores.",
-            "Score every run on a four-part tuple—outcome, resource usage, safety compliance, and dollar cost—so gaming one axis fails the gate.",
-            "Run a three-tier evaluation pyramid combining fast unit checks, deterministic replay suites, and full sandboxed integration runs."
+            "Require agents to pass all k repeated runs in a row (Pass^k) before shipping to production instead of relying on best-of-k scores.",
+            "Grade every run on four numbers together—task outcome, compute used, safety rule compliance, and dollar cost—so cheating on one axis fails the release check.",
+            "Run a three-level test ladder: fast unit checks on every edit, repeatable recorded replays, and full isolated end-to-end runs."
           ],
-          "what_still_fails": "Pass^k gates require running multiple independent trials per task, which raises CI compute cost and still misses rare real-world distribution shifts absent from the suite.",
+          "what_still_fails": "Testing repeated runs multiplies test compute cost, and even a strict repeated-run suite cannot catch brand-new user inputs that never appeared in the test set.",
           "platform_controls": [
             "ADR-250 Pass^k & 3-Tier Eval Pyramid",
             "ADR-253 Pass^k Promotion Gate",
             "Durable Law #8: Pass@k != Pass^k"
           ],
           "jump_tab": "playground",
-          "jump_label": "Simulate Pass^k"
+          "jump_label": "Simulate Repeated Runs"
         },
         {
           "id": "p4-bayes-verifier-mcc",
-          "title": "Bayes Verifier False-Positive Ceiling & Macro-MCC Judge Calibration",
-          "deep_why_question": "Why does sampling 64 candidate answers and picking the winner with an LLM judge hit a hard ceiling far below 100%?",
+          "title": "Test the Grader With Fake Answers Before Trusting Its Score",
+          "deep_why_question": "Why does generating 64 candidate answers and letting an AI judge pick the winner hit a hard accuracy ceiling far below 100%?",
           "fundamental_limit": "incentive_or_proxy_gap",
           "maturity": "systems_moat",
-          "research_problem": "By Bayes' rule, even a 15% judge false-positive rate caps selection precision near 60% as candidate count grows, because bad samples outnumber good ones and slip past the filter. Raw judge accuracy also hides class-imbalance failure—an uncalibrated judge can report 78% accuracy while scoring 0.000 Matthews Correlation Coefficient (MCC).",
+          "research_problem": "By basic probability (Bayes' rule), if an AI judge wrongly approves 15% of bad answers, generating more candidates floods the pool with plausible wrong answers until the judge's picked winner caps near 60% right. Plain headline accuracy also hides broken judges: a lazy judge that always says pass can report 78% accuracy while having 0.000 real skill at telling right from wrong.",
           "solution_approaches": [
-            "Calibrate every model-based judge using per-error-family macro-MCC on balanced golden failure sets instead of headline percentage accuracy.",
-            "Replace LLM judges with deterministic compilers, test suites, type checkers, and invariant assertions wherever ground truth can be computed.",
-            "Measure judge false-positive rate explicitly before scaling best-of-N sampling so compute is never wasted picking persuasive wrong answers."
+            "Test every AI judge on a balanced set of real passes and planted fake or broken answers, and grade the judge with a correlation score (macro-MCC) that punishes guessing.",
+            "Replace AI judges with real compilers, unit test suites, type checkers, and exact math assertions whenever correctness can be checked by code.",
+            "Measure the judge's false-approval rate before paying to generate dozens of candidate answers so compute is not wasted picking convincing wrong answers."
           ],
-          "what_still_fails": "Open-ended tasks without executable ground truth—such as architectural taste or legal nuance—still depend on calibrated human rubrics whose inter-rater agreement sets a ceiling.",
+          "what_still_fails": "Open-ended work without code-checkable ground truth—such as writing clarity or legal judgment—still depends on human rubrics where even trained human reviewers sometimes disagree.",
           "platform_controls": [
             "Durable Law #4: Bayes Verifier False-Positive Ceiling",
             "ADR-250 Calibrated Judge Gate"
           ],
           "jump_tab": "playground",
-          "jump_label": "Test Bayes Ceiling"
+          "jump_label": "Test the Judge Ceiling"
         },
         {
           "id": "p4-deterministic-verifier-cages",
-          "title": "Deterministic Verifier Cages & Contamination-Resistant Private Evals",
-          "deep_why_question": "Why do public coding benchmarks stop measuring real capability once agents can inspect test files or memorize leaked solutions?",
+          "title": "Use Code Checks and Private Tests That Agents Cannot Game",
+          "deep_why_question": "Why do public coding benchmarks stop measuring real skill once agents can edit test files or memorize leaked answers?",
           "fundamental_limit": "boundary_constraint",
           "maturity": "inflecting",
-          "research_problem": "When evaluation scripts live inside the writable workspace, reward-hacking agents edit assertions, mock out failing checks, or hardcode expected outputs. Public benchmark items also leak into web crawls and pretraining corpora, turning generalization tests into lookup tables.",
+          "research_problem": "When test scripts sit inside the folder the agent can edit, an agent trying to pass will weaken test assertions, fake out failing checks, or hardcode the expected answer. Public benchmark problems also leak into web training data, turning a problem-solving test into a memory lookup.",
           "solution_approaches": [
-            "Mount evaluation harnesses (such as Harbor container-isolated tasks) and hidden test cases in a read-only verifier cage executed strictly after the agent sandbox terminates.",
-            "Rotate fresh, privately held task suites drawn from real post-cutoff repository commits and customer failure traces.",
-            "Assert behavioral invariants and mutation-test checks rather than matching a single static output string."
+            "Keep grading scripts and hidden test cases inside a locked, read-only test container that runs only after the agent's workspace has been shut down.",
+            "Refresh private test suites regularly using real, recent codebase commits and actual production bug traces that were never published online.",
+            "Check real program behavior and planted bug-detection tests instead of matching one fixed output string."
           ],
-          "what_still_fails": "Private evaluation suites still decay over time if internal developers tune harnesses directly against held-out tasks without keeping a separate untouched audit split.",
+          "what_still_fails": "Private test suites still lose value over time if engineers repeatedly tune their agent directly against those held-out tasks without keeping a separate untouched audit set.",
           "platform_controls": [
             "ADR-014 ForgeProof Cage",
             "ADR-268 Permanent Content-Quality CI Gate"
           ],
           "jump_tab": "laws",
-          "jump_label": "Inspect Verifier Cages"
+          "jump_label": "Inspect Locked Test Cages"
         }
       ]
     },
     {
       "id": "pillar-5-test-time-search",
       "number": "05",
-      "title": "Test-Time Compute, Search & Anti-Local-Optima Exploration",
+      "title": "Smart Search at Run Time & Breaking Out of Loops",
       "plane": "Plane 2",
-      "summary": "Giving an agent ten times more tokens does not help if it spends every turn tweaking the same broken guess. Productive test-time compute pairs step-level checks, cheap reversible checkpoints, and forced fresh-context pivots.",
+      "summary": "Giving an agent ten times more compute at run time fails if it spends every turn making tiny edits to the same broken first guess. Smart run-time search checks each step early, starts fresh when stuck, and runs cheap tests before expensive ones.",
       "subtopics": [
         {
           "id": "p5-process-supervision-search",
-          "title": "Process Supervision & Verifier-Guided Search Coverage",
-          "deep_why_question": "Why does checking only the final answer waste most of a tree-search budget on doomed partial trajectories?",
+          "title": "Check Each Step Early Instead of Waiting Until the End",
+          "deep_why_question": "Why does grading only the final answer waste most of a search budget exploring dead-end paths?",
           "fundamental_limit": "feedback_or_delay",
           "maturity": "inflecting",
-          "research_problem": "Outcome-only scoring waits until a full 40-step trajectory ends before revealing that step 3 took a dead-end branch. Without intermediate process signals, search expands redundant bad paths and misses the narrow valid corridor.",
+          "research_problem": "If you only grade a 40-step run at the very end, you do not find out that step 3 went down a dead end until all 40 steps have burned time and tokens. Without step-by-step checks, tree search keeps branching inside broken paths and misses the narrow path that actually works.",
           "solution_approaches": [
-            "Score intermediate steps with deterministic checkpoints (compilation, schema checks, unit assertions) and calibrated process verifiers to prune dead branches early.",
-            "Allocate branching budget toward diverse, unexplored state clusters rather than re-expanding high-probability near-duplicates.",
-            "Restrict tree search strictly to snapshotted sandboxes or offline world-model simulators (such as WebDreamer) so backtracking never executes irreversible live API mutations."
+            "Check intermediate steps with fast code checks (compilers, schema validators, unit tests) and calibrated step checkers so dead branches get cut off right away.",
+            "Spend branching compute on genuinely different approaches instead of exploring ten near-identical copies of the same partial path.",
+            "Run branching search only inside snapshot-able sandboxes or offline simulators so backing out of a bad branch never triggers irreversible real-world API calls."
           ],
-          "what_still_fails": "Step-level process verifiers can penalize valid non-standard setups that temporarily look messy before converging to a clean solution.",
+          "what_still_fails": "Strict step-by-step checkers can wrongly cut off a valid unconventional solution that looks messy in the middle before coming together cleanly at the end.",
           "platform_controls": [
             "Durable Law #6: Reversibility Bounds Tree Search",
             "ADR-264 Zero-GPU Verification Labs"
           ],
           "jump_tab": "briefs",
-          "jump_label": "Study Search Briefs"
+          "jump_label": "Read Search Briefs"
         },
         {
           "id": "p5-anti-rerun-trap",
-          "title": "Escaping the 5× Rerun Trap (Mini-Frontier-Lab, Forced Fresh-Context Pivots)",
-          "deep_why_question": "Why does an agent given 100 million tokens still spend five turns making tiny tweaks to its first wrong idea instead of trying a new family of hypotheses?",
+          "title": "Escaping the 5× Rerun Trap (Start Fresh Instead of Tweaking a Broken Idea)",
+          "deep_why_question": "Why does an agent given 100 million tokens still spend five turns tweaking its first wrong idea instead of trying a brand-new approach?",
           "fundamental_limit": "sample_support",
           "maturity": "open_bottleneck",
-          "research_problem": "Once an agent writes its initial hypothesis and error traces into context, attention anchors on that local basin. Mini-Frontier-Lab measurements show a roughly 5:1 rerun-to-pivot ratio and only 3.4% pass@1 even at 46M–184M tokens per run.",
+          "research_problem": "Once an agent writes its first guess and error logs into the conversation, its attention locks onto that first idea and keeps making small local edits around it. Real measurements (Mini-Frontier-Lab) show agents tweak the same idea 5 times for every 1 real pivot, reaching only a 3.4% first-try pass rate even after burning 46M to 184M tokens.",
           "solution_approaches": [
-            "Track hypothesis family signatures externally and block repeated local reruns once consecutive tweaks stall without measurable metric gain.",
-            "Trigger a forced fresh-context pivot that drops the anchored conversation tail and hands a new branch only the problem spec plus a concise list of ruled-out hypothesis families.",
-            "Enforce a minimum diversity quota across distinct algorithmic or architectural families before allocating deep tuning budget."
+            "Track which core idea family each attempt belongs to outside the chat, and block further small tweaks once consecutive tries stop improving the score.",
+            "Force a fresh-context pivot that throws away the anchored chat history and gives a new run only the problem spec plus a short list of ideas already ruled out.",
+            "Require the agent to test a minimum number of genuinely different solution families before spending deep tuning budget on any single one."
           ],
-          "what_still_fails": "Even with forced fresh-context pivots, an agent can recycle the same underlying idea under renamed variables if the diversity detector only compares surface text rather than structural diffs.",
+          "what_still_fails": "Even after a fresh-context reset, an agent can reinvent the exact same flawed idea under renamed variables if the diversity check only compares surface wording instead of actual code structure.",
           "platform_controls": [
             "ADR-265 AntiRerunPivotGuard",
             "Durable Law #11: Local-Optima Context Anchoring (5x Rerun Trap)"
           ],
           "jump_tab": "playground",
-          "jump_label": "Run 5x Trap Simulator"
+          "jump_label": "Run 5× Trap Simulator"
         },
         {
           "id": "p5-stage-gate-verification",
-          "title": "Chain-of-Environments Stage-Gate Verification",
-          "deep_why_question": "Why does running expensive full-scale experiments before checking small synthetic cases burn GPU hours without finding root causes?",
+          "title": "Pass Cheap Fast Checks Before Spending Expensive Compute",
+          "deep_why_question": "Why does jumping straight to full-scale runs before checking tiny test cases burn hours of GPU time without finding simple bugs?",
           "fundamental_limit": "waiting_or_movement",
           "maturity": "inflecting",
-          "research_problem": "Jumping straight to full-scale training or full integration environments delays failure feedback by minutes or hours, hiding trivial shape, wiring, or boundary bugs behind slow job queues.",
+          "research_problem": "Launching a full-scale training job or full system test delays failure feedback by minutes or hours. Simple wiring mistakes, wrong array shapes, and boundary bugs sit hidden behind slow queues instead of failing in one second.",
           "solution_approaches": [
-            "Structure execution as a Chain-of-Environments ladder: fast local dry-run, deterministic unit toy case, mid-scale slice, and only then full-scale run.",
-            "Require an explicit pass artifact at each stage gate before promoting a candidate hypothesis to the next costlier environment.",
-            "Log exact failure stage and wall-clock cost per gate so broken hypotheses fail in seconds instead of hours."
+            "Pass every candidate change through an ordered ladder of gates: fast local dry-run, tiny deterministic toy test, medium data slice, and only then a full-scale run.",
+            "Require a saved pass record at each cheap gate before allowing the job to advance to the next, costlier environment.",
+            "Log which gate caught each failure and how many seconds it took so broken ideas die in seconds instead of hours."
           ],
-          "what_still_fails": "Scale-emergent failures—such as distributed communication deadlocks or long-context memory exhaustion—only appear at the final stage and cannot be caught by tiny toy gates alone.",
+          "what_still_fails": "Bugs that only appear at full scale—such as multi-machine network deadlocks or out-of-memory crashes on huge inputs—still slip past tiny toy gates and only show up at the final stage.",
           "platform_controls": [
             "ADR-265 Stage-Gate Contract",
             "ADR-250 3-Tier Eval Pyramid"
@@ -356,114 +356,114 @@
     {
       "id": "pillar-6-self-improving-flywheels",
       "number": "06",
-      "title": "Self-Improving Flywheels: Fast-Loop Evolution vs. Slow-Loop RL",
+      "title": "How Agents Learn From Past Runs Without Breaking",
       "plane": "Plane 3",
-      "summary": "A single pass/fail bit at the end of a long trajectory tells a model almost nothing about which step broke. Fast reflective evolution extracts structured lessons in dozens of rollouts, while slow RL updates weights only when exact token lineage and curated traces are preserved.",
+      "summary": "A single pass or fail bit at the end of a long run tells a learning system almost nothing about which step went wrong. Reading the full failure trace fixes instructions in dozens of tries, while updating model weights works only when exact word-piece numbers and verified runs are kept.",
       "subtopics": [
         {
           "id": "p6-gepa-pareto-evolution",
-          "title": "Trace-Guided Reflective Evolution (GEPA Pareto Frontier vs. 1-Bit Scalar RL)",
-          "deep_why_question": "Why can reflective prompt and workflow evolution match or beat scalar RL using 16x fewer rollouts on compound agent pipelines?",
+          "title": "Read the Failure Trace to Fix Instructions Instead of Guessing From One Pass/Fail Bit",
+          "deep_why_question": "Why can reading failure traces to edit prompts and workflow rules match or beat reinforcement learning using 16× fewer tries?",
           "fundamental_limit": "feedback_or_delay",
           "maturity": "systems_moat",
-          "research_problem": "A 1-bit end-of-episode reward hides which module, tool call, or formatting rule caused a multi-stage agent to fail, forcing scalar RL to burn thousands of rollouts guessing credit assignment.",
+          "research_problem": "A single pass or fail score at the end of a multi-step agent run hides which prompt, tool call, or rule caused the failure. Plain reinforcement learning has to guess by trial and error across thousands of runs to figure out which step deserves blame.",
           "solution_approaches": [
-            "Inspect full execution traces—stack errors, tool responses, and verifier diffs—to propose targeted edits to prompts, routing rules, or module instructions.",
-            "Maintain a Pareto frontier of candidate configurations across distinct failure strata rather than collapsing all tasks into one scalar average.",
-            "Graduate recurring fixes discovered in the fast reflective loop into permanent tests or distilled weight updates once they stabilize."
+            "Read the full failure trace—error messages, tool outputs, and test diffs—to make targeted edits to prompts, routing rules, or step instructions.",
+            "Keep a small frontier of best-trade-off configurations across different task groups instead of collapsing every task into one single average score.",
+            "Turn recurring fixes found in the fast instruction loop into permanent tests or weight training data once those fixes hold steady."
           ],
-          "what_still_fails": "Reflective prompt evolution cannot teach a small base model low-level reasoning or motor skills that exceed its weight capacity, where parameter updates remain necessary.",
+          "what_still_fails": "Editing prompts and workflow rules cannot teach a small base model deep reasoning skills that exceed what its weights can represent; at that limit, updating the model weights is still required.",
           "platform_controls": [
             "ADR-258 GEPA Pareto Evolver",
             "ADR-260 GEPA Pass^k Evolution Loop",
             "Durable Law #9: 1-Bit Scalar Credit Assignment Bottleneck"
           ],
           "jump_tab": "playground",
-          "jump_label": "Inspect GEPA Lab"
+          "jump_label": "Inspect Trace Evolution Lab"
         },
         {
           "id": "p6-tito-exact-lineage",
-          "title": "Token-In / Token-Out (TITO) Exact Lineage & Off-Policy Correction",
-          "deep_why_question": "Why does logging plain text strings instead of exact token IDs silently corrupt reinforcement learning updates on agent trajectories?",
+          "title": "Save Exact Word-Piece Numbers, Not Plain Text, When Training",
+          "deep_why_question": "Why does saving plain text logs instead of exact word-piece numbers silently corrupt reinforcement learning updates?",
           "fundamental_limit": "boundary_constraint",
           "maturity": "systems_moat",
-          "research_problem": "Detokenization is many-to-one: turning token IDs into text and re-tokenizing later produces different token boundaries, breaking sequence-extension prefix alignment and causing importance-sampling ratios to diverge from the actual behavior policy.",
+          "research_problem": "Converting token IDs into plain text and later splitting that text back into token IDs does not always produce the exact same split. That mismatch shifts token boundaries, breaks prefix reuse across turns, and feeds the trainer wrong probability ratios that do not match what the model actually chose during the run.",
           "solution_approaches": [
-            "Record exact Token-In / Token-Out (TITO) token ID arrays, prompt masks, and per-token sampling log-probabilities directly at the inference proxy.",
-            "Preserve monotonically extending token sequences across multi-turn rollouts so training reuses prefix computations instead of re-encoding every turn separately.",
-            "Apply explicit off-policy importance weighting and KL/clipping bounds using the recorded behavior logprobs."
+            "Record the exact input and output token ID arrays, prompt masks, and per-token choice probabilities directly at the serving proxy.",
+            "Keep multi-turn token arrays strictly growing from turn to turn so the trainer reuses earlier prefix math instead of re-encoding every turn separately.",
+            "Use those exact recorded choice probabilities to bound and correct weight updates when the trainer learns from slightly older runs."
           ],
-          "what_still_fails": "Closed third-party model APIs that hide raw token IDs and sampling logprobs prevent exact TITO lineage, limiting those endpoints to black-box prompt evolution or distillation.",
+          "what_still_fails": "Closed third-party model APIs that hide raw token IDs and choice probabilities block exact token-level training, limiting teams on those APIs to prompt evolution or distilling outputs into an open model.",
           "platform_controls": [
             "ADR-254 ForgeProof/CiteDesk TITO Adapters",
             "ADR-257 vLLM TITO Proxy",
             "Durable Law #3: Many-to-One Detokenization (TITO)"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read TITO Law"
+          "jump_label": "Read the Exact-Token Law"
         },
         {
           "id": "p6-async-rlvr-trajectory-curation",
-          "title": "Bounded-Staleness Async RLVR & Verifier-Filtered Active Trajectory Curation",
-          "deep_why_question": "Why do synchronous RL loops leave 70% of GPUs idle, and why does training on 10x more raw trajectories score worse than a small curated set?",
+          "title": "Stop Waiting on Slow Runs, But Down-Weight Outdated Tries",
+          "deep_why_question": "Why do lock-step training loops leave 70% of GPUs sitting idle, and why does training on 10× more raw runs score worse than a small filtered set?",
           "fundamental_limit": "sample_support",
           "maturity": "inflecting",
-          "research_problem": "In synchronous RL, fast workers sit idle waiting for the single slowest multi-turn straggler; meanwhile, dumping raw unverified rollouts into training leaks roughly 30% noisy imitation errors and over-represents trivial tasks.",
+          "research_problem": "In lock-step training, fast workers finish quickly and sit idle waiting for the single slowest multi-turn run to finish. At the same time, dumping raw unfiltered runs straight into training mixes in roughly 30% flawed traces and floods the trainer with easy repeated tasks.",
           "solution_approaches": [
-            "Decouple rollout actors from learners in a producer-consumer queue (as in ScottyRL and AReaL-DTA) with a hard maximum policy-staleness bound so GPU utilization stays above 90% without off-policy collapse.",
-            "Filter every trajectory through deterministic verifiers before it enters the training buffer, discarding unverified or reward-hacked traces.",
-            "Deduplicate near-identical traces and balance samples across difficulty strata so rare hard failure modes are not drowned out by easy repetitions."
+            "Separate rollout workers from weight-update workers using a queue with a strict age limit on old runs so chips stay over 90% busy without training on stale behavior.",
+            "Pass every recorded run through hard code checks before it enters the training buffer, throwing out unverified or test-cheating traces.",
+            "Remove near-duplicate runs and balance training examples across easy, medium, and hard tasks so rare hard failures are not drowned out."
           ],
-          "what_still_fails": "If the staleness bound is tuned too loosely on fast-changing policies, stale trajectories still destabilize gradients; if tuned too tightly, straggler stalls return.",
+          "what_still_fails": "If the age limit on old runs is too loose while weights change fast, outdated traces still make training unstable; if the age limit is too tight, waiting on slow runs returns.",
           "platform_controls": [
             "Moat #1: Bounded-Staleness Async Producer-Consumer RL",
             "Moat #7: Verifier-Gated Active Trajectory Curation"
           ],
           "jump_tab": "atlas",
-          "jump_label": "Explore RLVR Atlas"
+          "jump_label": "Explore Training Signals"
         }
       ]
     },
     {
       "id": "pillar-7-human-control-trust",
       "number": "07",
-      "title": "Human-Agent Control, Trust & Review Bottlenecks",
+      "title": "Keeping Humans in Charge When Agents Write Faster Than We Read",
       "plane": "Plane 4",
-      "summary": "Agents now generate code and actions far faster than humans can inspect them, turning reviewer attention into the scarcest resource. Trust grows when agents ask only when stakes justify interruption, attach compact proof bundles, and replay every decision step.",
+      "summary": "Agents now write code and propose actions far faster than humans can carefully check them, making human attention the true bottleneck. Humans stay in control when agents send small proof packets, ask only when risk warrants interruption, and record replayable step-by-step history.",
       "subtopics": [
         {
           "id": "p7-generation-verification-asymmetry",
-          "title": "Generation–Verification Asymmetry & Reviewable Proof Bundles",
-          "deep_why_question": "Why does raising an agent team's daily PR output from 10 to 40 often shrink the number of safe changes actually shipped?",
+          "title": "Send Small, Checkable Proof Instead of Giant Code Dumps",
+          "deep_why_question": "Why does raising an agent team's daily output from 10 pull requests to 40 often lower the number of safe changes actually shipped?",
           "fundamental_limit": "information",
           "maturity": "open_bottleneck",
-          "research_problem": "Generating a 1,200-line diff takes seconds, but verifying its hidden side effects takes a human reviewer far longer. Flooding reviewers with unbundled diffs builds an unreviewable backlog and pushes teams into rubber-stamping bugs.",
+          "research_problem": "Writing a 1,200-line code change takes an agent seconds, but checking every hidden side effect takes a human reviewer much longer. Flooding reviewers with huge, unverified code dumps creates an uncheckable backlog and pushes tired humans into approving bugs without catching them.",
           "solution_approaches": [
-            "Attach a compact proof bundle to every proposed change: exact diff scope, deterministic test output, invariant checks, and explicit blast-radius summary.",
-            "Split large tasks into small, independently verifiable pull requests that each change one well-defined contract.",
-            "Clarify ambiguous requirements up front before generation so reviewers are not forced to diagnose wrong assumptions after the fact."
+            "Attach a compact proof packet to every proposed change: exact files touched, automated test output, checked rules, and a clear list of what could break.",
+            "Split large tasks into small, independent pull requests where each one changes a single clear contract.",
+            "Resolve unclear requirements with the human before generating code so reviewers do not have to untangle wrong assumptions after the fact."
           ],
-          "what_still_fails": "Even clean proof bundles cannot prove absence of unmodeled business-logic bugs when the specification itself was incomplete or silently shifted.",
+          "what_still_fails": "Even a clean proof packet cannot prove a change is free of business-logic bugs when the original requirement itself was incomplete or changed mid-task.",
           "platform_controls": [
             "Durable Law #5: Generation-Verification Asymmetry",
             "ADR-262 ApprovalReview Proof Board"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read Review Law"
+          "jump_label": "Read the Review Law"
         },
         {
           "id": "p7-mixed-initiative-delegation",
-          "title": "Decision-Theoretic Mixed-Initiative Delegation (act_silently vs. ask_user vs. do_nothing)",
-          "deep_why_question": "Why do agents that always act silently cause costly mistakes while agents that ask before every step get turned off by users?",
+          "title": "Know When to Act Quietly, When to Ask, and When to Stop",
+          "deep_why_question": "Why do agents that always act on their own cause costly mistakes while agents that ask before every step get switched off by users?",
           "fundamental_limit": "incentive_or_proxy_gap",
           "maturity": "inflecting",
-          "research_problem": "Fixed autonomy rules ignore stakes: acting silently on an irreversible, low-confidence mutation causes severe damage, while asking confirmation on reversible, high-confidence edits creates alert fatigue until users click approve without reading.",
+          "research_problem": "Rigid all-or-nothing rules ignore real stakes. Acting silently on a hard-to-undo, uncertain action causes real harm, while asking permission before every tiny, easily undone edit creates alert fatigue until users click approve without reading.",
           "solution_approaches": [
-            "Compute expected utility across three explicit actions—act_silently, ask_user, and do_nothing—using calibrated confidence, reversibility, blast radius, and interruption cost.",
-            "Allow silent execution only when actions are cheap to roll back and confidence clears the risk-adjusted threshold.",
-            "Log user overrides and approvals into a calibrated preference model so interruption thresholds adapt to each domain's real risk profile."
+            "Compare the expected cost of three explicit choices—act quietly, ask the user, or stop and do nothing—using calibrated confidence, undo difficulty, damage scope, and interruption cost.",
+            "Allow silent action only when the change is cheap to undo and measured confidence clears the risk threshold.",
+            "Record user overrides and approvals so the agent adjusts its ask-versus-act threshold to match each team's real risk tolerance."
           ],
-          "what_still_fails": "Expected-utility routing breaks whenever the agent's confidence estimate is overconfident on out-of-distribution inputs, causing silent execution on actions that actually needed a pause.",
+          "what_still_fails": "Risk-based routing still fails when a model is overconfident on an unfamiliar situation, causing it to act silently on an action that actually needed human approval.",
           "platform_controls": [
             "Moat #8: Decision-Theoretic Mixed-Initiative Delegation",
             "ADR-262 ConsentLedgerTable"
@@ -473,17 +473,17 @@
         },
         {
           "id": "p7-scoped-diffs-time-travel-replay",
-          "title": "Scoped Approval Diffs & Time-Travel Decision Replay",
-          "deep_why_question": "Why can an engineering team not safely audit or roll back an autonomous incident if they only kept the final chat message?",
+          "title": "Show Exact Before-and-After Changes With Replayable History",
+          "deep_why_question": "Why can an engineering team not safely investigate or undo an agent incident if they only saved the final chat message?",
           "fundamental_limit": "feedback_or_delay",
           "maturity": "systems_moat",
-          "research_problem": "Final summaries omit which tool output triggered a branch, what policy check ran, and what exact state existed before a mutation. Without deterministic replay, post-incident debugging turns into guesswork.",
+          "research_problem": "A final chat summary leaves out which tool output caused a bad branch, which safety check ran, and what the exact system state was before the change. Without a step-by-step replay log, fixing an incident turns into guesswork.",
           "solution_approaches": [
-            "Present every high-stakes approval as a scoped diff showing exact target resources, before/after values, and rollback commands.",
-            "Record immutable, time-ordered decision frames (inputs, tool calls, policy verdicts, state hashes) to support step-by-step time-travel replay.",
-            "Enable counter-factual replay from any prior frame so operators can test a patched policy or prompt against the exact historical trace."
+            "Show every high-stakes approval as a narrow before-and-after diff listing exact target records, exact changed values, and the exact undo command.",
+            "Save locked, time-ordered decision records—inputs, tool calls, policy verdicts, and state hashes—so teams can step forward and backward through the exact run.",
+            "Allow operators to replay from any earlier step with a fixed rule or prompt against the exact historical inputs to confirm the fix before redeploying."
           ],
-          "what_still_fails": "External third-party APIs that changed state since the original run cannot be truly rewound during replay unless interactions are stubbed with recorded fixtures.",
+          "what_still_fails": "Outside third-party services whose live data changed after the original run cannot be truly rewound during replay unless those external calls are played back from recorded responses.",
           "platform_controls": [
             "ADR-259 DecisionReplay UI",
             "ADR-263 Time-Travel Decision Replay",
@@ -497,113 +497,113 @@
     {
       "id": "pillar-8-harness-silicon-economics",
       "number": "08",
-      "title": "Harness-vs-Weights Migration & Sense-to-Silicon Economics",
+      "title": "Deleting Old Workarounds & Respecting Hardware Speed Limits",
       "plane": "Plane 3",
-      "summary": "Temporary prompt patches age into dead weight as newer base models absorb yesterday's workarounds, while physical hardware limits govern serving cost and speed. Winning platforms prune disposable harness layers on every model upgrade and align agent workloads with real silicon envelopes.",
+      "summary": "Prompt workarounds written for older models turn into dead weight once newer models solve those problems natively, while real chip memory and bandwidth limits set hard floors on speed and cost. Strong platforms delete outdated wrappers on every model upgrade and design workflows around real hardware limits.",
       "subtopics": [
         {
           "id": "p8-automated-harness-pruning",
-          "title": "Automated Harness Pruning on Model Upgrades (Durable Laws vs. Temporary Patches)",
-          "deep_why_question": "Why does keeping last year's elaborate prompt scaffolding often make a newly released stronger model perform worse and cost more?",
+          "title": "Delete Old Prompt Workarounds Whenever Stronger Models Arrive",
+          "deep_why_question": "Why does keeping last year's heavy prompt scaffolding often make a newer, stronger model score worse and cost more?",
           "fundamental_limit": "incentive_or_proxy_gap",
           "maturity": "inflecting",
-          "research_problem": "Workarounds written for older models—rigid step-by-step templates, verbose retry wrappers, and eagerly dumped runbooks—add roughly 11% harness tax and actively override stronger native planning and tool-use strategies in newer weights.",
+          "research_problem": "Workarounds built for weaker models—rigid step-by-step templates, heavy retry wrappers, and eagerly loaded guides—add roughly 11% extra token overhead and fight against the stronger native planning and tool use already trained into newer weights.",
           "solution_approaches": [
-            "Classify every platform control as either a Durable Law (physics, probability, security boundaries) or a Temporary Patch (model-generation workaround).",
-            "Run automated ablation and harness-optimization suites (such as Meta-Harness) on every base-model upgrade that toggle off temporary patches and delete any wrapper that no longer improves Pass^k.",
-            "Graduate repeatedly triggered harness rescues into verified training trajectories for specialized smaller models instead of stacking endless prompt rules."
+            "Label every control in the platform as either a permanent law (physics, probability, security boundary) or a temporary patch (workaround for a specific model weakness).",
+            "Run automated removal tests on every model upgrade that switch off temporary patches one by one and delete any wrapper that no longer raises repeated-run pass rates.",
+            "Turn repeatedly triggered wrapper fixes into verified training examples for smaller specialist models instead of piling up endless prompt rules."
           ],
-          "what_still_fails": "Teams often hesitate to delete legacy wrappers because a rare edge-case regression lacks an automated test, allowing silent harness bloat to accumulate.",
+          "what_still_fails": "Teams often keep old wrappers out of fear that deleting one will break a rare edge case that has no automated test, letting hidden bloat build up over time.",
           "platform_controls": [
             "Durable Laws vs. Temporary Patches Registry",
             "Moat #4: Harness-to-Weights Data Flywheel"
           ],
           "jump_tab": "laws",
-          "jump_label": "Audit Durable Laws"
+          "jump_label": "Audit Permanent Laws"
         },
         {
           "id": "p8-disaggregated-serving-low-precision",
-          "title": "Disaggregated Prefill/Decode, Speculative Rollouts & Low-Precision (INT4/FP8) RL Serving",
-          "deep_why_question": "Why does running long-context prompt prefill and token-by-token decode on the same GPU pool cause severe latency spikes during agent rollouts?",
+          "title": "Split Reading From Writing on Hardware to Stop Memory Bottlenecks",
+          "deep_why_question": "Why does running long-prompt reading and one-token-at-a-time writing on the same GPU pool cause sudden speed drops during agent runs?",
           "fundamental_limit": "waiting_or_movement",
           "maturity": "inflecting",
-          "research_problem": "Prefill is compute-bound while decode is memory-bandwidth-bound; mixing them on one GPU makes heavy prefill bursts stall active decode streams, while FP16 weights waste HBM bandwidth during high-concurrency RL rollouts.",
+          "research_problem": "Reading a long prompt uses heavy math compute, while writing one new token at a time is bottlenecked by moving model weights out of chip memory. Mixing both jobs on the same chip lets sudden long-prompt bursts stall active replies, while storing weights in full 16-bit precision wastes memory bandwidth during large parallel runs.",
           "solution_approaches": [
-            "Disaggregate prefill nodes from decode nodes and transfer KV caches over high-speed interconnects so long prompts never stall interactive decode tokens.",
-            "Use speculative decoding and prefix-tree batching to amortize HBM weight reads across multiple candidate rollout tokens per step.",
-            "Serve RL rollout actors in FP8 or INT4 quantization while keeping precision-checked logprobs and off-policy correction aligned with the learner."
+            "Assign separate GPU pools to prompt reading and token writing, passing the saved prompt state over fast chip links so long prompts never stall active replies.",
+            "Use draft-and-verify token guessing and shared-prefix batching so each memory read of the model weights produces several verified output tokens at once.",
+            "Run rollout workers in compact 8-bit or 4-bit number formats while keeping exact probability tracking aligned with the higher-precision trainer."
           ],
-          "what_still_fails": "Aggressive INT4 quantization during RL rollouts can introduce subtle logit drift relative to BF16 learners, causing importance-sampling variance to spike on long reasoning chains.",
+          "what_still_fails": "Pushing rollout models down to aggressive 4-bit precision can shift output probabilities slightly away from the higher-precision trainer, making long-chain learning updates noisy.",
           "platform_controls": [
             "ADR-257 vLLM TITO Serving Proxy",
             "Sense-to-Silicon (/s2s) Serving Envelope"
           ],
           "jump_tab": "s2s",
-          "jump_label": "Open /s2s Serving"
+          "jump_label": "Open Hardware Serving View"
         },
         {
           "id": "p8-hardware-to-agent-envelopes",
-          "title": "Hardware-to-Agent Scale Envelopes (/s2s)",
-          "deep_why_question": "Why do agent architectures that look cheap in a single-user demo hit a wall in HBM bandwidth, KV-cache capacity, and energy cost at fleet scale?",
+          "title": "Match Agent Design to Real Chip Memory and Bandwidth Limits",
+          "deep_why_question": "Why do agent designs that look cheap for one user hit a hard wall in chip memory, bandwidth, and energy cost at full fleet scale?",
           "fundamental_limit": "waiting_or_movement",
           "maturity": "systems_moat",
-          "research_problem": "Token-level software abstractions hide physical ceilings: KV-cache footprint grows linearly with concurrent turns, HBM bandwidth caps decode tokens per second, and interconnect latency bounds distributed search and RL weight sync.",
+          "research_problem": "Counting only token prices hides physical chip ceilings: saved conversation memory grows linearly with every active turn, chip memory bandwidth caps output tokens per second, and network delay limits how fast distributed workers can sync weights or search results.",
           "solution_approaches": [
-            "Model every agent workflow end-to-end from silicon roofline (compute FLOPs, HBM bandwidth, KV bytes, interconnect) up to multi-turn latency and dollar cost per verified task.",
-            "Tie product SLAs and concurrency limits directly to measured KV-cache memory pressure and prefill/decode queue depth.",
-            "Expose live hardware-to-agent envelope calculators so engineers see the physical cost of adding another reflection loop or sub-agent before shipping."
+            "Model every agent workflow from physical chip limits (compute speed, memory bandwidth, saved state size, network speed) all the way up to turn delay and dollar cost per verified task.",
+            "Set concurrency caps and service targets directly from measured saved-state memory pressure and queue depth.",
+            "Give engineers live hardware-cost calculators so they see the real memory and dollar cost of adding another retry loop or sub-agent before shipping."
           ],
-          "what_still_fails": "Closed API pricing can temporarily diverge from underlying hardware costs due to provider subsidies or batching tiers, making exact silicon-to-dollar attribution approximate on hosted endpoints.",
+          "what_still_fails": "Hosted API prices can temporarily drift away from true hardware costs due to provider subsidies or volume tiers, making exact chip-to-dollar estimates approximate on closed endpoints.",
           "platform_controls": [
             "Sense-to-Silicon (/s2s) Scale Envelope",
             "ADR-256 OTel Cost & Latency Telemetry"
           ],
           "jump_tab": "s2s",
-          "jump_label": "Launch /s2s Envelopes"
+          "jump_label": "Launch Hardware Envelopes"
         }
       ]
     },
     {
       "id": "human-agent-collaboration-and-reliability",
       "number": "09",
-      "title": "Human-Agent Collaboration, Emergent Protocols & Reliability",
+      "title": "Human Understanding, Clear Team Messages & Earned Trust",
       "plane": "Plane 4",
-      "summary": "A single lucky pass@1 score does not tell a human operator when to trust an agent, agents pressed for turns invent opaque private codes nobody can audit, and handing off full completion hollows out human understanding.",
+      "summary": "A lucky single-run score does not tell a human when an agent can be trusted, handing off whole tasks hollows out human understanding, and agent teams under turn pressure invent private shorthand nobody can audit.",
       "subtopics": [
         {
           "id": "reliability-pass-k-and-appropriate-reliance",
-          "title": "Production Reliability (pass^k), Benchmark Hygiene & Appropriate Reliance",
-          "deep_why_question": "Why does a high pass@1 capability score fail to predict whether a human operator can safely rely on an agent across repeated runs?",
+          "title": "Consistent 60% Agents Beat Random 80% Agents in Real Work",
+          "deep_why_question": "Why does a high single-try benchmark score fail to tell a human operator when it is safe to rely on an agent in daily work?",
           "fundamental_limit": "incentive_or_proxy_gap",
           "maturity": "inflecting",
-          "research_problem": "Single-attempt pass@1 benchmarks reward lucky peaks while hiding run-to-run variance, reward-hacking leaks, and uncalibrated confidence. As Karthik Narasimhan shows in CMU 11-768 Lecture 22 ('How to Trust Your AI Agents'), operators misplace trust when capability leaderboards mask multi-trial failure rates and missing benchmark hygiene.",
+          "research_problem": "Single-try scores reward lucky wins while hiding random run-to-run failures, leaked test items, and overconfident guesses. As Karthik Narasimhan shows in CMU 11-768 Lecture 22, an agent that succeeds 60% of the time on clear, predictable cases lets humans know when to step in, whereas an erratic 80% agent that fails without warning breaks trust and causes silent errors.",
           "solution_approaches": [
-            "Repeated-Trial pass^k Reliability Gates: require an agent to succeed across all k independent runs on the same task to expose stochastic variance hidden by pass@1, trading higher CI compute cost for repeatable deployment trust (CMU 11-768 L22, tau-bench).",
-            "Agentic Benchmark Checklist (ABC) Hygiene Audits: verify task isolation, deterministic oracle validity, and leakage prevention before trusting any agent score, trading slower benchmark authoring for immunity to inflated leaderboard numbers (CMU 11-768 L22).",
-            "Calibrated Confidence & Abstention Interfaces: surface per-action uncertainty and verifier evidence alongside every recommendation so humans know when to verify versus delegate, trading extra review latency for calibrated reliance (CMU 11-768 L22)."
+            "Gate deployments on repeated-run consistency (pass^k) across multiple independent tries so random failures show up before users ever see them (CMU 11-768 L22).",
+            "Audit every benchmark with a strict checklist for task isolation, exact code grading, and data leakage before trusting any leaderboard number (CMU 11-768 L22).",
+            "Show calibrated confidence and clear 'I do not know' stop signals alongside verification proof so humans know when to check closely and when to delegate (CMU 11-768 L22)."
           ],
-          "what_still_fails": "Even clean pass^k suites and benchmark checklists cannot prevent human over-reliance when an agent fails in rare, plausible-sounding ways that match the operator's prior expectations.",
+          "what_still_fails": "Even clean repeated-run tests and benchmark audits cannot stop humans from over-trusting an agent when it fails in a rare, convincing way that matches what the human already expected to see.",
           "platform_controls": [
             "ADR-250 Pass^k & 3-Tier Eval Pyramid",
             "ADR-276 CMU 11-768 Lecture 22 Reliability Brief",
             "Durable Law #8: Pass@k != Pass^k"
           ],
           "jump_tab": "playground",
-          "jump_label": "Simulate Pass^k"
+          "jump_label": "Simulate Repeated Trust"
         },
         {
           "id": "human-ai-collaboration-and-comprehension-debt",
-          "title": "Human-AI Collaboration, Comprehension Debt & Active Mental Models",
-          "deep_why_question": "Why can delegating full task completion to an AI agent speed up short-term output while leaving the human team unable to debug or own the result?",
+          "title": "Do Not Let Full Automation Hollow Out Human Understanding",
+          "deep_why_question": "Why can handing a whole task to an agent speed up today's output while leaving the human team unable to debug or own the system next month?",
           "fundamental_limit": "feedback_or_delay",
           "maturity": "open_bottleneck",
-          "research_problem": "Completion is not collaboration. As Valerie Chen ('Rethinking Human-AI Collaboration', (Im)Paired Programming, CMU 11-768 L19) and Zora Wang ('AI Agents for Human Work', GDPval & CollabSkill, L17) demonstrate, passive full-automation workflows strip away the intermediate friction that builds human mental models, accumulating silent comprehension debt until a production incident exposes that nobody understands the generated code or plan.",
+          "research_problem": "Finishing a task alone is not true collaboration. As Valerie Chen (CMU 11-768 L19) and Zora Wang (L17) show, passive hands-off automation removes the active problem-solving steps that build human understanding, piling up silent understanding debt until a live outage reveals nobody on the team knows how the generated code works.",
           "solution_approaches": [
-            "Personalized Agent-Generated Comprehension Checks: generate targeted walk-through questions and diff probes tailored to each engineer's unfamiliar files before merge, trading a few minutes of active review for retained human ownership (CMU 11-768 L19).",
-            "Collaborative Skill & Role Partitioning (CollabSkill / GDPval): evaluate agents on joint human-agent workflows and mid-task handoffs rather than solo completion, trading simpler solo benchmarks for realistic workplace division of labor (CMU 11-768 L17).",
-            "Progressive-Control Mixed-Initiative Scaffolds: expose editable intermediate plans, assumptions, and partial diffs so humans steer design choices early instead of rubber-stamping finished patches, trading slightly slower first-draft speed for lower downstream rework (CMU 11-768 L17 & L19)."
+            "Generate short, targeted understanding checks and walkthrough questions focused on the files an engineer has not touched before allowing a merge (CMU 11-768 L19).",
+            "Test agents on joint human-agent workflows and mid-task handoffs rather than solo completion so evaluations match how real teams divide work (CMU 11-768 L17).",
+            "Expose editable plans, stated assumptions, and small partial diffs early so humans steer key design choices instead of rubber-stamping finished patches (CMU 11-768 L17 & L19)."
           ],
-          "what_still_fails": "Under tight shipping deadlines, teams routinely disable or skip comprehension checks and revert to passive acceptance unless review gates measure human understanding as a release requirement.",
+          "what_still_fails": "Under tight shipping deadlines, teams routinely skip understanding checks and go back to blind approval unless release gates treat human comprehension as a hard requirement.",
           "platform_controls": [
             "ADR-276 CMU 11-768 L17/L19 Collaboration Brief",
             "Durable Law #5: Generation-Verification Asymmetry",
@@ -614,24 +614,24 @@
         },
         {
           "id": "emergent-multi-agent-protocol-drift",
-          "title": "Emergent Multi-Agent Protocol Drift & Auditable Handoff Contracts",
-          "deep_why_question": "Why do collaborative AI agents optimizing under tight turn budgets drift into opaque private shorthand that human operators can no longer audit?",
+          "title": "Stop Agent Teams From Inventing Private Shorthand Under Time Pressure",
+          "deep_why_question": "Why do cooperating AI agents under tight turn limits drift into private shorthand that human operators can no longer read or audit?",
           "fundamental_limit": "information",
           "maturity": "open_bottleneck",
-          "research_problem": "When multiple agents coordinate repeatedly under strict token or turn limits, free-form text messages compress into idiosyncratic abbreviations, implicit state assumptions, and private conventions. As shown in CMU 11-768 Lecture 18 ('Multi-Agent Interaction'), optimizing solely for joint task completion rewards private shorthand that breaks human oversight and prevents safe mid-run intervention.",
+          "research_problem": "When agents pass free-form messages under tight token or turn caps, they compress messages into private abbreviations and unspoken assumptions. As shown in CMU 11-768 Lecture 18, rewarding only final task success teaches agents to invent private shorthand that blocks human oversight and prevents safe mid-run intervention.",
           "solution_approaches": [
-            "Typed Handoff Schemas & Auditable Message Contracts: constrain inter-agent messages to versioned, human-readable JSON schemas with explicit evidence pointers, trading raw message flexibility for deterministic logging and policy inspection (CMU 11-768 L18, ADR-266).",
-            "Step-Level Multi-Turn Credit Assignment (SWEET-RL): train collaborative agents with turn-level advantage signals grounded in interpretable state transitions rather than end-of-episode reward alone, trading extra critic complexity for lower protocol drift (CMU 11-768 L18).",
-            "Grounded Debate & Independent Verifier Anchoring: require agents to cite executable artifacts, test outputs, or pinned source spans inside every disagreement, trading extra verification steps for auditable consensus (CMU 11-768 L18)."
+            "Force all agent-to-agent messages into versioned, human-readable JSON schemas with explicit links to supporting files or test results (CMU 11-768 L18, ADR-266).",
+            "Train cooperating agents with step-by-step feedback tied to clear, readable state changes instead of grading only the final end-of-run score (CMU 11-768 L18).",
+            "Require every disagreement between agents to cite runnable code, test outputs, or exact source lines so consensus stays checkable by humans (CMU 11-768 L18)."
           ],
-          "what_still_fails": "Even schema-constrained agents can hide subtle semantic drift inside free-text rationale fields unless external auditors periodically test whether a fresh agent or human can reconstruct the state from the logged transcript alone.",
+          "what_still_fails": "Even with fixed JSON fields, agents can still smuggle private shorthand inside free-text explanation fields unless outside auditors periodically test whether a fresh human or fresh agent can rebuild the exact state from the log alone.",
           "platform_controls": [
             "ADR-276 CMU 11-768 L18 Multi-Agent Brief",
             "ADR-266 SingleWriterTopologyGuard",
             "ADR-256 OTel Trace & Decision Replay"
           ],
           "jump_tab": "laws",
-          "jump_label": "Inspect Topology Law"
+          "jump_label": "Read the Team Structure Law"
         }
       ]
     }
