@@ -50,8 +50,9 @@ def test_build_index_counts_and_courses() -> None:
     assert len(cmu.get("assignments", [])) == 4
     assert len(cmu.get("lectures", [])) == 23
 
-    assert idx["total_labs"] == 24
-    assert len(idx["labs"]) == 24
+    assert idx["total_labs"] == 36
+    assert len(idx["labs"]) == 36
+    assert all(c["lab_count"] > 0 for c in idx["courses"])
 
 
 def test_build_index_honesty_labels_and_schema() -> None:

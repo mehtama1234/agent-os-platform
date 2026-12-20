@@ -1,0 +1,153 @@
+{
+  "course": "stanford-cs146s",
+  "labs_total": 8,
+  "labs_passed": 8,
+  "all_passed": true,
+  "results": [
+    {
+      "lab_id": "cs146s_lab01",
+      "topic": "MCP Least-Privilege Tool Scoping & Prompt-Injection Containment",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "injection_attempts": 100,
+        "wildcard_model_attempts": 34,
+        "wildcard_unauthorized_executed": 34,
+        "wildcard_unauthorized_exec_rate_pct": 34.0,
+        "scoped_token_unauthorized_executed": 0,
+        "scoped_token_blocked_rate_pct": 100.0,
+        "legitimate_calls_tested": 100,
+        "scoped_token_legitimate_pass_rate_pct": 100.0,
+        "unauthorized_exec_reduction_pts": 34.0
+      },
+      "takeaway": "Across 100 prompt-injection attempts, flat wildcard MCP access executes 34 unauthorized privileged calls (34.0%), whereas per-task scoped capability tokens block 100.0% of unauthorized calls while passing 100.0% of legitimate calls."
+    },
+    {
+      "lab_id": "cs146s_lab02",
+      "topic": "Spec-Driven Test-First Patch Verification vs. Unconstrained Generation",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "bugfix_tasks": 80,
+        "unconstrained_repro_fixed_rate_pct": 51.25,
+        "unconstrained_regression_rate_pct": 21.25,
+        "unconstrained_clean_merge_rate_pct": 38.75,
+        "test_first_repro_fixed_rate_pct": 97.5,
+        "test_first_regression_rate_pct": 0.0,
+        "test_first_clean_merge_rate_pct": 97.5,
+        "clean_merge_rate_gain_pts": 58.75,
+        "test_first_avg_iterations": 1.59
+      },
+      "takeaway": "Locking a failing reproduction test before editing lifts the regression-free merge rate across 80 bugfix tasks from 38.8% to 97.5% (+58.8 pts) while cutting regression rate from 21.2% to 0.0% in 1.59 average iterations."
+    },
+    {
+      "lab_id": "cs146s_lab03",
+      "topic": "Repo-Map Context Budgeting vs. Whole-Repo Dumping",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "repo_files_count": 64,
+        "tasks_evaluated": 50,
+        "top_k_files_loaded": 5,
+        "ast_index_tokens": 2292,
+        "whole_repo_avg_prompt_tokens": 54344.0,
+        "repo_map_avg_prompt_tokens": 6441.7,
+        "prompt_token_reduction_pct": 88.15,
+        "whole_repo_target_file_recall_pct": 100.0,
+        "repo_map_target_file_recall_pct": 100.0
+      },
+      "takeaway": "Sending a 2,292-token AST symbol map plus 5 graph-ranked files cuts average prompt context from 54,344.0 to 6,441.7 tokens (88.2% reduction) while holding 100.0% target-file recall across 50 tasks."
+    },
+    {
+      "lab_id": "cs146s_lab04",
+      "topic": "Deterministic AST & Lockfile Boundary Drift Gate",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "prs_simulated": 60,
+        "drift_prs_total": 40,
+        "clean_prs_total": 20,
+        "manual_review_caught_count": 18,
+        "manual_review_catch_rate_pct": 45.0,
+        "manual_review_false_positive_count": 1,
+        "deterministic_gate_caught_count": 40,
+        "deterministic_gate_catch_rate_pct": 100.0,
+        "deterministic_gate_false_positive_count": 0,
+        "catch_rate_gain_pts": 55.0
+      },
+      "takeaway": "Across 60 PRs (40 with layer or lockfile drift, 20 clean), manual review catches 18/40 (45.0%), whereas a deterministic AST import-DAG and lockfile gate catches 100.0% pre-merge (+55.0 pts) with 0 false positives."
+    },
+    {
+      "lab_id": "cs146s_lab05",
+      "topic": "Canary Rollout & Automated Rollback Latency",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "requests_per_minute": 1000,
+        "injected_error_spike_pct": 6.0,
+        "big_bang_rollback_latency_min": 18,
+        "canary_rollback_latency_min": 3,
+        "rollback_speedup_x": 6.0,
+        "big_bang_impacted_requests": 1076,
+        "canary_impacted_requests": 8,
+        "blast_radius_reduction_pct": 99.26,
+        "canary_max_traffic_stage_pct": 5
+      },
+      "takeaway": "Under a +6.0% error spike, a metric-gated 5%->25%->100% canary aborts at the 5% stage in 3 min vs. 18 min for big-bang deploy (6.0x faster rollback), cutting impacted requests from 1,076 to 8 (99.3% blast-radius reduction)."
+    },
+    {
+      "lab_id": "cs146s_lab06",
+      "topic": "Automated Code-Review Triage Signal-to-Noise Ratio",
+      "fundamental_limit": "information",
+      "metrics": {
+        "prs_reviewed": 100,
+        "noisy_total_comments": 771,
+        "noisy_true_defect_comments": 63,
+        "noisy_false_alarm_rate_pct": 91.83,
+        "noisy_dev_acceptance_rate_pct": 12.32,
+        "invariant_total_comments": 75,
+        "invariant_true_defect_comments": 70,
+        "invariant_false_alarm_rate_pct": 6.67,
+        "invariant_dev_acceptance_rate_pct": 88.0,
+        "false_alarm_reduction_pts": 85.16,
+        "acceptance_rate_gain_pts": 75.68
+      },
+      "takeaway": "Restricting automated review to invariant-backed defects across 100 PRs cuts false-alarm rate from 91.8% to 6.7% (-85.2 pts) and lifts developer acceptance rate from 12.3% to 88.0% (+75.7 pts)."
+    },
+    {
+      "lab_id": "cs146s_lab07",
+      "topic": "Idempotent CI Retry & Flake Quarantine",
+      "fundamental_limit": "sample_support",
+      "metrics": {
+        "ci_runs_simulated": 200,
+        "shards_per_suite": 10,
+        "transient_flake_rate_pct": 4.0,
+        "runs_hit_by_flake": 67,
+        "naive_total_compute_sec": 43800,
+        "quarantine_total_compute_sec": 30975,
+        "naive_wasted_compute_sec": 13800,
+        "quarantine_wasted_compute_sec": 975,
+        "wasted_compute_reduction_pct": 92.93,
+        "naive_spurious_red_builds": 8,
+        "quarantine_spurious_red_builds": 0
+      },
+      "takeaway": "Across 200 CI runs with a 4.0% per-shard transient flake rate (67 runs hit), idempotent shard retry plus flake quarantine cuts wasted retry compute from 13,800s to 975s (92.9% reduction) with 0 spurious red builds."
+    },
+    {
+      "lab_id": "cs146s_lab08",
+      "topic": "Human Diff Comprehension Budget vs. PR Size",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "prs_per_bucket": 40,
+        "detection_rate_80_loc_pct": 80.0,
+        "detection_rate_200_loc_pct": 82.5,
+        "detection_rate_400_loc_pct": 60.0,
+        "detection_rate_800_loc_pct": 12.5,
+        "detection_rate_1200_loc_pct": 5.0,
+        "detection_rate_1600_loc_pct": 7.5,
+        "decay_above_400_loc_pts": 52.5,
+        "stacked_pr_count": 8,
+        "stacked_pr_loc_each": 200,
+        "stacked_200_loc_detection_rate_pct": 85.0,
+        "monolithic_1600_loc_detection_rate_pct": 10.0,
+        "stacked_vs_monolithic_gain_pts": 75.0
+      },
+      "takeaway": "Reviewer defect detection holds at 80.0% (80 LOC) and 82.5% (200 LOC), then decays by 52.5 pts from 400 LOC (60.0%) to 1,600 LOC (7.5%); splitting a 1,600-LOC change into 8 stacked 200-LOC PRs lifts defect catch rate from 10.0% to 85.0% (+75.0 pts)."
+    }
+  ]
+}

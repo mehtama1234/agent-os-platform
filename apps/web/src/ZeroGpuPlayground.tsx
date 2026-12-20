@@ -10,7 +10,9 @@ export type SimulatorTabId =
   | "sim-mfl-pivot-trap"
   | "sim-swarm-topology"
   | "sim-harbor-mutants"
-  | "sim-chess-observation-ab";
+  | "sim-chess-observation-ab"
+  | "sim-prm-vs-orm"
+  | "sim-repo-map-diff-budget";
 
 interface SimulatorTabDef {
   id: SimulatorTabId;
@@ -84,6 +86,22 @@ const SIMULATOR_TABS: readonly SimulatorTabDef[] = [
     limit: "waiting_or_movement",
     summary:
       "Grounded in CMU 11-768 Assignment 1: compare Board-Only against Board + Legal Moves observations across DeepSeek-V4-Flash and GPT-OSS under threshold-triggered prefix compaction.",
+  },
+  {
+    id: "sim-prm-vs-orm",
+    label: "PRM Process Supervision vs. ORM Credit Assignment (CS329A)",
+    shortLabel: "PRM vs ORM",
+    limit: "feedback_or_delay",
+    summary:
+      "Grounded in Stanford CS329A: contrast Outcome-Only (ORM) final-answer grading against Process Reward Model (PRM) step checks that prune faulty chains early and cut false credit.",
+  },
+  {
+    id: "sim-repo-map-diff-budget",
+    label: "Repo-Map Context & Human Diff Comprehension Budget (CS146S)",
+    shortLabel: "Repo-Map & Diff",
+    limit: "waiting_or_movement",
+    summary:
+      "Grounded in Stanford CS146S: compare whole-repository prompt dumps against AST symbol Repo-Maps and monolithic pull requests against stacked <=250-line diffs.",
   },
 ];
 
@@ -424,6 +442,19 @@ export function ZeroGpuPlayground() {
     "deepseek-v4-flash",
   );
   const [compactThreshold, setCompactThreshold] = useState<number>(6000);
+
+  // 9. PRM Process Supervision vs. ORM Credit Assignment (CS329A) state
+  const [prmChainSteps, setPrmChainSteps] = useState<number>(8);
+  const [prmStepError, setPrmStepError] = useState<number>(0.15);
+  const [prmRecall, setPrmRecall] = useState<number>(0.85);
+
+  // 10. Repo-Map Context & Human Diff Comprehension Budget (CS146S) state
+  const [repoFiles, setRepoFiles] = useState<number>(350);
+  const [prDiffLines, setPrDiffLines] = useState<number>(520);
+  const [repoContextMode, setRepoContextMode] = useState<"whole-repo" | "ast-repo-map">(
+    "ast-repo-map",
+  );
+  const [prStrategy, setPrStrategy] = useState<"monolithic" | "stacked">("monolithic");
 
   const activeMeta = useMemo(
     () => SIMULATOR_TABS.find((t) => t.id === activeTab) ?? SIMULATOR_TABS[0],
@@ -862,6 +893,133 @@ export function ZeroGpuPlayground() {
       points,
     };
   }, [chessObsMode, chessModelTier, compactThreshold]);
+
+  // --- Simulator 9 Math: PRM Process Supervision vs. ORM Credit Assignment (CS329A) ---
+  const prmData = useMemo(() => {
+    const LUCKY_FINAL_MATCH = 0.22;
+    const PROPAGATED_RECALL_FACTOR = 0.35;
+
+    const points: {
+      step: number;
+      ormActive: number;
+      prmActive: number;
+      cleanSurvival: number;
+    }[] = [];
+
+    let clean = 1;
+    let undetectedFaulty = 0;
+    let caughtFaulty = 0;
+    let prmStepsExecuted = 0;
+
+    for (let s = 1; s <= prmChainSteps; s += 1) {
+      prmStepsExecuted += clean + undetectedFaulty;
+
+      const cleanNext = clean * (1 - prmStepError);
+      const newlyFaulty = clean * prmStepError;
+      const caughtNew = newlyFaulty * prmRecall;
+      const propRecall = prmRecall * PROPAGATED_RECALL_FACTOR;
+      const caughtProp = undetectedFaulty * propRecall;
+
+      caughtFaulty += caughtNew + caughtProp;
+      const undetectedFaultyNext =
+        newlyFaulty * (1 - prmRecall) + undetectedFaulty * (1 - propRecall);
+
+      clean = cleanNext;
+      undetectedFaulty = undetectedFaultyNext;
+
+      points.push({
+        step: s,
+        ormActive: 1,
+        prmActive: clean + undetectedFaulty,
+        cleanSurvival: clean,
+      });
+    }
+
+    const faultyTotal = Math.max(0, 1 - clean);
+    const ormAcceptedFaulty = faultyTotal * LUCKY_FINAL_MATCH;
+    const ormFalseCreditRate =
+      clean + ormAcceptedFaulty > 0 ? ormAcceptedFaulty / (clean + ormAcceptedFaulty) : 0;
+    const ormValidPrecision = 1 - ormFalseCreditRate;
+
+    const prmEarlyCatchRate = faultyTotal > 0 ? caughtFaulty / faultyTotal : 0;
+    const prmAcceptedFaulty = undetectedFaulty * LUCKY_FINAL_MATCH;
+    const prmValidPrecision =
+      clean + prmAcceptedFaulty > 0 ? clean / (clean + prmAcceptedFaulty) : 1;
+    const prmFalseCreditRate = 1 - prmValidPrecision;
+
+    const computeSavedRatio =
+      prmChainSteps > 0 ? (prmChainSteps - prmStepsExecuted) / prmChainSteps : 0;
+    const precisionLiftPp = (prmValidPrecision - ormValidPrecision) * 100;
+
+    return {
+      points,
+      cleanFinal: clean,
+      ormFalseCreditRate,
+      ormValidPrecision,
+      prmEarlyCatchRate,
+      prmValidPrecision,
+      prmFalseCreditRate,
+      prmStepsExecuted,
+      computeSavedRatio,
+      precisionLiftPp,
+    };
+  }, [prmChainSteps, prmStepError, prmRecall]);
+
+  // --- Simulator 10 Math: Repo-Map Context & Human Diff Comprehension Budget (CS146S) ---
+  const repoMapData = useMemo(() => {
+    const TOKENS_PER_FILE = 950;
+    const AST_TOKENS_PER_FILE = 42;
+    const TARGET_FILES_FETCHED = 4;
+
+    const bugDetectionForDiff = (lines: number): number => {
+      if (lines <= 250) {
+        return 0.92 - 0.07 * (lines / 250);
+      }
+      return 0.18 + (0.85 - 0.18) * Math.exp(-(lines - 250) / 380);
+    };
+
+    const wholeRepoTokens = repoFiles * TOKENS_PER_FILE;
+    const astMapTokens = Math.min(
+      wholeRepoTokens,
+      Math.round(repoFiles * AST_TOKENS_PER_FILE + TARGET_FILES_FETCHED * TOKENS_PER_FILE),
+    );
+    const tokenReductionRatio =
+      wholeRepoTokens > 0 ? (wholeRepoTokens - astMapTokens) / wholeRepoTokens : 0;
+    const activePromptTokens =
+      repoContextMode === "ast-repo-map" ? astMapTokens : wholeRepoTokens;
+
+    const stackCount = Math.max(1, Math.ceil(prDiffLines / 250));
+    const stackedDiffLines = Math.ceil(prDiffLines / stackCount);
+    const monolithicDetection = bugDetectionForDiff(prDiffLines);
+    const stackedDetection = bugDetectionForDiff(stackedDiffLines);
+
+    const effectiveDiffLines = prStrategy === "stacked" ? stackedDiffLines : prDiffLines;
+    const activeBugDetection =
+      prStrategy === "stacked" ? stackedDetection : monolithicDetection;
+    const comprehensionDebtActive = effectiveDiffLines > 400;
+    const detectionLiftPp = Math.max(0, (stackedDetection - monolithicDetection) * 100);
+
+    const curvePoints: { lines: number; detectionRate: number }[] = [];
+    for (let d = 80; d <= 1600; d += 40) {
+      curvePoints.push({ lines: d, detectionRate: bugDetectionForDiff(d) });
+    }
+
+    return {
+      wholeRepoTokens,
+      astMapTokens,
+      activePromptTokens,
+      tokenReductionRatio,
+      stackCount,
+      stackedDiffLines,
+      effectiveDiffLines,
+      monolithicDetection,
+      stackedDetection,
+      activeBugDetection,
+      comprehensionDebtActive,
+      detectionLiftPp,
+      curvePoints,
+    };
+  }, [repoFiles, prDiffLines, repoContextMode, prStrategy]);
 
   return (
     <section className="zgp-root" aria-label="Interactive Zero-GPU Lab Playground">
@@ -1989,9 +2147,375 @@ export function ZeroGpuPlayground() {
         </div>
       )}
 
+      {/* TAB 9: PRM Process Supervision vs. ORM Credit Assignment (CS329A) */}
+      {activeTab === "sim-prm-vs-orm" && (
+        <div
+          id="sim-prm-vs-orm"
+          role="tabpanel"
+          aria-labelledby="tab-sim-prm-vs-orm"
+          className="zgp-panel"
+        >
+          <div className="zgp-controls">
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="prm-chain-steps-slider">Reasoning Chain Length</label>
+                <span className="zgp-value">{prmChainSteps} steps</span>
+              </div>
+              <input
+                id="prm-chain-steps-slider"
+                className="zgp-range"
+                type="range"
+                min={4}
+                max={12}
+                step={1}
+                value={prmChainSteps}
+                onChange={(e) => setPrmChainSteps(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>4 steps</span>
+                <span>12 steps</span>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="prm-step-error-slider">Per-Step Error Probability</label>
+                <span className="zgp-value">{prmStepError.toFixed(2)}</span>
+              </div>
+              <input
+                id="prm-step-error-slider"
+                className="zgp-range"
+                type="range"
+                min={0.05}
+                max={0.3}
+                step={0.01}
+                value={prmStepError}
+                onChange={(e) => setPrmStepError(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>0.05 (low drift)</span>
+                <span>0.30 (high drift)</span>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="prm-recall-slider">PRM Step-Verifier Recall</label>
+                <span className="zgp-value">{prmRecall.toFixed(2)}</span>
+              </div>
+              <input
+                id="prm-recall-slider"
+                className="zgp-range"
+                type="range"
+                min={0.5}
+                max={0.98}
+                step={0.02}
+                value={prmRecall}
+                onChange={(e) => setPrmRecall(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>0.50 (coarse)</span>
+                <span>0.98 (strict)</span>
+              </div>
+            </div>
+
+            <div className="zgp-metrics">
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">ORM False-Credit Rate</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {formatPct(prmData.ormFalseCreditRate, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  PRM drops false credit to {formatPct(prmData.prmFalseCreditRate, 1)}
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">PRM Early-Step Catch</span>
+                <span className="zgp-metric-value">
+                  {formatPct(prmData.prmEarlyCatchRate, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  Faulty chains halted before step {prmChainSteps}
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Compute Saved (Pruning)</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {formatPct(prmData.computeSavedRatio, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  {prmData.prmStepsExecuted.toFixed(1)} vs. {prmChainSteps.toFixed(1)} avg steps
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Valid-Solution Precision</span>
+                <span className="zgp-metric-value">
+                  {formatPct(prmData.prmValidPrecision, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  +{prmData.precisionLiftPp.toFixed(1)} pp over ORM (
+                  {formatPct(prmData.ormValidPrecision, 1)})
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="zgp-chart-box">
+            <div className="zgp-chart-head">
+              <h3 className="zgp-chart-title">
+                Step-Survival &amp; Early Pruning ({prmChainSteps}-Step Chain, p ={" "}
+                {prmStepError.toFixed(2)})
+              </h3>
+              <div className="zgp-legend">
+                <span className="zgp-legend-item">
+                  <span
+                    className="zgp-swatch"
+                    style={{ background: "var(--rust, var(--accent, #B84A27))" }}
+                  />
+                  ORM Active (100% run to end)
+                </span>
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--ink, #2A211C)" }} />
+                  PRM Active (early pruned)
+                </span>
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--muted)" }} />
+                  Clean Error-Free Survival
+                </span>
+              </div>
+            </div>
+            <div className="zgp-svg-wrap">
+              <PrmVsOrmChart
+                points={prmData.points}
+                computeSavedRatio={prmData.computeSavedRatio}
+                prmEarlyCatchRate={prmData.prmEarlyCatchRate}
+              />
+            </div>
+            <p className="zgp-callout">
+              Outcome-Only grading (ORM) waits {prmChainSteps} steps before sending any signal, so
+              every broken branch burns full compute and {formatPct(prmData.ormFalseCreditRate, 1)}{" "}
+              of accepted answers carry an uncaught logic flaw. Checking each intermediate step at
+              recall {prmRecall.toFixed(2)} intercepts {formatPct(prmData.prmEarlyCatchRate, 1)} of
+              broken chains early, cutting {formatPct(prmData.computeSavedRatio, 1)} of wasted
+              step compute and lifting valid-solution precision to{" "}
+              {formatPct(prmData.prmValidPrecision, 1)}.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 10: Repo-Map Context & Human Diff Comprehension Budget (CS146S) */}
+      {activeTab === "sim-repo-map-diff-budget" && (
+        <div
+          id="sim-repo-map-diff-budget"
+          role="tabpanel"
+          aria-labelledby="tab-sim-repo-map-diff-budget"
+          className="zgp-panel"
+        >
+          <div className="zgp-controls">
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <span>Repository Context Strategy</span>
+                <StatusTag kind={repoContextMode === "ast-repo-map" ? "public" : "proposal"}>
+                  {repoContextMode === "ast-repo-map" ? "AST Symbol Index" : "Full File Dump"}
+                </StatusTag>
+              </div>
+              <div className="zgp-toggle-row" role="group" aria-label="Repository Context Mode">
+                <Button
+                  size="sm"
+                  variant={repoContextMode === "whole-repo" ? "destructive" : "secondary"}
+                  aria-pressed={repoContextMode === "whole-repo"}
+                  onClick={() => setRepoContextMode("whole-repo")}
+                >
+                  Whole-Repo Dump
+                </Button>
+                <Button
+                  size="sm"
+                  variant={repoContextMode === "ast-repo-map" ? "primary" : "secondary"}
+                  aria-pressed={repoContextMode === "ast-repo-map"}
+                  onClick={() => setRepoContextMode("ast-repo-map")}
+                >
+                  AST Repo-Map
+                </Button>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <span>Pull Request Packaging</span>
+                <StatusTag kind={prStrategy === "stacked" ? "public" : "proposal"}>
+                  {prStrategy === "stacked"
+                    ? `${repoMapData.stackCount} Stacked PRs`
+                    : "Single Monolithic PR"}
+                </StatusTag>
+              </div>
+              <div className="zgp-toggle-row" role="group" aria-label="PR Packaging Strategy">
+                <Button
+                  size="sm"
+                  variant={prStrategy === "monolithic" ? "destructive" : "secondary"}
+                  aria-pressed={prStrategy === "monolithic"}
+                  onClick={() => setPrStrategy("monolithic")}
+                >
+                  Monolithic PR
+                </Button>
+                <Button
+                  size="sm"
+                  variant={prStrategy === "stacked" ? "primary" : "secondary"}
+                  aria-pressed={prStrategy === "stacked"}
+                  onClick={() => setPrStrategy("stacked")}
+                >
+                  Stacked &lt;=250-Line PRs
+                </Button>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="repo-files-slider">Repository Size</label>
+                <span className="zgp-value">{repoFiles} files</span>
+              </div>
+              <input
+                id="repo-files-slider"
+                className="zgp-range"
+                type="range"
+                min={50}
+                max={1000}
+                step={50}
+                value={repoFiles}
+                onChange={(e) => setRepoFiles(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>50 files</span>
+                <span>1,000 files</span>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="pr-diff-lines-slider">PR Diff Size</label>
+                <span className="zgp-value">{prDiffLines} lines</span>
+              </div>
+              <input
+                id="pr-diff-lines-slider"
+                className="zgp-range"
+                type="range"
+                min={80}
+                max={1600}
+                step={20}
+                value={prDiffLines}
+                onChange={(e) => setPrDiffLines(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>80 lines</span>
+                <span>400-line cliff</span>
+                <span>1,600 lines</span>
+              </div>
+            </div>
+
+            {repoMapData.comprehensionDebtActive ? (
+              <div className="zgp-warning-banner" role="status">
+                <strong>Comprehension-Debt Warning (&gt;400 Lines):</strong> Reviewing{" "}
+                <code>{repoMapData.effectiveDiffLines}</code> lines in one diff pushes past human
+                working-memory limits, dropping bug detection to{" "}
+                <code>{formatPct(repoMapData.activeBugDetection, 1)}</code>. Switching to stacked{" "}
+                <code>&lt;=250</code>-line PRs ({repoMapData.stackCount} PRs of{" "}
+                {repoMapData.stackedDiffLines} lines) restores detection to{" "}
+                <code>{formatPct(repoMapData.stackedDetection, 1)}</code>.
+              </div>
+            ) : (
+              <div className="zgp-warning-banner" role="status">
+                <strong>Within Comprehension Budget:</strong> Effective review size is{" "}
+                <code>{repoMapData.effectiveDiffLines}</code> lines per PR (below the 400-line
+                cliff), keeping reviewer bug detection at{" "}
+                <code>{formatPct(repoMapData.activeBugDetection, 1)}</code>.
+              </div>
+            )}
+
+            <div className="zgp-metrics">
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Prompt Token Reduction</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {repoContextMode === "ast-repo-map"
+                    ? formatPct(repoMapData.tokenReductionRatio, 1)
+                    : "0.0%"}
+                </span>
+                <span className="zgp-metric-note">
+                  {formatTokens(repoMapData.activePromptTokens)} active vs.{" "}
+                  {formatTokens(repoMapData.wholeRepoTokens)} full dump
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Reviewer Bug Detection</span>
+                <span className="zgp-metric-value">
+                  {formatPct(repoMapData.activeBugDetection, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  {prStrategy === "stacked"
+                    ? `+${repoMapData.detectionLiftPp.toFixed(1)} pp vs. monolithic PR`
+                    : `Stacking restores +${repoMapData.detectionLiftPp.toFixed(1)} pp`}
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Effective Review Diff</span>
+                <span className="zgp-metric-value">{repoMapData.effectiveDiffLines} lines</span>
+                <span className="zgp-metric-note">
+                  {prStrategy === "stacked"
+                    ? `${repoMapData.stackCount} stacked PRs <=250 lines`
+                    : "1 monolithic PR (cliff at 400)"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="zgp-chart-box">
+            <div className="zgp-chart-head">
+              <h3 className="zgp-chart-title">
+                Human Bug-Detection Curve vs. Diff Size &amp; AST Repo-Map Budget
+              </h3>
+              <div className="zgp-legend">
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--ink, #2A211C)" }} />
+                  Bug-Detection Curve &amp; Stacked PR
+                </span>
+                <span className="zgp-legend-item">
+                  <span
+                    className="zgp-swatch"
+                    style={{ background: "var(--rust, var(--accent, #B84A27))" }}
+                  />
+                  Monolithic PR &amp; 400-Line Cliff
+                </span>
+              </div>
+            </div>
+            <div className="zgp-svg-wrap">
+              <RepoMapDiffChart
+                curvePoints={repoMapData.curvePoints}
+                prDiffLines={prDiffLines}
+                stackedDiffLines={repoMapData.stackedDiffLines}
+                monolithicDetection={repoMapData.monolithicDetection}
+                stackedDetection={repoMapData.stackedDetection}
+                prStrategy={prStrategy}
+                wholeRepoTokens={repoMapData.wholeRepoTokens}
+                astMapTokens={repoMapData.astMapTokens}
+                tokenReductionRatio={repoMapData.tokenReductionRatio}
+              />
+            </div>
+            <p className="zgp-callout">
+              Across a {repoFiles}-file repository, an AST Repo-Map moves{" "}
+              {formatTokens(repoMapData.astMapTokens)} tokens instead of{" "}
+              {formatTokens(repoMapData.wholeRepoTokens)} ({formatPct(repoMapData.tokenReductionRatio, 1)}{" "}
+              fewer prompt tokens), eliminating unnecessary file transport. On the human review side,
+              splitting a {prDiffLines}-line change into {repoMapData.stackCount} stacked PRs of{" "}
+              {repoMapData.stackedDiffLines} lines keeps each review under the 400-line cliff,
+              lifting bug detection from {formatPct(repoMapData.monolithicDetection, 1)} to{" "}
+              {formatPct(repoMapData.stackedDetection, 1)}.
+            </p>
+          </div>
+        </div>
+      )}
+
       <footer className="zgp-footer" aria-label="ADR-238 Honesty Disclosure">
         <span>
-          <strong>ADR-238 Honesty Note:</strong> All eight simulators are deterministic client-side
+          <strong>ADR-238 Honesty Note:</strong> All ten simulators are deterministic client-side
           mathematical models (<code>repository_local_only</code>), not external production
           benchmarks. Active limit: <code>{activeMeta.limit}</code>.
         </span>
@@ -3164,6 +3688,417 @@ function ChessObservationChart({
         fontFamily="ui-monospace, monospace"
       >
         Turn {maxTurn} (threshold {formatTokens(compactThreshold)})
+      </text>
+    </svg>
+  );
+}
+
+function PrmVsOrmChart({
+  points,
+  computeSavedRatio,
+  prmEarlyCatchRate,
+}: {
+  points: {
+    step: number;
+    ormActive: number;
+    prmActive: number;
+    cleanSurvival: number;
+  }[];
+  computeSavedRatio: number;
+  prmEarlyCatchRate: number;
+}) {
+  const W = 540;
+  const H = 240;
+  const padL = 48;
+  const padR = 18;
+  const padT = 26;
+  const padB = 34;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const maxStep = Math.max(2, points[points.length - 1]?.step ?? 8);
+
+  const xOf = (s: number) => padL + ((s - 1) / (maxStep - 1)) * innerW;
+  const yOf = (v: number) => padT + innerH - Math.min(1, Math.max(0, v)) * innerH;
+
+  const ormPath = points
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${xOf(p.step).toFixed(1)} ${yOf(p.ormActive).toFixed(1)}`)
+    .join(" ");
+  const prmPath = points
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${xOf(p.step).toFixed(1)} ${yOf(p.prmActive).toFixed(1)}`)
+    .join(" ");
+  const cleanPath = points
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"} ${xOf(p.step).toFixed(1)} ${yOf(p.cleanSurvival).toFixed(1)}`,
+    )
+    .join(" ");
+
+  const prunedBandPath =
+    points.length > 1
+      ? `${ormPath} ${[...points]
+          .reverse()
+          .map((p) => `L ${xOf(p.step).toFixed(1)} ${yOf(p.prmActive).toFixed(1)}`)
+          .join(" ")} Z`
+      : "";
+
+  const cleanFillPath =
+    points.length > 1
+      ? `${cleanPath} L ${xOf(maxStep).toFixed(1)} ${(padT + innerH).toFixed(1)} L ${padL.toFixed(1)} ${(padT + innerH).toFixed(1)} Z`
+      : "";
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  const last = points[points.length - 1];
+
+  return (
+    <svg
+      className="zgp-svg"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="Step-survival chart comparing ORM full-chain execution against PRM early-step pruning"
+    >
+      <title>
+        PRM Step-Survival Chart ({formatPct(prmEarlyCatchRate, 1)} early catch rate,{" "}
+        {formatPct(computeSavedRatio, 1)} compute saved)
+      </title>
+
+      {yTicks.map((ratio) => {
+        const y = yOf(ratio);
+        return (
+          <g key={ratio}>
+            <line
+              x1={padL}
+              x2={W - padR}
+              y1={y}
+              y2={y}
+              stroke="var(--line)"
+              strokeDasharray="3 3"
+            />
+            <text
+              x={padL - 8}
+              y={y + 4}
+              textAnchor="end"
+              fontSize="10"
+              fill="var(--muted)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {Math.round(ratio * 100)}%
+            </text>
+          </g>
+        );
+      })}
+      <line x1={padL} x2={W - padR} y1={padT + innerH} y2={padT + innerH} stroke="var(--muted)" />
+      <line x1={padL} x2={padL} y1={padT} y2={padT + innerH} stroke="var(--muted)" />
+
+      {/* Top inline callout */}
+      <text
+        x={padL + 6}
+        y={padT - 8}
+        fontSize="9.8"
+        fontWeight="700"
+        fill="var(--ink, #2A211C)"
+        fontFamily="ui-monospace, monospace"
+      >
+        PRM Early Catch: {formatPct(prmEarlyCatchRate, 1)} · Compute Saved:{" "}
+        {formatPct(computeSavedRatio, 1)}
+      </text>
+
+      {/* Clean survival sand fill */}
+      {cleanFillPath && (
+        <path d={cleanFillPath} fill="var(--sand, #EFE6D8)" fillOpacity={0.65} />
+      )}
+
+      {/* Shaded early-pruning savings band */}
+      {prunedBandPath && (
+        <path
+          d={prunedBandPath}
+          fill="var(--rust, var(--accent, #B84A27))"
+          fillOpacity={0.14}
+        />
+      )}
+
+      {/* ORM active line (100% until end) */}
+      <path
+        d={ormPath}
+        fill="none"
+        stroke="var(--rust, var(--accent, #B84A27))"
+        strokeWidth={2.5}
+        strokeDasharray="6 4"
+      />
+
+      {/* Clean survival curve */}
+      <path
+        d={cleanPath}
+        fill="none"
+        stroke="var(--muted)"
+        strokeWidth={1.8}
+        strokeDasharray="3 3"
+      />
+
+      {/* PRM active survival curve */}
+      <path d={prmPath} fill="none" stroke="var(--ink, #2A211C)" strokeWidth={3} />
+
+      {/* Step nodes */}
+      {points.map((p) => (
+        <circle
+          key={p.step}
+          cx={xOf(p.step)}
+          cy={yOf(p.prmActive)}
+          r={2.8}
+          fill="var(--paper, #FAF6F0)"
+          stroke="var(--ink, #2A211C)"
+          strokeWidth={1.6}
+        />
+      ))}
+
+      {last && (
+        <>
+          <circle
+            cx={xOf(last.step)}
+            cy={yOf(last.ormActive)}
+            r={4.2}
+            fill="var(--rust, var(--accent, #B84A27))"
+          />
+          <circle
+            cx={xOf(last.step)}
+            cy={yOf(last.prmActive)}
+            r={4.5}
+            fill="var(--ink, #2A211C)"
+          />
+        </>
+      )}
+
+      <text
+        x={padL}
+        y={H - 10}
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        Step 1
+      </text>
+      <text
+        x={W - padR}
+        y={H - 10}
+        textAnchor="end"
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        Step {maxStep} (Final Answer)
+      </text>
+    </svg>
+  );
+}
+
+function RepoMapDiffChart({
+  curvePoints,
+  prDiffLines,
+  stackedDiffLines,
+  monolithicDetection,
+  stackedDetection,
+  prStrategy,
+  wholeRepoTokens,
+  astMapTokens,
+  tokenReductionRatio,
+}: {
+  curvePoints: { lines: number; detectionRate: number }[];
+  prDiffLines: number;
+  stackedDiffLines: number;
+  monolithicDetection: number;
+  stackedDetection: number;
+  prStrategy: "monolithic" | "stacked";
+  wholeRepoTokens: number;
+  astMapTokens: number;
+  tokenReductionRatio: number;
+}) {
+  const W = 540;
+  const H = 240;
+  const padL = 48;
+  const padR = 18;
+  const padT = 26;
+  const padB = 34;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const minLines = 80;
+  const maxLines = 1600;
+
+  const xOf = (lines: number) =>
+    padL + ((Math.min(maxLines, Math.max(minLines, lines)) - minLines) / (maxLines - minLines)) * innerW;
+  const yOf = (rate: number) => padT + innerH - Math.min(1, Math.max(0, rate)) * innerH;
+
+  const curvePath = curvePoints
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"} ${xOf(p.lines).toFixed(1)} ${yOf(p.detectionRate).toFixed(1)}`,
+    )
+    .join(" ");
+
+  const cliffX = xOf(400);
+  const monoX = xOf(prDiffLines);
+  const monoY = yOf(monolithicDetection);
+  const stackX = xOf(stackedDiffLines);
+  const stackY = yOf(stackedDetection);
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+
+  return (
+    <svg
+      className="zgp-svg"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="Reviewer bug-detection curve across PR diff size with 400-line comprehension cliff and stacked PR lift"
+    >
+      <title>
+        Repo-Map ({formatPct(tokenReductionRatio, 1)} token drop) and Diff Comprehension Curve (
+        {formatPct(monolithicDetection, 1)} monolithic vs {formatPct(stackedDetection, 1)} stacked)
+      </title>
+
+      {/* Comprehension-debt zone shading (>400 lines) */}
+      <rect
+        x={cliffX}
+        y={padT}
+        width={W - padR - cliffX}
+        height={innerH}
+        fill="var(--rust, var(--accent, #B84A27))"
+        fillOpacity={0.08}
+      />
+
+      {/* Safe budget zone shading (<=400 lines) */}
+      <rect
+        x={padL}
+        y={padT}
+        width={cliffX - padL}
+        height={innerH}
+        fill="var(--sand, #EFE6D8)"
+        fillOpacity={0.45}
+      />
+
+      {yTicks.map((ratio) => {
+        const y = yOf(ratio);
+        return (
+          <g key={ratio}>
+            <line
+              x1={padL}
+              x2={W - padR}
+              y1={y}
+              y2={y}
+              stroke="var(--line)"
+              strokeDasharray="3 3"
+            />
+            <text
+              x={padL - 8}
+              y={y + 4}
+              textAnchor="end"
+              fontSize="10"
+              fill="var(--muted)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {Math.round(ratio * 100)}%
+            </text>
+          </g>
+        );
+      })}
+      <line x1={padL} x2={W - padR} y1={padT + innerH} y2={padT + innerH} stroke="var(--muted)" />
+      <line x1={padL} x2={padL} y1={padT} y2={padT + innerH} stroke="var(--muted)" />
+
+      {/* Top inline Repo-Map token callout */}
+      <text
+        x={padL + 6}
+        y={padT - 8}
+        fontSize="9.8"
+        fontWeight="700"
+        fill="var(--ink, #2A211C)"
+        fontFamily="ui-monospace, monospace"
+      >
+        AST Repo-Map: {formatTokens(astMapTokens)} vs. {formatTokens(wholeRepoTokens)} (
+        {formatPct(tokenReductionRatio, 1)} fewer tokens)
+      </text>
+
+      {/* 400-line comprehension cliff marker */}
+      <line
+        x1={cliffX}
+        x2={cliffX}
+        y1={padT}
+        y2={padT + innerH}
+        stroke="var(--rust, var(--accent, #B84A27))"
+        strokeWidth={1.6}
+        strokeDasharray="5 4"
+      />
+      <text
+        x={cliffX + 6}
+        y={padT + 14}
+        fontSize="9.5"
+        fontWeight="700"
+        fill="var(--rust, var(--accent, #B84A27))"
+        fontFamily="ui-monospace, monospace"
+      >
+        400-Line Cliff
+      </text>
+
+      {/* Bug-detection decay curve */}
+      <path d={curvePath} fill="none" stroke="var(--ink, #2A211C)" strokeWidth={2.8} />
+
+      {/* Connector between stacked and monolithic operating points */}
+      {prDiffLines > 250 && (
+        <line
+          x1={stackX}
+          y1={stackY}
+          x2={monoX}
+          y2={monoY}
+          stroke="var(--rust, var(--accent, #B84A27))"
+          strokeWidth={1.6}
+          strokeDasharray="4 3"
+        />
+      )}
+
+      {/* Monolithic PR operating point */}
+      <circle
+        cx={monoX}
+        cy={monoY}
+        r={prStrategy === "monolithic" ? 6 : 4.2}
+        fill="var(--rust, var(--accent, #B84A27))"
+        stroke="var(--paper, #FAF6F0)"
+        strokeWidth={1.8}
+      />
+
+      {/* Stacked PR operating point */}
+      <circle
+        cx={stackX}
+        cy={stackY}
+        r={prStrategy === "stacked" ? 6 : 4.2}
+        fill="var(--ink, #2A211C)"
+        stroke="var(--paper, #FAF6F0)"
+        strokeWidth={1.8}
+      />
+
+      <text
+        x={padL}
+        y={H - 10}
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        80 lines
+      </text>
+      <text
+        x={cliffX}
+        y={H - 10}
+        textAnchor="middle"
+        fontSize="10"
+        fill="var(--rust, var(--accent, #B84A27))"
+        fontFamily="ui-monospace, monospace"
+      >
+        400
+      </text>
+      <text
+        x={W - padR}
+        y={H - 10}
+        textAnchor="end"
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        1,600 lines
       </text>
     </svg>
   );

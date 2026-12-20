@@ -1,0 +1,97 @@
+{
+  "course": "stanford-cs329a",
+  "labs_total": 4,
+  "labs_passed": 4,
+  "all_passed": true,
+  "results": [
+    {
+      "lab_id": "cs329a_lab01",
+      "topic": "Process Reward Model (PRM) Step Verification vs. Outcome-Only (ORM) Credit Assignment",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "trajectories_simulated": 120,
+        "steps_per_trajectory": 8,
+        "truly_valid_chains": 37,
+        "flawed_chains": 83,
+        "lucky_wrong_step_chains": 29,
+        "orm_rewarded_chains": 66,
+        "orm_false_positive_credit_rate": 0.4394,
+        "orm_valid_chain_precision": 0.5606,
+        "prm_valid_chain_precision": 0.9697,
+        "prm_precision_gain_pts": 40.91,
+        "prm_early_error_localization_rate": 0.8795,
+        "orm_mean_feedback_delay_steps": 8.0,
+        "prm_mean_steps_to_first_error_flag": 4.31
+      },
+      "takeaway": "Across 120 8-step chains, ORM rewards 29 lucky wrong-step chains (valid-chain precision 56.1%) with 8.0-step feedback delay, whereas PRM step verification lifts valid-chain precision to 97.0% (+40.9 pts) and pinpoints the exact first broken step in 87.9% of flawed chains (mean flag at step 4.31)."
+    },
+    {
+      "lab_id": "cs329a_lab02",
+      "topic": "Self-Play Synthetic Data Collapse vs. Verifier-Filtered Bootstrapping",
+      "fundamental_limit": "sample_support",
+      "metrics": {
+        "generations": 6,
+        "samples_per_generation": 400,
+        "ground_truth_modes": 8,
+        "initial_solve_rate": 0.475,
+        "unfiltered_gen6_solve_rate": 0.29,
+        "verifier_filtered_gen6_solve_rate": 0.96,
+        "solve_rate_gap_gen6_pts": 67.0,
+        "initial_distribution_variance": 5.8945,
+        "unfiltered_gen6_variance": 0.66,
+        "unfiltered_variance_retention_pct": 11.2,
+        "verifier_filtered_gen6_variance": 4.909,
+        "verifier_filtered_variance_retention_pct": 83.28,
+        "unfiltered_gen6_active_modes": 4,
+        "verifier_filtered_gen6_active_modes": 8,
+        "unfiltered_gen6_mean_abs_offset": 0.6178,
+        "verifier_filtered_gen6_mean_abs_offset": 0.1469
+      },
+      "takeaway": "Over 6 recursive generations, unfiltered self-training drops solve rate from 47.5% to 29.0% and shrinks support variance to 11.2% (4/8 active modes), while verifier-filtered STaR/ReST bootstrapping lifts solve rate to 96.0% (+67.0 pts) across all 8/8 modes (83.3% variance retained)."
+    },
+    {
+      "lab_id": "cs329a_lab03",
+      "topic": "Test-Time Compute Scaling: Best-of-N vs. Process-Guided Beam Search",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "tasks_evaluated": 100,
+        "steps_per_task": 6,
+        "tokens_per_step": 100,
+        "token_budget_per_task": 4800,
+        "best_of_n_samples": 8,
+        "best_of_n_tokens_per_task": 4800,
+        "beam_width": 4,
+        "beam_branch_factor": 2,
+        "beam_search_tokens_per_task": 4800,
+        "single_sample_solve_rate": 0.09,
+        "best_of_n_solve_rate": 0.44,
+        "beam_search_solve_rate": 0.97,
+        "beam_over_bon_gain_pts": 53.0,
+        "best_of_n_wasted_post_error_token_pct": 57.06,
+        "beam_search_wasted_post_error_token_pct": 9.58
+      },
+      "takeaway": "Under an equal 4,800-token budget across 100 hard 6-step tasks, uniform Best-of-8 wastes 57.1% of tokens continuing broken chains (solve rate 44.0%), whereas process-guided beam search (B=4, K=2) cuts post-error token waste to 9.6% and lifts solve rate to 97.0% (+53.0 pts)."
+    },
+    {
+      "lab_id": "cs329a_lab04",
+      "topic": "Reflective Prompt Evolution (GEPA) vs. Blind Random Mutation",
+      "fundamental_limit": "information",
+      "metrics": {
+        "optimization_rounds": 20,
+        "prompt_clauses": 12,
+        "held_out_tasks": 80,
+        "initial_held_out_pass_rate": 0.0,
+        "blind_mutation_final_held_out_pass_rate": 0.0875,
+        "gepa_final_held_out_pass_rate": 1.0,
+        "held_out_pass_rate_gain_pts": 91.25,
+        "blind_mutation_accepted_edits": 4,
+        "gepa_accepted_edits": 10,
+        "convergence_threshold_pass_rate": 0.8,
+        "gepa_rounds_to_80pct": 10,
+        "gepa_rounds_to_surpass_blind_final": 4,
+        "convergence_speedup_x": 5.0
+      },
+      "takeaway": "Over 20 prompt-optimization rounds across 12 clauses, blind scalar mutation reaches 8.8% on 80 held-out tasks, whereas failure-trace-guided GEPA surpasses that mark in 4 rounds (5.00x faster), hits 80% in 10 rounds, and finishes at 100.0% (+91.2 pts)."
+    }
+  ]
+}
