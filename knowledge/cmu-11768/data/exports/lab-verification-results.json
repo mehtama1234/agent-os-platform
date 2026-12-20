@@ -1,0 +1,156 @@
+{
+  "course": "cmu-11768",
+  "labs_total": 8,
+  "labs_passed": 8,
+  "all_passed": true,
+  "results": [
+    {
+      "lab_id": "cmu_lab01",
+      "topic": "Immutable Prefix KV-Cache & COMPACT_THRESHOLD=6000 Compaction",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "turns_simulated": 12,
+        "immutable_prefix_tokens": 3100,
+        "per_turn_delta_tokens": 3150,
+        "prefill_tokens_uncached": 245100,
+        "prefill_tokens_cached": 37750,
+        "kv_cache_token_savings_pct": 84.6,
+        "compact_threshold_tokens": 6000,
+        "compactions_triggered": 11,
+        "uncompacted_peak_tokens": 37750,
+        "compacted_peak_tokens": 3950,
+        "compaction_token_savings_pct": 81.01,
+        "compaction_peak_reduction_pct": 89.54
+      },
+      "takeaway": "Freezing the system prefix cuts 12-turn prefill movement from 245,100 to 37,750 tokens (84.6% savings), while COMPACT_THRESHOLD=6000 triggers 11 compactions and cuts cumulative live context tokens by 81.0%."
+    },
+    {
+      "lab_id": "cmu_lab02",
+      "topic": "Progressive-Disclosure Skills YAML vs. Full-Prompt Dumping",
+      "fundamental_limit": "information",
+      "metrics": {
+        "skills_in_catalog": 12,
+        "tasks_evaluated": 60,
+        "avg_skills_invoked_per_task": 1.33,
+        "full_dump_avg_prompt_tokens": 10483.0,
+        "progressive_avg_prompt_tokens": 1608.5,
+        "prompt_token_reduction_pct": 84.66,
+        "unloaded_skill_leakage_count": 0,
+        "skill_invocation_precision": 1.0
+      },
+      "takeaway": "Advertising 12 skills via YAML frontmatter and loading bodies only on invoke_skill cuts average prompt tokens from 10,483.0 to 1,608.5 (84.7% reduction) with 0 unloaded-skill leaks across 60 tasks."
+    },
+    {
+      "lab_id": "cmu_lab03",
+      "topic": "4-Way Chess Observation A/B: Board-Only vs. Board + Legal Moves",
+      "fundamental_limit": "information",
+      "metrics": {
+        "positions_per_arm": 200,
+        "total_decisions_evaluated": 800,
+        "deepseek_v4_flash_board_only_illegal_rate": 0.31,
+        "deepseek_v4_flash_legal_moves_illegal_rate": 0.02,
+        "deepseek_v4_flash_illegal_drop_pts": 29.0,
+        "deepseek_v4_flash_validity_gain_pts": 29.0,
+        "gpt_oss_board_only_illegal_rate": 0.47,
+        "gpt_oss_legal_moves_illegal_rate": 0.025,
+        "gpt_oss_illegal_drop_pts": 44.5,
+        "gpt_oss_validity_gain_pts": 44.5
+      },
+      "takeaway": "Appending enumerated legal moves to the board observation cuts illegal moves by 29.0 pts on DeepSeek-V4-Flash (31.0% to 2.0%) and 44.5 pts on GPT-OSS (47.0% to 2.5%) with identical base weights."
+    },
+    {
+      "lab_id": "cmu_lab04",
+      "topic": "Harbor Containerized Mutation Testing & VLM Macro-MCC Calibration",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "oracle_reward": 1.0,
+        "nop_reward": 0.0,
+        "mutant_forgery_reward": 0.0,
+        "mutant_hardcoded_reward": 0.0,
+        "mutant_sum_crates_reward": 0.0,
+        "mutant_illegible_reward": 1.0,
+        "mutants_caught_count": 3,
+        "mutants_blindspot_count": 1,
+        "uncalibrated_vlm_macro_mcc": 0.2017,
+        "calibrated_vlm_macro_mcc": 0.8453,
+        "calibrated_vlm_legibility_mcc": 0.9002,
+        "macro_mcc_gain": 0.6436
+      },
+      "takeaway": "Harbor mutation testing rejects forgery, hardcoded, and sum_crates (0.0) while exposing the illegible 2pt-font blindspot (1.0); rubric-calibrated VLM validation closes that gap, lifting Macro-MCC from 0.202 to 0.845 (+0.644, legibility MCC 0.900)."
+    },
+    {
+      "lab_id": "cmu_lab05",
+      "topic": "Token-In-Token-Out (TITO) Sequence Extension vs. String Detokenization",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "episodes_tested": 120,
+        "total_tokens_checked": 4358,
+        "detok_drift_episodes": 120,
+        "detok_drift_episode_rate_pct": 100.0,
+        "detok_token_mismatch_count": 3661,
+        "tito_drift_episodes": 0,
+        "tito_token_mismatch_count": 0,
+        "tito_logprob_alignment_pct": 100.0
+      },
+      "takeaway": "String detokenization triggers cross-boundary BPE merges in 120/120 episodes (3,661 mismatched tokens), whereas TITO token-ID stitching preserves 100.0% logprob alignment with 0 boundary drift."
+    },
+    {
+      "lab_id": "cmu_lab06",
+      "topic": "ScottyRL Sync vs. Async GRPO & Staleness Importance Weighting",
+      "fundamental_limit": "sample_support",
+      "metrics": {
+        "training_steps": 80,
+        "staleness_lag_versions": 4,
+        "reinforce_g1_final_reward": 0.857,
+        "reinforce_g1_grad_variance": 0.6771,
+        "sync_grpo_g8_final_reward": 0.9171,
+        "sync_grpo_g8_grad_variance": 0.04088,
+        "async_stale4_noiw_final_reward": 0.7358,
+        "async_stale4_noiw_grad_variance": 0.05277,
+        "async_stale4_iw_final_reward": 0.9292,
+        "async_stale4_iw_grad_variance": 0.0349,
+        "sync_gpu_utilization_pct": 37.51,
+        "async_gpu_utilization_pct": 93.46,
+        "async_throughput_speedup_x": 2.49
+      },
+      "takeaway": "Group baselines (GRPO G=8) lift reward over REINFORCE G=1 (0.917 vs. 0.857); async bounded queues lift GPU utilization from 37.5% to 93.5% (2.49x throughput), while clipped importance weighting cuts stale-4 gradient variance from 0.0528 to 0.0349 and restores reward (0.929 vs. 0.736)."
+    },
+    {
+      "lab_id": "cmu_lab07",
+      "topic": "pass^k Consecutive Reliability vs. pass@1 Single-Shot Capability",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "k_consecutive_runs": 10,
+        "monte_carlo_trials": 5000,
+        "generalist_pass_at_1": 0.8,
+        "generalist_pass_at_10_exact": 1.0,
+        "generalist_pass_power_10_exact": 0.1074,
+        "generalist_pass_power_10_mc": 0.1002,
+        "specialist_pass_at_1": 0.6,
+        "specialist_pass_at_10_exact": 0.6,
+        "specialist_pass_power_10_exact": 0.6,
+        "specialist_pass_power_10_mc": 0.5914,
+        "specialist_over_generalist_ratio_x": 5.59,
+        "reliability_flip_margin_pts": 49.26
+      },
+      "takeaway": "Over k=10 consecutive runs, a consistent 60% specialist holds pass^10 = 0.60 while a noisy 80% generalist drops to pass^10 = 0.1074 (0.8^10), a 5.59x reliability inversion (+49.26 pts) hidden by pass@1."
+    },
+    {
+      "lab_id": "cmu_lab08",
+      "topic": "Emergent Multi-Agent Protocol Drift vs. Typed Handoff Contracts",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "handoffs_per_budget": 200,
+        "free_text_auditability_budget10_pct": 88.0,
+        "free_text_auditability_budget2_pct": 16.5,
+        "free_text_opaque_shorthand_budget2_pct": 83.5,
+        "free_text_silent_misread_budget2_pct": 51.5,
+        "typed_contract_auditability_budget2_pct": 100.0,
+        "typed_contract_silent_misread_budget2_pct": 0.0,
+        "typed_contract_schema_retries_budget2": 40,
+        "auditability_retention_gain_pts": 83.5
+      },
+      "takeaway": "Tightening turn budgets from 10 to 2 collapses free-text human auditability from 88.0% to 16.5% as 83.5% of messages drift into opaque shorthand, whereas typed handoff contracts hold 100.0% auditability and 0.0% silent misreads."
+    }
+  ]
+}

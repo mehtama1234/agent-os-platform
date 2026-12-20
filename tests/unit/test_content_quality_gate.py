@@ -429,6 +429,13 @@ def test_cmu_deep_5_whys_and_conference_deck_quality_gate() -> None:
         if hits:
             violations.append(f"{doc_name}: {hits}")
 
+    for html_name in ("cmu-11768-conference-deck.html", "cmu-11768-whitepaper.html"):
+        html_path = public_dir / "exports" / html_name
+        assert html_path.is_file(), f"Missing standalone export: {html_path}"
+        hits = _find_forbidden_phrases(html_path.read_text(encoding="utf-8"), forbidden)
+        if hits:
+            violations.append(f"exports/{html_name}: {hits}")
+
     assert not violations, "ADR-277 Deep 5-Whys / Whitepaper / Deck gate violations:\n" + "\n".join(violations)
 
 
