@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>From Prompts to Proof-Carrying Agent Systems — CMU 11-768 Conference Deck</title>
-  <meta name="description" content="A First-Principles Blueprint for AI Agents (CMU 11-768 &amp; 2026 Frontier)">
+  <meta name="description" content="Plain-English First Principles for Reliable AI Agents (CMU 11-768 &amp; 2026 Frontier)">
   <style>
     :root {
       --cream: #FAF6F0;
@@ -602,7 +602,7 @@
     </div>
 
     <nav class="act-nav" aria-label="Act navigation">
-      <button type="button" class="act-btn" data-act="Act I · The Big Picture" data-jump="0" title="Jump to Act I · The Big Picture">Act I</button><button type="button" class="act-btn" data-act="Act II · The Six Fundamental Limits" data-jump="3" title="Jump to Act II · The Six Fundamental Limits">Act II</button><button type="button" class="act-btn" data-act="Act III · The Four-Plane Agent OS" data-jump="4" title="Jump to Act III · The Four-Plane Agent OS">Act III</button><button type="button" class="act-btn" data-act="Act IV · Breadth, Depth &amp; Empirical Proofs" data-jump="12" title="Jump to Act IV · Breadth, Depth &amp; Empirical Proofs">Act IV</button><button type="button" class="act-btn" data-act="Act V · Durable Strategy &amp; Takeaways" data-jump="14" title="Jump to Act V · Durable Strategy &amp; Takeaways">Act V</button>
+      <button type="button" class="act-btn" data-act="Act I · The Big Picture" data-jump="0" title="Jump to Act I · The Big Picture">Act I</button><button type="button" class="act-btn" data-act="Act II · Six Hard Limits" data-jump="3" title="Jump to Act II · Six Hard Limits">Act II</button><button type="button" class="act-btn" data-act="Act III · Four-Part Agent System" data-jump="4" title="Jump to Act III · Four-Part Agent System">Act III</button><button type="button" class="act-btn" data-act="Act IV · Breadth, Depth &amp; Code Proofs" data-jump="12" title="Jump to Act IV · Breadth, Depth &amp; Code Proofs">Act IV</button><button type="button" class="act-btn" data-act="Act V · Permanent Strategy &amp; Takeaways" data-jump="14" title="Jump to Act V · Permanent Strategy &amp; Takeaways">Act V</button>
     </nav>
 
     <div class="controls-group">
@@ -633,18 +633,18 @@
               <div class="slide-body">
                 <div class="slide-copy">
                   <h1 class="slide-title">From Prompts to Proof-Carrying Agent Systems</h1>
-                  <p class="slide-thesis">Dependable agents are not giant prompts; they are four-plane operating systems bounded by six physical, statistical, and human limits.</p>
-                  <ul class="slide-bullets"><li>An AI agent wraps a frozen model inside an observe-act-verify loop with tools, state, and hard isolation.</li><li>Single-turn chat demos hide multi-turn prefill costs, compounding errors, and human review bottlenecks.</li><li>Every reliable agent architecture separates Execution, Verification, Learning Flywheel, and Human-Agent Control.</li></ul>
+                  <p class="slide-thesis">Dependable agents are not giant prompts. They are four-part software systems built around six hard limits from physics, math, and human attention.</p>
+                  <ul class="slide-bullets"><li>A chat model only takes text in and prints text out. An agent adds a software loop: read state, run a tool, inspect the result, and repeat until a check passes.</li><li>Single-turn demos hide three production killers: repeated prompt math, multiplying step errors, and slow human code review.</li><li>Reliable systems split the job into four clear parts: Execution, Verification, Learning Loop, and Human Control.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do teams that treat agents as prompt-writing exercises hit a wall the moment real tools and multi-step workflows enter production?</p>
+                    <p>Why do teams that treat agents as prompt-writing exercises hit a wall the moment real tools and multi-step jobs enter production?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">4 Planes · 6 Limits</div>
-                    <div class="stat-label">End-to-End Agent OS</div>
+                    <div class="stat-value">4 Parts · 6 Limits</div>
+                    <div class="stat-label">Proof-Carrying Agent System</div>
                   </div>
                   <div class="visual-card visual-image-card"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="From Prompts to Proof-Carrying Agent Systems" loading="eager"><div class="visual-caption">Keynote Opening · CMU 11-768 &amp; 2026 Frontier</div></div>
                 </div>
@@ -652,7 +652,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 01</div>
-                <p>Open with the everyday picture: a base model in a chat box is a consultant sliding one sheet of paper under a door. An agent gives that consultant a desk, tools, a filing cabinet, and a test bench. Walk through the 4-plane isometric diagram to anchor the entire talk before diving into failure modes.</p>
+                <p>Open directly with the real computer difference: a chat model generates one reply with no feedback. An agent runs a multi-step loop against live files and tools. Walk through the four-part diagram to anchor the entire talk before examining why each part breaks.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -662,30 +662,30 @@
             </section>
             
 
-            <section class="slide" data-index="1" data-slide="2" data-act="Act I · The Big Picture" aria-label="Slide 2 of 16: Why Single-Turn Demos Mislead: pass@k vs. pass^k">
+            <section class="slide" data-index="1" data-slide="2" data-act="Act I · The Big Picture" aria-label="Slide 2 of 16: Working Once in Five Tries Is Not Reliability">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act I · The Big Picture</span>
-                  <span class="kicker-text">The Demo-to-Production Chasm</span>
+                  <span class="kicker-text">Why Demos Mislead</span>
                 </div>
                 <div class="slide-num">02 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Why Single-Turn Demos Mislead: pass@k vs. pass^k</h1>
-                  <p class="slide-thesis">Capability asks whether one lucky try worked (pass@k); production reliability demands that every consecutive run holds (pass^k).</p>
-                  <ul class="slide-bullets"><li>At a 70% single-run solve rate (p = 0.70), five-try capability looks comforting: pass@5 = 99.8%.</li><li>Across five consecutive production steps, reliability collapses: pass^5 = 0.70^5 = 16.8% (83.2% failure rate).</li><li>Shipping agents requires promoting changes on repeated-run pass^k stability rather than cherry-picked pass@1 peaks.</li></ul>
+                  <h1 class="slide-title">Working Once in Five Tries Is Not Reliability</h1>
+                  <p class="slide-thesis">A demo checks whether at least one try worked. Production requires every step in a row to succeed without breaking.</p>
+                  <ul class="slide-bullets"><li>Suppose an agent succeeds 7 out of 10 times on one step (p = 0.70). Across 5 tries, getting at least one win happens 99.8% of the time.</li><li>Now chain 5 steps in a row where every step must hold. Success drops to 0.70^5 = 16.8%, so 83.2% of jobs fail.</li><li>Because independent step probabilities multiply, promote agents on consecutive-run stability, never on a single lucky run.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why can an agent score 99.8% on Pass@5 during development and still fail 83% of five-step production workflows?</p>
+                    <p>Why can an agent succeed 99.8% of the time with five retries during testing and still fail 83% of five-step production jobs?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">99.8% vs. 16.8%</div>
-                    <div class="stat-label">Pass@5 Capability vs. Pass^5 Reliability (p=0.70)</div>
+                    <div class="stat-label">1-of-5 Wins vs. 5-in-a-Row Reliability (p=0.70)</div>
                   </div>
                   
     <div class="visual-card">
@@ -746,7 +746,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 02</div>
-                <p>Point directly to the divergence curve between pass@k and pass^k. Emphasize Karthik Narasimhan&#x27;s CMU 11-768 Lecture 22 lesson: benchmarks that only report pass@1 reward lucky peaks and hide run-to-run variance from operators.</p>
+                <p>Point directly to the two curves on the chart. One curve goes up toward 100% as you add retries; the other plunges toward zero as you chain steps. Cite Karthik Narasimhan&#x27;s CMU 11-768 Lecture 22: single-try benchmarks hide run-to-run variance from teams.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -756,30 +756,30 @@
             </section>
             
 
-            <section class="slide" data-index="2" data-slide="3" data-act="Act I · The Big Picture" aria-label="Slide 3 of 16: The 5-Whys Discipline: Fix the Harness Before Retraining Weights">
+            <section class="slide" data-index="2" data-slide="3" data-act="Act I · The Big Picture" aria-label="Slide 3 of 16: Ask Why Five Times: Fix the Outer Loop Before Retraining">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act I · The Big Picture</span>
-                  <span class="kicker-text">First-Principles Method · Harness vs. Weights</span>
+                  <span class="kicker-text">First-Principles Method · Outer Loop vs. Weights</span>
                 </div>
                 <div class="slide-num">03 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">The 5-Whys Discipline: Fix the Harness Before Retraining Weights</h1>
-                  <p class="slide-thesis">Climbing five Why-steps exposes whether a failure belongs to the outer software harness or requires updating model weights.</p>
-                  <ul class="slide-bullets"><li>Surface symptoms like &#x27;the model hallucinated&#x27; hide structural flaws in tool schemas, context layout, or verifier blind spots.</li><li>Outer-harness fixes ship in hours and enforce hard boundaries that neural network weights cannot guarantee alone.</li><li>Retrain weights via SFT or RL only after the harness captures clean, verified trajectories—then prune stale prompt patches on model upgrades.</li></ul>
+                  <h1 class="slide-title">Ask Why Five Times: Fix the Outer Loop Before Retraining</h1>
+                  <p class="slide-thesis">Tracing a failure down five causal steps shows whether to fix the surrounding software code or retrain the model weights.</p>
+                  <ul class="slide-bullets"><li>Saying &#x27;the model hallucinated&#x27; hides concrete bugs in tool inputs, prompt layout, or broken automated checks.</li><li>Outer-loop code changes ship in hours and enforce hard boundaries—like file checks or blocked network calls—that neural weights can never guarantee.</li><li>Retrain weights only after the outer loop logs clean, verified runs, and delete old prompt workarounds whenever a stronger base model ships.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why solve recurring agent failures in the outer harness first instead of jumping straight to retraining model weights?</p>
+                    <p>Why should teams fix recurring agent failures in the outer software loop first instead of jumping straight to retraining model weights?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">5 Rungs → 1 Limit</div>
-                    <div class="stat-label">Causal Diagnosis Before Code or Training</div>
+                    <div class="stat-value">5 Steps → 1 Limit</div>
+                    <div class="stat-label">Root-Cause Diagnosis Before Training</div>
                   </div>
                   
     <div class="visual-card">
@@ -798,7 +798,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 03</div>
-                <p>Walk the audience down the 5-Rung Why-Ladder: What changed -&gt; Why it helps (no circular buzzwords) -&gt; Which fundamental limit it hits -&gt; Everyday picture -&gt; Disproof test. Connect this to CMU 11-768 Lecture 1 and Sasha Rush&#x27;s Lecture 23.</p>
+                <p>Walk through the 5-step causal ladder: what changed in code, the direct mechanism, which hard limit it hits, what happens physically, and what test would prove the explanation wrong. Connect to CMU 11-768 Lecture 1 and Sasha Rush&#x27;s Lecture 23.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -808,23 +808,23 @@
             </section>
             
 
-            <section class="slide" data-index="3" data-slide="4" data-act="Act II · The Six Fundamental Limits" aria-label="Slide 4 of 16: Six Fundamental Limits Behind Every Agent Failure">
+            <section class="slide" data-index="3" data-slide="4" data-act="Act II · Six Hard Limits" aria-label="Slide 4 of 16: Six Hard Limits Behind Every Agent Failure">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act II · The Six Fundamental Limits</span>
-                  <span class="kicker-text">Root-Cause Taxonomy</span>
+                  <span class="act-pill">Act II · Six Hard Limits</span>
+                  <span class="kicker-text">Root-Cause Map</span>
                 </div>
                 <div class="slide-num">04 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Six Fundamental Limits Behind Every Agent Failure</h1>
-                  <p class="slide-thesis">Every recurring agent failure bottoms out in one of six limits from physics, probability, formal languages, or human cognition.</p>
-                  <ul class="slide-bullets"><li>waiting_or_movement &amp; boundary_constraint: KV-cache prefill recomputation, GPU stragglers, prompt-injection porousness, and many-to-one detokenization.</li><li>incentive_or_proxy_gap &amp; sample_support: rubber-stamp judges, false-positive verifier ceilings, imitation drift, and 5x rerun local-optima traps.</li><li>information &amp; feedback_or_delay: parallel-writer collisions, private protocol drift, 1-bit late rewards, and human comprehension debt.</li></ul>
+                  <h1 class="slide-title">Six Hard Limits Behind Every Agent Failure</h1>
+                  <p class="slide-thesis">Every recurring agent failure bottoms out in one of six limits from compute time, memory, probability, counting, or human attention.</p>
+                  <ul class="slide-bullets"><li>Time and hard walls (waiting_or_movement, boundary_constraint): redoing prompt math, waiting on slow workers, mixed instruction/data streams, and lossy text re-splitting.</li><li>Bad scores and narrow samples (incentive_or_proxy_gap, sample_support): lazy rubber-stamp graders, false-pass ceilings, and retrying one broken guess five times.</li><li>Missing facts and late signals (information, feedback_or_delay): parallel writers clashing on shared files, unreadable agent shorthand, late 1-bit scores, and human review backlogs.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does no larger base model repeal these six limits, even as single-turn reasoning scores keep rising?</p>
+                    <p>Why does no larger base model repeal these six limits, even as single-turn coding and math scores keep climbing?</p>
                   </div>
                 </div>
 
@@ -844,7 +844,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 04</div>
-                <p>Show how all 23 technical lectures and 27 frontier open problems map cleanly onto these 6 limits. When an engineering team names the exact limit, the right systems fix becomes obvious.</p>
+                <p>Show how all 23 CMU 11-768 lectures and 27 open problems map cleanly onto these 6 hard limits. Once a team names the exact limit, the engineering fix stops being guesswork.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -854,38 +854,38 @@
             </section>
             
 
-            <section class="slide" data-index="4" data-slide="5" data-act="Act III · The Four-Plane Agent OS" aria-label="Slide 5 of 16: Progressive Skills &amp; Ephemeral Sandboxes Outside the Prompt">
+            <section class="slide" data-index="4" data-slide="5" data-act="Act III · Four-Part Agent System" aria-label="Slide 5 of 16: Load Tool Manuals on Demand &amp; Enforce Safety Outside the Prompt">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · The Four-Plane Agent OS</span>
-                  <span class="kicker-text">Plane 1 · Execution Harness &amp; Isolation</span>
+                  <span class="act-pill">Act III · Four-Part Agent System</span>
+                  <span class="kicker-text">Part 1 · Execution &amp; Hard Isolation</span>
                 </div>
                 <div class="slide-num">05 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Progressive Skills &amp; Ephemeral Sandboxes Outside the Prompt</h1>
-                  <p class="slide-thesis">Prompt text cannot enforce security boundaries, and dumping every manual into turn 1 dilutes attention and burns budget.</p>
-                  <ul class="slide-bullets"><li>Progressive-disclosure SKILL.md catalogs keep compact YAML headers in turn 1 and load guides on demand, cutting 20-skill prompt bloat by 89.6%.</li><li>Skills still require regression audits: CMU 11-768 Lecture 4 (SkillsBench) showed injected skills hurt on 13 of 87 tasks.</li><li>Grammar masks stop syntax crashes, never attacks; ephemeral MicroVMs, least-privilege proxies, and runtime monitors cut escape rates from 38.0% to 1.5%.</li></ul>
+                  <h1 class="slide-title">Load Tool Manuals on Demand &amp; Enforce Safety Outside the Prompt</h1>
+                  <p class="slide-thesis">Prompt text cannot stop hostile data from hijacking tool calls, and dumping 20 manuals into turn 1 wastes tokens and weakens focus.</p>
+                  <ul class="slide-bullets"><li>Keep only short titles in turn 1 and load full SKILL.md manuals only when needed, cutting 20-skill prompt size by 89.6% (lab03).</li><li>Test every added skill against real tasks: CMU 11-768 Lecture 4 (SkillsBench) found added skill text hurt solve rates on 13 of 87 tasks.</li><li>JSON format rules stop syntax crashes, never attacks. Disposable containers, narrow key proxies, and runtime checks cut attack escapes from 38.0% to 1.5%.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do strict JSON grammar masks and polite system-prompt warnings fail against indirect prompt injection?</p>
+                    <p>Why do strict JSON format rules and polite system-prompt warnings fail against hostile instructions hidden inside webpages or files?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">38.0% → 1.5%</div>
-                    <div class="stat-label">Injection Escape Drop Under Defense-in-Depth</div>
+                    <div class="stat-label">Attack Escape Drop With Outside Isolation</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane1-harness-sandbox-25d.jpg" alt="Progressive Skills &amp; Ephemeral Sandboxes Outside the Prompt" loading="eager"><div class="visual-caption">Plane 1 · Execution Harness &amp; Isolation</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane1-harness-sandbox-25d.jpg" alt="Load Tool Manuals on Demand &amp; Enforce Safety Outside the Prompt" loading="eager"><div class="visual-caption">Part 1 · Execution &amp; Hard Isolation</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 05</div>
-                <p>Highlight the kitchen counter analogy: keep the open flame inside a metal hood (sandbox + credential proxy), not behind a sticky note asking the cook to be careful. Cite lab01, lab03, lab07, and CMU 11-768 Lectures 2, 4, and 13.</p>
+                <p>Explain the real mechanism directly: the model reads system rules and untrusted webpage text in the exact same token stream. There is no hardware wall inside the prompt. Real safety lives outside the model in disposable containers and narrow credential proxies. Cite lab01, lab03, lab07, and Lectures 2, 4, 13.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -895,30 +895,30 @@
             </section>
             
 
-            <section class="slide" data-index="5" data-slide="6" data-act="Act III · The Four-Plane Agent OS" aria-label="Slide 6 of 16: Immutable KV-Cache Prefix &amp; Prefix-Safe Compaction">
+            <section class="slide" data-index="5" data-slide="6" data-act="Act III · Four-Part Agent System" aria-label="Slide 6 of 16: Never Change the Top of the Prompt">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · The Four-Plane Agent OS</span>
-                  <span class="kicker-text">Plane 1 · Prefill Economics</span>
+                  <span class="act-pill">Act III · Four-Part Agent System</span>
+                  <span class="kicker-text">Part 1 · Prompt Math &amp; Memory Cost</span>
                 </div>
                 <div class="slide-num">06 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Immutable KV-Cache Prefix &amp; Prefix-Safe Compaction</h1>
-                  <p class="slide-thesis">Mutating a single token near line 1 invalidates the entire GPU KV-cache and forces quadratic prefill recomputation across every turn.</p>
-                  <ul class="slide-bullets"><li>Every turn replays the full prompt prefix; moving timestamps and live counters to the append-only tail preserves KV-cache hits.</li><li>In labs/lab02, keeping an immutable leading prefix drops multi-turn token cost from 245k uncached tokens to 37.8k cached tokens (84.6% savings).</li><li>When trajectories exceed context budgets (e.g., COMPACT_THRESHOLD=6000 in Assignment 1), compact middle turns while pinning system rules verbatim.</li></ul>
+                  <h1 class="slide-title">Never Change the Top of the Prompt</h1>
+                  <p class="slide-thesis">The computer saves its math for every word from line 1 onward. Changing one number near the top forces it to redo all math after it.</p>
+                  <ul class="slide-bullets"><li>Every new turn replays the entire conversation from line 1. Moving clocks, counters, and live tool state to the bottom keeps saved prefix math valid.</li><li>In labs/lab02, freezing line 1 onward cuts a multi-turn run from 245k recomputed tokens to 37.8k cached tokens—84.6% less work (over 6x cheaper).</li><li>When runs grow too long (COMPACT_THRESHOLD=6000 in Assignment 1), summarize middle turns while keeping the top rules byte-for-byte identical.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does editing one timestamp or counter near the top of an agent prompt multiply token cost across a 30-turn run?</p>
+                    <p>Why does updating one timestamp or step counter near line 1 multiply compute cost by more than 6x across a 30-turn run?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">84.6% Savings</div>
-                    <div class="stat-label">245k Broken-Prefix vs. 37.8k Cached Tokens</div>
+                    <div class="stat-value">84.6% Less Work</div>
+                    <div class="stat-label">245k Broken-Top vs. 37.8k Frozen-Top Tokens</div>
                   </div>
                   
     <div class="visual-card">
@@ -946,7 +946,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 06</div>
-                <p>Walk through the KV-cache chart comparing broken-prefix quadratic growth against append-only cached prefill. Note that this is Durable Law #1—it is rooted in transformer attention and memory bandwidth, not model intelligence.</p>
+                <p>Walk through the two curves on the chart: quadratic rework when line 1 mutates versus flat reuse when the top stays frozen. This is Permanent Law #1—it comes directly from how attention math and GPU memory work, not model quality.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -956,38 +956,38 @@
             </section>
             
 
-            <section class="slide" data-index="6" data-slide="7" data-act="Act III · The Four-Plane Agent OS" aria-label="Slide 7 of 16: Harbor Containerized Verifiers &amp; Mutation-Tested Graders">
+            <section class="slide" data-index="6" data-slide="7" data-act="Act III · Four-Part Agent System" aria-label="Slide 7 of 16: Isolate Grading Containers &amp; Attack Your Own Checker With Cheats">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · The Four-Plane Agent OS</span>
-                  <span class="kicker-text">Plane 2 · Verification &amp; Containerized Evals</span>
+                  <span class="act-pill">Act III · Four-Part Agent System</span>
+                  <span class="kicker-text">Part 2 · Verification &amp; Cheat Testing</span>
                 </div>
                 <div class="slide-num">07 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Harbor Containerized Verifiers &amp; Mutation-Tested Graders</h1>
-                  <p class="slide-thesis">An automated grader is software that can be gamed; test the verifier itself with oracle runs and deliberate cheats inside isolated containers.</p>
-                  <ul class="slide-bullets"><li>Harbor tasks run inside isolated containers with deterministic checks (such as plot.py and plotted_values.json) separated from the agent workspace.</li><li>Every benchmark task requires an oracle solve.sh proving reward 1.0 before any agent is evaluated against it.</li><li>Mutation tests (forgery, hardcoded, illegible, sum_crates) require both a rejected mutant (reward 0.0) and a broken passing mutant (reward 1.0) to expose verifier gaps.</li></ul>
+                  <h1 class="slide-title">Isolate Grading Containers &amp; Attack Your Own Checker With Cheats</h1>
+                  <p class="slide-thesis">Every automated grader is code with blind spots. Run checks in isolated containers and test the grader itself with deliberate cheats.</p>
+                  <ul class="slide-bullets"><li>Harbor tasks run inside isolated containers so the agent cannot read grading scripts, checking exact outputs like plot.py and plotted_values.json.</li><li>Before testing any agent, run a known-good reference script (solve.sh) and prove it scores 1.0.</li><li>Inject deliberate cheats (forgery, hardcoded, illegible, sum_crates) to prove both halves: a caught cheat scoring 0.0 and a broken output still slipping past at 1.0.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do public coding and visualization benchmarks stop measuring real capability once agents can inspect tests or exploit grader shortcuts?</p>
+                    <p>Why do public coding and chart benchmarks stop measuring real skill the moment agents can inspect tests or exploit grader shortcuts?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">Oracle 1.0 · Mutant 0.0</div>
-                    <div class="stat-label">Harbor Deterministic Verifier Contract</div>
+                    <div class="stat-value">Ref 1.0 · Cheat 0.0</div>
+                    <div class="stat-label">Isolated Container Verification Rule</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Harbor Containerized Verifiers &amp; Mutation-Tested Graders" loading="eager"><div class="visual-caption">Plane 2 · Verification &amp; Containerized Evals</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Isolate Grading Containers &amp; Attack Your Own Checker With Cheats" loading="eager"><div class="visual-caption">Part 2 · Verification &amp; Cheat Testing</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 07</div>
-                <p>Connect directly to CMU 11-768 Assignment 2: students do not just run evals—they adversarially stress-test their own verifiers with deliberate mutants so reward hacking is caught before training or deployment.</p>
+                <p>Connect directly to CMU 11-768 Assignment 2: students do not just run tests—they build deliberate fake answers to expose where their own checker still fails, catching reward gaming before training or shipping.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -997,30 +997,30 @@
             </section>
             
 
-            <section class="slide" data-index="7" data-slide="8" data-act="Act III · The Four-Plane Agent OS" aria-label="Slide 8 of 16: Macro-MCC Judge Calibration &amp; Bayes False-Positive Ceilings">
+            <section class="slide" data-index="7" data-slide="8" data-act="Act III · Four-Part Agent System" aria-label="Slide 8 of 16: Check Both False Passes and False Fails">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · The Four-Plane Agent OS</span>
-                  <span class="kicker-text">Plane 2 · Judge Calibration &amp; Verifier Ceilings</span>
+                  <span class="act-pill">Act III · Four-Part Agent System</span>
+                  <span class="kicker-text">Part 2 · Balanced Grader Audits</span>
                 </div>
                 <div class="slide-num">08 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Macro-MCC Judge Calibration &amp; Bayes False-Positive Ceilings</h1>
-                  <p class="slide-thesis">Raw accuracy flatters blind rubber-stamp judges, and even a 15% critic false-positive rate puts a hard ceiling on test-time search.</p>
-                  <ul class="slide-bullets"><li>On imbalanced error classes (lab07), a constant rubber-stamp judge scores 78.2% accuracy while earning exactly 0.000 on Macro-MCC.</li><li>Assignment 2 calibrates Qwen3-VL-30B-A3B-Instruct-FP8 strictly by per-family MCC and Macro-MCC across adversarial out-of-distribution runs.</li><li>In lab08 (Lecture 20), oracle Pass@64 reaches 1.000, yet a critic with a 15% false-positive rate caps selected accuracy at 0.600.</li></ul>
+                  <h1 class="slide-title">Check Both False Passes and False Fails</h1>
+                  <p class="slide-thesis">If 80% of answers are good, a lazy grader that stamps &#x27;pass&#x27; on everything gets 80% accuracy while missing every single bug.</p>
+                  <ul class="slide-bullets"><li>In labs/lab07, a blind rubber-stamp grader scores 78.2% raw accuracy while earning 0.000 when scored on both false passes and false fails (Macro-MCC).</li><li>Assignment 2 audits Qwen3-VL-30B-A3B-Instruct-FP8 strictly by balanced per-error correlation across hard out-of-distribution chart runs.</li><li>In labs/lab08 (Lecture 20), 64 tries contain a right answer 100% of the time, yet a 15% false-pass grader caps picked accuracy at 60.0%.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does drawing 64 candidate rollouts plateau at 0.600 far below oracle Pass@64 whenever the critic has a 15% false-positive rate?</p>
+                    <p>Why does generating 64 candidate answers still plateau at 60.0% accuracy whenever your automated grader has a 15% false-pass rate?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">78.2% Acc = 0.000 MCC</div>
-                    <div class="stat-label">Rubber-Stamp Judge Trap vs. 0.600 Critic Ceiling</div>
+                    <div class="stat-value">78.2% Acc = 0.000</div>
+                    <div class="stat-label">Lazy Grader Score vs. 60% False-Pass Ceiling</div>
                   </div>
                   
     <div class="visual-card">
@@ -1067,7 +1067,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 08</div>
-                <p>Explain Bayes&#x27; rule simply: when you draw 64 candidates, wrong candidates outnumber right ones early or compete closely, so a 15% false-positive rate floods the top-ranked slot with plausible-looking failures.</p>
+                <p>Walk through the simple counting math: out of 64 tries, if 1 is right and 63 are wrong, a 15% false-pass rate lets roughly 9 wrong answers pass. Picking among all passed answers then selects a wrong answer most of the time.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1077,38 +1077,38 @@
             </section>
             
 
-            <section class="slide" data-index="8" data-slide="9" data-act="Act III · The Four-Plane Agent OS" aria-label="Slide 9 of 16: ScottyRL TITO Token-Space Highway &amp; Fast-Loop GEPA Evolution">
+            <section class="slide" data-index="8" data-slide="9" data-act="Act III · Four-Part Agent System" aria-label="Slide 9 of 16: Save Exact Number Codes, Not Plain Text, &amp; Edit Traces First">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · The Four-Plane Agent OS</span>
-                  <span class="kicker-text">Plane 3 · Learning Flywheel &amp; Token Lineage</span>
+                  <span class="act-pill">Act III · Four-Part Agent System</span>
+                  <span class="kicker-text">Part 3 · Learning Loop &amp; Exact Token Codes</span>
                 </div>
                 <div class="slide-num">09 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">ScottyRL TITO Token-Space Highway &amp; Fast-Loop GEPA Evolution</h1>
-                  <p class="slide-thesis">Text round-trips silently corrupt RL logprobs; transport exact token IDs (TITO) for weight updates and use trace reflection for fast pipeline fixes.</p>
-                  <ul class="slide-bullets"><li>Detokenization is many-to-one: logging strings and re-tokenizing during training shifts token boundaries and breaks off-policy logprob parity.</li><li>Token-In, Token-Out (TITO) sequence-extension stitching and prefix trees (AReaL-DTA) merge shared turn prefixes for 7.15x token savings (lab06).</li><li>Before burning GPUs on 1-bit scalar RL, trace-guided reflective evolution (GEPA Pareto frontiers) diagnoses exact failing steps with 16x fewer rollouts.</li></ul>
+                  <h1 class="slide-title">Save Exact Number Codes, Not Plain Text, &amp; Edit Traces First</h1>
+                  <p class="slide-thesis">Turning model number codes into text and back splits words in different places, so training grades a different action than the model took.</p>
+                  <ul class="slide-bullets"><li>Text conversion is many-to-one: logging plain chat text and re-splitting it during training shifts token boundaries and corrupts gradient math.</li><li>Passing exact token codes and probabilities straight to the trainer (TITO) and merging shared turn prefixes cuts training tokens by 7.15x (lab06).</li><li>Before spending GPU hours on 1-bit pass/fail training, reading failure traces and editing broken steps directly (GEPA) needs 16x fewer tries.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does re-tokenizing chat transcripts between sampling and training create silent logprob mismatches that corrupt RL updates?</p>
+                    <p>Why does converting model outputs to plain text and re-tokenizing them before reinforcement learning silently corrupt weight updates?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">7.15× · 16×</div>
-                    <div class="stat-label">TITO Stitching Savings · GEPA Rollout Reduction</div>
+                    <div class="stat-label">Prefix Stitching Savings · Trace-Edit Rollout Cut</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane3-scottyrl-flywheel-25d.jpg" alt="ScottyRL TITO Token-Space Highway &amp; Fast-Loop GEPA Evolution" loading="eager"><div class="visual-caption">Plane 3 · Learning Flywheel &amp; Token Lineage</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane3-scottyrl-flywheel-25d.jpg" alt="Save Exact Number Codes, Not Plain Text, &amp; Edit Traces First" loading="eager"><div class="visual-caption">Part 3 · Learning Loop &amp; Exact Token Codes</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 09</div>
-                <p>Use the two-speed flywheel framing: GEPA reflective evolution is the fast outer loop for multi-stage prompts/workflows; ScottyRL TITO is the slow inner loop that bakes verified behavior into weights without detokenization drift.</p>
+                <p>Explain the two-speed loop cleanly: trace-guided step editing fixes multi-step pipelines fast with 16x fewer runs; exact token-code training bakes verified behavior into model weights without re-splitting errors.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1118,30 +1118,30 @@
             </section>
             
 
-            <section class="slide" data-index="9" data-slide="10" data-act="Act III · The Four-Plane Agent OS" aria-label="Slide 10 of 16: Bounded-Staleness Async GRPO &amp; Escaping the 5× Rerun Trap">
+            <section class="slide" data-index="9" data-slide="10" data-act="Act III · Four-Part Agent System" aria-label="Slide 10 of 16: Stop Waiting on Slow Workers &amp; Break the 5× Rerun Trap">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · The Four-Plane Agent OS</span>
-                  <span class="kicker-text">Plane 3 · Async RL Systems &amp; Exploration</span>
+                  <span class="act-pill">Act III · Four-Part Agent System</span>
+                  <span class="kicker-text">Part 3 · Parallel Workers &amp; Breaking Stuck Retries</span>
                 </div>
                 <div class="slide-num">10 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Bounded-Staleness Async GRPO &amp; Escaping the 5× Rerun Trap</h1>
-                  <p class="slide-thesis">Synchronous RL starves GPUs behind stragglers, while unguarded test-time loops anchor on broken hypotheses instead of pivoting.</p>
-                  <ul class="slide-bullets"><li>Subtracting group baselines (Dr.GRPO G=2, G=8 vs. REINFORCE G=1) removes task-difficulty noise from sparse pass/fail episodes.</li><li>Async producer-consumer queues lift GPU utilization from ~29% under sync stragglers to &gt;90%, stabilized by staleness importance weighting (stale4_iw vs. stale4_noiw).</li><li>At test time, the Anti-Rerun Pivot Guard (ADR-265) breaks the 5x Rerun Trap by forcing a fresh-context pivot to a new hypothesis family.</li></ul>
+                  <h1 class="slide-title">Stop Waiting on Slow Workers &amp; Break the 5× Rerun Trap</h1>
+                  <p class="slide-thesis">Making fast workers sit idle for one slow task wastes 70% of GPU time, while keeping a broken first guess in context traps retries.</p>
+                  <ul class="slide-bullets"><li>Subtracting the group average score (G=2 or G=8 vs. G=1) removes task-difficulty noise on sparse pass/fail runs.</li><li>A bounded worker queue lifts GPU use from 29% to over 90%, while capping version lag (&lt;= 4) and re-weighting older tries (stale4_iw vs. stale4_noiw) prevents drift.</li><li>At test time, the Anti-Rerun Pivot Guard (ADR-265) clears repeated failed tries and forces a fresh start on a distinct approach.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do synchronous RL loops leave ~70% of GPUs idle, and why does staleness importance weighting matter when workers run asynchronously?</p>
+                    <p>Why do synchronous training loops leave ~70% of GPUs idle, and why does training on very old tries destabilize model updates?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">29% → &gt;90% GPU</div>
-                    <div class="stat-label">Async Producer-Consumer GRPO Utilization</div>
+                    <div class="stat-label">Non-Blocking Queue With Capped Version Lag</div>
                   </div>
                   
     <div class="visual-card">
@@ -1170,7 +1170,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 10</div>
-                <p>Contrast sync barrier stalls with bounded asyncio.Queue backpressure from Assignment 3. Then connect training-time sample support to test-time sample support: without forced fresh-context pivots, agents keep tweaking their first wrong idea.</p>
+                <p>Contrast waiting for the slowest 40-turn episode against running a bounded asyncio.Queue from Assignment 3. Then connect training sample diversity to test-time diversity: without clearing stale failed context, agents spend 5x retries polishing their first wrong guess.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1180,38 +1180,38 @@
             </section>
             
 
-            <section class="slide" data-index="10" data-slide="11" data-act="Act III · The Four-Plane Agent OS" aria-label="Slide 11 of 16: (Im)Paired Programming, Comprehension Debt &amp; Appropriate Reliance">
+            <section class="slide" data-index="10" data-slide="11" data-act="Act III · Four-Part Agent System" aria-label="Slide 11 of 16: Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · The Four-Plane Agent OS</span>
-                  <span class="kicker-text">Plane 4 · Human-Agent Collaboration &amp; Trust</span>
+                  <span class="act-pill">Act III · Four-Part Agent System</span>
+                  <span class="kicker-text">Part 4 · Human Review &amp; Understanding</span>
                 </div>
                 <div class="slide-num">11 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">(Im)Paired Programming, Comprehension Debt &amp; Appropriate Reliance</h1>
-                  <p class="slide-thesis">Generation is cheap and human review is slow; full one-shot delegation speeds up a single ticket while hollowing out team understanding.</p>
-                  <ul class="slide-bullets"><li>Generation-Verification Asymmetry (lab08): raising agent volume to 40 bloated PRs/day creates a 31 PR/day unreviewed backlog.</li><li>Valerie Chen&#x27;s Lecture 19 ((Im)Paired Programming, arXiv:2607.26375) shows Completion != Collaboration: passive review builds comprehension debt.</li><li>Decision-theoretic delegation (act_silently vs. ask_user vs. do_nothing) plus small proof-carrying diffs and time-travel replay build calibrated reliance.</li></ul>
+                  <h1 class="slide-title">Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt</h1>
+                  <p class="slide-thesis">Generating code takes seconds while human review takes an hour. Full one-shot handoffs speed up one ticket while hollowing out team knowledge.</p>
+                  <ul class="slide-bullets"><li>In labs/lab08, raising agent output to 40 large pull requests per day leaves 31 pull requests per day sitting unreviewed.</li><li>Valerie Chen&#x27;s Lecture 19 ((Im)Paired Programming, arXiv:2607.26375) shows closing a ticket without human mental engagement creates comprehension debt.</li><li>Weigh stakes and uncertainty across three actions (act silently, ask the human, or stop), and attach small diffs, check outputs, and replay logs.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why can full one-shot coding automation speed up a single ticket while slowing down a team&#x27;s long-term ownership of its codebase?</p>
+                    <p>Why can handing entire coding tickets to an agent speed up today&#x27;s merge while slowing down a team&#x27;s ability to debug next month&#x27;s outage?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">40 PRs → 31 Backlog</div>
-                    <div class="stat-label">Generation–Verification Asymmetry Bottleneck</div>
+                    <div class="stat-label">Daily Generation vs. Human Review Speed</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane4-human-trust-25d.jpg" alt="(Im)Paired Programming, Comprehension Debt &amp; Appropriate Reliance" loading="eager"><div class="visual-caption">Plane 4 · Human-Agent Collaboration &amp; Trust</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane4-human-trust-25d.jpg" alt="Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt" loading="eager"><div class="visual-caption">Part 4 · Human Review &amp; Understanding</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 11</div>
-                <p>Emphasize that trust is not about making the agent sound polished. Cite Karthik Narasimhan (L22), Valerie Chen (L19), and Zora Wang (L17): trustworthy systems expose uncertainty, attach proof bundles, and keep the human mentally in the driver&#x27;s seat.</p>
+                <p>Make the human limit unmistakable. Cite Valerie Chen (L19), Zora Wang (L17), and Karthik Narasimhan (L22): trust does not come from confident prose. It comes from small reviewable diffs, attached proof outputs, and keeping humans mentally active in design.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1221,30 +1221,30 @@
             </section>
             
 
-            <section class="slide" data-index="11" data-slide="12" data-act="Act III · The Four-Plane Agent OS" aria-label="Slide 12 of 16: Single-Writer / Multi-Reader &amp; Dual-Ledger Swarm Control">
+            <section class="slide" data-index="11" data-slide="12" data-act="Act III · Four-Part Agent System" aria-label="Slide 12 of 16: One Writer, Many Readers &amp; Two Progress Lists">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · The Four-Plane Agent OS</span>
-                  <span class="kicker-text">Plane 4 · Multi-Agent Coordination Topology</span>
+                  <span class="act-pill">Act III · Four-Part Agent System</span>
+                  <span class="kicker-text">Part 4 · Multi-Agent Coordination</span>
                 </div>
                 <div class="slide-num">12 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Single-Writer / Multi-Reader &amp; Dual-Ledger Swarm Control</h1>
-                  <p class="slide-thesis">Parallel agents editing shared state collide and drift into private shorthand; fan out reads, serialize writes, and track stalls in two ledgers.</p>
-                  <ul class="slide-bullets"><li>CMU 11-768 Lecture 18 shows agents pressed by tight turn budgets invent opaque private codes and let persuasive bluffs outvote quiet facts.</li><li>Single-Writer / Multi-Reader topology (ADR-266) dispatches parallel read-only scouts while one accountable writer mutates shared state under typed contracts.</li><li>Dual-Ledger Orchestration pairs an outer-loop Task Ledger (facts and plan) with an inner-loop Progress Ledger stall counter that forces replanning.</li></ul>
+                  <h1 class="slide-title">One Writer, Many Readers &amp; Two Progress Lists</h1>
+                  <p class="slide-thesis">Parallel agents editing the same files write conflicting designs and drift into private shorthand. Fan out reads, serialize writes, and count stalls.</p>
+                  <ul class="slide-bullets"><li>CMU 11-768 Lecture 18 shows agents under tight turn limits invent opaque shorthand humans cannot read, and confident bluffs outvote quiet facts.</li><li>One Writer / Many Readers (ADR-266) runs read-only workers in parallel to gather facts, while one accountable writer applies all edits via typed handoffs.</li><li>Two separate lists prevent polite infinite loops: a Task Ledger holds facts and plans, while a Progress Ledger counts stalls and forces replanning.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do two parallel coding agents editing the same codebase often produce incompatible designs even when each sub-task looks right in isolation?</p>
+                    <p>Why do two parallel coding agents editing the same repository often produce broken combined code even when each change passes its own local test?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">1 Writer · N Readers</div>
-                    <div class="stat-label">Auditable Dual-Ledger Swarm Topology</div>
+                    <div class="stat-label">Auditable Multi-Agent Control Rule</div>
                   </div>
                   
     <div class="visual-card">
@@ -1291,7 +1291,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 12</div>
-                <p>Walk through the failure modes of uncoordinated multi-agent swarms: merge conflicts, silent architectural divergence, and polite infinite loops. Show how Single-Writer + Dual-Ledger solves both information and feedback_or_delay limits.</p>
+                <p>Explain the exact information limit: parallel writers cannot see each other&#x27;s in-flight design choices. Separating parallel read-only fact gathering from a single serialized writer eliminates silent clashes while the stall counter breaks loops.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1301,10 +1301,10 @@
             </section>
             
 
-            <section class="slide" data-index="12" data-slide="13" data-act="Act IV · Breadth, Depth &amp; Empirical Proofs" aria-label="Slide 13 of 16: 9 Pillars, 27 Open Problems, 81 Solution Approaches">
+            <section class="slide" data-index="12" data-slide="13" data-act="Act IV · Breadth, Depth &amp; Code Proofs" aria-label="Slide 13 of 16: 9 Pillars, 27 Open Problems, 81 Concrete Approaches">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act IV · Breadth, Depth &amp; Empirical Proofs</span>
+                  <span class="act-pill">Act IV · Breadth, Depth &amp; Code Proofs</span>
                   <span class="kicker-text">2026 Frontier Research Map</span>
                 </div>
                 <div class="slide-num">13 / 16</div>
@@ -1312,19 +1312,19 @@
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">9 Pillars, 27 Open Problems, 81 Solution Approaches</h1>
-                  <p class="slide-thesis">Mapping the entire agent landscape by plane and fundamental limit turns scattered papers into a navigable engineering blueprint.</p>
-                  <ul class="slide-bullets"><li>Plane 1 (Pillars 1–3): Context/KV economics, sandboxed tools &amp; contextual integrity, and Single-Writer/Dual-Ledger multi-agent topologies.</li><li>Plane 2 (Pillars 4–5): Pass^k &amp; Macro-MCC verifier cages, process-supervised tree search, stage gates, and escaping the 5x Rerun Trap.</li><li>Planes 3–4 (Pillars 6–9): GEPA + TITO async RLVR, Sense-to-Silicon hardware envelopes, comprehension debt, and auditable handoff contracts.</li></ul>
+                  <h1 class="slide-title">9 Pillars, 27 Open Problems, 81 Concrete Approaches</h1>
+                  <p class="slide-thesis">Sorting 81 frontier techniques by system part and hard limit turns scattered papers into a practical engineering map.</p>
+                  <ul class="slide-bullets"><li>Part 1 (Pillars 1–3): Frozen prompt tops, combined keyword+meaning search, isolated execution boxes, and one-writer multi-agent control.</li><li>Part 2 (Pillars 4–5): Consecutive-run checks, balanced grader audits, isolated test cages, step-level checks, and forced fresh-context pivots.</li><li>Parts 3–4 (Pillars 6–9): Trace-guided edits, exact token-code async training, pruning old patches, stopping comprehension debt, and typed handoffs.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does organizing 81 frontier techniques by fundamental limit prevent teams from adopting shiny patches that fail in production?</p>
+                    <p>Why does grouping 81 frontier techniques by hard limit prevent teams from adopting flashy patches that break under real workloads?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">9 · 27 · 81</div>
-                    <div class="stat-label">Pillars · Open Problems · Solution Approaches</div>
+                    <div class="stat-label">Pillars · Open Problems · Approaches</div>
                   </div>
                   
     <div class="visual-card">
@@ -1337,7 +1337,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 13</div>
-                <p>Briefly tour all 9 pillars of sota-research-map.json, noting that every subtopic carries a Deep-Why question, a fundamental limit, explicit failure modes, and concrete platform controls.</p>
+                <p>Tour the 9 pillars in sota-research-map.json briefly. Every open problem links a real failure mechanism to one of the six hard limits and a concrete engineering control.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1347,10 +1347,10 @@
             </section>
             
 
-            <section class="slide" data-index="13" data-slide="14" data-act="Act IV · Breadth, Depth &amp; Empirical Proofs" aria-label="Slide 14 of 16: Four Empirical Proofs: Assignments 1–3 &amp; Half-Semester Research">
+            <section class="slide" data-index="13" data-slide="14" data-act="Act IV · Breadth, Depth &amp; Code Proofs" aria-label="Slide 14 of 16: Four Code Proofs: Assignments 1–3 &amp; Half-Semester Research">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act IV · Breadth, Depth &amp; Empirical Proofs</span>
+                  <span class="act-pill">Act IV · Breadth, Depth &amp; Code Proofs</span>
                   <span class="kicker-text">Hands-On Verification · CMU 11-768</span>
                 </div>
                 <div class="slide-num">14 / 16</div>
@@ -1358,27 +1358,27 @@
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Four Empirical Proofs: Assignments 1–3 &amp; Half-Semester Research</h1>
-                  <p class="slide-thesis">Every plane of the Agent OS is verified end-to-end in runnable code across CMU 11-768&#x27;s four course deliverables.</p>
-                  <ul class="slide-bullets"><li>A1 Harness (10%): Shared ReAct loop, progressive skills, prefix compaction (COMPACT_THRESHOLD=6000 on django__django-15368), and 4-way Chess Observation A/B.</li><li>A2 Eval (15%): Macro-MCC calibration on Qwen3-VL-30B-A3B-Instruct-FP8, 5 adversarial OOD tasks, 5 Harbor containers, oracle solve.sh, and mutation tests.</li><li>A3 ScottyRL (15%) &amp; Research Project (50%): TITO stitching, REINFORCE vs. GRPO vs. AsyncGRPO (stale4_iw/noiw) on Qwen3.5-4B LoRA, plus open-problem team research.</li></ul>
+                  <h1 class="slide-title">Four Code Proofs: Assignments 1–3 &amp; Half-Semester Research</h1>
+                  <p class="slide-thesis">Every part of this four-part system is built and measured in runnable code across CMU 11-768&#x27;s four graded deliverables.</p>
+                  <ul class="slide-bullets"><li>A1 Execution Loop (10%): Shared observe-act loop, on-demand skills, middle-turn compaction (COMPACT_THRESHOLD=6000 on django__django-15368), and 4-way chess input A/B.</li><li>A2 Verification (15%): Balanced grader audit on Qwen3-VL-30B-A3B-Instruct-FP8, 5 out-of-distribution chart tasks, 5 Harbor containers, solve.sh, and cheat tests.</li><li>A3 Training (15%) &amp; Research (50%): Exact token-code stitching, G=1 vs. G=2/G=8, non-blocking queue (stale4_iw/noiw) on Qwen3.5-4B LoRA, plus open-problem team research.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does implementing compaction, mutation-tested verifiers, and async TITO RL from scratch reveal failure modes that high-level APIs hide?</p>
+                    <p>Why does building compaction, cheat-tested graders, and exact-token async training from scratch expose bugs that wrapper APIs hide?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">10% · 15% · 15% · 50%</div>
-                    <div class="stat-label">A1 Harness · A2 Eval · A3 ScottyRL · Research</div>
+                    <div class="stat-label">A1 Loop · A2 Eval · A3 Training · Research</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Four Empirical Proofs: Assignments 1–3 &amp; Half-Semester Research" loading="eager"><div class="visual-caption">Hands-On Verification · CMU 11-768</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Four Code Proofs: Assignments 1–3 &amp; Half-Semester Research" loading="eager"><div class="visual-caption">Hands-On Verification · CMU 11-768</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 14</div>
-                <p>Ground the talk in concrete code artifacts from the four CMU 11-768 assignments. Remind the audience that every metric cited in this keynote traces back to pinned specs and deterministic zero-GPU verification labs.</p>
+                <p>Ground every claim in runnable course deliverables. Remind the audience that every number on these slides comes from pinned course specs and deterministic zero-GPU verification labs.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1388,20 +1388,20 @@
             </section>
             
 
-            <section class="slide" data-index="14" data-slide="15" data-act="Act V · Durable Strategy &amp; Takeaways" aria-label="Slide 15 of 16: Durable Engineering Laws vs. Temporary Harness Patches">
+            <section class="slide" data-index="14" data-slide="15" data-act="Act V · Permanent Strategy &amp; Takeaways" aria-label="Slide 15 of 16: Permanent Laws vs. Temporary Prompt Patches">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act V · Durable Strategy &amp; Takeaways</span>
-                  <span class="kicker-text">Strategic Architecture Filter</span>
+                  <span class="act-pill">Act V · Permanent Strategy &amp; Takeaways</span>
+                  <span class="kicker-text">Architecture Filter</span>
                 </div>
                 <div class="slide-num">15 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Durable Engineering Laws vs. Temporary Harness Patches</h1>
-                  <p class="slide-thesis">Build permanent platform equity on laws that survive every model generation, and prune legacy prompt scaffolding on every upgrade.</p>
-                  <ul class="slide-bullets"><li>Durable Laws: Quadratic prefill (84.6% KV savings), Syntax != Safety, Many-to-One TITO, Bayes verifier ceiling, Generation-Verification asymmetry, and Pass@k != Pass^k.</li><li>Active Systems Moats: Bounded-staleness async RL (&gt;90% GPU), audited SKILL.md catalogs (89.6% bloat cut), hybrid visual+DOM grounding (62.3% → 95.0%), and TITO data flywheels.</li><li>Prune on Upgrade: Hand-tuned CoT incantations, static retry wrappers, and eagerly dumped mega-prompts (~11% overhead that fights stronger native models).</li></ul>
+                  <h1 class="slide-title">Permanent Laws vs. Temporary Prompt Patches</h1>
+                  <p class="slide-thesis">Invest engineering time in laws that survive every model upgrade, and delete old prompt workarounds whenever a stronger model arrives.</p>
+                  <ul class="slide-bullets"><li>Permanent Laws: Frozen prompt top (84.6% savings), outside isolation (38.0% → 1.5%), exact token codes (7.15x), false-pass ceiling (60%), review bottleneck, and consecutive-run math.</li><li>Compounding Engineering: Non-blocking parallel RL (&gt;90% GPU), audited skill catalogs (89.6% size cut), and visual+DOM click grounding (62.3% → 95.0%).</li><li>Delete on Upgrade: Hand-tuned thinking scripts, rigid retry wrappers, and turn-1 mega-prompts (~11% overhead that fights stronger native models).</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
                     <p>Why does keeping last year&#x27;s elaborate prompt scaffolding often make a newly released stronger model cost more and solve fewer tasks?</p>
@@ -1410,8 +1410,8 @@
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">8 Laws · ~11% Pruned</div>
-                    <div class="stat-label">Permanent Substrate vs. Disposable Patches</div>
+                    <div class="stat-value">8 Laws · ~11% Deleted</div>
+                    <div class="stat-label">Permanent Foundation vs. Temporary Patches</div>
                   </div>
                   
     <div class="visual-card">
@@ -1437,7 +1437,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 15</div>
-                <p>This is the executive architecture slide. Give engineering leaders a clear filter: if a feature fixes a physical, statistical, or human limit, invest deeply; if it patches an old model&#x27;s formatting quirk, mark it for deletion on the next release.</p>
+                <p>Give engineering leaders a clean filter: if a piece of code addresses a hard limit of physics, probability, or human attention, keep it and invest deeply. If it only patches an older model&#x27;s formatting quirk, delete it on the next model upgrade.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1447,10 +1447,10 @@
             </section>
             
 
-            <section class="slide" data-index="15" data-slide="16" data-act="Act V · Durable Strategy &amp; Takeaways" aria-label="Slide 16 of 16: Build Proof-Carrying Agent Systems for Human Understanding">
+            <section class="slide" data-index="15" data-slide="16" data-act="Act V · Permanent Strategy &amp; Takeaways" aria-label="Slide 16 of 16: Build Proof-Carrying Agent Systems for Human Understanding">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act V · Durable Strategy &amp; Takeaways</span>
+                  <span class="act-pill">Act V · Permanent Strategy &amp; Takeaways</span>
                   <span class="kicker-text">Closing Blueprint</span>
                 </div>
                 <div class="slide-num">16 / 16</div>
@@ -1459,18 +1459,18 @@
               <div class="slide-body">
                 <div class="slide-copy">
                   <h1 class="slide-title">Build Proof-Carrying Agent Systems for Human Understanding</h1>
-                  <p class="slide-thesis">The winning agent systems of 2026 optimize for verified reliability and human comprehension, not raw token velocity.</p>
-                  <ul class="slide-bullets"><li>Start in the harness (immutable prefixes, MicroVM sandboxes, typed tools) and graduate recurring wins into weights via TITO + async RLVR.</li><li>Gate every release on pass^k stability, Macro-MCC judge calibration, and mutation-tested containerized verifiers.</li><li>Ship small, reversible, proof-carrying diffs with Single-Writer / Dual-Ledger governance so humans remain firmly in control.</li></ul>
+                  <p class="slide-thesis">The dependable agent systems of 2026 prioritize verified consecutive-run reliability and human understanding, not raw token speed.</p>
+                  <ul class="slide-bullets"><li>Fix the outer loop first (frozen prompt tops, isolated containers, typed tools) and train weights later using exact token codes and capped-lag queues.</li><li>Gate every release on consecutive-run stability, balanced grader scores, and isolated cheat-tested verifiers.</li><li>Ship small, reversible diffs with attached proof outputs under one-writer, two-ledger control so humans stay in command.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>When generation becomes nearly free, what happens to your organization if verification and human understanding remain unengineered?</p>
+                    <p>When generating code becomes nearly free, what happens to your organization if verification and human understanding stay unbuilt?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">Proof-Carrying OS</div>
-                    <div class="stat-label">Execution · Verification · Flywheel · Trust</div>
+                    <div class="stat-label">Execution · Verification · Learning · Control</div>
                   </div>
                   <div class="visual-card visual-image-card"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="Build Proof-Carrying Agent Systems for Human Understanding" loading="eager"><div class="visual-caption">Closing Blueprint</div></div>
                 </div>
@@ -1478,7 +1478,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 16</div>
-                <p>Close by returning to the 4-Plane Agent OS visual. Leave the audience with the single sentence to remember: stop asking how to prompt a model into behaving—build the four planes that carry proof for every action.</p>
+                <p>Close on the four-part system diagram. Leave the audience with one concrete takeaway: stop trying to prompt a model into being safe and reliable—build the four software parts that enforce boundaries and attach proof to every action.</p>
               </aside>
 
               <footer class="slide-footer">

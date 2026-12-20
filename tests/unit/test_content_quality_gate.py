@@ -439,4 +439,33 @@ def test_cmu_deep_5_whys_and_conference_deck_quality_gate() -> None:
     assert not violations, "ADR-277 Deep 5-Whys / Whitepaper / Deck gate violations:\n" + "\n".join(violations)
 
 
+def test_adr280_no_analogies_or_vague_buzzwords_in_flagship_writeups() -> None:
+    """Permanent ADR-280 gate: flagship whitepaper, 16-slide deck, and 9-pillar map stay direct and jargon-free."""
+    banned_analogies_and_vague = (
+        "imagine cooking",
+        "windowless room",
+        "relay team",
+        "like a chef",
+        "like a librarian",
+        "like a factory",
+        "leverage",
+        "streamline",
+        "empower",
+    )
+    targets = [
+        ROOT / "knowledge" / "cmu-11768" / "WHITEPAPER.md",
+        ROOT / "knowledge" / "cmu-11768" / "CONFERENCE_DECK.md",
+        ROOT / "knowledge" / "cmu-11768" / "conference-deck.json",
+        SOTA_RESEARCH_MAP_JSON,
+    ]
+    violations: list[str] = []
+    for path in targets:
+        text = path.read_text(encoding="utf-8")
+        hits = _find_forbidden_phrases(text, banned_analogies_and_vague)
+        if hits:
+            violations.append(f"{path.relative_to(ROOT)}: {hits}")
+    assert not violations, "ADR-280 analogy or vague-buzzword violations:\n" + "\n".join(violations)
+
+
+
 
