@@ -88,6 +88,16 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await chessTab.click();
   await expect(page.locator("body")).toContainText(/COMPACT_THRESHOLD/i);
 
+  const prmTab = page.getByRole("tab", { name: /PRM Process Supervision/i });
+  await expect(prmTab).toBeVisible();
+  await prmTab.click();
+  await expect(page.locator("body")).toContainText(/ORM False-Credit/i);
+
+  const repoMapTab = page.getByRole("tab", { name: /Repo-Map Context/i });
+  await expect(repoMapTab).toBeVisible();
+  await repoMapTab.click();
+  await expect(page.locator("body")).toContainText(/Prompt Token Reduction/i);
+
   // Wave 3: Active Mastery Studio
   const masteryTab = page.getByRole("tab", {
     name: "Active Mastery Studio",

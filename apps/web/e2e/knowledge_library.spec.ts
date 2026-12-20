@@ -30,7 +30,7 @@ test("ADR-263 Knowledge Library Studio: 3-Layer MML, Why-Ladder, Labs & Durable 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("body")).toContainText(/5\s+Courses/i);
   await expect(page.locator("body")).toContainText(/\b47\b/);
-  await expect(page.locator("body")).toContainText(/\b24\b/);
+  await expect(page.locator("body")).toContainText(/\b36\b/);
 
   // 2. Filter by Fundamental Limit (incentive_or_proxy_gap) and verify filtered list updates
   const limitButton = page.getByRole("button", {
