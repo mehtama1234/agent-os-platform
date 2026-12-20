@@ -113,7 +113,7 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await sotaSearch.fill("Rerun Trap");
   await expect(page.locator("body")).toContainText(/5× Rerun Trap/i);
 
-  // ADR-276: CMU 11-768 Hub (23 Lectures · 4 Assignments)
+  // ADR-276 & ADR-277: CMU 11-768 Hub (23 Lectures · 4 Assignments · Deep 5-Whys)
   const cmuTab = page.getByRole("tab", {
     name: "CMU 11-768 Hub",
     exact: false,
@@ -123,6 +123,26 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   await expect(page.locator("body")).toContainText(/Assignment 1/i);
   await expect(page.locator("body")).toContainText(/Assignment 3/i);
   await expect(page.locator("body")).toContainText(/All 23 Technical Lectures/i);
+  await page.getByRole("button", { name: /Explore Deep 5-Whys Analysis/i }).first().click();
+  await expect(page.locator("body")).toContainText(/Why It Is a Problem/i);
+
+  // ADR-277: Whitepaper & 2.5D Visuals Studio
+  const whitepaperTab = page.getByRole("tab", {
+    name: "Whitepaper",
+    exact: false,
+  });
+  await expect(whitepaperTab).toBeVisible();
+  await whitepaperTab.click();
+  await expect(page.locator("body")).toContainText(/From Prompts to Proof-Carrying Agent Systems/i);
+
+  // ADR-277: Conference Deck (16 Slides)
+  const deckTab = page.getByRole("tab", {
+    name: "Conference Deck",
+    exact: false,
+  });
+  await expect(deckTab).toBeVisible();
+  await deckTab.click();
+  await expect(page.locator("body")).toContainText(/Slide 1 \/ 16/i);
 
   expect(
     await page.evaluate(

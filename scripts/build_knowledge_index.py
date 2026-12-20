@@ -230,11 +230,20 @@ def _load_cmu_curriculum() -> dict[str, Any]:
     return raw if isinstance(raw, dict) else {"assignments": [], "lectures": [], "grading": {}}
 
 
+def _load_conference_deck() -> dict[str, Any]:
+    fp = KNOWLEDGE_DIR / "cmu-11768" / "conference-deck.json"
+    if not fp.is_file():
+        return {"title": "", "subtitle": "", "total_slides": 0, "slides": []}
+    raw = json.loads(fp.read_text(encoding="utf-8"))
+    return raw if isinstance(raw, dict) else {"title": "", "subtitle": "", "total_slides": 0, "slides": []}
+
+
 def build_index() -> dict[str, Any]:
     packets = _collect_mml_packets()
     labs = _collect_labs()
     laws = _collect_durable_laws()
     cmu_curriculum = _load_cmu_curriculum()
+    conference_deck = _load_conference_deck()
     courses = []
     for slug, meta in COURSE_META.items():
         c_packets = [p for p in packets if p["course"] == slug]
@@ -257,6 +266,7 @@ def build_index() -> dict[str, Any]:
         "labs": labs,
         "durable_laws": laws,
         "cmu_curriculum": cmu_curriculum,
+        "conference_deck": conference_deck,
     }
     canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     payload["index_sha256"] = hashlib.sha256(canonical).hexdigest()
@@ -269,11 +279,12 @@ def main() -> int:
     OUT_JSON.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     cmu_lecs = len(payload.get("cmu_curriculum", {}).get("lectures", []))
     cmu_asgns = len(payload.get("cmu_curriculum", {}).get("assignments", []))
+    deck_slides = len(payload.get("conference_deck", {}).get("slides", []))
     print(
         f"Built {OUT_JSON.relative_to(ROOT)}: "
         f"{len(payload['courses'])} courses, {payload['total_packets']} MML briefs, "
         f"{payload['total_labs']} Zero-GPU labs, {cmu_lecs} CMU lectures, {cmu_asgns} assignments, "
-        f"sha256={payload['index_sha256'][:12]}"
+        f"{deck_slides} conference slides, sha256={payload['index_sha256'][:12]}"
     )
     return 0
 

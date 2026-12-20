@@ -366,3 +366,70 @@ def test_cmu_11768_curriculum_complete_and_clean() -> None:
     assert not violations, "CMU 11-768 curriculum quality gate violations:\n" + "\n".join(violations)
 
 
+def test_cmu_deep_5_whys_and_conference_deck_quality_gate() -> None:
+    data = _load_json(KNOWLEDGE_INDEX_JSON)
+    cmu = data.get("cmu_curriculum", {})
+    deck = data.get("conference_deck", {})
+    public_dir = ROOT / "apps" / "web" / "public"
+    forbidden = MARKETING_CLICHES + CIRCULAR_RESULT_WORDS
+    violations: list[str] = []
+
+    for group_name in ("assignments", "lectures"):
+        for item in cmu.get(group_name, []):
+            ident = item.get("id") or item.get("code") or "<missing>"
+            for field in (
+                "why_it_is_a_problem",
+                "why_it_is_challenging",
+                "why_it_works",
+                "everyday_picture",
+            ):
+                val = str(item.get(field, "")).strip()
+                if len(val) < 15:
+                    violations.append(f"{group_name}/{ident}.{field}: missing or too short")
+                hits = _find_forbidden_phrases(val, forbidden)
+                if hits:
+                    violations.append(f"{group_name}/{ident}.{field}: {hits}")
+
+            five_whys = item.get("five_whys", [])
+            if not isinstance(five_whys, list) or len(five_whys) != 5:
+                violations.append(f"{group_name}/{ident}.five_whys: expected 5 steps")
+            else:
+                for idx, step in enumerate(five_whys):
+                    hits = _find_forbidden_phrases(str(step), forbidden)
+                    if hits:
+                        violations.append(f"{group_name}/{ident}.five_whys[{idx}]: {hits}")
+
+            ill = str(item.get("illustration_asset", "")).lstrip("/")
+            if not ill or not (public_dir / ill).is_file():
+                violations.append(f"{group_name}/{ident}.illustration_asset missing on disk: {ill!r}")
+
+    slides = deck.get("slides", [])
+    assert len(slides) == 16, f"Expected 16 conference slides, got {len(slides)}"
+    for s in slides:
+        snum = s.get("slide_number")
+        for field in ("title", "headline_thesis", "deep_why_callout", "speaker_notes"):
+            val = str(s.get(field, "")).strip()
+            if not val:
+                violations.append(f"slide {snum}.{field}: empty")
+            hits = _find_forbidden_phrases(val, forbidden)
+            if hits:
+                violations.append(f"slide {snum}.{field}: {hits}")
+        for idx, b in enumerate(s.get("bullets", [])):
+            hits = _find_forbidden_phrases(str(b), forbidden)
+            if hits:
+                violations.append(f"slide {snum}.bullets[{idx}]: {hits}")
+        ill = str(s.get("illustration_url") or "").lstrip("/")
+        if ill and not (public_dir / ill).is_file():
+            violations.append(f"slide {snum}.illustration_url missing on disk: {ill!r}")
+
+    for doc_name in ("WHITEPAPER.md", "CONFERENCE_DECK.md"):
+        doc_path = ROOT / "knowledge" / "cmu-11768" / doc_name
+        assert doc_path.is_file(), f"Missing {doc_path}"
+        hits = _find_forbidden_phrases(doc_path.read_text(encoding="utf-8"), forbidden)
+        if hits:
+            violations.append(f"{doc_name}: {hits}")
+
+    assert not violations, "ADR-277 Deep 5-Whys / Whitepaper / Deck gate violations:\n" + "\n".join(violations)
+
+
+

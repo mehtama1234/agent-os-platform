@@ -19,7 +19,14 @@ const SotaResearchMap = lazy(() =>
 const CmuCurriculumHub = lazy(() =>
   import("./CmuCurriculumHub").then((m) => ({ default: m.CmuCurriculumHub })),
 );
+const WhitepaperStudio = lazy(() =>
+  import("./CourseVisualsAndDeck").then((m) => ({ default: m.WhitepaperStudio })),
+);
+const ConferenceDeckPresenter = lazy(() =>
+  import("./CourseVisualsAndDeck").then((m) => ({ default: m.ConferenceDeckPresenter })),
+);
 import type { CmuCurriculumData } from "./CmuCurriculumHub";
+import type { ConferenceDeckData } from "./CourseVisualsAndDeck";
 
 interface CourseMeta {
   slug: string;
@@ -108,12 +115,23 @@ interface KnowledgeIndex {
     temporary_harness_patch: DurableLawItem[];
   };
   cmu_curriculum?: CmuCurriculumData;
+  conference_deck?: ConferenceDeckData;
   index_sha256: string;
 }
 
 const knowledgeIndex = knowledgeIndexRaw as unknown as KnowledgeIndex;
 
-type StudioTab = "briefs" | "labs" | "laws" | "atlas" | "playground" | "mastery" | "sota" | "cmu";
+type StudioTab =
+  | "briefs"
+  | "labs"
+  | "laws"
+  | "atlas"
+  | "playground"
+  | "mastery"
+  | "sota"
+  | "cmu"
+  | "whitepaper"
+  | "deck";
 type ConceptLayerTab = "layer1" | "layer2" | "layer3" | "whyladder";
 
 const PLANES = [
@@ -843,7 +861,9 @@ export function KnowledgeLibrary() {
       raw === "playground" ||
       raw === "mastery" ||
       raw === "sota" ||
-      raw === "cmu"
+      raw === "cmu" ||
+      raw === "whitepaper" ||
+      raw === "deck"
     ) {
       return raw;
     }
@@ -1131,6 +1151,28 @@ export function KnowledgeLibrary() {
             onClick={() => setStudioTab("cmu")}
           >
             CMU 11-768 Hub (23 Lectures · 4 Assignments)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-whitepaper"
+            aria-selected={studioTab === "whitepaper"}
+            aria-controls="panel-whitepaper"
+            className="kl-tab"
+            onClick={() => setStudioTab("whitepaper")}
+          >
+            Whitepaper &amp; 2.5D Visuals
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-deck"
+            aria-selected={studioTab === "deck"}
+            aria-controls="panel-deck"
+            className="kl-tab"
+            onClick={() => setStudioTab("deck")}
+          >
+            Conference Deck (16 Slides)
           </button>
         </div>
 
@@ -1622,7 +1664,7 @@ export function KnowledgeLibrary() {
           </section>
         )}
 
-        {/* ADR-276: CMU 11-768 Assignments & All 23 Technical Lectures Hub */}
+        {/* ADR-276 & ADR-277: CMU 11-768 Assignments & All 23 Technical Lectures Hub */}
         {studioTab === "cmu" && (
           <section id="panel-cmu" role="tabpanel" aria-labelledby="tab-cmu">
             <Suspense fallback={<div className="kl-card">Loading CMU 11-768 Hub…</div>}>
@@ -1644,6 +1686,49 @@ export function KnowledgeLibrary() {
                   }
                 }}
                 onJumpToSota={() => setStudioTab("sota")}
+                onJumpToWhitepaper={() => setStudioTab("whitepaper")}
+                onJumpToDeck={() => setStudioTab("deck")}
+              />
+            </Suspense>
+          </section>
+        )}
+
+        {/* ADR-277: End-to-End Whitepaper, 2.5D Coffee-Cream Visuals & Interactive Charts */}
+        {studioTab === "whitepaper" && (
+          <section id="panel-whitepaper" role="tabpanel" aria-labelledby="tab-whitepaper">
+            <Suspense fallback={<div className="kl-card">Loading Whitepaper &amp; Visuals Studio…</div>}>
+              <WhitepaperStudio
+                deck={
+                  knowledgeIndex.conference_deck ?? {
+                    title: "From Prompts to Proof-Carrying Agent Systems",
+                    subtitle: "CMU 11-768 & 2026 Frontier",
+                    total_slides: 0,
+                    slides: [],
+                  }
+                }
+                lectures={knowledgeIndex.cmu_curriculum?.lectures ?? []}
+                onJumpToDeck={() => setStudioTab("deck")}
+              />
+            </Suspense>
+          </section>
+        )}
+
+        {/* ADR-277: 16-Slide Conference Keynote Deck Presenter */}
+        {studioTab === "deck" && (
+          <section id="panel-deck" role="tabpanel" aria-labelledby="tab-deck">
+            <Suspense fallback={<div className="kl-card">Loading 16-Slide Conference Deck…</div>}>
+              <ConferenceDeckPresenter
+                deck={
+                  knowledgeIndex.conference_deck ?? {
+                    title: "From Prompts to Proof-Carrying Agent Systems",
+                    subtitle: "CMU 11-768 & 2026 Frontier",
+                    total_slides: 0,
+                    slides: [],
+                  }
+                }
+                lecturesCount={(knowledgeIndex.cmu_curriculum?.lectures ?? []).length}
+                lectures={knowledgeIndex.cmu_curriculum?.lectures ?? []}
+                onJumpToWhitepaper={() => setStudioTab("whitepaper")}
               />
             </Suspense>
           </section>
