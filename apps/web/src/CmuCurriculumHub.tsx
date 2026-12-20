@@ -16,6 +16,12 @@ export interface CmuAssignment {
   mml_slug: string;
   local_spec?: string;
   spec_sha256?: string;
+  why_it_is_a_problem?: string;
+  why_it_is_challenging?: string;
+  why_it_works?: string;
+  five_whys?: string[];
+  everyday_picture?: string;
+  illustration_asset?: string;
 }
 
 export interface CmuLectureReading {
@@ -38,6 +44,12 @@ export interface CmuLecture {
   fundamental_limit: string;
   plane: string;
   mml_slug: string;
+  why_it_is_a_problem?: string;
+  why_it_is_challenging?: string;
+  why_it_works?: string;
+  five_whys?: string[];
+  everyday_picture?: string;
+  illustration_asset?: string;
 }
 
 export interface CmuCurriculumData {
@@ -57,6 +69,8 @@ interface CmuCurriculumHubProps {
   curriculum: CmuCurriculumData;
   onOpenMmlBrief: (slug: string) => void;
   onJumpToSota: () => void;
+  onJumpToWhitepaper?: () => void;
+  onJumpToDeck?: () => void;
 }
 
 const LIMIT_TAG_KIND: Record<string, StatusKind> = {
@@ -68,14 +82,105 @@ const LIMIT_TAG_KIND: Record<string, StatusKind> = {
   feedback_or_delay: "reading",
 };
 
+function DeepWhyDrawer({
+  itemKey,
+  expanded,
+  onToggle,
+  whyProblem,
+  whyChallenging,
+  whyWorks,
+  fiveWhys,
+  everydayPicture,
+  illustrationAsset,
+  title,
+}: {
+  itemKey: string;
+  expanded: boolean;
+  onToggle: (key: string) => void;
+  whyProblem?: string;
+  whyChallenging?: string;
+  whyWorks?: string;
+  fiveWhys?: string[];
+  everydayPicture?: string;
+  illustrationAsset?: string;
+  title: string;
+}) {
+  if (!whyProblem && (!fiveWhys || fiveWhys.length === 0)) return null;
+  return (
+    <div className="cmu-deepwhy-wrap">
+      <button
+        type="button"
+        className="cmu-deepwhy-toggle"
+        aria-expanded={expanded}
+        onClick={() => onToggle(itemKey)}
+      >
+        <span>{expanded ? "Hide Deep 5-Whys Analysis" : "Explore Deep 5-Whys Analysis (5 Steps)"}</span>
+        <span aria-hidden="true">{expanded ? "▲" : "▼"}</span>
+      </button>
+      {expanded && (
+        <div className="cmu-deepwhy-body">
+          {illustrationAsset ? (
+            <figure className="cmu-deepwhy-fig">
+              <img
+                src={illustrationAsset}
+                alt={`2.5D coffee-cream architectural illustration for ${title}`}
+                loading="lazy"
+              />
+            </figure>
+          ) : null}
+          <div className="cmu-deepwhy-trio">
+            {whyProblem ? (
+              <div className="cmu-deepwhy-cell">
+                <strong>Why It Is a Problem</strong>
+                <p>{whyProblem}</p>
+              </div>
+            ) : null}
+            {whyChallenging ? (
+              <div className="cmu-deepwhy-cell">
+                <strong>Why It Is Challenging</strong>
+                <p>{whyChallenging}</p>
+              </div>
+            ) : null}
+            {whyWorks ? (
+              <div className="cmu-deepwhy-cell cmu-deepwhy-cell-works">
+                <strong>Why It Works</strong>
+                <p>{whyWorks}</p>
+              </div>
+            ) : null}
+          </div>
+          {fiveWhys && fiveWhys.length > 0 ? (
+            <ol className="cmu-five-whys-list">
+              {fiveWhys.map((step, idx) => (
+                <li key={idx}>{step}</li>
+              ))}
+            </ol>
+          ) : null}
+          {everydayPicture ? (
+            <p className="cmu-everyday-pic">
+              <strong>Everyday Picture:</strong> {everydayPicture}
+            </p>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function CmuCurriculumHub({
   curriculum,
   onOpenMmlBrief,
   onJumpToSota,
+  onJumpToWhitepaper,
+  onJumpToDeck,
 }: CmuCurriculumHubProps) {
   const [selectedModule, setSelectedModule] = useState<string>("all");
   const [onlyWithVideo, setOnlyWithVideo] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
+
+  const toggleExpanded = (key: string) => {
+    setExpandedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const assignments = curriculum.assignments ?? [];
   const lectures = curriculum.lectures ?? [];
@@ -108,7 +213,8 @@ export function CmuCurriculumHub({
         lec.module.toLowerCase().includes(q) ||
         lec.lecturer.toLowerCase().includes(q) ||
         lec.first_principles_takeaway.toLowerCase().includes(q) ||
-        lec.deep_why_question.toLowerCase().includes(q)
+        lec.deep_why_question.toLowerCase().includes(q) ||
+        (lec.why_it_works ?? "").toLowerCase().includes(q)
       );
     });
   }, [lectures, selectedModule, onlyWithVideo, searchQuery]);
@@ -116,12 +222,12 @@ export function CmuCurriculumHub({
   return (
     <section className="cmu-hub" aria-label="CMU 11-768 Assignments and Lecture Videos">
       <div className="cmu-hub-header">
-        <div>
+        <div className="cmu-hub-intro">
           <p className="kl-eyebrow">
             CMU 11-768 · FALL 2026 · GRAHAM NEUBIG &amp; DANIEL FRIED
           </p>
           <h2 className="cmu-hub-title">
-            Assignments, Lecture Videos &amp; First-Principles Guide
+            Assignments, Lecture Videos &amp; Deep 5-Whys Guide
           </h2>
           <p className="cmu-hub-subtitle">
             Every official assignment from{" "}
@@ -133,9 +239,24 @@ export function CmuCurriculumHub({
             >
               cmu-agents.com/#/assignments
             </a>{" "}
-            and all {lectures.length} technical lectures rewritten in plain language, mapped to our
-            4-Plane Agent OS architecture and 12 validated MML briefs.
+            and all {lectures.length} technical lectures rewritten in plain everyday words with
+            5-step causal chains, custom 2.5D coffee-cream illustrations, and 12 validated MML briefs.
           </p>
+          <div className="cmu-hero-actions">
+            {onJumpToWhitepaper ? (
+              <button type="button" className="cmu-primary-btn" onClick={onJumpToWhitepaper}>
+                Read End-to-End Whitepaper &amp; Charts &rarr;
+              </button>
+            ) : null}
+            {onJumpToDeck ? (
+              <button type="button" className="cmu-link-btn" onClick={onJumpToDeck}>
+                Open 16-Slide Conference Deck &rarr;
+              </button>
+            ) : null}
+            <button type="button" className="cmu-ghost-btn" onClick={onJumpToSota}>
+              2026 SOTA Map (9 Pillars) &rarr;
+            </button>
+          </div>
         </div>
         <div className="cmu-hub-kpis">
           <div className="cmu-kpi">
@@ -161,9 +282,6 @@ export function CmuCurriculumHub({
       <div className="cmu-section-block">
         <div className="cmu-section-head">
           <h3>Hands-On Assignments &amp; Half-Semester Research Project</h3>
-          <button type="button" className="cmu-ghost-btn" onClick={onJumpToSota}>
-            View 2026 SOTA Map (9 Pillars) &rarr;
-          </button>
         </div>
         <div className="cmu-assignments-grid">
           {assignments.map((asgn) => (
@@ -183,6 +301,18 @@ export function CmuCurriculumHub({
                   <li key={idx}>{item}</li>
                 ))}
               </ul>
+              <DeepWhyDrawer
+                itemKey={`asgn-${asgn.id}`}
+                expanded={Boolean(expandedKeys[`asgn-${asgn.id}`])}
+                onToggle={toggleExpanded}
+                whyProblem={asgn.why_it_is_a_problem}
+                whyChallenging={asgn.why_it_is_challenging}
+                whyWorks={asgn.why_it_works}
+                fiveWhys={asgn.five_whys}
+                everydayPicture={asgn.everyday_picture}
+                illustrationAsset={asgn.illustration_asset}
+                title={asgn.title}
+              />
               <div className="cmu-card-actions">
                 <button
                   type="button"
@@ -279,6 +409,18 @@ export function CmuCurriculumHub({
                 <strong>Deep Why:</strong> {lec.deep_why_question}
               </p>
               <p className="cmu-lecture-takeaway">{lec.first_principles_takeaway}</p>
+              <DeepWhyDrawer
+                itemKey={`lec-${lec.code}`}
+                expanded={Boolean(expandedKeys[`lec-${lec.code}`])}
+                onToggle={toggleExpanded}
+                whyProblem={lec.why_it_is_a_problem}
+                whyChallenging={lec.why_it_is_challenging}
+                whyWorks={lec.why_it_works}
+                fiveWhys={lec.five_whys}
+                everydayPicture={lec.everyday_picture}
+                illustrationAsset={lec.illustration_asset}
+                title={lec.title}
+              />
               <div className="cmu-card-actions">
                 {lec.video_url ? (
                   <a
@@ -328,23 +470,34 @@ export function CmuCurriculumHub({
           align-items: flex-start;
           gap: 1.5rem;
           padding: 1.5rem;
-          border: 1px solid var(--sd-border, #d8d3c8);
+          border: 1px solid var(--line, #dcd3c4);
           border-radius: 12px;
-          background: var(--sd-surface, #fffdf9);
+          background: var(--paper, #faf6f0);
+        }
+        .cmu-hub-intro {
+          display: flex;
+          flex-direction: column;
+          gap: 0.6rem;
+        }
+        .cmu-hero-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.55rem;
+          margin-top: 0.35rem;
         }
         .cmu-hub-title {
-          margin: 0.25rem 0 0.5rem;
+          margin: 0.15rem 0 0;
           font-size: 1.65rem;
           line-height: 1.2;
         }
         .cmu-hub-subtitle {
           margin: 0;
           max-width: 68ch;
-          color: var(--sd-ink-muted, #555046);
+          color: var(--sub, #5a4d44);
           line-height: 1.55;
         }
         .cmu-inline-link {
-          color: var(--sd-accent, #1d4ed8);
+          color: var(--rust, #b84a27);
           text-decoration: underline;
         }
         .cmu-hub-kpis {
@@ -354,9 +507,9 @@ export function CmuCurriculumHub({
         }
         .cmu-kpi {
           padding: 0.75rem 1rem;
-          border: 1px solid var(--sd-border, #d8d3c8);
+          border: 1px solid var(--line, #dcd3c4);
           border-radius: 10px;
-          background: var(--sd-bg, #f7f4ee);
+          background: var(--sand, #efe6d8);
           display: flex;
           flex-direction: column;
           gap: 0.15rem;
@@ -367,7 +520,7 @@ export function CmuCurriculumHub({
         }
         .cmu-kpi span {
           font-size: 0.75rem;
-          color: var(--sd-ink-muted, #555046);
+          color: var(--sub, #5a4d44);
         }
         .cmu-section-block {
           display: flex;
@@ -387,15 +540,15 @@ export function CmuCurriculumHub({
         }
         .cmu-assignments-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
           gap: 1rem;
         }
         .cmu-assignment-card,
         .cmu-lecture-card {
-          border: 1px solid var(--sd-border, #d8d3c8);
+          border: 1px solid var(--line, #dcd3c4);
           border-radius: 12px;
           padding: 1.15rem;
-          background: var(--sd-surface, #fffdf9);
+          background: var(--paper, #faf6f0);
           display: flex;
           flex-direction: column;
           gap: 0.65rem;
@@ -414,8 +567,8 @@ export function CmuCurriculumHub({
           font-weight: 600;
           padding: 0.18rem 0.5rem;
           border-radius: 999px;
-          border: 1px solid var(--sd-border, #d8d3c8);
-          background: var(--sd-bg, #f7f4ee);
+          border: 1px solid var(--line, #dcd3c4);
+          background: var(--sand, #efe6d8);
         }
         .cmu-card-title,
         .cmu-lecture-title {
@@ -427,7 +580,7 @@ export function CmuCurriculumHub({
         .cmu-lecture-byline {
           margin: 0;
           font-size: 0.8rem;
-          color: var(--sd-ink-muted, #555046);
+          color: var(--sub, #5a4d44);
         }
         .cmu-card-summary,
         .cmu-lecture-takeaway {
@@ -440,8 +593,8 @@ export function CmuCurriculumHub({
           font-size: 0.85rem;
           line-height: 1.45;
           padding: 0.5rem 0.65rem;
-          border-left: 3px solid var(--sd-accent, #1d4ed8);
-          background: var(--sd-bg, #f7f4ee);
+          border-left: 3px solid var(--rust, #b84a27);
+          background: var(--sand, #efe6d8);
           border-radius: 0 6px 6px 0;
         }
         .cmu-deliverables-list {
@@ -449,10 +602,91 @@ export function CmuCurriculumHub({
           padding-left: 1.15rem;
           font-size: 0.84rem;
           line-height: 1.45;
-          color: var(--sd-ink-muted, #4a453c);
+          color: var(--sub, #4a453c);
           display: flex;
           flex-direction: column;
           gap: 0.3rem;
+        }
+        .cmu-deepwhy-wrap {
+          border: 1px solid var(--line, #dcd3c4);
+          border-radius: 8px;
+          background: var(--sand, #efe6d8);
+          overflow: hidden;
+        }
+        .cmu-deepwhy-toggle {
+          width: 100%;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 0.5rem 0.75rem;
+          border: none;
+          background: transparent;
+          color: inherit;
+          font-size: 0.8rem;
+          font-weight: 700;
+          cursor: pointer;
+          text-align: left;
+        }
+        .cmu-deepwhy-body {
+          padding: 0.75rem;
+          border-top: 1px solid var(--line, #dcd3c4);
+          background: var(--paper, #faf6f0);
+          display: flex;
+          flex-direction: column;
+          gap: 0.65rem;
+        }
+        .cmu-deepwhy-fig {
+          margin: 0;
+          border-radius: 8px;
+          overflow: hidden;
+          border: 1px solid var(--line, #dcd3c4);
+        }
+        .cmu-deepwhy-fig img {
+          display: block;
+          width: 100%;
+          height: auto;
+        }
+        .cmu-deepwhy-trio {
+          display: flex;
+          flex-direction: column;
+          gap: 0.45rem;
+        }
+        .cmu-deepwhy-cell {
+          padding: 0.45rem 0.6rem;
+          border-radius: 6px;
+          background: var(--sand, #efe6d8);
+          font-size: 0.82rem;
+          line-height: 1.45;
+        }
+        .cmu-deepwhy-cell strong {
+          display: block;
+          font-size: 0.74rem;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          margin-bottom: 0.15rem;
+        }
+        .cmu-deepwhy-cell p {
+          margin: 0;
+        }
+        .cmu-deepwhy-cell-works {
+          border-left: 3px solid var(--rust, #b84a27);
+        }
+        .cmu-five-whys-list {
+          margin: 0;
+          padding-left: 1.25rem;
+          font-size: 0.8rem;
+          line-height: 1.45;
+          display: flex;
+          flex-direction: column;
+          gap: 0.3rem;
+        }
+        .cmu-everyday-pic {
+          margin: 0;
+          font-size: 0.8rem;
+          line-height: 1.45;
+          color: var(--sub, #5a4d44);
+          padding-top: 0.35rem;
+          border-top: 1px dashed var(--line, #dcd3c4);
         }
         .cmu-card-actions {
           margin-top: auto;
@@ -471,8 +705,8 @@ export function CmuCurriculumHub({
           font-size: 0.8rem;
           font-weight: 600;
           text-decoration: none;
-          border: 1px solid var(--sd-accent, #1d4ed8);
-          background: var(--sd-accent, #1d4ed8);
+          border: 1px solid var(--rust, #b84a27);
+          background: var(--rust, #b84a27);
           color: #ffffff;
           cursor: pointer;
         }
@@ -485,7 +719,7 @@ export function CmuCurriculumHub({
           font-size: 0.8rem;
           font-weight: 600;
           text-decoration: none;
-          border: 1px solid var(--sd-border, #d8d3c8);
+          border: 1px solid var(--line, #dcd3c4);
           background: transparent;
           color: inherit;
           cursor: pointer;
@@ -494,13 +728,13 @@ export function CmuCurriculumHub({
           font-size: 0.75rem;
           padding: 0.25rem 0.55rem;
           border-radius: 8px;
-          background: var(--sd-bg, #f7f4ee);
-          color: var(--sd-ink-muted, #666);
+          background: var(--sand, #efe6d8);
+          color: var(--sub, #666);
         }
         .cmu-sha-foot {
           margin: 0;
           font-size: 0.72rem;
-          color: var(--sd-ink-muted, #666);
+          color: var(--sub, #666);
         }
         .cmu-filter-bar {
           display: flex;
@@ -512,8 +746,8 @@ export function CmuCurriculumHub({
         .cmu-module-select {
           padding: 0.42rem 0.65rem;
           border-radius: 8px;
-          border: 1px solid var(--sd-border, #d8d3c8);
-          background: var(--sd-surface, #fffdf9);
+          border: 1px solid var(--line, #dcd3c4);
+          background: var(--paper, #faf6f0);
           color: inherit;
           font-size: 0.85rem;
         }

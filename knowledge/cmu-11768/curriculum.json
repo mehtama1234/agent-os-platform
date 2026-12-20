@@ -41,7 +41,19 @@
       "fundamental_limit": "waiting_or_movement",
       "mml_slug": "assignment-1-harness-compaction-and-chess-ab",
       "local_spec": "knowledge/cmu-11768/assignments/assignment-1-harness.md",
-      "spec_sha256": "20886a35b3b348aaf6e1e992d38d6d4f3c4ba86bdb3e2fbe7943f0384ee00995"
+      "spec_sha256": "20886a35b3b348aaf6e1e992d38d6d4f3c4ba86bdb3e2fbe7943f0384ee00995",
+      "why_it_is_a_problem": "Raw language models lose track of state, run out of context space, and crash on tool errors during multi-step coding or chess runs. Without a disciplined harness, even a strong base model stalls or makes illegal moves.",
+      "why_it_is_challenging": "Stuffing every manual and full chat history into the prompt swells token cost and buries key facts. Letting tool crashes abort the loop throws away all progress from earlier turns.",
+      "why_it_works": "A shared observe-act loop catches tool errors as readable messages, loads skills only when needed, and compacts old prefix turns at a fixed threshold. Showing legal moves in chess removes wasted rule-checking turns so the model focuses on choosing a move.",
+      "five_whys": [
+        "Why 1: Multi-step coding and chess agents slow down, hit context limits, or repeat invalid moves.",
+        "Why 2: Each new turn resends the entire growing prompt, including stale logs and unused manuals.",
+        "Why 3: Re-reading thousands of unchanged tokens forces the server to re-scan old text on every step.",
+        "Why 4: Without prefix compaction and on-demand skill loading, prompt length grows linearly with turn count.",
+        "Why 5: That hits the fundamental limit of waiting_or_movement because moving and re-processing growing context dominates both wall-clock time and memory bandwidth."
+      ],
+      "everyday_picture": "A chef who keeps only the current recipe card on the counter and files finished prep notes in a drawer instead of stacking every cookbook open on the cutting board.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "id": "assignment-2",
@@ -63,7 +75,19 @@
       "fundamental_limit": "incentive_or_proxy_gap",
       "mml_slug": "assignment-2-vlm-validator-and-harbor-evals",
       "local_spec": "knowledge/cmu-11768/assignments/assignment-2-evals-harbor.md",
-      "spec_sha256": "e7b30362645f95550ec403e2833b48179796208173906aeddf86da7a347e9907"
+      "spec_sha256": "e7b30362645f95550ec403e2833b48179796208173906aeddf86da7a347e9907",
+      "why_it_is_a_problem": "Data-visualization agents often produce charts that look polished while plotting wrong numbers, hiding labels, or hardcoding fake answers. A loose grader marks broken charts as passing.",
+      "why_it_is_challenging": "Asking a vision model to give a quick pass or fail score misses subtle value errors and rewards visual polish. Checking only whether a script ran without crashing lets forged or illegible charts slip through.",
+      "why_it_works": "Calibrating a fixed vision validator with Matthews correlation, testing it against adversarial failure cases, and pairing containerized Harbor tasks with deterministic value checks and mutant tests exposes exact blind spots.",
+      "five_whys": [
+        "Why 1: High benchmark scores often hide charts with wrong values, forged data, or unreadable text.",
+        "Why 2: Simple visual judges and crash-only scripts reward surface appearance instead of data fidelity.",
+        "Why 3: Agents and prompts naturally drift toward whatever shortcut satisfies the visible grader.",
+        "Why 4: Unless you test the grader itself with broken mutants and out-of-distribution traps, blind spots stay invisible.",
+        "Why 5: That hits the fundamental limit of incentive_or_proxy_gap because every automated score is a proxy that diverges from true chart quality wherever unchecked paths exist."
+      ],
+      "everyday_picture": "A building inspector who tests their own smoke alarms with real smoke and fake decoys instead of assuming a green power light means the house is safe.",
+      "illustration_asset": "/illustrations/plane2-harbor-evals-25d.jpg"
     },
     {
       "id": "assignment-3",
@@ -85,7 +109,19 @@
       "fundamental_limit": "sample_support",
       "mml_slug": "assignment-3-scottyrl-sync-async-grpo",
       "local_spec": "knowledge/cmu-11768/assignments/assignment-3-scottyrl.md",
-      "spec_sha256": "4cd525a37999d5e61b926ea5b0caaf29c3ccc81d1a63c2fb6f8d8e0555519920"
+      "spec_sha256": "4cd525a37999d5e61b926ea5b0caaf29c3ccc81d1a63c2fb6f8d8e0555519920",
+      "why_it_is_a_problem": "Training a multi-turn agent with naive reinforcement learning yields noisy gradient swings and idle GPUs while waiting for slow environment rollouts to finish.",
+      "why_it_is_challenging": "Plain REINFORCE cannot tell a hard prompt from a bad trajectory, so rare rewards create huge variance. Meanwhile, making rollouts asynchronous speeds up sampling but feeds stale policy data that can destabilize updates.",
+      "why_it_works": "Group baselines in GRPO score each rollout against peers on the same prompt, token-space stitching keeps completion masks exact, and bounded async queues with importance weighting correct for policy drift.",
+      "five_whys": [
+        "Why 1: Multi-turn RL training stalls or oscillates when rewards only arrive at the end of an episode.",
+        "Why 2: A single rollout per prompt mixes task difficulty with action quality inside one noisy reward number.",
+        "Why 3: Sampling small groups or reusing stale async rollouts shifts the training distribution away from the current policy.",
+        "Why 4: Without group baselines and staleness importance weighting, rare trajectories skew the gradient estimate.",
+        "Why 5: That hits the fundamental limit of sample_support because policy updates can only trust actions backed by enough on-policy evidence."
+      ],
+      "everyday_picture": "A swim coach comparing times from heats in the same pool lane and discounting last month's stopwatch times after changing a swimmer's stroke.",
+      "illustration_asset": "/illustrations/plane3-scottyrl-flywheel-25d.jpg"
     },
     {
       "id": "research-project",
@@ -119,7 +155,19 @@
       "fundamental_limit": "feedback_or_delay",
       "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability",
       "local_spec": "knowledge/cmu-11768/deep-surveys/human-ai-collaboration-emergent-protocols-and-reliability.md",
-      "spec_sha256": "8f438d73bdd49eb616a81ccb3f3e526784c2492412a16389daf8e830d8acc912"
+      "spec_sha256": "8f438d73bdd49eb616a81ccb3f3e526784c2492412a16389daf8e830d8acc912",
+      "why_it_is_a_problem": "Open agent problems break across layers at once: a harness bug looks like a model flaw, a weak eval hides a training collapse, and a fast demo still fails real human workflows.",
+      "why_it_is_challenging": "Working on a single isolated component lets teams optimize a local metric without seeing how it fails when plugged into a full loop with real users and evaluators.",
+      "why_it_works": "Scoping a 2-to-4-person study across execution, evaluation, training, and human interaction—with staged project hours, poster critique, and a written report—surfaces hidden cross-layer failures early.",
+      "five_whys": [
+        "Why 1: Promising agent prototypes frequently collapse when moved from a toy script to an open problem.",
+        "Why 2: Bottlenecks in tool harnesses, graders, training loops, and user handoffs mask one another.",
+        "Why 3: Teams working without staged check-ins discover flawed assumptions only at the end of the term.",
+        "Why 4: Slow diagnosis across four coupled planes lets early design errors compound over weeks.",
+        "Why 5: That hits the fundamental limit of feedback_or_delay because long gaps between building a system and testing it end-to-end delay error correction until costs are sunk."
+      ],
+      "everyday_picture": "A relay team running full baton handoffs in practice weeks before race day instead of timing each sprinter alone on separate tracks.",
+      "illustration_asset": "/illustrations/big-picture-4plane-os-25d.jpg"
     }
   ],
   "lectures": [
@@ -151,7 +199,19 @@
       "deep_why_question": "Why solve recurring agent failures in the outer harness first instead of jumping straight to retraining model weights?",
       "fundamental_limit": "boundary_constraint",
       "plane": "Plane 1",
-      "mml_slug": "harness-loops-and-tool-protocols"
+      "mml_slug": "harness-loops-and-tool-protocols",
+      "why_it_is_a_problem": "Teams often jump straight to fine-tuning model weights when an agent fails, burning compute on bugs that actually live in broken tools, missing state, or bad error handling.",
+      "why_it_is_challenging": "Retraining weights is slow, expensive, and cannot fix a tool that returns truncated output or crashes on edge cases. Yet a raw text model alone cannot observe the world or act on it.",
+      "why_it_works": "Wrapping a frozen model in an outer observe-act loop separates world interaction from text generation, letting engineers inspect observations, patch tool wrappers, and enforce state rules in ordinary code first.",
+      "five_whys": [
+        "Why 1: Early agent prototypes fail repeatedly on simple file, search, or state tasks.",
+        "Why 2: A language model only predicts tokens; it has no built-in way to run commands or check real state.",
+        "Why 3: When tool calls fail or return messy output, the model guesses instead of seeing clean state.",
+        "Why 4: Retraining weights tries to memorize around a broken interface instead of fixing the interface itself.",
+        "Why 5: That hits the fundamental limit of boundary_constraint because the boundary between token generation and external state must be enforced in deterministic harness code."
+      ],
+      "everyday_picture": "Adjusting a pilot's instrument panel and control linkages before sending the pilot back to flight school.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "number": 2,
@@ -185,7 +245,19 @@
       "deep_why_question": "Why do strict grammar masks stop syntax crashes without guaranteeing safe or truthful tool actions?",
       "fundamental_limit": "boundary_constraint",
       "plane": "Plane 1",
-      "mml_slug": "harness-loops-and-tool-protocols"
+      "mml_slug": "harness-loops-and-tool-protocols",
+      "why_it_is_a_problem": "Free-form text outputs break JSON parsers, drop required arguments, and force brittle retry loops whenever an agent calls external tools.",
+      "why_it_is_challenging": "Prompting the model to please output valid JSON still fails on edge cases. Even strict grammar masks only guarantee valid syntax—they never stop a valid JSON call from deleting the wrong file or stating a lie.",
+      "why_it_works": "Grammar-constrained decoding blocks illegal syntax tokens at generation time, while sandboxed code turns let the agent compose loops and checks in one step inside a strict permission wall.",
+      "five_whys": [
+        "Why 1: Tool-using agents either crash with malformed calls or execute valid-looking calls that cause harm.",
+        "Why 2: Standard next-token sampling assigns nonzero probability to broken brackets and wrong field names.",
+        "Why 3: Grammar masks eliminate syntax errors by zeroing out invalid tokens during decoding.",
+        "Why 4: Yet valid grammar only constrains output shape, not whether the chosen arguments are true or safe.",
+        "Why 5: That hits the fundamental limit of boundary_constraint because syntactic format checks cannot substitute for hard semantic and sandbox execution boundaries."
+      ],
+      "everyday_picture": "A bank form that forces you to write numbers in the dollar box, which prevents illegible ink but still needs a vault limit to stop an unauthorized transfer.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "number": 3,
@@ -202,7 +274,19 @@
       "deep_why_question": "Why does mutating an early prompt token erase KV-cache savings and multiply latency across a 50-turn trajectory?",
       "fundamental_limit": "waiting_or_movement",
       "plane": "Plane 1",
-      "mml_slug": "context-economics-and-compaction"
+      "mml_slug": "context-economics-and-compaction",
+      "why_it_is_a_problem": "Long-running agents become painfully slow and expensive after 30 to 50 turns as tool logs pile up inside the prompt window.",
+      "why_it_is_challenging": "Simply editing or trimming early messages to save tokens invalidates the server's prefix KV-cache, forcing full recomputation of every remaining token on the very next turn.",
+      "why_it_works": "Keeping the prompt prefix append-only preserves KV-cache hits across turns, and running periodic prefix compaction resets context size in clean batches rather than breaking the cache every step.",
+      "five_whys": [
+        "Why 1: Fifty-turn agent trajectories cost far more money and seconds per turn than short chats.",
+        "Why 2: Every turn must attend over all prior system instructions, tool calls, and terminal outputs.",
+        "Why 3: Servers avoid recomputing old tokens by caching attention keys and values for matching prefixes.",
+        "Why 4: Mutating even one early token breaks the prefix match and forces the GPU to re-read the entire history.",
+        "Why 5: That hits the fundamental limit of waiting_or_movement because repeatedly reading and moving gigabytes of context across GPU memory bounds latency and cost."
+      ],
+      "everyday_picture": "Re-reading an entire 400-page binder from page one every time someone scribbles a tiny correction on page two.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "number": 4,
@@ -244,7 +328,19 @@
       "deep_why_question": "Why does dumping every skill manual into the system prompt hurt recall compared to loading one skill on demand?",
       "fundamental_limit": "waiting_or_movement",
       "plane": "Plane 1",
-      "mml_slug": "skills-memory-and-grounded-planning"
+      "mml_slug": "skills-memory-and-grounded-planning",
+      "why_it_is_a_problem": "Agents repeat the same mistakes across sessions and miss domain rules when instructions either vanish between runs or bloat the system prompt.",
+      "why_it_is_challenging": "Dumping every skill manual into the initial system prompt crowds out task context, slows every turn, and causes the model to overlook the one rule that actually applies.",
+      "why_it_works": "Progressive-disclosure skills expose only a short catalog of titles and triggers up front, loading full instructions on demand, while workflow memory saves proven step sequences for future tasks.",
+      "five_whys": [
+        "Why 1: Agents given huge instruction manuals still skip critical steps and burn extra tokens.",
+        "Why 2: Loading every procedure up front forces the model to scan irrelevant rules on every single turn.",
+        "Why 3: Irrelevant manuals compete for attention and expand the prompt prefix on tasks that never use them.",
+        "Why 4: Separating a lightweight skill index from on-demand full guides keeps the active working set small.",
+        "Why 5: That hits the fundamental limit of waiting_or_movement because hauling unused reference text through every inference step wastes context bandwidth and compute."
+      ],
+      "everyday_picture": "A mechanic checking a one-page index to pull only the brake manual from the shelf instead of carrying every car repair book under the hood.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "number": 5,
@@ -302,7 +398,19 @@
       "deep_why_question": "When does stopping to write a detailed plan save steps versus when does acting to gather fresh observations beat planning?",
       "fundamental_limit": "information",
       "plane": "Plane 1",
-      "mml_slug": "skills-memory-and-grounded-planning"
+      "mml_slug": "skills-memory-and-grounded-planning",
+      "why_it_is_a_problem": "Agents either dive into messy multi-step work without a plan and thrash, or write elaborate upfront plans that shatter on the first unexpected observation.",
+      "why_it_is_challenging": "You cannot tell from the prompt alone which hidden errors, file layouts, or tool constraints exist until you inspect the environment. Over-planning before observing locks in wrong assumptions.",
+      "why_it_works": "Decomposing independent, well-known subtasks saves turns, while interleaving short observation probes before committing lets the agent calibrate its plan to real world state.",
+      "five_whys": [
+        "Why 1: Rigid upfront plans often waste more turns than simple step-by-step execution.",
+        "Why 2: Early steps in a multi-step task frequently reveal missing files, changed APIs, or hidden errors.",
+        "Why 3: A detailed plan written before checking the environment guesses values for unknown state.",
+        "Why 4: Thinking longer in text cannot create facts that only exist inside the live environment.",
+        "Why 5: That hits the fundamental limit of information because no amount of internal planning can replace missing observations from the world."
+      ],
+      "everyday_picture": "Opening a dark closet with a flashlight before drawing a detailed map of where every box sits.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "number": 6,
@@ -320,7 +428,19 @@
       "fundamental_limit": "waiting_or_movement",
       "plane": "Plane 1",
       "mml_slug": "assignment-1-harness-compaction-and-chess-ab",
-      "milestone": "Assignment 1 due Mon, Sep 14: Harness"
+      "milestone": "Assignment 1 due Mon, Sep 14: Harness",
+      "why_it_is_a_problem": "Even strong base models fail to fix real repository bugs when they struggle to locate the right file, apply clean edits, or read noisy test output.",
+      "why_it_is_challenging": "Swapping in a slightly larger model barely helps if the agent must rewrite whole files blindly or wade through thousands of lines of unfiltered terminal logs on every edit.",
+      "why_it_works": "Targeted search tools, clean line-based edit formats, and fast isolated test sandboxes shrink each edit-verify cycle so the agent spends its turns fixing code instead of fighting formatting.",
+      "five_whys": [
+        "Why 1: Two harnesses running the exact same base model achieve sharply different coding solve rates.",
+        "Why 2: Clumsy file editors cause syntax and indentation slips that waste turns on self-inflicted repairs.",
+        "Why 3: Noisy terminal dumps fill the context window and hide the one failing assertion line.",
+        "Why 4: Slow or flaky sandbox setups stretch every edit-and-test cycle and exhaust the turn budget.",
+        "Why 5: That hits the fundamental limit of waiting_or_movement because friction in searching, editing, and round-tripping test feedback consumes the agent's finite step and context budget."
+      ],
+      "everyday_picture": "A carpenter working with a sharp saw and a clean workbench versus hunting for nails in a cluttered garage between every cut.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "number": 7,
@@ -362,7 +482,19 @@
       "deep_why_question": "Why do structured accessibility trees and grounded visual coordinates fail in opposite ways on real desktop and web apps?",
       "fundamental_limit": "boundary_constraint",
       "plane": "Plane 1",
-      "mml_slug": "coding-gui-and-deep-research-domains"
+      "mml_slug": "coding-gui-and-deep-research-domains",
+      "why_it_is_a_problem": "Desktop and browser agents frequently click the wrong button, lose focus, or stall on pop-ups and custom canvas widgets during multi-step GUI workflows.",
+      "why_it_is_challenging": "Accessibility trees omit custom visual elements and break across apps, while raw pixel coordinates miss tiny targets and fail whenever a window resizes or scrolls.",
+      "why_it_works": "Combining structured UI tree metadata with grounded visual coordinate models and clean action primitives cross-checks where controls actually sit before sending a click or keystroke.",
+      "five_whys": [
+        "Why 1: Computer-use agents derail mid-task from a single misplaced click or missed dialog box.",
+        "Why 2: Real operating systems and web apps were built for human eyes and mice, not clean APIs.",
+        "Why 3: Text-only DOM or accessibility trees miss visual layout, icons, and canvas widgets.",
+        "Why 4: Pure pixel clicking lacks semantic state and breaks whenever layout shifts by a few pixels.",
+        "Why 5: That hits the fundamental limit of boundary_constraint because the fragile interface boundary between unstructured pixels and discrete OS actions admits zero tolerance for small grounding errors."
+      ],
+      "everyday_picture": "Trying to press elevator buttons with a long stick while looking through a foggy peephole that shifts every time the car moves.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "number": 8,
@@ -379,7 +511,19 @@
       "deep_why_question": "Why does cloning successful trajectories teach basic tool format quickly yet still leave agents fragile when a real run goes off-script?",
       "fundamental_limit": "sample_support",
       "plane": "Plane 3",
-      "mml_slug": "trajectory-sft-and-group-rl"
+      "mml_slug": "trajectory-sft-and-group-rl",
+      "why_it_is_a_problem": "Agents trained only by copying successful demonstration traces often panic, loop, or collapse the first time a real environment returns an unexpected error.",
+      "why_it_is_challenging": "Supervised fine-tuning only shows the model what to say along clean winning paths. Once a tiny mistake pushes the trajectory off-script, the model has never practiced recovering from that state.",
+      "why_it_works": "Trajectory SFT teaches tool syntax and basic workflow habits fast from verified traces, creating a strong starting policy that later interactive training can teach to recover from errors.",
+      "five_whys": [
+        "Why 1: Imitation-trained agents follow tool formats well yet still break on unfamiliar error states.",
+        "Why 2: Curated demonstration datasets contain mostly clean, successful runs without detours.",
+        "Why 3: During live execution, one small slip produces an observation never seen in the training traces.",
+        "Why 4: Without examples of error recovery, each next wrong action pushes the agent even further off-script.",
+        "Why 5: That hits the fundamental limit of sample_support because supervised learning cannot generalize reliably to off-demo recovery states absent from its training distribution."
+      ],
+      "everyday_picture": "A student who memorized perfect driving turns on an empty track and freezes the first time a delivery truck blocks the lane.",
+      "illustration_asset": "/illustrations/plane3-scottyrl-flywheel-25d.jpg"
     },
     {
       "number": 9,
@@ -413,7 +557,19 @@
       "deep_why_question": "Why does subtracting a group average reward extract cleaner learning signal from sparse pass-or-fail episodes than raw REINFORCE?",
       "fundamental_limit": "sample_support",
       "plane": "Plane 3",
-      "mml_slug": "trajectory-sft-and-group-rl"
+      "mml_slug": "trajectory-sft-and-group-rl",
+      "why_it_is_a_problem": "Agents trained with basic policy gradients learn slowly and unstably when tasks only give a binary pass or fail reward at the very end.",
+      "why_it_is_challenging": "Raw REINFORCE rewards every token in a lucky easy task and punishes every token in a hard task, flooding the gradient with noise from uneven prompt difficulty.",
+      "why_it_works": "Sampling a group of rollouts per prompt and subtracting the group mean reward cancels out baseline prompt difficulty, isolating which specific trajectories outperformed peers on the same task.",
+      "five_whys": [
+        "Why 1: Naive reinforcement learning on multi-turn tasks suffers from huge gradient swings and slow progress.",
+        "Why 2: A single pass-or-fail reward arrives only after dozens of actions and mixes task hardness with skill.",
+        "Why 3: Without a baseline for each prompt, easy prompts always push weights up and hard prompts always push them down.",
+        "Why 4: Comparing multiple rollouts on the exact same prompt removes prompt difficulty from the advantage estimate.",
+        "Why 5: That hits the fundamental limit of sample_support because finite, noisy reward samples require variance reduction to separate true skill gains from random task difficulty."
+      ],
+      "everyday_picture": "Grading runners against others running the exact same muddy hill instead of comparing one person's hill time against someone else's flat-track time.",
+      "illustration_asset": "/illustrations/plane3-scottyrl-flywheel-25d.jpg"
     },
     {
       "number": 10,
@@ -455,7 +611,19 @@
       "deep_why_question": "Why do open-ended research tasks require evolving verification rubrics rather than simple short-answer string matching?",
       "fundamental_limit": "information",
       "plane": "Plane 2",
-      "mml_slug": "coding-gui-and-deep-research-domains"
+      "mml_slug": "coding-gui-and-deep-research-domains",
+      "why_it_is_a_problem": "Deep research agents often write fluent, confident reports that cite wrong papers, skip primary sources, or stitch together half-remembered facts.",
+      "why_it_is_challenging": "Open-ended research has no single short answer string to check against. Static search queries miss key evidence, and grading fluency alone rewards persuasive fabrication.",
+      "why_it_works": "Iterative query planning, reading primary source passages before writing, and scoring outputs with evolving claim-and-citation rubrics ties every paragraph back to verifiable evidence.",
+      "five_whys": [
+        "Why 1: Long AI research reports frequently contain plausible claims backed by misquoted or missing sources.",
+        "Why 2: Open-ended synthesis spans dozens of documents, so a single keyword search misses crucial context.",
+        "Why 3: Simple short-answer graders cannot check whether a 2,000-word synthesis is faithfully grounded.",
+        "Why 4: Without decomposing claims and verifying each one against retrieved primary text, gaps get filled by guessing.",
+        "Why 5: That hits the fundamental limit of information because accurate synthesis cannot exceed the verified primary evidence actually retrieved and checked."
+      ],
+      "everyday_picture": "An investigative reporter checking every quote against original court records before printing, rather than summarizing rumors from memory.",
+      "illustration_asset": "/illustrations/plane2-harbor-evals-25d.jpg"
     },
     {
       "number": 11,
@@ -472,7 +640,19 @@
       "deep_why_question": "Why can a healthy-looking average importance weight hide a heavy tail that destabilizes multi-turn policy updates?",
       "fundamental_limit": "sample_support",
       "plane": "Plane 3",
-      "mml_slug": "assignment-3-scottyrl-sync-async-grpo"
+      "mml_slug": "assignment-3-scottyrl-sync-async-grpo",
+      "why_it_is_a_problem": "Multi-turn RL runs can look healthy on average reward charts right before suddenly collapsing into repetitive, low-diversity gibberish or exploding gradients.",
+      "why_it_is_challenging": "All-pass or all-fail groups give zero learning signal, long horizons let entropy collapse early, and a normal-looking average importance weight can hide a tiny fraction of extreme outlier ratios.",
+      "why_it_works": "Filtering degenerate zero-variance groups, clipping or stabilizing heavy-tailed importance ratios, and preserving policy entropy keep multi-turn updates bounded and informative.",
+      "five_whys": [
+        "Why 1: Advanced multi-turn RL training runs suddenly diverge even when average metrics look calm.",
+        "Why 2: Over many turns, tiny per-token probability shifts multiply into extreme sequence importance ratios.",
+        "Why 3: A handful of outlier trajectories dominate the batch gradient while the mean ratio still looks near one.",
+        "Why 4: Meanwhile, groups where every sample fails or passes add zero contrast and starve exploration.",
+        "Why 5: That hits the fundamental limit of sample_support because heavy-tailed off-policy ratios break the statistical support needed for a trustworthy gradient step."
+      ],
+      "everyday_picture": "A survey whose average income looks ordinary even though one billionaire in the room skews every budget decision built from the sample.",
+      "illustration_asset": "/illustrations/plane3-scottyrl-flywheel-25d.jpg"
     },
     {
       "number": 12,
@@ -490,7 +670,19 @@
       "fundamental_limit": "waiting_or_movement",
       "plane": "Plane 3",
       "mml_slug": "tito-sequence-extension-and-async-rl",
-      "milestone": "Assignment 2 due: Eval"
+      "milestone": "Assignment 2 due: Eval",
+      "why_it_is_a_problem": "RL training clusters sit idle waiting for slow multi-turn rollouts, or silently corrupt policy gradients when chat transcripts get re-tokenized between sampling and training.",
+      "why_it_is_challenging": "Synchronous barriers stall fast GPUs behind the single slowest episode. Meanwhile, converting tokens back to text and re-tokenizing them subtly changes token boundaries and breaks exact log-probability alignment.",
+      "why_it_works": "Token-in-token-out sequence stitching keeps the exact sampled token IDs and logprobs intact across turns, while bounded asynchronous queues overlap rollout generation with learner updates.",
+      "five_whys": [
+        "Why 1: Multi-turn agent RL systems suffer either terrible GPU utilization or silent training bugs.",
+        "Why 2: Episodes vary wildly in turn count and tool latency, leaving synchronous workers waiting on stragglers.",
+        "Why 3: Decoupling rollouts with async queues removes straggler stalls but requires careful sequence tracking.",
+        "Why 4: Re-tokenizing text histories instead of stitching raw token IDs shifts token splits and corrupts logprobs.",
+        "Why 5: That hits the fundamental limit of waiting_or_movement because straggler synchronization stalls and unnecessary token-text round-trips waste compute and corrupt pipeline alignment."
+      ],
+      "everyday_picture": "An assembly line where every station stops for the slowest worker—and someone re-measures every board with a slightly different ruler between stations.",
+      "illustration_asset": "/illustrations/plane3-scottyrl-flywheel-25d.jpg"
     },
     {
       "number": 13,
@@ -507,7 +699,19 @@
       "deep_why_question": "Why do system-prompt warnings fail against indirect prompt injection when an agent reads untrusted web or file content?",
       "fundamental_limit": "boundary_constraint",
       "plane": "Plane 2",
-      "mml_slug": "agent-evals-sandboxing-and-monitoring"
+      "mml_slug": "agent-evals-sandboxing-and-monitoring",
+      "why_it_is_a_problem": "Agents that read untrusted web pages, emails, or repo files can be hijacked by hidden instructions embedded inside the data to leak secrets or run harmful commands.",
+      "why_it_is_challenging": "Adding stern warnings to the system prompt fails because the language model processes system rules and untrusted external text inside the exact same token stream.",
+      "why_it_works": "Hard sandboxes, least-privilege credentials, and strict separation between untrusted data readers and privileged tool executors block unauthorized actions even if the model is fooled.",
+      "five_whys": [
+        "Why 1: Prompt-injected web pages or documents trick agents into exfiltrating data or running bad commands.",
+        "Why 2: A language model reads trusted instructions and untrusted external text in one flat token sequence.",
+        "Why 3: Because both share the same attention mechanism, clever untrusted text can override polite prompt rules.",
+        "Why 4: Relying on the model to refuse every trick leaves security dependent on probabilistic text prediction.",
+        "Why 5: That hits the fundamental limit of boundary_constraint because untrusted inputs must be isolated from privileged capabilities by deterministic system boundaries, not text reminders."
+      ],
+      "everyday_picture": "Locking the cash register behind a keycard door instead of taping a polite sign on the counter asking visitors not to take money.",
+      "illustration_asset": "/illustrations/plane2-harbor-evals-25d.jpg"
     },
     {
       "number": 14,
@@ -524,7 +728,19 @@
       "deep_why_question": "Why does recording every agent step as a typed event stream make debugging, replay, and permission checks easier than raw text logs?",
       "fundamental_limit": "boundary_constraint",
       "plane": "Plane 1",
-      "mml_slug": "harness-loops-and-tool-protocols"
+      "mml_slug": "harness-loops-and-tool-protocols",
+      "why_it_is_a_problem": "Ad-hoc agent scripts mix prompts, shell commands, and logs into tangled text blobs that are nearly impossible to replay, audit, or safely run on real codebases.",
+      "why_it_is_challenging": "Writing raw stdout to a text log loses structured action boundaries, and running commands directly on the host machine risks damaging local files or leaking environment secrets.",
+      "why_it_works": "OpenHands models every action and observation as a typed event stream decoupled from a containerized runtime sandbox, making replay, permission gates, and debugging clean and deterministic.",
+      "five_whys": [
+        "Why 1: Teams struggle to reproduce bugs, audit tool permissions, or resume failed coding-agent runs.",
+        "Why 2: Ad-hoc loops tangle model reasoning, shell side effects, and unstructured console output together.",
+        "Why 3: Without typed action and observation records, you cannot cleanly inspect or gate individual steps.",
+        "Why 4: Without container isolation, every tool call mutates shared host state and prevents clean replay.",
+        "Why 5: That hits the fundamental limit of boundary_constraint because reliable inspection and safety require crisp architectural boundaries between the event stream and the sandboxed runtime."
+      ],
+      "everyday_picture": "An aircraft black box recording every cockpit switch and sensor reading separately inside a sealed flight simulator.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     },
     {
       "number": 15,
@@ -558,7 +774,19 @@
       "deep_why_question": "Why can two agent runs share the same aggregate benchmark score while hiding opposite regression bugs inside their execution traces?",
       "fundamental_limit": "incentive_or_proxy_gap",
       "plane": "Plane 2",
-      "mml_slug": "assignment-2-vlm-validator-and-harbor-evals"
+      "mml_slug": "assignment-2-vlm-validator-and-harbor-evals",
+      "why_it_is_a_problem": "Teams either over-engineer predictable pipelines into flaky agent loops or ship prompt updates whose regressions hide behind an unchanged aggregate benchmark score.",
+      "why_it_is_challenging": "An average pass rate can stay flat while fixing five tasks and breaking five others in brand-new ways. Reading thousands of raw traces by hand does not scale.",
+      "why_it_works": "Using fixed workflow graphs for predictable steps, reserving open loops for genuine uncertainty, and running automated trace-clustering monitors surfaces specific failure regressions immediately.",
+      "five_whys": [
+        "Why 1: Agent updates frequently introduce silent regressions even when the headline benchmark score holds steady.",
+        "Why 2: A single aggregate pass rate cancels out newly fixed tasks against newly broken tasks.",
+        "Why 3: Free-form agent loops also add unnecessary variance when a fixed workflow graph would suffice.",
+        "Why 4: Without inspecting structured execution traces across runs, new failure modes go unnoticed.",
+        "Why 5: That hits the fundamental limit of incentive_or_proxy_gap because a lone scalar score is too coarse a proxy to reveal shifting behavioral failures inside multi-step traces."
+      ],
+      "everyday_picture": "A hospital tracking only average patient temperature instead of checking individual charts to spot who just developed a fever.",
+      "illustration_asset": "/illustrations/plane2-harbor-evals-25d.jpg"
     },
     {
       "number": 16,
@@ -581,7 +809,19 @@
       "fundamental_limit": "information",
       "plane": "Plane 2",
       "mml_slug": "agent-evals-sandboxing-and-monitoring",
-      "video_note": "Guest lecture recording not posted publicly."
+      "video_note": "Guest lecture recording not posted publicly.",
+      "why_it_is_a_problem": "High-privilege production agents can silently misuse tools, leak data, or enter runaway loops long before anyone reads yesterday's logs.",
+      "why_it_is_challenging": "Passive post-hoc logging only tells you what broke after irreversible actions already happened, while blocking every single tool call for manual review grinds production to a halt.",
+      "why_it_works": "Continuous telemetry on tool calls paired with live anomaly monitors and hard isolation boundaries flags unusual behavior in real time and halts risky actions before damage spreads.",
+      "five_whys": [
+        "Why 1: Silent agent misbehavior in production causes irreversible harm before engineers react.",
+        "Why 2: High-speed tool calls can touch databases, files, or external APIs in seconds.",
+        "Why 3: Reading static log files after a shift ends discovers breaches only after state is already changed.",
+        "Why 4: Without live signals capturing tool anomalies and boundary crossings, operators are flying blind.",
+        "Why 5: That hits the fundamental limit of information because you cannot stop an active failure you do not observe in time."
+      ],
+      "everyday_picture": "A power grid with live circuit breakers and pressure gauges instead of waiting for a monthly utility bill to notice a short circuit.",
+      "illustration_asset": "/illustrations/plane2-harbor-evals-25d.jpg"
     },
     {
       "number": 17,
@@ -619,7 +859,19 @@
       "deep_why_question": "Why do high scores on isolated coding benchmarks still leave a wide gap on real-world economically valuable work?",
       "fundamental_limit": "incentive_or_proxy_gap",
       "plane": "Plane 4",
-      "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability"
+      "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability",
+      "why_it_is_a_problem": "Agents that score near the top of synthetic coding benchmarks still stumble on ordinary workplace tasks that require organizational context and judgment.",
+      "why_it_is_challenging": "Isolated one-shot benchmarks strip away messy stakeholder handoffs, unwritten norms, changing goals, and accountability—creating a misleading impression of full job automation.",
+      "why_it_works": "Auditing real economically valuable workflows and measuring human-agent collaboration directly reveals which tasks fit safe automation versus which need human augmentation and live adaptation.",
+      "five_whys": [
+        "Why 1: Benchmark-leading agents often disappoint teams when deployed into real office and engineering jobs.",
+        "Why 2: Synthetic benchmarks test clean, self-contained prompts with fixed specs and single-shot graders.",
+        "Why 3: Real workplace tasks depend on tacit context, shifting priorities, and multi-person handoffs.",
+        "Why 4: Optimizing only for tidy benchmark scores rewards narrow puzzle-solving over workplace utility.",
+        "Why 5: That hits the fundamental limit of incentive_or_proxy_gap because clean academic proxies leave out the messy economic and social constraints of real work."
+      ],
+      "everyday_picture": "Assuming someone who wins timed jigsaw-puzzle contests is ready to manage a live construction site with shifting weather and subcontractors.",
+      "illustration_asset": "/illustrations/plane4-human-trust-25d.jpg"
     },
     {
       "number": 18,
@@ -662,7 +914,19 @@
       "fundamental_limit": "feedback_or_delay",
       "plane": "Plane 4",
       "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability",
-      "milestone": "Assignment 3 due: Training"
+      "milestone": "Assignment 3 due: Training",
+      "why_it_is_a_problem": "Adding more debating agents to a team often amplifies confident hallucinations instead of converging on the right answer.",
+      "why_it_is_challenging": "When agents share ungrounded opinions in free-form debate, a fluent, persuasive bluff easily convinces uncertain peers to abandon a quiet correct answer.",
+      "why_it_works": "Sharing grounded environment state and training or structuring communication protocols to reward calibrated honesty over persuasion lets agents pool distinct evidence without groupthink.",
+      "five_whys": [
+        "Why 1: Multi-agent debate teams sometimes perform worse than a single careful agent.",
+        "Why 2: Models are trained to sound fluent and convincing even when they are guessing.",
+        "Why 3: In ungrounded chat loops, confident wrong arguments sway peers that lack external verification.",
+        "Why 4: Without shared ground truth or delayed outcome feedback tied to honesty, persuasion beats accuracy.",
+        "Why 5: That hits the fundamental limit of feedback_or_delay because without timely grounded feedback checking who was right, social chatter reinforces errors instead of correcting them."
+      ],
+      "everyday_picture": "A committee arguing in a windowless room where the loudest speaker convinces everyone it is sunny outside because nobody opens the door to look.",
+      "illustration_asset": "/illustrations/plane4-human-trust-25d.jpg"
     },
     {
       "number": 19,
@@ -700,7 +964,19 @@
       "deep_why_question": "Why can full one-shot coding automation speed up a single ticket while slowing down a team's long-term understanding of its codebase?",
       "fundamental_limit": "feedback_or_delay",
       "plane": "Plane 4",
-      "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability"
+      "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability",
+      "why_it_is_a_problem": "One-shot coding agents can close a single ticket quickly while leaving developers unable to explain, maintain, or debug the opaque code that just landed in their repository.",
+      "why_it_is_challenging": "Full hands-off automation feels fast in the moment, so teams skip checkpoints—until a subtle bug hits production and nobody understands the generated architecture.",
+      "why_it_works": "Designing agents to ask clarifying questions early, expose intermediate plans, and keep humans engaged at key decisions preserves shared mental models alongside speed.",
+      "five_whys": [
+        "Why 1: Teams using one-shot coding agents often slow down later when maintaining generated code.",
+        "Why 2: Autonomous completion ships large diffs without involving the human in design trade-offs.",
+        "Why 3: Reviewing a finished 500-line patch passively builds far less understanding than co-designing it.",
+        "Why 4: Missing early clarification loops delays the discovery of misaligned intent until code is merged.",
+        "Why 5: That hits the fundamental limit of feedback_or_delay because removing fast human-in-the-loop feedback during creation creates a costly understanding debt that surfaces much later."
+      ],
+      "everyday_picture": "Hiring a contractor to rewire your house without showing you the breaker map, saving one afternoon until a fuse blows at midnight.",
+      "illustration_asset": "/illustrations/plane4-human-trust-25d.jpg"
     },
     {
       "number": 20,
@@ -735,7 +1011,19 @@
       "fundamental_limit": "incentive_or_proxy_gap",
       "plane": "Plane 2",
       "mml_slug": "trajectory-search-frameworks-and-trust",
-      "video_note": "Slides hosted on cmu-agents.com; video hosted on Graham Neubig's channel."
+      "video_note": "Slides hosted on cmu-agents.com; video hosted on Graham Neubig's channel.",
+      "why_it_is_a_problem": "Drawing 64 candidate solutions often produces at least one winning answer, yet the final picked answer still fails far below the oracle Pass@64 ceiling.",
+      "why_it_is_challenging": "A critic or reranker with even a small false-positive rate faces dozens of plausible wrong candidates at once, so one over-scored mistake easily beats the single true solution.",
+      "why_it_works": "Pairing repeated sampling with grounded execution checks, calibrated verifiers, or iterative refinement operators filters out false positives instead of trusting a single noisy critic score.",
+      "five_whys": [
+        "Why 1: Best-of-N reranking plateaus well below oracle Pass@N as you draw more samples.",
+        "Why 2: More samples raise the chance of generating a right answer, but also generate many tricky wrong ones.",
+        "Why 3: An imperfect critic model assigns high scores to a small fraction of plausible wrong trajectories.",
+        "Why 4: Taking the maximum over dozens of samples selectively picks whichever error fooled the critic most.",
+        "Why 5: That hits the fundamental limit of incentive_or_proxy_gap because maximizing an imperfect critic proxy over a large candidate pool amplifies the critic's blind spots."
+      ],
+      "everyday_picture": "Auditioning 64 actors using a judge who loves loud voices, which guarantees picking the loudest wrong audition instead of the best performer.",
+      "illustration_asset": "/illustrations/plane2-harbor-evals-25d.jpg"
     },
     {
       "number": 21,
@@ -777,7 +1065,19 @@
       "deep_why_question": "Why does tree search beat flat retries in reversible sandboxes yet break down on irreversible live web or payment actions?",
       "fundamental_limit": "waiting_or_movement",
       "plane": "Plane 2",
-      "mml_slug": "trajectory-search-frameworks-and-trust"
+      "mml_slug": "trajectory-search-frameworks-and-trust",
+      "why_it_is_a_problem": "Flat retries waste huge compute re-running identical early steps from scratch, yet naive tree search breaks completely on live websites or external actions that cannot be undone.",
+      "why_it_is_challenging": "Branching in the middle of a task requires rewinding state cleanly. You can snapshot a container or simulate a move in a world model, but you cannot un-send an email or un-charge a credit card.",
+      "why_it_works": "Tree search saves exploration steps by branching from cheap saved states in reversible sandboxes, and uses predictive world models to test risky branches before touching irreversible live systems.",
+      "five_whys": [
+        "Why 1: Tree search saves huge effort in sandboxes yet fails or causes harm on live web workflows.",
+        "Why 2: Exploring multiple continuations from a mid-task state requires resetting or duplicating that state.",
+        "Why 3: Re-running from step zero on every retry wastes time repeating already-solved prefixes.",
+        "Why 4: Live external systems lack cheap state snapshots and cannot roll back committed side effects.",
+        "Why 5: That hits the fundamental limit of waiting_or_movement because the cost of copying, rewinding, or re-traversing environment state governs whether branching search pays off."
+      ],
+      "everyday_picture": "Trying three routes from a video-game save point versus trying to rewind after mailing a signed contract in real life.",
+      "illustration_asset": "/illustrations/plane2-harbor-evals-25d.jpg"
     },
     {
       "number": 22,
@@ -815,7 +1115,19 @@
       "deep_why_question": "Why does designing for appropriate reliance require making an agent's uncertainty and verification proof visible rather than maximizing polish?",
       "fundamental_limit": "feedback_or_delay",
       "plane": "Plane 4",
-      "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability"
+      "mml_slug": "human-ai-collaboration-emergent-protocols-and-reliability",
+      "why_it_is_a_problem": "Polished, confident agent outputs trick humans into rubber-stamping subtle errors—or, after one bad surprise, abandoning the agent altogether.",
+      "why_it_is_challenging": "Generating a plausible answer takes seconds while verifying it carefully takes minutes. Optimizing for smooth, confident prose hides uncertainty and makes human review even harder.",
+      "why_it_works": "Calibrated benchmarks, explicit scope limits, visible uncertainty signals, and attached verification proof let humans know exactly when to trust an agent and when to check closely.",
+      "five_whys": [
+        "Why 1: Users either over-trust fluent agents into production bugs or under-trust them and stop using them.",
+        "Why 2: Fluent text masks the difference between a verified fact and a confident guess.",
+        "Why 3: Because generating outputs is cheap and human auditing is slow, reviewers cannot check every line.",
+        "Why 4: Without attached proof and clear uncertainty cues, humans lack a fast signal for where to look.",
+        "Why 5: That hits the fundamental limit of feedback_or_delay because human verification bandwidth is slow, so trust requires fast, legible proof signals rather than surface polish."
+      ],
+      "everyday_picture": "A mechanic handing you the worn brake pad and a test-drive checklist instead of just smiling and saying your car feels great.",
+      "illustration_asset": "/illustrations/plane4-human-trust-25d.jpg"
     },
     {
       "number": 23,
@@ -833,7 +1145,19 @@
       "fundamental_limit": "boundary_constraint",
       "plane": "Plane 1",
       "mml_slug": "assignment-1-harness-compaction-and-chess-ab",
-      "video_note": "Guest lecture recording not posted publicly."
+      "video_note": "Guest lecture recording not posted publicly.",
+      "why_it_is_a_problem": "Production coding agents often break whenever teams swap in a newer base model because the harness was glued together with model-specific prompt hacks.",
+      "why_it_is_challenging": "Every new model release changes phrasing habits, tool-call quirks, and context behavior. Fragile regex parsers and bloated prompts snap as soon as the underlying weights update.",
+      "why_it_works": "Keeping the harness anchored on simple invariants—minimal typed tool boundaries, explicit context budgets, fast edit-test loops, and honest error messages—survives across model generations.",
+      "five_whys": [
+        "Why 1: Over-tuned coding harnesses break month to month whenever underlying model weights change.",
+        "Why 2: Model-specific prompt tricks and brittle output parsers depend on quirks of one checkpoint.",
+        "Why 3: When a new model formats a thought slightly differently, fragile glue code crashes the loop.",
+        "Why 4: Clean tool contracts, bounded context, and explicit error feedback rely on stable interfaces, not quirks.",
+        "Why 5: That hits the fundamental limit of boundary_constraint because durable agent reliability comes from simple, hard interface boundaries that hold steady even as model weights rotate."
+      ],
+      "everyday_picture": "A standard USB port that lets you swap in a new keyboard every year without rewiring your computer.",
+      "illustration_asset": "/illustrations/plane1-harness-sandbox-25d.jpg"
     }
   ],
   "milestones": [
