@@ -1782,6 +1782,25 @@ export function ConferenceDeckPresenter({
           <Button variant="secondary" size="sm" onClick={() => setShowNotes((v) => !v)}>
             {showNotes ? "Hide Speaker Notes" : "Show Speaker Notes"}
           </Button>
+          <a
+            href="/exports/cmu-11768-conference-deck.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              padding: "6px 12px",
+              borderRadius: "var(--radius-inner, 8px)",
+              border: "1px solid var(--line, #DCD3C4)",
+              background: "var(--sand, #EFE6D8)",
+              color: "var(--ink, #2A211C)",
+              fontSize: 12.5,
+              fontWeight: 600,
+              textDecoration: "none",
+            }}
+          >
+            Standalone Offline HTML ↗
+          </a>
           <Button variant="primary" size="sm" onClick={() => window.print()}>
             Print / Export Slides
           </Button>
@@ -2142,9 +2161,30 @@ export function WhitepaperStudio({
             </p>
           </div>
 
-          <Button variant="primary" size="md" onClick={handleJumpToDeck}>
-            Open 16-Slide Conference Deck →
-          </Button>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <a
+              href="/exports/cmu-11768-whitepaper.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "8px 14px",
+                borderRadius: "var(--radius-inner, 8px)",
+                border: "1px solid var(--line, #DCD3C4)",
+                background: "var(--sand, #EFE6D8)",
+                color: "var(--ink, #2A211C)",
+                fontSize: 13,
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              Printable Whitepaper HTML ↗
+            </a>
+            <Button variant="primary" size="md" onClick={handleJumpToDeck}>
+              Open 16-Slide Conference Deck →
+            </Button>
+          </div>
         </div>
 
         {/* Jump-to-Section Navigation */}

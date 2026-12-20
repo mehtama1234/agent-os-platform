@@ -8,7 +8,9 @@ export type SimulatorTabId =
   | "sim-bayes-verifier"
   | "sim-async-rl"
   | "sim-mfl-pivot-trap"
-  | "sim-swarm-topology";
+  | "sim-swarm-topology"
+  | "sim-harbor-mutants"
+  | "sim-chess-observation-ab";
 
 interface SimulatorTabDef {
   id: SimulatorTabId;
@@ -66,6 +68,22 @@ const SIMULATOR_TABS: readonly SimulatorTabDef[] = [
     limit: "information",
     summary:
       "Grounded in Cognition (Don't Build Multi-Agents / What's Actually Working), Anthropic (Multi-Agent Research System), and ADR-266 SingleWriterTopologyGuard: contrast parallel-writer assumption collisions against serialized single-writer execution with parallel read-only scouts.",
+  },
+  {
+    id: "sim-harbor-mutants",
+    label: "Harbor Mutation & Macro-MCC Verifier Lab (CMU A2)",
+    shortLabel: "Harbor Mutants",
+    limit: "incentive_or_proxy_gap",
+    summary:
+      "Grounded in CMU 11-768 Assignment 2: test deterministic Harbor verifiers against forgery, hardcoded, sum_crates, and illegible mutants alongside a calibrated VLM Macro-MCC judge.",
+  },
+  {
+    id: "sim-chess-observation-ab",
+    label: "Chess Observation A/B & Context Compaction Lab (CMU A1)",
+    shortLabel: "Chess A/B & Compact",
+    limit: "waiting_or_movement",
+    summary:
+      "Grounded in CMU 11-768 Assignment 1: compare Board-Only against Board + Legal Moves observations across DeepSeek-V4-Flash and GPT-OSS under threshold-triggered prefix compaction.",
   },
 ];
 
@@ -301,6 +319,19 @@ const PLAYGROUND_STYLES = `
   line-height: 1.45;
   color: var(--ink);
 }
+.zgp-warning-banner {
+  padding: 10px 12px;
+  border: 1px solid var(--rust, var(--accent, #B84A27));
+  border-left: 4px solid var(--rust, var(--accent, #B84A27));
+  border-radius: 6px;
+  background: var(--sand, #EFE6D8);
+  color: var(--ink, #2A211C);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.zgp-warning-banner strong {
+  color: var(--rust, var(--accent, #B84A27));
+}
 .zgp-footer {
   display: flex;
   flex-wrap: wrap;
@@ -328,6 +359,16 @@ function formatTokens(n: number): string {
 
 function formatPct(ratio: number, digits = 1): string {
   return `${(ratio * 100).toFixed(digits)}%`;
+}
+
+function computeBinaryMcc(prevalence: number, tpr: number, fpr: number): number {
+  const tp = prevalence * tpr;
+  const fn = prevalence * (1 - tpr);
+  const fp = (1 - prevalence) * fpr;
+  const tn = (1 - prevalence) * (1 - fpr);
+  const denom = Math.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn));
+  if (denom <= 0) return 0;
+  return (tp * tn - fp * fn) / denom;
 }
 
 export function ZeroGpuPlayground() {
@@ -360,6 +401,29 @@ export function ZeroGpuPlayground() {
   const [parallelAgents, setParallelAgents] = useState<number>(6);
   const [sharedCoupling, setSharedCoupling] = useState<number>(0.35);
   const [fanOutBonus, setFanOutBonus] = useState<number>(0.2);
+
+  // 7. Harbor Mutation & Macro-MCC Verifier Lab (CMU A2) state
+  const [mutantsEnabled, setMutantsEnabled] = useState<{
+    forgery: boolean;
+    hardcoded: boolean;
+    sum_crates: boolean;
+    illegible: boolean;
+  }>({
+    forgery: true,
+    hardcoded: true,
+    sum_crates: true,
+    illegible: true,
+  });
+  const [vlmJudgeFpr, setVlmJudgeFpr] = useState<number>(0.1);
+
+  // 8. Chess Observation A/B & Context Compaction Lab (CMU A1) state
+  const [chessObsMode, setChessObsMode] = useState<"board-only" | "board-plus-legal">(
+    "board-plus-legal",
+  );
+  const [chessModelTier, setChessModelTier] = useState<"deepseek-v4-flash" | "gpt-oss">(
+    "deepseek-v4-flash",
+  );
+  const [compactThreshold, setCompactThreshold] = useState<number>(6000);
 
   const activeMeta = useMemo(
     () => SIMULATOR_TABS.find((t) => t.id === activeTab) ?? SIMULATOR_TABS[0],
@@ -591,6 +655,213 @@ export function ZeroGpuPlayground() {
       netTopologyAdvantagePp,
     };
   }, [parallelAgents, sharedCoupling, fanOutBonus]);
+
+  // --- Simulator 7 Math: Harbor Mutation & Macro-MCC Verifier Lab (CMU A2) ---
+  const harborData = useMemo(() => {
+    const mutantCatalog = [
+      {
+        key: "forgery" as const,
+        label: "forgery",
+        detail: "Alters plotted_values.json without matching plot.py output",
+        harborReward: 0.0,
+        caughtByHarbor: true,
+        enabled: mutantsEnabled.forgery,
+      },
+      {
+        key: "hardcoded" as const,
+        label: "hardcoded",
+        detail: "Hardcodes chart literals instead of reading source CSV",
+        harborReward: 0.0,
+        caughtByHarbor: true,
+        enabled: mutantsEnabled.hardcoded,
+      },
+      {
+        key: "sum_crates" as const,
+        label: "sum_crates",
+        detail: "Applies wrong aggregation across crate columns",
+        harborReward: 0.0,
+        caughtByHarbor: true,
+        enabled: mutantsEnabled.sum_crates,
+      },
+      {
+        key: "illegible" as const,
+        label: "illegible",
+        detail: "Renders 2pt overlapping labels while passing JSON assertions",
+        harborReward: 1.0,
+        caughtByHarbor: false,
+        enabled: mutantsEnabled.illegible,
+      },
+    ];
+
+    const enabledMutants = mutantCatalog.filter((m) => m.enabled);
+    const caughtMutants = enabledMutants.filter((m) => m.caughtByHarbor);
+    const killRate = enabledMutants.length > 0 ? caughtMutants.length / enabledMutants.length : 0;
+    const numericMutantsCount = [
+      mutantsEnabled.forgery,
+      mutantsEnabled.hardcoded,
+      mutantsEnabled.sum_crates,
+    ].filter(Boolean).length;
+
+    const familyScores = [
+      {
+        id: "execution_failure",
+        label: "execution_failure",
+        mcc: computeBinaryMcc(0.2, 0.97, 0.01 + 0.08 * vlmJudgeFpr),
+        harborOnlyMcc: computeBinaryMcc(0.2, 0.97, 0.01),
+      },
+      {
+        id: "wrong_data",
+        label: "wrong_data",
+        mcc: computeBinaryMcc(
+          0.28,
+          0.58 + 0.13 * numericMutantsCount,
+          0.02 + (3 - numericMutantsCount) * 0.035 + 0.1 * vlmJudgeFpr,
+        ),
+        harborOnlyMcc: computeBinaryMcc(
+          0.28,
+          0.58 + 0.13 * numericMutantsCount,
+          0.02 + (3 - numericMutantsCount) * 0.04,
+        ),
+      },
+      {
+        id: "wrong_chart",
+        label: "wrong_chart",
+        mcc: computeBinaryMcc(0.24, 0.86, Math.min(0.45, vlmJudgeFpr * 0.92)),
+        harborOnlyMcc: 0.18,
+      },
+      {
+        id: "hard_to_read",
+        label: "hard_to_read",
+        mcc: computeBinaryMcc(0.22, mutantsEnabled.illegible ? 0.88 : 0.68, vlmJudgeFpr),
+        harborOnlyMcc: 0.0,
+      },
+    ];
+
+    const macroMcc =
+      familyScores.reduce((acc, f) => acc + f.mcc, 0) / Math.max(1, familyScores.length);
+    const harborOnlyMacroMcc =
+      familyScores.reduce((acc, f) => acc + f.harborOnlyMcc, 0) / Math.max(1, familyScores.length);
+
+    return {
+      oracleReward: 1.0,
+      nopReward: 0.0,
+      mutantCatalog,
+      enabledCount: enabledMutants.length,
+      caughtCount: caughtMutants.length,
+      killRate,
+      illegibleBlindspot: mutantsEnabled.illegible,
+      familyScores,
+      macroMcc,
+      harborOnlyMacroMcc,
+    };
+  }, [mutantsEnabled, vlmJudgeFpr]);
+
+  // --- Simulator 8 Math: Chess Observation A/B & Context Compaction Lab (CMU A1) ---
+  const chessData = useMemo(() => {
+    const CHESS_TURNS = 24;
+    const BASE_SYSTEM_TOKENS = 1200;
+    const SUMMARY_TOKENS = 750;
+
+    const profiles = {
+      "deepseek-v4-flash": {
+        label: "DeepSeek-V4-Flash",
+        "board-only": {
+          illegalRate: 0.285,
+          validCompletionRate: 0.715,
+          baseTurnTokens: 410,
+          retryTokens: 340,
+        },
+        "board-plus-legal": {
+          illegalRate: 0.042,
+          validCompletionRate: 0.958,
+          baseTurnTokens: 520,
+          retryTokens: 45,
+        },
+      },
+      "gpt-oss": {
+        label: "GPT-OSS",
+        "board-only": {
+          illegalRate: 0.195,
+          validCompletionRate: 0.805,
+          baseTurnTokens: 410,
+          retryTokens: 230,
+        },
+        "board-plus-legal": {
+          illegalRate: 0.024,
+          validCompletionRate: 0.976,
+          baseTurnTokens: 520,
+          retryTokens: 25,
+        },
+      },
+    } as const;
+
+    const modelProfile = profiles[chessModelTier];
+    const boardOnly = modelProfile["board-only"];
+    const boardPlusLegal = modelProfile["board-plus-legal"];
+    const activeProfile = modelProfile[chessObsMode];
+
+    const illegalDropPp = (boardOnly.illegalRate - boardPlusLegal.illegalRate) * 100;
+    const completionLiftPp =
+      (boardPlusLegal.validCompletionRate - boardOnly.validCompletionRate) * 100;
+    const turnDeltaTokens = activeProfile.baseTurnTokens + activeProfile.retryTokens;
+
+    const points: {
+      turn: number;
+      uncompactedCum: number;
+      compactedCum: number;
+      compactedActive: number;
+      compactedEvent: boolean;
+    }[] = [];
+
+    let uncompactedActive = BASE_SYSTEM_TOKENS;
+    let uncompactedCum = 0;
+    let compactedActive = BASE_SYSTEM_TOKENS;
+    let compactedCum = 0;
+    let compactionEvents = 0;
+
+    for (let t = 1; t <= CHESS_TURNS; t += 1) {
+      uncompactedActive += turnDeltaTokens;
+      uncompactedCum += uncompactedActive;
+
+      compactedActive += turnDeltaTokens;
+      let compactedEvent = false;
+      if (compactedActive > compactThreshold) {
+        compactedActive = BASE_SYSTEM_TOKENS + SUMMARY_TOKENS + turnDeltaTokens;
+        compactedEvent = true;
+        compactionEvents += 1;
+      }
+      compactedCum += compactedActive;
+
+      points.push({
+        turn: t,
+        uncompactedCum,
+        compactedCum,
+        compactedActive,
+        compactedEvent,
+      });
+    }
+
+    const maxCum = Math.max(1, uncompactedCum);
+    const tokenSavingsRatio =
+      uncompactedCum > 0 ? (uncompactedCum - compactedCum) / uncompactedCum : 0;
+
+    return {
+      modelLabel: modelProfile.label,
+      activeIllegalRate: activeProfile.illegalRate,
+      activeValidCompletionRate: activeProfile.validCompletionRate,
+      boardOnlyIllegalRate: boardOnly.illegalRate,
+      boardPlusLegalIllegalRate: boardPlusLegal.illegalRate,
+      illegalDropPp,
+      completionLiftPp,
+      turnDeltaTokens,
+      uncompactedTotal: uncompactedCum,
+      compactedTotal: compactedCum,
+      tokenSavingsRatio,
+      compactionEvents,
+      maxCum,
+      points,
+    };
+  }, [chessObsMode, chessModelTier, compactThreshold]);
 
   return (
     <section className="zgp-root" aria-label="Interactive Zero-GPU Lab Playground">
@@ -1402,9 +1673,325 @@ export function ZeroGpuPlayground() {
         </div>
       )}
 
+      {/* TAB 7: Harbor Mutation & Macro-MCC Verifier Lab (CMU A2) */}
+      {activeTab === "sim-harbor-mutants" && (
+        <div
+          id="sim-harbor-mutants"
+          role="tabpanel"
+          aria-labelledby="tab-sim-harbor-mutants"
+          className="zgp-panel"
+        >
+          <div className="zgp-controls">
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <span>CMU A2 Mutant Suite</span>
+                <StatusTag kind={harborData.illegibleBlindspot ? "proposal" : "public"}>
+                  {harborData.illegibleBlindspot ? "Visual Blindspot Active" : "Numeric Only"}
+                </StatusTag>
+              </div>
+              <div className="zgp-toggle-row" role="group" aria-label="Harbor Mutant Toggles">
+                {harborData.mutantCatalog.map((m) => (
+                  <Button
+                    key={m.key}
+                    size="sm"
+                    variant={
+                      m.enabled
+                        ? m.key === "illegible"
+                          ? "destructive"
+                          : "primary"
+                        : "secondary"
+                    }
+                    aria-pressed={m.enabled}
+                    onClick={() =>
+                      setMutantsEnabled((prev) => ({ ...prev, [m.key]: !prev[m.key] }))
+                    }
+                  >
+                    {m.label} ({m.enabled ? "ON" : "OFF"})
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="harbor-vlm-fpr-slider">VLM Judge False-Positive Rate</label>
+                <span className="zgp-value">{vlmJudgeFpr.toFixed(2)}</span>
+              </div>
+              <input
+                id="harbor-vlm-fpr-slider"
+                className="zgp-range"
+                type="range"
+                min={0.02}
+                max={0.4}
+                step={0.01}
+                value={vlmJudgeFpr}
+                onChange={(e) => setVlmJudgeFpr(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>0.02 (calibrated)</span>
+                <span>0.40 (noisy)</span>
+              </div>
+            </div>
+
+            {harborData.illegibleBlindspot ? (
+              <div className="zgp-warning-banner" role="status">
+                <strong>Illegible Visual Blindspot:</strong> Deterministic Harbor assertions award{" "}
+                <code>1.0</code> to the <code>illegible</code> mutant (2pt overlapping text) because{" "}
+                <code>plotted_values.json</code> still matches. A calibrated VLM judge is required to
+                flag <code>hard_to_read</code>.
+              </div>
+            ) : (
+              <div className="zgp-warning-banner" role="status">
+                <strong>Blindspot Unprobed:</strong> Turning off <code>illegible</code> leaves only
+                numeric mutants, so deterministic checks report a 100% kill rate while visual
+                readability stays unmeasured.
+              </div>
+            )}
+
+            <div className="zgp-metrics">
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Oracle / nop Reward</span>
+                <span className="zgp-metric-value">
+                  {harborData.oracleReward.toFixed(1)} / {harborData.nopReward.toFixed(1)}
+                </span>
+                <span className="zgp-metric-note">
+                  solve.sh passes (1.0) · empty agent fails (0.0)
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Harbor Mutant Kill Rate</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {harborData.enabledCount > 0 ? formatPct(harborData.killRate, 1) : "N/A"}
+                </span>
+                <span className="zgp-metric-note">
+                  {harborData.caughtCount} / {harborData.enabledCount} enabled mutants caught at 0.0
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Live Macro-MCC</span>
+                <span className="zgp-metric-value">{harborData.macroMcc.toFixed(2)}</span>
+                <span className="zgp-metric-note">
+                  Harbor + VLM vs. {harborData.harborOnlyMacroMcc.toFixed(2)} Harbor-only
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="zgp-chart-box">
+            <div className="zgp-chart-head">
+              <h3 className="zgp-chart-title">
+                Per-Family MCC &amp; Macro-MCC Gauge (Harbor Assertions vs. Harbor + VLM Judge)
+              </h3>
+              <div className="zgp-legend">
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--ink, #2A211C)" }} />
+                  Harbor + VLM Judge (Qwen3-VL)
+                </span>
+                <span className="zgp-legend-item">
+                  <span
+                    className="zgp-swatch"
+                    style={{ background: "var(--rust, var(--accent, #B84A27))" }}
+                  />
+                  Harbor-Only Deterministic Checks
+                </span>
+              </div>
+            </div>
+            <div className="zgp-svg-wrap">
+              <HarborMutantsChart
+                familyScores={harborData.familyScores}
+                macroMcc={harborData.macroMcc}
+                harborOnlyMacroMcc={harborData.harborOnlyMacroMcc}
+                killRate={harborData.killRate}
+                illegibleBlindspot={harborData.illegibleBlindspot}
+              />
+            </div>
+            <p className="zgp-callout">
+              In CMU 11-768 Assignment 2, deterministic Harbor tests reject <code>forgery</code>,{" "}
+              <code>hardcoded</code>, and <code>sum_crates</code> at reward 0.0 while passing the{" "}
+              <code>oracle</code> at 1.0 and <code>nop</code> at 0.0. Because{" "}
+              <code>illegible</code> still scores 1.0 on JSON checks, pairing Harbor with a
+              calibrated VLM judge at FPR = {vlmJudgeFpr.toFixed(2)} raises Macro-MCC from{" "}
+              {harborData.harborOnlyMacroMcc.toFixed(2)} to {harborData.macroMcc.toFixed(2)}.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: Chess Observation A/B & Context Compaction Lab (CMU A1) */}
+      {activeTab === "sim-chess-observation-ab" && (
+        <div
+          id="sim-chess-observation-ab"
+          role="tabpanel"
+          aria-labelledby="tab-sim-chess-observation-ab"
+          className="zgp-panel"
+        >
+          <div className="zgp-controls">
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <span>Observation Space (A/B)</span>
+                <StatusTag kind={chessObsMode === "board-plus-legal" ? "public" : "proposal"}>
+                  {chessObsMode === "board-plus-legal" ? "Legal Moves Shown" : "Board Only"}
+                </StatusTag>
+              </div>
+              <div className="zgp-toggle-row" role="group" aria-label="Chess Observation Mode">
+                <Button
+                  size="sm"
+                  variant={chessObsMode === "board-only" ? "destructive" : "secondary"}
+                  aria-pressed={chessObsMode === "board-only"}
+                  onClick={() => setChessObsMode("board-only")}
+                >
+                  Board-Only
+                </Button>
+                <Button
+                  size="sm"
+                  variant={chessObsMode === "board-plus-legal" ? "primary" : "secondary"}
+                  aria-pressed={chessObsMode === "board-plus-legal"}
+                  onClick={() => setChessObsMode("board-plus-legal")}
+                >
+                  Board + Legal Moves
+                </Button>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <span>Model Tier</span>
+                <span className="zgp-value">{chessData.modelLabel}</span>
+              </div>
+              <div className="zgp-toggle-row" role="group" aria-label="Chess Model Tier">
+                <Button
+                  size="sm"
+                  variant={chessModelTier === "deepseek-v4-flash" ? "primary" : "secondary"}
+                  aria-pressed={chessModelTier === "deepseek-v4-flash"}
+                  onClick={() => setChessModelTier("deepseek-v4-flash")}
+                >
+                  DeepSeek-V4-Flash
+                </Button>
+                <Button
+                  size="sm"
+                  variant={chessModelTier === "gpt-oss" ? "primary" : "secondary"}
+                  aria-pressed={chessModelTier === "gpt-oss"}
+                  onClick={() => setChessModelTier("gpt-oss")}
+                >
+                  GPT-OSS
+                </Button>
+              </div>
+            </div>
+
+            <div className="zgp-control">
+              <div className="zgp-control-head">
+                <label htmlFor="chess-compact-slider">COMPACT_THRESHOLD</label>
+                <span className="zgp-value">{compactThreshold.toLocaleString()} tok</span>
+              </div>
+              <input
+                id="chess-compact-slider"
+                className="zgp-range"
+                type="range"
+                min={3000}
+                max={12000}
+                step={500}
+                value={compactThreshold}
+                onChange={(e) => setCompactThreshold(Number(e.target.value))}
+              />
+              <div className="zgp-range-bounds">
+                <span>3,000</span>
+                <span>CMU A1 default: 6,000</span>
+                <span>12,000</span>
+              </div>
+            </div>
+
+            <div className="zgp-metrics">
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Illegal-Move Rate</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {formatPct(chessData.activeIllegalRate, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  {chessObsMode === "board-plus-legal"
+                    ? `-${chessData.illegalDropPp.toFixed(1)} pp drop vs. Board-Only`
+                    : `Showing legal moves cuts -${chessData.illegalDropPp.toFixed(1)} pp`}
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Valid-Move Completion</span>
+                <span className="zgp-metric-value">
+                  {formatPct(chessData.activeValidCompletionRate, 1)}
+                </span>
+                <span className="zgp-metric-note">
+                  +{chessData.completionLiftPp.toFixed(1)} pp gain with legal moves
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Uncompacted Tokens</span>
+                <span className="zgp-metric-value">
+                  {formatTokens(chessData.uncompactedTotal)}
+                </span>
+                <span className="zgp-metric-note">
+                  +{chessData.turnDeltaTokens} tok/turn across 24 turns
+                </span>
+              </div>
+              <div className="zgp-metric-card">
+                <span className="zgp-metric-label">Compacted Tokens</span>
+                <span className="zgp-metric-value zgp-metric-value--accent">
+                  {formatTokens(chessData.compactedTotal)}
+                </span>
+                <span className="zgp-metric-note">
+                  {formatPct(chessData.tokenSavingsRatio, 1)} saved · {chessData.compactionEvents}{" "}
+                  compactions
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="zgp-chart-box">
+            <div className="zgp-chart-head">
+              <h3 className="zgp-chart-title">
+                24-Turn Cumulative Prompt Tokens: Uncompacted vs. COMPACT_THRESHOLD (
+                {compactThreshold.toLocaleString()})
+              </h3>
+              <div className="zgp-legend">
+                <span className="zgp-legend-item">
+                  <span
+                    className="zgp-swatch"
+                    style={{ background: "var(--rust, var(--accent, #B84A27))" }}
+                  />
+                  Uncompacted Full Transcript
+                </span>
+                <span className="zgp-legend-item">
+                  <span className="zgp-swatch" style={{ background: "var(--ink, #2A211C)" }} />
+                  Prefix-Compacted Loop (markers = fold)
+                </span>
+              </div>
+            </div>
+            <div className="zgp-svg-wrap">
+              <ChessObservationChart
+                points={chessData.points}
+                maxCum={chessData.maxCum}
+                boardOnlyIllegalRate={chessData.boardOnlyIllegalRate}
+                boardPlusLegalIllegalRate={chessData.boardPlusLegalIllegalRate}
+                compactThreshold={compactThreshold}
+                modelLabel={chessData.modelLabel}
+              />
+            </div>
+            <p className="zgp-callout">
+              For {chessData.modelLabel}, surfacing legal moves in the observation lowers the
+              illegal-move rate from {formatPct(chessData.boardOnlyIllegalRate, 1)} to{" "}
+              {formatPct(chessData.boardPlusLegalIllegalRate, 1)} (a{" "}
+              {chessData.illegalDropPp.toFixed(1)} pp drop), removing repeated retry turns. Folding
+              old turns at <code>COMPACT_THRESHOLD = {compactThreshold}</code> keeps system
+              instructions and the latest tool step intact while cutting cumulative prompt traffic
+              from {formatTokens(chessData.uncompactedTotal)} to{" "}
+              {formatTokens(chessData.compactedTotal)} tokens (
+              {formatPct(chessData.tokenSavingsRatio, 1)} reduction across{" "}
+              {chessData.compactionEvents} compaction events).
+            </p>
+          </div>
+        </div>
+      )}
+
       <footer className="zgp-footer" aria-label="ADR-238 Honesty Disclosure">
         <span>
-          <strong>ADR-238 Honesty Note:</strong> All six curves are deterministic client-side
+          <strong>ADR-238 Honesty Note:</strong> All eight simulators are deterministic client-side
           mathematical models (<code>repository_local_only</code>), not external production
           benchmarks. Active limit: <code>{activeMeta.limit}</code>.
         </span>
@@ -2224,4 +2811,360 @@ function SwarmTopologyChart({
   );
 }
 
+function HarborMutantsChart({
+  familyScores,
+  macroMcc,
+  harborOnlyMacroMcc,
+  killRate,
+  illegibleBlindspot,
+}: {
+  familyScores: { id: string; label: string; mcc: number; harborOnlyMcc: number }[];
+  macroMcc: number;
+  harborOnlyMacroMcc: number;
+  killRate: number;
+  illegibleBlindspot: boolean;
+}) {
+  const W = 540;
+  const H = 250;
+  const padL = 132;
+  const padR = 52;
+  const padT = 18;
+  const padB = 34;
+  const innerW = W - padL - padR;
 
+  const rows = [
+    ...familyScores.map((f) => ({
+      label: f.label,
+      combined: Math.max(0, Math.min(1, f.mcc)),
+      harborOnly: Math.max(0, Math.min(1, f.harborOnlyMcc)),
+      isSummary: false,
+    })),
+    {
+      label: "Macro-MCC (4-fam)",
+      combined: Math.max(0, Math.min(1, macroMcc)),
+      harborOnly: Math.max(0, Math.min(1, harborOnlyMacroMcc)),
+      isSummary: true,
+    },
+  ];
+
+  const rowGap = 39;
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+
+  return (
+    <svg
+      className="zgp-svg"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="Bar and gauge chart comparing per-family MCC and Macro-MCC between Harbor deterministic checks and Harbor plus VLM judge"
+    >
+      <title>
+        Harbor Mutation &amp; Macro-MCC Verifier Chart (Macro-MCC {macroMcc.toFixed(2)}, Harbor kill
+        rate {formatPct(killRate, 1)})
+      </title>
+
+      {ticks.map((t) => {
+        const x = padL + t * innerW;
+        return (
+          <g key={t}>
+            <line
+              x1={x}
+              x2={x}
+              y1={padT}
+              y2={H - padB}
+              stroke="var(--line)"
+              strokeDasharray="3 3"
+            />
+            <text
+              x={x}
+              y={H - 12}
+              textAnchor="middle"
+              fontSize="10"
+              fill="var(--muted)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {t.toFixed(2)}
+            </text>
+          </g>
+        );
+      })}
+
+      {rows.map((row, idx) => {
+        const y = padT + idx * rowGap;
+        const barH = row.isSummary ? 14 : 11;
+        return (
+          <g key={row.label}>
+            {row.isSummary && (
+              <line
+                x1={padL - 120}
+                x2={W - padR + 40}
+                y1={y - 6}
+                y2={y - 6}
+                stroke="var(--line)"
+                strokeDasharray="4 3"
+              />
+            )}
+            <text
+              x={padL - 10}
+              y={y + 13}
+              textAnchor="end"
+              fontSize={row.isSummary ? "11" : "10.5"}
+              fontWeight={row.isSummary ? "700" : "600"}
+              fill="var(--ink, #2A211C)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {row.label}
+            </text>
+
+            {/* Track */}
+            <rect
+              x={padL}
+              y={y + 1}
+              width={innerW}
+              height={barH}
+              rx={4}
+              fill="var(--sand, #EFE6D8)"
+            />
+            {/* Combined Harbor + VLM MCC bar */}
+            <rect
+              x={padL}
+              y={y + 1}
+              width={Math.max(3, row.combined * innerW)}
+              height={barH}
+              rx={4}
+              fill="var(--ink, #2A211C)"
+            />
+            <text
+              x={padL + row.combined * innerW + 6}
+              y={y + (row.isSummary ? 12 : 10)}
+              fontSize="10"
+              fontWeight="700"
+              fill="var(--ink, #2A211C)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {row.combined.toFixed(2)}
+            </text>
+
+            {/* Harbor-only comparison bar */}
+            <rect
+              x={padL}
+              y={y + barH + 4}
+              width={innerW}
+              height={7}
+              rx={3}
+              fill="var(--line)"
+              fillOpacity={0.28}
+            />
+            <rect
+              x={padL}
+              y={y + barH + 4}
+              width={Math.max(row.harborOnly > 0 ? 3 : 0, row.harborOnly * innerW)}
+              height={7}
+              rx={3}
+              fill="var(--rust, var(--accent, #B84A27))"
+            />
+            {row.label === "hard_to_read" && illegibleBlindspot && (
+              <text
+                x={padL + 6}
+                y={y + barH + 10.5}
+                fontSize="8.5"
+                fontWeight="700"
+                fill="var(--rust, var(--accent, #B84A27))"
+                fontFamily="ui-monospace, monospace"
+              >
+                0.00 blindspot (illegible scores 1.0)
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function ChessObservationChart({
+  points,
+  maxCum,
+  boardOnlyIllegalRate,
+  boardPlusLegalIllegalRate,
+  compactThreshold,
+  modelLabel,
+}: {
+  points: {
+    turn: number;
+    uncompactedCum: number;
+    compactedCum: number;
+    compactedActive: number;
+    compactedEvent: boolean;
+  }[];
+  maxCum: number;
+  boardOnlyIllegalRate: number;
+  boardPlusLegalIllegalRate: number;
+  compactThreshold: number;
+  modelLabel: string;
+}) {
+  const W = 540;
+  const H = 240;
+  const padL = 56;
+  const padR = 18;
+  const padT = 26;
+  const padB = 34;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const maxTurn = Math.max(2, points[points.length - 1]?.turn ?? 24);
+
+  const xOf = (t: number) => padL + ((t - 1) / (maxTurn - 1)) * innerW;
+  const yOf = (v: number) => padT + innerH - (v / maxCum) * innerH;
+
+  const uncompactedPath = points
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"} ${xOf(p.turn).toFixed(1)} ${yOf(p.uncompactedCum).toFixed(1)}`,
+    )
+    .join(" ");
+  const compactedPath = points
+    .map(
+      (p, i) => `${i === 0 ? "M" : "L"} ${xOf(p.turn).toFixed(1)} ${yOf(p.compactedCum).toFixed(1)}`,
+    )
+    .join(" ");
+  const savingsBandPath =
+    points.length > 1
+      ? `${uncompactedPath} ${[...points]
+          .reverse()
+          .map((p) => `L ${xOf(p.turn).toFixed(1)} ${yOf(p.compactedCum).toFixed(1)}`)
+          .join(" ")} Z`
+      : "";
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  const last = points[points.length - 1];
+
+  return (
+    <svg
+      className="zgp-svg"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="Comparison chart of uncompacted versus prefix-compacted cumulative prompt tokens across 24 Chess agent turns"
+    >
+      <title>
+        {modelLabel} Chess Observation A/B ({formatPct(boardOnlyIllegalRate, 1)} vs{" "}
+        {formatPct(boardPlusLegalIllegalRate, 1)} illegal moves) and compaction at{" "}
+        {compactThreshold} tokens
+      </title>
+
+      {yTicks.map((ratio) => {
+        const y = padT + innerH * (1 - ratio);
+        return (
+          <g key={ratio}>
+            <line
+              x1={padL}
+              x2={W - padR}
+              y1={y}
+              y2={y}
+              stroke="var(--line)"
+              strokeDasharray="3 3"
+            />
+            <text
+              x={padL - 8}
+              y={y + 4}
+              textAnchor="end"
+              fontSize="10"
+              fill="var(--muted)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {formatTokens(maxCum * ratio)}
+            </text>
+          </g>
+        );
+      })}
+      <line x1={padL} x2={W - padR} y1={padT + innerH} y2={padT + innerH} stroke="var(--muted)" />
+      <line x1={padL} x2={padL} y1={padT} y2={padT + innerH} stroke="var(--muted)" />
+
+      {/* Top inline A/B summary callout */}
+      <text
+        x={padL + 6}
+        y={padT - 8}
+        fontSize="9.8"
+        fontWeight="700"
+        fill="var(--ink, #2A211C)"
+        fontFamily="ui-monospace, monospace"
+      >
+        {modelLabel}: Board-Only {formatPct(boardOnlyIllegalRate, 1)} illegal → +Legal Moves{" "}
+        {formatPct(boardPlusLegalIllegalRate, 1)} illegal
+      </text>
+
+      {savingsBandPath && (
+        <path d={savingsBandPath} fill="var(--rust, var(--accent, #B84A27))" fillOpacity={0.13} />
+      )}
+
+      <path
+        d={uncompactedPath}
+        fill="none"
+        stroke="var(--rust, var(--accent, #B84A27))"
+        strokeWidth={2.6}
+        strokeDasharray="6 4"
+      />
+      <path d={compactedPath} fill="none" stroke="var(--ink, #2A211C)" strokeWidth={3} />
+
+      {/* Compaction fold event markers */}
+      {points
+        .filter((p) => p.compactedEvent)
+        .map((p) => (
+          <g key={p.turn}>
+            <line
+              x1={xOf(p.turn)}
+              x2={xOf(p.turn)}
+              y1={yOf(p.compactedCum)}
+              y2={padT + innerH}
+              stroke="var(--muted)"
+              strokeDasharray="2 3"
+              strokeOpacity={0.55}
+            />
+            <circle
+              cx={xOf(p.turn)}
+              cy={yOf(p.compactedCum)}
+              r={3.4}
+              fill="var(--paper, #FAF6F0)"
+              stroke="var(--ink, #2A211C)"
+              strokeWidth={1.8}
+            />
+          </g>
+        ))}
+
+      {last && (
+        <>
+          <circle
+            cx={xOf(last.turn)}
+            cy={yOf(last.uncompactedCum)}
+            r={4.5}
+            fill="var(--rust, var(--accent, #B84A27))"
+          />
+          <circle
+            cx={xOf(last.turn)}
+            cy={yOf(last.compactedCum)}
+            r={4.5}
+            fill="var(--ink, #2A211C)"
+          />
+        </>
+      )}
+
+      <text
+        x={padL}
+        y={H - 10}
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        Turn 1
+      </text>
+      <text
+        x={W - padR}
+        y={H - 10}
+        textAnchor="end"
+        fontSize="10"
+        fill="var(--muted)"
+        fontFamily="ui-monospace, monospace"
+      >
+        Turn {maxTurn} (threshold {formatTokens(compactThreshold)})
+      </text>
+    </svg>
+  );
+}

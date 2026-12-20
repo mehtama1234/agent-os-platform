@@ -78,6 +78,16 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
     page.getByRole("img", { name: "Single-Writer vs Parallel-Writer Swarm Reliability Chart" }),
   ).toBeVisible();
 
+  const harborTab = page.getByRole("tab", { name: /Harbor Mutation/i });
+  await expect(harborTab).toBeVisible();
+  await harborTab.click();
+  await expect(page.locator("body")).toContainText(/Macro-MCC/i);
+
+  const chessTab = page.getByRole("tab", { name: /Chess Observation/i });
+  await expect(chessTab).toBeVisible();
+  await chessTab.click();
+  await expect(page.locator("body")).toContainText(/COMPACT_THRESHOLD/i);
+
   // Wave 3: Active Mastery Studio
   const masteryTab = page.getByRole("tab", {
     name: "Active Mastery Studio",

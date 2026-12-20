@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>From Prompts to Proof-Carrying Agent Systems: A First-Principles Synthesis of AI Agents (CMU 11-768 &amp; 2026 Frontier) — CMU 11-768 Technical Whitepaper</title>
+  <style>
+    :root {
+      --cream: #FAF6F0;
+      --cream-deep: #EFE6D8;
+      --paper: #FFFDF9;
+      --espresso: #2A211C;
+      --espresso-muted: #5A4D44;
+      --rust: #B84A27;
+      --rust-soft: #F6E5DE;
+      --border: #DDD0BD;
+      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--cream);
+      color: var(--espresso);
+      font-family: var(--font-sans);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wp-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 24px;
+      background: var(--espresso);
+      color: var(--cream);
+      border-bottom: 2px solid var(--rust);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .topbar-badge {
+      background: var(--rust);
+      color: #FFFDF9;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top-btn {
+      appearance: none;
+      border: 1px solid rgba(250, 246, 240, 0.25);
+      background: rgba(250, 246, 240, 0.08);
+      color: var(--cream);
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .top-btn:hover {
+      background: rgba(250, 246, 240, 0.18);
+    }
+
+    .top-btn-primary {
+      background: var(--rust);
+      border-color: var(--rust);
+      color: #FFFDF9;
+    }
+
+    .top-btn-primary:hover {
+      background: #9E3D1E;
+    }
+
+    .wp-shell {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 36px;
+      align-items: start;
+    }
+
+    .wp-toc {
+      position: sticky;
+      top: 68px;
+      max-height: calc(100vh - 92px);
+      overflow-y: auto;
+      background: var(--cream-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 14px;
+    }
+
+    .toc-heading {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin: 0 0 10px;
+    }
+
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .toc-list a {
+      display: block;
+      text-decoration: none;
+      color: var(--espresso-muted);
+      font-size: 12.5px;
+      line-height: 1.35;
+      padding: 3px 6px;
+      border-radius: 4px;
+      border-left: 2px solid transparent;
+    }
+
+    .toc-lvl-2 a {
+      font-weight: 600;
+      color: var(--espresso);
+    }
+
+    .toc-lvl-3 a {
+      padding-left: 14px;
+      font-size: 12px;
+    }
+
+    .toc-list a:hover,
+    .toc-list a.is-active {
+      background: var(--paper);
+      color: var(--rust);
+      border-left-color: var(--rust);
+    }
+
+    .wp-article {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 40px 48px 52px;
+      box-shadow: 0 10px 28px rgba(42, 33, 28, 0.06);
+    }
+
+    .wp-masthead {
+      border-bottom: 2px solid var(--espresso);
+      padding-bottom: 22px;
+      margin-bottom: 26px;
+    }
+
+    .masthead-kicker {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin-bottom: 10px;
+    }
+
+    .masthead-title {
+      font-family: var(--font-serif);
+      font-size: 33px;
+      line-height: 1.18;
+      margin: 0 0 14px;
+      color: var(--espresso);
+    }
+
+    .masthead-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      font-size: 12.5px;
+      color: var(--espresso-muted);
+    }
+
+    .masthead-meta code {
+      background: var(--cream-deep);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--espresso);
+    }
+
+    .wp-h2 {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      line-height: 1.25;
+      margin: 34px 0 14px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      color: var(--espresso);
+      scroll-margin-top: 72px;
+    }
+
+    .wp-h3 {
+      font-family: var(--font-serif);
+      font-size: 18.5px;
+      line-height: 1.3;
+      margin: 26px 0 10px;
+      color: var(--rust);
+      scroll-margin-top: 72px;
+    }
+
+    .wp-h4 {
+      font-size: 15.5px;
+      margin: 18px 0 8px;
+      color: var(--espresso);
+    }
+
+    .wp-p {
+      margin: 0 0 14px;
+      font-size: 15.5px;
+      color: var(--espresso);
+    }
+
+    .wp-ul, .wp-ol {
+      margin: 0 0 16px;
+      padding-left: 22px;
+    }
+
+    .wp-ul li, .wp-ol li {
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+
+    .wp-sublist {
+      margin: 8px 0 4px;
+      padding-left: 20px;
+      list-style-type: disc;
+    }
+
+    .wp-sublist li {
+      margin-bottom: 5px;
+      font-size: 14.5px;
+      color: var(--espresso-muted);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--cream-deep);
+      color: var(--espresso);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .code-block {
+      background: var(--espresso);
+      color: var(--cream);
+      padding: 14px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 16px 0;
+    }
+
+    .code-block code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: 13px;
+    }
+
+    .wp-quote {
+      margin: 16px 0;
+      padding: 12px 16px;
+      background: var(--cream);
+      border-left: 4px solid var(--rust);
+      border-radius: 0 8px 8px 0;
+      font-family: var(--font-serif);
+      font-style: italic;
+      color: var(--espresso-muted);
+    }
+
+    .wp-quote p {
+      margin: 0;
+    }
+
+    .section-rule {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 28px 0;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 18px 0 22px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .wp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      line-height: 1.45;
+      background: var(--paper);
+    }
+
+    .wp-table th {
+      background: var(--cream-deep);
+      color: var(--espresso);
+      text-align: left;
+      font-weight: 700;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .wp-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--cream-deep);
+      vertical-align: top;
+    }
+
+    .wp-table tbody tr:nth-child(even) {
+      background: var(--cream);
+    }
+
+    .wp-figure {
+      margin: 20px 0 24px;
+      padding: 12px;
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .wp-figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+    }
+
+    .wp-figure figcaption {
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--espresso-muted);
+      text-align: center;
+    }
+
+    .wp-footer {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--espresso-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media (max-width: 960px) {
+      .wp-shell {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .wp-toc {
+        position: static;
+        max-height: none;
+      }
+      .wp-article {
+        padding: 24px 20px 32px;
+      }
+    }
+
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 0.6in;
+      }
+      body {
+        background: #FFFFFF !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .wp-topbar, .wp-toc {
+        display: none !important;
+      }
+      .wp-shell {
+        display: block;
+        max-width: none;
+        padding: 0;
+      }
+      .wp-article {
+        border: none;
+        box-shadow: none;
+        padding: 0;
+        background: #FFFFFF;
+      }
+      .wp-h2, .wp-h3 {
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+      .wp-figure, .table-wrap, .wp-quote, .code-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .wp-table {
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="wp-topbar" role="banner">
+    <div class="topbar-left">
+      <span class="topbar-badge">CMU 11-768</span>
+      <span>Technical Whitepaper · AI Agents (Fall 2026)</span>
+    </div>
+    <div class="topbar-actions">
+      <a class="top-btn" href="cmu-11768-conference-deck.html">Open 16-Slide Deck</a>
+      <button type="button" class="top-btn top-btn-primary" id="btn-print-wp">Print / Save as PDF</button>
+    </div>
+  </header>
+
+  <div class="wp-shell">
+    <aside class="wp-toc" aria-label="Table of contents">
+      <div class="toc-heading">Contents</div>
+      <ul class="toc-list">
+        <li class="toc-lvl-2"><a href="#1-executive-summary-the-big-picture-what-is-actually-happening-in-2026" data-toc-link="1-executive-summary-the-big-picture-what-is-actually-happening-in-2026">1. Executive Summary &amp; The Big Picture (What Is Actually Happening in 2026)</a></li><li class="toc-lvl-3"><a href="#everyday-picture-first" data-toc-link="everyday-picture-first">Everyday Picture First</a></li><li class="toc-lvl-3"><a href="#the-core-thesis" data-toc-link="the-core-thesis">The Core Thesis</a></li><li class="toc-lvl-2"><a href="#2-the-six-fundamental-limits-behind-every-agent-failure" data-toc-link="2-the-six-fundamental-limits-behind-every-agent-failure">2. The Six Fundamental Limits Behind Every Agent Failure</a></li><li class="toc-lvl-2"><a href="#3-the-four-plane-agent-operating-system" data-toc-link="3-the-four-plane-agent-operating-system">3. The Four-Plane Agent Operating System</a></li><li class="toc-lvl-3"><a href="#plane-1-execution-plane-harnesses-kv-cache-economics-progressive-skills-ephemeral-sandboxes" data-toc-link="plane-1-execution-plane-harnesses-kv-cache-economics-progressive-skills-ephemeral-sandboxes">Plane 1: Execution Plane (Harnesses, KV-Cache Economics, Progressive Skills &amp; Ephemeral Sandboxes)</a></li><li class="toc-lvl-3"><a href="#plane-2-verification-plane-harbor-containerized-verifiers-macro-mcc-judges-mutation-testing-pass-k" data-toc-link="plane-2-verification-plane-harbor-containerized-verifiers-macro-mcc-judges-mutation-testing-pass-k">Plane 2: Verification Plane (Harbor Containerized Verifiers, Macro-MCC Judges, Mutation Testing &amp; pass^k)</a></li><li class="toc-lvl-3"><a href="#plane-3-learning-flywheel-plane-scottyrl-tito-highway-sync-vs-async-grpo-anti-rerun-pivot-guard" data-toc-link="plane-3-learning-flywheel-plane-scottyrl-tito-highway-sync-vs-async-grpo-anti-rerun-pivot-guard">Plane 3: Learning Flywheel Plane (ScottyRL TITO Highway, Sync vs. Async GRPO &amp; Anti-Rerun Pivot Guard)</a></li><li class="toc-lvl-3"><a href="#plane-4-human-agent-control-plane-im-paired-programming-emergent-protocol-drift-single-writer-dual-ledger-swarm" data-toc-link="plane-4-human-agent-control-plane-im-paired-programming-emergent-protocol-drift-single-writer-dual-ledger-swarm">Plane 4: Human-Agent Control Plane ((Im)Paired Programming, Emergent Protocol Drift &amp; Single-Writer Dual-Ledger Swarm)</a></li><li class="toc-lvl-2"><a href="#4-breadth-depth-the-9-frontier-pillars-27-open-problems-81-solution-approaches" data-toc-link="4-breadth-depth-the-9-frontier-pillars-27-open-problems-81-solution-approaches">4. Breadth &amp; Depth: The 9 Frontier Pillars (27 Open Problems, 81 Solution Approaches)</a></li><li class="toc-lvl-2"><a href="#5-four-hands-on-proofs-cmu-11-768-assignments-1-3-research-project" data-toc-link="5-four-hands-on-proofs-cmu-11-768-assignments-1-3-research-project">5. Four Hands-On Proofs (CMU 11-768 Assignments 1–3 &amp; Research Project)</a></li><li class="toc-lvl-2"><a href="#6-durable-laws-vs-temporary-harness-patches" data-toc-link="6-durable-laws-vs-temporary-harness-patches">6. Durable Laws vs. Temporary Harness Patches</a></li><li class="toc-lvl-3"><a href="#durable-laws-survive-every-model-generation" data-toc-link="durable-laws-survive-every-model-generation">Durable Laws (Survive Every Model Generation)</a></li><li class="toc-lvl-3"><a href="#active-systems-moats-compounding-engineering-advantage" data-toc-link="active-systems-moats-compounding-engineering-advantage">Active Systems Moats (Compounding Engineering Advantage)</a></li><li class="toc-lvl-3"><a href="#temporary-harness-patches-treat-as-disposable-prune-on-every-model-upgrade" data-toc-link="temporary-harness-patches-treat-as-disposable-prune-on-every-model-upgrade">Temporary Harness Patches (Treat as Disposable — Prune on Every Model Upgrade)</a></li><li class="toc-lvl-2"><a href="#7-open-research-frontiers-conference-takeaways" data-toc-link="7-open-research-frontiers-conference-takeaways">7. Open Research Frontiers &amp; Conference Takeaways</a></li><li class="toc-lvl-3"><a href="#four-open-research-frontiers" data-toc-link="four-open-research-frontiers">Four Open Research Frontiers</a></li><li class="toc-lvl-3"><a href="#five-actionable-takeaways-for-builders" data-toc-link="five-actionable-takeaways-for-builders">Five Actionable Takeaways for Builders</a></li>
+      </ul>
+    </aside>
+
+    <article class="wp-article">
+      <header class="wp-masthead">
+        <div class="masthead-kicker">CMU 11-768 · AI Agents · Fall 2026 · First-Principles Technical Whitepaper</div>
+        <h1 class="masthead-title">From Prompts to Proof-Carrying Agent Systems: A First-Principles Synthesis of AI Agents (CMU 11-768 &amp; 2026 Frontier)</h1>
+        <div class="masthead-meta">
+          <span><strong>Course Instructors:</strong> Graham Neubig &amp; Daniel Fried</span>
+          <span><strong>Source Bundle SHA-256:</strong> <code>01c6c9ebd7946093…</code></span>
+          <span><strong>Mode:</strong> Offline-Ready &amp; Print-Friendly</span>
+        </div>
+      </header>
+
+      <ul class="wp-ul"><li><strong>Scope:</strong> End-to-end systems and research synthesis grounded in CMU 11-768 (<em>AI Agents</em>, Fall 2026, Graham Neubig &amp; Daniel Fried), 23 technical lectures, 4 hands-on course projects, and the 2026 Frontier Research Map (9 Pillars, 27 Open Problems, 81 Solution Approaches).</li><li><strong>Evidence Boundary:</strong> Repository-local synthesis (<code>evidence_class: &quot;repository_local_only&quot;</code>, <code>external_m5_acceptance: &quot;not_established&quot;</code>). Every quantitative figure below traces to pinned course artifacts, zero-GPU verification labs (<code>labs/lab01</code>–<code>labs/lab08</code>), or audited repository specifications.</li><li><strong>Plain-Language Standard:</strong> Every mechanism opens in ordinary everyday words, climbs down to one of six physical, statistical, or human limits, and only then attaches formal technical terms.</li></ul>
+<hr class="section-rule">
+<h2 id="1-executive-summary-the-big-picture-what-is-actually-happening-in-2026" class="wp-h2">1. Executive Summary &amp; The Big Picture (What Is Actually Happening in 2026)</h2>
+<h3 id="everyday-picture-first" class="wp-h3">Everyday Picture First</h3>
+<p class="wp-p">A large language model sitting behind a single chat box is like a skilled consultant locked in a windowless room who can only slide one sheet of paper under the door. An <strong>AI agent</strong> gives that consultant a desk, tools, a filing cabinet, a test bench, and a loop: read the room, pick an action, run a tool, inspect the result, and repeat until a check passes.</p>
+<p class="wp-p">In 2026, the main barrier to shipping dependable agents is no longer whether a model can produce a clever first draft. The barrier is that real tasks span dozens of turns, touch live files and external services, and require humans to verify the result. Two structural gaps separate weekend demos from production engineering:</p>
+<ol class="wp-ol"><li><strong>The Harness vs. Weights Window:</strong> When an agent fails repeatedly, teams face a choice: fix the outer software loop (the <strong>harness</strong>—tool schemas, context layout, sandboxes, verifiers, and recovery rules) or retrain the neural network (<strong>weights</strong>). Harness changes ship in hours and enforce hard boundaries that weights alone cannot guarantee. Weight updates via supervised fine-tuning (SFT) or reinforcement learning (RL) belong <em>after</em> the harness captures clean, verified trajectories—turning recurring harness workarounds into cheaper, faster model behavior while pruning stale scaffolding whenever stronger base models arrive.</li><li><strong>Why Single-Turn Demos Mislead (<code>pass@1</code> vs. <code>pass^k</code>):</strong> A single lucky demo tests <strong>capability</strong> (<code>pass@1</code> or <code>pass@k</code>—did <em>at least one</em> try succeed?). Production workflows test <strong>reliability</strong> (<code>pass^k</code>—did <em>all</em> <code>k</code> consecutive tries succeed without breaking?). If an agent succeeds on 70% of individual runs (<code>p = 0.70</code>), its five-try capability looks comforting: <code>pass@5 = 1 - (1 - 0.70)^5 = 99.76%</code>. Yet its five-run consistency collapses: <code>pass^5 = 0.70^5 = 16.8%</code>, meaning <strong>83.2%</strong> of five-step production workflows fail.</li></ol>
+<h3 id="the-core-thesis" class="wp-h3">The Core Thesis</h3>
+<p class="wp-p">Dependable agents are not giant prompts. They are <strong>proof-carrying operating systems</strong> built across four planes—<strong>Execution</strong>, <strong>Verification</strong>, <strong>Learning Flywheel</strong>, and <strong>Human-Agent Control</strong>—where every generated action travels inside a hard isolation boundary, carries machine-checkable proof, and respects the scarcest resource left in software engineering: human verification time.</p>
+<hr class="section-rule">
+<h2 id="2-the-six-fundamental-limits-behind-every-agent-failure" class="wp-h2">2. The Six Fundamental Limits Behind Every Agent Failure</h2>
+<p class="wp-p">Surface bug reports—<em>&quot;the model hallucinated&quot;</em>, <em>&quot;the loop got expensive&quot;</em>, <em>&quot;the judge passed a broken chart&quot;</em>—hide root causes. Climbing five &quot;Why?&quot; steps down from any recurring agent failure bottoms out in one of <strong>six fundamental limits</strong> that no larger prompt or base model repeals:</p>
+<div class="table-wrap"><table class="wp-table"><thead><tr><th>Fundamental Limit</th><th>Everyday Meaning</th><th>5-Whys Root Mechanism</th><th>Concrete Failure Mode in Agents</th></tr></thead><tbody><tr><td><strong><code>waiting_or_movement</code></strong></td><td>Moving data, waiting on slow workers, or re-reading old work burns time and energy.</td><td>Every turn re-reads the entire conversation prefix; synchronous trainers wait for the slowest episode; HBM bandwidth caps token decode speed.</td><td>Mutating a timestamp on line 1 invalidates GPU KV-cache (245k vs. 37.8k cached tokens); sync RL stragglers leave ~70% of GPUs idle.</td></tr><tr><td><strong><code>boundary_constraint</code></strong></td><td>Soft instructions inside text cannot enforce hard physical or mathematical fences.</td><td>Untrusted web/file text shares the same token stream as system rules; text detokenization is many-to-one, so string round-trips shift token boundaries.</td><td>Indirect prompt injection escapes prompt-only rules (38.0% escape rate in <code>lab01</code>/<code>lab07</code>); re-tokenizing chat logs corrupts RL logprob alignment.</td></tr><tr><td><strong><code>incentive_or_proxy_gap</code></strong></td><td>Optimizing a cheap stand-in score rewards gaming the grader instead of solving the real goal.</td><td>Noisy judges have non-zero false-positive rates; single-attempt <code>pass@1</code> hides variance; unbalanced accuracy hides rubber-stamping.</td><td>A constant rubber-stamp judge scores 78.2% accuracy with <code>0.000</code> Macro-MCC (<code>lab07</code>); a 15% judge false-positive rate caps <code>Pass@64</code> at <code>0.600</code> (<code>lab08</code>).</td></tr><tr><td><strong><code>information</code></strong></td><td>A decision maker cannot act coherently on facts it cannot see, retrieve, or verify.</td><td>Parallel writers edit shared files without seeing each other&#x27;s design choices; pure vector search misses exact symbols; bloated diffs overwhelm reviewers.</td><td>Parallel coding agents produce conflicting architectures; multi-agent teams under tight turn caps drift into private shorthand humans cannot audit.</td></tr><tr><td><strong><code>sample_support</code></strong></td><td>Learning and search fail when trials never visit the states or error recoveries that matter.</td><td>Pure imitation (SFT) never sees recovery from off-script mistakes; context anchoring traps test-time search in tiny tweaks to the first broken idea.</td><td>Agents burn 5× rerun budgets tweaking a broken hypothesis instead of pivoting; raw uncurated RL rollouts dilute gradient signal with zero-variance groups.</td></tr><tr><td><strong><code>feedback_or_delay</code></strong></td><td>Late, coarse, or missing signals prevent timely course correction.</td><td>A 1-bit pass/fail score at step 40 hides which early step broke; one-shot code generation skips human mental-model updates until an outage hits.</td><td>Long-horizon runs loop politely without replanning; teams accumulate <strong>comprehension debt</strong> when shipping diffs they never understood (<code>(Im)Paired Programming</code>).</td></tr></tbody></table></div>
+<hr class="section-rule">
+<h2 id="3-the-four-plane-agent-operating-system" class="wp-h2">3. The Four-Plane Agent Operating System</h2>
+<p class="wp-p">Instead of piling instructions into one brittle script, production agent infrastructure separates concerns into four distinct planes. Each plane owns a specific set of fundamental limits and enforces machine-checkable invariants.</p>
+<figure class="wp-figure"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="The Four-Plane Proof-Carrying Agent Operating System" loading="lazy"><figcaption>The Four-Plane Proof-Carrying Agent Operating System</figcaption></figure>
+<h3 id="plane-1-execution-plane-harnesses-kv-cache-economics-progressive-skills-ephemeral-sandboxes" class="wp-h3">Plane 1: Execution Plane (Harnesses, KV-Cache Economics, Progressive Skills &amp; Ephemeral Sandboxes)</h3>
+<figure class="wp-figure"><img src="../illustrations/plane1-harness-sandbox-25d.jpg" alt="Plane 1: Execution Harness, KV-Cache Prefix &amp; MicroVM Sandbox" loading="lazy"><figcaption>Plane 1: Execution Harness, KV-Cache Prefix &amp; MicroVM Sandbox</figcaption></figure>
+<ul class="wp-ul"><li><strong>Everyday Picture:</strong> Imagine cooking a multi-course meal on a narrow counter. You keep the master recipe pinned on a stand without rewriting page 1, pull specialty cookbooks off the shelf only when a dish needs them, clear dirty bowls into the sink, and keep open flames inside a metal hood rather than trusting a sticky note that says &quot;please don&#x27;t burn the kitchen.&quot;</li><li><strong>Immutable Prefix KV-Cache (84.6% Savings):</strong> Transformer inference caches key-value (KV) states for unchanged leading tokens. In <code>labs/lab02</code> and CMU 11-768 Lecture 3, mutating even one dynamic counter or timestamp near line 1 forces quadratic prefix recomputation across a multi-turn trajectory: <strong>245k</strong> uncached tokens versus <strong>37.8k</strong> cached tokens—an <strong>84.6%</strong> token-cost reduction strictly from compiling a byte-frozen system prefix and appending all live state to the tail.</li><li><strong>Progressive-Disclosure Skills:</strong> Dumping 20 full runbooks or 50 tool schemas into turn 1 inflates prompt length and dilutes attention. Storing a compact YAML-frontmatter catalog in the system prompt and loading full <code>SKILL.md</code> guides on demand via <code>invoke_skill</code> cuts 20-skill prompt bloat by <strong>89.6%</strong> (<code>lab03</code>), while continuous regression audits prune skills that hurt specific tasks (CMU 11-768 Lecture 4 <em>SkillsBench</em> observed negative impact on 13/87 tasks).</li><li><strong>Ephemeral Sandboxes &amp; Least-Privilege Proxies:</strong> Pushdown-automaton (PDA) JSON grammar masks stop syntax crashes, never malicious or unsafe actions. Moving execution into disposable containers or MicroVMs—with master credentials held outside the sandbox behind a scoped proxy and runtime trajectory monitors—drops prompt-injection escape rates from <strong>38.0%</strong> (prompt-only rules) to <strong>1.5%</strong> under defense-in-depth (<code>lab01</code>/<code>lab07</code>).</li></ul>
+<h3 id="plane-2-verification-plane-harbor-containerized-verifiers-macro-mcc-judges-mutation-testing-pass-k" class="wp-h3">Plane 2: Verification Plane (Harbor Containerized Verifiers, Macro-MCC Judges, Mutation Testing &amp; <code>pass^k</code>)</h3>
+<figure class="wp-figure"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Plane 2: Harbor Containerized Verifiers, Macro-MCC &amp; Mutation Testing" loading="lazy"><figcaption>Plane 2: Harbor Containerized Verifiers, Macro-MCC &amp; Mutation Testing</figcaption></figure>
+<ul class="wp-ul"><li><strong>Everyday Picture:</strong> Grading an exam with a broken answer key rewards lucky guesses and hides real gaps. Before trusting a student&#x27;s work—or trusting an automated grader—you test the grader itself with known-good answers, deliberate fakes, and subtle flaws inside a locked testing room where the student cannot peek at the answer sheet.</li><li><strong>Harbor Containerized Verifiers:</strong> In CMU 11-768 Assignment 2, every task runs inside an isolated Harbor container with deterministic file and value checks (e.g., verifying both <code>plot.py</code> and <code>plotted_values.json</code>), validated against an oracle <code>solve.sh</code> that must score <strong>1.0</strong>.</li><li><strong>Macro-MCC Judge Calibration:</strong> On imbalanced error distributions, plain accuracy flatters lazy judges. In <code>lab07</code>, a blind rubber-stamp judge achieves <strong>78.2%</strong> raw accuracy yet scores <strong>0.000</strong> on <strong>Macro-MCC</strong> (Matthews Correlation Coefficient averaged across error families). Scoring judges by per-family and Macro-MCC—as calibrated on <code>Qwen/Qwen3-VL-30B-A3B-Instruct-FP8</code> in Assignment 2—exposes silent blind spots immediately.</li><li><strong>Mutation Testing of the Verifier Itself:</strong> Verifiers are code and can be gamed. Mutation suites modeled on <code>forgery</code>, <code>hardcoded</code>, <code>illegible</code>, and <code>sum_crates</code> inject deliberate cheats and require the test suite to prove both halves: a <strong>rejected mutant</strong> (reward <code>0.0</code>) that the verifier catches, and a <strong>genuinely broken passing mutant</strong> (reward <code>1.0</code>) that exposes where the verifier still has a gap.</li><li><strong>Bayes Verifier False-Positive Ceiling &amp; <code>pass^k</code>:</strong> In <code>lab08</code> (Lecture 20), drawing 64 candidate rollouts reaches oracle <code>Pass@64 = 1.000</code>, yet a critic with a 15% false-positive rate caps selected accuracy at <strong>0.600</strong>. Production promotion gates therefore pair deterministic verifier cages with repeated-run <code>pass^k</code> stability checks rather than single-run <code>pass@1</code> peaks.</li></ul>
+<h3 id="plane-3-learning-flywheel-plane-scottyrl-tito-highway-sync-vs-async-grpo-anti-rerun-pivot-guard" class="wp-h3">Plane 3: Learning Flywheel Plane (ScottyRL TITO Highway, Sync vs. Async GRPO &amp; Anti-Rerun Pivot Guard)</h3>
+<figure class="wp-figure"><img src="../illustrations/plane3-scottyrl-flywheel-25d.jpg" alt="Plane 3: ScottyRL TITO Token-Space Highway &amp; Async GRPO Flywheel" loading="lazy"><figcaption>Plane 3: ScottyRL TITO Token-Space Highway &amp; Async GRPO Flywheel</figcaption></figure>
+<ul class="wp-ul"><li><strong>Everyday Picture:</strong> Coaching a relay team works poorly if the coach only shouts &quot;pass&quot; or &quot;fail&quot; after an hour-long race, rewrites the runners&#x27; split times from memory, and makes seven fast runners sit on the bench waiting for the slowest runner to finish. A disciplined training track logs exact split records, overlaps running with coaching under strict lag limits, and stops runners from repeating the same failed stride five times in a row.</li><li><strong>ScottyRL TITO Token-Space Highway:</strong> Text detokenization is many-to-one: turning token IDs into strings and re-tokenizing them during training shifts token boundaries and breaks exact logprob parity. <strong>Token-In, Token-Out (TITO)</strong> transports exact token IDs and sampling logprobs from sampler to trainer, while <strong>sequence-extension stitching</strong> and prefix trees (<code>AReaL-DTA</code>) merge shared turn prefixes into a single pass—yielding <strong>7.15×</strong> sequence-extension token savings (<code>lab06</code>, CMU 11-768 Lecture 12 &amp; Assignment 3).</li><li><strong>Sync vs. Async GRPO &amp; Staleness Importance Weighting:</strong> Subtracting a group baseline reward (GRPO / Dr.GRPO with <code>G=2</code> or <code>G=8</code> versus raw REINFORCE <code>G=1</code>) removes task-difficulty variance on sparse pass/fail episodes. Moving from synchronous barriers—where multi-turn stragglers leave GPU utilization near <strong>29%</strong>—to a bounded <code>asyncio.Queue</code> producer-consumer loop lifts GPU utilization above <strong>90%</strong> (<code>lab06</code>). To prevent stale rollouts from destabilizing policy updates, off-policy importance weighting (<code>stale4_iw</code> vs. <code>stale4_noiw</code> in Assignment 3) corrects distribution shift under a tight staleness cap (<code>&lt;= 4</code>).</li><li><strong>Fast-Loop Reflective Evolution (GEPA) &amp; Anti-Rerun Pivot Guard:</strong> Before spending GPU hours on 1-bit scalar RL, trace-guided reflective evolution (GEPA Pareto frontiers) diagnoses exact failing steps in natural language and matches or beats scalar RL with <strong>16× fewer rollouts</strong> on compound pipelines. During test-time exploration, the <strong>Anti-Rerun Pivot Guard</strong> (<code>ADR-265</code>) detects the <strong>5× Rerun Trap</strong>—where context anchoring locks an agent into minor tweaks of its first wrong hypothesis—and forces a fresh-context pivot to a new hypothesis family, backed by Chain-of-Environments stage gates.</li></ul>
+<h3 id="plane-4-human-agent-control-plane-im-paired-programming-emergent-protocol-drift-single-writer-dual-ledger-swarm" class="wp-h3">Plane 4: Human-Agent Control Plane (<code>(Im)Paired Programming</code>, Emergent Protocol Drift &amp; Single-Writer Dual-Ledger Swarm)</h3>
+<figure class="wp-figure"><img src="../illustrations/plane4-human-trust-25d.jpg" alt="Plane 4: Human-Agent Trust, Reviewable Proof Bundles &amp; Single-Writer Swarm" loading="lazy"><figcaption>Plane 4: Human-Agent Trust, Reviewable Proof Bundles &amp; Single-Writer Swarm</figcaption></figure>
+<ul class="wp-ul"><li><strong>Everyday Picture:</strong> Adding ten fast printers to an office does not help if one editor still has to proofread every page by hand—and if two writers edit the same chapter simultaneously using private shorthand, the book turns unreadable. Healthy human-agent teams keep one accountable editor per shared document, use plain typed handoffs, and attach short proof slips to every proposed change.</li><li><strong>Generation–Verification Asymmetry &amp; <code>(Im)Paired Programming</code>:</strong> Generation is cheap; human review is slow. In <code>lab08</code>, raising agent PR volume to <strong>40 bloated PRs/day</strong> creates a <strong>31 PR/day</strong> unreviewed backlog. Worse, Valerie Chen&#x27;s Lecture 19 research (<code>(Im)Paired Programming</code>, <code>arXiv:2607.26375</code>; <em>Completion ≠ Collaboration</em>) and Zora Wang&#x27;s Lecture 17 (<em>Agents and the Future of Work</em>) show that full one-shot delegation speeds up a single ticket while inducing <strong>comprehension debt</strong>—leaving human engineers unable to debug or maintain code they never mentally modeled.</li><li><strong>Calibrated Delegation &amp; Appropriate Reliance:</strong> Karthik Narasimhan&#x27;s Lecture 22 (<em>How to Trust Your AI Agents</em>) emphasizes that trust requires calibrated reliance, not polished prose. Decision-theoretic mixed-initiative delegation weighs stakes and uncertainty across three actions—<code>act_silently</code>, <code>ask_user</code>, and <code>do_nothing</code>—paired with scoped approval diffs, attached verification proof bundles, and time-travel decision replay (<code>ADR-262</code>, <code>ADR-263</code>).</li><li><strong>Emergent Protocol Drift &amp; Single-Writer / Multi-Reader Dual-Ledger Swarm:</strong> Saujas Vaduguru&#x27;s Lecture 18 shows that multi-agent teams under tight turn budgets drift into opaque private shorthand that humans cannot audit, and ungrounded debate lets persuasive bluffs outvote quiet facts. Production orchestration (<code>ADR-266</code>) avoids parallel-writer collisions and polite infinite loops by enforcing a <strong>Single-Writer / Multi-Reader</strong> topology—parallel read-only scouts gather evidence while a single accountable writer mutates shared state—governed by a <strong>Dual-Ledger Orchestrator</strong> (an outer-loop <strong>Task Ledger</strong> of facts and plans paired with an inner-loop <strong>Progress Ledger</strong> stall counter that triggers explicit replanning).</li></ul>
+<hr class="section-rule">
+<h2 id="4-breadth-depth-the-9-frontier-pillars-27-open-problems-81-solution-approaches" class="wp-h2">4. Breadth &amp; Depth: The 9 Frontier Pillars (27 Open Problems, 81 Solution Approaches)</h2>
+<p class="wp-p">To connect CMU 11-768&#x27;s foundations with the broader 2026 engineering landscape, the repository&#x27;s Frontier Research Map (<code>apps/web/src/generated/sota-research-map.json</code>) organizes <strong>9 Pillars</strong>, <strong>27 Subtopics / Open Research Problems</strong>, and <strong>81 Concrete Solution Approaches</strong> across all four planes:</p>
+<div class="table-wrap"><table class="wp-table"><thead><tr><th>Pillar</th><th>Plane</th><th>3 Subtopics (Open Research Problems)</th><th>Primary Limits</th><th>Core First-Principles Takeaway</th></tr></thead><tbody><tr><td><strong>P1 · Context Engineering, Prefill Economics &amp; Memory</strong></td><td>Plane 1</td><td>Immutable KV-Cache Prefix; Tiered/Conflict-Aware Memory &amp; Observation Masking; Hybrid Retrieval (BM25 + Dense + RRF) &amp; Authority Maps</td><td><code>waiting_or_movement</code>, <code>information</code></td><td>Keep line 1 byte-frozen for KV reuse; separate raw event storage from active context; pair lexical and dense search for exact symbol recall.</td></tr><tr><td><strong>P2 · Tool Use, Sandboxing, Security &amp; Contextual Integrity</strong></td><td>Plane 1</td><td>Progressive-Disclosure Skills vs. Routed MCP; Ephemeral MicroVM Sandboxes &amp; Least-Privilege Proxies; Contextual Integrity Egress &amp; Prompt-Injection Defense</td><td><code>waiting_or_movement</code>, <code>boundary_constraint</code></td><td>Load tools and skills on demand; enforce security strictly outside the prompt via MicroVMs, scoped proxies, and egress checks.</td></tr><tr><td><strong>P3 · Multi-Agent Orchestration &amp; Context Topology</strong></td><td>Plane 1</td><td>Single-Writer / Multi-Reader Fan-Out; Dual-Ledger Orchestration (Task + Progress + Replan); External Auditable Orchestration vs. In-Model Debate</td><td><code>information</code>, <code>feedback_or_delay</code>, <code>waiting_or_movement</code></td><td>Fan out read-only intelligence, serialize writes through one owner, and separate outer-loop planning from inner-loop stall detection.</td></tr><tr><td><strong>P4 · Verification, Evaluation &amp; Anti-Reward-Hacking</strong></td><td>Plane 2</td><td><code>Pass@k</code> Capability vs. <code>Pass^k</code> Reliability &amp; 4-Tuple Evals; Bayes Verifier Ceiling &amp; Macro-MCC Calibration; Deterministic Verifier Cages &amp; Private Evals</td><td><code>incentive_or_proxy_gap</code>, <code>boundary_constraint</code></td><td>Measure repeated-run <code>pass^k</code>, audit judges with Macro-MCC and mutants, and keep grading tests isolated from the agent workspace.</td></tr><tr><td><strong>P5 · Test-Time Compute, Search &amp; Anti-Local-Optima Exploration</strong></td><td>Plane 2</td><td>Process Supervision &amp; Verifier-Guided Search; Escaping the 5× Rerun Trap (Forced Fresh-Context Pivots); Chain-of-Environments Stage-Gate Verification</td><td><code>feedback_or_delay</code>, <code>sample_support</code>, <code>waiting_or_movement</code></td><td>Pair test-time compute with process checks, break context-anchored rerun loops with forced fresh pivots, and fail fast on small stage gates.</td></tr><tr><td><strong>P6 · Self-Improving Flywheels: Fast-Loop Evolution vs. Slow-Loop RL</strong></td><td>Plane 3</td><td>Trace-Guided Reflective Evolution (GEPA Pareto vs. 1-Bit RL); TITO Exact Lineage &amp; Off-Policy Correction; Bounded-Staleness Async RLVR &amp; Active Curation</td><td><code>feedback_or_delay</code>, <code>boundary_constraint</code>, <code>sample_support</code></td><td>Use reflective trace evolution for fast compound-pipeline fixes; use TITO + bounded-staleness async RLVR on curated trajectories for weight updates.</td></tr><tr><td><strong>P7 · Human-Agent Control, Trust &amp; Review Bottlenecks</strong></td><td>Plane 4</td><td>Generation–Verification Asymmetry &amp; Reviewable Proof Bundles; Decision-Theoretic Mixed-Initiative Delegation; Scoped Approval Diffs &amp; Time-Travel Replay</td><td><code>information</code>, <code>incentive_or_proxy_gap</code>, <code>feedback_or_delay</code></td><td>Optimize for human verification speed, gate irreversible actions by expected cost, and preserve deterministic decision replay for audits.</td></tr><tr><td><strong>P8 · Harness-vs-Weights Migration &amp; Sense-to-Silicon Economics</strong></td><td>Plane 3</td><td>Automated Harness Pruning on Model Upgrades; Disaggregated Prefill/Decode &amp; Low-Precision RL Serving; Hardware-to-Agent Scale Envelopes (<code>/s2s</code>)</td><td><code>incentive_or_proxy_gap</code>, <code>waiting_or_movement</code></td><td>Prune ~11% legacy prompt scaffolding on model upgrades; separate compute-bound prefill from bandwidth-bound decode; size fleets to HBM and KV envelopes.</td></tr><tr><td><strong>P9 · Human-Agent Collaboration, Emergent Protocols &amp; Reliability</strong></td><td>Plane 4</td><td>Production Reliability (<code>pass^k</code>), Benchmark Hygiene &amp; Appropriate Reliance; Human-AI Collaboration &amp; Comprehension Debt; Emergent Multi-Agent Protocol Drift</td><td><code>incentive_or_proxy_gap</code>, <code>feedback_or_delay</code>, <code>information</code></td><td>Design for calibrated human reliance, keep developers mentally engaged to prevent comprehension debt, and enforce typed handoff contracts.</td></tr></tbody></table></div>
+<hr class="section-rule">
+<h2 id="5-four-hands-on-proofs-cmu-11-768-assignments-1-3-research-project" class="wp-h2">5. Four Hands-On Proofs (CMU 11-768 Assignments 1–3 &amp; Research Project)</h2>
+<p class="wp-p">Theory becomes engineering only when verified in code. CMU 11-768 anchors every plane in a concrete build-and-measure assignment (100% course grading structure: 10% A1, 15% A2, 15% A3, 10% Lecture Highlights, 5% Project Hours, 15% Research Poster, 30% Research Report):</p>
+<ol class="wp-ol"><li><strong>Assignment 1 · Harness (10%, Plane 1 · <code>waiting_or_movement</code>):</strong><ul class="wp-sublist"><li>Built a shared domain-agnostic ReAct loop (<code>Agent.build_prompt</code>, <code>Agent.run</code>, recoverable tool errors, Modal container cleanup) serving both a coding agent and a chess agent.</li><li>Implemented progressive-disclosure skills via YAML frontmatter discovery and <code>invoke_skill</code>, plus model-generated prefix context compaction at <code>COMPACT_THRESHOLD=6000</code> (evaluated on <code>django__django-15368</code> vs. uncompacted baseline).</li><li>Ran a 4-way Chess Observation A/B study (board-only vs. board + legal moves across <code>DeepSeek-V4-Flash</code> and <code>GPT-OSS</code>) with <code>simulate_move</code> and sandboxed <code>run_python</code>, proving how small observation and tool-interface changes shift solve rates with identical base weights.</li></ul></li><li><strong>Assignment 2 · Eval (15%, Plane 2 · <code>incentive_or_proxy_gap</code>):</strong><ul class="wp-sublist"><li>Calibrated a single-run data-visualization VLM validator on fixed <code>Qwen/Qwen3-VL-30B-A3B-Instruct-FP8</code>, scored strictly by per-family MCC and Macro-MCC rather than raw accuracy.</li><li>Constructed 5 adversarial out-of-distribution visualization tasks across 2 validator weakness classes and 3 fixed agents (15+ human-labeled runs).</li><li>Packaged 5 Harbor containerized tasks with deterministic verifiers (<code>plot.py</code>, <code>plotted_values.json</code>), oracle <code>solve.sh</code> (<code>reward 1.0</code>), and mutation tests modeled on <code>forgery</code>/<code>hardcoded</code>/<code>illegible</code>/<code>sum_crates</code> (proving both a rejected mutant at <code>0.0</code> and a genuinely broken passing mutant at <code>1.0</code>).</li></ul></li><li><strong>Assignment 3 · Training / ScottyRL (15%, Plane 3 · <code>sample_support</code>):</strong><ul class="wp-sublist"><li>Implemented ScottyRL on the Tinker API with token-space TITO sequence stitching, next-token completion loss masking, and Dr.GRPO group advantages.</li><li>Compared synchronous REINFORCE (<code>G=1</code>) against GRPO (<code>G=2</code>, <code>G=8</code>) on <code>Qwen/Qwen3.5-4B</code> LoRA, then built <code>AsyncGRPOTrainer</code> with bounded <code>asyncio.Queue</code> backpressure and ran the staleness importance-weighting ablation (<code>stale4_iw</code> vs. <code>stale4_noiw</code>).</li><li>Executed multi-turn agent training across <code>NumberSearch</code> (CoT off, ablations) and <code>TextCraft-Synth</code> (CoT on, hero run + Hugging Face export).</li></ul></li><li><strong>Half-Semester Research Project (50%, Planes 1–4 · <code>feedback_or_delay</code>):</strong><ul class="wp-sublist"><li>Teams of 2–4 investigate open frontier bottlenecks across execution harnesses, evaluation, RL training, and human-agent collaboration (tracked through Project Hours, Poster Presentations on Dec 1 &amp; Dec 3, and Final Research Report on Dec 4), closing the loop from single-plane mechanics to end-to-end socio-technical reliability.</li></ul></li></ol>
+<hr class="section-rule">
+<h2 id="6-durable-laws-vs-temporary-harness-patches" class="wp-h2">6. Durable Laws vs. Temporary Harness Patches</h2>
+<p class="wp-p">A recurring strategic mistake in agent engineering is building permanent infrastructure around temporary model flaws. As base models improve every 6–12 months, temporary scaffolding turns into ~11% overhead that actively fights native model reasoning.</p>
+<h3 id="durable-laws-survive-every-model-generation" class="wp-h3">Durable Laws (Survive Every Model Generation)</h3>
+<p class="wp-p">These stem from physics, probability, formal language theory, or human cognition. No larger base model repeals them:</p>
+<ol class="wp-ol"><li><strong>Quadratic Multi-Turn Prefill (<code>waiting_or_movement</code>):</strong> Always compile an immutable leading prompt prefix and append-only tail (<code>84.6%</code> cached token savings in <code>lab02</code>).</li><li><strong>Syntax ≠ Truth or Safety (<code>boundary_constraint</code>):</strong> Grammar masks prevent crashes; security lives strictly outside prompts in ephemeral sandboxes, least-privilege proxies, and runtime monitors (<code>38.0%</code> → <code>1.5%</code> escape rate in <code>lab01</code>/<code>lab07</code>).</li><li><strong>Many-to-One Detokenization / TITO (<code>boundary_constraint</code>):</strong> RL flywheels must log exact token IDs and sampling logprobs, never plain text strings (<code>7.15×</code> sequence-extension token savings in <code>lab06</code>).</li><li><strong>Bayes Verifier False-Positive Ceiling (<code>incentive_or_proxy_gap</code>):</strong> Noisy critics cap test-time scaling (<code>Pass@64 = 1.000</code> oracle vs. <code>0.600</code> ceiling at 15% FPR in <code>lab08</code>); pair deterministic verifier cages with Macro-MCC calibration.</li><li><strong>Generation–Verification Asymmetry (<code>information</code> / <code>feedback_or_delay</code>):</strong> Human review is the bottleneck (<code>40</code> bloated PRs/day → <code>31</code>/day backlog in <code>lab08</code>); ship small scoped diffs with attached proof bundles.</li><li><strong>Reversibility Bounds Tree Search (<code>waiting_or_movement</code>):</strong> Branching search requires cheap state snapshots or offline simulation—never run tree search over irreversible live mutations.</li><li><strong><code>Pass@k ≠ Pass^k</code> (<code>incentive_or_proxy_gap</code>):</strong> Production readiness requires repeated-run consistency, not lucky single-run peaks.</li><li><strong>Single-Writer / Multi-Reader Topology (<code>information</code>):</strong> Parallel reads scale safely; concurrent uncoordinated writes to shared state compound merge and design errors.</li></ol>
+<h3 id="active-systems-moats-compounding-engineering-advantage" class="wp-h3">Active Systems Moats (Compounding Engineering Advantage)</h3>
+<ul class="wp-ul"><li><strong>Bounded-Staleness Async Producer-Consumer RL (<code>SkyRL</code>/<code>Tinker</code> + Prefix Trees):</strong> Lifting GPU utilization from ~29% to &gt;90% under controlled policy lag (<code>lab06</code>).</li><li><strong>Progressive-Disclosure <code>SKILL.md</code> Catalog + Regression Pruning:</strong> Cutting prompt bloat by 89.6% while auditing for skill regressions (<code>lab03</code>, <code>L4</code>).</li><li><strong>Hybrid Visual + Accessibility/DOM Grounding &amp; Multi-Hop Retrieval:</strong> Raising GUI click reliability from 62.3% to 95.0% under layout shifts and multi-hop recall from 30.3% to 90.0% (<code>lab04</code>).</li><li><strong>Harness-to-Weights Data Flywheel:</strong> Graduating verified TITO production traces into specialized, lower-latency weights.</li></ul>
+<h3 id="temporary-harness-patches-treat-as-disposable-prune-on-every-model-upgrade" class="wp-h3">Temporary Harness Patches (Treat as Disposable — Prune on Every Model Upgrade)</h3>
+<ul class="wp-ul"><li>Hand-tuned chain-of-thought incantations and verbose few-shot roleplay wrappers.</li><li>Rigid multi-stage static retry scripts written solely to patch an older model&#x27;s weak tool formatting.</li><li>Eagerly injected mega-prompts (&quot;dump 25 runbooks into turn 1&quot;) that crowd out stronger native planning in newer base models.</li></ul>
+<hr class="section-rule">
+<h2 id="7-open-research-frontiers-conference-takeaways" class="wp-h2">7. Open Research Frontiers &amp; Conference Takeaways</h2>
+<h3 id="four-open-research-frontiers" class="wp-h3">Four Open Research Frontiers</h3>
+<ol class="wp-ol"><li><strong>Closing the Comprehension-Debt Gap:</strong> How to design coding and knowledge agents that keep human mental models sharp—measuring long-term codebase maintainability alongside short-term ticket velocity (<code>(Im)Paired Programming</code>, <code>GDPval</code>, <code>CollabSkill</code>).</li><li><strong>Preventing Emergent Protocol Drift Without Killing Throughput:</strong> Designing typed, human-auditable inter-agent handoff schemas that resist opaque compression under tight turn and token budgets.</li><li><strong>Breaking Local-Optima Anchoring at Test Time:</strong> Generalizing forced fresh-context pivots (<code>AntiRerunPivotGuard</code>) and process-level critics so long-horizon research agents explore genuinely distinct hypothesis families rather than polishing one flawed draft.</li><li><strong>Contamination-Resistant, Evolving Verification Rubrics:</strong> Moving beyond static string-matched benchmarks to containerized, mutation-tested, and live-evolving rubrics for open-ended deep research and real workplace tasks.</li></ol>
+<h3 id="five-actionable-takeaways-for-builders" class="wp-h3">Five Actionable Takeaways for Builders</h3>
+<ol class="wp-ol"><li><strong>Start in the Harness, Graduate to Weights:</strong> Fix tool boundaries, prefix stability, and observation formats in code first; only train weights once TITO logs and deterministic verifiers are clean.</li><li><strong>Gate Production on <code>pass^k</code> and Macro-MCC, Never <code>pass@1</code> or Raw Accuracy:</strong> Test your verifiers with deliberate mutants before trusting them to grade agents.</li><li><strong>Isolate Untrusted Data Outside the Prompt:</strong> Treat every web page, file, and tool output as hostile input behind an ephemeral sandbox and least-privilege credential proxy.</li><li><strong>Keep One Writer, Many Readers, and Two Ledgers:</strong> Fan out read-only scouts, serialize shared-state edits through one accountable writer, and track stall counts to force outer-loop replanning.</li><li><strong>Optimize for Reviewer Verification Time:</strong> Every agent output should arrive as a small, reversible, proof-carrying bundle—because in 2026, shipping safe software is bounded by human understanding, not token generation speed.</li></ol>
+
+      <footer class="wp-footer">
+        <span>CMU 11-768: AI Agents (Fall 2026) · Signal-Desk Editorial Export</span>
+        <span>Pinned source bundle <code>01c6c9ebd7946093</code> · Deterministic HTML5 export</span>
+      </footer>
+    </article>
+  </div>
+
+  <script>
+    (function () {
+      var printBtn = document.getElementById('btn-print-wp');
+      if (printBtn) {
+        printBtn.addEventListener('click', function () { window.print(); });
+      }
+      var links = Array.prototype.slice.call(document.querySelectorAll('[data-toc-link]'));
+      var headings = links
+        .map(function (a) { return document.getElementById(a.getAttribute('data-toc-link')); })
+        .filter(Boolean);
+
+      if ('IntersectionObserver' in window && headings.length) {
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              var id = entry.target.id;
+              links.forEach(function (a) {
+                a.classList.toggle('is-active', a.getAttribute('data-toc-link') === id);
+              });
+            }
+          });
+        }, { rootMargin: '-15% 0px -75% 0px' });
+        headings.forEach(function (h) { observer.observe(h); });
+      }
+    })();
+  </script>
+</body>
+</html>
