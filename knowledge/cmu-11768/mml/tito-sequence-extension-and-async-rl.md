@@ -1,28 +1,30 @@
-# Why do RL GPUs sit idle on stragglers and break on string round-trips?
+# Why do training chips sit idle on slow runs and break when logs are saved as plain text?
 
-> **Status:** `draft_awaiting_meaning_review` · `claims_allowed: false` · **Everyday words:** wait, idle, pieces, stale, stitch
+> **Status:** Draft awaiting human meaning review · Claims not yet approved · **Everyday words:** wait, idle, pieces, stale, stitch
 
 ## Layer 1 — Everyday Puzzle & Plain Answer
 **Puzzle:** Why do training computers sit mostly idle during agent practice, and why does saving plain text instead of exact pieces wreck updates?
 
-One slow episode forces every other machine to wait idle at the finish line, so overlapping generation with updates keeps GPUs busy—as long as stale runs are bounded and adjusted. Passing exact token pieces instead of plain text keeps training matched to sampling and lets all turns stitch into one pass.
+One slow episode forces every other machine to wait idle at the finish line, so overlapping generation with updates keeps chips busy—as long as stale runs are bounded and re-weighted. Passing exact token pieces instead of plain text keeps training matched to sampling and lets all turns stitch into one pass.
 
-## 5-Rung Why-Ladder (Fundamental Limit: `waiting_or_movement`)
-1. **What changed:** Agent RL systems transport rollouts as exact token IDs (TITO), stitch prefix-extending turns into single sequences or prefix trees, and overlap rollout workers with async trainer updates under bounded staleness.
-2. **Why it helps:** TITO prevents many-to-one retokenization logprob drift, sequence stitching and prefix trees avoid recomputing shared prefixes, and async producer-consumer queues eliminate straggler barrier idle time.
-3. **Why that matters:** It removes the waiting_or_movement wall of distributed agent RL: sync barriers drop GPU utilization to 29.0% under stragglers vs. 92.4% async, sequence extension cuts 12-turn token work 5.63x, and prefix trees compress multi-turn rollouts up to 9.43x.
+**Answer-changing condition:** If every practice episode finishes in the exact same time and lasts only a single short turn, synchronous batch updates avoid staleness and stitching overhead.
+
+## 5-Rung Why-Ladder (Fundamental Limit: **Rework & Waiting**)
+1. **What changed:** Agent trial-and-error training systems pass runs as exact token ID numbers (never converting back to plain text), stitch multi-turn conversations that extend the same prefix into single sequences or shared prefix trees, and overlap practice workers with parallel trainer updates under a strict staleness limit.
+2. **Why it helps:** Passing exact token IDs prevents word-choice probability drift caused by slicing plain text back into different token boundaries. Sequence stitching and prefix trees avoid recomputing shared history on every turn. Parallel producer-consumer queues remove the barrier where fast workers wait idle for the slowest run.
+3. **Why that matters:** It removes the **Rework & Waiting** wall of distributed agent training: waiting for the slowest run drops chip utilization to 29.0% versus 92.4% with parallel overlap, sequence stitching cuts 12-turn token work by 5.63x, and prefix trees compress multi-turn runs up to 9.43x.
 4. **Simple picture:** A restaurant kitchen sends finished plates out as they cook instead of holding seven salads under a heat lamp for one slow steak, while passing exact printed tickets instead of shouting orders down the hall.
-5. **What would disprove it:** If all agent episodes finished in identical wall-clock time, if string detokenization always round-tripped to identical token IDs, and if stripping prior turns never split stitched sequences, async TITO RL would offer zero speedup or stability gain.
+5. **What would disprove it:** If all agent episodes finished in identical wall-clock time, if turning token IDs into plain text and slicing them back always produced the exact same token IDs, and if stripping prior turns never split stitched sequences, parallel exact-token training would offer zero speedup or stability gain.
 
-## Layer 2 — Familiar Example, Break Point & Transfer Check
-- **Familiar situation:** An assembly line with a small FIFO buffer so one slow station does not freeze the whole plant, plus an expiration stamp that discards parts that sit too long.
-- **Where the analogy breaks:** Physical parts do not shift their probability distribution when a machine is tuned, whereas stale RL rollouts were sampled from an older policy and bias gradients unless importance-weighted or dropped.
-- **Boundary / counterexample:** If max staleness is too loose or importance weighting is disabled, off-policy lag destabilizes training; episodes longer than trainer memory still require chunking or context parallelism.
-- **Transfer puzzle:** An RL team enables async GRPO to fix 30% GPU utilization, sets max staleness to 16 with importance weighting off, and strips prior `<think>` history in the chat template. *Why does training both slow down per step and collapse in reward, and what three fixes restore speed and stability?*
-  - *Strong answer:* Tightens staleness cap (e.g., <=4), enables off-policy importance weighting, and preserves thinking history / TITO so sequence-extension stitching merges multi-turn episodes into single sequences without retokenization drift.
-  - *Common misconception:* Assumes shorter per-turn prompts always speed up multi-turn RL training.
+## Layer 2 — Real-World Example, Break Point & Transfer Check
+- **Real-world example:** An assembly line uses a small first-in, first-out buffer so one slow station does not freeze the whole plant, plus an expiration stamp that discards parts that sit too long.
+- **Where a Simple Mental Model Breaks Down:** Physical parts do not shift their probability distribution when a machine is tuned, whereas stale training runs were generated by an older version of the model and bias weight updates unless re-weighted or dropped.
+- **Boundary / counterexample:** If the maximum age limit is too loose or probability re-weighting is turned off, lag from older model versions destabilizes training; episodes longer than trainer memory still require chunking or splitting across chips.
+- **Transfer puzzle:** A training team enables parallel group-average training to fix 30% chip utilization, sets the maximum age limit to 16 with probability re-weighting turned off, and strips prior `<think>` history in the chat template. *Why does training both slow down per step and collapse in score, and what three fixes restore speed and stability?*
+  - *Strong answer:* Tightens the age limit (for example, `<=4`), turns on probability-ratio re-weighting for runs from older model versions, and keeps thinking history plus exact token IDs so sequence stitching merges multi-turn episodes into single sequences without text-slicing drift.
+  - *Common misconception:* Assumes shorter per-turn prompts always speed up multi-turn training.
 
-## Layer 3 — Technical Names & Provenance
-- **Technical names:** **Token-In, Token-Out (TITO)** (Transporting exact token pieces instead of plain text between sampler and trainer), **Sequence-Extension Stitching & Prefix Trees (AReaL-DTA)** (Merging shared turn prefixes into one pass or tree to avoid repeated attention work), **Async Producer-Consumer GRPO** (Overlapping rollout workers with weight updates under bounded staleness and importance weighting)
+## Layer 3 — Plain Technical Map & Provenance
+- **Core mechanisms:** **Exact Token-ID Transport** (Passing raw token ID numbers directly between the sampler and trainer instead of converting to plain text and slicing again), **Sequence Stitching & Shared Prefix Trees (AReaL-DTA)** (Merging shared turn histories into one pass or tree to avoid repeated reading work), **Parallel Producer-Consumer Group Training** (Overlapping practice workers with weight updates under a bounded age limit and probability-ratio re-weighting)
 - **Source:** `research/deep-surveys/tito-sequence-extension-and-async-rl.md` (SHA-256: `e7c6230cd656fd82…`)
-- **What proof does not establish:** If max staleness is too loose or importance weighting is disabled, off-policy lag destabilizes training; episodes longer than trainer memory still require chunking or context parallelism.
+- **What proof does not establish:** If the maximum age limit is too loose or probability re-weighting is disabled, lag from older model versions destabilizes training; episodes longer than trainer memory still require chunking or splitting across chips.
