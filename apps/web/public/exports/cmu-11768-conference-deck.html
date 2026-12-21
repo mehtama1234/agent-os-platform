@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>From Prompts to Proof-Carrying Agent Systems — CMU 11-768 Conference Deck</title>
-  <meta name="description" content="Plain-English First Principles for Reliable AI Agents (CMU 11-768 &amp; 2026 Frontier)">
+  <meta name="description" content="Zero-Assumption Plain-English First Principles for Reliable AI Agents (CMU 11-768 &amp; 2026 Frontier)">
   <style>
     :root {
       --cream: #FAF6F0;
@@ -127,7 +127,7 @@
     }
 
     .progress-track {
-      height: 3px;
+      height: 4px;
       background: #D9CCB9;
       width: 100%;
     }
@@ -135,25 +135,33 @@
     .progress-fill {
       height: 100%;
       width: 6.25%;
-      background: var(--rust);
-      transition: width 0.2s ease;
+      background: linear-gradient(90deg, var(--rust) 0%, #D2603B 100%);
+      transition: width 0.22s ease;
     }
 
     .deck-stage {
-      max-width: 1260px;
-      margin: 22px auto 36px;
-      padding: 0 18px;
+      max-width: 1280px;
+      margin: 22px auto 24px;
+      padding: 0 20px;
     }
 
     .slide {
       display: none;
       flex-direction: column;
-      background: var(--cream);
+      background:
+        radial-gradient(circle at 14% 12%, rgba(255, 253, 249, 0.72), transparent 52%),
+        radial-gradient(circle at 88% 88%, rgba(239, 230, 216, 0.55), transparent 50%),
+        var(--cream);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: 0 14px 36px rgba(42, 33, 28, 0.10);
-      padding: 28px 34px 20px;
-      min-height: 680px;
+      outline: 1px solid rgba(255, 253, 249, 0.85);
+      outline-offset: -5px;
+      border-radius: 16px;
+      box-shadow:
+        0 20px 44px rgba(42, 33, 28, 0.11),
+        0 3px 10px rgba(42, 33, 28, 0.05);
+      padding: 28px 36px 20px;
+      aspect-ratio: 16 / 9;
+      min-height: 690px;
     }
 
     .slide.is-active {
@@ -165,9 +173,9 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      padding-bottom: 14px;
+      padding-bottom: 13px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .slide-meta {
@@ -185,7 +193,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 3px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
     }
 
@@ -193,6 +201,7 @@
       font-size: 12.5px;
       font-weight: 600;
       color: var(--espresso-muted);
+      letter-spacing: 0.01em;
     }
 
     .slide-num {
@@ -200,37 +209,47 @@
       font-size: 12px;
       font-weight: 700;
       color: var(--espresso-muted);
+      background: var(--cream-deep);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
     }
 
     .slide-body {
       display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
+      grid-template-columns: 1.04fr 0.96fr;
       gap: 28px;
       flex: 1;
       align-items: start;
     }
 
+    .slide-copy {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
     .slide-title {
       font-family: var(--font-serif);
       font-size: 29px;
-      line-height: 1.18;
+      line-height: 1.16;
       margin: 0 0 12px;
       color: var(--espresso);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }
 
     .slide-thesis {
       font-size: 15.5px;
       line-height: 1.5;
       color: var(--espresso-muted);
-      margin: 0 0 18px;
-      padding-left: 12px;
+      margin: 0 0 16px;
+      padding-left: 13px;
       border-left: 3px solid var(--rust);
     }
 
     .slide-bullets {
       margin: 0 0 18px;
-      padding-left: 20px;
+      padding-left: 18px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -242,12 +261,16 @@
       color: var(--espresso);
     }
 
+    .slide-bullets li::marker {
+      color: var(--rust);
+    }
+
     .deep-why-box {
       background: var(--cream-deep);
       border: 1px solid var(--border);
       border-left: 4px solid var(--espresso);
-      border-radius: 8px;
-      padding: 12px 14px;
+      border-radius: 9px;
+      padding: 12px 15px;
       margin-top: auto;
     }
 
@@ -274,7 +297,7 @@
     .slide-visual-col {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
     }
 
     .stat-banner {
@@ -286,6 +309,7 @@
       justify-content: space-between;
       align-items: baseline;
       gap: 12px;
+      box-shadow: 0 4px 12px rgba(42, 33, 28, 0.14);
     }
 
     .stat-value {
@@ -305,27 +329,31 @@
     .visual-card {
       background: var(--paper);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
+      border-radius: 11px;
+      padding: 12px 13px;
+      box-shadow: 0 2px 8px rgba(42, 33, 28, 0.04);
     }
 
     .visual-image-card img {
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 6px;
+      border-radius: 7px;
       border: 1px solid var(--cream-deep);
     }
 
     .visual-caption {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10.8px;
+      font-weight: 600;
       color: var(--espresso-muted);
-      margin-top: 8px;
-      margin-bottom: 6px;
+      margin-top: 2px;
+      margin-bottom: 8px;
+      letter-spacing: 0.01em;
     }
 
     .visual-image-card .visual-caption {
+      margin-top: 8px;
       margin-bottom: 0;
     }
 
@@ -335,10 +363,24 @@
       height: auto;
     }
 
-    .ladder-stack {
+    .ed-icon {
+      display: inline-block;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }
+
+    .ladder-flow {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 0;
+    }
+
+    .flow-arrow {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 15px;
+      margin: 1px 0;
     }
 
     .ladder-rung {
@@ -347,43 +389,64 @@
       align-items: flex-start;
       background: var(--cream);
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 8px 10px;
+      border-radius: 8px;
+      padding: 7px 10px;
     }
 
-    .ladder-accent {
+    .ladder-root {
       background: var(--rust-soft);
-      border-color: rgba(184, 74, 39, 0.35);
+      border: 1.5px solid var(--rust);
     }
 
     .rung-num {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       background: var(--espresso);
       color: var(--cream);
-      padding: 2px 6px;
+      padding: 2px 7px;
       border-radius: 4px;
       flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .rung-root-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--rust);
+      color: #FAF6F0;
+      padding: 3px 8px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      margin-top: 1px;
     }
 
     .ladder-rung strong {
       display: block;
-      font-size: 12.5px;
-      margin-bottom: 2px;
+      font-size: 12px;
+      color: var(--espresso);
+      margin-bottom: 1px;
+    }
+
+    .ladder-root strong {
+      color: var(--rust);
     }
 
     .ladder-rung p {
       margin: 0;
-      font-size: 11.5px;
-      line-height: 1.38;
+      font-size: 11px;
+      line-height: 1.35;
       color: var(--espresso-muted);
     }
 
     .mini-grid-2 {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      gap: 9px;
     }
 
     .mini-grid-3 {
@@ -395,7 +458,7 @@
     .mini-card {
       background: var(--cream);
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 8px;
       padding: 8px 9px;
     }
 
@@ -407,73 +470,138 @@
       margin-bottom: 4px;
     }
 
+    .mini-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
     .mini-top strong {
-      font-size: 11px;
+      font-size: 10.8px;
       color: var(--espresso);
     }
 
     .mini-plane {
       font-family: var(--font-mono);
-      font-size: 9.5px;
+      font-size: 9.2px;
+      font-weight: 700;
       color: var(--rust);
       background: var(--rust-soft);
       padding: 1px 5px;
       border-radius: 4px;
-    }
-
-    .limit-chip {
-      display: inline-block;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 700;
-      color: var(--rust);
-      background: var(--rust-soft);
-      padding: 2px 6px;
-      border-radius: 4px;
-      margin-bottom: 4px;
+      white-space: nowrap;
     }
 
     .mini-card p {
       margin: 0;
-      font-size: 11px;
+      font-size: 10.8px;
       line-height: 1.35;
       color: var(--espresso-muted);
     }
 
-    .laws-board {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .law-band {
-      border-radius: 8px;
-      padding: 10px 12px;
+    .limit-card {
+      background: var(--cream);
       border: 1px solid var(--border);
+      border-top: 3px solid var(--rust);
+      border-radius: 8px;
+      padding: 9px 10px;
     }
 
-    .law-durable { background: var(--cream); border-left: 4px solid var(--espresso); }
-    .law-moat { background: var(--cream-deep); border-left: 4px solid var(--espresso-muted); }
-    .law-prune { background: var(--rust-soft); border-left: 4px solid var(--rust); }
+    .limit-card-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
 
-    .law-tag {
-      font-family: var(--font-mono);
-      font-size: 11px;
+    .limit-icon-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--rust-soft);
+      flex-shrink: 0;
+    }
+
+    .limit-title {
+      font-family: var(--font-serif);
+      font-size: 13px;
       font-weight: 700;
-      margin-bottom: 4px;
       color: var(--espresso);
     }
 
-    .law-band p {
+    .limit-card p {
       margin: 0;
-      font-size: 12px;
-      line-height: 1.45;
+      font-size: 11px;
+      line-height: 1.38;
+      color: var(--espresso-muted);
+    }
+
+    .laws-board-3col {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .law-col {
+      border-radius: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .law-col-durable {
+      background: var(--cream);
+      border-top: 3px solid var(--espresso);
+    }
+
+    .law-col-compound {
+      background: var(--cream-deep);
+      border-top: 3px solid var(--espresso-muted);
+    }
+
+    .law-col-prune {
+      background: var(--rust-soft);
+      border-top: 3px solid var(--rust);
+    }
+
+    .law-col-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-serif);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--espresso);
+      margin-bottom: 7px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(42, 33, 28, 0.12);
+    }
+
+    .law-col-prune .law-col-head {
+      color: var(--rust);
+    }
+
+    .law-col-list {
+      margin: 0;
+      padding-left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .law-col-list li {
+      font-size: 11px;
+      line-height: 1.36;
       color: var(--espresso-muted);
     }
 
     .speaker-notes {
       display: none;
-      margin-top: 18px;
+      margin-top: 16px;
       padding: 12px 16px;
       background: #FFFDF9;
       border: 1px dashed var(--rust);
@@ -506,7 +634,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-top: 18px;
+      margin-top: 16px;
       padding-top: 10px;
       border-top: 1px solid var(--border);
       font-size: 11.5px;
@@ -514,37 +642,57 @@
     }
 
     .kbd-hint {
-      max-width: 1260px;
-      margin: 0 auto 24px;
-      padding: 0 18px;
+      max-width: 1280px;
+      margin: 0 auto 28px;
+      padding: 0 20px;
       font-size: 12px;
       color: var(--espresso-muted);
       display: flex;
       justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
+    }
+
+    .kbd-pill {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 13px;
+      box-shadow: 0 2px 6px rgba(42, 33, 28, 0.05);
     }
 
     kbd {
       font-family: var(--font-mono);
       font-size: 11px;
-      background: var(--paper);
+      background: var(--cream-deep);
       border: 1px solid var(--border);
       border-radius: 4px;
-      padding: 1px 5px;
+      padding: 1px 6px;
       color: var(--espresso);
     }
 
-    @media (max-width: 920px) {
+    @media (max-width: 980px) {
       .slide-body {
         grid-template-columns: 1fr;
       }
       .slide {
+        aspect-ratio: auto;
         padding: 20px;
         min-height: auto;
       }
-      .mini-grid-3 {
+      .mini-grid-3, .laws-board-3col {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .mini-grid-2, .mini-grid-3, .laws-board-3col {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -568,7 +716,10 @@
       }
       .slide {
         display: flex !important;
+        aspect-ratio: auto !important;
+        background: var(--cream) !important;
         box-shadow: none !important;
+        outline: none !important;
         border: 1px solid var(--border) !important;
         border-radius: 8px !important;
         min-height: 6.9in;
@@ -583,10 +734,13 @@
         break-after: auto;
       }
       .slide-title {
-        font-size: 23px;
+        font-size: 22px;
+      }
+      .slide-thesis {
+        font-size: 13.5px;
       }
       .slide-bullets li {
-        font-size: 13px;
+        font-size: 12.8px;
       }
       .speaker-notes {
         display: none !important;
@@ -625,7 +779,7 @@
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act I · The Big Picture</span>
-                  <span class="kicker-text">Keynote Opening · CMU 11-768 &amp; 2026 Frontier</span>
+                  <span class="kicker-text">Keynote Opening · No AI Background Needed</span>
                 </div>
                 <div class="slide-num">01 / 16</div>
               </header>
@@ -633,11 +787,11 @@
               <div class="slide-body">
                 <div class="slide-copy">
                   <h1 class="slide-title">From Prompts to Proof-Carrying Agent Systems</h1>
-                  <p class="slide-thesis">Dependable agents are not giant prompts. They are four-part software systems built around six hard limits from physics, math, and human attention.</p>
-                  <ul class="slide-bullets"><li>A chat model only takes text in and prints text out. An agent adds a software loop: read state, run a tool, inspect the result, and repeat until a check passes.</li><li>Single-turn demos hide three production killers: repeated prompt math, multiplying step errors, and slow human code review.</li><li>Reliable systems split the job into four clear parts: Execution, Verification, Learning Loop, and Human Control.</li></ul>
+                  <p class="slide-thesis">Dependable AI agents are not giant instruction files. They are four-part software systems built around six hard limits from compute time, probability, and human attention.</p>
+                  <ul class="slide-bullets"><li>An AI text model reads text split into small word pieces and predicts the next piece. An agent puts that model in a repeating loop: read state, call a tool, check the output, and repeat.</li><li>Single-reply demos hide three production failures: redoing the same math every turn, multiplying step errors, and burying human reviewers.</li><li>Reliable systems split the job into four clear parts: Execution, Verification, Learning Loop, and Human Control.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do teams that treat agents as prompt-writing exercises hit a wall the moment real tools and multi-step jobs enter production?</p>
+                    <p>Why do teams that treat AI agents as instruction-writing exercises stall the moment real tools and multi-step jobs enter production?</p>
                   </div>
                 </div>
 
@@ -646,13 +800,13 @@
                     <div class="stat-value">4 Parts · 6 Limits</div>
                     <div class="stat-label">Proof-Carrying Agent System</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="From Prompts to Proof-Carrying Agent Systems" loading="eager"><div class="visual-caption">Keynote Opening · CMU 11-768 &amp; 2026 Frontier</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="From Prompts to Proof-Carrying Agent Systems" loading="eager"><div class="visual-caption">Keynote Opening · No AI Background Needed</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 01</div>
-                <p>Open directly with the real computer difference: a chat model generates one reply with no feedback. An agent runs a multi-step loop against live files and tools. Walk through the four-part diagram to anchor the entire talk before examining why each part breaks.</p>
+                <p>Start from zero assumptions: explain that an AI text model only predicts the next word piece from input text, while an agent wraps it in normal software that runs tools and checks results in a loop. Walk through the four-part diagram before showing why each part fails.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -675,69 +829,91 @@
                 <div class="slide-copy">
                   <h1 class="slide-title">Working Once in Five Tries Is Not Reliability</h1>
                   <p class="slide-thesis">A demo checks whether at least one try worked. Production requires every step in a row to succeed without breaking.</p>
-                  <ul class="slide-bullets"><li>Suppose an agent succeeds 7 out of 10 times on one step (p = 0.70). Across 5 tries, getting at least one win happens 99.8% of the time.</li><li>Now chain 5 steps in a row where every step must hold. Success drops to 0.70^5 = 16.8%, so 83.2% of jobs fail.</li><li>Because independent step probabilities multiply, promote agents on consecutive-run stability, never on a single lucky run.</li></ul>
+                  <ul class="slide-bullets"><li>Suppose an agent succeeds 7 out of 10 times on one step (70%). Across 5 tries, getting at least one win happens 99.8% of the time.</li><li>Now chain 5 steps in a row where every step must hold. Success drops to 0.70^5 = 16.8%, so 83.2% of jobs fail.</li><li>Because independent step chances multiply, promote agents on 5-in-a-row stability, never on a single lucky try.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why can an agent succeed 99.8% of the time with five retries during testing and still fail 83% of five-step production jobs?</p>
+                    <p>Why can an agent succeed 99.8% of the time with five retries during testing and still fail 83.2% of five-step production jobs?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">99.8% vs. 16.8%</div>
-                    <div class="stat-label">1-of-5 Wins vs. 5-in-a-Row Reliability (p=0.70)</div>
+                    <div class="stat-label">1-of-5 Wins vs. 5-in-a-Row Reliability (70%/step)</div>
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">Capability (pass@k) vs. Consecutive Reliability (pass^k) at p = 0.70</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="pass@k versus pass^k divergence curve">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
-        <!-- Grid -->
-        <line x1="56" y1="36" x2="424" y2="36" stroke="#E5D9C7" stroke-width="1"/>
-        <line x1="56" y1="81" x2="424" y2="81" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="56" y1="126" x2="424" y2="126" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="56" y1="171" x2="424" y2="171" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="56" y1="216" x2="424" y2="216" stroke="#2A211C" stroke-width="1.5"/>
-        <line x1="56" y1="36" x2="56" y2="216" stroke="#2A211C" stroke-width="1.5"/>
-        <!-- Y labels -->
-        <text x="48" y="40" text-anchor="end" font-size="11" fill="#5A4D44">100%</text>
-        <text x="48" y="85" text-anchor="end" font-size="11" fill="#5A4D44">75%</text>
-        <text x="48" y="130" text-anchor="end" font-size="11" fill="#5A4D44">50%</text>
-        <text x="48" y="175" text-anchor="end" font-size="11" fill="#5A4D44">25%</text>
-        <text x="48" y="220" text-anchor="end" font-size="11" fill="#5A4D44">0%</text>
-        <!-- X labels k=1..5: x=86, 166, 246, 326, 406 -->
-        <text x="86" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 1</text>
-        <text x="166" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 2</text>
-        <text x="246" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 3</text>
-        <text x="326" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 4</text>
-        <text x="406" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 5</text>
-        <!-- pass@k: 70%, 91%, 97.3%, 99.2%, 99.8% -> y = 216 - pct*1.8 -->
-        <polyline fill="none" stroke="#2A211C" stroke-width="3"
-          points="86,90 166,52.2 246,40.9 326,37.4 406,36.4"/>
-        <!-- pass^k: 70%, 49%, 34.3%, 24.0%, 16.8% -->
-        <polyline fill="none" stroke="#B84A27" stroke-width="3"
-          points="86,90 166,127.8 246,154.3 326,172.8 406,185.8"/>
-        <!-- Points pass@k -->
-        <circle cx="86" cy="90" r="4.5" fill="#2A211C"/>
-        <circle cx="166" cy="52.2" r="4.5" fill="#2A211C"/>
-        <circle cx="246" cy="40.9" r="4.5" fill="#2A211C"/>
-        <circle cx="326" cy="37.4" r="4.5" fill="#2A211C"/>
-        <circle cx="406" cy="36.4" r="5.5" fill="#2A211C"/>
-        <!-- Points pass^k -->
-        <circle cx="166" cy="127.8" r="4.5" fill="#B84A27"/>
-        <circle cx="246" cy="154.3" r="4.5" fill="#B84A27"/>
-        <circle cx="326" cy="172.8" r="4.5" fill="#B84A27"/>
-        <circle cx="406" cy="185.8" r="5.5" fill="#B84A27"/>
-        <!-- Annotations -->
-        <text x="398" y="26" text-anchor="end" font-size="12" font-weight="700" fill="#2A211C">pass@5 = 99.8%</text>
-        <text x="398" y="205" text-anchor="end" font-size="12" font-weight="700" fill="#B84A27">pass^5 = 16.8%</text>
-        <line x1="406" y1="44" x2="406" y2="178" stroke="#B84A27" stroke-width="1.2" stroke-dasharray="4 3"/>
-        <text x="396" y="114" text-anchor="end" font-size="11" fill="#5A4D44">83.0 pt chasm</text>
-        <!-- Legend -->
-        <rect x="74" y="246" width="12" height="4" fill="#2A211C"/>
-        <text x="92" y="252" font-size="11" fill="#2A211C">pass@k (at least 1 lucky try)</text>
-        <rect x="256" y="246" width="12" height="4" fill="#B84A27"/>
-        <text x="274" y="252" font-size="11" fill="#B84A27">pass^k (all k consecutive runs)</text>
+      <div class="visual-caption">1-to-10 Step Curve: At Least 1 Win in k Tries vs. All k Steps in a Row</div>
+      <svg viewBox="0 0 520 342" class="deck-svg" role="img" aria-label="1-to-10 step curve comparing at least 1 win in k tries versus all k steps in a row, plus consistent 60 percent versus noisy 80 percent crossover">
+        <rect x="0" y="0" width="520" height="342" rx="10" fill="#FFFDF9"/>
+
+        <!-- Top Panel Header -->
+        <text x="58" y="20" font-size="11.5" font-weight="700" fill="#2A211C">Single-Step Success Rate = 70% Across 1 to 10 Steps</text>
+
+        <!-- Gridlines (Top Panel) -->
+        <line x1="58" y1="34" x2="494" y2="34" stroke="#E5D9C7" stroke-width="1"/>
+        <line x1="58" y1="69" x2="494" y2="69" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="104" x2="494" y2="104" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="139" x2="494" y2="139" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="174" x2="494" y2="174" stroke="#2A211C" stroke-width="1.4"/>
+        <line x1="58" y1="34" x2="58" y2="174" stroke="#2A211C" stroke-width="1.4"/>
+
+        <!-- Y Labels -->
+        <text x="50" y="38" text-anchor="end" font-size="10" fill="#5A4D44">100%</text>
+        <text x="50" y="73" text-anchor="end" font-size="10" fill="#5A4D44">75%</text>
+        <text x="50" y="108" text-anchor="end" font-size="10" fill="#5A4D44">50%</text>
+        <text x="50" y="143" text-anchor="end" font-size="10" fill="#5A4D44">25%</text>
+        <text x="50" y="178" text-anchor="end" font-size="10" fill="#5A4D44">0%</text>
+
+        <!-- X Ticks -->
+        <text x="58.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">1</text><text x="106.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">2</text><text x="154.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">3</text><text x="202.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">4</text><text x="250.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">5</text><text x="298.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">6</text><text x="346.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">7</text><text x="394.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">8</text><text x="442.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">9</text><text x="490.0" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">10</text>
+        <text x="276" y="205" text-anchor="middle" font-size="10" fill="#5A4D44">Number of Tries or Steps in a Row (k = 1 to 10)</text>
+
+        <!-- Curves -->
+        <polyline fill="none" stroke="#2A211C" stroke-width="2.6" points="58.0,76.0 106.0,46.6 154.0,37.8 202.0,35.1 250.0,34.3 298.0,34.1 346.0,34.0 394.0,34.0 442.0,34.0 490.0,34.0"/>
+        <polyline fill="none" stroke="#B84A27" stroke-width="2.6" points="58.0,76.0 106.0,105.4 154.0,126.0 202.0,140.4 250.0,150.5 298.0,157.5 346.0,162.5 394.0,165.9 442.0,168.4 490.0,170.0"/>
+        <circle cx="58.0" cy="76.0" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="106.0" cy="46.6" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="154.0" cy="37.8" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="202.0" cy="35.1" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="250.0" cy="34.3" r="4.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="298.0" cy="34.1" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="346.0" cy="34.0" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="394.0" cy="34.0" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="442.0" cy="34.0" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="490.0" cy="34.0" r="3.2" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/>
+        <circle cx="58.0" cy="76.0" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="106.0" cy="105.4" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="154.0" cy="126.0" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="202.0" cy="140.4" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="250.0" cy="150.5" r="4.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="298.0" cy="157.5" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="346.0" cy="162.5" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="394.0" cy="165.9" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="442.0" cy="168.4" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/><circle cx="490.0" cy="170.0" r="3.2" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/>
+
+        <!-- k=5 Gap Callout -->
+        <line x1="250.0" y1="40.3" x2="250.0" y2="144.5" stroke="#B84A27" stroke-width="1.3" stroke-dasharray="3 3"/>
+        <rect x="258.0" y="82" width="126" height="36" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="266.0" y="97" font-size="10.5" font-weight="700" fill="#2A211C">At k = 5: 83.0 pt gap</text>
+        <text x="266.0" y="111" font-size="9.8" fill="#5A4D44">99.8% lucky vs 16.8% row</text>
+
+        <!-- Direct Curve Labels -->
+        <text x="490" y="49" text-anchor="end" font-size="10.5" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
+        <text x="490" y="160" text-anchor="end" font-size="10.5" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
+
+        <!-- Divider to Crossover Panel -->
+        <line x1="20" y1="214" x2="500" y2="214" stroke="#E5D9C7" stroke-width="1"/>
+        <text x="58" y="227" font-size="11" font-weight="700" fill="#2A211C">Crossover: Consistent 60% vs. Noisy 80% Across 1 to 10 Steps</text>
+
+        <!-- Crossover Axes & Grid -->
+        <line x1="58" y1="230" x2="494" y2="230" stroke="#EFE6D8" stroke-width="1"/>
+        <line x1="58" y1="272" x2="494" y2="272" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="314" x2="494" y2="314" stroke="#2A211C" stroke-width="1.2"/>
+        <line x1="58" y1="230" x2="58" y2="314" stroke="#2A211C" stroke-width="1.2"/>
+        <text x="50" y="234" text-anchor="end" font-size="9.5" fill="#5A4D44">100%</text>
+        <text x="50" y="267" text-anchor="end" font-size="9.5" font-weight="700" fill="#2A211C">60%</text>
+        <text x="50" y="317" text-anchor="end" font-size="9.5" fill="#5A4D44">0%</text>
+
+        <!-- Consistent 60% flat line -->
+        <line x1="58" y1="263.6" x2="490" y2="263.6" stroke="#2A211C" stroke-width="2.2" stroke-dasharray="6 4"/>
+        <!-- Noisy 80% decaying curve -->
+        <polyline fill="none" stroke="#B84A27" stroke-width="2.4" points="58.0,246.8 106.0,260.2 154.0,271.0 202.0,279.6 250.0,286.5 298.0,292.0 346.0,296.4 394.0,299.9 442.0,302.7 490.0,305.0"/>
+        <circle cx="58.0" cy="246.8" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="106.0" cy="260.2" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="154.0" cy="271.0" r="4.5" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="202.0" cy="279.6" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="250.0" cy="286.5" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="298.0" cy="292.0" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="346.0" cy="296.4" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="394.0" cy="299.9" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="442.0" cy="302.7" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/><circle cx="490.0" cy="305.0" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/>
+
+        <!-- Crossover Annotation at k=3 -->
+        <circle cx="154.0" cy="271.0" r="8" fill="none" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="2 2"/>
+        <text x="168.0" y="294" font-size="10" font-weight="700" fill="#B84A27">Step 3 crossover: Noisy 80% drops to 51.2% (10.7% by step 10)</text>
+        <text x="490" y="257.6" text-anchor="end" font-size="10" font-weight="700" fill="#2A211C">Consistent 60% holds steady</text>
+
+        <!-- Bottom Legend -->
+        <line x1="58" y1="330" x2="74" y2="330" stroke="#2A211C" stroke-width="2.6"/>
+        <text x="80" y="334" font-size="10" fill="#2A211C">Lucky wins / Steady 60%</text>
+        <line x1="226" y1="330" x2="242" y2="330" stroke="#B84A27" stroke-width="2.6"/>
+        <text x="248" y="334" font-size="10" fill="#B84A27">Consecutive-step drop / Noisy 80% decay</text>
       </svg>
     </div>
     
@@ -746,7 +922,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 02</div>
-                <p>Point directly to the two curves on the chart. One curve goes up toward 100% as you add retries; the other plunges toward zero as you chain steps. Cite Karthik Narasimhan&#x27;s CMU 11-768 Lecture 22: single-try benchmarks hide run-to-run variance from teams.</p>
+                <p>Point directly to the two curves on the chart. One curve climbs toward 100% as you add retries; the other plunges toward zero as you chain steps. Cite Karthik Narasimhan&#x27;s CMU 11-768 Lecture 22: single-try scores hide run-to-run variance from teams.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -756,23 +932,23 @@
             </section>
             
 
-            <section class="slide" data-index="2" data-slide="3" data-act="Act I · The Big Picture" aria-label="Slide 3 of 16: Ask Why Five Times: Fix the Outer Loop Before Retraining">
+            <section class="slide" data-index="2" data-slide="3" data-act="Act I · The Big Picture" aria-label="Slide 3 of 16: Ask Why Five Times: Fix Surrounding Software Before Retraining">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act I · The Big Picture</span>
-                  <span class="kicker-text">First-Principles Method · Outer Loop vs. Weights</span>
+                  <span class="kicker-text">First-Principles Method · Surrounding Code vs. Model Numbers</span>
                 </div>
                 <div class="slide-num">03 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Ask Why Five Times: Fix the Outer Loop Before Retraining</h1>
-                  <p class="slide-thesis">Tracing a failure down five causal steps shows whether to fix the surrounding software code or retrain the model weights.</p>
-                  <ul class="slide-bullets"><li>Saying &#x27;the model hallucinated&#x27; hides concrete bugs in tool inputs, prompt layout, or broken automated checks.</li><li>Outer-loop code changes ship in hours and enforce hard boundaries—like file checks or blocked network calls—that neural weights can never guarantee.</li><li>Retrain weights only after the outer loop logs clean, verified runs, and delete old prompt workarounds whenever a stronger base model ships.</li></ul>
+                  <h1 class="slide-title">Ask Why Five Times: Fix Surrounding Software Before Retraining</h1>
+                  <p class="slide-thesis">Tracing a failure down five causal steps shows whether to fix the surrounding software code or update the saved numbers inside the AI model.</p>
+                  <ul class="slide-bullets"><li>Saying &#x27;the model guessed wrong&#x27; hides concrete bugs in tool inputs, input layout, or broken automated checks.</li><li>Surrounding software fixes ship in hours and enforce hard walls—like file checks or blocked network calls—that the saved numbers inside a model can never guarantee.</li><li>Update the model&#x27;s saved numbers only after the surrounding software logs clean, verified runs, and delete old instruction patches whenever a stronger base model arrives.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why should teams fix recurring agent failures in the outer software loop first instead of jumping straight to retraining model weights?</p>
+                    <p>Why should teams fix recurring agent failures in the surrounding software first instead of jumping straight to retraining the AI model?</p>
                   </div>
                 </div>
 
@@ -783,14 +959,8 @@
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">The 5-Rung Why-Ladder: Causal Diagnosis Before Code or Training</div>
-      <div class="ladder-stack">
-        <div class="ladder-rung"><span class="rung-num">01</span><div><strong>What Changed</strong><p>Exact tool schema, prefix layout, verifier, or training change.</p></div></div>
-        <div class="ladder-rung"><span class="rung-num">02</span><div><strong>Causal Mechanism</strong><p>Immediate physical, statistical, or software cause — zero circular result-words.</p></div></div>
-        <div class="ladder-rung ladder-accent"><span class="rung-num">03</span><div><strong>Fundamental Limit</strong><p>Bottoms out in 1 of 6 durable limits (waiting, boundary, proxy, information, sample, delay).</p></div></div>
-        <div class="ladder-rung"><span class="rung-num">04</span><div><strong>Simple Everyday Picture</strong><p>Concrete physical or human scene anyone can visualize before seeing jargon.</p></div></div>
-        <div class="ladder-rung"><span class="rung-num">05</span><div><strong>Disproof Test</strong><p>Observable condition or experiment that would falsify the diagnosis.</p></div></div>
-      </div>
+      <div class="visual-caption">Ask Why Five Times: Step-by-Step Causal Flow to a Hard Limit</div>
+      <div class="ladder-flow"><div class="ladder-rung"><span class="rung-num">Step 1</span><div><strong>What Changed</strong><p>Pin the exact tool input, prompt line, checker, or training edit.</p></div></div><div class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 24 18" width="20" height="14" fill="none" stroke="#B84A27" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="14"/><polyline points="7 10 12 15 17 10"/></svg></div><div class="ladder-rung"><span class="rung-num">Step 2</span><div><strong>Direct Mechanism</strong><p>Trace the immediate software, math, or timing cause in plain words.</p></div></div><div class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 24 18" width="20" height="14" fill="none" stroke="#B84A27" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="14"/><polyline points="7 10 12 15 17 10"/></svg></div><div class="ladder-rung"><span class="rung-num">Step 3</span><div><strong>System Bottleneck</strong><p>Show why the change moves cost, errors, or waiting time.</p></div></div><div class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 24 18" width="20" height="14" fill="none" stroke="#B84A27" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="14"/><polyline points="7 10 12 15 17 10"/></svg></div><div class="ladder-rung"><span class="rung-num">Step 4</span><div><strong>Everyday Picture</strong><p>Verify the mechanism is clear before adding technical labels.</p></div></div><div class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 24 18" width="20" height="14" fill="none" stroke="#B84A27" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="14"/><polyline points="7 10 12 15 17 10"/></svg></div><div class="ladder-rung"><span class="rung-num">Step 5</span><div><strong>Disproof Test</strong><p>Name the exact measurement that would prove the diagnosis wrong.</p></div></div><div class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 24 18" width="20" height="14" fill="none" stroke="#B84A27" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="14"/><polyline points="7 10 12 15 17 10"/></svg></div><div class="ladder-rung ladder-root"><span class="rung-root-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FAF6F0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><path d="M12 3l7.5 3.2v5.3c0 4.6-3.1 8.1-7.5 9.5-4.4-1.4-7.5-4.9-7.5-9.5V6.2L12 3z"/><line x1="9.5" y1="9.5" x2="14.5" y2="14.5"/><line x1="14.5" y1="9.5" x2="9.5" y2="14.5"/></svg><span>Hard Limit</span></span><div><strong>Root Physical or Human Limit</strong><p>Rework &amp; Waiting · No Hard Wall · Bad Grader Score · Missing Facts · Narrow Tries · Late Signal</p></div></div></div>
     </div>
     
                 </div>
@@ -798,7 +968,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 03</div>
-                <p>Walk through the 5-step causal ladder: what changed in code, the direct mechanism, which hard limit it hits, what happens physically, and what test would prove the explanation wrong. Connect to CMU 11-768 Lecture 1 and Sasha Rush&#x27;s Lecture 23.</p>
+                <p>Walk through the 5-step causal ladder: what changed in code, the direct mechanism, which hard limit it hits, what happens in the computer, and what test would prove the explanation wrong. Connect to CMU 11-768 Lecture 1 and Sasha Rush&#x27;s Lecture 23.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -821,10 +991,10 @@
                 <div class="slide-copy">
                   <h1 class="slide-title">Six Hard Limits Behind Every Agent Failure</h1>
                   <p class="slide-thesis">Every recurring agent failure bottoms out in one of six limits from compute time, memory, probability, counting, or human attention.</p>
-                  <ul class="slide-bullets"><li>Time and hard walls (waiting_or_movement, boundary_constraint): redoing prompt math, waiting on slow workers, mixed instruction/data streams, and lossy text re-splitting.</li><li>Bad scores and narrow samples (incentive_or_proxy_gap, sample_support): lazy rubber-stamp graders, false-pass ceilings, and retrying one broken guess five times.</li><li>Missing facts and late signals (information, feedback_or_delay): parallel writers clashing on shared files, unreadable agent shorthand, late 1-bit scores, and human review backlogs.</li></ul>
+                  <ul class="slide-bullets"><li>Rework &amp; Waiting and No Hard Wall: redoing turn math, waiting on slow workers, mixed rule/data text streams, and lossy text re-splitting.</li><li>Bad Grader Score and Narrow Tries: lazy rubber-stamp graders, false-pass ceilings, and retrying one broken guess five times.</li><li>Missing Facts and Late Signal: parallel writers clashing on shared files, unreadable agent shorthand, late pass/fail scores, and human review backlogs.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does no larger base model repeal these six limits, even as single-turn coding and math scores keep climbing?</p>
+                    <p>Why does no larger AI model repeal these six limits, even as single-turn coding and math scores keep climbing?</p>
                   </div>
                 </div>
 
@@ -835,8 +1005,8 @@
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">Six Fundamental Limits Behind Every Recurring Agent Failure</div>
-      <div class="mini-grid-2"><div class="mini-card"><code class="limit-chip">waiting_or_movement</code><p>KV-cache prefill recompute (245k vs 37.8k); sync GPU stragglers</p></div><div class="mini-card"><code class="limit-chip">boundary_constraint</code><p>Prompt-injection escape (38% → 1.5%); many-to-one detokenization</p></div><div class="mini-card"><code class="limit-chip">incentive_or_proxy_gap</code><p>78.2% Acc = 0.000 Macro-MCC; 15% FPR caps Pass@64 at 0.600</p></div><div class="mini-card"><code class="limit-chip">information</code><p>Parallel-writer design collisions; opaque private agent shorthand</p></div><div class="mini-card"><code class="limit-chip">sample_support</code><p>5× rerun local-optima anchoring; SFT imitation drift off-script</p></div><div class="mini-card"><code class="limit-chip">feedback_or_delay</code><p>Late 1-bit step-40 rewards; human comprehension debt on large diffs</p></div></div>
+      <div class="visual-caption">Six Hard Limits Behind Every Recurring Agent Failure</div>
+      <div class="mini-grid-2"><div class="limit-card"><div class="limit-card-head"><span class="limit-icon-wrap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><circle cx="12" cy="12" r="8.5"/><polyline points="12 7.5 12 12 15.2 14"/><path d="M4.5 5.5L3 8.5l3.2.5"/></svg></span><span class="limit-title">Rework &amp; Waiting</span></div><p>Redoing prompt math from line 1 (245k vs. 37.8k words) or idling 71% of machines behind slow runs.</p></div><div class="limit-card"><div class="limit-card-head"><span class="limit-icon-wrap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><path d="M12 3l7.5 3.2v5.3c0 4.6-3.1 8.1-7.5 9.5-4.4-1.4-7.5-4.9-7.5-9.5V6.2L12 3z"/><line x1="9.5" y1="9.5" x2="14.5" y2="14.5"/><line x1="14.5" y1="9.5" x2="9.5" y2="14.5"/></svg></span><span class="limit-title">No Hard Wall</span></div><p>Prompt text shares one stream with untrusted data (38.0% → 1.5% escapes); re-splitting text shifts word boundaries.</p></div><div class="limit-card"><div class="limit-card-head"><span class="limit-icon-wrap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><line x1="15.5" y1="8.5" x2="20" y2="4"/><polyline points="16.5 4 20 4 20 7.5"/></svg></span><span class="limit-title">Bad Grader Score</span></div><p>Blind rubber-stamp graders score 78.2% raw accuracy while missing every bug; 15% false passes cap 64 tries at 60%.</p></div><div class="limit-card"><div class="limit-card-head"><span class="limit-icon-wrap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="20.5" y2="20.5"/><line x1="8.5" y1="10.5" x2="12.5" y2="10.5"/></svg></span><span class="limit-title">Missing Facts</span></div><p>Parallel writers clash on shared files without seeing each other; tight turn caps breed unreadable shorthand.</p></div><div class="limit-card"><div class="limit-card-head"><span class="limit-icon-wrap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><path d="M17.5 12a5.5 5.5 0 1 1-2.2-4.4"/><polyline points="17.5 4.5 17.5 8.5 13.5 8.5"/><circle cx="12" cy="12" r="1.5"/></svg></span><span class="limit-title">Narrow Tries</span></div><p>Keeping a broken first guess in view traps 5× retries; copying examples alone never teaches error recovery.</p></div><div class="limit-card"><div class="limit-card-head"><span class="limit-icon-wrap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><polyline points="3 13 7 13 9.5 7 13 17 15.5 11 18 11"/><circle cx="20" cy="11" r="1.5"/></svg></span><span class="limit-title">Late Signal</span></div><p>One pass/fail bit at step 40 hides which early step broke; giant diffs bury human reviewers in backlog.</p></div></div>
     </div>
     
                 </div>
@@ -844,7 +1014,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 04</div>
-                <p>Show how all 23 CMU 11-768 lectures and 27 open problems map cleanly onto these 6 hard limits. Once a team names the exact limit, the engineering fix stops being guesswork.</p>
+                <p>Show how all 23 CMU 11-768 lectures and 27 open problems map cleanly onto these 6 hard limits: Rework &amp; Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal. Naming the exact limit turns guesswork into direct engineering.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -854,7 +1024,7 @@
             </section>
             
 
-            <section class="slide" data-index="4" data-slide="5" data-act="Act III · Four-Part Agent System" aria-label="Slide 5 of 16: Load Tool Manuals on Demand &amp; Enforce Safety Outside the Prompt">
+            <section class="slide" data-index="4" data-slide="5" data-act="Act III · Four-Part Agent System" aria-label="Slide 5 of 16: Load Tool Manuals on Demand &amp; Enforce Safety Outside the Text">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act III · Four-Part Agent System</span>
@@ -865,27 +1035,27 @@
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Load Tool Manuals on Demand &amp; Enforce Safety Outside the Prompt</h1>
-                  <p class="slide-thesis">Prompt text cannot stop hostile data from hijacking tool calls, and dumping 20 manuals into turn 1 wastes tokens and weakens focus.</p>
-                  <ul class="slide-bullets"><li>Keep only short titles in turn 1 and load full SKILL.md manuals only when needed, cutting 20-skill prompt size by 89.6% (lab03).</li><li>Test every added skill against real tasks: CMU 11-768 Lecture 4 (SkillsBench) found added skill text hurt solve rates on 13 of 87 tasks.</li><li>JSON format rules stop syntax crashes, never attacks. Disposable containers, narrow key proxies, and runtime checks cut attack escapes from 38.0% to 1.5%.</li></ul>
+                  <h1 class="slide-title">Load Tool Manuals on Demand &amp; Enforce Safety Outside the Text</h1>
+                  <p class="slide-thesis">Written rules cannot stop hostile data from hijacking tool calls, and dumping 20 manuals into turn 1 wastes work and weakens focus.</p>
+                  <ul class="slide-bullets"><li>Keep only short titles in turn 1 and load full manuals only when needed, cutting 20-manual input size by 89.6% (lab03).</li><li>Test every added manual on real tasks: CMU 11-768 Lecture 4 (SkillsBench) found added manual text hurt solve rates on 13 of 87 tasks.</li><li>Formatting rules stop syntax crashes, never attacks. Running tools in a throwaway locked computer box with a narrow key gatekeeper cuts attack escapes from 38.0% to 1.5%.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do strict JSON format rules and polite system-prompt warnings fail against hostile instructions hidden inside webpages or files?</p>
+                    <p>Why do strict text-format rules and polite system warnings fail against hostile instructions hidden inside webpages or files?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">38.0% → 1.5%</div>
-                    <div class="stat-label">Attack Escape Drop With Outside Isolation</div>
+                    <div class="stat-label">Attack Escape Drop With Locked Computer Box</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane1-harness-sandbox-25d.jpg" alt="Load Tool Manuals on Demand &amp; Enforce Safety Outside the Prompt" loading="eager"><div class="visual-caption">Part 1 · Execution &amp; Hard Isolation</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane1-harness-sandbox-25d.jpg" alt="Load Tool Manuals on Demand &amp; Enforce Safety Outside the Text" loading="eager"><div class="visual-caption">Part 1 · Execution &amp; Hard Isolation</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 05</div>
-                <p>Explain the real mechanism directly: the model reads system rules and untrusted webpage text in the exact same token stream. There is no hardware wall inside the prompt. Real safety lives outside the model in disposable containers and narrow credential proxies. Cite lab01, lab03, lab07, and Lectures 2, 4, 13.</p>
+                <p>Explain the real computer mechanism directly: the model reads system rules and untrusted webpage text in the exact same word-piece stream. There is no hardware wall inside input text. Real safety lives outside the model in a throwaway locked computer box and a narrow key gatekeeper. Cite lab01, lab03, lab07, and Lectures 2, 4, 13.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -895,49 +1065,68 @@
             </section>
             
 
-            <section class="slide" data-index="5" data-slide="6" data-act="Act III · Four-Part Agent System" aria-label="Slide 6 of 16: Never Change the Top of the Prompt">
+            <section class="slide" data-index="5" data-slide="6" data-act="Act III · Four-Part Agent System" aria-label="Slide 6 of 16: Never Change the Top of the Input Text">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 1 · Prompt Math &amp; Memory Cost</span>
+                  <span class="kicker-text">Part 1 · Saved Turn Math &amp; Compute Cost</span>
                 </div>
                 <div class="slide-num">06 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Never Change the Top of the Prompt</h1>
-                  <p class="slide-thesis">The computer saves its math for every word from line 1 onward. Changing one number near the top forces it to redo all math after it.</p>
-                  <ul class="slide-bullets"><li>Every new turn replays the entire conversation from line 1. Moving clocks, counters, and live tool state to the bottom keeps saved prefix math valid.</li><li>In labs/lab02, freezing line 1 onward cuts a multi-turn run from 245k recomputed tokens to 37.8k cached tokens—84.6% less work (over 6x cheaper).</li><li>When runs grow too long (COMPACT_THRESHOLD=6000 in Assignment 1), summarize middle turns while keeping the top rules byte-for-byte identical.</li></ul>
+                  <h1 class="slide-title">Never Change the Top of the Input Text</h1>
+                  <p class="slide-thesis">The computer saves its math for every word piece from line 1 onward. Changing one number near the top forces it to redo all math after it.</p>
+                  <ul class="slide-bullets"><li>Every new turn replays the entire conversation from line 1. Putting clocks, counters, and live tool outputs only at the bottom keeps saved math valid.</li><li>In labs/lab02, freezing line 1 onward cuts a multi-turn run from 245k recomputed word pieces to 37.8k—84.6% saved work (over 6× cheaper).</li><li>When runs grow too long (6,000 word pieces in Assignment 1), shorten older middle turns while keeping the top rules byte-for-byte identical.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does updating one timestamp or step counter near line 1 multiply compute cost by more than 6x across a 30-turn run?</p>
+                    <p>Why does updating one timestamp or step counter near line 1 multiply compute work by more than 6× across a 30-turn run?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">84.6% Less Work</div>
-                    <div class="stat-label">245k Broken-Top vs. 37.8k Frozen-Top Tokens</div>
+                    <div class="stat-value">84.6% Saved Work</div>
+                    <div class="stat-label">245k Broken-Top vs. 37.8k Frozen-Top Word Pieces</div>
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">Multi-Turn Prefill Token Cost: Broken Prefix vs. Immutable Prefix (lab02)</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="KV-cache savings 245k uncached tokens versus 37.8k cached tokens">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
-        <text x="28" y="34" font-size="12" font-weight="700" fill="#2A211C">Total Prefill Compute Across Multi-Turn Trajectory</text>
+      <div class="visual-caption">12-Turn Prompt Cost Curve: Changed Line 1 vs. Frozen Top</div>
+      <svg viewBox="0 0 520 306" class="deck-svg" role="img" aria-label="12-turn cost curve comparing Changed Line 1 at 245k words of rework versus Frozen Top at 37.8k words, an 84.6 percent reduction">
+        <rect x="0" y="0" width="520" height="306" rx="10" fill="#FFFDF9"/>
+        <text x="62" y="24" font-size="11.5" font-weight="700" fill="#2A211C">Cumulative Words Re-Read Across a 12-Turn Run</text>
 
-        <text x="28" y="74" font-size="11.5" font-weight="600" fill="#B84A27">Broken Prefix (Timestamp Mutated Near Line 1)</text>
-        <rect x="28" y="84" width="380" height="36" rx="6" fill="#B84A27"/>
-        <text x="400" y="107" text-anchor="end" font-size="12" font-weight="700" fill="#FAF6F0">245,000 uncached tokens</text>
+        <!-- Grid & Axes -->
+        <line x1="62" y1="178.0" x2="486" y2="178.0" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/><text x="54" y="181.5" text-anchor="end" font-size="10" fill="#5A4D44">50k</text><line x1="62" y1="144.0" x2="486" y2="144.0" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/><text x="54" y="147.5" text-anchor="end" font-size="10" fill="#5A4D44">100k</text><line x1="62" y1="110.0" x2="486" y2="110.0" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/><text x="54" y="113.5" text-anchor="end" font-size="10" fill="#5A4D44">150k</text><line x1="62" y1="76.0" x2="486" y2="76.0" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/><text x="54" y="79.5" text-anchor="end" font-size="10" fill="#5A4D44">200k</text><line x1="62" y1="42.0" x2="486" y2="42.0" stroke="#E5D9C7" stroke-width="1"/><text x="54" y="45.5" text-anchor="end" font-size="10" fill="#5A4D44">250k</text>
+        <text x="54" y="215.5" text-anchor="end" font-size="10" fill="#5A4D44">0k</text>
+        <line x1="62" y1="212" x2="486" y2="212" stroke="#2A211C" stroke-width="1.4"/>
+        <line x1="62" y1="42" x2="62" y2="212" stroke="#2A211C" stroke-width="1.4"/>
+        <text x="62.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">1</text><text x="100.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">2</text><text x="138.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">3</text><text x="176.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">4</text><text x="214.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">5</text><text x="252.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">6</text><text x="290.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">7</text><text x="328.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">8</text><text x="366.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">9</text><text x="404.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">10</text><text x="442.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">11</text><text x="480.0" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">12</text>
+        <text x="271" y="244" text-anchor="middle" font-size="10" fill="#5A4D44">Conversation Turn (1 to 12)</text>
 
-        <text x="28" y="150" font-size="11.5" font-weight="600" fill="#2A211C">Immutable Prefix + Append-Only Tail (KV-Cache Hit)</text>
-        <rect x="28" y="160" width="380" height="36" rx="6" fill="#EFE6D8"/>
-        <rect x="28" y="160" width="59" height="36" rx="6" fill="#2A211C"/>
-        <text x="98" y="183" font-size="12" font-weight="700" fill="#2A211C">37,800 tokens (84.6% savings)</text>
+        <!-- Shaded Rework Area -->
+        <polygon points="62.0,209.9 100.0,205.7 138.0,199.4 176.0,190.9 214.0,180.2 252.0,167.4 290.0,152.4 328.0,135.3 366.0,116.1 404.0,94.7 442.0,71.1 480.0,45.4 480.0,186.3 442.0,188.4 404.0,190.6 366.0,192.7 328.0,194.9 290.0,197.0 252.0,199.2 214.0,201.3 176.0,203.5 138.0,205.6 100.0,207.8 62.0,209.9" fill="#F6E5DE" opacity="0.72"/>
 
-        <rect x="28" y="214" width="404" height="38" rx="6" fill="#FAF6F0" stroke="#E2D7C6"/>
-        <text x="40" y="237" font-size="11" fill="#5A4D44">Durable Law #1: Pin rules byte-frozen at line 1; compact middle turns at threshold.</text>
+        <!-- Curves -->
+        <polyline fill="none" stroke="#B84A27" stroke-width="2.8" points="62.0,209.9 100.0,205.7 138.0,199.4 176.0,190.9 214.0,180.2 252.0,167.4 290.0,152.4 328.0,135.3 366.0,116.1 404.0,94.7 442.0,71.1 480.0,45.4"/>
+        <polyline fill="none" stroke="#2A211C" stroke-width="2.8" points="62.0,209.9 100.0,207.8 138.0,205.6 176.0,203.5 214.0,201.3 252.0,199.2 290.0,197.0 328.0,194.9 366.0,192.7 404.0,190.6 442.0,188.4 480.0,186.3"/>
+        <circle cx="62.0" cy="209.9" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="100.0" cy="205.7" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="138.0" cy="199.4" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="176.0" cy="190.9" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="214.0" cy="180.2" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="252.0" cy="167.4" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="290.0" cy="152.4" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="328.0" cy="135.3" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="366.0" cy="116.1" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="404.0" cy="94.7" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="442.0" cy="71.1" r="2.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="480.0" cy="45.4" r="4.8" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/>
+        <circle cx="62.0" cy="209.9" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="100.0" cy="207.8" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="138.0" cy="205.6" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="176.0" cy="203.5" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="214.0" cy="201.3" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="252.0" cy="199.2" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="290.0" cy="197.0" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="328.0" cy="194.9" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="366.0" cy="192.7" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="404.0" cy="190.6" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="442.0" cy="188.4" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="480.0" cy="186.3" r="4.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/>
+
+        <!-- Direct Callout Annotations -->
+        <text x="472" y="37" text-anchor="end" font-size="11" font-weight="700" fill="#B84A27">Changed Line 1 (245k words of rework)</text>
+        <text x="472" y="176.3" text-anchor="end" font-size="11" font-weight="700" fill="#2A211C">Frozen Top (37.8k words — 84.6% less work)</text>
+
+        <!-- Vertical Savings Bracket at Turn 12 -->
+        <line x1="480.0" y1="52.4" x2="480.0" y2="179.3" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="3 3"/>
+        <rect x="330" y="106" width="140" height="36" rx="6" fill="#FFFDF9" stroke="#B84A27" stroke-width="1.1"/>
+        <text x="400" y="121" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B84A27">207.2k wasted words</text>
+        <text x="400" y="135" text-anchor="middle" font-size="9.8" fill="#5A4D44">6.5× more work than frozen</text>
+
+        <!-- Bottom Rule Strip -->
+        <rect x="24" y="256" width="472" height="36" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="38" y="278" font-size="10.5" fill="#5A4D44"><tspan font-weight="700" fill="#2A211C">Permanent Rule:</tspan> Keep fixed rules frozen at line 1; append live clocks and tool outputs at the end.</text>
       </svg>
     </div>
     
@@ -946,7 +1135,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 06</div>
-                <p>Walk through the two curves on the chart: quadratic rework when line 1 mutates versus flat reuse when the top stays frozen. This is Permanent Law #1—it comes directly from how attention math and GPU memory work, not model quality.</p>
+                <p>Walk through the two curves on the chart: rapidly rising rework when line 1 changes versus flat reuse when the top stays frozen. This is Permanent Law #1—it comes directly from how computer memory and model math work, not model quality.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -956,7 +1145,7 @@
             </section>
             
 
-            <section class="slide" data-index="6" data-slide="7" data-act="Act III · Four-Part Agent System" aria-label="Slide 7 of 16: Isolate Grading Containers &amp; Attack Your Own Checker With Cheats">
+            <section class="slide" data-index="6" data-slide="7" data-act="Act III · Four-Part Agent System" aria-label="Slide 7 of 16: Isolate Grading Boxes &amp; Attack Your Own Checker With Cheats">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act III · Four-Part Agent System</span>
@@ -967,27 +1156,27 @@
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Isolate Grading Containers &amp; Attack Your Own Checker With Cheats</h1>
-                  <p class="slide-thesis">Every automated grader is code with blind spots. Run checks in isolated containers and test the grader itself with deliberate cheats.</p>
-                  <ul class="slide-bullets"><li>Harbor tasks run inside isolated containers so the agent cannot read grading scripts, checking exact outputs like plot.py and plotted_values.json.</li><li>Before testing any agent, run a known-good reference script (solve.sh) and prove it scores 1.0.</li><li>Inject deliberate cheats (forgery, hardcoded, illegible, sum_crates) to prove both halves: a caught cheat scoring 0.0 and a broken output still slipping past at 1.0.</li></ul>
+                  <h1 class="slide-title">Isolate Grading Boxes &amp; Attack Your Own Checker With Cheats</h1>
+                  <p class="slide-thesis">Every automated grader is code with blind spots. Run checks in locked containers and test the grader itself with deliberate fakes.</p>
+                  <ul class="slide-bullets"><li>Isolated grading containers keep test scripts unreachable during the run, checking exact output files and computed numbers directly.</li><li>Before testing any agent, run a known-good reference script and prove it scores 1.0.</li><li>Inject deliberate fakes (forged charts, hardcoded numbers, unreadable plots, wrong totals) to prove both halves: a caught cheat scoring 0.0 and a broken output still slipping past at 1.0.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do public coding and chart benchmarks stop measuring real skill the moment agents can inspect tests or exploit grader shortcuts?</p>
+                    <p>Why do public coding and chart tests stop measuring real skill the moment agents can inspect grading files or exploit checker shortcuts?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">Ref 1.0 · Cheat 0.0</div>
-                    <div class="stat-label">Isolated Container Verification Rule</div>
+                    <div class="stat-label">Isolated Grading Box Rule</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Isolate Grading Containers &amp; Attack Your Own Checker With Cheats" loading="eager"><div class="visual-caption">Part 2 · Verification &amp; Cheat Testing</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Isolate Grading Boxes &amp; Attack Your Own Checker With Cheats" loading="eager"><div class="visual-caption">Part 2 · Verification &amp; Cheat Testing</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 07</div>
-                <p>Connect directly to CMU 11-768 Assignment 2: students do not just run tests—they build deliberate fake answers to expose where their own checker still fails, catching reward gaming before training or shipping.</p>
+                <p>Connect directly to CMU 11-768 Assignment 2: students do not just run tests—they build deliberate fake answers to expose where their own checker still fails, catching shortcut gaming before training or shipping.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1009,56 +1198,61 @@
               <div class="slide-body">
                 <div class="slide-copy">
                   <h1 class="slide-title">Check Both False Passes and False Fails</h1>
-                  <p class="slide-thesis">If 80% of answers are good, a lazy grader that stamps &#x27;pass&#x27; on everything gets 80% accuracy while missing every single bug.</p>
-                  <ul class="slide-bullets"><li>In labs/lab07, a blind rubber-stamp grader scores 78.2% raw accuracy while earning 0.000 when scored on both false passes and false fails (Macro-MCC).</li><li>Assignment 2 audits Qwen3-VL-30B-A3B-Instruct-FP8 strictly by balanced per-error correlation across hard out-of-distribution chart runs.</li><li>In labs/lab08 (Lecture 20), 64 tries contain a right answer 100% of the time, yet a 15% false-pass grader caps picked accuracy at 60.0%.</li></ul>
+                  <p class="slide-thesis">If 80% of answers are good, a lazy grader that stamps &#x27;pass&#x27; on everything gets 80% plain accuracy while missing every single bug.</p>
+                  <ul class="slide-bullets"><li>In labs/lab07, a blind rubber-stamp grader scores 78.2% fake accuracy while earning 0.000 on a balanced score that checks both false passes and false fails.</li><li>Assignment 2 audits a vision-language grader strictly by balanced error checking across unseen, harder chart runs.</li><li>In labs/lab08 (Lecture 20), 64 tries contain a right answer 100% of the time, yet a 15% false-pass grader caps picked accuracy at 60%.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does generating 64 candidate answers still plateau at 60.0% accuracy whenever your automated grader has a 15% false-pass rate?</p>
+                    <p>Why does generating 64 candidate answers still hit a 60% ceiling whenever your automated grader has a 15% false-pass rate?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">78.2% Acc = 0.000</div>
-                    <div class="stat-label">Lazy Grader Score vs. 60% False-Pass Ceiling</div>
+                    <div class="stat-value">78.2% vs. 0.000</div>
+                    <div class="stat-label">Fake Accuracy vs. Balanced Score (60% Ceiling)</div>
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">Rubber-Stamp Judge Trap (lab07) &amp; 15% FPR Verifier Ceiling (lab08)</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="Macro-MCC calibration versus raw accuracy and Bayes critic ceiling">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
-        <!-- Left panel: Rubber-stamp judge -->
-        <text x="24" y="28" font-size="12" font-weight="700" fill="#2A211C">Imbalanced Judge (lab07)</text>
-        <text x="24" y="60" font-size="11" fill="#5A4D44">Raw Accuracy</text>
-        <rect x="24" y="68" width="180" height="22" rx="4" fill="#EFE6D8"/>
-        <rect x="24" y="68" width="141" height="22" rx="4" fill="#2A211C"/>
-        <text x="172" y="83" font-size="11" font-weight="700" fill="#2A211C">78.2%</text>
+      <div class="visual-caption">Grader Blind Spots: Rubber-Stamp Trap vs. 15% False-Pass Ceiling</div>
+      <svg viewBox="0 0 520 296" class="deck-svg" role="img" aria-label="Imbalanced grader raw accuracy 78.2 percent versus 0.000 balanced error score, and 15 percent false-pass ceiling at 60 percent">
+        <rect x="0" y="0" width="520" height="296" rx="10" fill="#FFFDF9"/>
 
-        <text x="24" y="116" font-size="11" fill="#5A4D44">Macro-MCC (All Error Families)</text>
-        <rect x="24" y="124" width="180" height="22" rx="4" fill="#EFE6D8"/>
-        <rect x="24" y="124" width="4" height="22" rx="2" fill="#B84A27"/>
-        <text x="36" y="139" font-size="11" font-weight="700" fill="#B84A27">0.000 (Blind Rubber-Stamp)</text>
+        <!-- Left panel: Rubber-stamp grader -->
+        <text x="24" y="28" font-size="12" font-weight="700" fill="#2A211C">Imbalanced Grader Audit</text>
+        <text x="24" y="44" font-size="10" fill="#5A4D44">Stamping "pass" on every answer hides all bugs</text>
 
-        <!-- Divider -->
-        <line x1="226" y1="20" x2="226" y2="248" stroke="#E2D7C6" stroke-width="1"/>
+        <text x="24" y="74" font-size="11" fill="#5A4D44">Raw Accuracy (Looks Fine)</text>
+        <rect x="24" y="82" width="210" height="24" rx="5" fill="#EFE6D8"/>
+        <rect x="24" y="82" width="164" height="24" rx="5" fill="#2A211C"/>
+        <text x="196" y="98" font-size="11.5" font-weight="700" fill="#2A211C">78.2%</text>
 
-        <!-- Right panel: Pass@64 ceiling -->
-        <text x="244" y="28" font-size="12" font-weight="700" fill="#2A211C">Search Selection (lab08 · N=64)</text>
-        <text x="244" y="60" font-size="11" fill="#5A4D44">Oracle Pass@64</text>
-        <rect x="244" y="68" width="190" height="22" rx="4" fill="#EFE6D8"/>
-        <rect x="244" y="68" width="190" height="22" rx="4" fill="#2A211C"/>
-        <text x="426" y="83" text-anchor="end" font-size="11" font-weight="700" fill="#FAF6F0">1.000</text>
+        <text x="24" y="132" font-size="11" fill="#5A4D44">Balanced Error Score (False Pass + Fail)</text>
+        <rect x="24" y="140" width="210" height="24" rx="5" fill="#EFE6D8"/>
+        <rect x="24" y="140" width="5" height="24" rx="2.5" fill="#B84A27"/>
+        <text x="38" y="156" font-size="11" font-weight="700" fill="#B84A27">0.000 (Blind Rubber-Stamp)</text>
 
-        <text x="244" y="116" font-size="11" fill="#5A4D44">15% FPR Critic Ceiling</text>
-        <rect x="244" y="124" width="190" height="22" rx="4" fill="#EFE6D8"/>
-        <rect x="244" y="124" width="114" height="22" rx="4" fill="#B84A27"/>
-        <text x="366" y="139" font-size="11" font-weight="700" fill="#B84A27">0.600 cap</text>
+        <!-- Vertical Divider -->
+        <line x1="258" y1="18" x2="258" y2="180" stroke="#E2D7C6" stroke-width="1"/>
+
+        <!-- Right panel: 64-try ceiling -->
+        <text x="278" y="28" font-size="12" font-weight="700" fill="#2A211C">Picking Best of 64 Tries</text>
+        <text x="278" y="44" font-size="10" fill="#5A4D44">Extra retries cannot beat a noisy grader</text>
+
+        <text x="278" y="74" font-size="11" fill="#5A4D44">Right Answer Exists in 64 Tries</text>
+        <rect x="278" y="82" width="216" height="24" rx="5" fill="#EFE6D8"/>
+        <rect x="278" y="82" width="216" height="24" rx="5" fill="#2A211C"/>
+        <text x="484" y="98" text-anchor="end" font-size="11.5" font-weight="700" fill="#FAF6F0">100.0%</text>
+
+        <text x="278" y="132" font-size="11" fill="#5A4D44">Picked Win Rate (15% False-Pass Grader)</text>
+        <rect x="278" y="140" width="216" height="24" rx="5" fill="#EFE6D8"/>
+        <rect x="278" y="140" width="130" height="24" rx="5" fill="#B84A27"/>
+        <text x="416" y="156" font-size="11.5" font-weight="700" fill="#B84A27">60.0% cap</text>
 
         <!-- Bottom note box -->
-        <rect x="24" y="176" width="410" height="72" rx="8" fill="#FAF6F0" stroke="#E2D7C6"/>
-        <text x="38" y="198" font-size="11" font-weight="700" fill="#2A211C">Why Bayes Rule Caps Test-Time Search:</text>
-        <text x="38" y="216" font-size="11" fill="#5A4D44">Drawing 64 candidates exposes many wrong attempts. A 15% critic false-positive</text>
-        <text x="38" y="232" font-size="11" fill="#5A4D44">rate floods the top-ranked slot with plausible failures unless checks are deterministic.</text>
+        <rect x="24" y="198" width="470" height="78" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="38" y="220" font-size="11.5" font-weight="700" fill="#2A211C">Why Simple Counting Caps Retries:</text>
+        <text x="38" y="239" font-size="10.8" fill="#5A4D44">Out of 64 tries, suppose 1 is right and 63 are wrong. A 15% false-pass rate stamps</text>
+        <text x="38" y="256" font-size="10.8" fill="#5A4D44">roughly 9 wrong answers as "pass" — flooding the final pick unless checks are strict.</text>
       </svg>
     </div>
     
@@ -1077,38 +1271,38 @@
             </section>
             
 
-            <section class="slide" data-index="8" data-slide="9" data-act="Act III · Four-Part Agent System" aria-label="Slide 9 of 16: Save Exact Number Codes, Not Plain Text, &amp; Edit Traces First">
+            <section class="slide" data-index="8" data-slide="9" data-act="Act III · Four-Part Agent System" aria-label="Slide 9 of 16: Save Exact ID Numbers, Not Plain Text, &amp; Edit Logs First">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 3 · Learning Loop &amp; Exact Token Codes</span>
+                  <span class="kicker-text">Part 3 · Learning Loop &amp; Exact Word-Piece IDs</span>
                 </div>
                 <div class="slide-num">09 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Save Exact Number Codes, Not Plain Text, &amp; Edit Traces First</h1>
-                  <p class="slide-thesis">Turning model number codes into text and back splits words in different places, so training grades a different action than the model took.</p>
-                  <ul class="slide-bullets"><li>Text conversion is many-to-one: logging plain chat text and re-splitting it during training shifts token boundaries and corrupts gradient math.</li><li>Passing exact token codes and probabilities straight to the trainer (TITO) and merging shared turn prefixes cuts training tokens by 7.15x (lab06).</li><li>Before spending GPU hours on 1-bit pass/fail training, reading failure traces and editing broken steps directly (GEPA) needs 16x fewer tries.</li></ul>
+                  <h1 class="slide-title">Save Exact ID Numbers, Not Plain Text, &amp; Edit Logs First</h1>
+                  <p class="slide-thesis">Turning model word-piece ID numbers into text and back splits words differently, so the math update grades a different action than the model took.</p>
+                  <ul class="slide-bullets"><li>Text conversion is not reversible: saving plain chat text and re-splitting it during training shifts word boundaries and corrupts the math step that updates the model.</li><li>Passing exact word-piece ID numbers and action probabilities straight to the trainer and merging shared starting turns cuts repeated training work by 7.15× (lab06).</li><li>Before spending chip hours on 1-bit pass/fail training, reading failure logs and rewriting broken steps directly needs 16× fewer tries.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does converting model outputs to plain text and re-tokenizing them before reinforcement learning silently corrupt weight updates?</p>
+                    <p>Why does converting model outputs to plain text and re-splitting them before training silently corrupt the model&#x27;s updated numbers?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">7.15× · 16×</div>
-                    <div class="stat-label">Prefix Stitching Savings · Trace-Edit Rollout Cut</div>
+                    <div class="stat-label">Less Repeated Training Work · Fewer Log-Edit Tries</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane3-scottyrl-flywheel-25d.jpg" alt="Save Exact Number Codes, Not Plain Text, &amp; Edit Traces First" loading="eager"><div class="visual-caption">Part 3 · Learning Loop &amp; Exact Token Codes</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane3-scottyrl-flywheel-25d.jpg" alt="Save Exact ID Numbers, Not Plain Text, &amp; Edit Logs First" loading="eager"><div class="visual-caption">Part 3 · Learning Loop &amp; Exact Word-Piece IDs</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 09</div>
-                <p>Explain the two-speed loop cleanly: trace-guided step editing fixes multi-step pipelines fast with 16x fewer runs; exact token-code training bakes verified behavior into model weights without re-splitting errors.</p>
+                <p>Explain the two-speed loop cleanly: log-guided step editing fixes multi-step pipelines fast with 16x fewer runs; exact word-piece ID training bakes verified behavior into the model&#x27;s saved numbers without text re-splitting errors.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1122,7 +1316,7 @@
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 3 · Parallel Workers &amp; Breaking Stuck Retries</span>
+                  <span class="kicker-text">Part 3 · Non-Blocking Workers &amp; Breaking Stuck Retries</span>
                 </div>
                 <div class="slide-num">10 / 16</div>
               </header>
@@ -1130,38 +1324,69 @@
               <div class="slide-body">
                 <div class="slide-copy">
                   <h1 class="slide-title">Stop Waiting on Slow Workers &amp; Break the 5× Rerun Trap</h1>
-                  <p class="slide-thesis">Making fast workers sit idle for one slow task wastes 70% of GPU time, while keeping a broken first guess in context traps retries.</p>
-                  <ul class="slide-bullets"><li>Subtracting the group average score (G=2 or G=8 vs. G=1) removes task-difficulty noise on sparse pass/fail runs.</li><li>A bounded worker queue lifts GPU use from 29% to over 90%, while capping version lag (&lt;= 4) and re-weighting older tries (stale4_iw vs. stale4_noiw) prevents drift.</li><li>At test time, the Anti-Rerun Pivot Guard (ADR-265) clears repeated failed tries and forces a fresh start on a distinct approach.</li></ul>
+                  <p class="slide-thesis">Making fast machines sit idle for one slow task wastes 70% of compute time, while keeping a broken first guess in the input text traps retries.</p>
+                  <ul class="slide-bullets"><li>Subtracting the group average score across 2 or 8 tries (instead of 1) removes task-difficulty noise on pass/fail runs.</li><li>A bounded worker queue lifts machine use from 29% to &gt;90%, while capping version age (&lt;= 4) and re-weighting older practice runs prevents drift.</li><li>At test time, the Anti-Rerun Pivot Guard (ADR-265) clears repeated failed tries and forces a fresh start on a distinct approach.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do synchronous training loops leave ~70% of GPUs idle, and why does training on very old tries destabilize model updates?</p>
+                    <p>Why do wait-for-all training loops leave ~70% of machines idle, and why does training on very old practice runs destabilize model updates?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">29% → &gt;90% GPU</div>
-                    <div class="stat-label">Non-Blocking Queue With Capped Version Lag</div>
+                    <div class="stat-value">29% → &gt;90% Use</div>
+                    <div class="stat-label">Non-Blocking Queue With Capped Version Age</div>
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">GPU Utilization: Sync Straggler Barrier vs. Bounded-Staleness Async GRPO (lab06)</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="Sync RL 29 percent GPU utilization versus Async GRPO over 90 percent">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
-        <text x="28" y="34" font-size="12" font-weight="700" fill="#2A211C">Synchronous Barrier (Waiting on Slowest Multi-Turn Episode)</text>
-        <rect x="28" y="46" width="110" height="34" rx="5" fill="#B84A27"/>
-        <rect x="142" y="46" width="276" height="34" rx="5" fill="#EFE6D8" stroke="#D9CCB9" stroke-dasharray="4 3"/>
-        <text x="83" y="67" text-anchor="middle" font-size="11" font-weight="700" fill="#FAF6F0">~29% Active</text>
-        <text x="280" y="67" text-anchor="middle" font-size="11" fill="#5A4D44">~71% GPU Idle Behind Straggler</text>
+      <div class="visual-caption">Machine Usage &amp; Stability: Waiting on Slow Tasks vs. Overlapping Work</div>
+      <svg viewBox="0 0 520 310" class="deck-svg" role="img" aria-label="Machine usage comparison 29 percent waiting on slow tasks versus over 90 percent overlapping work, plus stability indicator">
+        <rect x="0" y="0" width="520" height="310" rx="10" fill="#FFFDF9"/>
 
-        <text x="28" y="118" font-size="12" font-weight="700" fill="#2A211C">Async Producer-Consumer GRPO (Bounded Queue + Staleness IW)</text>
-        <rect x="28" y="130" width="356" height="34" rx="5" fill="#2A211C"/>
-        <rect x="388" y="130" width="30" height="34" rx="5" fill="#EFE6D8"/>
-        <text x="206" y="151" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">&gt;90% GPU Utilization (stale &lt;= 4 + Importance Weighting)</text>
+        <!-- Section 1: Machine Usage -->
+        <text x="26" y="26" font-size="12" font-weight="700" fill="#2A211C">Machine Usage During Multi-Step Training</text>
 
-        <rect x="28" y="186" width="404" height="62" rx="8" fill="#FAF6F0" stroke="#E2D7C6"/>
-        <text x="42" y="209" font-size="11" font-weight="700" fill="#2A211C">Paired With Test-Time Anti-Rerun Pivot Guard (ADR-265):</text>
-        <text x="42" y="229" font-size="11" fill="#5A4D44">Training fixes sample support via Dr.GRPO + stale4_iw; test-time breaks 5× rerun traps.</text>
+        <!-- Subtle vertical percentage gridlines (x=26..486, width=460) -->
+        <line x1="141" y1="36" x2="141" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="256" y1="36" x2="256" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="371" y1="36" x2="371" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="486" y1="36" x2="486" y2="174" stroke="#E5D9C7" stroke-width="1"/>
+
+        <!-- Bar 1: Waiting on Slow Tasks (29%) -->
+        <text x="26" y="54" font-size="11" font-weight="700" fill="#B84A27">Waiting on Slow Tasks (Sync Barrier)</text>
+        <rect x="26" y="62" width="133" height="34" rx="5" fill="#B84A27"/>
+        <rect x="163" y="62" width="323" height="34" rx="5" fill="#FAF6F0" stroke="#D9CCB9" stroke-dasharray="4 3"/>
+        <text x="92" y="83" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">29% Active</text>
+        <text x="324" y="83" text-anchor="middle" font-size="10.8" fill="#5A4D44">71% Machines Idle Behind Slowest Task</text>
+
+        <!-- Bar 2: Overlapping Work (>90%) -->
+        <text x="26" y="122" font-size="11" font-weight="700" fill="#2A211C">Overlapping Work (Bounded Queue)</text>
+        <rect x="26" y="130" width="424" height="34" rx="5" fill="#2A211C"/>
+        <rect x="454" y="130" width="32" height="34" rx="5" fill="#EFE6D8"/>
+        <text x="238" y="151" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">&gt;90% Active Machine Usage (3.1× Throughput)</text>
+
+        <!-- Axis Labels -->
+        <text x="26" y="186" font-size="9.5" fill="#5A4D44">0%</text>
+        <text x="141" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">25%</text>
+        <text x="256" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">50%</text>
+        <text x="371" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">75%</text>
+        <text x="486" y="186" text-anchor="end" font-size="9.5" fill="#5A4D44">100%</text>
+
+        <!-- Section 2: Stability Indicator -->
+        <line x1="26" y1="198" x2="494" y2="198" stroke="#E5D9C7" stroke-width="1"/>
+        <text x="26" y="216" font-size="11" font-weight="700" fill="#2A211C">Stability Indicator: How Older Tries Affect Weight Updates</text>
+
+        <!-- Left Card: Down-Weighting Old Tries -->
+        <rect x="26" y="226" width="224" height="68" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.3"/>
+        <text x="38" y="244" font-size="10.8" font-weight="700" fill="#2A211C">Down-Weighting Old Tries</text>
+        <polyline fill="none" stroke="#2A211C" stroke-width="2" points="38,278 68,272 98,266 128,261 158,257 188,254 218,252"/>
+        <text x="38" y="289" font-size="9.6" fill="#5A4D44">Cap lag &lt;= 4 + re-weight · Steady climb</text>
+
+        <!-- Right Card: Unchecked Old Tries -->
+        <rect x="266" y="226" width="224" height="68" rx="8" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.3"/>
+        <text x="278" y="244" font-size="10.8" font-weight="700" fill="#B84A27">Unchecked Old Tries</text>
+        <polyline fill="none" stroke="#B84A27" stroke-width="2" points="278,262 308,255 338,274 368,254 398,279 428,264 458,282"/>
+        <text x="278" y="289" font-size="9.6" fill="#5A4D44">Stale tries uncorrected · Updates drift</text>
       </svg>
     </div>
     
@@ -1170,7 +1395,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 10</div>
-                <p>Contrast waiting for the slowest 40-turn episode against running a bounded asyncio.Queue from Assignment 3. Then connect training sample diversity to test-time diversity: without clearing stale failed context, agents spend 5x retries polishing their first wrong guess.</p>
+                <p>Contrast waiting for the slowest 40-turn task against running a bounded worker queue from Assignment 3. Then connect training variety to test-time variety: without clearing stale failed tries, agents spend 5x retries tweaking their first wrong guess.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1193,7 +1418,7 @@
                 <div class="slide-copy">
                   <h1 class="slide-title">Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt</h1>
                   <p class="slide-thesis">Generating code takes seconds while human review takes an hour. Full one-shot handoffs speed up one ticket while hollowing out team knowledge.</p>
-                  <ul class="slide-bullets"><li>In labs/lab08, raising agent output to 40 large pull requests per day leaves 31 pull requests per day sitting unreviewed.</li><li>Valerie Chen&#x27;s Lecture 19 ((Im)Paired Programming, arXiv:2607.26375) shows closing a ticket without human mental engagement creates comprehension debt.</li><li>Weigh stakes and uncertainty across three actions (act silently, ask the human, or stop), and attach small diffs, check outputs, and replay logs.</li></ul>
+                  <ul class="slide-bullets"><li>In labs/lab08, raising agent output to 40 large code changes per day leaves 31 proposed changes per day sitting unreviewed.</li><li>Valerie Chen&#x27;s Lecture 19 ((Im)Paired Programming, arXiv:2607.26375) shows closing a ticket without human mental engagement creates comprehension debt.</li><li>Weigh stakes and uncertainty across three actions (act silently, ask the human, or stop), and attach small code changes, check outputs, and replay logs.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
                     <p>Why can handing entire coding tickets to an agent speed up today&#x27;s merge while slowing down a team&#x27;s ability to debug next month&#x27;s outage?</p>
@@ -1203,7 +1428,7 @@
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">40 PRs → 31 Backlog</div>
-                    <div class="stat-label">Daily Generation vs. Human Review Speed</div>
+                    <div class="stat-label">Daily Code Output vs. Human Review Speed</div>
                   </div>
                   <div class="visual-card visual-image-card"><img src="../illustrations/plane4-human-trust-25d.jpg" alt="Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt" loading="eager"><div class="visual-caption">Part 4 · Human Review &amp; Understanding</div></div>
                 </div>
@@ -1211,7 +1436,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 11</div>
-                <p>Make the human limit unmistakable. Cite Valerie Chen (L19), Zora Wang (L17), and Karthik Narasimhan (L22): trust does not come from confident prose. It comes from small reviewable diffs, attached proof outputs, and keeping humans mentally active in design.</p>
+                <p>Make the human limit unmistakable. Cite Valerie Chen (L19), Zora Wang (L17), and Karthik Narasimhan (L22): trust does not come from confident prose. It comes from small reviewable code changes, attached proof outputs, and keeping humans mentally active in design.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1234,10 +1459,10 @@
                 <div class="slide-copy">
                   <h1 class="slide-title">One Writer, Many Readers &amp; Two Progress Lists</h1>
                   <p class="slide-thesis">Parallel agents editing the same files write conflicting designs and drift into private shorthand. Fan out reads, serialize writes, and count stalls.</p>
-                  <ul class="slide-bullets"><li>CMU 11-768 Lecture 18 shows agents under tight turn limits invent opaque shorthand humans cannot read, and confident bluffs outvote quiet facts.</li><li>One Writer / Many Readers (ADR-266) runs read-only workers in parallel to gather facts, while one accountable writer applies all edits via typed handoffs.</li><li>Two separate lists prevent polite infinite loops: a Task Ledger holds facts and plans, while a Progress Ledger counts stalls and forces replanning.</li></ul>
+                  <ul class="slide-bullets"><li>CMU 11-768 Lecture 18 shows agents under tight turn limits invent opaque shorthand humans cannot read, and confident bluffs outvote quiet facts.</li><li>One Writer / Many Readers (ADR-266) runs read-only workers in parallel to gather facts, while one accountable writer applies all edits via structured handoffs.</li><li>Two separate lists prevent polite infinite loops: a Task List holds facts and plans, while a Progress List counts stalls and forces replanning.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why do two parallel coding agents editing the same repository often produce broken combined code even when each change passes its own local test?</p>
+                    <p>Why do two parallel coding agents editing the same codebase often produce broken combined code even when each change passes its own local test?</p>
                   </div>
                 </div>
 
@@ -1248,41 +1473,50 @@
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">Single-Writer / Multi-Reader Topology + Dual-Ledger Orchestrator (ADR-266)</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="Single-Writer Multi-Reader Dual-Ledger Swarm Topology">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
+      <div class="visual-caption">One Writer, Many Readers &amp; Two Progress Lists</div>
+      <svg viewBox="0 0 520 290" class="deck-svg" role="img" aria-label="One Writer Many Readers architecture with Two Progress Lists">
+        <defs>
+          <marker id="arrow-espresso" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2A211C"/>
+          </marker>
+          <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5A4D44"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="520" height="290" rx="10" fill="#FFFDF9"/>
+
         <!-- Read-only scouts -->
-        <rect x="22" y="24" width="118" height="44" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="81" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="#2A211C">Read Scout 1</text>
-        <text x="81" y="59" text-anchor="middle" font-size="10" fill="#5A4D44">Code &amp; Symbol Search</text>
+        <rect x="24" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="95" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker 1</text>
+        <text x="95" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Code &amp; Symbol Lookup</text>
 
-        <rect x="171" y="24" width="118" height="44" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="230" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="#2A211C">Read Scout 2</text>
-        <text x="230" y="59" text-anchor="middle" font-size="10" fill="#5A4D44">Docs &amp; Spec Audit</text>
+        <rect x="189" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="260" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker 2</text>
+        <text x="260" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Specs &amp; Rules Check</text>
 
-        <rect x="320" y="24" width="118" height="44" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="379" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="#2A211C">Read Scout N</text>
-        <text x="379" y="59" text-anchor="middle" font-size="10" fill="#5A4D44">Logs &amp; Test Evidence</text>
+        <rect x="354" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="425" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker N</text>
+        <text x="425" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Logs &amp; Test Output</text>
 
-        <!-- Arrows down to Dual Ledger -->
-        <line x1="81" y1="68" x2="180" y2="108" stroke="#5A4D44" stroke-width="1.5"/>
-        <line x1="230" y1="68" x2="230" y2="108" stroke="#5A4D44" stroke-width="1.5"/>
-        <line x1="379" y1="68" x2="280" y2="108" stroke="#5A4D44" stroke-width="1.5"/>
+        <!-- Arrows down to Two-List Controller -->
+        <line x1="95" y1="74" x2="205" y2="114" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+        <line x1="260" y1="74" x2="260" y2="112" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+        <line x1="425" y1="74" x2="315" y2="114" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
 
-        <!-- Dual Ledger Orchestrator -->
-        <rect x="66" y="108" width="328" height="64" rx="10" fill="#FAF6F0" stroke="#B84A27" stroke-width="2"/>
-        <text x="230" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#B84A27">Dual-Ledger Orchestrator (Typed Contracts)</text>
-        <text x="148" y="150" text-anchor="middle" font-size="10.5" fill="#2A211C">Task Ledger: facts &amp; plan</text>
-        <line x1="230" y1="136" x2="230" y2="162" stroke="#D9CCB9" stroke-width="1"/>
-        <text x="312" y="150" text-anchor="middle" font-size="10.5" fill="#2A211C">Progress Ledger: stall guard</text>
+        <!-- Two-List Controller -->
+        <rect x="64" y="116" width="392" height="68" rx="10" fill="#FAF6F0" stroke="#B84A27" stroke-width="2"/>
+        <text x="260" y="138" text-anchor="middle" font-size="12" font-weight="700" fill="#B84A27">Two-List Controller (Typed Plain-Text Handoffs)</text>
+        <text x="164" y="162" text-anchor="middle" font-size="11" fill="#2A211C">Task List: facts &amp; plan</text>
+        <line x1="260" y1="148" x2="260" y2="174" stroke="#D9CCB9" stroke-width="1.2"/>
+        <text x="356" y="162" text-anchor="middle" font-size="11" fill="#2A211C">Progress List: stall counter</text>
 
         <!-- Arrow to Single Writer -->
-        <line x1="230" y1="172" x2="230" y2="198" stroke="#2A211C" stroke-width="2"/>
+        <line x1="260" y1="184" x2="260" y2="210" stroke="#2A211C" stroke-width="2" marker-end="url(#arrow-espresso)"/>
 
         <!-- Single Accountable Writer -->
-        <rect x="96" y="198" width="268" height="52" rx="8" fill="#2A211C"/>
-        <text x="230" y="220" text-anchor="middle" font-size="12" font-weight="700" fill="#FAF6F0">Single Accountable Writer</text>
-        <text x="230" y="238" text-anchor="middle" font-size="10.5" fill="#EFE6D8">Serialized edits · Zero parallel-writer merge collisions</text>
+        <rect x="96" y="214" width="328" height="56" rx="9" fill="#2A211C"/>
+        <text x="260" y="238" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FAF6F0">Single Accountable Writer</text>
+        <text x="260" y="256" text-anchor="middle" font-size="10.8" fill="#EFE6D8">One owner applies edits in order · Zero file clashes</text>
       </svg>
     </div>
     
@@ -1291,7 +1525,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 12</div>
-                <p>Explain the exact information limit: parallel writers cannot see each other&#x27;s in-flight design choices. Separating parallel read-only fact gathering from a single serialized writer eliminates silent clashes while the stall counter breaks loops.</p>
+                <p>Explain the Missing Facts limit directly: parallel writers cannot see each other&#x27;s in-flight design choices. Separating parallel read-only fact gathering from a single serialized writer eliminates silent clashes while the stall counter breaks loops.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1314,7 +1548,7 @@
                 <div class="slide-copy">
                   <h1 class="slide-title">9 Pillars, 27 Open Problems, 81 Concrete Approaches</h1>
                   <p class="slide-thesis">Sorting 81 frontier techniques by system part and hard limit turns scattered papers into a practical engineering map.</p>
-                  <ul class="slide-bullets"><li>Part 1 (Pillars 1–3): Frozen prompt tops, combined keyword+meaning search, isolated execution boxes, and one-writer multi-agent control.</li><li>Part 2 (Pillars 4–5): Consecutive-run checks, balanced grader audits, isolated test cages, step-level checks, and forced fresh-context pivots.</li><li>Parts 3–4 (Pillars 6–9): Trace-guided edits, exact token-code async training, pruning old patches, stopping comprehension debt, and typed handoffs.</li></ul>
+                  <ul class="slide-bullets"><li>Part 1 (Pillars 1–3): Frozen input tops, combined keyword+meaning search, throwaway locked computer boxes, and one-writer multi-agent control.</li><li>Part 2 (Pillars 4–5): Consecutive-run checks, balanced grader audits, isolated test boxes, step-level checks, and forced fresh-context pivots.</li><li>Parts 3–4 (Pillars 6–9): Log-guided edits, exact word-piece ID async training, pruning old patches, stopping comprehension debt, and structured handoffs.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
                     <p>Why does grouping 81 frontier techniques by hard limit prevent teams from adopting flashy patches that break under real workloads?</p>
@@ -1329,7 +1563,7 @@
                   
     <div class="visual-card">
       <div class="visual-caption">2026 Frontier Research Map: 9 Pillars · 27 Open Problems · 81 Approaches</div>
-      <div class="mini-grid-3"><div class="mini-card"><div class="mini-top"><strong>P1 · Context &amp; KV</strong><span class="mini-plane">Plane 1</span></div><p>Immutable prefix, tiered memory, hybrid BM25+dense</p></div><div class="mini-card"><div class="mini-top"><strong>P2 · Tools &amp; Sandbox</strong><span class="mini-plane">Plane 1</span></div><p>Progressive SKILL.md, MicroVMs, egress integrity</p></div><div class="mini-card"><div class="mini-top"><strong>P3 · Swarm Topology</strong><span class="mini-plane">Plane 1</span></div><p>Single-Writer/Multi-Reader, Dual-Ledger control</p></div><div class="mini-card"><div class="mini-top"><strong>P4 · Verification</strong><span class="mini-plane">Plane 2</span></div><p>Pass^k reliability, Macro-MCC, mutation-tested cages</p></div><div class="mini-card"><div class="mini-top"><strong>P5 · Test-Time Search</strong><span class="mini-plane">Plane 2</span></div><p>Process critics, Anti-Rerun pivots, stage gates</p></div><div class="mini-card"><div class="mini-top"><strong>P6 · RL Flywheel</strong><span class="mini-plane">Plane 3</span></div><p>GEPA reflective loop, TITO lineage, async RLVR</p></div><div class="mini-card"><div class="mini-top"><strong>P7 · Human Trust</strong><span class="mini-plane">Plane 4</span></div><p>Proof bundles, mixed-initiative gating, replay</p></div><div class="mini-card"><div class="mini-top"><strong>P8 · Harness vs Weights</strong><span class="mini-plane">Plane 3</span></div><p>Upgrade pruning (~11%), disaggregated prefill/decode</p></div><div class="mini-card"><div class="mini-top"><strong>P9 · Socio-Technical</strong><span class="mini-plane">Plane 4</span></div><p>Comprehension debt, protocol drift, calibrated reliance</p></div></div>
+      <div class="mini-grid-3"><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><rect x="3" y="4" width="18" height="16" rx="2.5"/><polyline points="7.5 10 10.5 12.5 7.5 15"/><line x1="12.5" y1="15" x2="16.5" y2="15"/></svg><strong>P1 · Prompt &amp; Memory</strong></span><span class="mini-plane">Part 1</span></div><p>Frozen prompt tops, tiered logs, exact + meaning search</p></div><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><rect x="3" y="4" width="18" height="16" rx="2.5"/><polyline points="7.5 10 10.5 12.5 7.5 15"/><line x1="12.5" y1="15" x2="16.5" y2="15"/></svg><strong>P2 · Tools &amp; Isolation</strong></span><span class="mini-plane">Part 1</span></div><p>On-demand manuals, isolated boxes, narrow key proxies</p></div><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><rect x="3" y="4" width="18" height="16" rx="2.5"/><polyline points="7.5 10 10.5 12.5 7.5 15"/><line x1="12.5" y1="15" x2="16.5" y2="15"/></svg><strong>P3 · Multi-Agent Control</strong></span><span class="mini-plane">Part 1</span></div><p>One writer + many readers, two-list stall tracking</p></div><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><line x1="12" y1="3" x2="12" y2="20"/><line x1="5" y1="7" x2="19" y2="7"/><path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7z"/><path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7z"/><line x1="8" y1="20" x2="16" y2="20"/></svg><strong>P4 · Checks &amp; Graders</strong></span><span class="mini-plane">Part 2</span></div><p>Consecutive-run tests, balanced scores, cheat-tested cages</p></div><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><line x1="12" y1="3" x2="12" y2="20"/><line x1="5" y1="7" x2="19" y2="7"/><path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7z"/><path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7z"/><line x1="8" y1="20" x2="16" y2="20"/></svg><strong>P5 · Search &amp; Pivots</strong></span><span class="mini-plane">Part 2</span></div><p>Step checks, clearing stuck retries, cheap-first gates</p></div><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><path d="M20 11a8 8 0 0 0-14.5-4.5"/><polyline points="4 3.5 5.5 7 9 5.5"/><path d="M4 13a8 8 0 0 0 14.5 4.5"/><polyline points="20 20.5 18.5 17 15 18.5"/></svg><strong>P6 · Trace &amp; Weights</strong></span><span class="mini-plane">Part 3</span></div><p>Trace edits first, exact token codes, overlapping workers</p></div><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><circle cx="12" cy="7" r="3.2"/><path d="M6.5 18.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M3 15.5c2.2-1.8 5.2-2.8 9-2.8s6.8 1 9 2.8"/></svg><strong>P7 · Human Review</strong></span><span class="mini-plane">Part 4</span></div><p>Small diffs, proof bundles, stakes-based ask-or-act</p></div><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><path d="M20 11a8 8 0 0 0-14.5-4.5"/><polyline points="4 3.5 5.5 7 9 5.5"/><path d="M4 13a8 8 0 0 0 14.5 4.5"/><polyline points="20 20.5 18.5 17 15 18.5"/></svg><strong>P8 · Pruning &amp; Serving</strong></span><span class="mini-plane">Part 3</span></div><p>Delete ~11% old patches on upgrade, split serving</p></div><div class="mini-card"><div class="mini-top"><span class="mini-title-wrap"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><circle cx="12" cy="7" r="3.2"/><path d="M6.5 18.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M3 15.5c2.2-1.8 5.2-2.8 9-2.8s6.8 1 9 2.8"/></svg><strong>P9 · Team Clarity</strong></span><span class="mini-plane">Part 4</span></div><p>Prevent understanding debt, block private shorthand</p></div></div>
     </div>
     
                 </div>
@@ -1337,7 +1571,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 13</div>
-                <p>Tour the 9 pillars in sota-research-map.json briefly. Every open problem links a real failure mechanism to one of the six hard limits and a concrete engineering control.</p>
+                <p>Tour the 9 pillars briefly. Every open problem links a real failure mechanism to one of the six hard limits (Rework &amp; Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, Late Signal) and a concrete engineering control.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1360,10 +1594,10 @@
                 <div class="slide-copy">
                   <h1 class="slide-title">Four Code Proofs: Assignments 1–3 &amp; Half-Semester Research</h1>
                   <p class="slide-thesis">Every part of this four-part system is built and measured in runnable code across CMU 11-768&#x27;s four graded deliverables.</p>
-                  <ul class="slide-bullets"><li>A1 Execution Loop (10%): Shared observe-act loop, on-demand skills, middle-turn compaction (COMPACT_THRESHOLD=6000 on django__django-15368), and 4-way chess input A/B.</li><li>A2 Verification (15%): Balanced grader audit on Qwen3-VL-30B-A3B-Instruct-FP8, 5 out-of-distribution chart tasks, 5 Harbor containers, solve.sh, and cheat tests.</li><li>A3 Training (15%) &amp; Research (50%): Exact token-code stitching, G=1 vs. G=2/G=8, non-blocking queue (stale4_iw/noiw) on Qwen3.5-4B LoRA, plus open-problem team research.</li></ul>
+                  <ul class="slide-bullets"><li>A1 Execution Loop (10%): Shared observe-act loop, on-demand manuals, middle-turn shortening at 6,000 word pieces, and a 4-way chess input study.</li><li>A2 Verification (15%): Balanced grader audit on a vision-language judge, 5 unseen chart tasks, 5 isolated Harbor containers, reference checks, and deliberate cheat tests.</li><li>A3 Training (15%) &amp; Research (50%): Exact word-piece ID merging, group baselines (1 vs. 2 and 8 tries), non-blocking queue with small add-on model layers, plus team research.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does building compaction, cheat-tested graders, and exact-token async training from scratch expose bugs that wrapper APIs hide?</p>
+                    <p>Why does building turn shortening, cheat-tested graders, and exact-ID async training from scratch expose bugs that wrapper tools hide?</p>
                   </div>
                 </div>
 
@@ -1378,7 +1612,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 14</div>
-                <p>Ground every claim in runnable course deliverables. Remind the audience that every number on these slides comes from pinned course specs and deterministic zero-GPU verification labs.</p>
+                <p>Ground every claim in runnable course deliverables. Remind the audience that every number on these slides comes from pinned course specifications and deterministic zero-GPU verification labs.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1388,7 +1622,7 @@
             </section>
             
 
-            <section class="slide" data-index="14" data-slide="15" data-act="Act V · Permanent Strategy &amp; Takeaways" aria-label="Slide 15 of 16: Permanent Laws vs. Temporary Prompt Patches">
+            <section class="slide" data-index="14" data-slide="15" data-act="Act V · Permanent Strategy &amp; Takeaways" aria-label="Slide 15 of 16: Permanent Laws vs. Temporary Instruction Patches">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">Act V · Permanent Strategy &amp; Takeaways</span>
@@ -1399,12 +1633,12 @@
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Permanent Laws vs. Temporary Prompt Patches</h1>
-                  <p class="slide-thesis">Invest engineering time in laws that survive every model upgrade, and delete old prompt workarounds whenever a stronger model arrives.</p>
-                  <ul class="slide-bullets"><li>Permanent Laws: Frozen prompt top (84.6% savings), outside isolation (38.0% → 1.5%), exact token codes (7.15x), false-pass ceiling (60%), review bottleneck, and consecutive-run math.</li><li>Compounding Engineering: Non-blocking parallel RL (&gt;90% GPU), audited skill catalogs (89.6% size cut), and visual+DOM click grounding (62.3% → 95.0%).</li><li>Delete on Upgrade: Hand-tuned thinking scripts, rigid retry wrappers, and turn-1 mega-prompts (~11% overhead that fights stronger native models).</li></ul>
+                  <h1 class="slide-title">Permanent Laws vs. Temporary Instruction Patches</h1>
+                  <p class="slide-thesis">Invest engineering time in laws that survive every model upgrade, and delete old instruction workarounds whenever a stronger model arrives.</p>
+                  <ul class="slide-bullets"><li>Permanent Laws: Frozen input top (84.6% saved work), locked computer boxes (38.0% → 1.5%), exact word-piece IDs (7.15×), false-pass ceiling (60%), review backlog, and 5-in-a-row math.</li><li>Compounding Engineering: Non-blocking parallel training (&gt;90% machine use), audited manual catalogs (89.6% size cut), and visual+page-structure clicks (62.3% → 95.0%).</li><li>Delete on Upgrade: Hand-tuned step scripts, rigid retry wrappers, and turn-1 mega-instructions (~11% overhead that fights stronger native models).</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
-                    <p>Why does keeping last year&#x27;s elaborate prompt scaffolding often make a newly released stronger model cost more and solve fewer tasks?</p>
+                    <p>Why does keeping last year&#x27;s elaborate instruction scaffolding often make a newly released stronger model cost more and solve fewer tasks?</p>
                   </div>
                 </div>
 
@@ -1415,21 +1649,8 @@
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">Architecture Filter: Permanent Laws vs. Disposable Patches</div>
-      <div class="laws-board">
-        <div class="law-band law-durable">
-          <div class="law-tag">Invest Deeply · 8 Durable Laws</div>
-          <p>Quadratic prefill KV-cache · Syntax ≠ Safety · Many-to-One TITO · Bayes verifier ceiling · Gen–Verify asymmetry · Reversibility bounds search · Pass@k ≠ Pass^k · Single-Writer topology</p>
-        </div>
-        <div class="law-band law-moat">
-          <div class="law-tag">Active Systems Moats</div>
-          <p>Bounded-staleness async RL (&gt;90% GPU) · Audited SKILL.md catalog (-89.6% bloat) · Hybrid visual+DOM grounding (95.0%) · TITO data flywheel</p>
-        </div>
-        <div class="law-band law-prune">
-          <div class="law-tag">Prune on Model Upgrade (~11% Overhead)</div>
-          <p>Hand-tuned CoT incantations · Static retry wrappers for old tool parsers · Eagerly dumped turn-1 mega-prompts</p>
-        </div>
-      </div>
+      <div class="visual-caption">Architecture Filter: Permanent Rules · Systems That Compound · Throwaway Patches</div>
+      <div class="laws-board-3col"><div class="law-col law-col-durable"><div class="law-col-head"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#2A211C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="19" x2="20" y2="19"/><line x1="7" y1="6" x2="7" y2="19"/><line x1="12" y1="6" x2="12" y2="19"/><line x1="17" y1="6" x2="17" y2="19"/><polygon points="4 6 12 2.5 20 6"/></svg><span>Permanent Rules</span></div><ul class="law-col-list"><li>Frozen prompt top (84.6% less work)</li><li>Outside isolation beats prompt rules</li><li>Exact token codes over re-split text</li><li>15% false passes cap 64 tries at 60%</li><li>Consecutive runs beat 1 lucky win</li><li>One writer, many readers on shared files</li></ul></div><div class="law-col law-col-compound"><div class="law-col-head"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5A4D44" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><polyline points="4 17 9.5 12 13.5 14.5 20 7"/><polyline points="15.5 7 20 7 20 11.5"/><line x1="4" y1="20" x2="20" y2="20"/></svg><span>Systems That Compound</span></div><ul class="law-col-list"><li>Overlapping parallel training (&gt;90% usage)</li><li>On-demand manual catalog (-89.6% size)</li><li>Visual + page-structure click checks (95%)</li><li>Verified exact-token training flywheel</li></ul></div><div class="law-col law-col-prune"><div class="law-col-head"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ed-icon"><circle cx="6.5" cy="7.5" r="2.5"/><circle cx="6.5" cy="16.5" r="2.5"/><line x1="8.7" y1="8.8" x2="19.5" y2="16.5"/><line x1="8.7" y1="15.2" x2="19.5" y2="7.5"/></svg><span>Throwaway Patches</span></div><ul class="law-col-list"><li>Hand-tuned step-by-step phrasing tricks</li><li>Rigid retry scripts for old tool parsers</li><li>Giant turn-1 mega-prompts (~11% waste)</li><li>Delete whenever a stronger model ships</li></ul></div></div>
     </div>
     
                 </div>
@@ -1437,7 +1658,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 15</div>
-                <p>Give engineering leaders a clean filter: if a piece of code addresses a hard limit of physics, probability, or human attention, keep it and invest deeply. If it only patches an older model&#x27;s formatting quirk, delete it on the next model upgrade.</p>
+                <p>Give engineering leaders a clean filter: if a piece of code addresses a hard limit of compute time, probability, or human attention, keep it and invest deeply. If it only patches an older model&#x27;s formatting quirk, delete it on the next model upgrade.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1459,8 +1680,8 @@
               <div class="slide-body">
                 <div class="slide-copy">
                   <h1 class="slide-title">Build Proof-Carrying Agent Systems for Human Understanding</h1>
-                  <p class="slide-thesis">The dependable agent systems of 2026 prioritize verified consecutive-run reliability and human understanding, not raw token speed.</p>
-                  <ul class="slide-bullets"><li>Fix the outer loop first (frozen prompt tops, isolated containers, typed tools) and train weights later using exact token codes and capped-lag queues.</li><li>Gate every release on consecutive-run stability, balanced grader scores, and isolated cheat-tested verifiers.</li><li>Ship small, reversible diffs with attached proof outputs under one-writer, two-ledger control so humans stay in command.</li></ul>
+                  <p class="slide-thesis">The dependable agent systems of 2026 prioritize verified consecutive-run reliability and human understanding, not raw text speed.</p>
+                  <ul class="slide-bullets"><li>Fix the surrounding software first (frozen input tops, locked computer boxes, typed tools) and update model numbers later using exact word-piece IDs and capped-age queues.</li><li>Gate every release on 5-in-a-row stability, balanced grader scores, and isolated cheat-tested verifiers.</li><li>Ship small, reversible code changes with attached proof outputs under one-writer, two-list control so humans stay in command.</li></ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Deep-Why Question</span>
                     <p>When generating code becomes nearly free, what happens to your organization if verification and human understanding stay unbuilt?</p>
@@ -1478,7 +1699,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 16</div>
-                <p>Close on the four-part system diagram. Leave the audience with one concrete takeaway: stop trying to prompt a model into being safe and reliable—build the four software parts that enforce boundaries and attach proof to every action.</p>
+                <p>Close on the four-part system diagram. Leave the audience with one concrete takeaway: stop trying to instruct a model into being safe and reliable—build the four software parts that enforce hard walls and attach proof to every action.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1490,8 +1711,8 @@
   </main>
 
   <div class="kbd-hint">
-    <span>Keyboard: <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> navigate slides · <kbd>N</kbd> toggle speaker notes · <kbd>Home</kbd> / <kbd>End</kbd> first/last slide</span>
-    <span>Offline-ready standalone export · Print renders 1 slide per landscape page</span>
+    <span class="kbd-pill">Keyboard: <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> navigate &middot; <kbd>N</kbd> speaker notes &middot; <kbd>Home</kbd> / <kbd>End</kbd> first &amp; last slide</span>
+    <span class="kbd-pill">Offline-ready standalone export &middot; Print renders 1 widescreen slide per landscape page</span>
   </div>
 
   <script>

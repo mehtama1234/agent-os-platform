@@ -290,62 +290,233 @@ def parse_markdown_to_html(md_text: str) -> tuple[str, list[dict[str, Any]], str
 
 
 # ---------------------------------------------------------------------------
-# Conference Deck Visual Panels (Inline SVGs & Editorial Diagrams)
+# Custom Editorial SVG Icons (Espresso & Rust, 20px-24px stroke, zero emoji)
+# ---------------------------------------------------------------------------
+
+EDITORIAL_ICONS: dict[str, str] = {
+    # 4 Parts of the Agent System
+    "part_execution": (
+        '<rect x="3" y="4" width="18" height="16" rx="2.5"/>'
+        '<polyline points="7.5 10 10.5 12.5 7.5 15"/>'
+        '<line x1="12.5" y1="15" x2="16.5" y2="15"/>'
+    ),
+    "part_verification": (
+        '<line x1="12" y1="3" x2="12" y2="20"/>'
+        '<line x1="5" y1="7" x2="19" y2="7"/>'
+        '<path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7z"/>'
+        '<path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7z"/>'
+        '<line x1="8" y1="20" x2="16" y2="20"/>'
+    ),
+    "part_learning": (
+        '<path d="M20 11a8 8 0 0 0-14.5-4.5"/>'
+        '<polyline points="4 3.5 5.5 7 9 5.5"/>'
+        '<path d="M4 13a8 8 0 0 0 14.5 4.5"/>'
+        '<polyline points="20 20.5 18.5 17 15 18.5"/>'
+    ),
+    "part_human": (
+        '<circle cx="12" cy="7" r="3.2"/>'
+        '<path d="M6.5 18.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/>'
+        '<path d="M3 15.5c2.2-1.8 5.2-2.8 9-2.8s6.8 1 9 2.8"/>'
+    ),
+    # 6 Hard Limits
+    "limit_rework": (
+        '<circle cx="12" cy="12" r="8.5"/>'
+        '<polyline points="12 7.5 12 12 15.2 14"/>'
+        '<path d="M4.5 5.5L3 8.5l3.2.5"/>'
+    ),
+    "limit_wall": (
+        '<path d="M12 3l7.5 3.2v5.3c0 4.6-3.1 8.1-7.5 9.5-4.4-1.4-7.5-4.9-7.5-9.5V6.2L12 3z"/>'
+        '<line x1="9.5" y1="9.5" x2="14.5" y2="14.5"/>'
+        '<line x1="14.5" y1="9.5" x2="9.5" y2="14.5"/>'
+    ),
+    "limit_grader": (
+        '<circle cx="12" cy="12" r="8.5"/>'
+        '<circle cx="12" cy="12" r="4"/>'
+        '<line x1="15.5" y1="8.5" x2="20" y2="4"/>'
+        '<polyline points="16.5 4 20 4 20 7.5"/>'
+    ),
+    "limit_facts": (
+        '<circle cx="10.5" cy="10.5" r="6.5"/>'
+        '<line x1="15.5" y1="15.5" x2="20.5" y2="20.5"/>'
+        '<line x1="8.5" y1="10.5" x2="12.5" y2="10.5"/>'
+    ),
+    "limit_tries": (
+        '<path d="M17.5 12a5.5 5.5 0 1 1-2.2-4.4"/>'
+        '<polyline points="17.5 4.5 17.5 8.5 13.5 8.5"/>'
+        '<circle cx="12" cy="12" r="1.5"/>'
+    ),
+    "limit_signal": (
+        '<polyline points="3 13 7 13 9.5 7 13 17 15.5 11 18 11"/>'
+        '<circle cx="20" cy="11" r="1.5"/>'
+    ),
+    # 3 Durable Laws Columns
+    "law_permanent": (
+        '<line x1="4" y1="6" x2="20" y2="6"/>'
+        '<line x1="4" y1="19" x2="20" y2="19"/>'
+        '<line x1="7" y1="6" x2="7" y2="19"/>'
+        '<line x1="12" y1="6" x2="12" y2="19"/>'
+        '<line x1="17" y1="6" x2="17" y2="19"/>'
+        '<polygon points="4 6 12 2.5 20 6"/>'
+    ),
+    "law_compound": (
+        '<polyline points="4 17 9.5 12 13.5 14.5 20 7"/>'
+        '<polyline points="15.5 7 20 7 20 11.5"/>'
+        '<line x1="4" y1="20" x2="20" y2="20"/>'
+    ),
+    "law_prune": (
+        '<circle cx="6.5" cy="7.5" r="2.5"/>'
+        '<circle cx="6.5" cy="16.5" r="2.5"/>'
+        '<line x1="8.7" y1="8.8" x2="19.5" y2="16.5"/>'
+        '<line x1="8.7" y1="15.2" x2="19.5" y2="7.5"/>'
+    ),
+}
+
+
+def render_icon(name: str, color: str = "#2A211C", size: int = 20) -> str:
+    body = EDITORIAL_ICONS.get(name, EDITORIAL_ICONS["part_execution"])
+    return (
+        f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" fill="none" '
+        f'stroke="{color}" stroke-width="1.8" stroke-linecap="round" '
+        f'stroke-linejoin="round" aria-hidden="true" class="ed-icon">{body}</svg>'
+    )
+
+
+# ---------------------------------------------------------------------------
+# Conference Deck & Whitepaper Visual Panels (Publication-Grade Inline SVGs)
 # ---------------------------------------------------------------------------
 
 
-def _svg_pass_k_divergence() -> str:
-    return """
+def _svg_pass_k_divergence(caption: str | None = None) -> str:
+    cap = html.escape(
+        caption
+        or "1-to-10 Step Curve: At Least 1 Win in k Tries vs. All k Steps in a Row"
+    )
+    # Top chart: k = 1..10 at p = 0.70
+    # X range: 58..490 (step = 48.0), Y range: 34..174 (height = 140)
+    x0, dx = 58.0, 48.0
+    y_top, y_bot, h_top = 34.0, 174.0, 140.0
+
+    at_least_one_pts: list[str] = []
+    all_in_row_pts: list[str] = []
+    at_least_one_dots: list[str] = []
+    all_in_row_dots: list[str] = []
+    x_ticks: list[str] = []
+
+    for k in range(1, 11):
+        cx = x0 + (k - 1) * dx
+        p_any = 1.0 - (0.30**k)
+        p_all = 0.70**k
+        cy_any = y_bot - p_any * h_top
+        cy_all = y_bot - p_all * h_top
+        at_least_one_pts.append(f"{cx:.1f},{cy_any:.1f}")
+        all_in_row_pts.append(f"{cx:.1f},{cy_all:.1f}")
+        r_any = 4.8 if k == 5 else 3.2
+        r_all = 4.8 if k == 5 else 3.2
+        at_least_one_dots.append(
+            f'<circle cx="{cx:.1f}" cy="{cy_any:.1f}" r="{r_any}" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/>'
+        )
+        all_in_row_dots.append(
+            f'<circle cx="{cx:.1f}" cy="{cy_all:.1f}" r="{r_all}" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/>'
+        )
+        x_ticks.append(
+            f'<text x="{cx:.1f}" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">{k}</text>'
+        )
+
+    # Bottom crossover panel: Consistent 60% (flat) vs Noisy 80% (0.80^k) for k=1..10
+    # Y range: 230..314 (height = 84)
+    cy_bot_top, cy_bot_bot, h_bot = 230.0, 314.0, 84.0
+    noisy_pts: list[str] = []
+    noisy_dots: list[str] = []
+    y_const60 = cy_bot_bot - 0.60 * h_bot
+    for k in range(1, 11):
+        cx = x0 + (k - 1) * dx
+        p_noisy = 0.80**k
+        cy_n = cy_bot_bot - p_noisy * h_bot
+        noisy_pts.append(f"{cx:.1f},{cy_n:.1f}")
+        r_n = 4.5 if k == 3 else 2.8
+        noisy_dots.append(
+            f'<circle cx="{cx:.1f}" cy="{cy_n:.1f}" r="{r_n}" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/>'
+        )
+
+    k5_x = x0 + 4 * dx
+    k5_y_any = y_bot - (1.0 - 0.30**5) * h_top
+    k5_y_all = y_bot - (0.70**5) * h_top
+    k3_x = x0 + 2 * dx
+    k3_y_noisy = cy_bot_bot - (0.80**3) * h_bot
+
+    return f"""
     <div class="visual-card">
-      <div class="visual-caption">Capability (pass@k) vs. Consecutive Reliability (pass^k) at p = 0.70</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="pass@k versus pass^k divergence curve">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
-        <!-- Grid -->
-        <line x1="56" y1="36" x2="424" y2="36" stroke="#E5D9C7" stroke-width="1"/>
-        <line x1="56" y1="81" x2="424" y2="81" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="56" y1="126" x2="424" y2="126" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="56" y1="171" x2="424" y2="171" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="56" y1="216" x2="424" y2="216" stroke="#2A211C" stroke-width="1.5"/>
-        <line x1="56" y1="36" x2="56" y2="216" stroke="#2A211C" stroke-width="1.5"/>
-        <!-- Y labels -->
-        <text x="48" y="40" text-anchor="end" font-size="11" fill="#5A4D44">100%</text>
-        <text x="48" y="85" text-anchor="end" font-size="11" fill="#5A4D44">75%</text>
-        <text x="48" y="130" text-anchor="end" font-size="11" fill="#5A4D44">50%</text>
-        <text x="48" y="175" text-anchor="end" font-size="11" fill="#5A4D44">25%</text>
-        <text x="48" y="220" text-anchor="end" font-size="11" fill="#5A4D44">0%</text>
-        <!-- X labels k=1..5: x=86, 166, 246, 326, 406 -->
-        <text x="86" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 1</text>
-        <text x="166" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 2</text>
-        <text x="246" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 3</text>
-        <text x="326" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 4</text>
-        <text x="406" y="236" text-anchor="middle" font-size="11" fill="#5A4D44">k = 5</text>
-        <!-- pass@k: 70%, 91%, 97.3%, 99.2%, 99.8% -> y = 216 - pct*1.8 -->
-        <polyline fill="none" stroke="#2A211C" stroke-width="3"
-          points="86,90 166,52.2 246,40.9 326,37.4 406,36.4"/>
-        <!-- pass^k: 70%, 49%, 34.3%, 24.0%, 16.8% -->
-        <polyline fill="none" stroke="#B84A27" stroke-width="3"
-          points="86,90 166,127.8 246,154.3 326,172.8 406,185.8"/>
-        <!-- Points pass@k -->
-        <circle cx="86" cy="90" r="4.5" fill="#2A211C"/>
-        <circle cx="166" cy="52.2" r="4.5" fill="#2A211C"/>
-        <circle cx="246" cy="40.9" r="4.5" fill="#2A211C"/>
-        <circle cx="326" cy="37.4" r="4.5" fill="#2A211C"/>
-        <circle cx="406" cy="36.4" r="5.5" fill="#2A211C"/>
-        <!-- Points pass^k -->
-        <circle cx="166" cy="127.8" r="4.5" fill="#B84A27"/>
-        <circle cx="246" cy="154.3" r="4.5" fill="#B84A27"/>
-        <circle cx="326" cy="172.8" r="4.5" fill="#B84A27"/>
-        <circle cx="406" cy="185.8" r="5.5" fill="#B84A27"/>
-        <!-- Annotations -->
-        <text x="398" y="26" text-anchor="end" font-size="12" font-weight="700" fill="#2A211C">pass@5 = 99.8%</text>
-        <text x="398" y="205" text-anchor="end" font-size="12" font-weight="700" fill="#B84A27">pass^5 = 16.8%</text>
-        <line x1="406" y1="44" x2="406" y2="178" stroke="#B84A27" stroke-width="1.2" stroke-dasharray="4 3"/>
-        <text x="396" y="114" text-anchor="end" font-size="11" fill="#5A4D44">83.0 pt chasm</text>
-        <!-- Legend -->
-        <rect x="74" y="246" width="12" height="4" fill="#2A211C"/>
-        <text x="92" y="252" font-size="11" fill="#2A211C">pass@k (at least 1 lucky try)</text>
-        <rect x="256" y="246" width="12" height="4" fill="#B84A27"/>
-        <text x="274" y="252" font-size="11" fill="#B84A27">pass^k (all k consecutive runs)</text>
+      <div class="visual-caption">{cap}</div>
+      <svg viewBox="0 0 520 342" class="deck-svg" role="img" aria-label="1-to-10 step curve comparing at least 1 win in k tries versus all k steps in a row, plus consistent 60 percent versus noisy 80 percent crossover">
+        <rect x="0" y="0" width="520" height="342" rx="10" fill="#FFFDF9"/>
+
+        <!-- Top Panel Header -->
+        <text x="58" y="20" font-size="11.5" font-weight="700" fill="#2A211C">Single-Step Success Rate = 70% Across 1 to 10 Steps</text>
+
+        <!-- Gridlines (Top Panel) -->
+        <line x1="58" y1="34" x2="494" y2="34" stroke="#E5D9C7" stroke-width="1"/>
+        <line x1="58" y1="69" x2="494" y2="69" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="104" x2="494" y2="104" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="139" x2="494" y2="139" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="174" x2="494" y2="174" stroke="#2A211C" stroke-width="1.4"/>
+        <line x1="58" y1="34" x2="58" y2="174" stroke="#2A211C" stroke-width="1.4"/>
+
+        <!-- Y Labels -->
+        <text x="50" y="38" text-anchor="end" font-size="10" fill="#5A4D44">100%</text>
+        <text x="50" y="73" text-anchor="end" font-size="10" fill="#5A4D44">75%</text>
+        <text x="50" y="108" text-anchor="end" font-size="10" fill="#5A4D44">50%</text>
+        <text x="50" y="143" text-anchor="end" font-size="10" fill="#5A4D44">25%</text>
+        <text x="50" y="178" text-anchor="end" font-size="10" fill="#5A4D44">0%</text>
+
+        <!-- X Ticks -->
+        {"".join(x_ticks)}
+        <text x="276" y="205" text-anchor="middle" font-size="10" fill="#5A4D44">Number of Tries or Steps in a Row (k = 1 to 10)</text>
+
+        <!-- Curves -->
+        <polyline fill="none" stroke="#2A211C" stroke-width="2.6" points="{' '.join(at_least_one_pts)}"/>
+        <polyline fill="none" stroke="#B84A27" stroke-width="2.6" points="{' '.join(all_in_row_pts)}"/>
+        {"".join(at_least_one_dots)}
+        {"".join(all_in_row_dots)}
+
+        <!-- k=5 Gap Callout -->
+        <line x1="{k5_x:.1f}" y1="{k5_y_any + 6:.1f}" x2="{k5_x:.1f}" y2="{k5_y_all - 6:.1f}" stroke="#B84A27" stroke-width="1.3" stroke-dasharray="3 3"/>
+        <rect x="{k5_x + 8:.1f}" y="82" width="126" height="36" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="{k5_x + 16:.1f}" y="97" font-size="10.5" font-weight="700" fill="#2A211C">At k = 5: 83.0 pt gap</text>
+        <text x="{k5_x + 16:.1f}" y="111" font-size="9.8" fill="#5A4D44">99.8% lucky vs 16.8% row</text>
+
+        <!-- Direct Curve Labels -->
+        <text x="490" y="49" text-anchor="end" font-size="10.5" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
+        <text x="490" y="160" text-anchor="end" font-size="10.5" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
+
+        <!-- Divider to Crossover Panel -->
+        <line x1="20" y1="214" x2="500" y2="214" stroke="#E5D9C7" stroke-width="1"/>
+        <text x="58" y="227" font-size="11" font-weight="700" fill="#2A211C">Crossover: Consistent 60% vs. Noisy 80% Across 1 to 10 Steps</text>
+
+        <!-- Crossover Axes & Grid -->
+        <line x1="58" y1="230" x2="494" y2="230" stroke="#EFE6D8" stroke-width="1"/>
+        <line x1="58" y1="272" x2="494" y2="272" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="314" x2="494" y2="314" stroke="#2A211C" stroke-width="1.2"/>
+        <line x1="58" y1="230" x2="58" y2="314" stroke="#2A211C" stroke-width="1.2"/>
+        <text x="50" y="234" text-anchor="end" font-size="9.5" fill="#5A4D44">100%</text>
+        <text x="50" y="267" text-anchor="end" font-size="9.5" font-weight="700" fill="#2A211C">60%</text>
+        <text x="50" y="317" text-anchor="end" font-size="9.5" fill="#5A4D44">0%</text>
+
+        <!-- Consistent 60% flat line -->
+        <line x1="58" y1="{y_const60:.1f}" x2="490" y2="{y_const60:.1f}" stroke="#2A211C" stroke-width="2.2" stroke-dasharray="6 4"/>
+        <!-- Noisy 80% decaying curve -->
+        <polyline fill="none" stroke="#B84A27" stroke-width="2.4" points="{' '.join(noisy_pts)}"/>
+        {"".join(noisy_dots)}
+
+        <!-- Crossover Annotation at k=3 -->
+        <circle cx="{k3_x:.1f}" cy="{k3_y_noisy:.1f}" r="8" fill="none" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="2 2"/>
+        <text x="{k3_x + 14:.1f}" y="294" font-size="10" font-weight="700" fill="#B84A27">Step 3 crossover: Noisy 80% drops to 51.2% (10.7% by step 10)</text>
+        <text x="490" y="{y_const60 - 6:.1f}" text-anchor="end" font-size="10" font-weight="700" fill="#2A211C">Consistent 60% holds steady</text>
+
+        <!-- Bottom Legend -->
+        <line x1="58" y1="330" x2="74" y2="330" stroke="#2A211C" stroke-width="2.6"/>
+        <text x="80" y="334" font-size="10" fill="#2A211C">Lucky wins / Steady 60%</text>
+        <line x1="226" y1="330" x2="242" y2="330" stroke="#B84A27" stroke-width="2.6"/>
+        <text x="248" y="334" font-size="10" fill="#B84A27">Consecutive-step drop / Noisy 80% decay</text>
       </svg>
     </div>
     """
@@ -354,79 +525,115 @@ def _svg_pass_k_divergence() -> str:
 def _svg_judge_calibration() -> str:
     return """
     <div class="visual-card">
-      <div class="visual-caption">Rubber-Stamp Judge Trap (lab07) &amp; 15% FPR Verifier Ceiling (lab08)</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="Macro-MCC calibration versus raw accuracy and Bayes critic ceiling">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
-        <!-- Left panel: Rubber-stamp judge -->
-        <text x="24" y="28" font-size="12" font-weight="700" fill="#2A211C">Imbalanced Judge (lab07)</text>
-        <text x="24" y="60" font-size="11" fill="#5A4D44">Raw Accuracy</text>
-        <rect x="24" y="68" width="180" height="22" rx="4" fill="#EFE6D8"/>
-        <rect x="24" y="68" width="141" height="22" rx="4" fill="#2A211C"/>
-        <text x="172" y="83" font-size="11" font-weight="700" fill="#2A211C">78.2%</text>
+      <div class="visual-caption">Grader Blind Spots: Rubber-Stamp Trap vs. 15% False-Pass Ceiling</div>
+      <svg viewBox="0 0 520 296" class="deck-svg" role="img" aria-label="Imbalanced grader raw accuracy 78.2 percent versus 0.000 balanced error score, and 15 percent false-pass ceiling at 60 percent">
+        <rect x="0" y="0" width="520" height="296" rx="10" fill="#FFFDF9"/>
 
-        <text x="24" y="116" font-size="11" fill="#5A4D44">Macro-MCC (All Error Families)</text>
-        <rect x="24" y="124" width="180" height="22" rx="4" fill="#EFE6D8"/>
-        <rect x="24" y="124" width="4" height="22" rx="2" fill="#B84A27"/>
-        <text x="36" y="139" font-size="11" font-weight="700" fill="#B84A27">0.000 (Blind Rubber-Stamp)</text>
+        <!-- Left panel: Rubber-stamp grader -->
+        <text x="24" y="28" font-size="12" font-weight="700" fill="#2A211C">Imbalanced Grader Audit</text>
+        <text x="24" y="44" font-size="10" fill="#5A4D44">Stamping "pass" on every answer hides all bugs</text>
 
-        <!-- Divider -->
-        <line x1="226" y1="20" x2="226" y2="248" stroke="#E2D7C6" stroke-width="1"/>
+        <text x="24" y="74" font-size="11" fill="#5A4D44">Raw Accuracy (Looks Fine)</text>
+        <rect x="24" y="82" width="210" height="24" rx="5" fill="#EFE6D8"/>
+        <rect x="24" y="82" width="164" height="24" rx="5" fill="#2A211C"/>
+        <text x="196" y="98" font-size="11.5" font-weight="700" fill="#2A211C">78.2%</text>
 
-        <!-- Right panel: Pass@64 ceiling -->
-        <text x="244" y="28" font-size="12" font-weight="700" fill="#2A211C">Search Selection (lab08 · N=64)</text>
-        <text x="244" y="60" font-size="11" fill="#5A4D44">Oracle Pass@64</text>
-        <rect x="244" y="68" width="190" height="22" rx="4" fill="#EFE6D8"/>
-        <rect x="244" y="68" width="190" height="22" rx="4" fill="#2A211C"/>
-        <text x="426" y="83" text-anchor="end" font-size="11" font-weight="700" fill="#FAF6F0">1.000</text>
+        <text x="24" y="132" font-size="11" fill="#5A4D44">Balanced Error Score (False Pass + Fail)</text>
+        <rect x="24" y="140" width="210" height="24" rx="5" fill="#EFE6D8"/>
+        <rect x="24" y="140" width="5" height="24" rx="2.5" fill="#B84A27"/>
+        <text x="38" y="156" font-size="11" font-weight="700" fill="#B84A27">0.000 (Blind Rubber-Stamp)</text>
 
-        <text x="244" y="116" font-size="11" fill="#5A4D44">15% FPR Critic Ceiling</text>
-        <rect x="244" y="124" width="190" height="22" rx="4" fill="#EFE6D8"/>
-        <rect x="244" y="124" width="114" height="22" rx="4" fill="#B84A27"/>
-        <text x="366" y="139" font-size="11" font-weight="700" fill="#B84A27">0.600 cap</text>
+        <!-- Vertical Divider -->
+        <line x1="258" y1="18" x2="258" y2="180" stroke="#E2D7C6" stroke-width="1"/>
+
+        <!-- Right panel: 64-try ceiling -->
+        <text x="278" y="28" font-size="12" font-weight="700" fill="#2A211C">Picking Best of 64 Tries</text>
+        <text x="278" y="44" font-size="10" fill="#5A4D44">Extra retries cannot beat a noisy grader</text>
+
+        <text x="278" y="74" font-size="11" fill="#5A4D44">Right Answer Exists in 64 Tries</text>
+        <rect x="278" y="82" width="216" height="24" rx="5" fill="#EFE6D8"/>
+        <rect x="278" y="82" width="216" height="24" rx="5" fill="#2A211C"/>
+        <text x="484" y="98" text-anchor="end" font-size="11.5" font-weight="700" fill="#FAF6F0">100.0%</text>
+
+        <text x="278" y="132" font-size="11" fill="#5A4D44">Picked Win Rate (15% False-Pass Grader)</text>
+        <rect x="278" y="140" width="216" height="24" rx="5" fill="#EFE6D8"/>
+        <rect x="278" y="140" width="130" height="24" rx="5" fill="#B84A27"/>
+        <text x="416" y="156" font-size="11.5" font-weight="700" fill="#B84A27">60.0% cap</text>
 
         <!-- Bottom note box -->
-        <rect x="24" y="176" width="410" height="72" rx="8" fill="#FAF6F0" stroke="#E2D7C6"/>
-        <text x="38" y="198" font-size="11" font-weight="700" fill="#2A211C">Why Bayes Rule Caps Test-Time Search:</text>
-        <text x="38" y="216" font-size="11" fill="#5A4D44">Drawing 64 candidates exposes many wrong attempts. A 15% critic false-positive</text>
-        <text x="38" y="232" font-size="11" fill="#5A4D44">rate floods the top-ranked slot with plausible failures unless checks are deterministic.</text>
+        <rect x="24" y="198" width="470" height="78" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="38" y="220" font-size="11.5" font-weight="700" fill="#2A211C">Why Simple Counting Caps Retries:</text>
+        <text x="38" y="239" font-size="10.8" fill="#5A4D44">Out of 64 tries, suppose 1 is right and 63 are wrong. A 15% false-pass rate stamps</text>
+        <text x="38" y="256" font-size="10.8" fill="#5A4D44">roughly 9 wrong answers as "pass" — flooding the final pick unless checks are strict.</text>
       </svg>
     </div>
     """
 
 
 def _svg_five_whys_ladder() -> str:
-    return """
+    steps = [
+        ("Step 1", "What Changed", "Pin the exact tool input, prompt line, checker, or training edit."),
+        ("Step 2", "Direct Mechanism", "Trace the immediate software, math, or timing cause in plain words."),
+        ("Step 3", "System Bottleneck", "Show why the change moves cost, errors, or waiting time."),
+        ("Step 4", "Everyday Picture", "Verify the mechanism is clear before adding technical labels."),
+        ("Step 5", "Disproof Test", "Name the exact measurement that would prove the diagnosis wrong."),
+    ]
+    arrow_svg = (
+        '<div class="flow-arrow" aria-hidden="true">'
+        '<svg viewBox="0 0 24 18" width="20" height="14" fill="none" stroke="#B84A27" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<line x1="12" y1="1" x2="12" y2="14"/>'
+        '<polyline points="7 10 12 15 17 10"/>'
+        "</svg></div>"
+    )
+    rows: list[str] = []
+    for num_lbl, title, desc in steps:
+        rows.append(
+            f'<div class="ladder-rung">'
+            f'<span class="rung-num">{html.escape(num_lbl)}</span>'
+            f'<div><strong>{html.escape(title)}</strong><p>{html.escape(desc)}</p></div>'
+            f"</div>"
+            f"{arrow_svg}"
+        )
+
+    limit_icon = render_icon("limit_wall", color="#FAF6F0", size=18)
+    rows.append(
+        f'<div class="ladder-rung ladder-root">'
+        f'<span class="rung-root-badge">{limit_icon}<span>Hard Limit</span></span>'
+        f"<div><strong>Root Physical or Human Limit</strong>"
+        f"<p>Rework &amp; Waiting · No Hard Wall · Bad Grader Score · Missing Facts · Narrow Tries · Late Signal</p></div>"
+        f"</div>"
+    )
+
+    return f"""
     <div class="visual-card">
-      <div class="visual-caption">The 5-Rung Why-Ladder: Causal Diagnosis Before Code or Training</div>
-      <div class="ladder-stack">
-        <div class="ladder-rung"><span class="rung-num">01</span><div><strong>What Changed</strong><p>Exact tool schema, prefix layout, verifier, or training change.</p></div></div>
-        <div class="ladder-rung"><span class="rung-num">02</span><div><strong>Causal Mechanism</strong><p>Immediate physical, statistical, or software cause — zero circular result-words.</p></div></div>
-        <div class="ladder-rung ladder-accent"><span class="rung-num">03</span><div><strong>Fundamental Limit</strong><p>Bottoms out in 1 of 6 durable limits (waiting, boundary, proxy, information, sample, delay).</p></div></div>
-        <div class="ladder-rung"><span class="rung-num">04</span><div><strong>Simple Everyday Picture</strong><p>Concrete physical or human scene anyone can visualize before seeing jargon.</p></div></div>
-        <div class="ladder-rung"><span class="rung-num">05</span><div><strong>Disproof Test</strong><p>Observable condition or experiment that would falsify the diagnosis.</p></div></div>
-      </div>
+      <div class="visual-caption">Ask Why Five Times: Step-by-Step Causal Flow to a Hard Limit</div>
+      <div class="ladder-flow">{"".join(rows)}</div>
     </div>
     """
 
 
 def _svg_nine_pillars_grid() -> str:
     pillars = [
-        ("P1 · Context & KV", "Plane 1", "Immutable prefix, tiered memory, hybrid BM25+dense"),
-        ("P2 · Tools & Sandbox", "Plane 1", "Progressive SKILL.md, MicroVMs, egress integrity"),
-        ("P3 · Swarm Topology", "Plane 1", "Single-Writer/Multi-Reader, Dual-Ledger control"),
-        ("P4 · Verification", "Plane 2", "Pass^k reliability, Macro-MCC, mutation-tested cages"),
-        ("P5 · Test-Time Search", "Plane 2", "Process critics, Anti-Rerun pivots, stage gates"),
-        ("P6 · RL Flywheel", "Plane 3", "GEPA reflective loop, TITO lineage, async RLVR"),
-        ("P7 · Human Trust", "Plane 4", "Proof bundles, mixed-initiative gating, replay"),
-        ("P8 · Harness vs Weights", "Plane 3", "Upgrade pruning (~11%), disaggregated prefill/decode"),
-        ("P9 · Socio-Technical", "Plane 4", "Comprehension debt, protocol drift, calibrated reliance"),
+        ("P1 · Prompt & Memory", "Part 1", "part_execution", "Frozen prompt tops, tiered logs, exact + meaning search"),
+        ("P2 · Tools & Isolation", "Part 1", "part_execution", "On-demand manuals, isolated boxes, narrow key proxies"),
+        ("P3 · Multi-Agent Control", "Part 1", "part_execution", "One writer + many readers, two-list stall tracking"),
+        ("P4 · Checks & Graders", "Part 2", "part_verification", "Consecutive-run tests, balanced scores, cheat-tested cages"),
+        ("P5 · Search & Pivots", "Part 2", "part_verification", "Step checks, clearing stuck retries, cheap-first gates"),
+        ("P6 · Trace & Weights", "Part 3", "part_learning", "Trace edits first, exact token codes, overlapping workers"),
+        ("P7 · Human Review", "Part 4", "part_human", "Small diffs, proof bundles, stakes-based ask-or-act"),
+        ("P8 · Pruning & Serving", "Part 3", "part_learning", "Delete ~11% old patches on upgrade, split serving"),
+        ("P9 · Team Clarity", "Part 4", "part_human", "Prevent understanding debt, block private shorthand"),
     ]
     cards = "".join(
         f'<div class="mini-card">'
-        f'<div class="mini-top"><strong>{html.escape(name)}</strong><span class="mini-plane">{html.escape(plane)}</span></div>'
+        f'<div class="mini-top">'
+        f'<span class="mini-title-wrap">{render_icon(icon_key, color="#2A211C", size=14)}<strong>{html.escape(name)}</strong></span>'
+        f'<span class="mini-plane">{html.escape(part)}</span>'
+        f"</div>"
         f"<p>{html.escape(desc)}</p>"
         f"</div>"
-        for name, plane, desc in pillars
+        for name, part, icon_key, desc in pillars
     )
     return f"""
     <div class="visual-card">
@@ -438,23 +645,50 @@ def _svg_nine_pillars_grid() -> str:
 
 def _svg_six_limits_matrix() -> str:
     limits = [
-        ("waiting_or_movement", "KV-cache prefill recompute (245k vs 37.8k); sync GPU stragglers"),
-        ("boundary_constraint", "Prompt-injection escape (38% → 1.5%); many-to-one detokenization"),
-        ("incentive_or_proxy_gap", "78.2% Acc = 0.000 Macro-MCC; 15% FPR caps Pass@64 at 0.600"),
-        ("information", "Parallel-writer design collisions; opaque private agent shorthand"),
-        ("sample_support", "5× rerun local-optima anchoring; SFT imitation drift off-script"),
-        ("feedback_or_delay", "Late 1-bit step-40 rewards; human comprehension debt on large diffs"),
+        (
+            "Rework & Waiting",
+            "limit_rework",
+            "Redoing prompt math from line 1 (245k vs. 37.8k words) or idling 71% of machines behind slow runs.",
+        ),
+        (
+            "No Hard Wall",
+            "limit_wall",
+            "Prompt text shares one stream with untrusted data (38.0% → 1.5% escapes); re-splitting text shifts word boundaries.",
+        ),
+        (
+            "Bad Grader Score",
+            "limit_grader",
+            "Blind rubber-stamp graders score 78.2% raw accuracy while missing every bug; 15% false passes cap 64 tries at 60%.",
+        ),
+        (
+            "Missing Facts",
+            "limit_facts",
+            "Parallel writers clash on shared files without seeing each other; tight turn caps breed unreadable shorthand.",
+        ),
+        (
+            "Narrow Tries",
+            "limit_tries",
+            "Keeping a broken first guess in view traps 5× retries; copying examples alone never teaches error recovery.",
+        ),
+        (
+            "Late Signal",
+            "limit_signal",
+            "One pass/fail bit at step 40 hides which early step broke; giant diffs bury human reviewers in backlog.",
+        ),
     ]
     cards = "".join(
-        f'<div class="mini-card">'
-        f'<code class="limit-chip">{html.escape(key)}</code>'
+        f'<div class="limit-card">'
+        f'<div class="limit-card-head">'
+        f'<span class="limit-icon-wrap">{render_icon(icon_key, color="#B84A27", size=20)}</span>'
+        f'<span class="limit-title">{html.escape(title)}</span>'
+        f"</div>"
         f"<p>{html.escape(desc)}</p>"
         f"</div>"
-        for key, desc in limits
+        for title, icon_key, desc in limits
     )
     return f"""
     <div class="visual-card">
-      <div class="visual-caption">Six Fundamental Limits Behind Every Recurring Agent Failure</div>
+      <div class="visual-caption">Six Hard Limits Behind Every Recurring Agent Failure</div>
       <div class="mini-grid-2">{cards}</div>
     </div>
     """
@@ -463,113 +697,275 @@ def _svg_six_limits_matrix() -> str:
 def _svg_swarm_topology() -> str:
     return """
     <div class="visual-card">
-      <div class="visual-caption">Single-Writer / Multi-Reader Topology + Dual-Ledger Orchestrator (ADR-266)</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="Single-Writer Multi-Reader Dual-Ledger Swarm Topology">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
+      <div class="visual-caption">One Writer, Many Readers &amp; Two Progress Lists</div>
+      <svg viewBox="0 0 520 290" class="deck-svg" role="img" aria-label="One Writer Many Readers architecture with Two Progress Lists">
+        <defs>
+          <marker id="arrow-espresso" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2A211C"/>
+          </marker>
+          <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5A4D44"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="520" height="290" rx="10" fill="#FFFDF9"/>
+
         <!-- Read-only scouts -->
-        <rect x="22" y="24" width="118" height="44" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="81" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="#2A211C">Read Scout 1</text>
-        <text x="81" y="59" text-anchor="middle" font-size="10" fill="#5A4D44">Code &amp; Symbol Search</text>
+        <rect x="24" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="95" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker 1</text>
+        <text x="95" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Code &amp; Symbol Lookup</text>
 
-        <rect x="171" y="24" width="118" height="44" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="230" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="#2A211C">Read Scout 2</text>
-        <text x="230" y="59" text-anchor="middle" font-size="10" fill="#5A4D44">Docs &amp; Spec Audit</text>
+        <rect x="189" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="260" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker 2</text>
+        <text x="260" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Specs &amp; Rules Check</text>
 
-        <rect x="320" y="24" width="118" height="44" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="379" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="#2A211C">Read Scout N</text>
-        <text x="379" y="59" text-anchor="middle" font-size="10" fill="#5A4D44">Logs &amp; Test Evidence</text>
+        <rect x="354" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="425" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker N</text>
+        <text x="425" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Logs &amp; Test Output</text>
 
-        <!-- Arrows down to Dual Ledger -->
-        <line x1="81" y1="68" x2="180" y2="108" stroke="#5A4D44" stroke-width="1.5"/>
-        <line x1="230" y1="68" x2="230" y2="108" stroke="#5A4D44" stroke-width="1.5"/>
-        <line x1="379" y1="68" x2="280" y2="108" stroke="#5A4D44" stroke-width="1.5"/>
+        <!-- Arrows down to Two-List Controller -->
+        <line x1="95" y1="74" x2="205" y2="114" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+        <line x1="260" y1="74" x2="260" y2="112" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+        <line x1="425" y1="74" x2="315" y2="114" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
 
-        <!-- Dual Ledger Orchestrator -->
-        <rect x="66" y="108" width="328" height="64" rx="10" fill="#FAF6F0" stroke="#B84A27" stroke-width="2"/>
-        <text x="230" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#B84A27">Dual-Ledger Orchestrator (Typed Contracts)</text>
-        <text x="148" y="150" text-anchor="middle" font-size="10.5" fill="#2A211C">Task Ledger: facts &amp; plan</text>
-        <line x1="230" y1="136" x2="230" y2="162" stroke="#D9CCB9" stroke-width="1"/>
-        <text x="312" y="150" text-anchor="middle" font-size="10.5" fill="#2A211C">Progress Ledger: stall guard</text>
+        <!-- Two-List Controller -->
+        <rect x="64" y="116" width="392" height="68" rx="10" fill="#FAF6F0" stroke="#B84A27" stroke-width="2"/>
+        <text x="260" y="138" text-anchor="middle" font-size="12" font-weight="700" fill="#B84A27">Two-List Controller (Typed Plain-Text Handoffs)</text>
+        <text x="164" y="162" text-anchor="middle" font-size="11" fill="#2A211C">Task List: facts &amp; plan</text>
+        <line x1="260" y1="148" x2="260" y2="174" stroke="#D9CCB9" stroke-width="1.2"/>
+        <text x="356" y="162" text-anchor="middle" font-size="11" fill="#2A211C">Progress List: stall counter</text>
 
         <!-- Arrow to Single Writer -->
-        <line x1="230" y1="172" x2="230" y2="198" stroke="#2A211C" stroke-width="2"/>
+        <line x1="260" y1="184" x2="260" y2="210" stroke="#2A211C" stroke-width="2" marker-end="url(#arrow-espresso)"/>
 
         <!-- Single Accountable Writer -->
-        <rect x="96" y="198" width="268" height="52" rx="8" fill="#2A211C"/>
-        <text x="230" y="220" text-anchor="middle" font-size="12" font-weight="700" fill="#FAF6F0">Single Accountable Writer</text>
-        <text x="230" y="238" text-anchor="middle" font-size="10.5" fill="#EFE6D8">Serialized edits · Zero parallel-writer merge collisions</text>
+        <rect x="96" y="214" width="328" height="56" rx="9" fill="#2A211C"/>
+        <text x="260" y="238" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FAF6F0">Single Accountable Writer</text>
+        <text x="260" y="256" text-anchor="middle" font-size="10.8" fill="#EFE6D8">One owner applies edits in order · Zero file clashes</text>
       </svg>
     </div>
     """
 
 
-def _svg_kv_cache() -> str:
-    return """
+def _svg_kv_cache(caption: str | None = None) -> str:
+    cap = html.escape(
+        caption or "12-Turn Prompt Cost Curve: Changed Line 1 vs. Frozen Top"
+    )
+    # Exact 12-turn cumulative word counts (in thousands):
+    # Turn 1 base = 3.0333k, each turn appends 3.1606k
+    # Frozen Top cumulative at Turn 12 = 37.8k
+    # Changed Line 1 cumulative at Turn 12 = 245.0k (84.6% less work)
+    base_k = 3.033333
+    step_k = 3.160606
+    x0, dx = 62.0, 38.0  # turns 1..12 -> 62..480
+    y_top, y_bot, h = 42.0, 212.0, 170.0
+    max_val = 250.0
+
+    broken_pts: list[tuple[float, float]] = []
+    frozen_pts: list[tuple[float, float]] = []
+    broken_dots: list[str] = []
+    frozen_dots: list[str] = []
+    x_ticks: list[str] = []
+
+    cum_broken = 0.0
+    for t in range(1, 13):
+        turn_total = base_k + (t - 1) * step_k
+        cum_broken += turn_total
+        cum_frozen = turn_total
+        cx = x0 + (t - 1) * dx
+        cy_b = y_bot - (cum_broken / max_val) * h
+        cy_f = y_bot - (cum_frozen / max_val) * h
+        broken_pts.append((cx, cy_b))
+        frozen_pts.append((cx, cy_f))
+        r_b = 4.8 if t == 12 else 2.8
+        r_f = 4.8 if t == 12 else 2.8
+        broken_dots.append(
+            f'<circle cx="{cx:.1f}" cy="{cy_b:.1f}" r="{r_b}" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/>'
+        )
+        frozen_dots.append(
+            f'<circle cx="{cx:.1f}" cy="{cy_f:.1f}" r="{r_f}" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/>'
+        )
+        x_ticks.append(
+            f'<text x="{cx:.1f}" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">{t}</text>'
+        )
+
+    broken_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in broken_pts)
+    frozen_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in frozen_pts)
+    rework_area = (
+        broken_poly
+        + " "
+        + " ".join(f"{x:.1f},{y:.1f}" for x, y in reversed(frozen_pts))
+    )
+    end_x, end_y_b = broken_pts[-1]
+    _, end_y_f = frozen_pts[-1]
+
+    # Gridlines at 50k, 100k, 150k, 200k, 250k
+    grid_lines: list[str] = []
+    for val in (50, 100, 150, 200, 250):
+        gy = y_bot - (val / max_val) * h
+        dash = "" if val == 250 else ' stroke-dasharray="3 3"'
+        grid_lines.append(
+            f'<line x1="62" y1="{gy:.1f}" x2="486" y2="{gy:.1f}" stroke="#E5D9C7" stroke-width="1"{dash}/>'
+            f'<text x="54" y="{gy + 3.5:.1f}" text-anchor="end" font-size="10" fill="#5A4D44">{val}k</text>'
+        )
+
+    return f"""
     <div class="visual-card">
-      <div class="visual-caption">Multi-Turn Prefill Token Cost: Broken Prefix vs. Immutable Prefix (lab02)</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="KV-cache savings 245k uncached tokens versus 37.8k cached tokens">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
-        <text x="28" y="34" font-size="12" font-weight="700" fill="#2A211C">Total Prefill Compute Across Multi-Turn Trajectory</text>
+      <div class="visual-caption">{cap}</div>
+      <svg viewBox="0 0 520 306" class="deck-svg" role="img" aria-label="12-turn cost curve comparing Changed Line 1 at 245k words of rework versus Frozen Top at 37.8k words, an 84.6 percent reduction">
+        <rect x="0" y="0" width="520" height="306" rx="10" fill="#FFFDF9"/>
+        <text x="62" y="24" font-size="11.5" font-weight="700" fill="#2A211C">Cumulative Words Re-Read Across a 12-Turn Run</text>
 
-        <text x="28" y="74" font-size="11.5" font-weight="600" fill="#B84A27">Broken Prefix (Timestamp Mutated Near Line 1)</text>
-        <rect x="28" y="84" width="380" height="36" rx="6" fill="#B84A27"/>
-        <text x="400" y="107" text-anchor="end" font-size="12" font-weight="700" fill="#FAF6F0">245,000 uncached tokens</text>
+        <!-- Grid & Axes -->
+        {"".join(grid_lines)}
+        <text x="54" y="215.5" text-anchor="end" font-size="10" fill="#5A4D44">0k</text>
+        <line x1="62" y1="212" x2="486" y2="212" stroke="#2A211C" stroke-width="1.4"/>
+        <line x1="62" y1="42" x2="62" y2="212" stroke="#2A211C" stroke-width="1.4"/>
+        {"".join(x_ticks)}
+        <text x="271" y="244" text-anchor="middle" font-size="10" fill="#5A4D44">Conversation Turn (1 to 12)</text>
 
-        <text x="28" y="150" font-size="11.5" font-weight="600" fill="#2A211C">Immutable Prefix + Append-Only Tail (KV-Cache Hit)</text>
-        <rect x="28" y="160" width="380" height="36" rx="6" fill="#EFE6D8"/>
-        <rect x="28" y="160" width="59" height="36" rx="6" fill="#2A211C"/>
-        <text x="98" y="183" font-size="12" font-weight="700" fill="#2A211C">37,800 tokens (84.6% savings)</text>
+        <!-- Shaded Rework Area -->
+        <polygon points="{rework_area}" fill="#F6E5DE" opacity="0.72"/>
 
-        <rect x="28" y="214" width="404" height="38" rx="6" fill="#FAF6F0" stroke="#E2D7C6"/>
-        <text x="40" y="237" font-size="11" fill="#5A4D44">Durable Law #1: Pin rules byte-frozen at line 1; compact middle turns at threshold.</text>
+        <!-- Curves -->
+        <polyline fill="none" stroke="#B84A27" stroke-width="2.8" points="{broken_poly}"/>
+        <polyline fill="none" stroke="#2A211C" stroke-width="2.8" points="{frozen_poly}"/>
+        {"".join(broken_dots)}
+        {"".join(frozen_dots)}
+
+        <!-- Direct Callout Annotations -->
+        <text x="472" y="37" text-anchor="end" font-size="11" font-weight="700" fill="#B84A27">Changed Line 1 (245k words of rework)</text>
+        <text x="472" y="{end_y_f - 10:.1f}" text-anchor="end" font-size="11" font-weight="700" fill="#2A211C">Frozen Top (37.8k words — 84.6% less work)</text>
+
+        <!-- Vertical Savings Bracket at Turn 12 -->
+        <line x1="{end_x:.1f}" y1="{end_y_b + 7:.1f}" x2="{end_x:.1f}" y2="{end_y_f - 7:.1f}" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="3 3"/>
+        <rect x="330" y="106" width="140" height="36" rx="6" fill="#FFFDF9" stroke="#B84A27" stroke-width="1.1"/>
+        <text x="400" y="121" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B84A27">207.2k wasted words</text>
+        <text x="400" y="135" text-anchor="middle" font-size="9.8" fill="#5A4D44">6.5× more work than frozen</text>
+
+        <!-- Bottom Rule Strip -->
+        <rect x="24" y="256" width="472" height="36" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="38" y="278" font-size="10.5" fill="#5A4D44"><tspan font-weight="700" fill="#2A211C">Permanent Rule:</tspan> Keep fixed rules frozen at line 1; append live clocks and tool outputs at the end.</text>
       </svg>
     </div>
     """
 
 
-def _svg_async_rl() -> str:
-    return """
+def _svg_async_rl(caption: str | None = None) -> str:
+    cap = html.escape(
+        caption
+        or "Machine Usage & Stability: Waiting on Slow Tasks vs. Overlapping Work"
+    )
+    return f"""
     <div class="visual-card">
-      <div class="visual-caption">GPU Utilization: Sync Straggler Barrier vs. Bounded-Staleness Async GRPO (lab06)</div>
-      <svg viewBox="0 0 460 270" class="deck-svg" role="img" aria-label="Sync RL 29 percent GPU utilization versus Async GRPO over 90 percent">
-        <rect x="0" y="0" width="460" height="270" rx="10" fill="#FFFDF9"/>
-        <text x="28" y="34" font-size="12" font-weight="700" fill="#2A211C">Synchronous Barrier (Waiting on Slowest Multi-Turn Episode)</text>
-        <rect x="28" y="46" width="110" height="34" rx="5" fill="#B84A27"/>
-        <rect x="142" y="46" width="276" height="34" rx="5" fill="#EFE6D8" stroke="#D9CCB9" stroke-dasharray="4 3"/>
-        <text x="83" y="67" text-anchor="middle" font-size="11" font-weight="700" fill="#FAF6F0">~29% Active</text>
-        <text x="280" y="67" text-anchor="middle" font-size="11" fill="#5A4D44">~71% GPU Idle Behind Straggler</text>
+      <div class="visual-caption">{cap}</div>
+      <svg viewBox="0 0 520 310" class="deck-svg" role="img" aria-label="Machine usage comparison 29 percent waiting on slow tasks versus over 90 percent overlapping work, plus stability indicator">
+        <rect x="0" y="0" width="520" height="310" rx="10" fill="#FFFDF9"/>
 
-        <text x="28" y="118" font-size="12" font-weight="700" fill="#2A211C">Async Producer-Consumer GRPO (Bounded Queue + Staleness IW)</text>
-        <rect x="28" y="130" width="356" height="34" rx="5" fill="#2A211C"/>
-        <rect x="388" y="130" width="30" height="34" rx="5" fill="#EFE6D8"/>
-        <text x="206" y="151" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">&gt;90% GPU Utilization (stale &lt;= 4 + Importance Weighting)</text>
+        <!-- Section 1: Machine Usage -->
+        <text x="26" y="26" font-size="12" font-weight="700" fill="#2A211C">Machine Usage During Multi-Step Training</text>
 
-        <rect x="28" y="186" width="404" height="62" rx="8" fill="#FAF6F0" stroke="#E2D7C6"/>
-        <text x="42" y="209" font-size="11" font-weight="700" fill="#2A211C">Paired With Test-Time Anti-Rerun Pivot Guard (ADR-265):</text>
-        <text x="42" y="229" font-size="11" fill="#5A4D44">Training fixes sample support via Dr.GRPO + stale4_iw; test-time breaks 5× rerun traps.</text>
+        <!-- Subtle vertical percentage gridlines (x=26..486, width=460) -->
+        <line x1="141" y1="36" x2="141" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="256" y1="36" x2="256" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="371" y1="36" x2="371" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="486" y1="36" x2="486" y2="174" stroke="#E5D9C7" stroke-width="1"/>
+
+        <!-- Bar 1: Waiting on Slow Tasks (29%) -->
+        <text x="26" y="54" font-size="11" font-weight="700" fill="#B84A27">Waiting on Slow Tasks (Sync Barrier)</text>
+        <rect x="26" y="62" width="133" height="34" rx="5" fill="#B84A27"/>
+        <rect x="163" y="62" width="323" height="34" rx="5" fill="#FAF6F0" stroke="#D9CCB9" stroke-dasharray="4 3"/>
+        <text x="92" y="83" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">29% Active</text>
+        <text x="324" y="83" text-anchor="middle" font-size="10.8" fill="#5A4D44">71% Machines Idle Behind Slowest Task</text>
+
+        <!-- Bar 2: Overlapping Work (>90%) -->
+        <text x="26" y="122" font-size="11" font-weight="700" fill="#2A211C">Overlapping Work (Bounded Queue)</text>
+        <rect x="26" y="130" width="424" height="34" rx="5" fill="#2A211C"/>
+        <rect x="454" y="130" width="32" height="34" rx="5" fill="#EFE6D8"/>
+        <text x="238" y="151" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">&gt;90% Active Machine Usage (3.1× Throughput)</text>
+
+        <!-- Axis Labels -->
+        <text x="26" y="186" font-size="9.5" fill="#5A4D44">0%</text>
+        <text x="141" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">25%</text>
+        <text x="256" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">50%</text>
+        <text x="371" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">75%</text>
+        <text x="486" y="186" text-anchor="end" font-size="9.5" fill="#5A4D44">100%</text>
+
+        <!-- Section 2: Stability Indicator -->
+        <line x1="26" y1="198" x2="494" y2="198" stroke="#E5D9C7" stroke-width="1"/>
+        <text x="26" y="216" font-size="11" font-weight="700" fill="#2A211C">Stability Indicator: How Older Tries Affect Weight Updates</text>
+
+        <!-- Left Card: Down-Weighting Old Tries -->
+        <rect x="26" y="226" width="224" height="68" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.3"/>
+        <text x="38" y="244" font-size="10.8" font-weight="700" fill="#2A211C">Down-Weighting Old Tries</text>
+        <polyline fill="none" stroke="#2A211C" stroke-width="2" points="38,278 68,272 98,266 128,261 158,257 188,254 218,252"/>
+        <text x="38" y="289" font-size="9.6" fill="#5A4D44">Cap lag &lt;= 4 + re-weight · Steady climb</text>
+
+        <!-- Right Card: Unchecked Old Tries -->
+        <rect x="266" y="226" width="224" height="68" rx="8" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.3"/>
+        <text x="278" y="244" font-size="10.8" font-weight="700" fill="#B84A27">Unchecked Old Tries</text>
+        <polyline fill="none" stroke="#B84A27" stroke-width="2" points="278,262 308,255 338,274 368,254 398,279 428,264 458,282"/>
+        <text x="278" y="289" font-size="9.6" fill="#5A4D44">Stale tries uncorrected · Updates drift</text>
       </svg>
     </div>
     """
 
 
 def _svg_durable_laws_board() -> str:
-    return """
+    columns = [
+        (
+            "Permanent Rules",
+            "law_permanent",
+            "law-col-durable",
+            "#2A211C",
+            [
+                "Frozen prompt top (84.6% less work)",
+                "Outside isolation beats prompt rules",
+                "Exact token codes over re-split text",
+                "15% false passes cap 64 tries at 60%",
+                "Consecutive runs beat 1 lucky win",
+                "One writer, many readers on shared files",
+            ],
+        ),
+        (
+            "Systems That Compound",
+            "law_compound",
+            "law-col-compound",
+            "#5A4D44",
+            [
+                "Overlapping parallel training (>90% usage)",
+                "On-demand manual catalog (-89.6% size)",
+                "Visual + page-structure click checks (95%)",
+                "Verified exact-token training flywheel",
+            ],
+        ),
+        (
+            "Throwaway Patches",
+            "law_prune",
+            "law-col-prune",
+            "#B84A27",
+            [
+                "Hand-tuned step-by-step phrasing tricks",
+                "Rigid retry scripts for old tool parsers",
+                "Giant turn-1 mega-prompts (~11% waste)",
+                "Delete whenever a stronger model ships",
+            ],
+        ),
+    ]
+    col_html: list[str] = []
+    for title, icon_key, cls, color, items in columns:
+        lis = "".join(f"<li>{html.escape(it)}</li>" for it in items)
+        col_html.append(
+            f'<div class="law-col {cls}">'
+            f'<div class="law-col-head">{render_icon(icon_key, color=color, size=18)}'
+            f"<span>{html.escape(title)}</span></div>"
+            f'<ul class="law-col-list">{lis}</ul>'
+            f"</div>"
+        )
+
+    return f"""
     <div class="visual-card">
-      <div class="visual-caption">Architecture Filter: Permanent Laws vs. Disposable Patches</div>
-      <div class="laws-board">
-        <div class="law-band law-durable">
-          <div class="law-tag">Invest Deeply · 8 Durable Laws</div>
-          <p>Quadratic prefill KV-cache · Syntax ≠ Safety · Many-to-One TITO · Bayes verifier ceiling · Gen–Verify asymmetry · Reversibility bounds search · Pass@k ≠ Pass^k · Single-Writer topology</p>
-        </div>
-        <div class="law-band law-moat">
-          <div class="law-tag">Active Systems Moats</div>
-          <p>Bounded-staleness async RL (&gt;90% GPU) · Audited SKILL.md catalog (-89.6% bloat) · Hybrid visual+DOM grounding (95.0%) · TITO data flywheel</p>
-        </div>
-        <div class="law-band law-prune">
-          <div class="law-tag">Prune on Model Upgrade (~11% Overhead)</div>
-          <p>Hand-tuned CoT incantations · Static retry wrappers for old tool parsers · Eagerly dumped turn-1 mega-prompts</p>
-        </div>
-      </div>
+      <div class="visual-caption">Architecture Filter: Permanent Rules · Systems That Compound · Throwaway Patches</div>
+      <div class="laws-board-3col">{"".join(col_html)}</div>
     </div>
     """
 
@@ -601,6 +997,7 @@ def render_slide_visual(slide: dict[str, Any]) -> str:
     if vtype == "durable_laws_board":
         return _svg_durable_laws_board()
     return _svg_five_whys_ladder()
+
 
 
 # ---------------------------------------------------------------------------
@@ -827,7 +1224,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     }}
 
     .progress-track {{
-      height: 3px;
+      height: 4px;
       background: #D9CCB9;
       width: 100%;
     }}
@@ -835,25 +1232,33 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .progress-fill {{
       height: 100%;
       width: 6.25%;
-      background: var(--rust);
-      transition: width 0.2s ease;
+      background: linear-gradient(90deg, var(--rust) 0%, #D2603B 100%);
+      transition: width 0.22s ease;
     }}
 
     .deck-stage {{
-      max-width: 1260px;
-      margin: 22px auto 36px;
-      padding: 0 18px;
+      max-width: 1280px;
+      margin: 22px auto 24px;
+      padding: 0 20px;
     }}
 
     .slide {{
       display: none;
       flex-direction: column;
-      background: var(--cream);
+      background:
+        radial-gradient(circle at 14% 12%, rgba(255, 253, 249, 0.72), transparent 52%),
+        radial-gradient(circle at 88% 88%, rgba(239, 230, 216, 0.55), transparent 50%),
+        var(--cream);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: 0 14px 36px rgba(42, 33, 28, 0.10);
-      padding: 28px 34px 20px;
-      min-height: 680px;
+      outline: 1px solid rgba(255, 253, 249, 0.85);
+      outline-offset: -5px;
+      border-radius: 16px;
+      box-shadow:
+        0 20px 44px rgba(42, 33, 28, 0.11),
+        0 3px 10px rgba(42, 33, 28, 0.05);
+      padding: 28px 36px 20px;
+      aspect-ratio: 16 / 9;
+      min-height: 690px;
     }}
 
     .slide.is-active {{
@@ -865,9 +1270,9 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      padding-bottom: 14px;
+      padding-bottom: 13px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }}
 
     .slide-meta {{
@@ -885,7 +1290,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 3px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
     }}
 
@@ -893,6 +1298,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       font-size: 12.5px;
       font-weight: 600;
       color: var(--espresso-muted);
+      letter-spacing: 0.01em;
     }}
 
     .slide-num {{
@@ -900,37 +1306,47 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       font-size: 12px;
       font-weight: 700;
       color: var(--espresso-muted);
+      background: var(--cream-deep);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
     }}
 
     .slide-body {{
       display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
+      grid-template-columns: 1.04fr 0.96fr;
       gap: 28px;
       flex: 1;
       align-items: start;
     }}
 
+    .slide-copy {{
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }}
+
     .slide-title {{
       font-family: var(--font-serif);
       font-size: 29px;
-      line-height: 1.18;
+      line-height: 1.16;
       margin: 0 0 12px;
       color: var(--espresso);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }}
 
     .slide-thesis {{
       font-size: 15.5px;
       line-height: 1.5;
       color: var(--espresso-muted);
-      margin: 0 0 18px;
-      padding-left: 12px;
+      margin: 0 0 16px;
+      padding-left: 13px;
       border-left: 3px solid var(--rust);
     }}
 
     .slide-bullets {{
       margin: 0 0 18px;
-      padding-left: 20px;
+      padding-left: 18px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -942,12 +1358,16 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       color: var(--espresso);
     }}
 
+    .slide-bullets li::marker {{
+      color: var(--rust);
+    }}
+
     .deep-why-box {{
       background: var(--cream-deep);
       border: 1px solid var(--border);
       border-left: 4px solid var(--espresso);
-      border-radius: 8px;
-      padding: 12px 14px;
+      border-radius: 9px;
+      padding: 12px 15px;
       margin-top: auto;
     }}
 
@@ -974,7 +1394,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .slide-visual-col {{
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
     }}
 
     .stat-banner {{
@@ -986,6 +1406,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       justify-content: space-between;
       align-items: baseline;
       gap: 12px;
+      box-shadow: 0 4px 12px rgba(42, 33, 28, 0.14);
     }}
 
     .stat-value {{
@@ -1005,27 +1426,31 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .visual-card {{
       background: var(--paper);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
+      border-radius: 11px;
+      padding: 12px 13px;
+      box-shadow: 0 2px 8px rgba(42, 33, 28, 0.04);
     }}
 
     .visual-image-card img {{
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 6px;
+      border-radius: 7px;
       border: 1px solid var(--cream-deep);
     }}
 
     .visual-caption {{
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10.8px;
+      font-weight: 600;
       color: var(--espresso-muted);
-      margin-top: 8px;
-      margin-bottom: 6px;
+      margin-top: 2px;
+      margin-bottom: 8px;
+      letter-spacing: 0.01em;
     }}
 
     .visual-image-card .visual-caption {{
+      margin-top: 8px;
       margin-bottom: 0;
     }}
 
@@ -1035,10 +1460,24 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       height: auto;
     }}
 
-    .ladder-stack {{
+    .ed-icon {{
+      display: inline-block;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }}
+
+    .ladder-flow {{
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 0;
+    }}
+
+    .flow-arrow {{
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 15px;
+      margin: 1px 0;
     }}
 
     .ladder-rung {{
@@ -1047,43 +1486,64 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       align-items: flex-start;
       background: var(--cream);
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 8px 10px;
+      border-radius: 8px;
+      padding: 7px 10px;
     }}
 
-    .ladder-accent {{
+    .ladder-root {{
       background: var(--rust-soft);
-      border-color: rgba(184, 74, 39, 0.35);
+      border: 1.5px solid var(--rust);
     }}
 
     .rung-num {{
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       background: var(--espresso);
       color: var(--cream);
-      padding: 2px 6px;
+      padding: 2px 7px;
       border-radius: 4px;
       flex-shrink: 0;
+      margin-top: 1px;
+    }}
+
+    .rung-root-badge {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--rust);
+      color: #FAF6F0;
+      padding: 3px 8px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      margin-top: 1px;
     }}
 
     .ladder-rung strong {{
       display: block;
-      font-size: 12.5px;
-      margin-bottom: 2px;
+      font-size: 12px;
+      color: var(--espresso);
+      margin-bottom: 1px;
+    }}
+
+    .ladder-root strong {{
+      color: var(--rust);
     }}
 
     .ladder-rung p {{
       margin: 0;
-      font-size: 11.5px;
-      line-height: 1.38;
+      font-size: 11px;
+      line-height: 1.35;
       color: var(--espresso-muted);
     }}
 
     .mini-grid-2 {{
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      gap: 9px;
     }}
 
     .mini-grid-3 {{
@@ -1095,7 +1555,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .mini-card {{
       background: var(--cream);
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 8px;
       padding: 8px 9px;
     }}
 
@@ -1107,73 +1567,138 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       margin-bottom: 4px;
     }}
 
+    .mini-title-wrap {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }}
+
     .mini-top strong {{
-      font-size: 11px;
+      font-size: 10.8px;
       color: var(--espresso);
     }}
 
     .mini-plane {{
       font-family: var(--font-mono);
-      font-size: 9.5px;
+      font-size: 9.2px;
+      font-weight: 700;
       color: var(--rust);
       background: var(--rust-soft);
       padding: 1px 5px;
       border-radius: 4px;
-    }}
-
-    .limit-chip {{
-      display: inline-block;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 700;
-      color: var(--rust);
-      background: var(--rust-soft);
-      padding: 2px 6px;
-      border-radius: 4px;
-      margin-bottom: 4px;
+      white-space: nowrap;
     }}
 
     .mini-card p {{
       margin: 0;
-      font-size: 11px;
+      font-size: 10.8px;
       line-height: 1.35;
       color: var(--espresso-muted);
     }}
 
-    .laws-board {{
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }}
-
-    .law-band {{
-      border-radius: 8px;
-      padding: 10px 12px;
+    .limit-card {{
+      background: var(--cream);
       border: 1px solid var(--border);
+      border-top: 3px solid var(--rust);
+      border-radius: 8px;
+      padding: 9px 10px;
     }}
 
-    .law-durable {{ background: var(--cream); border-left: 4px solid var(--espresso); }}
-    .law-moat {{ background: var(--cream-deep); border-left: 4px solid var(--espresso-muted); }}
-    .law-prune {{ background: var(--rust-soft); border-left: 4px solid var(--rust); }}
+    .limit-card-head {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }}
 
-    .law-tag {{
-      font-family: var(--font-mono);
-      font-size: 11px;
+    .limit-icon-wrap {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--rust-soft);
+      flex-shrink: 0;
+    }}
+
+    .limit-title {{
+      font-family: var(--font-serif);
+      font-size: 13px;
       font-weight: 700;
-      margin-bottom: 4px;
       color: var(--espresso);
     }}
 
-    .law-band p {{
+    .limit-card p {{
       margin: 0;
-      font-size: 12px;
-      line-height: 1.45;
+      font-size: 11px;
+      line-height: 1.38;
+      color: var(--espresso-muted);
+    }}
+
+    .laws-board-3col {{
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+    }}
+
+    .law-col {{
+      border-radius: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }}
+
+    .law-col-durable {{
+      background: var(--cream);
+      border-top: 3px solid var(--espresso);
+    }}
+
+    .law-col-compound {{
+      background: var(--cream-deep);
+      border-top: 3px solid var(--espresso-muted);
+    }}
+
+    .law-col-prune {{
+      background: var(--rust-soft);
+      border-top: 3px solid var(--rust);
+    }}
+
+    .law-col-head {{
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-serif);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--espresso);
+      margin-bottom: 7px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(42, 33, 28, 0.12);
+    }}
+
+    .law-col-prune .law-col-head {{
+      color: var(--rust);
+    }}
+
+    .law-col-list {{
+      margin: 0;
+      padding-left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }}
+
+    .law-col-list li {{
+      font-size: 11px;
+      line-height: 1.36;
       color: var(--espresso-muted);
     }}
 
     .speaker-notes {{
       display: none;
-      margin-top: 18px;
+      margin-top: 16px;
       padding: 12px 16px;
       background: #FFFDF9;
       border: 1px dashed var(--rust);
@@ -1206,7 +1731,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-top: 18px;
+      margin-top: 16px;
       padding-top: 10px;
       border-top: 1px solid var(--border);
       font-size: 11.5px;
@@ -1214,37 +1739,57 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     }}
 
     .kbd-hint {{
-      max-width: 1260px;
-      margin: 0 auto 24px;
-      padding: 0 18px;
+      max-width: 1280px;
+      margin: 0 auto 28px;
+      padding: 0 20px;
       font-size: 12px;
       color: var(--espresso-muted);
       display: flex;
       justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
+    }}
+
+    .kbd-pill {{
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 13px;
+      box-shadow: 0 2px 6px rgba(42, 33, 28, 0.05);
     }}
 
     kbd {{
       font-family: var(--font-mono);
       font-size: 11px;
-      background: var(--paper);
+      background: var(--cream-deep);
       border: 1px solid var(--border);
       border-radius: 4px;
-      padding: 1px 5px;
+      padding: 1px 6px;
       color: var(--espresso);
     }}
 
-    @media (max-width: 920px) {{
+    @media (max-width: 980px) {{
       .slide-body {{
         grid-template-columns: 1fr;
       }}
       .slide {{
+        aspect-ratio: auto;
         padding: 20px;
         min-height: auto;
       }}
-      .mini-grid-3 {{
+      .mini-grid-3, .laws-board-3col {{
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }}
+    }}
+
+    @media (max-width: 640px) {{
+      .mini-grid-2, .mini-grid-3, .laws-board-3col {{
+        grid-template-columns: 1fr;
       }}
     }}
 
@@ -1268,7 +1813,10 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       }}
       .slide {{
         display: flex !important;
+        aspect-ratio: auto !important;
+        background: var(--cream) !important;
         box-shadow: none !important;
+        outline: none !important;
         border: 1px solid var(--border) !important;
         border-radius: 8px !important;
         min-height: 6.9in;
@@ -1283,10 +1831,13 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
         break-after: auto;
       }}
       .slide-title {{
-        font-size: 23px;
+        font-size: 22px;
+      }}
+      .slide-thesis {{
+        font-size: 13.5px;
       }}
       .slide-bullets li {{
-        font-size: 13px;
+        font-size: 12.8px;
       }}
       .speaker-notes {{
         display: none !important;
@@ -1324,8 +1875,8 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
   </main>
 
   <div class="kbd-hint">
-    <span>Keyboard: <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> navigate slides · <kbd>N</kbd> toggle speaker notes · <kbd>Home</kbd> / <kbd>End</kbd> first/last slide</span>
-    <span>Offline-ready standalone export · Print renders 1 slide per landscape page</span>
+    <span class="kbd-pill">Keyboard: <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> navigate &middot; <kbd>N</kbd> speaker notes &middot; <kbd>Home</kbd> / <kbd>End</kbd> first &amp; last slide</span>
+    <span class="kbd-pill">Offline-ready standalone export &middot; Print renders 1 widescreen slide per landscape page</span>
   </div>
 
   <script>
@@ -1411,8 +1962,67 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
 """
 
 
+def _inject_whitepaper_charts(body_html: str) -> str:
+    """Embed 3 flagship inline SVG charts directly inside the standalone Whitepaper HTML."""
+    fig1 = (
+        '<figure class="wp-figure wp-chart-figure">'
+        + _svg_pass_k_divergence(
+            "Figure 1 · Reliability Collapse: Lucky Wins vs. Every Step in a Row & Consistent 60% Crossover"
+        )
+        + "<figcaption>Figure 1: Independent step errors multiply across chained steps, turning a 99.8% demo into a 16.8% five-step run.</figcaption>"
+        + "</figure>\n"
+    )
+    fig2 = (
+        '<figure class="wp-figure wp-chart-figure">'
+        + _svg_kv_cache(
+            "Figure 2 · Prompt Rework Savings: Changed Line 1 (245k words) vs. Frozen Top (37.8k words)"
+        )
+        + "<figcaption>Figure 2: Freezing fixed rules at line 1 cuts 12-turn prompt rework by 84.6% (6.5× less work).</figcaption>"
+        + "</figure>\n"
+    )
+    fig3 = (
+        '<figure class="wp-figure wp-chart-figure">'
+        + _svg_async_rl(
+            "Figure 3 · Machine Usage & Stability: Waiting on Slow Tasks (29%) vs. Overlapping Work (>90%)"
+        )
+        + "<figcaption>Figure 3: Overlapping rollouts with a bounded queue lifts machine usage past 90% while down-weighting old tries preserves stability.</figcaption>"
+        + "</figure>\n"
+    )
+
+    out = body_html
+
+    # 1. Reliability Collapse Chart at end of Section 1 (before Section 2 heading)
+    out, n1 = re.subn(
+        r'(<hr class="section-rule">\s*<h2\b[^>]*>\s*2\.)',
+        fig1 + r"\1",
+        out,
+        count=1,
+    )
+    if n1 == 0:
+        out, _ = re.subn(r"(<h2\b[^>]*>\s*2\.)", fig1 + r"\1", out, count=1)
+
+    # 2. Rework Savings Chart at end of Section 3 Part 1 (before Part 2 / Plane 2 heading)
+    out, _ = re.subn(
+        r"(<h3\b[^>]*>\s*(?:Part|Plane)\s*2\b)",
+        fig2 + r"\1",
+        out,
+        count=1,
+    )
+
+    # 3. Machine Usage Chart at end of Section 3 Part 3 (before Part 4 / Plane 4 heading)
+    out, _ = re.subn(
+        r"(<h3\b[^>]*>\s*(?:Part|Plane)\s*4\b)",
+        fig3 + r"\1",
+        out,
+        count=1,
+    )
+
+    return out
+
+
 def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     body_html, toc, doc_title = parse_markdown_to_html(md_text)
+    body_html = _inject_whitepaper_charts(body_html)
     course_code = html.escape(curriculum.get("course_code", "CMU 11-768"))
     course_title = html.escape(curriculum.get("course_title", "AI Agents"))
     term = html.escape(curriculum.get("term", "Fall 2026"))
@@ -1800,6 +2410,36 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       font-size: 11.5px;
       color: var(--espresso-muted);
       text-align: center;
+    }}
+
+    .wp-chart-figure {{
+      padding: 14px 16px;
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--rust);
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(42, 33, 28, 0.05);
+    }}
+
+    .wp-chart-figure .visual-card {{
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+    }}
+
+    .wp-chart-figure .visual-caption {{
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--espresso);
+      margin: 0 0 8px;
+    }}
+
+    .deck-svg {{
+      display: block;
+      width: 100%;
+      height: auto;
     }}
 
     .wp-footer {{
