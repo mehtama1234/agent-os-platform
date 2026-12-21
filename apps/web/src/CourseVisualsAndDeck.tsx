@@ -209,6 +209,74 @@ const HERO_ILLUSTRATION = {
     "Four coupled planes of a production agent system: immutable-prefix execution (Plane 1), deterministic Harbor verifiers (Plane 2), importance-weighted async RL (Plane 3), and human approval boundaries (Plane 4).",
 };
 
+export interface CourseArtworkMeta {
+  slug: string;
+  code: string;
+  title: string;
+  term: string;
+  planeFocus: string;
+  src: string;
+  alt: string;
+  caption: string;
+}
+
+export const FIVE_COURSE_ARTWORKS: CourseArtworkMeta[] = [
+  {
+    slug: "cmu-11768",
+    code: "CMU 11-768",
+    title: "AI Agents",
+    term: "Fall 2026",
+    planeFocus: "Planes 1–3 · Agents, Sandboxes & Async RL",
+    src: "/illustrations/big-picture-4plane-os-25d.jpg",
+    alt: "2.5D Coffee-Cream illustration of CMU 11-768 4-Plane Agent OS Architecture",
+    caption: "Four coupled planes linking execution loops, isolated grading boxes, exact-ID async training, and human control.",
+  },
+  {
+    slug: "stanford-cs329z",
+    code: "Stanford CS329Z",
+    title: "Engineering AI Agents",
+    term: "Fall 2026",
+    planeFocus: "Planes 1–4 · Harnesses, Reflective Search & Privacy",
+    src: "/illustrations/cs329z-compound-ai-25d.jpg",
+    alt: "2.5D Coffee-Cream illustration of Stanford CS329Z Compound AI Agent Systems",
+    caption: "Compound agent harnesses, trace-guided evolution, four-part evaluations, and privacy egress boundaries.",
+  },
+  {
+    slug: "stanford-cs146s",
+    code: "Stanford CS146S",
+    title: "Modern Software Dev",
+    term: "Fall 2026",
+    planeFocus: "Planes 1 & 4 · Software Factories & Tool Protocols",
+    src: "/illustrations/cs146s-software-factory-25d.jpg",
+    alt: "2.5D Coffee-Cream illustration of Stanford CS146S Software Factory",
+    caption: "Small reviewable code diffs, proof-carrying pull requests, and structured tool protocols for engineering teams.",
+  },
+  {
+    slug: "stanford-cs329a",
+    code: "Stanford CS329A",
+    title: "Self-Improving Agents",
+    term: "2026",
+    planeFocus: "Planes 2 & 3 · Process Supervision & Verifiers",
+    src: "/illustrations/cs329a-verifier-compute-25d.jpg",
+    alt: "2.5D Coffee-Cream illustration of Stanford CS329A Verifier-Guided Compute",
+    caption: "Step-level verification, test-time search budgets, and verifier-gated self-improvement loops.",
+  },
+  {
+    slug: "google-advent-of-agents",
+    code: "Google Cloud",
+    title: "Advent of Agents (S1–S4)",
+    term: "Dec 2025 – Dec 2026",
+    planeFocus: "Planes 1–4 · ADK, WebMCP, A2A & A2UI",
+    src: "/illustrations/advent-protocols-mesh-25d.jpg",
+    alt: "2.5D Coffee-Cream illustration of Google Cloud Advent of Agents Protocol Mesh",
+    caption: "Interoperable agent protocols spanning tool discovery, agent-to-agent handoffs, and rich interactive interfaces.",
+  },
+];
+
+export const COURSE_ARTWORK_BY_SLUG: Record<string, CourseArtworkMeta> = Object.fromEntries(
+  FIVE_COURSE_ARTWORKS.map((item) => [item.slug, item]),
+);
+
 const DEFAULT_DURABLE_LAWS = [
   {
     number: 1,
@@ -1399,6 +1467,145 @@ export function FundamentalLimitsMatrix({
 }
 
 /* ============================================================================
+ * FiveCourseVisualAtlas (5 Bespoke 2.5D Coffee-Cream Course Artworks)
+ * ========================================================================== */
+
+export function FiveCourseVisualAtlas({
+  selectedCourse,
+  onSelectCourse,
+  compact = false,
+}: {
+  selectedCourse?: string;
+  onSelectCourse?: (slug: string) => void;
+  compact?: boolean;
+}) {
+  return (
+    <section
+      aria-label="Five-Course Bespoke Visual Atlas"
+      style={{ display: "flex", flexDirection: "column", gap: 12 }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: 8,
+        }}
+      >
+        <div>
+          <h3 style={{ margin: 0, fontSize: compact ? 16 : 18, color: "var(--ink)" }}>
+            5-Course Bespoke Visual Atlas
+          </h3>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>
+            Signature 2.5D Coffee-Cream architectural plates across all five first-principles agent engineering courses.
+          </p>
+        </div>
+        {onSelectCourse && selectedCourse && selectedCourse !== "all" && (
+          <Button variant="quiet" size="sm" onClick={() => onSelectCourse("all")}>
+            Show All 5 Courses
+          </Button>
+        )}
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+          gap: 12,
+        }}
+      >
+        {FIVE_COURSE_ARTWORKS.map((course) => {
+          const isSelected = selectedCourse === course.slug;
+          const interactive = Boolean(onSelectCourse);
+          return (
+            <figure
+              key={course.slug}
+              role={interactive ? "button" : undefined}
+              tabIndex={interactive ? 0 : undefined}
+              aria-pressed={interactive ? isSelected : undefined}
+              onClick={
+                interactive
+                  ? () => onSelectCourse?.(isSelected ? "all" : course.slug)
+                  : undefined
+              }
+              onKeyDown={
+                interactive
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectCourse?.(isSelected ? "all" : course.slug);
+                      }
+                    }
+                  : undefined
+              }
+              style={{
+                margin: 0,
+                background: isSelected ? "var(--sand)" : "var(--paper)",
+                border: isSelected ? "2px solid var(--rust)" : "1px solid var(--line)",
+                borderRadius: "var(--radius)",
+                overflow: "hidden",
+                display: "flex",
+                flexDirection: "column",
+                cursor: interactive ? "pointer" : "default",
+              }}
+            >
+              <div style={{ aspectRatio: "16 / 10", overflow: "hidden", background: "var(--espresso)" }}>
+                <img
+                  src={course.src}
+                  alt={course.alt}
+                  loading="lazy"
+                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                />
+              </div>
+              <figcaption
+                style={{
+                  padding: "10px 12px",
+                  borderTop: "1px solid var(--line)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                  flex: 1,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                  <span
+                    style={{
+                      fontFamily: "ui-monospace, monospace",
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.05em",
+                      color: "var(--rust)",
+                    }}
+                  >
+                    {course.code}
+                  </span>
+                  <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 10.5, color: "var(--muted)" }}>
+                    {course.term}
+                  </span>
+                </div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--ink)", lineHeight: 1.25 }}>
+                  {course.title}
+                </div>
+                <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--muted)" }}>
+                  {course.planeFocus}
+                </div>
+                {!compact && (
+                  <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>
+                    {course.caption}
+                  </p>
+                )}
+              </figcaption>
+            </figure>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ============================================================================
  * CourseVisualsBoard (Complete Visuals Gallery + 4 Interactive Charts)
  * ========================================================================== */
 
@@ -1456,6 +1663,9 @@ export function CourseVisualsBoard({
           />
         </div>
       </div>
+
+      {/* 5-Course Bespoke Visual Atlas */}
+      <FiveCourseVisualAtlas />
 
       {/* Interactive SVG Charts Grid */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(460px, 1fr))", gap: 16 }}>
@@ -2114,6 +2324,7 @@ export function WhitepaperStudio({
   const jumpLinks = [
     { id: "wp-overview", label: "Overview" },
     { id: "wp-four-planes", label: "4-Plane Illustrations" },
+    { id: "wp-five-courses", label: "5-Course Visual Atlas" },
     { id: "wp-charts", label: "Interactive Evidence" },
     { id: "wp-limits-table", label: "6 Fundamental Limits" },
     ...(sections.length > 0 ? [{ id: "wp-sections", label: "Whitepaper Sections" }] : []),
@@ -2287,6 +2498,11 @@ export function WhitepaperStudio({
           ))}
         </div>
       </section>
+
+      {/* 5-Course Bespoke 2.5D Coffee-Cream Visual Atlas */}
+      <div id="wp-five-courses">
+        <FiveCourseVisualAtlas />
+      </div>
 
       {/* 4 Interactive SVG Evidence Charts */}
       <section id="wp-charts" style={{ display: "flex", flexDirection: "column", gap: 14 }}>

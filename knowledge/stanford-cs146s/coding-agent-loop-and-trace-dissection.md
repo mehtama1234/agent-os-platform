@@ -12,11 +12,11 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** CS146S Fall 2026 replaced introductory prompting lectures with a 200-line coding agent loop and Week 1 reverse-proxy capture (mitmweb) of live POST /v1/messages traffic from Claude Code, forcing engineers to dissect system prompts, mid-turn <system-reminder> injections, tool inventories, and recovery turns directly.
-2. **Why it helps:** Reading the exact JSON payloads sent over the wire reveals which behaviors come from model weights versus harness scaffolding—such as reminder injections, tool descriptions acting as scar tissue, and task-state replay—so developers fix the actual control loop instead of guessing at hidden magic.
-3. **Why that matters (`information` limit):** It removes the information bottleneck of treating a production coding agent as an opaque chat box; every failure in tool selection or error recovery leaves a concrete trace in messages, tool schemas, and response turns.
-4. **Simple picture:** Instead of guessing why a restaurant kitchen keeps burning steaks by tasting the final plate, you stand at the pass and read every written ticket moving between the waiter and the line cooks.
-5. **Disproof test:** If two coding agents with identical base models behaved identically regardless of system-prompt structure, tool schemas, and mid-turn reminders, or if inspecting raw HTTP traces never surfaced harness bugs that chat transcripts hid, trace dissection would not explain agent behavior.
+1. **What changed:** CS146S Fall 2026 replaced introductory prompting lectures with a 200-line coding agent loop. In Week 1, students use a reverse proxy (`mitmweb`) to capture live `POST /v1/messages` traffic from Claude Code. They directly dissect system prompts, mid-turn `<system-reminder>` injections, tool lists, and recovery turns.
+2. **Why it helps:** Reading the exact JSON payloads sent over the wire separates model behavior from harness scaffolding. It exposes reminder injections, tool descriptions acting as guardrails, and task-state replay. Developers can then fix the actual control loop instead of guessing at hidden behavior.
+3. **Why that matters (**Missing Facts** limit):** It removes the **Missing Facts** bottleneck of treating a production coding agent as an opaque chat box. Every failure in tool selection or error recovery leaves a concrete trace in messages, tool schemas, and response turns.
+4. **Simple picture:** Instead of guessing why a coding agent called the wrong tool from its final reply, you inspect the raw HTTP log of every prompt, tool schema, and tool response sent on each turn.
+5. **Disproof test:** Suppose two coding agents with identical base models behaved identically regardless of system-prompt structure, tool schemas, and mid-turn reminders. Or suppose inspecting raw HTTP traces never surfaced harness bugs hidden by chat transcripts. Then trace dissection would not explain agent behavior.
 
 ## MML Layer 1 — Everyday Words First
 
@@ -25,17 +25,17 @@
 - **Plain answer:** A chat screen hides most of what the helper actually reads. Behind the scenes, the app sends long notes, tool lists, and fresh reminders over the wire on every turn. Watching those hidden steps in exact order shows whether the mistake came from bad instructions or a bad choice.
 - **Answer-changing condition:** Capturing raw wire traffic also records secrets, tokens, and private source files, so you must sanitize every excerpt before sharing or committing it.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of debugging a phone-tree support call by listening only to the customer's summary afterward instead of reading the full call log showing which button the caller pressed and which script the agent saw.
-- **What the analogy does NOT preserve:** A phone-tree script is fixed and deterministic, whereas an LLM coding agent re-reads a growing conversation history every turn and can still take different paths even on the exact same trace prefix.
+- **Real-world example:** A developer sees Claude Code repeatedly ignore a local test script. Capturing the `POST /v1/messages` wire trace reveals a mid-turn `<system-reminder>` and a truncated tool output that never appeared in the terminal UI.
+- **Where a Simple Mental Model Breaks Down:** A standard API log reflects deterministic server code. An LLM coding agent re-reads a growing conversation history every turn and can still take different paths even on the exact same trace prefix.
 - **Unfamiliar transfer puzzle:** An automated customer-refund bot occasionally issues duplicate credits during busy hours, yet its chat transcript looks polite and normal. Support engineers keep tweaking the greeting text with no effect. What should they capture and inspect first, and what risk must they guard against when saving those captures?
-- **Same mechanism:** Both cases hit the information limit: the visible chat hides the structured tool calls, retry payloads, and system reminders sent between the app harness and the model, while raw captures expose sensitive user credentials or payment data.
+- **Same mechanism:** Both cases hit the **Missing Facts** limit. The visible chat hides the structured tool calls, retry payloads, and system reminders sent between the app harness and the model. Meanwhile, raw captures can expose sensitive user credentials or payment data.
 
 ### Transfer Rubric
 
-- **Strong:** Recommends intercepting the raw API request/response payloads (system blocks, tool schemas, tool results, and retry turns) to separate harness bugs from model errors, labels findings as observed vs. inferred, and mandates redacting customer secrets/tokens before storing captures.
-- **Partial:** Suggests logging tool calls behind the chat UI, but misses either the role of injected system reminders/prompt structure or the credential-leak risk of raw trace files.
+- **Strong:** Recommends intercepting the raw API request and response payloads (system blocks, tool schemas, tool results, and retry turns) to separate harness bugs from model errors. Labels findings as observed vs. inferred and mandates redacting customer secrets before storing captures.
+- **Partial:** Suggests logging tool calls behind the chat UI, but misses either the role of injected system reminders and prompt structure or the credential-leak risk of raw trace files.
 - **Misconception:** Assumes rewriting the visible greeting prompt will fix duplicate refunds without checking the underlying API calls and tool-execution loop.
 
 ## MML Layer 3 — Precise Terms & Evidence

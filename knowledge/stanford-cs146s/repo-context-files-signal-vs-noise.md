@@ -12,10 +12,10 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** Week 4 defines a strict ~1-page quality bar for root AGENTS.md/CLAUDE.md files: domain summary, directory entry points, exact copy-pasteable build/test/lint commands, tacit repo conventions, and off-limits guardrails—explicitly banning generic coding advice and README restatements.
-2. **Why it helps:** Because root config files load into every single session turn, exact commands eliminate trial-and-error shell exploration while omitting generic filler preserves context budget and prevents rules from going stale and turning into context conflict.
-3. **Why that matters (`information` limit):** It optimizes the information and waiting_or_movement limits: every line in an always-loaded file pays a recurring token tax, so only repo-specific, non-obvious, executable facts earn their keep.
-4. **Simple picture:** A one-page quick-start card taped inside a rented van lists the exact fuel type, mirror switch, and low-bridge height instead of a 20-page essay on how to drive safely.
+1. **What changed:** Week 4 defines a strict ~1-page quality bar for root AGENTS.md/CLAUDE.md files. It covers domain summary, directory entry points, exact copy-pasteable build, test, and lint commands, tacit repo conventions, and off-limits guardrails—banning generic coding advice and README restatements.
+2. **Why it helps:** Root config files load into every single session turn. Exact commands eliminate trial-and-error shell exploration, while cutting generic filler preserves context budget and prevents rules from going stale and causing context conflict.
+3. **Why that matters (**Missing Facts** limit):** It addresses the **Missing Facts** and **Rework & Waiting** limits. Every line in an always-loaded file pays a recurring token tax, so only repo-specific, non-obvious, executable facts earn their keep.
+4. **Simple picture:** A one-page `AGENTS.md` lists the exact `pytest` command, key service folders, and generated directories never to edit by hand—leaving out generic essays on clean code.
 5. **Disproof test:** If a 10-page AGENTS.md full of generic style advice and duplicated README prose produced fewer agent errors and lower token usage than a 1-page file of exact commands and non-obvious guardrails, conciseness would not matter.
 
 ## MML Layer 1 — Everyday Words First
@@ -25,16 +25,16 @@
 - **Plain answer:** That guide loads on every single turn, so every extra line has a steady cost. Keep it short and strictly local: exact build and test commands, key folders, and hidden traps not to touch. Leave out general coding tips the helper already knows.
 - **Answer-changing condition:** If the repo's build commands or rules change and nobody updates the guide, those exact instructions turn into active traps that steer the helper wrong.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of leaving a sticky note for a house-sitter with the exact breaker-box switch, Wi-Fi password, and finicky back-door lock rather than general advice on how to lock doors.
-- **What the analogy does NOT preserve:** A house-sitter reads the sticky note once on arrival, whereas an agent re-processes root context files across turns, compounding both the token tax of bloat and the blast radius of stale rules.
+- **Real-world example:** A team trims a 350-line `AGENTS.md` down to 45 lines containing exact `make test` commands, module entry points, and a warning not to hand-edit `gen/`. Agent token use drops and test-command errors stop.
+- **Where a Simple Mental Model Breaks Down:** A human developer reads an onboarding doc once on day one. An agent re-processes root context files across turns, compounding both the token tax of bloat and the blast radius of stale rules.
 - **Unfamiliar transfer puzzle:** A team copies a 400-line generic 'clean code' AGENTS.md from a blog into their monorepo, omitting the custom command needed to regenerate protobufs. Agents keep hand-editing generated files and running the wrong test runner. How should they rewrite the file and verify it?
-- **Same mechanism:** Both cases hit the information limit: generic advice wastes always-on tokens while omitting repo-specific commands and generated-file guardrails leaves the agent guessing; testing the file on two real tasks reveals what actually failed.
+- **Same mechanism:** Both cases hit the **Missing Facts** limit. Generic advice wastes always-on tokens while omitting repo-specific commands and generated-file guardrails leaves the agent guessing. Testing the file on two real tasks reveals what actually failed.
 
 ### Transfer Rubric
 
-- **Strong:** Cuts generic advice down to ~1 page covering domain, architecture entry points, exact copy-pasteable build/test/codegen commands, tacit conventions, and off-limits generated directories, then validates it on real tasks and iterates based on observed failures.
+- **Strong:** Cuts generic advice down to ~1 page covering domain, architecture entry points, exact copy-pasteable build, test, and codegen commands, tacit conventions, and off-limits generated directories. Validates the file on real tasks and iterates based on observed failures.
 - **Partial:** Adds the protobuf command and removes some fluff, but skips empirical testing on real tasks to see what the agent still gets wrong.
 - **Misconception:** Assumes a longer, more exhaustive AGENTS.md is always safer because it covers more edge cases.
 

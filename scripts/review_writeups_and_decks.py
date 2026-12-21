@@ -179,7 +179,10 @@ def _classify(rel_path: str) -> str:
     return "Flagship Writeup"
 
 
-def collect_target_files() -> list[Path]:
+ALL_COURSES_SCORECARD_PATH = REPO_ROOT / "knowledge" / "EDITORIAL_REVIEW_SCORECARD.md"
+
+
+def collect_target_files(all_courses: bool = False) -> list[Path]:
     md_files: list[Path] = []
     for p in sorted(CMU_DIR.rglob("*.md")):
         if "refs" in p.parts or "reference-code" in p.parts or "assignments" in p.parts:
@@ -187,6 +190,26 @@ def collect_target_files() -> list[Path]:
         if p.name == SCORECARD_PATH.name:
             continue
         md_files.append(p)
+
+    if all_courses:
+        knowledge_root = REPO_ROOT / "knowledge"
+        extra_globs = [
+            knowledge_root / "google-advent-of-agents" / "mml",
+            knowledge_root / "stanford-cs146s",
+            knowledge_root / "stanford-cs329a",
+            knowledge_root / "stanford-cs329z" / "mml",
+        ]
+        for folder in extra_globs:
+            if not folder.exists():
+                continue
+            for p in sorted(folder.glob("*.md")):
+                if p.name in ("INDEX.md", "README.md"):
+                    continue
+                md_files.append(p)
+        cs329z_matrix = knowledge_root / "stanford-cs329z" / "papers" / "cs329z-38-paper-matrix.md"
+        if cs329z_matrix.exists():
+            md_files.append(cs329z_matrix)
+
     html_files = [p for p in HTML_EXPORTS if p.exists()]
     return md_files + html_files
 
@@ -236,7 +259,7 @@ def review_file(path: Path) -> FileReviewResult:
     )
 
 
-def render_scorecard_markdown(results: list[FileReviewResult]) -> str:
+def render_scorecard_markdown(results: list[FileReviewResult], title: str = "CMU 11-768 Editorial Review Scorecard") -> str:
     total = len(results)
     passed_count = sum(1 for r in results if r.passed)
     avg_words = round(
@@ -244,9 +267,9 @@ def render_scorecard_markdown(results: list[FileReviewResult]) -> str:
     )
 
     lines = [
-        "# CMU 11-768 Editorial Review Scorecard",
+        f"# {title}",
         "",
-        "Every reader-facing writeup and standalone presentation file in this course package is checked against six writing rules:",
+        "Every reader-facing writeup and standalone presentation file is checked against six writing rules:",
         "",
         "1. **Zero raw code-style limit labels** in readable prose.",
         "2. **Zero unexplained technical shorthand** (every specialized term is written in plain everyday words).",
@@ -274,17 +297,24 @@ def render_scorecard_markdown(results: list[FileReviewResult]) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Review all CMU 11-768 writeups and decks.")
+    parser = argparse.ArgumentParser(description="Review all CMU 11-768 and 5-course writeups and decks.")
+    parser.add_argument("--all-courses", action="store_true", help="Audit all 5 courses (67 artifacts)")
     parser.add_argument("--write-scorecard", action="store_true", help="Write EDITORIAL_REVIEW_SCORECARD.md")
     parser.add_argument("--json", action="store_true", help="Output JSON report to stdout")
     parser.add_argument("--report-only", action="store_true", help="Exit 0 even if files need polish")
     args = parser.parse_args()
 
-    targets = collect_target_files()
+    targets = collect_target_files(all_courses=args.all_courses)
     results = [review_file(p) for p in targets]
 
     if args.write_scorecard:
-        SCORECARD_PATH.write_text(render_scorecard_markdown(results), encoding="utf-8")
+        if args.all_courses:
+            ALL_COURSES_SCORECARD_PATH.write_text(
+                render_scorecard_markdown(results, title="All-5-Courses Editorial Review Scorecard"),
+                encoding="utf-8",
+            )
+        else:
+            SCORECARD_PATH.write_text(render_scorecard_markdown(results), encoding="utf-8")
 
     if args.json:
         print(json.dumps([asdict(r) for r in results], indent=2))

@@ -1,6 +1,6 @@
 # Stanford CS329Z (Fall 2026) — 38-Paper Syllabus Matrix
 
-Pinned from `https://cs329z.stanford.edu/` via arXiv API (38 papers).
+This matrix indexes all 38 primary research papers assigned in Stanford CS329Z (Fall 2026), pinned from `https://cs329z.stanford.edu/` via the arXiv API. Together, these papers span context control, hybrid search, tool interfaces, harnesses, memory, multi-agent coordination, prompt and weight updates, evaluation, and privacy walls. Every row lists the exact arXiv ID, publication date, title, lead authors, and a 12-character SHA-256 hash of the abstract for verification. Use this table as the shared source registry behind the eight plain-English briefs and deep surveys in this folder.
 
 | # | arXiv ID | Published | Title | First Authors | Abstract SHA-256 (12) |
 |---|----------|-----------|-------|---------------|------------------------|

@@ -572,73 +572,96 @@ def _svg_judge_calibration() -> str:
 
 def _svg_five_whys_ladder() -> str:
     steps = [
-        ("Step 1", "What Changed", "Pin the exact tool input, prompt line, checker, or training edit."),
+        ("Step 1", "What Changed", "Pin the exact tool input, rule line, checker, or training edit."),
         ("Step 2", "Direct Mechanism", "Trace the immediate software, math, or timing cause in plain words."),
         ("Step 3", "System Bottleneck", "Show why the change moves cost, errors, or waiting time."),
         ("Step 4", "Everyday Picture", "Verify the mechanism is clear before adding technical labels."),
         ("Step 5", "Disproof Test", "Name the exact measurement that would prove the diagnosis wrong."),
     ]
-    arrow_svg = (
-        '<div class="flow-arrow" aria-hidden="true">'
-        '<svg viewBox="0 0 24 18" width="20" height="14" fill="none" stroke="#B84A27" '
-        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-        '<line x1="12" y1="1" x2="12" y2="14"/>'
-        '<polyline points="7 10 12 15 17 10"/>'
-        "</svg></div>"
-    )
-    rows: list[str] = []
-    for num_lbl, title, desc in steps:
-        rows.append(
-            f'<div class="ladder-rung">'
-            f'<span class="rung-num">{html.escape(num_lbl)}</span>'
-            f'<div><strong>{html.escape(title)}</strong><p>{html.escape(desc)}</p></div>'
-            f"</div>"
-            f"{arrow_svg}"
+    elements: list[str] = []
+    y = 14
+    card_h = 40
+    gap = 12
+    for idx, (num_lbl, title, desc) in enumerate(steps):
+        elements.append(
+            f'<rect x="18" y="{y}" width="484" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/>'
+            f'<rect x="26" y="{y + 10}" width="54" height="20" rx="4" fill="#2A211C"/>'
+            f'<text x="53" y="{y + 23.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">{html.escape(num_lbl)}</text>'
+            f'<text x="92" y="{y + 17}" font-size="11.2" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
+            f'<text x="92" y="{y + 32}" font-size="9.6" fill="#5A4D44">{html.escape(desc)}</text>'
         )
+        # Downward arrow to next rung or root limit
+        ay1 = y + card_h + 1
+        ay2 = y + card_h + gap - 2
+        elements.append(
+            f'<line x1="260" y1="{ay1}" x2="260" y2="{ay2}" stroke="#B84A27" stroke-width="1.8"/>'
+            f'<polyline points="255,{ay2 - 4} 260,{ay2 + 1} 265,{ay2 - 4}" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+        )
+        y += card_h + gap
 
-    limit_icon = render_icon("limit_wall", color="#FAF6F0", size=18)
-    rows.append(
-        f'<div class="ladder-rung ladder-root">'
-        f'<span class="rung-root-badge">{limit_icon}<span>Hard Limit</span></span>'
-        f"<div><strong>Root Physical or Human Limit</strong>"
-        f"<p>Rework &amp; Waiting · No Hard Wall · Bad Grader Score · Missing Facts · Narrow Tries · Late Signal</p></div>"
-        f"</div>"
+    # Root Hard Limit foundation box
+    elements.append(
+        f'<rect x="18" y="{y}" width="484" height="50" rx="9" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.8"/>'
+        f'<rect x="26" y="{y + 13}" width="74" height="24" rx="5" fill="#B84A27"/>'
+        f'<text x="63" y="{y + 28.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Hard Limit</text>'
+        f'<text x="112" y="{y + 20}" font-size="11.5" font-weight="700" fill="#B84A27">Root Physical or Human Limit</text>'
+        f'<text x="112" y="{y + 36}" font-size="8.3" fill="#2A211C">Rework &amp; Waiting · No Hard Wall · Bad Grader · Missing Facts · Narrow Tries · Late Signal</text>'
     )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Ask Why Five Times: Step-by-Step Causal Flow to a Hard Limit</div>
-      <div class="ladder-flow">{"".join(rows)}</div>
+      <svg viewBox="0 0 520 338" class="deck-svg" role="img" aria-label="Five-step causal flow from What Changed down to a Root Physical or Human Limit">
+        <rect x="0" y="0" width="520" height="338" rx="10" fill="#FFFDF9"/>
+        {"".join(elements)}
+      </svg>
     </div>
     """
 
 
 def _svg_nine_pillars_grid() -> str:
     pillars = [
-        ("P1 · Prompt & Memory", "Part 1", "part_execution", "Frozen prompt tops, tiered logs, exact + meaning search"),
-        ("P2 · Tools & Isolation", "Part 1", "part_execution", "On-demand manuals, isolated boxes, narrow key proxies"),
-        ("P3 · Multi-Agent Control", "Part 1", "part_execution", "One writer + many readers, two-list stall tracking"),
-        ("P4 · Checks & Graders", "Part 2", "part_verification", "Consecutive-run tests, balanced scores, cheat-tested cages"),
-        ("P5 · Search & Pivots", "Part 2", "part_verification", "Step checks, clearing stuck retries, cheap-first gates"),
-        ("P6 · Trace & Weights", "Part 3", "part_learning", "Trace edits first, exact token codes, overlapping workers"),
-        ("P7 · Human Review", "Part 4", "part_human", "Small diffs, proof bundles, stakes-based ask-or-act"),
-        ("P8 · Pruning & Serving", "Part 3", "part_learning", "Delete ~11% old patches on upgrade, split serving"),
-        ("P9 · Team Clarity", "Part 4", "part_human", "Prevent understanding debt, block private shorthand"),
+        ("P1", "Part 1", "Prompt & Memory", "Frozen input tops, tiered logs,", "keyword + meaning search"),
+        ("P2", "Part 1", "Tools & Isolation", "On-demand manuals, locked boxes", "narrow key gatekeepers"),
+        ("P3", "Part 1", "Multi-Agent Control", "One writer + many readers,", "two-list stall tracking"),
+        ("P4", "Part 2", "Checks & Graders", "Consecutive-run tests, balanced", "scores, cheat-tested boxes"),
+        ("P5", "Part 2", "Search & Pivots", "Step checks, clearing stuck", "retries, cheap-first gates"),
+        ("P6", "Part 3", "Logs & Model Updates", "Log edits first, exact ID codes,", "overlapping async workers"),
+        ("P7", "Part 4", "Human Review", "Small diffs, proof bundles,", "stakes-based ask-or-act"),
+        ("P8", "Part 3", "Pruning & Serving", "Delete ~11% old patches on", "upgrade, split serving"),
+        ("P9", "Part 4", "Team Clarity", "Prevent understanding debt,", "block private shorthand"),
     ]
-    cards = "".join(
-        f'<div class="mini-card">'
-        f'<div class="mini-top">'
-        f'<span class="mini-title-wrap">{render_icon(icon_key, color="#2A211C", size=14)}<strong>{html.escape(name)}</strong></span>'
-        f'<span class="mini-plane">{html.escape(part)}</span>'
-        f"</div>"
-        f"<p>{html.escape(desc)}</p>"
-        f"</div>"
-        for name, part, icon_key, desc in pillars
-    )
+    cells: list[str] = []
+    col_x = [14, 181, 348]
+    row_y = [38, 134, 230]
+    card_w, card_h = 158, 86
+
+    for idx, (code, part, title, line1, line2) in enumerate(pillars):
+        cx = col_x[idx % 3]
+        cy = row_y[idx // 3]
+        accent = "#B84A27" if part in ("Part 2", "Part 4") else "#2A211C"
+        pill_bg = "#F6E5DE" if part in ("Part 2", "Part 4") else "#EFE6D8"
+        pill_fg = "#B84A27" if part in ("Part 2", "Part 4") else "#2A211C"
+        cells.append(
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="{accent}"/>'
+            f'<text x="{cx + 9}" y="{cy + 21}" font-size="10.2" font-weight="700" fill="{accent}">{html.escape(code)}</text>'
+            f'<rect x="{cx + 106}" y="{cy + 9}" width="44" height="16" rx="4" fill="{pill_bg}"/>'
+            f'<text x="{cx + 128}" y="{cy + 20}" text-anchor="middle" font-size="8.6" font-weight="700" fill="{pill_fg}">{html.escape(part)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 39}" font-size="10.6" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 56}" font-size="9.0" fill="#5A4D44">{html.escape(line1)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 70}" font-size="9.0" fill="#5A4D44">{html.escape(line2)}</text>'
+        )
+
     return f"""
     <div class="visual-card">
       <div class="visual-caption">2026 Frontier Research Map: 9 Pillars · 27 Open Problems · 81 Approaches</div>
-      <div class="mini-grid-3">{cards}</div>
+      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Nine pillars of 2026 agent systems mapped across Parts 1 to 4">
+        <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
+        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Pillars Sorted by System Part</text>
+        <text x="504" y="23" text-anchor="end" font-size="9.6" font-weight="700" fill="#B84A27">27 Problems · 81 Controls</text>
+        {"".join(cells)}
+      </svg>
     </div>
     """
 
@@ -646,50 +669,68 @@ def _svg_nine_pillars_grid() -> str:
 def _svg_six_limits_matrix() -> str:
     limits = [
         (
+            "01",
             "Rework & Waiting",
-            "limit_rework",
-            "Redoing prompt math from line 1 (245k vs. 37.8k words) or idling 71% of machines behind slow runs.",
+            "Redoing turn math from line 1 (245k vs. 37.8k)",
+            "or idling 71% of machines behind slow runs.",
         ),
         (
+            "02",
             "No Hard Wall",
-            "limit_wall",
-            "Prompt text shares one stream with untrusted data (38.0% → 1.5% escapes); re-splitting text shifts word boundaries.",
+            "Rules share one stream with hostile text (38% →",
+            "1.5% escapes); re-splitting shifts word edges.",
         ),
         (
+            "03",
             "Bad Grader Score",
-            "limit_grader",
-            "Blind rubber-stamp graders score 78.2% raw accuracy while missing every bug; 15% false passes cap 64 tries at 60%.",
+            "Rubber-stamp graders hit 78.2% raw score while",
+            "missing every bug; 15% false passes cap 64 tries.",
         ),
         (
+            "04",
             "Missing Facts",
-            "limit_facts",
-            "Parallel writers clash on shared files without seeing each other; tight turn caps breed unreadable shorthand.",
+            "Parallel writers clash on shared files unseen;",
+            "tight turn caps breed unreadable shorthand.",
         ),
         (
+            "05",
             "Narrow Tries",
-            "limit_tries",
-            "Keeping a broken first guess in view traps 5× retries; copying examples alone never teaches error recovery.",
+            "Keeping a broken first guess in view traps 5×",
+            "retries; copying alone never teaches recovery.",
         ),
         (
+            "06",
             "Late Signal",
-            "limit_signal",
-            "One pass/fail bit at step 40 hides which early step broke; giant diffs bury human reviewers in backlog.",
+            "One pass/fail bit at step 40 hides early errors;",
+            "giant diffs bury human reviewers in backlog.",
         ),
     ]
-    cards = "".join(
-        f'<div class="limit-card">'
-        f'<div class="limit-card-head">'
-        f'<span class="limit-icon-wrap">{render_icon(icon_key, color="#B84A27", size=20)}</span>'
-        f'<span class="limit-title">{html.escape(title)}</span>'
-        f"</div>"
-        f"<p>{html.escape(desc)}</p>"
-        f"</div>"
-        for title, icon_key, desc in limits
-    )
+    cells: list[str] = []
+    col_x = [16, 266]
+    row_y = [38, 134, 230]
+    card_w, card_h = 238, 86
+
+    for idx, (num, title, line1, line2) in enumerate(limits):
+        cx = col_x[idx % 2]
+        cy = row_y[idx // 2]
+        cells.append(
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="#B84A27"/>'
+            f'<rect x="{cx + 10}" y="{cy + 13}" width="24" height="20" rx="5" fill="#F6E5DE" stroke="#B84A27" stroke-width="0.9"/>'
+            f'<text x="{cx + 22}" y="{cy + 26.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#B84A27">{num}</text>'
+            f'<text x="{cx + 42}" y="{cy + 27}" font-size="11.8" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
+            f'<text x="{cx + 10}" y="{cy + 52}" font-size="9.2" fill="#5A4D44">{html.escape(line1)}</text>'
+            f'<text x="{cx + 10}" y="{cy + 67}" font-size="9.2" fill="#5A4D44">{html.escape(line2)}</text>'
+        )
+
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Six Hard Limits Behind Every Recurring Agent Failure</div>
-      <div class="mini-grid-2">{cards}</div>
+      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Six hard limits matrix covering Rework and Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal">
+        <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
+        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Every Recurring Failure Bottoms Out in One of Six Hard Limits</text>
+        {"".join(cells)}
+      </svg>
     </div>
     """
 
@@ -910,67 +951,174 @@ def _svg_async_rl(caption: str | None = None) -> str:
     """
 
 
+def _svg_four_code_proofs() -> str:
+    # Proportional grade segments across width 484 (x=18..502):
+    # A1=10% (54px), A2=15% (81px), A3=15% (81px), Research=50% (268px) -> 90% of course deliverables shown
+    items = [
+        (
+            "A1 · 10%",
+            "Part 1",
+            "Execution Loop & Input Study",
+            "Shared loop, on-demand manuals, 6k shortening, 4-way chess A/B",
+            "#2A211C",
+            "#FAF6F0",
+        ),
+        (
+            "A2 · 15%",
+            "Part 2",
+            "Isolated Verification & Cheat Tests",
+            "Balanced visual audit, 5 unseen charts, 5 Harbor boxes, cheat tests",
+            "#B84A27",
+            "#FAF6F0",
+        ),
+        (
+            "A3 · 15%",
+            "Part 3",
+            "Exact-ID Async Training Queue",
+            "Exact word-piece merging, group baselines (1 vs. 2 & 8), non-blocking queue",
+            "#2A211C",
+            "#FAF6F0",
+        ),
+        (
+            "Project · 50%",
+            "Parts 1–4",
+            "Half-Semester Team Research Proof",
+            "Original end-to-end system study evaluated on pinned tasks and failure traces",
+            "#B84A27",
+            "#F6E5DE",
+        ),
+    ]
+    cards: list[str] = []
+    y = 76
+    for badge, part, title, desc, accent, bg in items:
+        cards.append(
+            f'<rect x="18" y="{y}" width="484" height="52" rx="8" fill="{bg}" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="18" y="{y}" width="5" height="52" rx="2" fill="{accent}"/>'
+            f'<rect x="32" y="{y + 12}" width="76" height="22" rx="5" fill="{accent}"/>'
+            f'<text x="70" y="{y + 26.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">{html.escape(badge)}</text>'
+            f'<text x="120" y="{y + 21}" font-size="11.2" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
+            f'<rect x="434" y="{y + 10}" width="58" height="17" rx="4" fill="#EFE6D8"/>'
+            f'<text x="463" y="{y + 21.5}" text-anchor="middle" font-size="8.8" font-weight="700" fill="#2A211C">{html.escape(part)}</text>'
+            f'<text x="120" y="{y + 39}" font-size="9.0" fill="#5A4D44">{html.escape(desc)}</text>'
+        )
+        y += 61
+
+    return f"""
+    <div class="visual-card">
+      <div class="visual-caption">CMU 11-768 Four Graded Code Proofs: Weight Breakdown &amp; System Coverage</div>
+      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Four graded code proofs in CMU 11-768: A1 10 percent, A2 15 percent, A3 15 percent, and Half-Semester Research 50 percent">
+        <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
+        <text x="18" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Course Weight Across Four Runnable Code Deliverables</text>
+
+        <!-- Proportional Grade Bar (x=18..502, total=484px) -->
+        <rect x="18" y="34" width="52" height="26" rx="4" fill="#2A211C"/>
+        <text x="44" y="50.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#FAF6F0">A1 10%</text>
+
+        <rect x="74" y="34" width="80" height="26" rx="4" fill="#5A4D44"/>
+        <text x="114" y="50.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#FAF6F0">A2 15%</text>
+
+        <rect x="158" y="34" width="80" height="26" rx="4" fill="#8C7B6E"/>
+        <text x="198" y="50.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#FAF6F0">A3 15%</text>
+
+        <rect x="242" y="34" width="260" height="26" rx="4" fill="#B84A27"/>
+        <text x="372" y="50.5" text-anchor="middle" font-size="9.8" font-weight="700" fill="#FAF6F0">Half-Semester Research Project · 50%</text>
+
+        {"".join(cards)}
+      </svg>
+    </div>
+    """
+
+
 def _svg_durable_laws_board() -> str:
     columns = [
         (
             "Permanent Rules",
-            "law_permanent",
-            "law-col-durable",
+            "#FAF6F0",
             "#2A211C",
+            "#2A211C",
+            "Keep Forever",
             [
-                "Frozen prompt top (84.6% less work)",
-                "Outside isolation beats prompt rules",
-                "Exact token codes over re-split text",
-                "15% false passes cap 64 tries at 60%",
-                "Consecutive runs beat 1 lucky win",
-                "One writer, many readers on shared files",
+                ("Frozen input top", "(84.6% less work)"),
+                ("Outside isolation", "beats text rules"),
+                ("Exact ID numbers", "over re-split text"),
+                ("15% false passes", "cap 64 tries at 60%"),
+                ("5-in-a-row runs", "beat 1 lucky win"),
+                ("One writer + many", "readers on files"),
             ],
         ),
         (
-            "Systems That Compound",
-            "law_compound",
-            "law-col-compound",
+            "Compounding Systems",
+            "#EFE6D8",
             "#5A4D44",
+            "#2A211C",
+            "Invest Deeply",
             [
-                "Overlapping parallel training (>90% usage)",
-                "On-demand manual catalog (-89.6% size)",
-                "Visual + page-structure click checks (95%)",
-                "Verified exact-token training flywheel",
+                ("Overlapping async", "queue (>90% use)"),
+                ("On-demand manual", "catalog (-89.6% size)"),
+                ("Visual + structure", "click checks (95%)"),
+                ("Verified exact-ID", "training flywheel"),
+                ("Small reviewable", "proof-carrying diffs"),
             ],
         ),
         (
             "Throwaway Patches",
-            "law_prune",
-            "law-col-prune",
+            "#F6E5DE",
             "#B84A27",
+            "#B84A27",
+            "Delete on Upgrade",
             [
-                "Hand-tuned step-by-step phrasing tricks",
-                "Rigid retry scripts for old tool parsers",
-                "Giant turn-1 mega-prompts (~11% waste)",
-                "Delete whenever a stronger model ships",
+                ("Hand-tuned step", "phrasing scripts"),
+                ("Rigid retry loops", "for old parsers"),
+                ("Giant turn-1 rules", "(~11% overhead)"),
+                ("Polite warnings in", "place of hard walls"),
+                ("Prune when newer", "base models ship"),
             ],
         ),
     ]
-    col_html: list[str] = []
-    for title, icon_key, cls, color, items in columns:
-        lis = "".join(f"<li>{html.escape(it)}</li>" for it in items)
-        col_html.append(
-            f'<div class="law-col {cls}">'
-            f'<div class="law-col-head">{render_icon(icon_key, color=color, size=18)}'
-            f"<span>{html.escape(title)}</span></div>"
-            f'<ul class="law-col-list">{lis}</ul>'
-            f"</div>"
+    col_x = [14, 181, 348]
+    col_w = 158
+    svg_parts: list[str] = []
+
+    for idx, (title, bg, bar_color, head_color, pill_text, items) in enumerate(columns):
+        cx = col_x[idx]
+        svg_parts.append(
+            f'<rect x="{cx}" y="36" width="{col_w}" height="280" rx="8" fill="{bg}" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="36" width="{col_w}" height="5" rx="2" fill="{bar_color}"/>'
+            f'<text x="{cx + 10}" y="58" font-size="10.8" font-weight="700" fill="{head_color}">{html.escape(title)}</text>'
+            f'<line x1="{cx + 10}" y1="67" x2="{cx + col_w - 10}" y2="67" stroke="#D9CCB9" stroke-width="1"/>'
+        )
+        iy = 84
+        for l1, l2 in items:
+            svg_parts.append(
+                f'<circle cx="{cx + 13}" cy="{iy - 3}" r="2.2" fill="{bar_color}"/>'
+                f'<text x="{cx + 21}" y="{iy}" font-size="9.4" font-weight="700" fill="#2A211C">{html.escape(l1)}</text>'
+                f'<text x="{cx + 21}" y="{iy + 12}" font-size="8.9" fill="#5A4D44">{html.escape(l2)}</text>'
+            )
+            iy += 31
+
+        # Bottom action pill inside column
+        svg_parts.append(
+            f'<rect x="{cx + 12}" y="286" width="{col_w - 24}" height="21" rx="5" fill="{bar_color}"/>'
+            f'<text x="{cx + col_w / 2:.1f}" y="299.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FAF6F0">{html.escape(pill_text)}</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Architecture Filter: Permanent Rules · Systems That Compound · Throwaway Patches</div>
-      <div class="laws-board-3col">{"".join(col_html)}</div>
+      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Architecture filter separating Permanent Rules, Systems That Compound, and Throwaway Patches to delete on model upgrade">
+        <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
+        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">What Survives Every Model Upgrade vs. What to Delete</text>
+        {"".join(svg_parts)}
+      </svg>
     </div>
     """
 
 
 def render_slide_visual(slide: dict[str, Any]) -> str:
+    num = slide.get("slide_number", 0)
+    if num == 14:
+        return _svg_four_code_proofs()
+
     ill_url = rewrite_illustration_path(slide.get("illustration_url"))
     if ill_url:
         alt = html.escape(slide.get("title", "Slide illustration"))
@@ -983,7 +1131,6 @@ def render_slide_visual(slide: dict[str, Any]) -> str:
         )
 
     vtype = slide.get("visual_type", "")
-    num = slide.get("slide_number", 0)
     if vtype == "chart_pass_k":
         return _svg_judge_calibration() if num == 8 else _svg_pass_k_divergence()
     if vtype == "five_whys_ladder":

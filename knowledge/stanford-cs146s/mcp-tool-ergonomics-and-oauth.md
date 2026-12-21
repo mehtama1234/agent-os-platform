@@ -12,10 +12,10 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** Week 2 shifts MCP server design from thin API wrappers to agent-ergonomic contracts: schema-level Literal constraints instead of prose, shaped minimal outputs, structured retryable vs. fatal errors, write-tool brakes (readOnlyHint, dry_run), and cached silent OAuth refresh.
-2. **Why it helps:** Because a coding agent only ever sees tool schemas, docstrings, and return payloads, putting constraints into typed schemas prevents silent parameter mismatches, shaping responses avoids flooding the context window with raw vendor JSON, and structured errors let the loop recover without crashing the turn.
-3. **Why that matters (`information` limit):** It addresses the waiting_or_movement and information limits simultaneously: raw API dumps waste context bandwidth, while unstructured tracebacks or browser-popup OAuth prompts stall autonomous tool chains mid-flight.
-4. **Simple picture:** A control panel for a blindfolded operator replaces a 50-page manual with notched dials that only click into valid stops, short status lights, and a red safety cover over the launch switch.
+1. **What changed:** Week 2 shifts MCP server design from thin API wrappers to agent-ergonomic contracts. It uses schema-level `Literal` constraints instead of prose, shaped minimal outputs, structured retryable vs. fatal errors, write-tool brakes (`readOnlyHint`, `dry_run`), and cached silent OAuth refresh.
+2. **Why it helps:** A coding agent only ever sees tool schemas, docstrings, and return payloads. Typed schemas prevent silent parameter mismatches, shaped responses avoid flooding the context window with raw vendor JSON, and structured errors let the loop recover without crashing the turn.
+3. **Why that matters (**Missing Facts** limit):** It addresses the **Rework & Waiting** and **Missing Facts** limits together. Raw API dumps waste context bandwidth, while unstructured tracebacks or browser-popup OAuth prompts stall autonomous tool chains mid-flight.
+4. **Simple picture:** An MCP tool exposes strict enum choices for valid inputs, returns a concise five-field JSON summary, and requires `dry_run=false` before deleting any record.
 5. **Disproof test:** If passing raw vendor JSON and Python stack traces to a coding agent produced the same tool-chaining completion rate and token cost as typed schemas, shaped outputs, and structured errors, agent-ergonomic MCP design would add no value.
 
 ## MML Layer 1 — Everyday Words First
@@ -25,16 +25,16 @@
 - **Plain answer:** A helper sees only the input shapes, short labels, and reply text you expose. Raw service dumps bury the needed facts in noise, and raw crash traces stop the work cold. Clear input limits, plain errors that say whether to retry, safety brakes on changes, and quiet sign-in renewal keep the chain moving.
 - **Answer-changing condition:** If your written labels ever disagree with the strict input shapes, the helper hits confusing rejections that neither side can fix cleanly.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of designing a kitchen order ticket with checkboxes for valid toppings instead of a blank line, plus a clear note saying 'out of basil, pick another herb' instead of walking away silently.
-- **What the analogy does NOT preserve:** A human cook can walk out and ask a waiter to clarify an odd order, whereas a long-running tool server cannot pop up a browser window for sign-in mid-call and must return structured recovery data.
+- **Real-world example:** A student's MCP wrapper for a calendar API replaces a 200-field raw JSON response with five key fields and returns `{retryable: true, reason: "rate_limited"}` on 429 errors instead of a Python traceback.
+- **Where a Simple Mental Model Breaks Down:** A human caller can open a browser window or inspect raw HTTP logs to fix an odd API error. A long-running tool server cannot pop up a browser window for sign-in mid-call and must return structured recovery data.
 - **Unfamiliar transfer puzzle:** A data team wraps its warehouse query API for an internal assistant. The wrapper takes free-text SQL flags, dumps 400-column raw JSON rows, and raises raw HTTP 401 exceptions when tokens expire after an hour. The assistant constantly loops and stalls. What four interface fixes solve the root cause?
-- **Same mechanism:** Both cases hit the information limit at the tool boundary: unshaped payloads and vague prose schemas force guesswork, while raw exceptions and unhandled token expiry strip the agent of actionable recovery signals.
+- **Same mechanism:** Both cases hit the **Missing Facts** limit at the tool boundary. Unshaped payloads and vague prose schemas force guesswork, while raw exceptions and unhandled token expiry strip the agent of actionable recovery signals.
 
 ### Transfer Rubric
 
-- **Strong:** Specifies typed enum/Literal input schemas, shaped minimal output fields, structured retryable vs. fatal error objects, a dry-run or read-only brake on mutations, and cached silent OAuth token refresh with an actionable error if refresh fails.
+- **Strong:** Specifies typed enum or `Literal` input schemas, shaped minimal output fields, structured retryable vs. fatal error objects, a dry-run or read-only brake on mutations, and cached silent OAuth token refresh with an actionable error if refresh fails.
 - **Partial:** Fixes raw JSON output or token caching, but leaves free-text parameters, raw tracebacks, or unguarded write actions in place.
 - **Misconception:** Assumes adding longer prose instructions to the system prompt will compensate for raw JSON dumps and crashing tool exceptions.
 

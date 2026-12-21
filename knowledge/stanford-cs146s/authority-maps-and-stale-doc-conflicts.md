@@ -12,10 +12,10 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** CS146S Fall 2026 Week 6 ships Switchyard—a realistic multi-service codebase where README.md and AGENTS.md state stale rules (at-most-once delivery, 5 retries, API-assigned IDs, bus v2) that directly contradict accepted ADRs (ADR-0009 at-least-once, 6 retries, ADR-0008 router-assigned IDs, bus v3)—motivating Basis's Authority Map pattern.
-2. **Why it helps:** An Authority Map ranks sources of truth explicitly (e.g., runtime code & accepted dated ADRs override stale READMEs and legacy docs), so an agent verifies contradictions before coding instead of obediently implementing an obsolete AGENTS.md rule that breaks production.
-3. **Why that matters (`information` limit):** It resolves the information limit of contradictory documentation in real aging repositories: without an explicit precedence rule, an agent treats a confidently written stale instruction file as ground truth.
-4. **Simple picture:** A hospital posts a clear rule on the chart rack: a signed doctor's order from today always overrides last week's printed handover sheet.
+1. **What changed:** CS146S Fall 2026 Week 6 ships Switchyard, a multi-service codebase with deliberate doc drift. Its README.md and AGENTS.md state stale rules (at-most-once delivery, 5 retries, API-assigned IDs, bus v2). Accepted ADRs state the current truth (ADR-0009 at-least-once, 6 retries, ADR-0008 router-assigned IDs, bus v3), motivating Basis's Authority Map pattern.
+2. **Why it helps:** An Authority Map ranks sources of truth explicitly—for example, runtime code and accepted dated ADRs override stale READMEs and legacy docs. The agent checks contradictions before coding instead of obediently implementing an obsolete AGENTS.md rule that breaks production.
+3. **Why that matters (**Missing Facts** limit):** It resolves the **Missing Facts** limit of contradictory documentation in real aging repositories. Without an explicit precedence rule, an agent treats a confidently written stale instruction file as ground truth.
+4. **Simple picture:** An engineer opens a legacy repo where the root guide says "5 retries" but a dated decision record says "6 retries." A written precedence list tells both humans and agents that the dated decision record wins.
 5. **Disproof test:** If README.md and AGENTS.md in production repositories never drifted out of sync with newer architecture decisions and runtime code, agents would never need an authority hierarchy.
 
 ## MML Layer 1 — Everyday Words First
@@ -25,16 +25,16 @@
 - **Plain answer:** Real projects always collect older notes that no one updated. When a top-level guide and a newer decision record clash, a helper that trusts the first file it reads breaks the system. A clear rank of proof tells the helper which record holds the current truth.
 - **Answer-changing condition:** If the team itself disagrees on which document is current, no ranking rule can save the helper until humans settle the conflict and update the stale file.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of a construction site where a dated structural change order signed this morning overrides the original blueprint printed three months ago.
-- **What the analogy does NOT preserve:** On a construction site, workers know to check the latest signed stamp automatically, whereas a coding agent often reads AGENTS.md first and treats its imperative rules as binding unless instructed to cross-check ADRs and contracts.
+- **Real-world example:** In the Switchyard repo, `AGENTS.md` still specifies at-most-once delivery and bus v2, while accepted `ADR-0009` enforces at-least-once delivery and bus v3. An Authority Map directs the agent to trust `ADR-0009` and active contracts first.
+- **Where a Simple Mental Model Breaks Down:** A human engineer naturally checks git history or asks a teammate when two docs conflict. A coding agent often reads `AGENTS.md` first and treats its imperative rules as binding unless instructed to cross-check ADRs and contracts.
 - **Unfamiliar transfer puzzle:** A legacy payment repo has a root AGENTS.md saying 'never retry failed webhooks,' a README listing 4 retry waits, and a dated 2026 ADR switching to 6 retries after 61 customer complaints. A coding agent edits the worker to delete retries. Why did it fail, and what structural artifact prevents this?
-- **Same mechanism:** Both cases hit the information limit of context conflict: the agent obeyed a prominent stale file without an Authority Map ranking dated accepted ADRs, active schemas, and passing evaluation harnesses above prose summaries.
+- **Same mechanism:** Both cases hit the **Missing Facts** limit of context conflict. The agent obeyed a prominent stale file without an Authority Map ranking dated accepted ADRs, active schemas, and passing evaluation harnesses above prose summaries.
 
 ### Transfer Rubric
 
-- **Strong:** Diagnoses stale-doc context conflict (AGENTS.md/README vs. accepted dated ADR), proposes an explicit Authority Map ranking runtime contracts/accepted ADRs over prose summaries, and requires reconciling or pruning stale rules in AGENTS.md.
+- **Strong:** Diagnoses stale-doc context conflict (AGENTS.md/README vs. accepted dated ADR) and proposes an explicit Authority Map ranking runtime contracts and accepted ADRs over prose summaries. Also requires reconciling or pruning stale rules in AGENTS.md.
 - **Partial:** Notices the contradiction and suggests updating AGENTS.md, but does not establish a general source-of-truth hierarchy for future drift.
 - **Misconception:** Assumes AGENTS.md should always win because it was written specifically for coding agents.
 
