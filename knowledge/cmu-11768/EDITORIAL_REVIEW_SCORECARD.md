@@ -1,6 +1,6 @@
 # CMU 11-768 Editorial Review Scorecard
 
-Every reader-facing writeup and standalone presentation file in this course package is checked against six writing rules:
+Every reader-facing writeup and standalone presentation file is checked against six writing rules:
 
 1. **Zero raw code-style limit labels** in readable prose.
 2. **Zero unexplained technical shorthand** (every specialized term is written in plain everyday words).
@@ -42,5 +42,5 @@ Every reader-facing writeup and standalone presentation file in this course pack
 | `knowledge/cmu-11768/mml/trajectory-sft-and-group-rl.md` | Plain-Language Brief | 17.1 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/papers/MATRIX.md` | Paper Synthesis | 17.7 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/papers/durable-laws-vs-hacks.md` | Paper Synthesis | 22.0 | 0 | 0 | 0 | 0 | **PASS** |
-| `apps/web/public/exports/cmu-11768-conference-deck.html` | Standalone HTML Export | 11.9 | 0 | 0 | 0 | 0 | **PASS** |
+| `apps/web/public/exports/cmu-11768-conference-deck.html` | Standalone HTML Export | 11.3 | 0 | 0 | 0 | 0 | **PASS** |
 | `apps/web/public/exports/cmu-11768-whitepaper.html` | Standalone HTML Export | 14.7 | 0 | 0 | 0 | 0 | **PASS** |

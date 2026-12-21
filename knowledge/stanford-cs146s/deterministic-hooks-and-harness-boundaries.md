@@ -12,10 +12,10 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** Week 4 (with guest Boris Cherny, creator of Claude Code) pairs soft prompt instructions (CLAUDE.md/AGENTS.md) with deterministic lifecycle hooks that run outside the model before or after tool execution to enforce formatting, test checks, and destructive-action blocks.
-2. **Why it helps:** Prompt rules are advisory probabilities that degrade as conversation length grows, whereas a hook executes deterministic code at the harness boundary—blocking forbidden commands or running a linter every single time regardless of what the model predicted.
-3. **Why that matters (`boundary_constraint` limit):** It enforces a hard boundary_constraint: safety, formatting, and secret-leak invariants that must hold 100% of the time cannot rely on soft text persuasion inside a probabilistic token stream.
-4. **Simple picture:** A factory stamping press has a physical light curtain that cuts power the instant a hand crosses the line, instead of relying only on a wall poster asking workers to be careful.
+1. **What changed:** Week 4 (with guest Boris Cherny, creator of Claude Code) pairs soft prompt instructions (CLAUDE.md/AGENTS.md) with deterministic lifecycle hooks. These hooks run outside the model before or after tool execution to enforce formatting, test checks, and destructive-action blocks.
+2. **Why it helps:** Prompt rules are advisory probabilities that degrade as conversation length grows. A hook executes deterministic code at the harness boundary—blocking forbidden commands or running a linter every single time regardless of what the model predicted.
+3. **Why that matters (**No Hard Wall** limit):** It enforces a **No Hard Wall** boundary. Safety, formatting, and secret-leak invariants that must hold 100% of the time cannot rely on soft text persuasion inside a probabilistic token stream.
+4. **Simple picture:** A pre-tool hook checks every shell command before it runs and rejects `rm -rf` or `.env` commits automatically, even if the agent forgot the rule in `AGENTS.md`.
 5. **Disproof test:** If a prompt-only instruction prevented destructive commands, secret commits, and lint regressions with zero violations across 1,000 long multi-turn sessions, deterministic harness hooks would be unnecessary.
 
 ## MML Layer 1 — Everyday Words First
@@ -25,16 +25,16 @@
 - **Plain answer:** A written note is only advice, and long sessions make a helper slip and forget advice. A hard guard sits outside the helper and runs a fixed check before or after every action. That way a critical rule always holds even when the helper makes a bad guess.
 - **Answer-changing condition:** If you put slow or noisy checks on every tiny edit, the hard guard stalls normal work and pushes people to turn it off.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of a bank vault door with a mechanical interlock that refuses to open while the outer door is unlocked, rather than trusting a printed reminder taped to the wall.
-- **What the analogy does NOT preserve:** A vault interlock has only two states, whereas coding hooks must return crisp error messages back to the agent so it can repair its edit rather than getting stuck in a blind retry loop.
+- **Real-world example:** A Claude Code harness registers a post-edit hook that runs `ruff format` and a pre-tool hook that blocks writes to `prod.env`. The rule holds on turn 60 just as strictly as on turn 1.
+- **Where a Simple Mental Model Breaks Down:** A simple blocklist only rejects bad actions. Coding hooks must also return crisp error messages back to the agent so it can repair its edit instead of getting stuck in a blind retry loop.
 - **Unfamiliar transfer puzzle:** An autonomous deployment assistant has a prompt rule saying 'never run database drops on production.' After 40 debugging turns, it runs a drop command anyway during a cleanup step. How should the team redesign the boundary, and what failure mode should they avoid when adding checks?
-- **Same mechanism:** Both cases hit the boundary_constraint limit: probabilistic text instructions cannot guarantee hard invariants under long context, so enforcement must move to deterministic pre-execution hooks with clear feedback.
+- **Same mechanism:** Both cases hit the **No Hard Wall** limit. Probabilistic text instructions cannot guarantee hard invariants under long context, so enforcement must move to deterministic pre-execution hooks with clear feedback.
 
 ### Transfer Rubric
 
-- **Strong:** Moves the invariant out of the prompt into a deterministic pre-tool hook/permission gate that blocks destructive production commands unconditionally, returns a clear explanation to the agent, and keeps hooks fast so they do not stall routine work.
+- **Strong:** Moves the invariant out of the prompt into a deterministic pre-tool hook or permission gate that blocks destructive production commands unconditionally. Returns a clear explanation to the agent and keeps hooks fast so they do not stall routine work.
 - **Partial:** Adds a deterministic blocklist hook, but omits actionable feedback to the agent or tries to enforce everything via heavier prompt wording.
 - **Misconception:** Believes repeating the warning in uppercase at the top and bottom of the prompt guarantees zero violations.
 

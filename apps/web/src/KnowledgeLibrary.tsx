@@ -175,6 +175,29 @@ const LIMIT_TAG_KIND: Record<string, StatusKind> = {
   feedback_or_delay: "reading",
 };
 
+const COURSE_ARTWORK_BY_SLUG: Record<string, { src: string; alt: string }> = {
+  "cmu-11768": {
+    src: "/illustrations/big-picture-4plane-os-25d.jpg",
+    alt: "2.5D Coffee-Cream architectural plate for CMU 11-768 AI Agents",
+  },
+  "stanford-cs329z": {
+    src: "/illustrations/cs329z-compound-ai-25d.jpg",
+    alt: "2.5D Coffee-Cream architectural plate for Stanford CS329Z Engineering AI Agents",
+  },
+  "stanford-cs146s": {
+    src: "/illustrations/cs146s-software-factory-25d.jpg",
+    alt: "2.5D Coffee-Cream architectural plate for Stanford CS146S Modern Software Dev",
+  },
+  "stanford-cs329a": {
+    src: "/illustrations/cs329a-verifier-compute-25d.jpg",
+    alt: "2.5D Coffee-Cream architectural plate for Stanford CS329A Self-Improving Agents",
+  },
+  "google-advent-of-agents": {
+    src: "/illustrations/advent-protocols-mesh-25d.jpg",
+    alt: "2.5D Coffee-Cream architectural plate for Google Cloud Advent of Agents",
+  },
+};
+
 const FALLBACK_DURABLE_LAWS: KnowledgeIndex["durable_laws"] = {
   durable_law: [
     {
@@ -817,8 +840,92 @@ const STUDIO_STYLES = `
   color: var(--sub);
   overflow-wrap: anywhere;
 }
+.kl-course-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.kl-course-card {
+  text-align: left;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.kl-course-card:hover {
+  border-color: var(--accent);
+}
+.kl-course-card[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.kl-course-art {
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  overflow: hidden;
+  background: var(--espresso, #2A211C);
+  border-bottom: 1px solid var(--line);
+}
+.kl-course-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.kl-course-body {
+  padding: 10px 11px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.kl-course-term {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+.kl-course-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.28;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.kl-course-focus {
+  font-size: 0.75rem;
+  color: var(--sub);
+  line-height: 1.38;
+}
+.kl-course-counts {
+  margin-top: auto;
+  padding-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+@media (max-width: 1100px) {
+  .kl-course-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 960px) {
   .kl-plane-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kl-course-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .kl-laws-grid {
@@ -840,7 +947,8 @@ const STUDIO_STYLES = `
   .kl-main {
     padding: 14px 12px 40px;
   }
-  .kl-plane-grid {
+  .kl-plane-grid,
+  .kl-course-grid {
     grid-template-columns: 1fr;
   }
   .kl-metrics-grid {
@@ -1020,6 +1128,52 @@ export function KnowledgeLibrary() {
           <div className="kl-mono">
             schema: {knowledgeIndex.schema_version} · index_sha256:{" "}
             {knowledgeIndex.index_sha256.slice(0, 16)}…
+          </div>
+        </section>
+
+        {/* 5-Course Bespoke 2.5D Coffee-Cream Visual Atlas */}
+        <section className="kl-plane-strip" aria-label="Five-Course Bespoke Visual Atlas">
+          <div className="kl-plane-header">
+            <span className="kl-section-label">5-Course Bespoke Visual Atlas</span>
+            <Button
+              variant={selectedCourse === "all" ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setSelectedCourse("all")}
+            >
+              All {knowledgeIndex.courses.length} Courses ({knowledgeIndex.total_packets})
+            </Button>
+          </div>
+          <div className="kl-course-grid">
+            {knowledgeIndex.courses.map((course) => {
+              const active = selectedCourse === course.slug;
+              const art = COURSE_ARTWORK_BY_SLUG[course.slug];
+              return (
+                <button
+                  key={course.slug}
+                  type="button"
+                  className="kl-course-card"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSelectedCourse(active ? "all" : course.slug);
+                    setStudioTab("briefs");
+                  }}
+                >
+                  {art && (
+                    <div className="kl-course-art">
+                      <img src={art.src} alt={art.alt} loading="lazy" />
+                    </div>
+                  )}
+                  <div className="kl-course-body">
+                    <span className="kl-course-term">{course.term}</span>
+                    <span className="kl-course-name">{course.name}</span>
+                    <span className="kl-course-focus">{course.plane_focus}</span>
+                    <span className="kl-course-counts">
+                      {course.packet_count} briefs · {course.lab_count} labs
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
 

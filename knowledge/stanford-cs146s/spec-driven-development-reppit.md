@@ -12,10 +12,10 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** Fall 2026 Week 2 replaces bare-prompt code generation with spec-driven development and the RePPIT loop—writing an explicit short design spec (constraints, non-goals, relevant files, invariants, and verifiable acceptance criteria) before any agent edits code.
-2. **Why it helps:** A bare prompt leaves architectural choices, existing data models, and non-goals underspecified, causing the agent to invent duplicate types or contradictory paths; an executable spec locks boundaries upfront and turns review into checking code against stated invariants.
-3. **Why that matters (`boundary_constraint` limit):** It tightens the boundary_constraint and information limits before generation begins: resolving ambiguity in a 1-page spec costs minutes, whereas unwinding a 2,000-line agent diff built on a wrong assumption costs hours.
-4. **Simple picture:** An architect hands a builder a one-page blueprint showing load-bearing walls, exact room widths, and what must stay untouched before anyone picks up a saw.
+1. **What changed:** Fall 2026 Week 2 replaces bare-prompt code generation with spec-driven development and the RePPIT loop. Engineers write an explicit short design spec—constraints, non-goals, relevant files, invariants, and verifiable acceptance criteria—before any agent edits code.
+2. **Why it helps:** A bare prompt leaves architectural choices, existing data models, and non-goals underspecified, causing the agent to invent duplicate types or contradictory paths. An executable spec locks boundaries upfront and turns review into checking code against stated invariants.
+3. **Why that matters (**No Hard Wall** limit):** It tightens the **No Hard Wall** and **Missing Facts** limits before generation begins. Resolving ambiguity in a 1-page spec costs minutes, whereas unwinding a 2,000-line agent diff built on a wrong assumption costs hours.
+4. **Simple picture:** Before invoking a coding agent, an engineer writes a one-page spec naming the exact auth module to reuse, the database tables not to touch, and the test command that defines done.
 5. **Disproof test:** If running the same coding agent on a multi-file feature with a bare one-sentence prompt matched a one-page spec (constraints, non-goals, relevant files) in architectural consistency and rework rate, spec-driven development would add pure overhead.
 
 ## MML Layer 1 — Everyday Words First
@@ -25,16 +25,16 @@
 - **Plain answer:** A short prompt forces a helper to guess your rules, edge cases, and which files matter. Those guesses often clash with code two folders away and trigger heavy rework. A one-page plan sets clear limits up front so the build lands inside the right lines.
 - **Answer-changing condition:** If the task is a tiny throwaway script with no shared files or lasting rules, a formal plan takes longer than just writing and testing the code.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of ordering custom shelves by writing down exact wall measurements, weight limits, and pipes to avoid before the carpenter cuts any wood.
-- **What the analogy does NOT preserve:** Wood cannot be cheaply un-cut, whereas code diffs can be reverted—yet reverting and re-reading large wrong diffs still burns scarce human review time and pollutes context.
+- **Real-world example:** Before adding role-based access to a billing service, an engineer writes a 30-line RePPIT spec listing `auth/roles.py`, forbidding new user tables, and specifying three integration tests. The agent's first PR reuses the existing auth schema cleanly.
+- **Where a Simple Mental Model Breaks Down:** Code diffs can be reverted more cheaply than physical materials, so teams assume upfront specs are optional. Yet reverting and re-reading large wrong diffs still burns scarce human review time and pollutes context.
 - **Unfamiliar transfer puzzle:** A startup asks a coding agent to 'add user roles to the billing app' in one prompt. The agent creates a brand-new user table that ignores the existing authentication module and breaks three downstream endpoints. What should the engineer write before re-running the agent?
-- **Same mechanism:** Both cases hit the boundary_constraint limit: without explicit constraints, non-goals, and pointers to existing modules, the agent fills the vacuum with locally plausible but globally incompatible code.
+- **Same mechanism:** Both cases hit the **No Hard Wall** limit. Without explicit constraints, non-goals, and pointers to existing modules, the agent fills the vacuum with locally plausible but globally incompatible code.
 
 ### Transfer Rubric
 
-- **Strong:** Writes a concise specification naming existing auth modules/files to reuse, explicit non-goals (no duplicate user table), invariants, and runnable acceptance tests before letting the agent edit code.
+- **Strong:** Writes a concise specification naming existing auth modules and files to reuse, explicit non-goals (no duplicate user table), invariants, and runnable acceptance tests before letting the agent edit code.
 - **Partial:** Mentions pointing the agent to the auth file, but omits non-goals and verifiable acceptance criteria.
 - **Misconception:** Assumes asking the agent to 'be careful and follow best practices' will prevent it from inventing duplicate data models.
 

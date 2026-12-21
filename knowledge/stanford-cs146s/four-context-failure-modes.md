@@ -12,29 +12,29 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** Context engineering replaces ad-hoc prompt tweaking with diagnosing four named failure modes inside the working context window: poisoning (false premise stays in history), distraction (long irrelevant history drowns the active goal), confusion (excess tools/files trigger wrong calls), and conflict (contradictory docs or rules).
-2. **Why it helps:** Naming the exact failure mode tells an engineer which intervention actually fixes it—clearing or compacting history for distraction, pruning tools for confusion, resetting tainted state for poisoning, or establishing an authority hierarchy for conflict—instead of blindly adding more instructions that worsen bloat.
-3. **Why that matters (`information` limit):** It directly targets the information limit of finite attention: adding more words to a degraded context window lowers signal-to-noise ratio unless stale, irrelevant, or conflicting tokens are actively removed.
-4. **Simple picture:** A detective's evidence board stops helping when someone pins up a fake tip, last year's unrelated case files, ten extra maps, and two witness notes that contradict each other.
+1. **What changed:** Context engineering replaces ad-hoc prompt tweaking with four named failure modes inside the working context window. They are poisoning (a false premise stays in history), distraction (long irrelevant history drowns the active goal), confusion (excess tools or files trigger wrong calls), and conflict (contradictory docs or rules).
+2. **Why it helps:** Naming the exact failure mode tells an engineer which intervention actually fixes it. You clear or compact history for distraction, prune tools for confusion, reset tainted state for poisoning, or set an authority hierarchy for conflict—instead of blindly adding instructions that worsen bloat.
+3. **Why that matters (**Missing Facts** limit):** It directly targets the **Missing Facts** limit of finite attention. Adding more words to a degraded context window lowers signal-to-noise ratio unless stale, irrelevant, or conflicting tokens are actively removed.
+4. **Simple picture:** A coding agent's context window stops working when it holds an early wrong guess, 50 pages of unrelated build logs, 30 unused tool schemas, and two docs that contradict each other.
 5. **Disproof test:** If appending unlimited unrelated logs, conflicting rules, and prior wrong guesses to a coding agent's context never lowered its task accuracy, context-failure management would not matter.
 
 ## MML Layer 1 — Everyday Words First
 
 - **Everyday words:** `noise`, `clash`, `mistake`, `focus`, `clear`
-- **Question & purpose:** Why can giving a coding helper more background information make its code worse instead of better?
+- **Question & purpose:** Why can giving a coding helper more background context make its code worse instead of better?
 - **Plain answer:** Extra text is not free. Old logs add noise that pulls focus away from the real task, an early mistake keeps getting repeated as fact, and two old notes can clash with each other. Keeping the workspace clear matters more than piling in every file.
 - **Answer-changing condition:** If you strip out too much context without leaving exact pointers to key files and rules, the helper invents code that breaks existing parts of the project.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of trying to cook a new recipe while five open cookbooks, yesterday's grocery receipt, and a crossed-out sticky note with the wrong oven temperature all sit on the same counter.
-- **What the analogy does NOT preserve:** A human cook quickly notices that a crossed-out sticky note is stale, whereas an LLM weights tokens in its context window without inherent awareness of which file is newer or authoritative unless told.
+- **Real-world example:** During a long debugging session, a coding agent loads five unrelated log files, an outdated `AGENTS.md`, and an earlier hallucinated function name. Its next patch keeps calling the nonexistent function despite new prompts.
+- **Where a Simple Mental Model Breaks Down:** A human developer quickly notices that an older note is crossed out or obsolete. An LLM weights tokens in its context window without built-in awareness of which file is newer or authoritative unless told.
 - **Unfamiliar transfer puzzle:** After an hour of debugging, a coding assistant keeps re-introducing a deleted helper function and ignoring the current API schema even though the developer keeps pasting new reminders at the bottom. Which context failure modes are happening, and what action fixes them?
-- **Same mechanism:** Both cases hit the information limit: the stale early guess causes poisoning, the hour-long log causes distraction, and pasting contradictory reminders creates conflict; compacting or starting a fresh session with a clean spec removes the tainted tokens.
+- **Same mechanism:** Both cases hit the **Missing Facts** limit. The stale early guess causes poisoning, the hour-long log causes distraction, and pasting contradictory reminders creates conflict. Compacting or starting a fresh session with a clean spec removes the tainted tokens.
 
 ### Transfer Rubric
 
-- **Strong:** Identifies context poisoning (re-citing the deleted function), distraction (hour-long log), and conflict (old vs. new reminders), and recommends resetting/compacting the session around a clean, minimal specification rather than appending more text.
+- **Strong:** Identifies context poisoning (re-citing the deleted function), distraction (hour-long log), and conflict (old vs. new reminders). Recommends resetting or compacting the session around a clean, minimal specification rather than appending more text.
 - **Partial:** Suggests starting a new chat session to clear clutter, but cannot distinguish poisoning from conflict or explain why appending reminders fails.
 - **Misconception:** Assumes pasting the correct schema a third time in bold at the end of the same long thread will reliably erase the earlier wrong assumption.
 

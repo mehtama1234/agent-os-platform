@@ -12,29 +12,29 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** Fall 2026 Weeks 9–10 frame the Software Factory (human-on-the-loop orchestration of issue → spec → agent build → automated checks → review → governance via MCP portals and LLM gateways) and shift 30% of grading to real PRs merged into 15 open-source partner repos.
-2. **Why it helps:** Moving humans from 'in the loop' (approving every keystroke) to 'on the loop' (setting intent, owning the quality bar, and governing high-risk boundaries) scales delivery only when real external acceptance gates—like OSS maintainers—prevent low-value AI slop from shipping.
-3. **Why that matters (`incentive_or_proxy_gap` limit):** It directly confronts the incentive_or_proxy_gap at the organizational layer: internal demos reward fast code volume, whereas real open-source maintainers enforce whether a patch is wanted, minimal, understood, and safe.
-4. **Simple picture:** A modern bottling plant lets machines fill and cap thousands of bottles while engineers design the pressure gauges and reject gates—and the supermarket still refuses any crate that leaks.
+1. **What changed:** Fall 2026 Weeks 9–10 frame the Software Factory: human-on-the-loop orchestration from issue to spec, agent build, automated checks, review, and governance via MCP portals and LLM gateways. Grading shifts 30% to real PRs merged into 15 open-source partner repos.
+2. **Why it helps:** Humans move from 'in the loop' (approving every keystroke) to 'on the loop' (setting intent, owning the quality bar, and governing high-risk boundaries). Delivery scales only when real external acceptance gates—such as OSS maintainers—stop low-value AI slop from shipping.
+3. **Why that matters (**Bad Grader Score** limit):** It confronts the **Bad Grader Score** limit at the organizational layer. Internal demos reward fast code volume, whereas real open-source maintainers enforce whether a patch is wanted, minimal, understood, and safe.
+4. **Simple picture:** An engineering team runs autonomous issue-to-PR pipelines governed by MCP portals and CI checks, while external maintainers still reject any pull request that violates repo conventions.
 5. **Disproof test:** If unreviewed autonomous factories merged patches into mature open-source repositories at high acceptance rates without human intent-setting or maintainer rejection, human-on-the-loop governance would be unnecessary.
 
 ## MML Layer 1 — Everyday Words First
 
 - **Everyday words:** `goal`, `bar`, `gate`, `risk`, `owner`
 - **Question & purpose:** When agents can run most of the steps from issue to pull request, what is the human engineer's real job?
-- **Plain answer:** An engineer moves from typing every line to setting the goal, owning the quality bar, and building the automated gate that catches bad work. Humans step in where risk is high or requirements are unclear, because an outside owner still judges whether the change truly fits.
+- **Plain answer:** An engineer moves from typing every line to setting the goal, owning the quality bar, and building the automated gate that catches bad work. Humans step in where risk is high or requirements are unclear. An outside owner still judges whether the change truly fits.
 - **Answer-changing condition:** If the automated quality bar is weak or misaligned with what users and maintainers actually want, a fast factory only produces rejected work faster.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of a magazine editor who no longer types every draft by hand, yet still chooses the story angle, enforces fact-checking rules, and holds final sign-off before printing.
-- **What the analogy does NOT preserve:** A magazine editor can read an entire 1,000-word article in five minutes, whereas a software factory can generate cross-service diffs whose runtime interactions require automated verification harnesses rather than reading alone.
-- **Unfamiliar transfer puzzle:** An open-source maintainer receives 40 AI-generated PRs in a week that all pass unit tests but add unrequested features, break undocumented conventions, and cannot be explained by their submitters. Why did the contributors' software factory fail, and what human-on-the-loop step was skipped?
-- **Same mechanism:** Both cases hit the incentive_or_proxy_gap limit: passing local CI is only a partial proxy for maintainer intent and codebase fit, so humans on the loop must align intent, enforce repo conventions, and own comprehension before opening a PR.
+- **Real-world example:** A student in CS146S uses an issue-to-PR agent pipeline to submit fixes to one of the 15 open-source partner repos. The student defines the spec, verifies tests, and answers maintainer review questions before merge.
+- **Where a Simple Mental Model Breaks Down:** A single reviewer can inspect a short text change by eye in minutes. A software factory can generate cross-service diffs whose runtime interactions require automated verification harnesses rather than reading alone.
+- **Unfamiliar transfer puzzle:** An open-source maintainer receives 40 AI-generated PRs in a week. All pass unit tests, yet they add unrequested features, break undocumented conventions, and cannot be explained by their submitters. Why did the contributors' software factory fail, and what human-on-the-loop step was skipped?
+- **Same mechanism:** Both cases hit the **Bad Grader Score** limit. Passing local CI is only a partial proxy for maintainer intent and codebase fit. Humans on the loop must align intent, enforce repo conventions, and own comprehension before opening a PR.
 
 ### Transfer Rubric
 
-- **Strong:** Explains the gap between local CI pass and maintainer intent/architectural fit, identifies skipped human-on-the-loop intent alignment and comprehension ownership, and notes governance controls (MCP portals, review gates) needed at team scale.
+- **Strong:** Explains the gap between local CI pass and maintainer intent or architectural fit. Identifies skipped human-on-the-loop intent alignment and comprehension ownership, and notes governance controls (MCP portals, review gates) needed at team scale.
 - **Partial:** Notes that contributors should ask maintainers before submitting large AI PRs, but misses the broader distinction between local test proxies and organizational quality bars.
 - **Misconception:** Assumes any AI-generated PR that passes the repo's existing unit tests should be automatically merged.
 

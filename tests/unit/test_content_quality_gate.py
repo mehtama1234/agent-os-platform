@@ -508,6 +508,46 @@ def test_adr282_all_cmu_writeups_and_decks_pass_editorial_review() -> None:
     assert not failed, f"Editorial review failures: {failed}"
 
 
+def test_adr283_all_five_courses_pass_bespoke_editorial_review() -> None:
+    """Permanent ADR-283 gate: all 67 artifacts across all 5 courses pass editorial review & all 9 bespoke 2.5D illustrations exist."""
+    import subprocess
+    import sys
+
+    script = ROOT / "scripts" / "review_writeups_and_decks.py"
+    scorecard = ROOT / "knowledge" / "EDITORIAL_REVIEW_SCORECARD.md"
+    assert scorecard.is_file(), f"Missing all-5-courses editorial scorecard: {scorecard}"
+
+    proc = subprocess.run(
+        [sys.executable, str(script), "--all-courses", "--json"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, (
+        f"All-5-courses editorial review failed (exit={proc.returncode}):\n{proc.stdout}\n{proc.stderr}"
+    )
+    results = json.loads(proc.stdout)
+    assert len(results) == 67, f"Expected 67 reviewed artifacts across all 5 courses, got {len(results)}"
+    failed = [r["rel_path"] for r in results if not r["passed"]]
+    assert not failed, f"All-5-courses editorial review failures: {failed}"
+
+    illustrations_dir = ROOT / "apps" / "web" / "public" / "illustrations"
+    expected_25d = (
+        "big-picture-4plane-os-25d.jpg",
+        "plane1-harness-sandbox-25d.jpg",
+        "plane2-harbor-evals-25d.jpg",
+        "plane3-scottyrl-flywheel-25d.jpg",
+        "plane4-human-trust-25d.jpg",
+        "cs329z-compound-ai-25d.jpg",
+        "cs146s-software-factory-25d.jpg",
+        "cs329a-verifier-compute-25d.jpg",
+        "advent-protocols-mesh-25d.jpg",
+    )
+    missing = [name for name in expected_25d if not (illustrations_dir / name).is_file()]
+    assert not missing, f"Missing bespoke 2.5D Coffee-Cream illustrations: {missing}"
+
+
 
 
 

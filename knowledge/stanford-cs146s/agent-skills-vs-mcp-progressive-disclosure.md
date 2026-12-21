@@ -12,10 +12,10 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** Week 3 introduces portable Agent Skills (SKILL.md following agentskills.io) that keep only a brief trigger description always visible and load detailed procedural judgment and reference files only when triggered, contrasting with loading dozens of MCP tool schemas upfront.
-2. **Why it helps:** Always-on tool schemas consume prompt tokens on every turn even when unused and crowd out task context, whereas a skill stays tiny until its description matches the user's request and then injects repeatable decision rules plus exact commands on demand.
-3. **Why that matters (`waiting_or_movement` limit):** It relieves the waiting_or_movement limit of finite context windows: moving bulky procedural checklists and reference material out of the default prompt into lazy-loaded skill files keeps baseline context lean while preserving specialized judgment.
-4. **Simple picture:** A paramedic wears a small pocket index card listing emergencies and only opens the heavy trauma binder to the exact page needed once a specific injury appears.
+1. **What changed:** Week 3 introduces portable Agent Skills (SKILL.md following agentskills.io). Each skill keeps only a brief trigger line always visible. It loads detailed decision rules and reference files only when triggered, instead of loading dozens of MCP tool schemas upfront.
+2. **Why it helps:** Always-on tool schemas consume prompt tokens on every turn even when unused, crowding out task context. A skill stays tiny until its description matches the user's request. Then it injects repeatable decision rules and exact commands on demand.
+3. **Why that matters (**Rework & Waiting** limit):** It relieves the **Rework & Waiting** limit of finite context windows. Moving bulky checklists and reference material out of the default prompt into lazy-loaded skill files keeps baseline context lean while preserving specialized judgment.
+4. **Simple picture:** A developer keeps a one-line list of specialized scripts in their prompt and opens the full deployment checklist only when a release task arrives.
 5. **Disproof test:** If loading 100 full procedural manuals and tool schemas into every turn produced no increase in token latency, cost, or wrong-tool selection compared with lazy-loaded skills, progressive disclosure would not be needed.
 
 ## MML Layer 1 — Everyday Words First
@@ -25,16 +25,16 @@
 - **Plain answer:** Every extra rule you paste up front eats limited working space on every turn. A skill keeps only a short trigger line visible until the right job arrives. Once triggered, it loads exact commands and clear judgment for tricky choices without crowding unrelated work.
 - **Answer-changing condition:** If the short trigger line is too vague, the skill either never fires when needed or fires on near-miss tasks where it gets in the way.
 
-## MML Layer 2 — Analogy, Boundary & Transfer
+## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Familiar situation:** Think of a pilot's cockpit where emergency checklists sit in a tabbed binder rather than being printed across the windshield during normal cruising flight.
-- **What the analogy does NOT preserve:** A human pilot deliberately pulls a specific tabbed card by hand, whereas an agent relies on matching natural-language requests against the skill's short description, which requires testing both positive triggers and near-miss negatives.
+- **Real-world example:** A coding agent configured with 15 specialized workflows keeps only 15 two-line descriptions in its base prompt. When asked to migrate a database, it loads only the migration skill and its SQL reference file.
+- **Where a Simple Mental Model Breaks Down:** A human developer deliberately opens a specific handbook file by name. An agent instead relies on matching natural-language requests against the skill's short description. That matching requires testing both positive triggers and near-miss negatives.
 - **Unfamiliar transfer puzzle:** An ops team puts 25 runbooks (40 pages total) into its support bot's permanent system prompt. Replies become slow and the bot mixes up database steps with billing steps. How should they restructure those runbooks, and how should they test the new setup?
-- **Same mechanism:** Both cases hit the waiting_or_movement limit of context space: permanent bulk instructions bloat every turn and cause cross-task confusion, while lazy-loaded skills keep only concise triggers in view and must be verified with positive and near-miss prompts.
+- **Same mechanism:** Both cases hit the **Rework & Waiting** limit of context space. Permanent bulk instructions bloat every turn and cause cross-task confusion. Lazy-loaded skills keep only concise triggers in view and must be verified with positive and near-miss prompts.
 
 ### Transfer Rubric
 
-- **Strong:** Converts each repeatable multi-decision runbook into a lean on-demand skill with supporting reference files, encodes decision judgment plus exact commands, and validates each trigger with multiple positive prompts and at least one near-miss negative prompt.
+- **Strong:** Converts each repeatable multi-decision runbook into a lean on-demand skill with supporting reference files. Encodes decision judgment plus exact commands, and validates each trigger with multiple positive prompts and at least one near-miss negative prompt.
 - **Partial:** Splits runbooks into on-demand files to save tokens, but omits either decision judgment (turning them into plain shell aliases) or near-miss trigger testing.
 - **Misconception:** Assumes a bigger context window eliminates the need to separate always-on instructions from on-demand workflows.
 
