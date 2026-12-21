@@ -39,8 +39,8 @@ const products = [
     eyebrow: "Evaluation and training",
     headline: "Improve models from measured outcomes.",
     description:
-      "Inspect evaluator calibration, capture token-exact training data, and compare candidate changes against a measured baseline.",
-    capabilities: ["Judge calibration", "TITO capture and lineage", "Closed-Loop and Fast-Loop evaluation"],
+      "Inspect judge calibration, capture exact word-piece training history, and compare candidate changes against a measured baseline.",
+    capabilities: ["Judge calibration", "Exact word-piece history capture", "Live and offline quality checks"],
     mark: "S",
   },
 ];
@@ -116,13 +116,14 @@ function ProductPage({ id }: { id: string }) {
 const researchSurfaces = [
   {
     mark: "M",
-    category: "5 Courses · 43 Briefs",
-    title: "Course MML Studio",
+    category: "5 Courses · 47 Briefs",
+    title: "Plain-Language Course Studio",
     headline: "Everyday words first, formal proofs second.",
     description:
-      "Browse source-pinned 5-Rung Why-Ladder and 3-Layer MML briefs across CMU 11-768, Stanford CS146S, CS329A, CS329Z, and Google Cloud Advent of Agents.",
+      "Browse source-verified plain-language study briefs across CMU 11-768, Stanford CS146S, CS329A, CS329Z, and Google Cloud Advent of Agents.",
     href: "/library?tab=briefs",
-    cta: "Open Course MML Studio",
+    cta: "Open Plain-Language Course Studio",
+    ariaLabel: "Open Course MML Studio",
   },
   {
     mark: "A",
@@ -130,19 +131,21 @@ const researchSurfaces = [
     title: "3-Lens Frontier Atlas",
     headline: "Triangulate academia, frontier labs, and industry.",
     description:
-      "Inspect 95 SHA-256-pinned trends and 461 cross-course briefs mapped across the 6 Fundamental Limits with interactive Constellation filtering.",
+      "Inspect 95 source-verified trends and 461 cross-course briefs mapped across the 6 Fundamental Limits with interactive topic filtering.",
     href: "/library?tab=atlas",
     cta: "Open 3-Lens Frontier Atlas",
+    ariaLabel: "Open 3-Lens Frontier Atlas",
   },
   {
     mark: "L",
-    category: "5 Simulators · 10 Laws",
+    category: "10 Simulators · 36 Verified Labs",
     title: "Zero-GPU Lab Playground",
     headline: "Test the math before burning GPU hours.",
     description:
-      "Run deterministic client-side simulators for KV-cache prefill, Pass@k vs. Pass^k, Bayes verifier ceilings, async RL, and the MFL 5× rerun trap.",
+      "Run interactive browser simulators for saved prompt math, 5-in-a-row reliability, false-pass ceilings, parallel training queues, and stuck-retry loops.",
     href: "/library?tab=playground",
     cta: "Launch Lab Playground",
+    ariaLabel: "Launch Lab Playground",
   },
   {
     mark: "S",
@@ -150,9 +153,28 @@ const researchSurfaces = [
     title: "Sense-to-Silicon (/s2s)",
     headline: "Trace workload economics down to the hardware.",
     description:
-      "Inspect live scale models, latency and throughput envelopes, and verified runtime evidence directly from the platform API.",
+      "Inspect live scale models, speed and capacity limits, and verified runtime evidence directly from the live platform.",
     href: "/s2s",
     cta: "Open Sense-to-Silicon",
+    ariaLabel: "Open Sense-to-Silicon",
+  },
+];
+
+const startHereCards = [
+  {
+    step: "01 / THE BASICS",
+    title: "What an AI Agent is",
+    body: "An AI agent is software that reads a goal, uses real tools like code editors or databases, and completes multi-step work on its own—like a junior coworker who can actually click buttons, not just chat.",
+  },
+  {
+    step: "02 / THE PROBLEM",
+    title: "Why simple demos break on real work",
+    body: "An assistant that gets 90% of single steps right still fails more than half the time on a 10-step job. Without locked checks, it can guess, get stuck in retry loops, or change the wrong record silently.",
+  },
+  {
+    step: "03 / THE SOLUTION",
+    title: "How this platform solves it",
+    body: "Agent OS runs every tool call inside a locked box, pauses for human approval on risky actions, checks work against locked tests, and turns real outcomes into safer updates.",
   },
 ];
 
@@ -204,7 +226,29 @@ export function LandingPage() {
             <div className="flow-line" aria-hidden="true">↓</div>
             <div className="flow-card flow-review"><small>02 / SUPERVISE</small><strong>Human checkpoints</strong><span>Clarify · approve · inspect</span></div>
             <div className="flow-line" aria-hidden="true">↓</div>
-            <div className="flow-card flow-proof"><small>03 / VERIFY</small><strong>Reviewable evidence</strong><span>Trace · tests · lineage</span></div>
+            <div className="flow-card flow-proof"><small>03 / VERIFY</small><strong>Reviewable evidence</strong><span>Trace · tests · history</span></div>
+          </div>
+        </section>
+        <section className="start-here-section" id="start-here" aria-labelledby="start-here-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Start here · Zero AI background needed</p>
+              <h2 id="start-here-title">New to AI Agents? Start Here (No AI Background Needed)</h2>
+            </div>
+            <span>01 — 03</span>
+          </div>
+          <div className="start-here-grid">
+            {startHereCards.map((card) => (
+              <article className="start-here-card" key={card.step}>
+                <span className="start-here-step">{card.step}</span>
+                <h3>{card.title}</h3>
+                <p>{card.body}</p>
+              </article>
+            ))}
+          </div>
+          <div className="start-here-links">
+            <a className="button-link" href="/library?tab=whitepaper">Read the Plain-English Whitepaper →</a>
+            <a className="text-link" href="/library?tab=deck">View the 16-Slide Conference Deck →</a>
           </div>
         </section>
         <section className="product-section" id="products" aria-labelledby="products-title">
@@ -239,7 +283,7 @@ export function LandingPage() {
                 <h3>{item.title}</h3>
                 <p className="product-headline">{item.headline}</p>
                 <p>{item.description}</p>
-                <a href={item.href} aria-label={item.cta}>{item.cta} <span aria-hidden="true">↗</span></a>
+                <a href={item.href} aria-label={item.ariaLabel ?? item.cta}>{item.cta} <span aria-hidden="true">↗</span></a>
               </article>
             ))}
           </div>

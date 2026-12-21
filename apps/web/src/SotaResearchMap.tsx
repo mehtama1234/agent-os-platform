@@ -67,12 +67,12 @@ const FUNDAMENTAL_LIMITS: readonly SotaFundamentalLimit[] = [
 ] as const;
 
 const LIMIT_LABELS: Record<string, string> = {
-  information: "Information",
-  waiting_or_movement: "Waiting / Movement",
-  feedback_or_delay: "Feedback / Delay",
-  sample_support: "Sample Support",
-  boundary_constraint: "Boundary Constraint",
-  incentive_or_proxy_gap: "Incentive / Proxy Gap",
+  information: "Missing Facts",
+  waiting_or_movement: "Rework & Waiting",
+  feedback_or_delay: "Late Signal",
+  sample_support: "Narrow Tries",
+  boundary_constraint: "No Hard Wall",
+  incentive_or_proxy_gap: "Bad Grader Score",
 };
 
 const LIMIT_TAG_KIND: Record<string, StatusKind> = {
@@ -307,6 +307,17 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
           font-weight: 600;
           color: var(--ink, var(--text));
           line-height: 1.45;
+        }
+        .srm-plain-explainer {
+          margin: 0;
+          padding: 10px 14px;
+          border-radius: 8px;
+          border: 1px solid var(--line);
+          border-left: 3px solid var(--rust, var(--accent));
+          background: var(--sand);
+          font-size: 0.86rem;
+          line-height: 1.5;
+          color: var(--ink, var(--text));
         }
         .srm-honesty-badge {
           display: inline-flex;
@@ -746,13 +757,20 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
             <p className="srm-metrics-line">
               {pillars.length} Pillars · {totalSubtopics} Subtopics · {totalSubtopics} Open Research
               Problems · {totalApproaches} Solution Approaches · {FUNDAMENTAL_LIMITS.length}{" "}
-              Fundamental Limits
+              Hard Limits
             </p>
           </div>
           <div className="srm-honesty-badge" title="ADR-238 Evidence Boundary & Plain-Language Gate">
             <span>{evidenceClass} · 0 clichés · 0 circular words</span>
           </div>
         </div>
+        <p className="srm-plain-explainer">
+          <strong>No AI Background Needed:</strong> Each <strong>Pillar</strong> is a core job an
+          AI helper must handle, each <strong>Open Problem</strong> is a real-world failure
+          researchers are still solving, and each <strong>Hard Limit</strong> is the underlying
+          bottleneck (such as Missing Facts, Rework &amp; Waiting, or a Bad Grader Score) that
+          causes it.
+        </p>
       </header>
 
       {/* 2. Interactive Pillar Overview Grid */}
@@ -832,15 +850,15 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
         </div>
 
         <div className="srm-filter-group">
-          <span className="srm-filter-label">Fundamental Limit</span>
-          <div className="srm-pill-row" role="group" aria-label="Filter by Fundamental Limit">
+          <span className="srm-filter-label">Hard Limit</span>
+          <div className="srm-pill-row" role="group" aria-label="Filter by Hard Limit">
             <button
               type="button"
               className="srm-pill"
               aria-pressed={selectedLimit === "all"}
               onClick={() => setSelectedLimit("all")}
             >
-              All 6 Limits ({totalSubtopics})
+              All 6 Hard Limits ({totalSubtopics})
             </button>
             {FUNDAMENTAL_LIMITS.map((limit) => (
               <button

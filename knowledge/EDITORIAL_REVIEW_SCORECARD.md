@@ -13,9 +13,9 @@ Every reader-facing writeup and standalone presentation file is checked against 
 
 | File | Category | Avg Words / Sentence | Raw Labels | Jargon | Analogies | Clichés | Status |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| `knowledge/cmu-11768/CONFERENCE_DECK.md` | Flagship Writeup | 14.9 | 0 | 0 | 0 | 0 | **PASS** |
+| `knowledge/cmu-11768/CONFERENCE_DECK.md` | Flagship Writeup | 15.4 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/LECTURES_AND_ASSIGNMENTS.md` | Flagship Writeup | 21.9 | 0 | 0 | 0 | 0 | **PASS** |
-| `knowledge/cmu-11768/WHITEPAPER.md` | Flagship Writeup | 15.4 | 0 | 0 | 0 | 0 | **PASS** |
+| `knowledge/cmu-11768/WHITEPAPER.md` | Flagship Writeup | 16.1 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/deep-surveys/agent-evals-sandboxing-and-monitoring.md` | Deep Survey | 25.7 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/deep-surveys/assignment-1-harness-compaction-and-chess-ab.md` | Deep Survey | 21.6 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/deep-surveys/assignment-2-vlm-validator-and-harbor-evals.md` | Deep Survey | 26.9 | 0 | 0 | 0 | 0 | **PASS** |
@@ -78,5 +78,5 @@ Every reader-facing writeup and standalone presentation file is checked against 
 | `knowledge/stanford-cs329z/mml/07-four-tuple-evals-pass-k-and-autometrics.md` | Plain-Language Brief | 16.4 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/stanford-cs329z/mml/08-contextual-privacy-coding-and-proactive-agents.md` | Plain-Language Brief | 18.8 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/stanford-cs329z/papers/cs329z-38-paper-matrix.md` | Paper Synthesis | 21.8 | 0 | 0 | 0 | 0 | **PASS** |
-| `apps/web/public/exports/cmu-11768-conference-deck.html` | Standalone HTML Export | 11.3 | 0 | 0 | 0 | 0 | **PASS** |
-| `apps/web/public/exports/cmu-11768-whitepaper.html` | Standalone HTML Export | 14.7 | 0 | 0 | 0 | 0 | **PASS** |
+| `apps/web/public/exports/cmu-11768-conference-deck.html` | Standalone HTML Export | 11.7 | 0 | 0 | 0 | 0 | **PASS** |
+| `apps/web/public/exports/cmu-11768-whitepaper.html` | Standalone HTML Export | 15.2 | 0 | 0 | 0 | 0 | **PASS** |

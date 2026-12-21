@@ -138,24 +138,53 @@ const PLANES = [
   {
     id: "Plane 1",
     label: "Plane 1 · Execution & Security",
-    summary: "Sandboxes, least-privilege proxies, context prefixes & tool boundaries.",
+    summary: "Safe isolated workspaces, strict permission checks, steady starting instructions, and clear tool limits.",
   },
   {
     id: "Plane 2",
     label: "Plane 2 · Verification & Evals",
-    summary: "Macro-MCC judges, Pass^k gates, retrieval grounding & verifier cages.",
+    summary: "Balanced grading checks, repeat-run reliability gates, source-backed lookup, and automatic rule-checkers.",
   },
   {
     id: "Plane 3",
     label: "Plane 3 · Self-Improving Flywheel",
-    summary: "TITO token logging, GEPA reflective evolution & active trajectory curation.",
+    summary: "Exact step-by-step record keeping, trace-guided self-editing, and careful selection of verified training examples.",
   },
   {
     id: "Plane 4",
     label: "Plane 4 · Trust & Human Control",
-    summary: "Approval diffs, contextual integrity egress & mixed-initiative interrupts.",
+    summary: "Clear before-and-after change previews, privacy-aware outgoing data checks, and smart human handoffs.",
   },
 ] as const;
+
+const COURSE_PLAIN_FOCUS: Record<string, string> = {
+  "cmu-11768": "Layers 1–3 · Safe workspaces, automated grading, and trial-and-error learning",
+  "stanford-cs146s": "Layers 1 & 4 · Automated software teams and standard tool connectors",
+  "stanford-cs329a": "Layers 2 & 3 · Step-by-step checking and automatic rule-checkers",
+  "stanford-cs329z": "Layers 1–4 · Agent wrappers, trace-guided self-editing, four-part scorecards, and privacy",
+  "google-advent-of-agents": "Layers 1–4 · Agent toolkits, web tool bridges, agent-to-agent handoffs, and layered testing",
+};
+
+function plainizeCopy(text: string): string {
+  return text
+    .replace(/\bKV-cache\b/gi, "saved prompt memory")
+    .replace(/\bMacro-MCC\b/gi, "balanced pass/fail score")
+    .replace(/\bPass@k\b/gi, "lucky-try success rate")
+    .replace(/\bPass\^k\b/gi, "repeat-run reliability")
+    .replace(/\bRLVR\b/g, "checked trial-and-error learning")
+    .replace(/\bGRPO\b/g, "group-compared learning")
+    .replace(/\bTITO\b/g, "exact step-code logging")
+    .replace(/\bVLM\b/g, "image-reading AI")
+    .replace(/\bSFT\b/g, "example-based practice")
+    .replace(/\bHybrid RAG\b/gi, "combined keyword and meaning lookup")
+    .replace(/\bRAG\b/g, "source-backed lookup")
+    .replace(/\bWebMCP\b/g, "web tool bridges")
+    .replace(/\bMCP\b/g, "standard tool connector")
+    .replace(/\bA2A\b/g, "agent-to-agent handoff")
+    .replace(/\bADK\b/g, "agent developer toolkit")
+    .replace(/\bMML\b/g, "plain-language");
+}
+
 
 const FUNDAMENTAL_LIMITS = [
   "information",
@@ -461,6 +490,42 @@ const STUDIO_STYLES = `
   color: var(--sub);
   max-width: 78ch;
   line-height: 1.5;
+}
+.kl-orient {
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.kl-orient-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.kl-orient-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 18px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--sub);
+}
+.kl-orient-list li strong {
+  color: var(--text);
+}
+@media (max-width: 820px) {
+  .kl-orient-list {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }
 .kl-tag-row {
   display: flex;
@@ -1107,12 +1172,13 @@ export function KnowledgeLibrary() {
               <h1>First-Principles Agent Engineering Library</h1>
               <p className="kl-hero-summary">
                 {knowledgeIndex.courses.length} Courses · {knowledgeIndex.total_packets} Validated
-                MML Briefs · {knowledgeIndex.total_labs} Zero-GPU Labs
+                Plain-Language Briefs · {knowledgeIndex.total_labs} Zero-GPU Labs
               </p>
               <p className="kl-hero-sub">
-                Source-pinned 5-Rung Why-Ladder and 3-Layer Mental-Model-Lab (MML) briefs
-                distilled across CMU 11-768, Stanford CS146S / CS329A / CS329Z, and Google Cloud
-                Advent of Agents—mapped directly to the 4-Plane Agent OS substrate.
+                Source-backed plain-language briefs, 5-step causal explanations, and browser-ready
+                verification labs distilled from five university and industry courses (CMU 11-768,
+                Stanford CS146S / CS329A / CS329Z, and Google Cloud Advent of Agents)—organized
+                across the four operating layers of a reliable AI agent system.
               </p>
             </div>
             <div className="kl-tag-row">
@@ -1129,6 +1195,33 @@ export function KnowledgeLibrary() {
             schema: {knowledgeIndex.schema_version} · index_sha256:{" "}
             {knowledgeIndex.index_sha256.slice(0, 16)}…
           </div>
+        </section>
+
+        {/* Zero-Assumption Orientation Bar */}
+        <section
+          className="kl-orient"
+          aria-label="New Here? How to Read This Library (No AI Background Needed)"
+        >
+          <p className="kl-orient-title">
+            New Here? How to Read This Library (No AI Background Needed)
+          </p>
+          <ul className="kl-orient-list">
+            <li>
+              <strong>Plain-Language Briefs:</strong> Short concept guides that explain every idea
+              in everyday words, real-world analogies, and a 5-step &ldquo;Why?&rdquo; chain before
+              introducing technical terms.
+            </li>
+            <li>
+              <strong>16-Slide Deck &amp; Whitepaper:</strong> A complete visual story and written
+              guide showing how AI helpers evolve from fragile chat prompts into checked,
+              trustworthy software systems.
+            </li>
+            <li>
+              <strong>Interactive Simulators:</strong> Hands-on browser experiments (no special
+              hardware required) where you adjust sliders and watch why AI helpers succeed or break
+              in real time.
+            </li>
+          </ul>
         </section>
 
         {/* 5-Course Bespoke 2.5D Coffee-Cream Visual Atlas */}
@@ -1166,7 +1259,9 @@ export function KnowledgeLibrary() {
                   <div className="kl-course-body">
                     <span className="kl-course-term">{course.term}</span>
                     <span className="kl-course-name">{course.name}</span>
-                    <span className="kl-course-focus">{course.plane_focus}</span>
+                    <span className="kl-course-focus">
+                      {COURSE_PLAIN_FOCUS[course.slug] ?? plainizeCopy(course.plane_focus)}
+                    </span>
                     <span className="kl-course-counts">
                       {course.packet_count} briefs · {course.lab_count} labs
                     </span>
@@ -1227,7 +1322,7 @@ export function KnowledgeLibrary() {
             className="kl-tab"
             onClick={() => setStudioTab("briefs")}
           >
-            MML Briefs ({knowledgeIndex.total_packets})
+            Plain-Language Briefs ({knowledgeIndex.total_packets})
           </button>
           <button
             type="button"
@@ -1407,7 +1502,7 @@ export function KnowledgeLibrary() {
               <div className="kl-card">
                 <p style={{ margin: 0, color: "var(--sub)" }}>
                   No concept briefs match the current filter combination. Clear filters to view
-                  all {knowledgeIndex.total_packets} MML briefs.
+                  all {knowledgeIndex.total_packets} plain-language briefs.
                 </p>
               </div>
             ) : (
@@ -1689,10 +1784,10 @@ export function KnowledgeLibrary() {
                       </StatusTag>
                       <span className="kl-mono">{lab.lab_id}</span>
                     </div>
-                    <h3>{lab.topic}</h3>
+                    <h3>{plainizeCopy(lab.topic)}</h3>
                     <div className="kl-mono">{lab.course_name}</div>
                     <p style={{ margin: 0, fontSize: "0.88rem", lineHeight: 1.5 }}>
-                      {lab.takeaway}
+                      {plainizeCopy(lab.takeaway)}
                     </p>
                     {metricEntries.length > 0 && (
                       <div className="kl-metrics-grid">
@@ -1727,8 +1822,8 @@ export function KnowledgeLibrary() {
               <h2>Durable Laws ({durableLawsData.durable_law.length})</h2>
               {durableLawsData.durable_law.map((item) => (
                 <div key={item.title} className="kl-law-item">
-                  <strong>{item.title}</strong>
-                  <p>{item.detail}</p>
+                  <strong>{plainizeCopy(item.title)}</strong>
+                  <p>{plainizeCopy(item.detail)}</p>
                 </div>
               ))}
             </div>
@@ -1740,8 +1835,8 @@ export function KnowledgeLibrary() {
               <h2>Active Systems Moats ({durableLawsData.active_systems_moat.length})</h2>
               {durableLawsData.active_systems_moat.map((item) => (
                 <div key={item.title} className="kl-law-item">
-                  <strong>{item.title}</strong>
-                  <p>{item.detail}</p>
+                  <strong>{plainizeCopy(item.title)}</strong>
+                  <p>{plainizeCopy(item.detail)}</p>
                 </div>
               ))}
             </div>
@@ -1755,8 +1850,8 @@ export function KnowledgeLibrary() {
               </h2>
               {durableLawsData.temporary_harness_patch.map((item) => (
                 <div key={item.title} className="kl-law-item">
-                  <strong>{item.title}</strong>
-                  <p>{item.detail}</p>
+                  <strong>{plainizeCopy(item.title)}</strong>
+                  <p>{plainizeCopy(item.detail)}</p>
                 </div>
               ))}
             </div>

@@ -82,6 +82,39 @@ const LIMIT_TAG_KIND: Record<string, StatusKind> = {
   feedback_or_delay: "reading",
 };
 
+const LIMIT_LABELS: Record<string, string> = {
+  information: "Missing Facts",
+  waiting_or_movement: "Rework & Waiting",
+  feedback_or_delay: "Late Signal",
+  sample_support: "Narrow Tries",
+  boundary_constraint: "No Hard Wall",
+  incentive_or_proxy_gap: "Bad Grader Score",
+};
+
+function formatHardLimit(limit: string): string {
+  return LIMIT_LABELS[limit] ?? limit.replace(/_/g, " ");
+}
+
+function plainizeCmuCopy(text: string): string {
+  return text
+    .replace(/\bKV-cache\b/gi, "saved prompt memory")
+    .replace(/\bMacro-MCC\b/gi, "balanced pass/fail score")
+    .replace(/\bPass@k\b/gi, "lucky-try success rate")
+    .replace(/\bPass\^k\b/gi, "repeat-run reliability")
+    .replace(/\bgroup-baseline GRPO\b/g, "group-compared trial-and-error learning")
+    .replace(/\bstaleness-corrected GRPO\b/g, "delay-adjusted group learning")
+    .replace(/\bGRPO\b/g, "group-compared learning")
+    .replace(/\bRLVR\b/g, "checked trial-and-error learning")
+    .replace(/\bTITO\b/g, "exact step-code logging")
+    .replace(/\bVLM\b/g, "image-reading AI")
+    .replace(/\bSupervised Fine-Tuning \(SFT\)/g, "Example-Based Practice (Supervised Fine-Tuning)")
+    .replace(/\bSFT\b/g, "example-based practice")
+    .replace(/\bRL\b/g, "trial-and-error learning")
+    .replace(/\bLLMs\b/g, "AI models")
+    .replace(/\bLLM\b/g, "AI model")
+    .replace(/\bMML\b/g, "plain-language");
+}
+
 function DeepWhyDrawer({
   itemKey,
   expanded,
@@ -123,7 +156,7 @@ function DeepWhyDrawer({
             <figure className="cmu-deepwhy-fig">
               <img
                 src={illustrationAsset}
-                alt={`2.5D coffee-cream architectural illustration for ${title}`}
+                alt={`2.5D coffee-cream architectural illustration for ${plainizeCmuCopy(title)}`}
                 loading="lazy"
               />
             </figure>
@@ -132,32 +165,32 @@ function DeepWhyDrawer({
             {whyProblem ? (
               <div className="cmu-deepwhy-cell">
                 <strong>Why It Is a Problem</strong>
-                <p>{whyProblem}</p>
+                <p>{plainizeCmuCopy(whyProblem)}</p>
               </div>
             ) : null}
             {whyChallenging ? (
               <div className="cmu-deepwhy-cell">
                 <strong>Why It Is Challenging</strong>
-                <p>{whyChallenging}</p>
+                <p>{plainizeCmuCopy(whyChallenging)}</p>
               </div>
             ) : null}
             {whyWorks ? (
               <div className="cmu-deepwhy-cell cmu-deepwhy-cell-works">
                 <strong>Why It Works</strong>
-                <p>{whyWorks}</p>
+                <p>{plainizeCmuCopy(whyWorks)}</p>
               </div>
             ) : null}
           </div>
           {fiveWhys && fiveWhys.length > 0 ? (
             <ol className="cmu-five-whys-list">
               {fiveWhys.map((step, idx) => (
-                <li key={idx}>{step}</li>
+                <li key={idx}>{plainizeCmuCopy(step)}</li>
               ))}
             </ol>
           ) : null}
           {everydayPicture ? (
             <p className="cmu-everyday-pic">
-              <strong>Everyday Picture:</strong> {everydayPicture}
+              <strong>Everyday Picture:</strong> {plainizeCmuCopy(everydayPicture)}
             </p>
           ) : null}
         </div>
@@ -240,7 +273,8 @@ export function CmuCurriculumHub({
               cmu-agents.com/#/assignments
             </a>{" "}
             and all {lectures.length} technical lectures rewritten in plain everyday words with
-            5-step causal chains, custom 2.5D coffee-cream illustrations, and 12 validated MML briefs.
+            5-step causal chains, custom 2.5D coffee-cream illustrations, and 12 validated
+            plain-language briefs.
           </p>
           <div className="cmu-hero-actions">
             {onJumpToWhitepaper ? (
@@ -278,6 +312,18 @@ export function CmuCurriculumHub({
         </div>
       </div>
 
+      {/* Zero-Assumption Course Overview Banner */}
+      <div className="cmu-plain-banner" role="note" aria-label="What This Course Covers (In Plain English)">
+        <p className="cmu-plain-banner-title">What This Course Covers (In Plain English)</p>
+        <p className="cmu-plain-banner-body">
+          This graduate course teaches how to turn a basic text-predicting AI into a dependable
+          software helper that can write code, inspect charts, check its own work, and learn from
+          trial-and-error practice. Every assignment and lecture below is broken down into plain
+          everyday language with a 5-step &ldquo;Why?&rdquo; chain so you can follow the core
+          engineering ideas with zero prior AI background.
+        </p>
+      </div>
+
       {/* Assignments Grid */}
       <div className="cmu-section-block">
         <div className="cmu-section-head">
@@ -290,15 +336,15 @@ export function CmuCurriculumHub({
                 <span className="cmu-weight-badge">{asgn.weight_pct}% Grade</span>
                 <span className="cmu-plane-badge">{asgn.plane}</span>
                 <StatusTag kind={LIMIT_TAG_KIND[asgn.fundamental_limit] ?? "public"}>
-                  {asgn.fundamental_limit.replace(/_/g, " ")}
+                  {formatHardLimit(asgn.fundamental_limit)}
                 </StatusTag>
               </div>
-              <h4 className="cmu-card-title">{asgn.title}</h4>
+              <h4 className="cmu-card-title">{plainizeCmuCopy(asgn.title)}</h4>
               <p className="cmu-card-due">Due: {asgn.due_date}</p>
-              <p className="cmu-card-summary">{asgn.summary}</p>
+              <p className="cmu-card-summary">{plainizeCmuCopy(asgn.summary)}</p>
               <ul className="cmu-deliverables-list">
                 {asgn.deliverables.map((item, idx) => (
-                  <li key={idx}>{item}</li>
+                  <li key={idx}>{plainizeCmuCopy(item)}</li>
                 ))}
               </ul>
               <DeepWhyDrawer
@@ -398,17 +444,19 @@ export function CmuCurriculumHub({
                 </span>
                 <span className="cmu-plane-badge">{lec.plane}</span>
                 <StatusTag kind={LIMIT_TAG_KIND[lec.fundamental_limit] ?? "public"}>
-                  {lec.fundamental_limit.replace(/_/g, " ")}
+                  {formatHardLimit(lec.fundamental_limit)}
                 </StatusTag>
               </div>
-              <h4 className="cmu-lecture-title">{lec.title}</h4>
+              <h4 className="cmu-lecture-title">{plainizeCmuCopy(lec.title)}</h4>
               <p className="cmu-lecture-byline">
                 {lec.module} · {lec.lecturer}
               </p>
               <p className="cmu-lecture-why">
-                <strong>Deep Why:</strong> {lec.deep_why_question}
+                <strong>Deep Why:</strong> {plainizeCmuCopy(lec.deep_why_question)}
               </p>
-              <p className="cmu-lecture-takeaway">{lec.first_principles_takeaway}</p>
+              <p className="cmu-lecture-takeaway">
+                {plainizeCmuCopy(lec.first_principles_takeaway)}
+              </p>
               <DeepWhyDrawer
                 itemKey={`lec-${lec.code}`}
                 expanded={Boolean(expandedKeys[`lec-${lec.code}`])}
@@ -449,7 +497,7 @@ export function CmuCurriculumHub({
                   className="cmu-ghost-btn"
                   onClick={() => onOpenMmlBrief(lec.mml_slug)}
                 >
-                  MML Brief &rarr;
+                  Plain-Language Brief &rarr;
                 </button>
               </div>
             </article>
@@ -473,6 +521,29 @@ export function CmuCurriculumHub({
           border: 1px solid var(--line, #dcd3c4);
           border-radius: 12px;
           background: var(--paper, #faf6f0);
+        }
+        .cmu-plain-banner {
+          padding: 1rem 1.25rem;
+          border: 1px solid var(--line, #dcd3c4);
+          border-left: 4px solid var(--rust, #b84a27);
+          border-radius: 10px;
+          background: var(--sand, #efe6d8);
+          display: flex;
+          flex-direction: column;
+          gap: 0.35rem;
+        }
+        .cmu-plain-banner-title {
+          margin: 0;
+          font-size: 0.88rem;
+          font-weight: 700;
+          color: var(--ink, #1e1815);
+        }
+        .cmu-plain-banner-body {
+          margin: 0;
+          font-size: 0.88rem;
+          line-height: 1.5;
+          color: var(--sub, #5a4d44);
+          max-width: 82ch;
         }
         .cmu-hub-intro {
           display: flex;

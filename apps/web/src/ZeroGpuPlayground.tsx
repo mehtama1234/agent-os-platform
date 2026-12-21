@@ -18,90 +18,133 @@ interface SimulatorTabDef {
   id: SimulatorTabId;
   label: string;
   shortLabel: string;
+  ariaLabel: string;
   limit: string;
+  limitLabel: string;
   summary: string;
+  plainEnglish: string;
 }
 
 const SIMULATOR_TABS: readonly SimulatorTabDef[] = [
   {
     id: "sim-kv-cache",
-    label: "Quadratic Prefill & KV-Cache",
-    shortLabel: "KV-Cache Prefill",
+    label: "Saved Prompt Math vs. Re-Reading",
+    shortLabel: "Saved Prompt Math",
+    ariaLabel: "Saved Prompt Math vs. Re-Reading",
     limit: "waiting_or_movement",
+    limitLabel: "Waiting / Movement",
     summary:
-      "Compare quadratic re-prefill when line 1 mutates against linear append-only KV-cache reuse across multi-turn agent loops.",
+      "Compare re-reading the entire conversation whenever line 1 changes against reusing saved prompt math across multi-turn chats.",
+    plainEnglish:
+      "The sliders set how many back-and-forth turns an AI assistant takes and how long its starting instructions are. Toggle 'Edit Line 1 Every Turn' and watch the orange cost curve bend sharply upward because one tiny edit at the top forces the computer to re-read the entire history from scratch.",
   },
   {
     id: "sim-pass-k",
-    label: "Pass@k vs. Pass^k Reliability",
-    shortLabel: "Pass@k vs Pass^k",
+    label: "1 Lucky Win vs. Wins in a Row",
+    shortLabel: "1 Lucky Win vs. Streak",
+    ariaLabel: "1 Lucky Win vs. Wins in a Row (Pass@k vs. Pass^k)",
     limit: "sample_support",
+    limitLabel: "Sample Support",
     summary:
-      "Contrast optimistic best-of-k capability (Pass@k) against compounding multi-step reliability (Pass^k) over horizon k.",
+      "Contrast getting at least one lucky win in k tries against needing every single step to succeed in a row.",
+    plainEnglish:
+      "Move the first slider to set how often an AI gets one step right, and the second to set how many steps a job takes. Notice how the chance of at least one lucky win climbs toward 100%, while getting every step right in a row plunges downward.",
   },
   {
     id: "sim-bayes-verifier",
-    label: "Bayes Verifier Ceiling",
-    shortLabel: "Bayes Verifier",
+    label: "Noisy Grader Ceiling",
+    shortLabel: "Noisy Grader Ceiling",
+    ariaLabel: "Noisy Grader Ceiling (Bayes Verifier)",
     limit: "information",
+    limitLabel: "Information",
     summary:
-      "Visualize how a non-zero judge false-positive rate creates a hard Bayes posterior precision ceiling regardless of sample budget N.",
+      "See how an automated grader that sometimes approves wrong answers creates a hard accuracy ceiling no matter how many extra attempts you try.",
+    plainEnglish:
+      "Set how often the AI guesses right on its own, how often an automated grader mistakenly approves a wrong answer, and how many extra tries you buy. Watch the dark line flatten below the dashed ceiling—buying more tries never fixes a grader that lets wrong answers slip through.",
   },
   {
     id: "sim-async-rl",
-    label: "Async Bounded-Staleness RL",
-    shortLabel: "Async RL",
+    label: "Parallel Training Queue",
+    shortLabel: "Parallel Training Queue",
+    ariaLabel: "Parallel Training Queue (Async Bounded-Staleness)",
     limit: "feedback_or_delay",
+    limitLabel: "Feedback / Delay",
     summary:
-      "Compare synchronous barrier GPU utilization under straggler skew against buffered bounded-staleness producer-consumer RL.",
+      "Compare making every worker wait for the slowest task against a parallel training queue that keeps machines busy.",
+    plainEnglish:
+      "Set how many worker machines run practice tasks and how much slower the slowest task is compared to the average. Drag the slow-task slider right and notice how waiting for everyone to finish together leaves most machines idle, while a parallel queue keeps over 90% busy.",
   },
   {
     id: "sim-mfl-pivot-trap",
-    label: "5× Rerun Trap vs. Forced-Pivot (MFL)",
+    label: "5× Rerun Trap vs. Fresh-Start Pivot",
     shortLabel: "5× Rerun Trap",
+    ariaLabel: "5× Rerun Trap vs. Fresh-Start Pivot",
     limit: "sample_support",
+    limitLabel: "Sample Support",
     summary:
-      "Grounded in Mini-Frontier-Lab (arXiv:2612.17333v1): compare unchecked 5:1 local-tweak hill-climbing (<50% Frontier gap closed) against ADR-265 fresh-context forced-pivot governing.",
+      "Compare a Stuck-Retry Loop that repeats small tweaks 5 times as often as it changes ideas against forcing a clean restart after a short patience limit.",
+    plainEnglish:
+      "Set how many small repeat tweaks an AI tries before changing direction, how strict the fresh-start limit is, and the total attempts budget. Notice how repeating tiny tweaks gets stuck in a rut, while forcing a clean restart climbs much higher.",
   },
   {
     id: "sim-swarm-topology",
-    label: "Single-Writer vs. Parallel Swarm (ADR-266)",
-    shortLabel: "Swarm Topology",
+    label: "One Editor vs. Many Competing Editors",
+    shortLabel: "One Editor vs. Swarm",
+    ariaLabel: "One Editor vs. Many Competing Editors (Single-Writer vs. Parallel Swarm)",
     limit: "information",
+    limitLabel: "Information",
     summary:
-      "Grounded in Cognition (Don't Build Multi-Agents / What's Actually Working), Anthropic (Multi-Agent Research System), and ADR-266 SingleWriterTopologyGuard: contrast parallel-writer assumption collisions against serialized single-writer execution with parallel read-only scouts.",
+      "Compare multiple AI helpers editing shared files at the same time against one main editor supported by parallel read-only scouts.",
+    plainEnglish:
+      "Set how many AI helpers work at once and how tightly their edits depend on the same shared files. Watch the orange line drop as competing editors overwrite each other's assumptions, while one main editor with read-only scouts stays reliable.",
   },
   {
     id: "sim-harbor-mutants",
-    label: "Harbor Mutation & Macro-MCC Verifier Lab (CMU A2)",
-    shortLabel: "Harbor Mutants",
+    label: "Automated Test Traps & Visual Blindspots",
+    shortLabel: "Test Traps & Blindspots",
+    ariaLabel: "Automated Test Traps & Visual Blindspots (Harbor Mutation)",
     limit: "incentive_or_proxy_gap",
+    limitLabel: "Incentive / Proxy Gap",
     summary:
-      "Grounded in CMU 11-768 Assignment 2: test deterministic Harbor verifiers against forgery, hardcoded, sum_crates, and illegible mutants alongside a calibrated VLM Macro-MCC judge.",
+      "Test code-only checkers against four fake broken submissions alongside a visual image checker scored with a Balanced 4-Category Grader Score.",
+    plainEnglish:
+      "Toggle four fake broken submissions on or off and adjust how noisy the visual image checker is. Notice that code-only tests catch faked numbers but score an unreadable overlapping chart as 100% passing unless a visual checker is paired with them.",
   },
   {
     id: "sim-chess-observation-ab",
-    label: "Chess Observation A/B & Context Compaction Lab (CMU A1)",
-    shortLabel: "Chess A/B & Compact",
+    label: "Chess Legal-Move Hints & Memory Trim",
+    shortLabel: "Chess Hints & Trim",
+    ariaLabel: "Chess Legal-Move Hints & Memory Trim (Chess Observation)",
     limit: "waiting_or_movement",
+    limitLabel: "Waiting / Movement",
     summary:
-      "Grounded in CMU 11-768 Assignment 1: compare Board-Only against Board + Legal Moves observations across DeepSeek-V4-Flash and GPT-OSS under threshold-triggered prefix compaction.",
+      "Compare showing only the chess board against also listing legal moves, while trimming old turns once the conversation passes a length limit.",
+    plainEnglish:
+      "Switch between showing only the chess board versus also listing legal moves, and slide the memory trim limit up or down. Notice how listing legal moves slashes illegal-move retries, and summarizing old turns keeps total reading costs low.",
   },
   {
     id: "sim-prm-vs-orm",
-    label: "PRM Process Supervision vs. ORM Credit Assignment (CS329A)",
-    shortLabel: "PRM vs ORM",
+    label: "Step-by-Step Checker vs. Final-Answer Checker",
+    shortLabel: "Step vs. Final Checker",
+    ariaLabel: "Step-by-Step Checker vs. Final-Answer Checker (PRM Process Supervision)",
     limit: "feedback_or_delay",
+    limitLabel: "Feedback / Delay",
     summary:
-      "Grounded in Stanford CS329A: contrast Outcome-Only (ORM) final-answer grading against Process Reward Model (PRM) step checks that prune faulty chains early and cut false credit.",
+      "Compare grading only the final answer against checking each step along the way so broken reasoning stops early.",
+    plainEnglish:
+      "Set how many steps a problem takes, how likely each step is to contain a mistake, and how reliably a step checker spots errors. Notice how checking each step stops broken work early—saving compute and blocking lucky wrong reasoning from getting credit.",
   },
   {
     id: "sim-repo-map-diff-budget",
-    label: "Repo-Map Context & Human Diff Comprehension Budget (CS146S)",
-    shortLabel: "Repo-Map & Diff",
+    label: "Code Index Map & Small Review Diffs",
+    shortLabel: "Code Map & Diffs",
+    ariaLabel: "Code Index Map & Small Review Diffs (Repo-Map Context)",
     limit: "waiting_or_movement",
+    limitLabel: "Waiting / Movement",
     summary:
-      "Grounded in Stanford CS146S: compare whole-repository prompt dumps against AST symbol Repo-Maps and monolithic pull requests against stacked <=250-line diffs.",
+      "Compare sending every file in a project against a compact code outline, and giant code reviews against small under-250-line batches.",
+    plainEnglish:
+      "Set how many files are in a software project and how many lines changed in a review. Watch how sending a compact code outline cuts reading cost dramatically, and how splitting big changes into small under-250-line batches keeps human reviewers catching bugs.",
   },
 ];
 
@@ -367,7 +410,37 @@ const PLAYGROUND_STYLES = `
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--ink);
 }
+.zgp-plain-box {
+  grid-column: 1 / -1;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: var(--sand, var(--bg));
+  color: var(--ink);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.zgp-plain-box-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
 `;
+
+function PlainEnglishBox({ text }: { text: string }) {
+  return (
+    <div className="zgp-plain-box" role="note" aria-label="In Plain English (No Background Needed)">
+      <span className="zgp-plain-box-label">In Plain English (No Background Needed)</span>
+      <span>{text}</span>
+    </div>
+  );
+}
 
 function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
@@ -1027,13 +1100,14 @@ export function ZeroGpuPlayground() {
 
       <header className="zgp-header">
         <div className="zgp-title-group">
-          <h2 className="zgp-title">Zero-GPU Interactive Systems Playground</h2>
+          <h2 className="zgp-title">Interactive Systems Playground (Runs in Your Browser)</h2>
           <p className="zgp-subtitle">
-            Deterministic browser-native simulators mirroring the repository&apos;s Python Zero-GPU
-            verification labs. Adjust parameters to inspect causal mechanisms directly.
+            Ten hands-on simulators that run right in your browser with no special hardware needed.
+            Drag any slider to see how everyday design choices change AI reliability, speed, and
+            cost.
           </p>
         </div>
-        <StatusTag kind="illustrative">Deterministic Client Model</StatusTag>
+        <StatusTag kind="illustrative">Interactive Math Model</StatusTag>
       </header>
 
       <div className="zgp-tablist" role="tablist" aria-label="Zero-GPU Simulators">
@@ -1045,19 +1119,20 @@ export function ZeroGpuPlayground() {
               id={`tab-${tab.id}`}
               type="button"
               role="tab"
+              aria-label={tab.ariaLabel}
               aria-selected={selected}
               aria-controls={tab.id}
               className="zgp-tab"
               onClick={() => setActiveTab(tab.id)}
             >
               <span>{tab.label}</span>
-              <span className="zgp-tab-limit">{tab.limit}</span>
+              <span className="zgp-tab-limit">{tab.limitLabel}</span>
             </button>
           );
         })}
       </div>
 
-      {/* TAB 1: Quadratic Prefill & KV-Cache */}
+      {/* TAB 1: Saved Prompt Math vs. Re-Reading */}
       {activeTab === "sim-kv-cache" && (
         <div
           id="sim-kv-cache"
@@ -1065,10 +1140,11 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-kv-cache"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="kv-turns-slider">Turns (T)</label>
+                <label htmlFor="kv-turns-slider">Conversation Turns</label>
                 <span className="zgp-value">{turns} turns</span>
               </div>
               <input
@@ -1083,15 +1159,15 @@ export function ZeroGpuPlayground() {
               />
               <div className="zgp-range-bounds">
                 <span>2</span>
-                <span>+{TURN_DELTA_TOKENS} tok/turn</span>
+                <span>+{TURN_DELTA_TOKENS} word pieces/turn</span>
                 <span>30</span>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="kv-prefix-slider">Prefix Tokens (P)</label>
-                <span className="zgp-value">{prefixTokens.toLocaleString()} tok</span>
+                <label htmlFor="kv-prefix-slider">Starting Instructions Length</label>
+                <span className="zgp-value">{prefixTokens.toLocaleString()} word pieces</span>
               </div>
               <input
                 id="kv-prefix-slider"
@@ -1111,9 +1187,9 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <span>Prefix Discipline</span>
+                <span>Top-of-Prompt Rule</span>
                 <StatusTag kind={mutatePrefix ? "proposal" : "public"}>
-                  {mutatePrefix ? "Cache Invalidated" : "KV Cache Hit"}
+                  {mutatePrefix ? "Saved Math Wiped" : "Saved Math Reused"}
                 </StatusTag>
               </div>
               <div className="zgp-toggle-row" role="group" aria-label="Prefix Cache Mode">
@@ -1123,7 +1199,7 @@ export function ZeroGpuPlayground() {
                   aria-pressed={!mutatePrefix}
                   onClick={() => setMutatePrefix(false)}
                 >
-                  Append-Only Prefix
+                  Keep Top Frozen (Add to End)
                 </Button>
                 <Button
                   size="sm"
@@ -1131,28 +1207,28 @@ export function ZeroGpuPlayground() {
                   aria-pressed={mutatePrefix}
                   onClick={() => setMutatePrefix(true)}
                 >
-                  Mutate Line-1 Prefix
+                  Edit Line 1 Every Turn
                 </Button>
               </div>
             </div>
 
             <div className="zgp-metrics">
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Cached-Token Savings</span>
+                <span className="zgp-metric-label">Saved Prompt Math</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {formatPct(kvData.liveSavingsRatio, 1)}
                 </span>
                 <span className="zgp-metric-note">
                   {mutatePrefix
-                    ? `Lost ${formatPct(kvData.potentialSavingsRatio, 1)} potential cache reuse`
-                    : `${formatTokens(kvData.uncachedTotal - kvData.cachedTotal)} tokens skipped`}
+                    ? `Lost ${formatPct(kvData.potentialSavingsRatio, 1)} possible reuse`
+                    : `${formatTokens(kvData.uncachedTotal - kvData.cachedTotal)} word pieces skipped`}
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Active Prefill</span>
+                <span className="zgp-metric-label">Total Word Pieces Read</span>
                 <span className="zgp-metric-value">{formatTokens(kvData.activeTotal)}</span>
                 <span className="zgp-metric-note">
-                  Uncached: {formatTokens(kvData.uncachedTotal)} · Cached:{" "}
+                  Re-read all: {formatTokens(kvData.uncachedTotal)} · Reused:{" "}
                   {formatTokens(kvData.cachedTotal)}
                 </span>
               </div>
@@ -1162,16 +1238,16 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                Cumulative Prefill Tokens: Quadratic Uncached vs. Linear Cached
+                Total Word Pieces Read: Re-Reading Everything vs. Reusing Saved Prompt Math
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--accent)" }} />
-                  Uncached / Mutated Line-1 (O(T²))
+                  Re-Reading Everything (Line 1 Edited)
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink)" }} />
-                  Append-Only Cached (O(T))
+                  Reusing Saved Prompt Math (Top Frozen)
                 </span>
               </div>
             </div>
@@ -1184,14 +1260,14 @@ export function ZeroGpuPlayground() {
             </div>
             <p className="zgp-callout">
               {mutatePrefix
-                ? `Mutating a timestamp or dynamic tool counter on line 1 forces full re-prefill of ${formatTokens(kvData.uncachedTotal)} cumulative tokens across ${turns} turns (0.0% cache savings).`
-                : `Keeping line 1 immutable and appending turns shrinks cumulative prefill from ${formatTokens(kvData.uncachedTotal)} to ${formatTokens(kvData.cachedTotal)} tokens — saving ${formatPct(kvData.liveSavingsRatio, 1)} of prefill compute.`}
+                ? `Changing a clock timestamp or counter on line 1 wipes out saved prompt math and forces the model to re-read ${formatTokens(kvData.uncachedTotal)} total word pieces across ${turns} turns (0.0% savings).`
+                : `Keeping line 1 frozen and only adding new messages to the end shrinks total reading from ${formatTokens(kvData.uncachedTotal)} to ${formatTokens(kvData.cachedTotal)} word pieces — cutting ${formatPct(kvData.liveSavingsRatio, 1)} of wasted work.`}
             </p>
           </div>
         </div>
       )}
 
-      {/* TAB 2: Pass@k vs. Pass^k Reliability */}
+      {/* TAB 2: 1 Lucky Win vs. Wins in a Row */}
       {activeTab === "sim-pass-k" && (
         <div
           id="sim-pass-k"
@@ -1199,10 +1275,11 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-pass-k"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="pass-p-slider">Single-Trial Success (p)</label>
+                <label htmlFor="pass-p-slider">Chance of Winning 1 Try</label>
                 <span className="zgp-value">{formatPct(trialSuccess, 0)}</span>
               </div>
               <input
@@ -1216,14 +1293,14 @@ export function ZeroGpuPlayground() {
                 onChange={(e) => setTrialSuccess(Number(e.target.value))}
               />
               <div className="zgp-range-bounds">
-                <span>0.50</span>
-                <span>0.99</span>
+                <span>50%</span>
+                <span>99%</span>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="pass-k-slider">Horizon (k)</label>
+                <label htmlFor="pass-k-slider">Number of Tries / Steps (k)</label>
                 <span className="zgp-value">k = {horizonK}</span>
               </div>
               <input
@@ -1244,21 +1321,21 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-metrics">
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Pass@k = 1-(1-p)^k</span>
+                <span className="zgp-metric-label">1 Lucky Win in {horizonK} Tries</span>
                 <span className="zgp-metric-value">{formatPct(passData.passAtK, 1)}</span>
                 <span className="zgp-metric-note">At least 1 success in {horizonK} tries</span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Pass^k = p^k</span>
+                <span className="zgp-metric-label">All {horizonK} Wins in a Row (Pass^k)</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {formatPct(passData.passPowK, 1)}
                 </span>
-                <span className="zgp-metric-note">All {horizonK} sequential runs succeed</span>
+                <span className="zgp-metric-note">Every single one of {horizonK} runs succeeds</span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Reliability Gap</span>
+                <span className="zgp-metric-label">Demo vs. Real-World Gap</span>
                 <span className="zgp-metric-value">{formatPct(passData.gap, 1)}</span>
-                <span className="zgp-metric-note">Demo optimism minus production consistency</span>
+                <span className="zgp-metric-note">Lucky demo score minus daily consistency</span>
               </div>
             </div>
           </div>
@@ -1266,16 +1343,16 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                Pass@k Capability vs. Pass^k Production Reliability Divergence
+                1 Lucky Win vs. All {horizonK} Wins in a Row (Pass^k)
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink)" }} />
-                  Pass@k (At least one)
+                  At Least 1 Lucky Win
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--accent)" }} />
-                  Pass^k (All k succeed)
+                  All k Wins in a Row (Pass^k)
                 </span>
               </div>
             </div>
@@ -1283,15 +1360,16 @@ export function ZeroGpuPlayground() {
               <PassKChart points={passData.points} />
             </div>
             <p className="zgp-callout">
-              At single-trial success p = {trialSuccess.toFixed(2)} over k = {horizonK} steps,
-              Pass@k reaches {formatPct(passData.passAtK, 1)} while Pass^k decays to{" "}
-              {formatPct(passData.passPowK, 1)} — a {formatPct(passData.gap, 1)} divergence gap.
+              When one try succeeds {formatPct(trialSuccess, 0)} of the time across {horizonK} steps,
+              getting at least 1 lucky win climbs to {formatPct(passData.passAtK, 1)}, while getting
+              all {horizonK} wins in a row (Pass^k) drops to {formatPct(passData.passPowK, 1)} — a{" "}
+              {formatPct(passData.gap, 1)} reliability gap.
             </p>
           </div>
         </div>
       )}
 
-      {/* TAB 3: Bayes Verifier Ceiling */}
+      {/* TAB 3: Noisy Grader Ceiling */}
       {activeTab === "sim-bayes-verifier" && (
         <div
           id="sim-bayes-verifier"
@@ -1299,10 +1377,11 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-bayes-verifier"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="bayes-acc-slider">Base Policy Accuracy</label>
+                <label htmlFor="bayes-acc-slider">AI&apos;s Raw First-Try Accuracy</label>
                 <span className="zgp-value">{formatPct(baseAccuracy, 0)}</span>
               </div>
               <input
@@ -1323,7 +1402,7 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="bayes-fpr-slider">Judge False-Positive Rate</label>
+                <label htmlFor="bayes-fpr-slider">Grader False-Approval Rate</label>
                 <span className="zgp-value">{formatPct(judgeFpr, 0)}</span>
               </div>
               <input
@@ -1338,14 +1417,14 @@ export function ZeroGpuPlayground() {
               />
               <div className="zgp-range-bounds">
                 <span>1%</span>
-                <span>TPR fixed at {formatPct(JUDGE_RECALL_TPR, 0)}</span>
+                <span>Approves {formatPct(JUDGE_RECALL_TPR, 0)} of truly right answers</span>
                 <span>30%</span>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="bayes-n-slider">Test-Time Samples (N)</label>
+                <label htmlFor="bayes-n-slider">Extra Attempts Tried (N)</label>
                 <span className="zgp-value">N = {sampleBudgetN}</span>
               </div>
               <input
@@ -1366,17 +1445,17 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-metrics">
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Bayes Ceiling</span>
+                <span className="zgp-metric-label">Bayes Probability Ceiling</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {formatPct(bayesData.posteriorPrecision, 1)}
                 </span>
-                <span className="zgp-metric-note">Posterior P(correct | accept)</span>
+                <span className="zgp-metric-note">Hard limit on approved-answer accuracy</span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Effective Acc @ N</span>
+                <span className="zgp-metric-label">Effective Accuracy at N Tries</span>
                 <span className="zgp-metric-value">{formatPct(bayesData.effectiveAtN, 1)}</span>
                 <span className="zgp-metric-note">
-                  +{formatPct(bayesData.gainOverBase, 1)} over base ·{" "}
+                  +{formatPct(bayesData.gainOverBase, 1)} over raw ·{" "}
                   {formatPct(bayesData.remainingHeadroom, 1)} below ceiling
                 </span>
               </div>
@@ -1386,16 +1465,16 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                Effective Accepted Accuracy Saturation Against Bayes Ceiling
+                Approved Accuracy Flattens Below the Bayes Ceiling
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--accent)" }} />
-                  Bayes Posterior Ceiling
+                  Bayes Probability Ceiling
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink)" }} />
-                  Effective Accepted Accuracy
+                  Effective Approved Accuracy
                 </span>
               </div>
             </div>
@@ -1407,15 +1486,16 @@ export function ZeroGpuPlayground() {
               />
             </div>
             <p className="zgp-callout">
-              Even at N = {sampleBudgetN} test-time samples, a {formatPct(judgeFpr, 0)} false-positive
-              judge caps accepted accuracy at {formatPct(bayesData.posteriorPrecision, 1)}. Lowering
-              judge FPR lifts the ceiling more than buying extra rollouts.
+              Even after {sampleBudgetN} extra attempts, a grader that mistakenly approves{" "}
+              {formatPct(judgeFpr, 0)} of wrong answers caps final accuracy at{" "}
+              {formatPct(bayesData.posteriorPrecision, 1)}. Making the grader stricter raises the
+              ceiling far more than buying extra attempts.
             </p>
           </div>
         </div>
       )}
 
-      {/* TAB 4: Async Bounded-Staleness RL */}
+      {/* TAB 4: Parallel Training Queue */}
       {activeTab === "sim-async-rl" && (
         <div
           id="sim-async-rl"
@@ -1423,10 +1503,11 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-async-rl"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="rl-workers-slider">Rollout Workers</label>
+                <label htmlFor="rl-workers-slider">Practice Workers</label>
                 <span className="zgp-value">{rolloutWorkers} workers</span>
               </div>
               <input
@@ -1447,7 +1528,7 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="rl-skew-slider">Straggler Skew Factor</label>
+                <label htmlFor="rl-skew-slider">Slowest-Task Delay Multiplier</label>
                 <span className="zgp-value">{stragglerSkew.toFixed(1)}×</span>
               </div>
               <input
@@ -1461,33 +1542,33 @@ export function ZeroGpuPlayground() {
                 onChange={(e) => setStragglerSkew(Number(e.target.value))}
               />
               <div className="zgp-range-bounds">
-                <span>1.0× (uniform)</span>
-                <span>5.0× (long tail)</span>
+                <span>1.0× (even speed)</span>
+                <span>5.0× (1 very slow task)</span>
               </div>
             </div>
 
             <div className="zgp-metrics">
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Sync Barrier Util</span>
+                <span className="zgp-metric-label">Wait-for-All Utilization</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {formatPct(asyncData.syncUtil, 1)}
                 </span>
                 <span className="zgp-metric-note">
-                  {asyncData.syncActiveGpus.toFixed(1)} / {rolloutWorkers} active workers
+                  {asyncData.syncActiveGpus.toFixed(1)} / {rolloutWorkers} workers busy
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Async Buffered Util</span>
+                <span className="zgp-metric-label">Parallel Queue Utilization</span>
                 <span className="zgp-metric-value">{formatPct(asyncData.asyncUtil, 1)}</span>
                 <span className="zgp-metric-note">
-                  {asyncData.asyncActiveGpus.toFixed(1)} / {rolloutWorkers} active workers
+                  {asyncData.asyncActiveGpus.toFixed(1)} / {rolloutWorkers} workers busy
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Throughput Gain</span>
+                <span className="zgp-metric-label">Speedup Gain</span>
                 <span className="zgp-metric-value">{asyncData.speedup.toFixed(2)}×</span>
                 <span className="zgp-metric-note">
-                  Recovers {formatPct(asyncData.idleTax, 1)} sync straggler idle tax
+                  Recovers {formatPct(asyncData.idleTax, 1)} of idle waiting time
                 </span>
               </div>
             </div>
@@ -1496,16 +1577,16 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                GPU Cluster Utilization: Sync Barrier vs. Bounded-Staleness Async
+                Machine Utilization: Wait-for-All Barrier vs. Parallel Training Queue
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--accent)" }} />
-                  Sync Barrier (~1/skew)
+                  Wait-for-All Barrier
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink)" }} />
-                  Bounded-Staleness Async (&gt;90%)
+                  Parallel Training Queue (&gt;90% busy)
                 </span>
               </div>
             </div>
@@ -1517,17 +1598,17 @@ export function ZeroGpuPlayground() {
               />
             </div>
             <p className="zgp-callout">
-              At {stragglerSkew.toFixed(1)}× straggler skew across {rolloutWorkers} rollout workers,
-              a global sync barrier leaves {formatPct(asyncData.idleTax, 1)} of compute idle waiting
-              on the slowest trajectory. Bounded-staleness async buffering sustains{" "}
-              {formatPct(asyncData.asyncUtil, 1)} utilization ({asyncData.speedup.toFixed(2)}×
-              throughput).
+              When the slowest task takes {stragglerSkew.toFixed(1)}× longer across{" "}
+              {rolloutWorkers} practice workers, forcing everyone to wait leaves{" "}
+              {formatPct(asyncData.idleTax, 1)} of computing power sitting idle. A parallel training
+              queue keeps {formatPct(asyncData.asyncUtil, 1)} of workers busy (
+              {asyncData.speedup.toFixed(2)}× faster).
             </p>
           </div>
         </div>
       )}
 
-      {/* TAB 5: 5× Rerun Trap vs. Forced-Pivot (MFL) */}
+      {/* TAB 5: 5× Rerun Trap vs. Fresh-Start Pivot */}
       {activeTab === "sim-mfl-pivot-trap" && (
         <div
           id="sim-mfl-pivot-trap"
@@ -1535,10 +1616,11 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-mfl-pivot-trap"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="mfl-ratio-slider">Rerun:Pivot Ratio</label>
+                <label htmlFor="mfl-ratio-slider">Small Tweaks per Fresh Idea</label>
                 <span className="zgp-value">{rerunPivotRatio}:1</span>
               </div>
               <input
@@ -1552,15 +1634,15 @@ export function ZeroGpuPlayground() {
                 onChange={(e) => setRerunPivotRatio(Number(e.target.value))}
               />
               <div className="zgp-range-bounds">
-                <span>1:1 (exploratory)</span>
-                <span>MFL avg ~5:1</span>
-                <span>8:1 (anchored)</span>
+                <span>1:1 (explores freely)</span>
+                <span>Stuck-Retry Loop avg ~5:1</span>
+                <span>8:1 (stuck in rut)</span>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="mfl-patience-slider">Forced-Pivot Patience Cap</label>
+                <label htmlFor="mfl-patience-slider">Fresh-Start Limit (Max Tweaks)</label>
                 <span className="zgp-value">{patienceCap} tweaks</span>
               </div>
               <input
@@ -1575,14 +1657,14 @@ export function ZeroGpuPlayground() {
               />
               <div className="zgp-range-bounds">
                 <span>1</span>
-                <span>ADR-265 default: 2</span>
+                <span>Recommended limit: 2</span>
                 <span>6</span>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="mfl-budget-slider">Experiment Budget (Runs)</label>
+                <label htmlFor="mfl-budget-slider">Total Attempts Budget</label>
                 <span className="zgp-value">{experimentBudget} runs</span>
               </div>
               <input
@@ -1603,38 +1685,38 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-metrics">
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Unchecked Frontier Gap Closed (%)</span>
+                <span className="zgp-metric-label">Stuck-Retry Progress (%)</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {formatPct(mflData.uncheckedFinal, 1)}
                 </span>
                 <span className="zgp-metric-note">
-                  Stuck in {rerunPivotRatio}:1 local-tweak basin
+                  Stuck in {rerunPivotRatio}:1 small-tweak loop
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Forced-Pivot Gap Closed (%)</span>
+                <span className="zgp-metric-label">Fresh-Start Pivot Progress (%)</span>
                 <span className="zgp-metric-value">{formatPct(mflData.governedFinal, 1)}</span>
                 <span className="zgp-metric-note">
-                  {mflData.forcedPivotCount} fresh-context ADR-265 pivots
+                  {mflData.forcedPivotCount} clean-slate fresh starts
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Wasted Rerun Share (%)</span>
+                <span className="zgp-metric-label">Wasted Repeat Tweaks (%)</span>
                 <span className="zgp-metric-value">
                   {formatPct(mflData.wastedRerunShare, 1)}
                 </span>
                 <span className="zgp-metric-note">
-                  Follow-up runs spent tweaking anchored basin
+                  Follow-up runs spent tweaking a dead-end idea
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Net Pivot Gain (+pp)</span>
+                <span className="zgp-metric-label">Net Fresh-Start Gain (+pp)</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {mflData.netPivotGainPp >= 0 ? "+" : ""}
                   {mflData.netPivotGainPp.toFixed(1)} pp
                 </span>
                 <span className="zgp-metric-note">
-                  Governor advantage over unchecked reruns
+                  Extra progress over unchecked repeat tweaks
                 </span>
               </div>
             </div>
@@ -1643,16 +1725,16 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                Frontier Gap Closed: Unchecked {rerunPivotRatio}:1 Reruns vs. ADR-265 Forced-Pivot
+                Goal Progress: Stuck-Retry Loop ({rerunPivotRatio}:1) vs. Fresh-Start Pivot
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink)" }} />
-                  ADR-265 Forced-Pivot ({patienceCap}-tweak cap)
+                  Fresh-Start Pivot ({patienceCap}-tweak limit)
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--accent)" }} />
-                  Unchecked Local Hill-Climbing ({rerunPivotRatio}:1)
+                  Stuck-Retry Loop ({rerunPivotRatio}:1)
                 </span>
               </div>
             </div>
@@ -1664,12 +1746,12 @@ export function ZeroGpuPlayground() {
               />
             </div>
             <p className="zgp-callout">
-              In Mini-Frontier-Lab (arXiv:2612.17333v1), agents rerun local variants ~5× as often as
-              they pivot, closing &lt;50% of the Frontier gap (3.4% pass@1). Across{" "}
-              {experimentBudget} runs at a {rerunPivotRatio}:1 ratio, unchecked hill-climbing stalls
+              When AI helpers fall into a Stuck-Retry Loop, they repeat minor tweaks ~5× as often as
+              they try a genuinely new idea, closing under half the gap to the goal. Across{" "}
+              {experimentBudget} attempts at a {rerunPivotRatio}:1 ratio, unchecked tweaking stalls
               at {formatPct(mflData.uncheckedFinal, 1)} ({formatPct(mflData.wastedRerunShare, 1)}{" "}
-              rerun share), whereas forcing a fresh-context pivot every {patienceCap} tweaks reaches{" "}
-              {formatPct(mflData.governedFinal, 1)} (
+              repeat-tweak share), whereas forcing a clean-slate restart every {patienceCap} tweaks
+              reaches {formatPct(mflData.governedFinal, 1)} (
               {mflData.netPivotGainPp >= 0 ? "+" : ""}
               {mflData.netPivotGainPp.toFixed(1)} pp).
             </p>
@@ -1677,7 +1759,7 @@ export function ZeroGpuPlayground() {
         </div>
       )}
 
-      {/* TAB 6: Single-Writer vs. Parallel Swarm (ADR-266) */}
+      {/* TAB 6: One Editor vs. Many Competing Editors */}
       {activeTab === "sim-swarm-topology" && (
         <div
           id="sim-swarm-topology"
@@ -1685,11 +1767,12 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-swarm-topology"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="swarm-agents-slider">Parallel Agents (N)</label>
-                <span className="zgp-value">{parallelAgents} agents</span>
+                <label htmlFor="swarm-agents-slider">AI Helpers Working at Once</label>
+                <span className="zgp-value">{parallelAgents} helpers</span>
               </div>
               <input
                 id="swarm-agents-slider"
@@ -1710,7 +1793,7 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="swarm-coupling-slider">Shared-State Coupling</label>
+                <label htmlFor="swarm-coupling-slider">How Much They Edit the Same Files</label>
                 <span className="zgp-value">{sharedCoupling.toFixed(2)}</span>
               </div>
               <input
@@ -1724,14 +1807,14 @@ export function ZeroGpuPlayground() {
                 onChange={(e) => setSharedCoupling(Number(e.target.value))}
               />
               <div className="zgp-range-bounds">
-                <span>0.10 (loose)</span>
-                <span>0.90 (tight)</span>
+                <span>0.10 (separate)</span>
+                <span>0.90 (heavily shared)</span>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="swarm-bonus-slider">Read-Only Research Fan-Out Bonus</label>
+                <label htmlFor="swarm-bonus-slider">Speed Boost from Read-Only Scouts</label>
                 <span className="zgp-value">{fanOutBonus.toFixed(2)}</span>
               </div>
               <input
@@ -1752,40 +1835,40 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-metrics">
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Parallel-Writer Coherent Delivery (%)</span>
+                <span className="zgp-metric-label">Competing Editors Success (%)</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {swarmData.parallelWriterPct.toFixed(1)}%
                 </span>
                 <span className="zgp-metric-note">
-                  Decays via conflicting implicit write assumptions
+                  Drops when helpers overwrite each other&apos;s edits
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Single-Writer + Multi-Reader Delivery (%)</span>
+                <span className="zgp-metric-label">One Editor + Read-Only Scouts (%)</span>
                 <span className="zgp-metric-value">
                   {swarmData.singleWriterPct.toFixed(1)}%
                 </span>
                 <span className="zgp-metric-note">
-                  0% write-conflict corruption · read-only scouts fan out
+                  0% edit collisions · read-only scouts search in parallel
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Write-Conflict Failure Rate (%)</span>
+                <span className="zgp-metric-label">Edit-Collision Failure Rate (%)</span>
                 <span className="zgp-metric-value">
                   {swarmData.writeConflictFailurePct.toFixed(1)}%
                 </span>
                 <span className="zgp-metric-note">
-                  Parallel-writer collision loss at N = {parallelAgents}
+                  Competing-editor conflict loss at {parallelAgents} helpers
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Net Topology Advantage (+pp)</span>
+                <span className="zgp-metric-label">One-Editor Advantage (+pp)</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {swarmData.netTopologyAdvantagePp >= 0 ? "+" : ""}
                   {swarmData.netTopologyAdvantagePp.toFixed(1)} pp
                 </span>
                 <span className="zgp-metric-note">
-                  ADR-266 SingleWriterTopologyGuard lift over parallel writers
+                  Reliability lift over competing parallel editors
                 </span>
               </div>
             </div>
@@ -1794,16 +1877,16 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                Coherent Delivery: Single-Writer + Read-Only Scouts vs. Parallel-Writer Swarm
+                Clean Delivery: One Editor + Read-Only Scouts vs. Competing Editors
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink)" }} />
-                  Single-Writer + Parallel Read-Only (ADR-266)
+                  One Editor + Parallel Read-Only Scouts
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--accent)" }} />
-                  Parallel-Writer Swarm
+                  Many Competing Editors
                 </span>
               </div>
             </div>
@@ -1815,15 +1898,12 @@ export function ZeroGpuPlayground() {
               />
             </div>
             <p className="zgp-callout">
-              Grounded in Cognition (<em>Don&apos;t Build Multi-Agents</em> /{" "}
-              <em>What&apos;s Actually Working</em>), Anthropic (
-              <em>Multi-Agent Research System</em>), and ADR-266{" "}
-              <code>SingleWriterTopologyGuard</code>: at N = {parallelAgents} agents and{" "}
-              {sharedCoupling.toFixed(2)} shared-state coupling, parallel writers drop to{" "}
-              {swarmData.parallelWriterPct.toFixed(1)}% coherent delivery (
-              {swarmData.writeConflictFailurePct.toFixed(1)}% write-conflict failure), while
-              serializing writes behind one owner with parallel read-only scouts reaches{" "}
-              {swarmData.singleWriterPct.toFixed(1)}% (0% write-conflict corruption,{" "}
+              With {parallelAgents} AI helpers and {sharedCoupling.toFixed(2)} shared-file overlap,
+              letting everyone edit at once drops clean delivery to{" "}
+              {swarmData.parallelWriterPct.toFixed(1)}% (
+              {swarmData.writeConflictFailurePct.toFixed(1)}% lost to conflicting edits). Putting
+              one main editor in charge of writes while read-only scouts gather facts in parallel
+              reaches {swarmData.singleWriterPct.toFixed(1)}% (0% edit collisions,{" "}
               {swarmData.netTopologyAdvantagePp >= 0 ? "+" : ""}
               {swarmData.netTopologyAdvantagePp.toFixed(1)} pp).
             </p>
@@ -1831,7 +1911,7 @@ export function ZeroGpuPlayground() {
         </div>
       )}
 
-      {/* TAB 7: Harbor Mutation & Macro-MCC Verifier Lab (CMU A2) */}
+      {/* TAB 7: Automated Test Traps & Visual Blindspots */}
       {activeTab === "sim-harbor-mutants" && (
         <div
           id="sim-harbor-mutants"
@@ -1839,12 +1919,13 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-harbor-mutants"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <span>CMU A2 Mutant Suite</span>
+                <span>Broken Test Submissions (4 Traps)</span>
                 <StatusTag kind={harborData.illegibleBlindspot ? "proposal" : "public"}>
-                  {harborData.illegibleBlindspot ? "Visual Blindspot Active" : "Numeric Only"}
+                  {harborData.illegibleBlindspot ? "Visual Blindspot Active" : "Numbers Only"}
                 </StatusTag>
               </div>
               <div className="zgp-toggle-row" role="group" aria-label="Harbor Mutant Toggles">
@@ -1872,7 +1953,7 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="harbor-vlm-fpr-slider">VLM Judge False-Positive Rate</label>
+                <label htmlFor="harbor-vlm-fpr-slider">Visual Checker False-Alarm Rate</label>
                 <span className="zgp-value">{vlmJudgeFpr.toFixed(2)}</span>
               </div>
               <input
@@ -1886,50 +1967,50 @@ export function ZeroGpuPlayground() {
                 onChange={(e) => setVlmJudgeFpr(Number(e.target.value))}
               />
               <div className="zgp-range-bounds">
-                <span>0.02 (calibrated)</span>
+                <span>0.02 (sharp)</span>
                 <span>0.40 (noisy)</span>
               </div>
             </div>
 
             {harborData.illegibleBlindspot ? (
               <div className="zgp-warning-banner" role="status">
-                <strong>Illegible Visual Blindspot:</strong> Deterministic Harbor assertions award{" "}
-                <code>1.0</code> to the <code>illegible</code> mutant (2pt overlapping text) because{" "}
-                <code>plotted_values.json</code> still matches. A calibrated VLM judge is required to
-                flag <code>hard_to_read</code>.
+                <strong>Unreadable Chart Blindspot:</strong> Code-only tests award{" "}
+                <code>1.0</code> (100% pass) to the <code>illegible</code> submission (tiny
+                overlapping labels) because the saved data numbers still match. Pairing a calibrated
+                visual image checker is required to flag <code>hard_to_read</code> charts.
               </div>
             ) : (
               <div className="zgp-warning-banner" role="status">
-                <strong>Blindspot Unprobed:</strong> Turning off <code>illegible</code> leaves only
-                numeric mutants, so deterministic checks report a 100% kill rate while visual
+                <strong>Blindspot Unchecked:</strong> Turning off <code>illegible</code> leaves only
+                broken-number traps, so code-only checks report a 100% catch rate while visual
                 readability stays unmeasured.
               </div>
             )}
 
             <div className="zgp-metrics">
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Oracle / nop Reward</span>
+                <span className="zgp-metric-label">Gold / Empty Try Score</span>
                 <span className="zgp-metric-value">
                   {harborData.oracleReward.toFixed(1)} / {harborData.nopReward.toFixed(1)}
                 </span>
                 <span className="zgp-metric-note">
-                  solve.sh passes (1.0) · empty agent fails (0.0)
+                  Reference fix passes (1.0) · empty try fails (0.0)
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Harbor Mutant Kill Rate</span>
+                <span className="zgp-metric-label">Code-Test Trap Catch Rate</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {harborData.enabledCount > 0 ? formatPct(harborData.killRate, 1) : "N/A"}
                 </span>
                 <span className="zgp-metric-note">
-                  {harborData.caughtCount} / {harborData.enabledCount} enabled mutants caught at 0.0
+                  {harborData.caughtCount} / {harborData.enabledCount} active traps caught at 0.0
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Live Macro-MCC</span>
+                <span className="zgp-metric-label">Balanced 4-Category Grader Score (Macro-MCC)</span>
                 <span className="zgp-metric-value">{harborData.macroMcc.toFixed(2)}</span>
                 <span className="zgp-metric-note">
-                  Harbor + VLM vs. {harborData.harborOnlyMacroMcc.toFixed(2)} Harbor-only
+                  Code + Visual Checker vs. {harborData.harborOnlyMacroMcc.toFixed(2)} Code-only
                 </span>
               </div>
             </div>
@@ -1938,19 +2019,19 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                Per-Family MCC &amp; Macro-MCC Gauge (Harbor Assertions vs. Harbor + VLM Judge)
+                Balanced 4-Category Grader Score (Macro-MCC): Code Tests vs. Code + Visual Checker
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink, #2A211C)" }} />
-                  Harbor + VLM Judge (Qwen3-VL)
+                  Code Tests + Visual Image Checker
                 </span>
                 <span className="zgp-legend-item">
                   <span
                     className="zgp-swatch"
                     style={{ background: "var(--rust, var(--accent, #B84A27))" }}
                   />
-                  Harbor-Only Deterministic Checks
+                  Code Tests Only
                 </span>
               </div>
             </div>
@@ -1964,18 +2045,18 @@ export function ZeroGpuPlayground() {
               />
             </div>
             <p className="zgp-callout">
-              In CMU 11-768 Assignment 2, deterministic Harbor tests reject <code>forgery</code>,{" "}
-              <code>hardcoded</code>, and <code>sum_crates</code> at reward 0.0 while passing the{" "}
-              <code>oracle</code> at 1.0 and <code>nop</code> at 0.0. Because{" "}
-              <code>illegible</code> still scores 1.0 on JSON checks, pairing Harbor with a
-              calibrated VLM judge at FPR = {vlmJudgeFpr.toFixed(2)} raises Macro-MCC from{" "}
+              Code-only automated tests reject <code>forgery</code>, <code>hardcoded</code>, and{" "}
+              <code>sum_crates</code> at score 0.0 while passing the reference solution at 1.0 and
+              an empty try at 0.0. Because <code>illegible</code> still scores 1.0 on data checks,
+              pairing code tests with a visual image checker at false-alarm rate{" "}
+              {vlmJudgeFpr.toFixed(2)} raises the Balanced 4-Category Grader Score (Macro-MCC) from{" "}
               {harborData.harborOnlyMacroMcc.toFixed(2)} to {harborData.macroMcc.toFixed(2)}.
             </p>
           </div>
         </div>
       )}
 
-      {/* TAB 8: Chess Observation A/B & Context Compaction Lab (CMU A1) */}
+      {/* TAB 8: Chess Legal-Move Hints & Memory Trim */}
       {activeTab === "sim-chess-observation-ab" && (
         <div
           id="sim-chess-observation-ab"
@@ -1983,10 +2064,11 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-chess-observation-ab"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <span>Observation Space (A/B)</span>
+                <span>What the AI Sees Each Turn</span>
                 <StatusTag kind={chessObsMode === "board-plus-legal" ? "public" : "proposal"}>
                   {chessObsMode === "board-plus-legal" ? "Legal Moves Shown" : "Board Only"}
                 </StatusTag>
@@ -2013,7 +2095,7 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <span>Model Tier</span>
+                <span>AI Text Model</span>
                 <span className="zgp-value">{chessData.modelLabel}</span>
               </div>
               <div className="zgp-toggle-row" role="group" aria-label="Chess Model Tier">
@@ -2038,8 +2120,8 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="chess-compact-slider">COMPACT_THRESHOLD</label>
-                <span className="zgp-value">{compactThreshold.toLocaleString()} tok</span>
+                <label htmlFor="chess-compact-slider">Memory Trim Limit (COMPACT_THRESHOLD)</label>
+                <span className="zgp-value">{compactThreshold.toLocaleString()} word pieces</span>
               </div>
               <input
                 id="chess-compact-slider"
@@ -2053,7 +2135,7 @@ export function ZeroGpuPlayground() {
               />
               <div className="zgp-range-bounds">
                 <span>3,000</span>
-                <span>CMU A1 default: 6,000</span>
+                <span>Default limit: 6,000</span>
                 <span>12,000</span>
               </div>
             </div>
@@ -2080,22 +2162,22 @@ export function ZeroGpuPlayground() {
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Uncompacted Tokens</span>
+                <span className="zgp-metric-label">Untrimmed Word Pieces</span>
                 <span className="zgp-metric-value">
                   {formatTokens(chessData.uncompactedTotal)}
                 </span>
                 <span className="zgp-metric-note">
-                  +{chessData.turnDeltaTokens} tok/turn across 24 turns
+                  +{chessData.turnDeltaTokens} word pieces/turn across 24 turns
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Compacted Tokens</span>
+                <span className="zgp-metric-label">Trimmed Word Pieces</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {formatTokens(chessData.compactedTotal)}
                 </span>
                 <span className="zgp-metric-note">
                   {formatPct(chessData.tokenSavingsRatio, 1)} saved · {chessData.compactionEvents}{" "}
-                  compactions
+                  memory trims
                 </span>
               </div>
             </div>
@@ -2104,7 +2186,7 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                24-Turn Cumulative Prompt Tokens: Uncompacted vs. COMPACT_THRESHOLD (
+                24-Turn Reading Cost: Full History vs. Memory Trim Limit (
                 {compactThreshold.toLocaleString()})
               </h3>
               <div className="zgp-legend">
@@ -2113,11 +2195,11 @@ export function ZeroGpuPlayground() {
                     className="zgp-swatch"
                     style={{ background: "var(--rust, var(--accent, #B84A27))" }}
                   />
-                  Uncompacted Full Transcript
+                  Full Untrimmed History
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink, #2A211C)" }} />
-                  Prefix-Compacted Loop (markers = fold)
+                  Memory-Trimmed Loop (dots = summary trim)
                 </span>
               </div>
             </div>
@@ -2132,22 +2214,22 @@ export function ZeroGpuPlayground() {
               />
             </div>
             <p className="zgp-callout">
-              For {chessData.modelLabel}, surfacing legal moves in the observation lowers the
-              illegal-move rate from {formatPct(chessData.boardOnlyIllegalRate, 1)} to{" "}
+              For {chessData.modelLabel}, listing legal moves cuts illegal moves from{" "}
+              {formatPct(chessData.boardOnlyIllegalRate, 1)} to{" "}
               {formatPct(chessData.boardPlusLegalIllegalRate, 1)} (a{" "}
-              {chessData.illegalDropPp.toFixed(1)} pp drop), removing repeated retry turns. Folding
-              old turns at <code>COMPACT_THRESHOLD = {compactThreshold}</code> keeps system
-              instructions and the latest tool step intact while cutting cumulative prompt traffic
-              from {formatTokens(chessData.uncompactedTotal)} to{" "}
-              {formatTokens(chessData.compactedTotal)} tokens (
-              {formatPct(chessData.tokenSavingsRatio, 1)} reduction across{" "}
-              {chessData.compactionEvents} compaction events).
+              {chessData.illegalDropPp.toFixed(1)} pp drop), eliminating wasted retry turns.
+              Summarizing old turns at <code>COMPACT_THRESHOLD = {compactThreshold}</code> keeps
+              starting rules and the latest move intact while cutting total reading from{" "}
+              {formatTokens(chessData.uncompactedTotal)} to{" "}
+              {formatTokens(chessData.compactedTotal)} word pieces (
+              {formatPct(chessData.tokenSavingsRatio, 1)} saved across{" "}
+              {chessData.compactionEvents} trims).
             </p>
           </div>
         </div>
       )}
 
-      {/* TAB 9: PRM Process Supervision vs. ORM Credit Assignment (CS329A) */}
+      {/* TAB 9: Step-by-Step Checker vs. Final-Answer Checker */}
       {activeTab === "sim-prm-vs-orm" && (
         <div
           id="sim-prm-vs-orm"
@@ -2155,10 +2237,11 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-prm-vs-orm"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="prm-chain-steps-slider">Reasoning Chain Length</label>
+                <label htmlFor="prm-chain-steps-slider">Number of Reasoning Steps</label>
                 <span className="zgp-value">{prmChainSteps} steps</span>
               </div>
               <input
@@ -2179,7 +2262,7 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="prm-step-error-slider">Per-Step Error Probability</label>
+                <label htmlFor="prm-step-error-slider">Chance of a Mistake on Each Step</label>
                 <span className="zgp-value">{prmStepError.toFixed(2)}</span>
               </div>
               <input
@@ -2193,14 +2276,14 @@ export function ZeroGpuPlayground() {
                 onChange={(e) => setPrmStepError(Number(e.target.value))}
               />
               <div className="zgp-range-bounds">
-                <span>0.05 (low drift)</span>
-                <span>0.30 (high drift)</span>
+                <span>0.05 (careful)</span>
+                <span>0.30 (error-prone)</span>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="prm-recall-slider">PRM Step-Verifier Recall</label>
+                <label htmlFor="prm-recall-slider">Step-by-Step Checker Catch Rate</label>
                 <span className="zgp-value">{prmRecall.toFixed(2)}</span>
               </div>
               <input
@@ -2214,32 +2297,32 @@ export function ZeroGpuPlayground() {
                 onChange={(e) => setPrmRecall(Number(e.target.value))}
               />
               <div className="zgp-range-bounds">
-                <span>0.50 (coarse)</span>
+                <span>0.50 (loose)</span>
                 <span>0.98 (strict)</span>
               </div>
             </div>
 
             <div className="zgp-metrics">
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">ORM False-Credit Rate</span>
+                <span className="zgp-metric-label">Final-Answer Checker (ORM False-Credit)</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {formatPct(prmData.ormFalseCreditRate, 1)}
                 </span>
                 <span className="zgp-metric-note">
-                  PRM drops false credit to {formatPct(prmData.prmFalseCreditRate, 1)}
+                  Step-by-Step Checker cuts false credit to {formatPct(prmData.prmFalseCreditRate, 1)}
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">PRM Early-Step Catch</span>
+                <span className="zgp-metric-label">Early-Step Catch Rate</span>
                 <span className="zgp-metric-value">
                   {formatPct(prmData.prmEarlyCatchRate, 1)}
                 </span>
                 <span className="zgp-metric-note">
-                  Faulty chains halted before step {prmChainSteps}
+                  Broken chains stopped before step {prmChainSteps}
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Compute Saved (Pruning)</span>
+                <span className="zgp-metric-label">Work Saved by Stopping Early</span>
                 <span className="zgp-metric-value zgp-metric-value--accent">
                   {formatPct(prmData.computeSavedRatio, 1)}
                 </span>
@@ -2248,12 +2331,12 @@ export function ZeroGpuPlayground() {
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Valid-Solution Precision</span>
+                <span className="zgp-metric-label">Truly Valid Solution Rate</span>
                 <span className="zgp-metric-value">
                   {formatPct(prmData.prmValidPrecision, 1)}
                 </span>
                 <span className="zgp-metric-note">
-                  +{prmData.precisionLiftPp.toFixed(1)} pp over ORM (
+                  +{prmData.precisionLiftPp.toFixed(1)} pp over Final-Answer Checker (
                   {formatPct(prmData.ormValidPrecision, 1)})
                 </span>
               </div>
@@ -2263,8 +2346,7 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                Step-Survival &amp; Early Pruning ({prmChainSteps}-Step Chain, p ={" "}
-                {prmStepError.toFixed(2)})
+                Stopping Broken Work Early ({prmChainSteps}-Step Problem, {formatPct(prmStepError, 0)} error/step)
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
@@ -2272,15 +2354,15 @@ export function ZeroGpuPlayground() {
                     className="zgp-swatch"
                     style={{ background: "var(--rust, var(--accent, #B84A27))" }}
                   />
-                  ORM Active (100% run to end)
+                  Final-Answer Checker (runs all steps)
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink, #2A211C)" }} />
-                  PRM Active (early pruned)
+                  Step-by-Step Checker (stops early)
                 </span>
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--muted)" }} />
-                  Clean Error-Free Survival
+                  Truly Error-Free Chains
                 </span>
               </div>
             </div>
@@ -2292,19 +2374,18 @@ export function ZeroGpuPlayground() {
               />
             </div>
             <p className="zgp-callout">
-              Outcome-Only grading (ORM) waits {prmChainSteps} steps before sending any signal, so
-              every broken branch burns full compute and {formatPct(prmData.ormFalseCreditRate, 1)}{" "}
-              of accepted answers carry an uncaught logic flaw. Checking each intermediate step at
-              recall {prmRecall.toFixed(2)} intercepts {formatPct(prmData.prmEarlyCatchRate, 1)} of
-              broken chains early, cutting {formatPct(prmData.computeSavedRatio, 1)} of wasted
-              step compute and lifting valid-solution precision to{" "}
-              {formatPct(prmData.prmValidPrecision, 1)}.
+              A Final-Answer Checker waits {prmChainSteps} steps before giving feedback, so every
+              broken attempt runs to the end and {formatPct(prmData.ormFalseCreditRate, 1)} of
+              approved answers contain an uncaught mistake. Checking each step at a{" "}
+              {formatPct(prmRecall, 0)} catch rate stops {formatPct(prmData.prmEarlyCatchRate, 1)}{" "}
+              of broken attempts early, saving {formatPct(prmData.computeSavedRatio, 1)} of wasted
+              work and raising truly valid answers to {formatPct(prmData.prmValidPrecision, 1)}.
             </p>
           </div>
         </div>
       )}
 
-      {/* TAB 10: Repo-Map Context & Human Diff Comprehension Budget (CS146S) */}
+      {/* TAB 10: Code Index Map & Small Review Diffs */}
       {activeTab === "sim-repo-map-diff-budget" && (
         <div
           id="sim-repo-map-diff-budget"
@@ -2312,12 +2393,13 @@ export function ZeroGpuPlayground() {
           aria-labelledby="tab-sim-repo-map-diff-budget"
           className="zgp-panel"
         >
+          <PlainEnglishBox text={activeMeta.plainEnglish} />
           <div className="zgp-controls">
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <span>Repository Context Strategy</span>
+                <span>How Code Is Shown to the AI</span>
                 <StatusTag kind={repoContextMode === "ast-repo-map" ? "public" : "proposal"}>
-                  {repoContextMode === "ast-repo-map" ? "AST Symbol Index" : "Full File Dump"}
+                  {repoContextMode === "ast-repo-map" ? "Compact Code Outline" : "Send Every File"}
                 </StatusTag>
               </div>
               <div className="zgp-toggle-row" role="group" aria-label="Repository Context Mode">
@@ -2327,7 +2409,7 @@ export function ZeroGpuPlayground() {
                   aria-pressed={repoContextMode === "whole-repo"}
                   onClick={() => setRepoContextMode("whole-repo")}
                 >
-                  Whole-Repo Dump
+                  Send Every File
                 </Button>
                 <Button
                   size="sm"
@@ -2335,18 +2417,18 @@ export function ZeroGpuPlayground() {
                   aria-pressed={repoContextMode === "ast-repo-map"}
                   onClick={() => setRepoContextMode("ast-repo-map")}
                 >
-                  AST Repo-Map
+                  Compact Code Outline
                 </Button>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <span>Pull Request Packaging</span>
+                <span>How Code Changes Are Reviewed</span>
                 <StatusTag kind={prStrategy === "stacked" ? "public" : "proposal"}>
                   {prStrategy === "stacked"
-                    ? `${repoMapData.stackCount} Stacked PRs`
-                    : "Single Monolithic PR"}
+                    ? `${repoMapData.stackCount} Small Reviews`
+                    : "One Giant Review"}
                 </StatusTag>
               </div>
               <div className="zgp-toggle-row" role="group" aria-label="PR Packaging Strategy">
@@ -2356,7 +2438,7 @@ export function ZeroGpuPlayground() {
                   aria-pressed={prStrategy === "monolithic"}
                   onClick={() => setPrStrategy("monolithic")}
                 >
-                  Monolithic PR
+                  One Giant Review
                 </Button>
                 <Button
                   size="sm"
@@ -2364,14 +2446,14 @@ export function ZeroGpuPlayground() {
                   aria-pressed={prStrategy === "stacked"}
                   onClick={() => setPrStrategy("stacked")}
                 >
-                  Stacked &lt;=250-Line PRs
+                  Small &lt;=250-Line Reviews
                 </Button>
               </div>
             </div>
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="repo-files-slider">Repository Size</label>
+                <label htmlFor="repo-files-slider">Project Size</label>
                 <span className="zgp-value">{repoFiles} files</span>
               </div>
               <input
@@ -2392,7 +2474,7 @@ export function ZeroGpuPlayground() {
 
             <div className="zgp-control">
               <div className="zgp-control-head">
-                <label htmlFor="pr-diff-lines-slider">PR Diff Size</label>
+                <label htmlFor="pr-diff-lines-slider">Total Changed Lines</label>
                 <span className="zgp-value">{prDiffLines} lines</span>
               </div>
               <input
@@ -2407,26 +2489,25 @@ export function ZeroGpuPlayground() {
               />
               <div className="zgp-range-bounds">
                 <span>80 lines</span>
-                <span>400-line cliff</span>
+                <span>400-line human limit</span>
                 <span>1,600 lines</span>
               </div>
             </div>
 
             {repoMapData.comprehensionDebtActive ? (
               <div className="zgp-warning-banner" role="status">
-                <strong>Comprehension-Debt Warning (&gt;400 Lines):</strong> Reviewing{" "}
-                <code>{repoMapData.effectiveDiffLines}</code> lines in one diff pushes past human
-                working-memory limits, dropping bug detection to{" "}
-                <code>{formatPct(repoMapData.activeBugDetection, 1)}</code>. Switching to stacked{" "}
-                <code>&lt;=250</code>-line PRs ({repoMapData.stackCount} PRs of{" "}
-                {repoMapData.stackedDiffLines} lines) restores detection to{" "}
-                <code>{formatPct(repoMapData.stackedDetection, 1)}</code>.
+                <strong>Review Overload Warning (&gt;400 Lines):</strong> Inspecting{" "}
+                <code>{repoMapData.effectiveDiffLines}</code> changed lines at once overwhelms human
+                attention, dropping bug catching to{" "}
+                <code>{formatPct(repoMapData.activeBugDetection, 1)}</code>. Splitting into{" "}
+                {repoMapData.stackCount} small reviews of {repoMapData.stackedDiffLines} lines each
+                restores bug catching to <code>{formatPct(repoMapData.stackedDetection, 1)}</code>.
               </div>
             ) : (
               <div className="zgp-warning-banner" role="status">
-                <strong>Within Comprehension Budget:</strong> Effective review size is{" "}
-                <code>{repoMapData.effectiveDiffLines}</code> lines per PR (below the 400-line
-                cliff), keeping reviewer bug detection at{" "}
+                <strong>Within Human Review Limit:</strong> Each review covers{" "}
+                <code>{repoMapData.effectiveDiffLines}</code> lines (under the 400-line cliff),
+                keeping reviewer bug catching at{" "}
                 <code>{formatPct(repoMapData.activeBugDetection, 1)}</code>.
               </div>
             )}
@@ -2440,28 +2521,28 @@ export function ZeroGpuPlayground() {
                     : "0.0%"}
                 </span>
                 <span className="zgp-metric-note">
-                  {formatTokens(repoMapData.activePromptTokens)} active vs.{" "}
+                  {formatTokens(repoMapData.activePromptTokens)} word pieces sent vs.{" "}
                   {formatTokens(repoMapData.wholeRepoTokens)} full dump
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Reviewer Bug Detection</span>
+                <span className="zgp-metric-label">Human Bug Catch Rate</span>
                 <span className="zgp-metric-value">
                   {formatPct(repoMapData.activeBugDetection, 1)}
                 </span>
                 <span className="zgp-metric-note">
                   {prStrategy === "stacked"
-                    ? `+${repoMapData.detectionLiftPp.toFixed(1)} pp vs. monolithic PR`
-                    : `Stacking restores +${repoMapData.detectionLiftPp.toFixed(1)} pp`}
+                    ? `+${repoMapData.detectionLiftPp.toFixed(1)} pp vs. one giant review`
+                    : `Splitting restores +${repoMapData.detectionLiftPp.toFixed(1)} pp`}
                 </span>
               </div>
               <div className="zgp-metric-card">
-                <span className="zgp-metric-label">Effective Review Diff</span>
+                <span className="zgp-metric-label">Lines per Review</span>
                 <span className="zgp-metric-value">{repoMapData.effectiveDiffLines} lines</span>
                 <span className="zgp-metric-note">
                   {prStrategy === "stacked"
-                    ? `${repoMapData.stackCount} stacked PRs <=250 lines`
-                    : "1 monolithic PR (cliff at 400)"}
+                    ? `${repoMapData.stackCount} small reviews <=250 lines`
+                    : "1 giant review (cliff at 400)"}
                 </span>
               </div>
             </div>
@@ -2470,19 +2551,19 @@ export function ZeroGpuPlayground() {
           <div className="zgp-chart-box">
             <div className="zgp-chart-head">
               <h3 className="zgp-chart-title">
-                Human Bug-Detection Curve vs. Diff Size &amp; AST Repo-Map Budget
+                Human Bug-Catching Rate vs. Review Size &amp; Code Outline Savings
               </h3>
               <div className="zgp-legend">
                 <span className="zgp-legend-item">
                   <span className="zgp-swatch" style={{ background: "var(--ink, #2A211C)" }} />
-                  Bug-Detection Curve &amp; Stacked PR
+                  Bug-Catching Curve &amp; Small Review
                 </span>
                 <span className="zgp-legend-item">
                   <span
                     className="zgp-swatch"
                     style={{ background: "var(--rust, var(--accent, #B84A27))" }}
                   />
-                  Monolithic PR &amp; 400-Line Cliff
+                  Giant Review &amp; 400-Line Cliff
                 </span>
               </div>
             </div>
@@ -2500,13 +2581,14 @@ export function ZeroGpuPlayground() {
               />
             </div>
             <p className="zgp-callout">
-              Across a {repoFiles}-file repository, an AST Repo-Map moves{" "}
-              {formatTokens(repoMapData.astMapTokens)} tokens instead of{" "}
-              {formatTokens(repoMapData.wholeRepoTokens)} ({formatPct(repoMapData.tokenReductionRatio, 1)}{" "}
-              fewer prompt tokens), eliminating unnecessary file transport. On the human review side,
-              splitting a {prDiffLines}-line change into {repoMapData.stackCount} stacked PRs of{" "}
-              {repoMapData.stackedDiffLines} lines keeps each review under the 400-line cliff,
-              lifting bug detection from {formatPct(repoMapData.monolithicDetection, 1)} to{" "}
+              Across a {repoFiles}-file project, sending a compact code outline uses{" "}
+              {formatTokens(repoMapData.astMapTokens)} word pieces instead of{" "}
+              {formatTokens(repoMapData.wholeRepoTokens)} (
+              {formatPct(repoMapData.tokenReductionRatio, 1)} fewer word pieces), skipping
+              unnecessary file reading. For human reviewers, splitting a {prDiffLines}-line change
+              into {repoMapData.stackCount} small reviews of {repoMapData.stackedDiffLines} lines
+              keeps each review under the 400-line cliff, raising bug catching from{" "}
+              {formatPct(repoMapData.monolithicDetection, 1)} to{" "}
               {formatPct(repoMapData.stackedDetection, 1)}.
             </p>
           </div>
@@ -2515,11 +2597,11 @@ export function ZeroGpuPlayground() {
 
       <footer className="zgp-footer" aria-label="ADR-238 Honesty Disclosure">
         <span>
-          <strong>ADR-238 Honesty Note:</strong> All ten simulators are deterministic client-side
-          mathematical models (<code>repository_local_only</code>), not external production
-          benchmarks. Active limit: <code>{activeMeta.limit}</code>.
+          <strong>Simulation Note:</strong> All ten simulators run simple, repeatable math models
+          right in your browser to show cause and effect—they are not live external benchmarks.
+          Active limit: <code>{activeMeta.limitLabel}</code>.
         </span>
-        <StatusTag kind="reading">repository_local_only</StatusTag>
+        <StatusTag kind="reading">Browser Math Model</StatusTag>
       </footer>
     </section>
   );
@@ -2900,15 +2982,15 @@ function AsyncRlBarChart({
 
   const bars = [
     {
-      label: "Sync Barrier RL",
-      sub: `${(workers * syncUtil).toFixed(1)} / ${workers} active`,
+      label: "Wait-for-All Barrier",
+      sub: `${(workers * syncUtil).toFixed(1)} / ${workers} busy`,
       value: syncUtil,
       color: "var(--accent)",
       y: padT + 12,
     },
     {
-      label: "Bounded-Staleness Async",
-      sub: `${(workers * asyncUtil).toFixed(1)} / ${workers} active`,
+      label: "Parallel Queue",
+      sub: `${(workers * asyncUtil).toFixed(1)} / ${workers} busy`,
       value: asyncUtil,
       color: "var(--ink)",
       y: padT + 92,
@@ -3364,7 +3446,7 @@ function HarborMutantsChart({
       isSummary: false,
     })),
     {
-      label: "Macro-MCC (4-fam)",
+      label: "4-Category Score",
       combined: Math.max(0, Math.min(1, macroMcc)),
       harborOnly: Math.max(0, Math.min(1, harborOnlyMacroMcc)),
       isSummary: true,
@@ -3798,7 +3880,7 @@ function PrmVsOrmChart({
         fill="var(--ink, #2A211C)"
         fontFamily="ui-monospace, monospace"
       >
-        PRM Early Catch: {formatPct(prmEarlyCatchRate, 1)} · Compute Saved:{" "}
+        Step Checker Early Catch: {formatPct(prmEarlyCatchRate, 1)} · Work Saved:{" "}
         {formatPct(computeSavedRatio, 1)}
       </text>
 
@@ -4010,8 +4092,8 @@ function RepoMapDiffChart({
         fill="var(--ink, #2A211C)"
         fontFamily="ui-monospace, monospace"
       >
-        AST Repo-Map: {formatTokens(astMapTokens)} vs. {formatTokens(wholeRepoTokens)} (
-        {formatPct(tokenReductionRatio, 1)} fewer tokens)
+        Code Outline: {formatTokens(astMapTokens)} vs. {formatTokens(wholeRepoTokens)} (
+        {formatPct(tokenReductionRatio, 1)} fewer word pieces)
       </text>
 
       {/* 400-line comprehension cliff marker */}
