@@ -485,8 +485,8 @@ def _svg_pass_k_divergence(caption: str | None = None) -> str:
         <text x="{k5_x + 16:.1f}" y="111" font-size="9.8" fill="#5A4D44">99.8% lucky vs 16.8% row</text>
 
         <!-- Direct Curve Labels -->
-        <text x="490" y="49" text-anchor="end" font-size="10.5" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
-        <text x="490" y="160" text-anchor="end" font-size="10.5" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
+        <text x="490" y="49" text-anchor="end" font-size="10.2" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
+        <text x="490" y="136" text-anchor="end" font-size="9.8" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
 
         <!-- Divider to Crossover Panel -->
         <line x1="20" y1="214" x2="500" y2="214" stroke="#E5D9C7" stroke-width="1"/>
@@ -509,7 +509,7 @@ def _svg_pass_k_divergence(caption: str | None = None) -> str:
 
         <!-- Crossover Annotation at k=3 -->
         <circle cx="{k3_x:.1f}" cy="{k3_y_noisy:.1f}" r="8" fill="none" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="2 2"/>
-        <text x="{k3_x + 14:.1f}" y="294" font-size="10" font-weight="700" fill="#B84A27">Step 3 crossover: Noisy 80% drops to 51.2% (10.7% by step 10)</text>
+        <text x="490" y="281" text-anchor="end" font-size="9.4" font-weight="700" fill="#B84A27">Step 3 crossover: Noisy 80% falls to 51.2% (10.7% at k=10)</text>
         <text x="490" y="{y_const60 - 6:.1f}" text-anchor="end" font-size="10" font-weight="700" fill="#2A211C">Consistent 60% holds steady</text>
 
         <!-- Bottom Legend -->
@@ -531,7 +531,7 @@ def _svg_judge_calibration() -> str:
 
         <!-- Left panel: Rubber-stamp grader -->
         <text x="24" y="28" font-size="12" font-weight="700" fill="#2A211C">Imbalanced Grader Audit</text>
-        <text x="24" y="44" font-size="10" fill="#5A4D44">Stamping "pass" on every answer hides all bugs</text>
+        <text x="24" y="44" font-size="9.8" fill="#5A4D44">Stamping "pass" on everything hides bugs</text>
 
         <text x="24" y="74" font-size="11" fill="#5A4D44">Raw Accuracy (Looks Fine)</text>
         <rect x="24" y="82" width="210" height="24" rx="5" fill="#EFE6D8"/>
@@ -548,7 +548,7 @@ def _svg_judge_calibration() -> str:
 
         <!-- Right panel: 64-try ceiling -->
         <text x="278" y="28" font-size="12" font-weight="700" fill="#2A211C">Picking Best of 64 Tries</text>
-        <text x="278" y="44" font-size="10" fill="#5A4D44">Extra retries cannot beat a noisy grader</text>
+        <text x="278" y="44" font-size="9.8" fill="#5A4D44">Extra retries cannot beat a noisy grader</text>
 
         <text x="278" y="74" font-size="11" fill="#5A4D44">Right Answer Exists in 64 Tries</text>
         <rect x="278" y="82" width="216" height="24" rx="5" fill="#EFE6D8"/>
@@ -562,9 +562,9 @@ def _svg_judge_calibration() -> str:
 
         <!-- Bottom note box -->
         <rect x="24" y="198" width="470" height="78" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="38" y="220" font-size="11.5" font-weight="700" fill="#2A211C">Why Simple Counting Caps Retries:</text>
-        <text x="38" y="239" font-size="10.8" fill="#5A4D44">Out of 64 tries, suppose 1 is right and 63 are wrong. A 15% false-pass rate stamps</text>
-        <text x="38" y="256" font-size="10.8" fill="#5A4D44">roughly 9 wrong answers as "pass" — flooding the final pick unless checks are strict.</text>
+        <text x="38" y="220" font-size="11" font-weight="700" fill="#2A211C">Why Simple Counting Caps Retries:</text>
+        <text x="38" y="239" font-size="10.2" fill="#5A4D44">Out of 64 tries, suppose 1 is right and 63 are wrong. A 15% false-pass rate</text>
+        <text x="38" y="256" font-size="10.2" fill="#5A4D44">stamps ~9 wrong answers as "pass", flooding the pick unless checks are exact.</text>
       </svg>
     </div>
     """
@@ -833,8 +833,8 @@ def _svg_kv_cache(caption: str | None = None) -> str:
         {"".join(frozen_dots)}
 
         <!-- Direct Callout Annotations -->
-        <text x="472" y="37" text-anchor="end" font-size="11" font-weight="700" fill="#B84A27">Changed Line 1 (245k words of rework)</text>
-        <text x="472" y="{end_y_f - 10:.1f}" text-anchor="end" font-size="11" font-weight="700" fill="#2A211C">Frozen Top (37.8k words — 84.6% less work)</text>
+        <text x="472" y="37" text-anchor="end" font-size="10.8" font-weight="700" fill="#B84A27">Changed Line 1 (245k words of rework)</text>
+        <text x="472" y="{end_y_f - 10:.1f}" text-anchor="end" font-size="10.5" font-weight="700" fill="#2A211C">Frozen Top: 37.8k (84.6% less work)</text>
 
         <!-- Vertical Savings Bracket at Turn 12 -->
         <line x1="{end_x:.1f}" y1="{end_y_b + 7:.1f}" x2="{end_x:.1f}" y2="{end_y_f - 7:.1f}" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="3 3"/>
@@ -844,7 +844,7 @@ def _svg_kv_cache(caption: str | None = None) -> str:
 
         <!-- Bottom Rule Strip -->
         <rect x="24" y="256" width="472" height="36" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="38" y="278" font-size="10.5" fill="#5A4D44"><tspan font-weight="700" fill="#2A211C">Permanent Rule:</tspan> Keep fixed rules frozen at line 1; append live clocks and tool outputs at the end.</text>
+        <text x="260" y="278" text-anchor="middle" font-size="9.8" fill="#5A4D44"><tspan font-weight="700" fill="#2A211C">Permanent Rule:</tspan> Freeze rules at line 1; append clocks &amp; tool outputs at the end.</text>
       </svg>
     </div>
     """

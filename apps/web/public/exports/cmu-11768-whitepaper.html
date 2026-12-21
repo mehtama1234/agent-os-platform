@@ -555,8 +555,8 @@
         <text x="266.0" y="111" font-size="9.8" fill="#5A4D44">99.8% lucky vs 16.8% row</text>
 
         <!-- Direct Curve Labels -->
-        <text x="490" y="49" text-anchor="end" font-size="10.5" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
-        <text x="490" y="160" text-anchor="end" font-size="10.5" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
+        <text x="490" y="49" text-anchor="end" font-size="10.2" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
+        <text x="490" y="136" text-anchor="end" font-size="9.8" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
 
         <!-- Divider to Crossover Panel -->
         <line x1="20" y1="214" x2="500" y2="214" stroke="#E5D9C7" stroke-width="1"/>
@@ -579,7 +579,7 @@
 
         <!-- Crossover Annotation at k=3 -->
         <circle cx="154.0" cy="271.0" r="8" fill="none" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="2 2"/>
-        <text x="168.0" y="294" font-size="10" font-weight="700" fill="#B84A27">Step 3 crossover: Noisy 80% drops to 51.2% (10.7% by step 10)</text>
+        <text x="490" y="281" text-anchor="end" font-size="9.4" font-weight="700" fill="#B84A27">Step 3 crossover: Noisy 80% falls to 51.2% (10.7% at k=10)</text>
         <text x="490" y="257.6" text-anchor="end" font-size="10" font-weight="700" fill="#2A211C">Consistent 60% holds steady</text>
 
         <!-- Bottom Legend -->
@@ -631,8 +631,8 @@
         <circle cx="62.0" cy="209.9" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="100.0" cy="207.8" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="138.0" cy="205.6" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="176.0" cy="203.5" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="214.0" cy="201.3" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="252.0" cy="199.2" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="290.0" cy="197.0" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="328.0" cy="194.9" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="366.0" cy="192.7" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="404.0" cy="190.6" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="442.0" cy="188.4" r="2.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/><circle cx="480.0" cy="186.3" r="4.8" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/>
 
         <!-- Direct Callout Annotations -->
-        <text x="472" y="37" text-anchor="end" font-size="11" font-weight="700" fill="#B84A27">Changed Line 1 (245k words of rework)</text>
-        <text x="472" y="176.3" text-anchor="end" font-size="11" font-weight="700" fill="#2A211C">Frozen Top (37.8k words — 84.6% less work)</text>
+        <text x="472" y="37" text-anchor="end" font-size="10.8" font-weight="700" fill="#B84A27">Changed Line 1 (245k words of rework)</text>
+        <text x="472" y="176.3" text-anchor="end" font-size="10.5" font-weight="700" fill="#2A211C">Frozen Top: 37.8k (84.6% less work)</text>
 
         <!-- Vertical Savings Bracket at Turn 12 -->
         <line x1="480.0" y1="52.4" x2="480.0" y2="179.3" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="3 3"/>
@@ -642,7 +642,7 @@
 
         <!-- Bottom Rule Strip -->
         <rect x="24" y="256" width="472" height="36" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="38" y="278" font-size="10.5" fill="#5A4D44"><tspan font-weight="700" fill="#2A211C">Permanent Rule:</tspan> Keep fixed rules frozen at line 1; append live clocks and tool outputs at the end.</text>
+        <text x="260" y="278" text-anchor="middle" font-size="9.8" fill="#5A4D44"><tspan font-weight="700" fill="#2A211C">Permanent Rule:</tspan> Freeze rules at line 1; append clocks &amp; tool outputs at the end.</text>
       </svg>
     </div>
     <figcaption>Figure 2: Freezing fixed rules at line 1 cuts 12-turn prompt rework by 84.6% (6.5× less work).</figcaption></figure>
