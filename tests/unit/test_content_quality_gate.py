@@ -440,7 +440,7 @@ def test_cmu_deep_5_whys_and_conference_deck_quality_gate() -> None:
 
 
 def test_adr280_no_analogies_or_vague_buzzwords_in_flagship_writeups() -> None:
-    """Permanent ADR-280 gate: flagship whitepaper, 16-slide deck, and 9-pillar map stay direct and jargon-free."""
+    """Permanent ADR-280/281 gate: flagship whitepaper, 16-slide deck, course guide, laws, and HTML exports stay direct and jargon-free."""
     banned_analogies_and_vague = (
         "imagine cooking",
         "windowless room",
@@ -452,19 +452,35 @@ def test_adr280_no_analogies_or_vague_buzzwords_in_flagship_writeups() -> None:
         "streamline",
         "empower",
     )
-    targets = [
+    raw_snake_case_limits = (
+        "waiting_or_movement",
+        "boundary_constraint",
+        "incentive_or_proxy_gap",
+        "sample_support",
+        "feedback_or_delay",
+    )
+    reader_docs = [
         ROOT / "knowledge" / "cmu-11768" / "WHITEPAPER.md",
         ROOT / "knowledge" / "cmu-11768" / "CONFERENCE_DECK.md",
         ROOT / "knowledge" / "cmu-11768" / "conference-deck.json",
-        SOTA_RESEARCH_MAP_JSON,
+        ROOT / "knowledge" / "cmu-11768" / "LECTURES_AND_ASSIGNMENTS.md",
+        ROOT / "knowledge" / "cmu-11768" / "papers" / "durable-laws-vs-hacks.md",
+        ROOT / "apps" / "web" / "public" / "exports" / "cmu-11768-conference-deck.html",
+        ROOT / "apps" / "web" / "public" / "exports" / "cmu-11768-whitepaper.html",
     ]
     violations: list[str] = []
-    for path in targets:
+    for path in reader_docs + [SOTA_RESEARCH_MAP_JSON]:
         text = path.read_text(encoding="utf-8")
         hits = _find_forbidden_phrases(text, banned_analogies_and_vague)
         if hits:
-            violations.append(f"{path.relative_to(ROOT)}: {hits}")
-    assert not violations, "ADR-280 analogy or vague-buzzword violations:\n" + "\n".join(violations)
+            violations.append(f"{path.relative_to(ROOT)} (analogy/vague): {hits}")
+    for path in reader_docs:
+        text = path.read_text(encoding="utf-8")
+        hits = _find_forbidden_phrases(text, raw_snake_case_limits)
+        if hits:
+            violations.append(f"{path.relative_to(ROOT)} (raw snake_case): {hits}")
+    assert not violations, "ADR-280/281 plain-language gate violations:\n" + "\n".join(violations)
+
 
 
 
