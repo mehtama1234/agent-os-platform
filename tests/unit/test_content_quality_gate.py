@@ -482,6 +482,32 @@ def test_adr280_no_analogies_or_vague_buzzwords_in_flagship_writeups() -> None:
     assert not violations, "ADR-280/281 plain-language gate violations:\n" + "\n".join(violations)
 
 
+def test_adr282_all_cmu_writeups_and_decks_pass_editorial_review() -> None:
+    """Permanent ADR-282 gate: all 29 CMU Markdown writeups + 2 standalone HTML exports pass the 6-dimension editorial review."""
+    import subprocess
+    import sys
+
+    script = ROOT / "scripts" / "review_writeups_and_decks.py"
+    scorecard = ROOT / "knowledge" / "cmu-11768" / "EDITORIAL_REVIEW_SCORECARD.md"
+    assert script.is_file(), f"Missing editorial review script: {script}"
+    assert scorecard.is_file(), f"Missing editorial scorecard: {scorecard}"
+
+    proc = subprocess.run(
+        [sys.executable, str(script), "--json"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, (
+        f"Editorial review failed (exit={proc.returncode}):\n{proc.stdout}\n{proc.stderr}"
+    )
+    results = json.loads(proc.stdout)
+    assert len(results) == 31, f"Expected 31 reviewed CMU artifacts (29 MD + 2 HTML), got {len(results)}"
+    failed = [r["rel_path"] for r in results if not r["passed"]]
+    assert not failed, f"Editorial review failures: {failed}"
+
+
 
 
 

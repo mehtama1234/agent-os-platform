@@ -1,6 +1,6 @@
 # Why compact old notes, reveal manuals on demand, and show legal moves instead of dumping everything into one prompt?
 
-> **Status:** `draft_awaiting_meaning_review` · `claims_allowed: false` · **Everyday words:** notes, manual, summary, moves, script
+> **Status:** Draft awaiting human meaning review · Claims not yet approved · **Everyday words:** notes, manual, summary, moves, script
 
 ## Layer 1 — Everyday Puzzle & Plain Answer
 **Puzzle:** How do you keep a long-running helper from drowning in its own past notes or wasting turns on illegal moves?
@@ -9,23 +9,27 @@ Keep only a short menu of each manual up front and open the full guide only when
 
 **Answer-changing condition:** If every task finishes in two or three short turns and every rule fits in a few lines, compaction and on-demand manuals add overhead without saving space.
 
-## 5-Rung Why-Ladder (Fundamental Limit: `waiting_or_movement`)
-1. **What changed:** Assignment 1 pairs a shared ReAct loop with YAML-frontmatter progressive-disclosure skills, a 6000-token prefix compaction step that preserves system/task prompts and the latest assistant-tool turn, a 4-way Chess observation A/B (board-only vs. board plus legal moves), and sandboxed Python programmatic tool calling with simulate_move.
-2. **Why it helps:** Loading only skill metadata until invoke_skill is called keeps unused instructions out of every prompt, prefix compaction caps per-turn token growth without losing active state, showing legal moves prevents repeated illegal-move retries, and running Python in the sandbox evaluates multi-ply move trees in one turn instead of many round trips.
-3. **Why that matters:** It directly reduces waiting_or_movement—the cost of moving bloated prompt prefixes, unused manuals, and multi-turn trial-and-error round trips through the model on every step.
-4. **Simple picture:** A mechanic at a crowded workbench keeps a one-line index of repair manuals on the wall, summarizes yesterday's scratchpad onto one index card while keeping the current wrench in hand, and checks a printed list of valid parts before ordering.
-5. **What would disprove it:** If dumping every full manual and raw terminal log into every turn used the same tokens and wall time as progressive disclosure plus 6000-token compaction, or if hiding legal moves produced the same invalid-move rate as showing them across both tested models, these harness controls would be unnecessary.
+## 5-Rung Why-Ladder (Fundamental Limit: **Rework & Waiting**)
+1. **What changed:** Assignment 1 pairs a shared observe-think-act loop with on-demand skill manuals. It adds 6,000-token history compaction that keeps system rules, the task goal, and the latest turn intact. It also tests board-only versus board-plus-legal-moves views in Chess and adds a sandboxed Python runner with a move simulator.
+2. **Why it helps:** Loading short skill headers keeps unused instructions out of every prompt. Compacting old turns caps prompt growth without losing active state. Showing legal moves stops repeated illegal-move retries. Running a Python script in the sandbox tests multi-step move trees in one turn instead of many round trips.
+3. **Why that matters:** It directly reduces **Rework & Waiting**. Every extra turn avoids pushing bloated history, unused manuals, and wasted trial-and-error calls through the model.
+4. **Simple picture:** A mechanic keeps a one-line manual index on the wall and condenses yesterday's notes onto one card. The current wrench stays in hand, and a printed parts list prevents invalid orders.
+5. **What would disprove it:** Suppose dumping every full manual and raw log into every turn used the same tokens and wall time as compaction. Or suppose hiding legal moves gave the same invalid-move rate as showing them. Then these harness controls would be unnecessary.
 
-## Layer 2 — Familiar Example, Break Point & Transfer Check
-- **Familiar situation:** A pilot uses a short laminated checklist in the cockpit and opens the thick emergency binder only when a specific warning light turns on.
-- **Where the analogy breaks:** A pilot retains long-term memory of what happened ten minutes ago outside the binder, whereas a stateless language model loses any earlier file path, failed command, or test output that compaction omits from the prompt.
-- **Boundary / counterexample:** Compaction can drop fine-grained earlier details if the summary omits a key constraint or file path, and showing legal moves removes illegal-move errors without teaching deep chess strategy on its own.
-- **Transfer puzzle:** A DevOps agent fixes multi-hour cloud outages across 40 internal runbooks and repeatedly guesses invalid CLI flags while its prompt crosses 80,000 tokens. *Which three harness changes from Assignment 1 cut token waste and invalid commands without retraining the model, and what must stay uncompacted?*
-  - *Strong answer:* Proposes progressive-disclosure runbook skills (catalog + invoke_skill), threshold-triggered prefix compaction keeping system/task prompts and the latest assistant-tool turn verbatim, and surfacing valid CLI subcommands/flags in observations (plus sandboxed script batching for multi-step probes).
-  - *Partial answer:* Suggests summarizing old logs or shortening prompts, but omits preserving the latest complete tool turn or misses progressive disclosure and observation-level valid-action hints.
-  - *Common misconception:* Assumes a larger context window alone fixes runbook bloat and invalid CLI calls without changing what the harness puts into each turn.
+## Layer 2 — Real-World Example, Break Point & Transfer Check
+- **Real-world example:** A pilot reads a short laminated checklist in the cockpit. The pilot opens the thick emergency binder only when a specific warning light turns on.
+- **Where a Simple Mental Model Breaks Down:** A pilot keeps long-term memory outside the binder. A stateless language model loses any earlier file path, failed command, or test output that compaction leaves out.
+- **Boundary / counterexample:** Compaction can drop key details if the summary misses a constraint or file path. Showing legal moves removes illegal-move errors, yet it does not teach deep chess strategy on its own.
+- **Transfer puzzle:** A cloud-operations agent fixes multi-hour outages across 40 internal runbooks. It repeatedly guesses invalid command flags while its prompt crosses 80,000 tokens. *Which three harness changes cut token waste and invalid commands without retraining, and what must stay uncompacted?*
+  - *Strong answer:* Load runbooks on demand with a short menu up front. Compact old logs past a token threshold while keeping system rules, the task goal, and the latest tool turn verbatim. List valid flags in observations, and batch multi-step checks inside a sandboxed script.
+  - *Partial answer:* Summarizes old logs or shortens prompts. However, it forgets to keep the latest tool turn intact or misses on-demand runbooks and valid-flag lists.
+  - *Common misconception:* Assumes a larger context window alone fixes runbook bloat and invalid flags without changing what the harness puts into each turn.
 
-## Layer 3 — Technical Names & Provenance
-- **Technical names:** **Progressive-Disclosure Skills** (Short manual catalog up front with full SKILL.md loaded on demand via invoke_skill), **Prefix Context Compaction** (Folding old notes past 6000 tokens into a factual working-memory summary), **Observation Space A/B** (Controlled 4-way test comparing board-only vs. board plus legal moves across two models), **Programmatic Tool Calling (run_python + simulate_move)** (Running a short sandboxed script to test moves before committing one live move)
+## Layer 3 — Plain Technical Map & Provenance
+- **Core mechanisms:**
+  - **On-Demand Skill Manuals:** Keep a short catalog up front and load the full guide only when requested.
+  - **History Compaction:** Fold old notes past 6,000 tokens into a factual summary while pinning the goal and latest turn.
+  - **Observation-Space A/B Test:** Compare board-only views against board plus legal moves across two models.
+  - **Scripted Action Batching:** Run a short sandboxed Python script to simulate candidate moves before committing one live move.
 - **Source:** `knowledge/cmu-11768/assignments/assignment-1-harness.md` (SHA-256: `20886a35b3b348aa…`)
-- **What proof does not establish:** Passing offline unit tests does not guarantee private-test coverage (cleanup on failure, parallel chess call rejection, transport errors, or live Modal integration), and lower active tokens do not guarantee fewer total ReAct steps on every stochastic run.
+- **What proof does not establish:** Passing offline unit tests does not guarantee private-test coverage such as cleanup on failure, parallel call rejection, or live cloud sandbox runs. Fewer active tokens also do not guarantee fewer total loop steps on every random trial.

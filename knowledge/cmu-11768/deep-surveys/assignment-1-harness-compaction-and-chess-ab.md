@@ -16,4 +16,4 @@
 ## Evidence Boundaries
 - Public unit tests (`make test`) run offline and do not guarantee private-test coverage (cleanup on failure, parallel chess call rejection, transport errors, patch replay, and real Modal integration).
 - The 4-way observation A/B measures interface friction (illegal-move rate and completion) across two models and one deterministic opponent; it does not establish universal chess strength.
-- Compaction saves active context tokens per turn, but stochastic generation means a compacted run does not guarantee fewer total ReAct steps on every sample.
+- Compaction saves active context tokens per turn, but random sampling during text generation means a compacted run does not guarantee fewer total action-and-observation steps on every sample.
