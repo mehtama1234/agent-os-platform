@@ -113,7 +113,7 @@ const BLUEPRINT_NODES: BlueprintNode[] = [
       { path: "packages/plane1_execution/security_proxy.py", note: "Outbound request policy enforcement" },
       { path: "packages/plane1_execution/microvm_sandbox.py", note: "Isolated execution boundary" },
       { path: "packages/plane1_execution/skill_registry.py", note: "Signed skill manifest loading" },
-      { path: "packages/plane2_verification/vllm_tito_proxy.py", note: "tito_proxy.py token-in/token-out boundary" },
+      { path: "packages/plane2_verification/vllm_tito_proxy.py", note: "Exact word-piece history capture proxy (tito_proxy.py)" },
     ],
     workspaceHref: "/workspace",
     workspaceLabel: "Open in Workspace",
@@ -124,19 +124,19 @@ const BLUEPRINT_NODES: BlueprintNode[] = [
     id: "plane2",
     kind: "plane",
     code: "02",
-    tabLabel: "Plane 2 · Verification & TITO",
-    title: "Plane 2 · Verification & TITO",
+    tabLabel: "Plane 2 · Verification & Exact History",
+    title: "Plane 2 · Verification & Exact History",
     hostedHeld: true,
     hostedGateNote: "Hosted verifier-cage and distillation trigger endpoints return 503 held until external M4/M5 field evidence is signed off.",
     plainRole: "Checks every proposed change against locked tests in a clean cage and measures whether the same task passes across repeated trials.",
     deepWhyQuestion: "Why require repeated locked-cage passes instead of accepting a single green run?",
-    deepWhyAnswer: "A single lucky trial hides brittle steps; measuring Macro-MCC and Pass^k across repeated runs exposes flaky policies before they reach live work.",
+    deepWhyAnswer: "A single lucky trial hides brittle steps; measuring balanced pass/fail accuracy and repeat-run reliability (passing several times in a row) exposes flaky policies before they reach live work.",
     modules: [
       { path: "packages/plane2_verification/verifier_cages/base.py", adr: "ADR-014", note: "ForgeProof locked verifier cage" },
-      { path: "packages/plane2_verification/macro_mcc.py", note: "Macro-MCC verifier calibration" },
-      { path: "packages/plane2_verification/reliability.py", note: "Pass^k multi-trial consistency" },
-      { path: "packages/plane2_verification/tito_gateway.py", note: "Token-in/token-out capture gateway" },
-      { path: "packages/plane2_verification/vllm_tito_proxy.py", note: "vLLM TITO proxy (tito_proxy.py)" },
+      { path: "packages/plane2_verification/macro_mcc.py", note: "Balanced pass/fail verifier calibration" },
+      { path: "packages/plane2_verification/reliability.py", note: "Repeat-run (k-in-a-row) consistency check" },
+      { path: "packages/plane2_verification/tito_gateway.py", note: "Exact word-piece input/output capture gateway" },
+      { path: "packages/plane2_verification/vllm_tito_proxy.py", note: "Model server exact-history proxy (tito_proxy.py)" },
     ],
     workspaceHref: "/workspace",
     workspaceLabel: "Open in Workspace",
@@ -164,7 +164,7 @@ const BLUEPRINT_NODES: BlueprintNode[] = [
     workspaceHref: "/workspace",
     workspaceLabel: "Open in Workspace",
     liveReading: (d) =>
-      `SLO alerts: ${d.slo.alert_evaluation?.state ?? "not wired"} · hosted flywheel 503 held`,
+      `Service alerts: ${d.slo.alert_evaluation?.state ?? "not wired"} · hosted flywheel 503 held`,
   },
   {
     id: "plane4",
@@ -173,15 +173,15 @@ const BLUEPRINT_NODES: BlueprintNode[] = [
     tabLabel: "Plane 4 · Surface & API",
     title: "Plane 4 · Surface & API",
     hostedHeld: false,
-    hostedGateNote: "Active HTTP surface serving 32 of 101 operations; the remaining 69 operations answer 503 held behind the external M4/M5 gate.",
-    plainRole: "Serves live traces, decision replays, editorial boards, and the research library over a single auditable HTTP surface.",
-    deepWhyQuestion: "Why tie the operator interface directly to replayable traces and live API status?",
-    deepWhyAnswer: "When operators inspect the exact event log and live SLO counters rather than static slide claims, missing endpoints and stalled queues stay visible.",
+    hostedGateNote: "Active web surface serving 32 of 101 operations; the remaining 69 operations answer 503 held behind the external M4/M5 gate.",
+    plainRole: "Serves live traces, decision replays, editorial boards, and the research library over a single auditable web surface.",
+    deepWhyQuestion: "Why tie the operator interface directly to replayable traces and live service status?",
+    deepWhyAnswer: "When operators inspect the exact event log and live service-health counters rather than static slide claims, missing endpoints and stalled queues stay visible.",
     modules: [
-      { path: "apps/api/routers/*", adr: "ADR-272", note: "Modular FastAPI routers (health, platform_slo, session, vaultops_shadow, proxy_evals_skills)" },
-      { path: "apps/api/production_middleware.py", adr: "ADR-272", note: "Live TenantConcurrencyBulkhead per-tenant & global backpressure middleware" },
-      { path: "scripts/run_worker.py", adr: "ADR-272", note: "Dedicated background worker split decoupled from stateless HTTP replicas" },
-      { path: "tests/unit/test_architecture_boundaries.py", adr: "ADR-271/272", note: "0-violation hexagonal AST modularity gate (zero packages/* -> apps.* coupling)" },
+      { path: "apps/api/routers/*", adr: "ADR-272", note: "Modular web routers (health, service telemetry, session, shadow pilots, skills)" },
+      { path: "apps/api/production_middleware.py", adr: "ADR-272", note: "Live per-tenant and global traffic-limit protection (TenantConcurrencyBulkhead)" },
+      { path: "scripts/run_worker.py", adr: "ADR-272", note: "Dedicated background worker split from stateless web servers" },
+      { path: "tests/unit/test_architecture_boundaries.py", adr: "ADR-271/272", note: "0-violation code-structure check (core packages never depend on web apps)" },
       { path: "packages/plane4_surface/decision_replay.py", note: "Deterministic trace replay backend" },
       { path: "apps/web/src/DecisionReplay.tsx", note: "Step-by-step trace replay view" },
       { path: "apps/web/src/SignalDeskBoards.tsx", note: "Signal Desk operational boards" },
@@ -192,7 +192,7 @@ const BLUEPRINT_NODES: BlueprintNode[] = [
     workspaceHref: "/workspace",
     workspaceLabel: "Open in Workspace",
     liveReading: (d) =>
-      `healthz ${d.health.status} · ${d.slo.request_count} requests (${d.slo.window_minutes}m) · mean ${d.slo.mean_duration_ms.toFixed(1)} ms · TenantConcurrencyBulkhead live`,
+      `healthz ${d.health.status} · ${d.slo.request_count} requests (${d.slo.window_minutes}m) · mean ${d.slo.mean_duration_ms.toFixed(1)} ms · traffic limits live`,
   },
   {
     id: "forgeproof",
@@ -657,6 +657,30 @@ export function PlatformBlueprint() {
               live API readings, and hosted 503 gate boundaries.
             </p>
 
+            <aside
+              aria-label="In Plain English"
+              style={{
+                marginTop: 16,
+                marginBottom: 20,
+                padding: "16px 20px",
+                border: "1px solid var(--ln)",
+                borderLeft: "4px solid #9b4019",
+                borderRadius: 6,
+                background: "var(--pg)",
+              }}
+            >
+              <p className="s2s-eyebrow" style={{ margin: 0, color: "#9b4019" }}>
+                In Plain English (No Background Needed)
+              </p>
+              <p style={{ margin: "8px 0 0", color: "var(--ink)", lineHeight: 1.55, maxWidth: "74ch" }}>
+                This interactive diagram is a floor plan of how Agent OS keeps AI assistants safe, honest,
+                and verifiable—like a factory with a safety box on the bottom floor, a quality-control lab
+                in the middle, and a control desk on top. Click any layer or product block below to see what
+                it does in everyday words, which real code files run it, and which features stay locked
+                until extra field checks pass.
+              </p>
+            </aside>
+
             <figure className="s2s-sheet" style={{ marginBottom: 0 }}>
               <div className="s2s-fighead">
                 <p className="s2s-lead" style={{ margin: 0, maxWidth: "52ch", fontSize: 16 }}>
@@ -918,7 +942,7 @@ export function PlatformBlueprint() {
                   href="/library?tab=sota"
                   style={{ textDecoration: "none" }}
                 >
-                  2026 SOTA Research Map
+                  2026 Frontier Research Map
                 </a>
                 <a
                   className="s2s-btn ghost"
@@ -956,10 +980,10 @@ export function PlatformBlueprint() {
               <div className="s2s-card">
                 <dt>Architecture &amp; Modularity Gate</dt>
                 <dd style={{ fontSize: 22, lineHeight: 1.25 }}>
-                  4 Planes × 4 Products · 0 AST Violations
+                  4 Planes × 4 Products · 0 Structure Violations
                 </dd>
                 <p className="src">
-                  Hexagonal AST gate (ADR-271/272) · modular <code>apps/api/routers/*</code> · dedicated{" "}
+                  Automated code-structure check (ADR-271/272) · modular <code>apps/api/routers/*</code> · dedicated{" "}
                   <code>scripts/run_worker.py</code> · live <code>TenantConcurrencyBulkhead</code>
                 </p>
               </div>
@@ -967,7 +991,7 @@ export function PlatformBlueprint() {
               <div className="s2s-card">
                 <dt>Research Corpus</dt>
                 <dd style={{ fontSize: 22, lineHeight: 1.25 }}>
-                  5 Courses · 43 Briefs · 95 Trends · 24 SOTA Topics
+                  5 Courses · 47 Briefs · 95 Trends · 24 Frontier Topics
                 </dd>
                 <p className="src">
                   <a href="/library">Open Research Library (/library)</a>
@@ -975,7 +999,7 @@ export function PlatformBlueprint() {
               </div>
 
               <div className="s2s-card">
-                <dt>Live SLO Telemetry</dt>
+                <dt>Live Service Health</dt>
                 <dd style={{ fontSize: 22, lineHeight: 1.25 }}>
                   {data
                     ? `${data.slo.request_count} req · ${data.slo.mean_duration_ms.toFixed(1)} ms`
@@ -998,7 +1022,7 @@ export function PlatformBlueprint() {
           <div className="s2s-wrap">
             <p className="s2s-eyebrow">ADR-275 · Unified Proof-Carrying Swarm Runtime</p>
             <h2 id="plt-swarm-proof">
-              Verified Swarm Runtime Proof Sheet, <em>sealed by SHA-256</em>
+              Verified Swarm Runtime Proof Sheet, <em>sealed by tamper-proof checksum</em>
             </h2>
 
             <figure className="s2s-sheet" style={{ marginBottom: 0 }}>

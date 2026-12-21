@@ -104,6 +104,101 @@ interface LimitMeta {
   courseAnchor: string;
 }
 
+const PLAIN_ENGLISH_GLOSSARY: ReadonlyArray<{ term: string; definition: string }> = [
+  {
+    term: "AI Text Model",
+    definition:
+      "Software trained on vast amounts of text that predicts the next helpful words to answer questions or write code.",
+  },
+  {
+    term: "Word Piece",
+    definition:
+      "A small chunk of text (usually a word or part of a word) that an AI model reads and counts when measuring length and cost.",
+  },
+  {
+    term: "Context Window",
+    definition:
+      "The AI's active working memory—the maximum number of word pieces it can see at once during a task.",
+  },
+  {
+    term: "Agent Loop",
+    definition:
+      "A cycle where an AI reads a goal, uses a tool (such as running a command), inspects the result, and repeats until done.",
+  },
+  {
+    term: "Sandbox",
+    definition:
+      "An isolated, locked-down workspace where an AI can run code and tests safely without harming your real computer or data.",
+  },
+  {
+    term: "Automated Checker",
+    definition:
+      "A repeatable test script or rule check that verifies whether an AI's actual output works instead of trusting its summary.",
+  },
+  {
+    term: "Training Loop",
+    definition:
+      "A practice cycle where an AI tries tasks, gets scored by automated checkers, and adjusts its internal math to do better next time.",
+  },
+  {
+    term: "Review Diff",
+    definition:
+      "A side-by-side summary showing only the exact lines of code added or changed so a human can inspect work quickly.",
+  },
+];
+
+function PlainEnglishGlossaryStrip({ idPrefix }: { idPrefix: string }) {
+  return (
+    <details
+      id={`${idPrefix}-plain-glossary`}
+      style={{
+        background: "var(--sand, #EFE6D8)",
+        border: "1px solid var(--line)",
+        borderLeft: "4px solid var(--rust)",
+        borderRadius: "var(--radius)",
+        padding: "10px 14px",
+      }}
+    >
+      <summary
+        style={{
+          cursor: "pointer",
+          fontSize: 13,
+          fontWeight: 700,
+          color: "var(--ink)",
+          listStylePosition: "outside",
+        }}
+      >
+        Plain-English Glossary (8 Core Terms) — No AI/ML Background Needed
+      </summary>
+      <dl
+        style={{
+          margin: "10px 0 2px",
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+          gap: "8px 14px",
+        }}
+      >
+        {PLAIN_ENGLISH_GLOSSARY.map((entry) => (
+          <div
+            key={entry.term}
+            style={{
+              background: "var(--paper, #FAF6F0)",
+              border: "1px solid var(--line)",
+              borderRadius: "var(--radius-inner)",
+              padding: "8px 10px",
+            }}
+          >
+            <dt style={{ fontSize: 12.5, fontWeight: 700, color: "var(--rust)" }}>{entry.term}</dt>
+            <dd style={{ margin: "3px 0 0", fontSize: 12, lineHeight: 1.45, color: "var(--ink)" }}>
+              {entry.definition}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 const FUNDAMENTAL_LIMITS: LimitMeta[] = [
   {
     key: "information",
@@ -116,36 +211,36 @@ const FUNDAMENTAL_LIMITS: LimitMeta[] = [
     key: "waiting_or_movement",
     label: "Waiting / Movement",
     tagKind: "reading",
-    plainRule: "Re-reading old tokens or blocking on slow rollouts burns wall-clock time and compute.",
-    courseAnchor: "Immutable-prefix KV caching and asynchronous RL workers",
+    plainRule: "Re-reading old word pieces or waiting on slow practice runs burns clock time and computer power.",
+    courseAnchor: "Frozen-top saved prompt math and parallel training workers",
   },
   {
     key: "feedback_or_delay",
     label: "Feedback / Delay",
     tagKind: "reading",
-    plainRule: "Updates computed from stale trajectories push weights in outdated directions.",
-    courseAnchor: "Importance-weighted off-policy updates in ScottyRL",
+    plainRule: "Updates computed from outdated practice runs push the model in stale directions.",
+    courseAnchor: "Staleness-corrected parallel training updates in ScottyRL",
   },
   {
     key: "sample_support",
     label: "Sample Support",
     tagKind: "illustrative",
     plainRule: "Single-trial averages hide rare failures that compound across repeated runs.",
-    courseAnchor: "pass^k consecutive-run checks and task coverage",
+    courseAnchor: "Consecutive-run reliability checks and task coverage",
   },
   {
     key: "boundary_constraint",
     label: "Boundary Constraint",
     tagKind: "company",
-    plainRule: "An agent without hard container and permission walls can corrupt host state.",
-    courseAnchor: "Containerized sandboxes, tool gates, and deterministic checks",
+    plainRule: "An agent without hard sandbox and permission walls can corrupt host state.",
+    courseAnchor: "Isolated sandboxes, tool gates, and automated checkers",
   },
   {
     key: "incentive_or_proxy_gap",
     label: "Incentive / Proxy Gap",
     tagKind: "proposal",
     plainRule: "Optimizing a loose score rewards shortcuts that miss the actual user goal.",
-    courseAnchor: "Executable Harbor verifiers and human-calibrated review gates",
+    courseAnchor: "Executable sandbox checkers and human-calibrated review gates",
   },
 ];
 
@@ -167,7 +262,7 @@ const FOUR_PLANES: PlaneMeta[] = [
     illustration: "/illustrations/plane1-harness-sandbox-25d.jpg",
     alt: "2.5D isometric view of Plane 1 Execution Harness and Sandbox",
     caption:
-      "Keeps system prompts and tool schemas frozen at the front of the prompt so the KV cache stays valid while every shell command runs inside an isolated container.",
+      "Keeps starting instructions and tool rules frozen at the top of the prompt so saved prompt math stays reusable while every command runs inside an isolated sandbox.",
     matchTokens: ["plane 1", "plane1", "harness", "sandbox", "execution", "context", "tool"],
   },
   {
@@ -177,7 +272,7 @@ const FOUR_PLANES: PlaneMeta[] = [
     illustration: "/illustrations/plane2-harbor-evals-25d.jpg",
     alt: "2.5D isometric view of Plane 2 Harbor Evals and Verifiers",
     caption:
-      "Replaces subjective text grading with deterministic container test suites and repeated pass^k runs that expose flaky behavior before deployment.",
+      "Replaces subjective text grading with repeatable sandbox test suites and consecutive-run checks that expose flaky behavior before deployment.",
     matchTokens: ["plane 2", "plane2", "eval", "harbor", "verifier", "benchmark", "test"],
   },
   {
@@ -187,7 +282,7 @@ const FOUR_PLANES: PlaneMeta[] = [
     illustration: "/illustrations/plane3-scottyrl-flywheel-25d.jpg",
     alt: "2.5D isometric view of Plane 3 ScottyRL Post-Training Flywheel",
     caption:
-      "Decouples rollout workers from gradient updates and applies truncated importance weighting so 4-step-stale rollouts train without divergence.",
+      "Separates practice workers from model updates and reweights slightly outdated runs so 4-step-old practice data trains stably without stalling.",
     matchTokens: ["plane 3", "plane3", "rl", "scotty", "train", "post-training", "grpo"],
   },
   {
@@ -206,7 +301,7 @@ const HERO_ILLUSTRATION = {
   src: "/illustrations/big-picture-4plane-os-25d.jpg",
   alt: "2.5D isometric overview of the 4-Plane Agent OS Architecture",
   caption:
-    "Four coupled planes of a production agent system: immutable-prefix execution (Plane 1), deterministic Harbor verifiers (Plane 2), importance-weighted async RL (Plane 3), and human approval boundaries (Plane 4).",
+    "Four coupled planes of a production agent system: frozen-top execution (Plane 1), repeatable sandbox checkers (Plane 2), staleness-corrected parallel training (Plane 3), and human approval boundaries (Plane 4).",
 };
 
 export interface CourseArtworkMeta {
@@ -226,10 +321,10 @@ export const FIVE_COURSE_ARTWORKS: CourseArtworkMeta[] = [
     code: "CMU 11-768",
     title: "AI Agents",
     term: "Fall 2026",
-    planeFocus: "Planes 1–3 · Agents, Sandboxes & Async RL",
+    planeFocus: "Planes 1–3 · Agents, Sandboxes & Parallel Training",
     src: "/illustrations/big-picture-4plane-os-25d.jpg",
     alt: "2.5D Coffee-Cream illustration of CMU 11-768 4-Plane Agent OS Architecture",
-    caption: "Four coupled planes linking execution loops, isolated grading boxes, exact-ID async training, and human control.",
+    caption: "Four coupled planes linking execution loops, isolated grading boxes, exact word-piece parallel training, and human control.",
   },
   {
     slug: "stanford-cs329z",
@@ -256,17 +351,17 @@ export const FIVE_COURSE_ARTWORKS: CourseArtworkMeta[] = [
     code: "Stanford CS329A",
     title: "Self-Improving Agents",
     term: "2026",
-    planeFocus: "Planes 2 & 3 · Process Supervision & Verifiers",
+    planeFocus: "Planes 2 & 3 · Step Checkers & Verifiers",
     src: "/illustrations/cs329a-verifier-compute-25d.jpg",
     alt: "2.5D Coffee-Cream illustration of Stanford CS329A Verifier-Guided Compute",
-    caption: "Step-level verification, test-time search budgets, and verifier-gated self-improvement loops.",
+    caption: "Step-by-step checking, test-time search budgets, and checker-gated self-improvement loops.",
   },
   {
     slug: "google-advent-of-agents",
     code: "Google Cloud",
     title: "Advent of Agents (S1–S4)",
     term: "Dec 2025 – Dec 2026",
-    planeFocus: "Planes 1–4 · ADK, WebMCP, A2A & A2UI",
+    planeFocus: "Planes 1–4 · Agent Tool & Interface Protocols",
     src: "/illustrations/advent-protocols-mesh-25d.jpg",
     alt: "2.5D Coffee-Cream illustration of Google Cloud Advent of Agents Protocol Mesh",
     caption: "Interoperable agent protocols spanning tool discovery, agent-to-agent handoffs, and rich interactive interfaces.",
@@ -280,30 +375,30 @@ export const COURSE_ARTWORK_BY_SLUG: Record<string, CourseArtworkMeta> = Object.
 const DEFAULT_DURABLE_LAWS = [
   {
     number: 1,
-    title: "Freeze the Prefix, Append the Delta",
+    title: "Freeze the Top, Append the New Turn",
     mechanism:
-      "Any mid-prompt mutation invalidates the KV cache and forces O(N^2) token re-prefill across multi-turn sessions.",
+      "Any edit near the top of the prompt wipes out saved prompt math and forces the model to re-read the entire history every turn.",
     limit: "waiting_or_movement",
   },
   {
     number: 2,
     title: "Measure Consecutive Runs, Not Single-Shot Averages",
     mechanism:
-      "An 80% per-trial generalist drops to 10.7% on pass^10, losing to a 60% specialist that passes the same tasks every time.",
+      "An 80%-per-try generalist drops to 10.7% across 10 runs in a row, losing to a 60% specialist that passes the same tasks every time.",
     limit: "sample_support",
   },
   {
     number: 3,
-    title: "Correct Policy Staleness Before Updating Weights",
+    title: "Correct Training Staleness Before Updating Weights",
     mechanism:
-      "Async rollout workers remove straggler idle time, but stale gradients diverge unless reweighted by importance ratios.",
+      "Parallel practice workers remove idle waiting, but outdated updates overshoot unless reweighted for staleness.",
     limit: "feedback_or_delay",
   },
   {
     number: 4,
     title: "Verify State Transitions Inside Hard Boundaries",
     mechanism:
-      "Executable container tests close the gap between plausible text output and verified filesystem or database state.",
+      "Repeatable sandbox tests close the gap between plausible text output and verified filesystem or database state.",
     limit: "boundary_constraint",
   },
 ];
@@ -423,13 +518,13 @@ export function KvCacheSavingsChart({ compact = false }: { compact?: boolean }) 
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <h4 style={{ margin: 0, fontSize: compact ? 14 : 16, color: "var(--ink)" }}>
-              Prefix KV-Cache Prefill Savings (O(N²) vs. O(N))
+              Saved Prompt Math vs. Re-Reading Everything
             </h4>
             <StatusTag kind="reading">Waiting / Movement</StatusTag>
           </div>
           <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--muted)" }}>
-            Assuming 1,000 new tokens per turn. At 12 turns, an immutable prefix avoids{" "}
-            <strong style={{ color: "var(--rust)" }}>{at12.savingsPct.toFixed(1)}%</strong> of redundant prefill tokens.
+            Assuming 1,000 new word pieces per turn. At 12 turns, keeping the top frozen avoids{" "}
+            <strong style={{ color: "var(--rust)" }}>{at12.savingsPct.toFixed(1)}%</strong> of redundant re-reading.
           </p>
         </div>
 
@@ -465,7 +560,7 @@ export function KvCacheSavingsChart({ compact = false }: { compact?: boolean }) 
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={`KV cache prefill token comparison across ${turns} turns showing ${current.savingsPct.toFixed(1)}% token savings`}
+        aria-label={`Saved prompt math comparison across ${turns} turns showing ${current.savingsPct.toFixed(1)}% reading savings`}
         style={{ width: "100%", height: "auto", display: "block" }}
       >
         {[0, 120, 240, 360, 480].map((tick) => (
@@ -554,11 +649,11 @@ export function KvCacheSavingsChart({ compact = false }: { compact?: boolean }) 
         <g transform={`translate(${pad.left + 10}, ${pad.top + 8})`}>
           <line x1={0} y1={0} x2={18} y2={0} stroke="var(--hold)" strokeWidth={2.5} strokeDasharray="6 4" />
           <text x={24} y={4} fontSize={11} fill="var(--ink)">
-            Naive re-prefill (mutated prefix)
+            Re-reading everything (top edited)
           </text>
           <line x1={0} y1={18} x2={18} y2={18} stroke="var(--rust)" strokeWidth={2.8} />
           <text x={24} y={22} fontSize={11} fill="var(--ink)">
-            Immutable-prefix KV cache
+            Saved prompt math (top frozen)
           </text>
         </g>
 
@@ -584,19 +679,19 @@ export function KvCacheSavingsChart({ compact = false }: { compact?: boolean }) 
         }}
       >
         <div>
-          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>Naive Prefill</div>
+          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>Full Re-Read</div>
           <div style={{ fontSize: 16, fontWeight: 700, color: "var(--hold)", fontFamily: "ui-monospace, monospace" }}>
-            {current.naiveK.toFixed(0)}k tokens
+            {current.naiveK.toFixed(0)}k word pieces
           </div>
         </div>
         <div>
-          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>KV-Cached Prefill</div>
+          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>With Saved Math</div>
           <div style={{ fontSize: 16, fontWeight: 700, color: "var(--ink)", fontFamily: "ui-monospace, monospace" }}>
-            {current.cachedK.toFixed(0)}k tokens
+            {current.cachedK.toFixed(0)}k word pieces
           </div>
         </div>
         <div>
-          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>Prefill Avoided</div>
+          <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>Re-Reading Avoided</div>
           <div style={{ fontSize: 16, fontWeight: 700, color: "var(--rust)", fontFamily: "ui-monospace, monospace" }}>
             {current.savingsPct.toFixed(1)}%
           </div>
@@ -655,13 +750,13 @@ export function PassKReliabilityChart({ compact = false }: { compact?: boolean }
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <h4 style={{ margin: 0, fontSize: compact ? 14 : 16, color: "var(--ink)" }}>
-              Lecture 22: pass^k Consecutive-Run Decay
+              Lecture 22: Wins-in-a-Row Reliability Decay
             </h4>
             <StatusTag kind="public">Sample Support</StatusTag>
           </div>
           <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--muted)" }}>
-            Karthik Narasimhan&apos;s reliability test: an 80% noisy generalist (0.8^k) drops to{" "}
-            <strong style={{ color: "var(--hold)" }}>10.7%</strong> by k=10, while a 60% consistent specialist holds at{" "}
+            Karthik Narasimhan&apos;s reliability test: an 80% noisy generalist drops to{" "}
+            <strong style={{ color: "var(--hold)" }}>10.7%</strong> across 10 runs in a row, while a 60% consistent specialist holds at{" "}
             <strong style={{ color: "var(--ink)" }}>60.0%</strong>.
           </p>
         </div>
@@ -688,7 +783,7 @@ export function PassKReliabilityChart({ compact = false }: { compact?: boolean }
             max={10}
             step={1}
             value={kRuns}
-            aria-label="Number of consecutive pass^k runs"
+            aria-label="Number of consecutive successful runs"
             onChange={(e) => setKRuns(Number(e.target.value))}
             style={{ width: 105, accentColor: "var(--rust)" }}
           />
@@ -698,7 +793,7 @@ export function PassKReliabilityChart({ compact = false }: { compact?: boolean }
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={`pass^k reliability chart at k=${kRuns}: specialist ${current.specialistPct.toFixed(1)}% versus noisy generalist ${current.generalistPct.toFixed(1)}%`}
+        aria-label={`Consecutive-run reliability chart at k=${kRuns}: specialist ${current.specialistPct.toFixed(1)}% versus noisy generalist ${current.generalistPct.toFixed(1)}%`}
         style={{ width: "100%", height: "auto", display: "block" }}
       >
         {[0, 20, 40, 60, 80, 100].map((tick) => (
@@ -841,7 +936,7 @@ export function PassKReliabilityChart({ compact = false }: { compact?: boolean }
       >
         <div>
           <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>
-            Specialist pass^{kRuns}
+            Specialist ({kRuns} in a row)
           </div>
           <div style={{ fontSize: 16, fontWeight: 700, color: "var(--ink)", fontFamily: "ui-monospace, monospace" }}>
             {current.specialistPct.toFixed(1)}%
@@ -849,7 +944,7 @@ export function PassKReliabilityChart({ compact = false }: { compact?: boolean }
         </div>
         <div>
           <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase" }}>
-            Noisy Generalist pass^{kRuns}
+            Noisy Generalist ({kRuns} in a row)
           </div>
           <div style={{ fontSize: 16, fontWeight: 700, color: "var(--hold)", fontFamily: "ui-monospace, monospace" }}>
             {current.generalistPct.toFixed(1)}%
@@ -891,49 +986,49 @@ interface ScottyRegime {
 const SCOTTY_REGIMES: ScottyRegime[] = [
   {
     id: "reinforce_g1",
-    label: "REINFORCE (G=1)",
-    shortLabel: "REINFORCE G=1",
+    label: "Single-Try Baseline (1 per task)",
+    shortLabel: "Single-Try (1x)",
     throughputX: 1.0,
     finalPassPct: 44,
-    status: "High variance",
+    status: "Noisy updates",
     tagKind: "illustrative",
     stroke: "var(--cat-3)",
     dashed: true,
     curve: [18, 24, 29, 31, 38, 41, 44],
     mechanism:
-      "Uses one rollout per prompt with no group baseline, so reward noise dominates the policy gradient.",
+      "Tries only one practice attempt per task with no comparison group, so random score swings overwhelm learning.",
   },
   {
     id: "sync_grpo_g8",
-    label: "Sync GRPO (G=8)",
-    shortLabel: "Sync GRPO G=8",
+    label: "Wait-for-All Group Training (8 per task)",
+    shortLabel: "Wait-for-All (8x)",
     throughputX: 1.2,
     finalPassPct: 68,
-    status: "Stable, straggler-bound",
+    status: "Stable, waits on slowest",
     tagKind: "public",
     stroke: "var(--cat-1)",
     curve: [18, 31, 43, 53, 60, 65, 68],
     mechanism:
-      "Centers advantages across 8 rollouts per prompt for low-variance updates, but GPUs sit idle waiting for the slowest rollout.",
+      "Compares 8 practice attempts per task for steady updates, but fast machines sit idle waiting for the slowest attempt to finish.",
   },
   {
     id: "async_stale4_noiw",
-    label: "Async stale4_noiw",
-    shortLabel: "Async stale4_noiw",
+    label: "Parallel Queue (No Staleness Fix)",
+    shortLabel: "Parallel (No Fix)",
     throughputX: 2.7,
     finalPassPct: 14,
-    status: "Diverges",
+    status: "Collapses",
     tagKind: "proposal",
     stroke: "var(--hold)",
     dashed: true,
     curve: [18, 36, 48, 42, 27, 18, 14],
     mechanism:
-      "Removes straggler waiting via 4-step-stale workers, but unweighted off-policy gradients overshoot and collapse reward.",
+      "Removes idle waiting using 4-step-old practice runs, but uncorrected outdated updates overshoot and collapse accuracy.",
   },
   {
     id: "async_stale4_iw",
-    label: "Async stale4_iw",
-    shortLabel: "Async stale4_iw",
+    label: "Parallel Queue (With Staleness Fix)",
+    shortLabel: "Parallel (Fixed)",
     throughputX: 2.6,
     finalPassPct: 71,
     status: "Stable + fast",
@@ -941,7 +1036,7 @@ const SCOTTY_REGIMES: ScottyRegime[] = [
     stroke: "var(--rust)",
     curve: [18, 35, 49, 58, 65, 69, 71],
     mechanism:
-      "Applies truncated importance-sampling weights to 4-step-stale rollouts, keeping async worker utilization while preventing policy collapse.",
+      "Reweights 4-step-old practice runs so parallel machines stay busy without pushing the model off course.",
   },
 ];
 
@@ -975,12 +1070,12 @@ export function AsyncStalenessChart({ compact = false }: { compact?: boolean }) 
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <h4 style={{ margin: 0, fontSize: compact ? 14 : 16, color: "var(--ink)" }}>
-              ScottyRL Assignment 3: Sync vs. Async Policy Staleness
+              ScottyRL Assignment 3: Wait-for-All vs. Parallel Training Staleness
             </h4>
             <StatusTag kind="illustrative">Feedback / Delay</StatusTag>
           </div>
           <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--muted)" }}>
-            Illustrative trajectory comparison across the 4 Assignment 3 regimes. Click any regime to inspect its update mechanism.
+            Illustrative comparison across the 4 training modes. Click any mode to inspect how its update rule behaves.
           </p>
         </div>
       </div>
@@ -1024,7 +1119,7 @@ export function AsyncStalenessChart({ compact = false }: { compact?: boolean }) 
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label="ScottyRL Assignment 3 comparison of REINFORCE G=1, Sync GRPO G=8, Async stale4_noiw, and Async stale4_iw"
+        aria-label="Comparison of Single-Try Baseline, Wait-for-All Group Training, Parallel Queue without staleness fix, and Parallel Queue with staleness fix"
         style={{ width: "100%", height: "auto", display: "block" }}
       >
         {/* Left panel: reward trajectory */}
@@ -1067,7 +1162,7 @@ export function AsyncStalenessChart({ compact = false }: { compact?: boolean }) 
         ))}
 
         <text x={pad.left + plotW / 2} y={height - 4} textAnchor="middle" fontSize={10.5} fill="var(--muted)">
-          Optimizer Steps (Verifier Pass Rate %)
+          Training Steps (Checker Pass Rate %)
         </text>
 
         {SCOTTY_REGIMES.map((r) => {
@@ -1107,7 +1202,7 @@ export function AsyncStalenessChart({ compact = false }: { compact?: boolean }) 
           fill="var(--hold)"
           fontFamily="ui-monospace, monospace"
         >
-          noiw diverges
+          no-fix collapses
         </text>
 
         {/* Right panel: relative rollout throughput */}
@@ -2017,6 +2112,9 @@ export function ConferenceDeckPresenter({
         </ButtonRow>
       </div>
 
+      {/* Collapsible Plain-English Glossary (8 Core Terms) */}
+      <PlainEnglishGlossaryStrip idPrefix="deck" />
+
       {/* Act Filter Chips */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
         {acts.map((act) => {
@@ -2368,7 +2466,7 @@ export function WhitepaperStudio({
             </h2>
             <p style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.55, color: "var(--muted, #5A4D44)" }}>
               {deck.whitepaper_abstract ??
-                "An evidence-pinned engineering synthesis of CMU 11-768: how immutable-prefix harnesses, executable Harbor verifiers, importance-weighted asynchronous RL, and human approval boundaries resolve the six fundamental limits of production AI agents."}
+                "An evidence-pinned engineering synthesis of CMU 11-768: how frozen-top harnesses, repeatable sandbox checkers, staleness-corrected parallel training, and human approval boundaries resolve the six fundamental limits of production AI agents."}
             </p>
           </div>
 
@@ -2430,6 +2528,9 @@ export function WhitepaperStudio({
           ))}
         </div>
       </section>
+
+      {/* Collapsible Plain-English Glossary (8 Core Terms) */}
+      <PlainEnglishGlossaryStrip idPrefix="whitepaper" />
 
       {/* Hero 2.5D Architecture Illustration */}
       <figure

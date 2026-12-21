@@ -30,6 +30,41 @@ DEFAULT_WHITEPAPER_MD = REPO_ROOT / "knowledge" / "cmu-11768" / "WHITEPAPER.md"
 DEFAULT_CURRICULUM_JSON = REPO_ROOT / "knowledge" / "cmu-11768" / "curriculum.json"
 DEFAULT_EXPORT_DIR = REPO_ROOT / "apps" / "web" / "public" / "exports"
 
+PLAIN_ENGLISH_GLOSSARY: tuple[tuple[str, str], ...] = (
+    (
+        "AI text model",
+        "A program with billions of saved numbers that reads input text and predicts the next piece of text one step at a time.",
+    ),
+    (
+        "Word piece",
+        "A short chunk of letters, spaces, or punctuation assigned an integer ID number that the model reads and predicts instead of whole words.",
+    ),
+    (
+        "Context window",
+        "The single working block of text sent to the model on each turn, holding the rules, task, history, and tool results up to a fixed size limit.",
+    ),
+    (
+        "Agent loop",
+        "A repeating software cycle that sends the current state to the model, runs its chosen tool command on a real computer, reads the output, and repeats until a check passes.",
+    ),
+    (
+        "Sandbox",
+        "A throwaway locked computer box (an isolated container or small virtual machine) where tools run so a bad command cannot touch host files or secret keys.",
+    ),
+    (
+        "Automated checker",
+        "A separate program or grading script that inspects the agent's final files, code, or numbers to decide whether the task passed or failed.",
+    ),
+    (
+        "Training loop",
+        "A math process that replays logged practice runs and adjusts the saved numbers inside the model so it makes fewer mistakes on future runs.",
+    ),
+    (
+        "Review diff",
+        "A focused line-by-line list of proposed file edits attached to check outputs so a human engineer can verify and approve the change quickly.",
+    ),
+)
+
 
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -626,7 +661,7 @@ def _svg_nine_pillars_grid() -> str:
         ("P3", "Part 1", "Multi-Agent Control", "One writer + many readers,", "two-list stall tracking"),
         ("P4", "Part 2", "Checks & Graders", "Consecutive-run tests, balanced", "scores, cheat-tested boxes"),
         ("P5", "Part 2", "Search & Pivots", "Step checks, clearing stuck", "retries, cheap-first gates"),
-        ("P6", "Part 3", "Logs & Model Updates", "Log edits first, exact ID codes,", "overlapping async workers"),
+        ("P6", "Part 3", "Logs & Model Updates", "Log edits first, exact ID codes,", "overlapping parallel workers"),
         ("P7", "Part 4", "Human Review", "Small diffs, proof bundles,", "stakes-based ask-or-act"),
         ("P8", "Part 3", "Pruning & Serving", "Delete ~11% old patches on", "upgrade, split serving"),
         ("P9", "Part 4", "Team Clarity", "Prevent understanding debt,", "block private shorthand"),
@@ -912,7 +947,7 @@ def _svg_async_rl(caption: str | None = None) -> str:
         <line x1="486" y1="36" x2="486" y2="174" stroke="#E5D9C7" stroke-width="1"/>
 
         <!-- Bar 1: Waiting on Slow Tasks (29%) -->
-        <text x="26" y="54" font-size="11" font-weight="700" fill="#B84A27">Waiting on Slow Tasks (Sync Barrier)</text>
+        <text x="26" y="54" font-size="11" font-weight="700" fill="#B84A27">Waiting on Slow Tasks (Wait-for-All)</text>
         <rect x="26" y="62" width="133" height="34" rx="5" fill="#B84A27"/>
         <rect x="163" y="62" width="323" height="34" rx="5" fill="#FAF6F0" stroke="#D9CCB9" stroke-dasharray="4 3"/>
         <text x="92" y="83" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">29% Active</text>
@@ -933,7 +968,7 @@ def _svg_async_rl(caption: str | None = None) -> str:
 
         <!-- Section 2: Stability Indicator -->
         <line x1="26" y1="198" x2="494" y2="198" stroke="#E5D9C7" stroke-width="1"/>
-        <text x="26" y="216" font-size="11" font-weight="700" fill="#2A211C">Stability Indicator: How Older Tries Affect Weight Updates</text>
+        <text x="26" y="216" font-size="11" font-weight="700" fill="#2A211C">Stability Indicator: How Older Tries Affect Model Updates</text>
 
         <!-- Left Card: Down-Weighting Old Tries -->
         <rect x="26" y="226" width="224" height="68" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.3"/>
@@ -1053,10 +1088,10 @@ def _svg_durable_laws_board() -> str:
             "#2A211C",
             "Invest Deeply",
             [
-                ("Overlapping async", "queue (>90% use)"),
+                ("Overlapping worker", "queue (>90% use)"),
                 ("On-demand manual", "catalog (-89.6% size)"),
                 ("Visual + structure", "click checks (95%)"),
-                ("Verified exact-ID", "training flywheel"),
+                ("Verified exact-ID", "training loop"),
                 ("Small reviewable", "proof-carrying diffs"),
             ],
         ),
@@ -1068,10 +1103,10 @@ def _svg_durable_laws_board() -> str:
             "Delete on Upgrade",
             [
                 ("Hand-tuned step", "phrasing scripts"),
-                ("Rigid retry loops", "for old parsers"),
+                ("Rigid retry loops", "for old text formats"),
                 ("Giant turn-1 rules", "(~11% overhead)"),
                 ("Polite warnings in", "place of hard walls"),
-                ("Prune when newer", "base models ship"),
+                ("Prune when newer", "AI models ship"),
             ],
         ),
     ]
@@ -1241,6 +1276,13 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
         )
 
     slides_joined = "\n".join(slide_sections)
+    glossary_items_html = "\n".join(
+        f'<div class="glossary-item">'
+        f'<dt class="glossary-term">{html.escape(term)}</dt>'
+        f'<dd class="glossary-def">{html.escape(defn)}</dd>'
+        f"</div>"
+        for term, defn in PLAIN_ENGLISH_GLOSSARY
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -1940,6 +1982,123 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       }}
     }}
 
+    .glossary-backdrop {{
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(42, 33, 28, 0.42);
+    }}
+
+    .glossary-drawer {{
+      display: none;
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 100;
+      width: min(440px, 94vw);
+      background: var(--cream);
+      border-left: 2px solid var(--rust);
+      box-shadow: -14px 0 36px rgba(42, 33, 28, 0.24);
+      padding: 20px 22px 24px;
+      overflow-y: auto;
+      flex-direction: column;
+      gap: 14px;
+    }}
+
+    body.show-glossary .glossary-backdrop {{
+      display: block;
+    }}
+
+    body.show-glossary .glossary-drawer {{
+      display: flex;
+    }}
+
+    .glossary-drawer-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }}
+
+    .glossary-drawer-kicker {{
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin-bottom: 3px;
+    }}
+
+    .glossary-drawer-title {{
+      font-family: var(--font-serif);
+      font-size: 20px;
+      line-height: 1.2;
+      margin: 0;
+      color: var(--espresso);
+    }}
+
+    .glossary-close-btn {{
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      color: var(--espresso);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }}
+
+    .glossary-close-btn:hover {{
+      background: var(--cream-deep);
+      border-color: var(--rust);
+      color: var(--rust);
+    }}
+
+    .glossary-drawer-intro {{
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--espresso-muted);
+    }}
+
+    .glossary-list {{
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+
+    .glossary-item {{
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--rust);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }}
+
+    .glossary-term {{
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--espresso);
+      margin: 0 0 3px;
+    }}
+
+    .glossary-def {{
+      margin: 0;
+      font-size: 12.8px;
+      line-height: 1.45;
+      color: var(--espresso-muted);
+    }}
+
     @media print {{
       @page {{
         size: landscape;
@@ -1950,7 +2109,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }}
-      .deck-toolbar, .progress-track, .kbd-hint {{
+      .deck-toolbar, .progress-track, .kbd-hint, .glossary-backdrop, .glossary-drawer {{
         display: none !important;
       }}
       .deck-stage {{
@@ -2008,6 +2167,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       <span class="counter-pill" id="slide-counter">01 / {total:02d}</span>
       <button type="button" class="ctrl-btn" id="btn-next" aria-label="Next slide">Next &rarr;</button>
       <button type="button" class="ctrl-btn" id="btn-notes" aria-pressed="false">Notes (N)</button>
+      <button type="button" class="ctrl-btn" id="btn-glossary" aria-pressed="false" aria-controls="glossary-drawer">Glossary (G)</button>
       <a class="ctrl-btn" href="cmu-11768-whitepaper.html">Whitepaper</a>
       <button type="button" class="ctrl-btn ctrl-btn-primary" id="btn-print">Print / Save as PDF</button>
     </div>
@@ -2021,8 +2181,23 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     {slides_joined}
   </main>
 
+  <div class="glossary-backdrop" id="glossary-backdrop" aria-hidden="true"></div>
+  <aside class="glossary-drawer" id="glossary-drawer" role="dialog" aria-modal="true" aria-labelledby="glossary-drawer-title" aria-hidden="true">
+    <div class="glossary-drawer-head">
+      <div>
+        <div class="glossary-drawer-kicker">No AI Background Needed</div>
+        <h2 class="glossary-drawer-title" id="glossary-drawer-title">8-Term Plain-English Glossary</h2>
+      </div>
+      <button type="button" class="glossary-close-btn" id="btn-glossary-close" aria-label="Close glossary">Close (Esc)</button>
+    </div>
+    <p class="glossary-drawer-intro">Check any term below without leaving the current slide. Press G anytime to open or close this panel.</p>
+    <dl class="glossary-list">
+      {glossary_items_html}
+    </dl>
+  </aside>
+
   <div class="kbd-hint">
-    <span class="kbd-pill">Keyboard: <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> navigate &middot; <kbd>N</kbd> speaker notes &middot; <kbd>Home</kbd> / <kbd>End</kbd> first &amp; last slide</span>
+    <span class="kbd-pill">Keyboard: <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> navigate &middot; <kbd>N</kbd> speaker notes &middot; <kbd>G</kbd> glossary &middot; <kbd>Home</kbd> / <kbd>End</kbd> first &amp; last slide</span>
     <span class="kbd-pill">Offline-ready standalone export &middot; Print renders 1 widescreen slide per landscape page</span>
   </div>
 
@@ -2035,6 +2210,10 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       var btnPrev = document.getElementById('btn-prev');
       var btnNext = document.getElementById('btn-next');
       var btnNotes = document.getElementById('btn-notes');
+      var btnGlossary = document.getElementById('btn-glossary');
+      var btnGlossaryClose = document.getElementById('btn-glossary-close');
+      var glossaryBackdrop = document.getElementById('glossary-backdrop');
+      var glossaryDrawer = document.getElementById('glossary-drawer');
       var btnPrint = document.getElementById('btn-print');
       var total = slides.length;
       var current = 0;
@@ -2069,9 +2248,24 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
         btnNotes.setAttribute('aria-pressed', on ? 'true' : 'false');
       }}
 
+      function setGlossaryOpen(open) {{
+        document.body.classList.toggle('show-glossary', open);
+        btnGlossary.classList.toggle('is-toggled', open);
+        btnGlossary.setAttribute('aria-pressed', open ? 'true' : 'false');
+        glossaryDrawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+        glossaryBackdrop.setAttribute('aria-hidden', open ? 'false' : 'true');
+      }}
+
+      function toggleGlossary() {{
+        setGlossaryOpen(!document.body.classList.contains('show-glossary'));
+      }}
+
       btnPrev.addEventListener('click', function () {{ showSlide(current - 1); }});
       btnNext.addEventListener('click', function () {{ showSlide(current + 1); }});
       btnNotes.addEventListener('click', toggleNotes);
+      btnGlossary.addEventListener('click', toggleGlossary);
+      btnGlossaryClose.addEventListener('click', function () {{ setGlossaryOpen(false); }});
+      glossaryBackdrop.addEventListener('click', function () {{ setGlossaryOpen(false); }});
       btnPrint.addEventListener('click', function () {{ window.print(); }});
 
       for (var k = 0; k < actButtons.length; k++) {{
@@ -2083,6 +2277,16 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
 
       document.addEventListener('keydown', function (ev) {{
         if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+        if (ev.key === 'Escape' && document.body.classList.contains('show-glossary')) {{
+          ev.preventDefault();
+          setGlossaryOpen(false);
+          return;
+        }}
+        if (ev.key === 'g' || ev.key === 'G') {{
+          ev.preventDefault();
+          toggleGlossary();
+          return;
+        }}
         if (ev.key === 'ArrowRight' || ev.key === 'PageDown' || ev.key === ' ') {{
           ev.preventDefault();
           showSlide(current + 1);
@@ -2132,7 +2336,7 @@ def _inject_whitepaper_charts(body_html: str) -> str:
         + _svg_async_rl(
             "Figure 3 · Machine Usage & Stability: Waiting on Slow Tasks (29%) vs. Overlapping Work (>90%)"
         )
-        + "<figcaption>Figure 3: Overlapping rollouts with a bounded queue lifts machine usage past 90% while down-weighting old tries preserves stability.</figcaption>"
+        + "<figcaption>Figure 3: Overlapping practice runs with a bounded queue lifts machine usage past 90% while down-weighting old tries preserves stability.</figcaption>"
         + "</figure>\n"
     )
 
@@ -2167,8 +2371,41 @@ def _inject_whitepaper_charts(body_html: str) -> str:
     return out
 
 
+def _enhance_whitepaper_start_here(body_html: str) -> str:
+    """Wrap the Start Here section in a Coffee-Cream card and render the 8-Term Glossary as a 2-column grid."""
+    glossary_cards = "".join(
+        f'<div class="wp-glossary-item">'
+        f'<dt class="wp-glossary-term">{html.escape(term)}</dt>'
+        f'<dd class="wp-glossary-def">{html.escape(defn)}</dd>'
+        f"</div>"
+        for term, defn in PLAIN_ENGLISH_GLOSSARY
+    )
+    glossary_grid_html = f'<dl class="wp-glossary-grid">{glossary_cards}</dl>'
+
+    pattern = re.compile(
+        r'(<h2 id="start-here-no-ai-background-needed"[^>]*>.*?</h2>\s*<ol class="wp-ol">.*?</ol>)'
+        r'(\s*<h3 id="8-term-plain-english-glossary"[^>]*>.*?</h3>\s*<ul class="wp-ul">.*?</ul>)?',
+        re.DOTALL,
+    )
+
+    def _repl(match: re.Match[str]) -> str:
+        intro_part = match.group(1)
+        return (
+            '<section class="start-here-card" aria-label="Start Here: No AI Background Needed">\n'
+            '<div class="start-here-kicker">Zero-Assumption Reader Guide</div>\n'
+            f"{intro_part}\n"
+            '<h3 id="8-term-plain-english-glossary" class="wp-h3 start-here-glossary-title">8-Term Plain-English Glossary</h3>\n'
+            f"{glossary_grid_html}\n"
+            "</section>"
+        )
+
+    out, count = pattern.subn(_repl, body_html, count=1)
+    return out if count else body_html
+
+
 def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     body_html, toc, doc_title = parse_markdown_to_html(md_text)
+    body_html = _enhance_whitepaper_start_here(body_html)
     body_html = _inject_whitepaper_charts(body_html)
     course_code = html.escape(curriculum.get("course_code", "CMU 11-768"))
     course_title = html.escape(curriculum.get("course_title", "AI Agents"))
@@ -2589,6 +2826,72 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       height: auto;
     }}
 
+    .start-here-card {{
+      margin: 22px 0 28px;
+      padding: 22px 24px 24px;
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--rust);
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(42, 33, 28, 0.05);
+    }}
+
+    .start-here-kicker {{
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin-bottom: 6px;
+    }}
+
+    .start-here-card .wp-h2 {{
+      margin-top: 0;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+    }}
+
+    .start-here-card .wp-ol {{
+      margin-bottom: 18px;
+    }}
+
+    .start-here-glossary-title {{
+      margin-top: 16px;
+      margin-bottom: 12px;
+    }}
+
+    .wp-glossary-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+    }}
+
+    .wp-glossary-item {{
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--rust);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }}
+
+    .wp-glossary-term {{
+      font-family: var(--font-serif);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--espresso);
+      margin: 0 0 4px;
+    }}
+
+    .wp-glossary-def {{
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.48;
+      color: var(--espresso-muted);
+    }}
+
     .wp-footer {{
       margin-top: 36px;
       padding-top: 16px;
@@ -2612,6 +2915,9 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       }}
       .wp-article {{
         padding: 24px 20px 32px;
+      }}
+      .wp-glossary-grid {{
+        grid-template-columns: 1fr;
       }}
     }}
 

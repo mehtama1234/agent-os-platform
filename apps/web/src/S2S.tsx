@@ -216,9 +216,28 @@ function ModelPage() {
         <div className="s2s-wrap">
           <p className="s2s-eyebrow">Agent OS platform · live readings</p>
           <h1 id="s2s-h1">Four planes and four products, <em>as a scale model</em></h1>
+          <aside
+            aria-label="In Plain English"
+            style={{
+              marginTop: 16,
+              marginBottom: 20,
+              padding: "16px 20px",
+              border: "1px solid var(--ln)",
+              borderLeft: "4px solid #9b4019",
+              borderRadius: 6,
+              background: "var(--pg)",
+            }}
+          >
+            <p className="s2s-eyebrow" style={{ margin: 0, color: "#9b4019" }}>
+              In Plain English (No Background Needed)
+            </p>
+            <p style={{ margin: "8px 0 0", color: "var(--ink)", lineHeight: 1.55, maxWidth: "74ch" }}>
+              This page is a live health dashboard showing whether the platform is awake, how fast it responds, and which internal layers are actually connected right now. Solid blocks show live numbers from the running server, while striped blocks mark parts that are not wired up yet so nothing is faked.
+            </p>
+          </aside>
           <figure className="s2s-sheet" style={{ marginBottom: 0 }}>
             <div className="s2s-fighead">
-              <p className="s2s-lead" style={{ margin: 0, maxWidth: "52ch" }}>Each slab is a package under <code>packages/</code>. Readings are fetched from this API as the page opens.</p>
+              <p className="s2s-lead" style={{ margin: 0, maxWidth: "52ch" }}>Each slab is a code module under <code>packages/</code>. Live readings are fetched from this server as the page opens.</p>
               <div className="s2s-tb"><TitleBlock dwg="AOS-S2S-01" status={state.kind === "ready" ? "LIVE" : state.kind === "error" ? "OFFLINE" : "READING"} /></div>
             </div>
             <div className="s2s-model" aria-busy={state.kind === "loading"}>
@@ -233,14 +252,14 @@ function ModelPage() {
               {["ForgeProof", "VaultOps", "CiteDesk", "ScottyStudio"].map((n, i) => <li key={n}>{`P${i + 1} ${n}`}</li>)}
             </ol>
             <div className="s2s-foot">
-              <figcaption className="s2s-cap">FIG. 1 — Agent OS substrate, journal database at the base, product towers on top. Rust: Plane 4, the HTTP surface every reading arrives through. Hatched: planes with no public read endpoint — · not wired.</figcaption>
+              <figcaption className="s2s-cap">FIG. 1 — Agent OS layers, journal database at the base, product towers on top. Highlighted in rust: Plane 4, the web server layer every live reading arrives through. Hatched: layers with no public read endpoint — · not wired.</figcaption>
             </div>
           </figure>
         </div>
       </section>
       <section className="s2s-sec" style={{ paddingTop: 0 }} aria-labelledby="s2s-h2">
         <div className="s2s-wrap">
-          <h2 id="s2s-h2">Readings, <em>from the API</em></h2>
+          <h2 id="s2s-h2">Readings, <em>from the live server</em></h2>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", marginTop: 16 }}>
             <div className="s2s-field">
               <label htmlFor="s2s-window">Telemetry window</label>
@@ -275,7 +294,7 @@ function ReadingCards({ data }: { data: Readings }) {
     <div data-state="populated">
       {slo.request_count === 0 && (
         <div className="s2s-notice ghostbox" data-state="empty" role="status" style={{ marginBottom: 16 }}>
-          <p>No requests recorded for tenant <code>{data.session.tenant_id}</code> in the last {slo.window_minutes} minute{slo.window_minutes === 1 ? "" : "s"}. Latency and error figures need traffic first.</p>
+          <p>No requests recorded for tenant <code>{data.session.tenant_id}</code> in the last {slo.window_minutes} minute{slo.window_minutes === 1 ? "" : "s"}. Speed and error figures need traffic first.</p>
         </div>
       )}
       <dl className="s2s-grid" style={{ margin: "0" }}>
@@ -284,8 +303,8 @@ function ReadingCards({ data }: { data: Readings }) {
         <Card label="Skills registered" value={String(data.session.skills?.length ?? 0)} src="GET /v1/session" />
         <Card label={`Requests · ${slo.window_minutes} min`} value={String(slo.request_count)} src="GET /v1/platform/slo" focus />
         <Card label="Server error rate" value={slo.request_count ? `${(slo.server_error_rate * 100).toFixed(1)}%` : null} src="GET /v1/platform/slo" />
-        <Card label="Mean latency" value={slo.request_count ? `${slo.mean_duration_ms.toFixed(1)} ms` : null} src="GET /v1/platform/slo" />
-        <Card label="SLO alerting" value={slo.alert_evaluation?.state ?? null} src="GET /v1/platform/slo" />
+        <Card label="Mean response time" value={slo.request_count ? `${slo.mean_duration_ms.toFixed(1)} ms` : null} src="GET /v1/platform/slo" />
+        <Card label="Service health alerting" value={slo.alert_evaluation?.state ?? null} src="GET /v1/platform/slo" />
         <Card label="Review queue depth" value={slo.review_queue_depth == null ? null : String(slo.review_queue_depth)} src="GET /v1/platform/slo" />
         <Card label="Last import age" value={slo.import_age_seconds == null ? null : `${slo.import_age_seconds} s`} src="GET /v1/platform/slo" />
       </dl>
@@ -308,8 +327,27 @@ function EvidencePage() {
     <Chrome current="evidence">
       <section className="s2s-sec" style={{ paddingTop: 32 }} aria-labelledby="s2s-h1">
         <div className="s2s-wrap">
-          <p className="s2s-eyebrow">Honesty check · README against the tree</p>
+          <p className="s2s-eyebrow">Honesty check · Documentation against the real files</p>
           <h1 id="s2s-h1">Two claims, <em>checked against the files</em></h1>
+          <aside
+            aria-label="In Plain English"
+            style={{
+              marginTop: 16,
+              marginBottom: 20,
+              padding: "16px 20px",
+              border: "1px solid var(--ln)",
+              borderLeft: "4px solid #9b4019",
+              borderRadius: 6,
+              background: "var(--pg)",
+            }}
+          >
+            <p className="s2s-eyebrow" style={{ margin: 0, color: "#9b4019" }}>
+              In Plain English (No Background Needed)
+            </p>
+            <p style={{ margin: "8px 0 0", color: "var(--ink)", lineHeight: 1.55, maxWidth: "74ch" }}>
+              This page compares what the project overview document claims against the actual files stored in the repository. Whenever a summary drifts from what is really on disk, we record the exact mismatch here and fix the documentation.
+            </p>
+          </aside>
           <p className="s2s-lead">Source inspection only. Each catch cites the README line and the files it disagrees with. This is not live evidence and not an owner approval.</p>
           <article className="s2s-catch">
             <p className="s2s-eyebrow">Catch 1 · README.md:104 vs knowledge/</p>
