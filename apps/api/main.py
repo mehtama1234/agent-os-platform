@@ -238,10 +238,15 @@ def hosted_purpose_consent_required(environment: str, method: str, path: str) ->
     Keep this policy independent from the HTTP middleware so the registered
     route matrix can be audited as the API surface evolves.
     """
-    # Deployment probes expose process/dependency state only and remain
-    # reachable without tenant credentials.
+    # Deployment probes and non-tenant public studio endpoints expose no tenant
+    # state and remain reachable without tenant credentials.
     method = method.upper()
-    if (method, path) in {("GET", "/healthz"), ("GET", "/readyz")}:
+    if (method, path) in {
+        ("GET", "/healthz"),
+        ("GET", "/readyz"),
+        ("GET", "/api/v1/public/press-kit"),
+        ("POST", "/api/v1/public/roi-estimate"),
+    }:
         return False
     if environment not in {"staging", "production"}:
         return False
@@ -776,6 +781,7 @@ def create_app(url=None, access=None):
         TenantRateLimitMiddleware,
         parse_rate_limit_rpm,
     )
+    from apps.api.routers import public_studio
     from apps.api.routers.health import build_health_router
 
     app = FastAPI(title="Agent OS", lifespan=lifespan)
@@ -791,6 +797,7 @@ def create_app(url=None, access=None):
     app.include_router(
         build_health_router(journal=journal, environment=runtime.environment)
     )
+    app.include_router(public_studio.router)
     app.state.journal = journal
     app.state.tito_proxy = None
     reviews = ReviewStore(journal.engine, runtime.audit_page_size)

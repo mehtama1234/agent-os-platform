@@ -199,6 +199,323 @@ function PlainEnglishGlossaryStrip({ idPrefix }: { idPrefix: string }) {
   );
 }
 
+interface DistributableExportItem {
+  id: string;
+  category: "Deck" | "Whitepaper";
+  title: string;
+  href: string;
+  summary: string;
+  tagKind: StatusKind;
+}
+
+const DISTRIBUTABLE_EXPORTS: ReadonlyArray<DistributableExportItem> = [
+  {
+    id: "investor-deck",
+    category: "Deck",
+    title: "12-Slide Investor Pitch Deck",
+    href: "/exports/agent-os-investor-deck.html",
+    summary: "Executive thesis, market pull, and unit-economics story ready to present or save as PDF.",
+    tagKind: "public",
+  },
+  {
+    id: "enterprise-deck",
+    category: "Deck",
+    title: "10-Slide Enterprise Buyer Deck",
+    href: "/exports/agent-os-enterprise-deck.html",
+    summary: "Security boundaries, reliability checks, and rollout plan for platform buyers.",
+    tagKind: "company",
+  },
+  {
+    id: "conference-deck",
+    category: "Deck",
+    title: "16-Slide Technical Conference Deck",
+    href: "/exports/cmu-11768-conference-deck.html",
+    summary: "Full CMU 11-768 technical keynote with architecture plates and speaker notes.",
+    tagKind: "reading",
+  },
+  {
+    id: "all-9-fields-whitepaper",
+    category: "Whitepaper",
+    title: "All-9-Fields End-to-End Whitepaper",
+    href: "/exports/all-9-fields-whitepaper.html",
+    summary: "Complete cross-field synthesis connecting all nine operating pillars end to end.",
+    tagKind: "proposal",
+  },
+  {
+    id: "cmu-11768-whitepaper",
+    category: "Whitepaper",
+    title: "CMU 11-768 Course Whitepaper",
+    href: "/exports/cmu-11768-whitepaper.html",
+    summary: "Printable course monograph with four-plane plates, evidence charts, and durable laws.",
+    tagKind: "illustrative",
+  },
+];
+
+function DistributableStudioStrip({ idPrefix }: { idPrefix: string }) {
+  return (
+    <section
+      id={`${idPrefix}-distributable-studio-strip`}
+      aria-label="Distributable Decks and Whitepapers"
+      style={{
+        background: "var(--paper, #FAF6F0)",
+        border: "1px solid var(--line, #DCD3C4)",
+        borderTop: "3px solid var(--rust)",
+        borderRadius: "var(--radius)",
+        padding: "14px 16px",
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: 8,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 700, color: "var(--ink, #2A211C)" }}>
+            Distributable Decks &amp; Whitepapers (Print / Save as PDF)
+          </h3>
+          <StatusTag kind="public">5 Offline HTML Editions</StatusTag>
+        </div>
+        <span style={{ fontSize: 12, color: "var(--muted, #5A4D44)" }}>
+          Opens standalone Coffee-Cream pages — press Ctrl/Cmd+P to save as PDF
+        </span>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+          gap: 10,
+        }}
+      >
+        {DISTRIBUTABLE_EXPORTS.map((item) => (
+          <a
+            key={item.id}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              gap: 6,
+              padding: "10px 12px",
+              background: "var(--sand, #EFE6D8)",
+              border: "1px solid var(--line, #DCD3C4)",
+              borderRadius: "var(--radius-inner, 8px)",
+              textDecoration: "none",
+              color: "var(--ink, #2A211C)",
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                <StatusTag kind={item.tagKind}>{item.category}</StatusTag>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: "var(--rust)",
+                    fontFamily: "ui-monospace, monospace",
+                  }}
+                >
+                  Open / PDF ↗
+                </span>
+              </div>
+              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: "var(--ink, #2A211C)" }}>
+                {item.title}
+              </div>
+              <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.45, color: "var(--muted, #5A4D44)" }}>
+                {item.summary}
+              </p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function LiveMathCheckWidget() {
+  const [turns, setTurns] = useState<number>(12);
+  const [stepSuccessPct, setStepSuccessPct] = useState<number>(85);
+
+  const repeatedMathSavedPct = ((turns - 1) / (turns + 1)) * 100;
+  const fiveStepPassPct = Math.pow(stepSuccessPct / 100, 5) * 100;
+
+  return (
+    <section
+      id="wp-live-math"
+      aria-label="Live Math Check"
+      style={{
+        background: "var(--paper, #FAF6F0)",
+        border: "1px solid var(--line, #DCD3C4)",
+        borderLeft: "4px solid var(--rust)",
+        borderRadius: "var(--radius)",
+        padding: "16px 18px",
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+      }}
+    >
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <h3 style={{ margin: 0, fontSize: 16, color: "var(--ink, #2A211C)" }}>
+              Live Math Check (Drag to Test the Numbers)
+            </h3>
+            <StatusTag kind="reading">Interactive Plain-English Check</StatusTag>
+          </div>
+          <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--muted, #5A4D44)" }}>
+            Move either slider to see how keeping instructions steady saves repeat work and why small per-step slips add up fast.
+          </p>
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+          gap: 12,
+        }}
+      >
+        {/* Slider 1: Conversation Turns -> Repeated Math Saved % */}
+        <div
+          style={{
+            background: "var(--sand, #EFE6D8)",
+            border: "1px solid var(--line, #DCD3C4)",
+            borderRadius: "var(--radius-inner, 8px)",
+            padding: "12px 14px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          <label
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: "var(--ink, #2A211C)",
+            }}
+          >
+            <span>Conversation Turns</span>
+            <strong style={{ fontFamily: "ui-monospace, monospace", color: "var(--rust)" }}>{turns} turns</strong>
+          </label>
+          <input
+            type="range"
+            min={5}
+            max={40}
+            step={1}
+            value={turns}
+            aria-label="Conversation Turns"
+            onChange={(e) => setTurns(Number(e.target.value))}
+            style={{ width: "100%", accentColor: "var(--rust)" }}
+          />
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              paddingTop: 6,
+              borderTop: "1px solid var(--line, #DCD3C4)",
+            }}
+          >
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted, #5A4D44)" }}>
+              Repeated Math Saved
+            </span>
+            <strong
+              style={{
+                fontSize: 20,
+                fontFamily: "ui-monospace, monospace",
+                color: "var(--rust)",
+              }}
+            >
+              {repeatedMathSavedPct.toFixed(1)}%
+            </strong>
+          </div>
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: "var(--ink, #2A211C)" }}>
+            Keeping the opening notes unchanged lets the computer skip{" "}
+            <strong>{repeatedMathSavedPct.toFixed(1)}%</strong> of repeat reading across {turns} back-and-forth turns.
+          </p>
+        </div>
+
+        {/* Slider 2: Single-Step Success % -> 5-Step Run Pass Rate % */}
+        <div
+          style={{
+            background: "var(--sand, #EFE6D8)",
+            border: "1px solid var(--line, #DCD3C4)",
+            borderRadius: "var(--radius-inner, 8px)",
+            padding: "12px 14px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          <label
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: "var(--ink, #2A211C)",
+            }}
+          >
+            <span>Single-Step Success %</span>
+            <strong style={{ fontFamily: "ui-monospace, monospace", color: "var(--rust)" }}>
+              {stepSuccessPct}% per step
+            </strong>
+          </label>
+          <input
+            type="range"
+            min={70}
+            max={99}
+            step={1}
+            value={stepSuccessPct}
+            aria-label="Single-Step Success Percentage"
+            onChange={(e) => setStepSuccessPct(Number(e.target.value))}
+            style={{ width: "100%", accentColor: "var(--rust)" }}
+          />
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              paddingTop: 6,
+              borderTop: "1px solid var(--line, #DCD3C4)",
+            }}
+          >
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted, #5A4D44)" }}>
+              5-Step Run Pass Rate
+            </span>
+            <strong
+              style={{
+                fontSize: 20,
+                fontFamily: "ui-monospace, monospace",
+                color: fiveStepPassPct >= 75 ? "var(--ink, #2A211C)" : "var(--hold, #9E4B2B)",
+              }}
+            >
+              {fiveStepPassPct.toFixed(1)}%
+            </strong>
+          </div>
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: "var(--ink, #2A211C)" }}>
+            At <strong>{stepSuccessPct}%</strong> accuracy per step, getting all 5 steps right in a row happens only{" "}
+            <strong>{fiveStepPassPct.toFixed(1)}%</strong> of the time.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const FUNDAMENTAL_LIMITS: LimitMeta[] = [
   {
     key: "information",
@@ -2047,6 +2364,9 @@ export function ConferenceDeckPresenter({
 
   return (
     <section id="conference-deck-presenter" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {/* 3-Deck & 2-Whitepaper Distributable Studio Strip */}
+      <DistributableStudioStrip idPrefix="deck" />
+
       {/* Deck Controls Header */}
       <div
         style={{
@@ -2406,6 +2726,27 @@ export function WhitepaperStudio({
   lectures: LectureSummaryItem[];
   onJumpToDeck?: () => void;
 }) {
+  const [readingProgress, setReadingProgress] = useState<number>(0);
+
+  useEffect(() => {
+    const updateProgress = () => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollable <= 0) {
+        setReadingProgress(0);
+        return;
+      }
+      const pct = Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100));
+      setReadingProgress(pct);
+    };
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("resize", updateProgress);
+    };
+  }, []);
+
   const limitCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const lim of FUNDAMENTAL_LIMITS) counts[lim.key] = 0;
@@ -2421,6 +2762,7 @@ export function WhitepaperStudio({
 
   const jumpLinks = [
     { id: "wp-overview", label: "Overview" },
+    { id: "wp-live-math", label: "Live Math Check" },
     { id: "wp-four-planes", label: "4-Plane Illustrations" },
     { id: "wp-five-courses", label: "5-Course Visual Atlas" },
     { id: "wp-charts", label: "Interactive Evidence" },
@@ -2440,6 +2782,76 @@ export function WhitepaperStudio({
 
   return (
     <article style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+      {/* Slim Sticky Whitepaper Reading Progress Bar */}
+      <div
+        id="whitepaper-reading-progress"
+        role="progressbar"
+        aria-label="Whitepaper reading progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(readingProgress)}
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 20,
+          background: "var(--paper, #FAF6F0)",
+          border: "1px solid var(--line, #DCD3C4)",
+          borderRadius: "var(--radius-inner, 8px)",
+          padding: "6px 12px",
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          boxShadow: "0 2px 8px rgba(42, 33, 28, 0.06)",
+        }}
+      >
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            color: "var(--muted, #5A4D44)",
+            textTransform: "uppercase",
+            letterSpacing: "0.06em",
+            whiteSpace: "nowrap",
+          }}
+        >
+          Whitepaper Progress
+        </span>
+        <div
+          style={{
+            flex: 1,
+            height: 6,
+            background: "var(--sand, #EFE6D8)",
+            borderRadius: 999,
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              width: `${readingProgress.toFixed(1)}%`,
+              height: "100%",
+              background: "var(--rust)",
+              borderRadius: 999,
+              transition: "width 120ms ease-out",
+            }}
+          />
+        </div>
+        <span
+          style={{
+            fontSize: 11.5,
+            fontWeight: 700,
+            fontFamily: "ui-monospace, monospace",
+            color: "var(--rust)",
+            minWidth: 34,
+            textAlign: "right",
+          }}
+        >
+          {Math.round(readingProgress)}%
+        </span>
+      </div>
+
+      {/* 3-Deck & 2-Whitepaper Distributable Studio Strip */}
+      <DistributableStudioStrip idPrefix="whitepaper" />
+
       {/* Executive Header */}
       <section
         id="wp-overview"
@@ -2531,6 +2943,9 @@ export function WhitepaperStudio({
 
       {/* Collapsible Plain-English Glossary (8 Core Terms) */}
       <PlainEnglishGlossaryStrip idPrefix="whitepaper" />
+
+      {/* Embedded Live Math Check (2-Slider Plain-English Widget) */}
+      <LiveMathCheckWidget />
 
       {/* Hero 2.5D Architecture Illustration */}
       <figure
