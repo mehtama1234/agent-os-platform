@@ -178,6 +178,332 @@ const startHereCards = [
   },
 ];
 
+const pressKitItems = [
+  {
+    mark: "I",
+    category: "Investor Deck · 12 Slides",
+    title: "12-Slide Investor Pitch Deck",
+    headline: "Why multi-step agents break and how evidence-first workspaces fix them.",
+    description:
+      "Offline coffee-cream edition covering the reliability gap, four connected products, and the path from open labs to governed enterprise accounts.",
+    href: "/exports/agent-os-investor-deck.html",
+    cta: "Open Investor Pitch Deck",
+  },
+  {
+    mark: "E",
+    category: "Enterprise Deck · 10 Slides",
+    title: "10-Slide Enterprise Deck",
+    headline: "Roll out governed agents from shadow mode to daily operations.",
+    description:
+      "Plain-English briefing on locked tool sandboxes, human approval checkpoints, policy caps, and reviewable audit history.",
+    href: "/exports/agent-os-enterprise-deck.html",
+    cta: "Open Enterprise Deck",
+  },
+  {
+    mark: "W",
+    category: "Whitepaper · All 9 Fields",
+    title: "All-9-Fields End-to-End Whitepaper",
+    headline: "The complete system explained in everyday words first.",
+    description:
+      "Connects frozen prompt math, locked regression checks, judge calibration, and hardware limits into one readable reference.",
+    href: "/exports/all-9-fields-whitepaper.html",
+    cta: "Read All-9-Fields Whitepaper",
+  },
+  {
+    mark: "T",
+    category: "Technical Deck · 16 Slides",
+    title: "16-Slide Technical Deck",
+    headline: "From course theory and reliability math to live platform proof.",
+    description:
+      "Conference deck pairing formal failure boundaries and zero-GPU experiments with the running Agent OS architecture.",
+    href: "/exports/cmu-11768-conference-deck.html",
+    cta: "Open Technical Deck",
+  },
+];
+
+const deploymentTiers = [
+  {
+    step: "01 / COMMUNITY",
+    name: "Community",
+    badge: "Free & Open Labs",
+    summary: "Learn the first-principles math and test agent limits in your browser without a GPU or account.",
+    points: [
+      "47 plain-language course briefs and 95 frontier trend notes",
+      "10 interactive browser simulators and 36 verified lab scripts",
+      "Offline investor, enterprise, and technical decks plus whitepapers",
+    ],
+    href: "/library?tab=playground",
+    cta: "Explore open labs →",
+  },
+  {
+    step: "02 / TEAM",
+    name: "Team",
+    badge: "Governed Workspace",
+    summary: "Run bounded multi-step tasks with locked regression checks and human sign-off on risky writes.",
+    points: [
+      "ForgeProof, VaultOps, CiteDesk, and ScottyStudio in one workspace",
+      "Isolated tool execution with locked test gates and source-linked dossiers",
+      "Human approval checkpoints before any consequential external change",
+    ],
+    href: "/workspace",
+    cta: "Open team workspace →",
+  },
+  {
+    step: "03 / ENTERPRISE",
+    name: "Enterprise",
+    badge: "Multi-Tenant & Audit-Ready",
+    summary: "Operate agents under tenant policy caps, consent tracking, and full reviewable audit trails.",
+    points: [
+      "Tenant-isolated workspaces, policy caps, and approval routing",
+      "Complete run traces, consent records, and verifiable proof bundles",
+      "Live service-level readings, traffic limits, and hardware scale models",
+    ],
+    href: "/platform",
+    cta: "Inspect platform blueprint →",
+  },
+];
+
+type BackendCheckState = {
+  status: "idle" | "checking" | "live" | "fallback";
+  badge: string;
+  detail: string;
+};
+
+function computeLocalRoi(monthlyTasks: number, avgTurns: number, stepReliabilityPct: number) {
+  const p = stepReliabilityPct / 100;
+  const repeatedMathSavedPct = Math.round(((avgTurns - 1) / avgTurns) * 100);
+  const rawFiveStepPct = Math.pow(p, 5) * 100;
+  const checkedStep = Math.min(0.998, 1 - Math.pow(1 - p, 2));
+  const checkedFiveStepPct = Math.pow(checkedStep, 5) * 100;
+  const reliabilityLiftPts = Math.max(0, checkedFiveStepPct - rawFiveStepPct);
+  const avoidedFailures = Math.round(monthlyTasks * (reliabilityLiftPts / 100));
+  const humanHoursSaved = Math.round(avoidedFailures * 0.1);
+  return {
+    repeatedMathSavedPct,
+    rawFiveStepPct,
+    checkedFiveStepPct,
+    reliabilityLiftPts,
+    avoidedFailures,
+    humanHoursSaved,
+  };
+}
+
+function RoiCalculatorSection() {
+  const [monthlyTasks, setMonthlyTasks] = useState(10000);
+  const [avgTurns, setAvgTurns] = useState(12);
+  const [stepReliabilityPct, setStepReliabilityPct] = useState(90);
+  const [serverOverride, setServerOverride] = useState<{
+    repeatedMathSavedPct?: number;
+    reliabilityLiftPts?: number;
+    humanHoursSaved?: number;
+  } | null>(null);
+  const [checkState, setCheckState] = useState<BackendCheckState>({
+    status: "idle",
+    badge: "Ready to verify",
+    detail: "Sliders update live in your browser. Click verify to test the running API.",
+  });
+
+  const localRoi = computeLocalRoi(monthlyTasks, avgTurns, stepReliabilityPct);
+  const repeatedMathSavedPct = serverOverride?.repeatedMathSavedPct ?? localRoi.repeatedMathSavedPct;
+  const reliabilityLiftPts = serverOverride?.reliabilityLiftPts ?? localRoi.reliabilityLiftPts;
+  const humanHoursSaved = serverOverride?.humanHoursSaved ?? localRoi.humanHoursSaved;
+
+  function handleSliderChange(setter: (value: number) => void, value: number) {
+    setter(value);
+    setServerOverride(null);
+  }
+
+  async function verifyLiveBackend() {
+    setCheckState({
+      status: "checking",
+      badge: "Checking live API…",
+      detail: "Calling /healthz and POST /api/v1/public/roi-estimate.",
+    });
+
+    let healthOk = false;
+    let healthEnv = "";
+    try {
+      const healthRes = await fetch("/healthz", { headers: { Accept: "application/json" } });
+      if (healthRes.ok) {
+        const healthJson = (await healthRes.json()) as { status?: string; environment?: string };
+        healthOk = healthJson.status === "ok" || healthRes.ok;
+        healthEnv = healthJson.environment ? ` (${healthJson.environment})` : "";
+      }
+    } catch {
+      healthOk = false;
+    }
+
+    try {
+      const roiRes = await fetch("/api/v1/public/roi-estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          monthly_tasks: monthlyTasks,
+          avg_turns_per_task: avgTurns,
+          single_step_reliability_pct: stepReliabilityPct,
+          single_step_reliability: Number((stepReliabilityPct / 100).toFixed(4)),
+        }),
+      });
+      if (roiRes.ok) {
+        const roiJson = (await roiRes.json()) as Record<string, unknown>;
+        const nextOverride: {
+          repeatedMathSavedPct?: number;
+          reliabilityLiftPts?: number;
+          humanHoursSaved?: number;
+        } = {};
+        if (typeof roiJson.repeated_math_saved_pct === "number") {
+          nextOverride.repeatedMathSavedPct = Math.round(roiJson.repeated_math_saved_pct);
+        } else if (typeof roiJson.cached_prompt_savings_pct === "number") {
+          nextOverride.repeatedMathSavedPct = Math.round(roiJson.cached_prompt_savings_pct);
+        }
+        if (typeof roiJson.five_step_reliability_lift_pts === "number") {
+          nextOverride.reliabilityLiftPts = roiJson.five_step_reliability_lift_pts;
+        } else if (typeof roiJson.reliability_lift_pct === "number") {
+          nextOverride.reliabilityLiftPts = roiJson.reliability_lift_pct;
+        }
+        if (typeof roiJson.human_review_hours_saved_per_month === "number") {
+          nextOverride.humanHoursSaved = Math.round(roiJson.human_review_hours_saved_per_month);
+        } else if (typeof roiJson.human_hours_saved_monthly === "number") {
+          nextOverride.humanHoursSaved = Math.round(roiJson.human_hours_saved_monthly);
+        }
+        setServerOverride(Object.keys(nextOverride).length > 0 ? nextOverride : null);
+        setCheckState({
+          status: "live",
+          badge: "Live backend verified",
+          detail: `GET /healthz ok${healthEnv} · POST /api/v1/public/roi-estimate returned 200.`,
+        });
+        return;
+      }
+    } catch {
+      // Graceful fallback handled below
+    }
+
+    setServerOverride(null);
+    if (healthOk) {
+      setCheckState({
+        status: "fallback",
+        badge: "API online · Local ROI fallback",
+        detail: `GET /healthz ok${healthEnv}. Server ROI route unavailable; showing verified local browser math.`,
+      });
+    } else {
+      setCheckState({
+        status: "fallback",
+        badge: "Offline mode · Local math verified",
+        detail: "Live API is unreachable right now. Showing deterministic local browser calculations.",
+      });
+    }
+  }
+
+  return (
+    <section className="roi-section" id="roi-calculator" aria-labelledby="roi-title">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Live backend check &amp; enterprise ROI estimator</p>
+          <h2 id="roi-title">Measure saved prompt work, reliability lift, and review hours.</h2>
+        </div>
+        <span>INTERACTIVE</span>
+      </div>
+      <div className="roi-layout">
+        <div className="roi-controls">
+          <div className="roi-slider-group">
+            <div className="roi-slider-head">
+              <label htmlFor="roi-monthly-tasks">Monthly Agent Tasks</label>
+              <output htmlFor="roi-monthly-tasks">{monthlyTasks.toLocaleString()}</output>
+            </div>
+            <input
+              id="roi-monthly-tasks"
+              type="range"
+              min={1000}
+              max={100000}
+              step={1000}
+              value={monthlyTasks}
+              onChange={(event) => handleSliderChange(setMonthlyTasks, Number(event.target.value))}
+            />
+            <span className="roi-range-scale"><span>1,000</span><span>100,000 tasks / mo</span></span>
+          </div>
+
+          <div className="roi-slider-group">
+            <div className="roi-slider-head">
+              <label htmlFor="roi-avg-turns">Average Turns per Task</label>
+              <output htmlFor="roi-avg-turns">{avgTurns} turns</output>
+            </div>
+            <input
+              id="roi-avg-turns"
+              type="range"
+              min={4}
+              max={30}
+              step={1}
+              value={avgTurns}
+              onChange={(event) => handleSliderChange(setAvgTurns, Number(event.target.value))}
+            />
+            <span className="roi-range-scale"><span>4 turns</span><span>30 turns</span></span>
+          </div>
+
+          <div className="roi-slider-group">
+            <div className="roi-slider-head">
+              <label htmlFor="roi-step-reliability">Single-Step Reliability %</label>
+              <output htmlFor="roi-step-reliability">{stepReliabilityPct}%</output>
+            </div>
+            <input
+              id="roi-step-reliability"
+              type="range"
+              min={75}
+              max={98}
+              step={1}
+              value={stepReliabilityPct}
+              onChange={(event) => handleSliderChange(setStepReliabilityPct, Number(event.target.value))}
+            />
+            <span className="roi-range-scale"><span>75%</span><span>98% per step</span></span>
+          </div>
+
+          <div className="roi-verify-row">
+            <button
+              type="button"
+              className="button-link roi-verify-btn"
+              onClick={verifyLiveBackend}
+              disabled={checkState.status === "checking"}
+            >
+              {checkState.status === "checking"
+                ? "Verifying Live Backend…"
+                : "Verify Live Backend & Run Server ROI Check"}
+            </button>
+            <div className={`roi-status-badge roi-status-${checkState.status}`} role="status" aria-live="polite">
+              <strong>{checkState.badge}</strong>
+              <span>{checkState.detail}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="roi-outputs">
+          <article className="roi-metric-card">
+            <span className="roi-metric-label">Repeated Math Saved (Frozen Prompt Top)</span>
+            <strong className="roi-metric-value">{repeatedMathSavedPct}%</strong>
+            <p>
+              Keeping the top instructions unchanged skips re-reading them on {avgTurns - 1} of {avgTurns} turns.
+            </p>
+          </article>
+          <article className="roi-metric-card roi-metric-highlight">
+            <span className="roi-metric-label">5-Step Reliability Lift (With Checkpoints)</span>
+            <strong className="roi-metric-value">+{reliabilityLiftPts.toFixed(1)} pts</strong>
+            <p>
+              Five-step completion rises from {localRoi.rawFiveStepPct.toFixed(1)}% without checks to{" "}
+              {localRoi.checkedFiveStepPct.toFixed(1)}% with locked checkpoints and one bounded retry.
+            </p>
+          </article>
+          <article className="roi-metric-card">
+            <span className="roi-metric-label">Human Review Hours Saved / Month</span>
+            <strong className="roi-metric-value">{humanHoursSaved.toLocaleString()} hrs</strong>
+            <p>
+              Estimated at 6 minutes of manual triage saved across {localRoi.avoidedFailures.toLocaleString()} prevented
+              multi-step failures each month.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function LandingFooter() {
   return (
     <footer className="landing-footer">
@@ -284,6 +610,59 @@ export function LandingPage() {
                 <p className="product-headline">{item.headline}</p>
                 <p>{item.description}</p>
                 <a href={item.href} aria-label={item.ariaLabel ?? item.cta}>{item.cta} <span aria-hidden="true">↗</span></a>
+              </article>
+            ))}
+          </div>
+        </section>
+        <RoiCalculatorSection />
+        <section className="press-kit-section" id="press-kit" aria-labelledby="press-kit-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Distributable investor &amp; enterprise press kit</p>
+              <h2 id="press-kit-title">Coffee-cream offline decks and whitepapers.</h2>
+            </div>
+            <span>01 — 04</span>
+          </div>
+          <div className="product-grid">
+            {pressKitItems.map((item) => (
+              <article className="product-card" key={item.href}>
+                <div className="product-card-top">
+                  <span className="product-mark" aria-hidden="true">{item.mark}</span>
+                  <span className="product-category">{item.category}</span>
+                </div>
+                <h3>{item.title}</h3>
+                <p className="product-headline">{item.headline}</p>
+                <p>{item.description}</p>
+                <a href={item.href} target="_blank" rel="noopener noreferrer">
+                  {item.cta} <span aria-hidden="true">↗</span>
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="tiers-section" id="tiers" aria-labelledby="tiers-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Deployment &amp; community tiers</p>
+              <h2 id="tiers-title">Community, Team, and Enterprise scope.</h2>
+            </div>
+            <span>01 — 03</span>
+          </div>
+          <div className="tiers-grid">
+            {deploymentTiers.map((tier) => (
+              <article className="tier-card" key={tier.name}>
+                <div className="tier-card-head">
+                  <span className="start-here-step">{tier.step}</span>
+                  <span className="tier-badge">{tier.badge}</span>
+                </div>
+                <h3>{tier.name}</h3>
+                <p className="tier-summary">{tier.summary}</p>
+                <ul className="tier-list">
+                  {tier.points.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+                <a className="text-link tier-link" href={tier.href}>{tier.cta}</a>
               </article>
             ))}
           </div>

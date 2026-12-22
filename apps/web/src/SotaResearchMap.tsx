@@ -15,6 +15,20 @@ export type SotaFundamentalLimit =
   | "boundary_constraint"
   | "incentive_or_proxy_gap";
 
+export type SotaFocusView = "all" | "future" | "commercial";
+
+export interface SotaFutureHorizon {
+  near_term_2026_2027: string;
+  long_term_2028_2030: string;
+}
+
+export interface SotaCommercialOpportunity {
+  who_buys: string;
+  business_value: string;
+  winning_product_shape: string;
+  durable_moat: string;
+}
+
 export interface SotaSubtopic {
   id: string;
   title: string;
@@ -27,6 +41,9 @@ export interface SotaSubtopic {
   platform_controls: string[];
   jump_tab: SotaJumpTab;
   jump_label: string;
+  why_it_is_hard?: string;
+  future_3_to_5_years?: SotaFutureHorizon;
+  commercial_opportunity?: SotaCommercialOpportunity;
 }
 
 export interface SotaPillar {
@@ -36,6 +53,8 @@ export interface SotaPillar {
   plane: string;
   summary: string;
   subtopics: SotaSubtopic[];
+  future_3_to_5_years?: SotaFutureHorizon;
+  commercial_opportunity?: SotaCommercialOpportunity;
 }
 
 export interface SotaResearchMapData {
@@ -90,6 +109,12 @@ const MATURITY_OPTIONS: readonly { id: SotaMaturity; label: string; tagKind: Sta
   { id: "open_bottleneck", label: "Open Bottleneck", tagKind: "proposal" },
 ] as const;
 
+const FOCUS_VIEW_OPTIONS: readonly { id: SotaFocusView; label: string; hint: string }[] = [
+  { id: "all", label: "All Sections", hint: "Full technical breakdown, 3–5 year horizon & commercial wedge" },
+  { id: "future", label: "Next 3–5 Years", hint: "2026–2027 near-term shifts & 2028–2030 structural direction" },
+  { id: "commercial", label: "Commercial Opportunity", hint: "Who buys, business value, winning product & durable moat" },
+] as const;
+
 const MATURITY_LABEL_MAP: Record<string, string> = {
   systems_moat: "Systems Moat",
   inflecting: "Inflecting",
@@ -134,10 +159,67 @@ function countMaturity(subtopics: SotaSubtopic[]) {
   return { systemsMoat, inflecting, openBottleneck };
 }
 
+function FutureHorizonPanel({
+  horizon,
+  heading = "Next 3–5 Years",
+}: {
+  horizon: SotaFutureHorizon;
+  heading?: string;
+}) {
+  return (
+    <div className="srm-horizon-panel">
+      <h4 className="srm-panel-title srm-panel-title--horizon">{heading}</h4>
+      <div className="srm-horizon-split">
+        <div className="srm-horizon-item">
+          <span className="srm-sublabel srm-sublabel--rust">2026–2027 Near-Term</span>
+          <p className="srm-panel-body">{horizon.near_term_2026_2027}</p>
+        </div>
+        <div className="srm-horizon-item">
+          <span className="srm-sublabel srm-sublabel--espresso">2028–2030 Structural Shift</span>
+          <p className="srm-panel-body">{horizon.long_term_2028_2030}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CommercialOpportunityPanel({
+  opportunity,
+  heading = "Commercial Opportunity",
+}: {
+  opportunity: SotaCommercialOpportunity;
+  heading?: string;
+}) {
+  return (
+    <div className="srm-commercial-panel">
+      <h4 className="srm-panel-title srm-panel-title--commercial">{heading}</h4>
+      <dl className="srm-commercial-grid">
+        <div className="srm-commercial-item">
+          <dt className="srm-sublabel srm-sublabel--espresso">Who Buys</dt>
+          <dd className="srm-panel-body">{opportunity.who_buys}</dd>
+        </div>
+        <div className="srm-commercial-item">
+          <dt className="srm-sublabel srm-sublabel--rust">Business Value</dt>
+          <dd className="srm-panel-body">{opportunity.business_value}</dd>
+        </div>
+        <div className="srm-commercial-item">
+          <dt className="srm-sublabel srm-sublabel--espresso">Winning Product</dt>
+          <dd className="srm-panel-body">{opportunity.winning_product_shape}</dd>
+        </div>
+        <div className="srm-commercial-item">
+          <dt className="srm-sublabel srm-sublabel--rust">Durable Moat</dt>
+          <dd className="srm-panel-body">{opportunity.durable_moat}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
 export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
   const [selectedPillarId, setSelectedPillarId] = useState<string>("all");
   const [selectedLimit, setSelectedLimit] = useState<string>("all");
   const [selectedMaturity, setSelectedMaturity] = useState<string>("all");
+  const [focusView, setFocusView] = useState<SotaFocusView>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const pillars = DATA.pillars ?? [];
@@ -204,8 +286,15 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
           pillar.title,
           pillar.plane,
           pillar.summary,
+          pillar.future_3_to_5_years?.near_term_2026_2027 ?? "",
+          pillar.future_3_to_5_years?.long_term_2028_2030 ?? "",
+          pillar.commercial_opportunity?.who_buys ?? "",
+          pillar.commercial_opportunity?.business_value ?? "",
+          pillar.commercial_opportunity?.winning_product_shape ?? "",
+          pillar.commercial_opportunity?.durable_moat ?? "",
           subtopic.title,
           subtopic.deep_why_question,
+          subtopic.why_it_is_hard ?? "",
           subtopic.fundamental_limit,
           formatLimitLabel(subtopic.fundamental_limit),
           subtopic.maturity,
@@ -215,6 +304,12 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
           subtopic.what_still_fails,
           ...subtopic.platform_controls,
           subtopic.jump_label,
+          subtopic.future_3_to_5_years?.near_term_2026_2027 ?? "",
+          subtopic.future_3_to_5_years?.long_term_2028_2030 ?? "",
+          subtopic.commercial_opportunity?.who_buys ?? "",
+          subtopic.commercial_opportunity?.business_value ?? "",
+          subtopic.commercial_opportunity?.winning_product_shape ?? "",
+          subtopic.commercial_opportunity?.durable_moat ?? "",
         ]
           .join(" ")
           .toLowerCase();
@@ -226,10 +321,24 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
     });
   }, [allEntries, selectedPillarId, selectedLimit, selectedMaturity, searchQuery]);
 
+  const groupedPillars = useMemo(() => {
+    const map = new Map<string, { pillar: SotaPillar; subtopics: SotaSubtopic[] }>();
+    for (const { pillar, subtopic } of filteredEntries) {
+      let group = map.get(pillar.id);
+      if (!group) {
+        group = { pillar, subtopics: [] };
+        map.set(pillar.id, group);
+      }
+      group.subtopics.push(subtopic);
+    }
+    return Array.from(map.values());
+  }, [filteredEntries]);
+
   const hasActiveFilters =
     selectedPillarId !== "all" ||
     selectedLimit !== "all" ||
     selectedMaturity !== "all" ||
+    focusView !== "all" ||
     searchQuery.trim().length > 0;
 
   const activePillar = useMemo(
@@ -241,6 +350,7 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
     setSelectedPillarId("all");
     setSelectedLimit("all");
     setSelectedMaturity("all");
+    setFocusView("all");
     setSearchQuery("");
   };
 
@@ -720,6 +830,178 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
           margin: 0;
           font-size: 0.92rem;
         }
+        .srm-focus-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+        }
+        .srm-focus-pill {
+          padding: 6px 13px;
+          border-radius: 999px;
+          border: 1px solid var(--line);
+          background: var(--bg);
+          color: var(--ink, var(--text));
+          font-size: 0.8rem;
+          font-weight: 600;
+          line-height: 1.3;
+          transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+        }
+        .srm-focus-pill:hover {
+          border-color: var(--rust, var(--accent));
+          background: var(--sand);
+        }
+        .srm-focus-pill[aria-pressed="true"] {
+          background: var(--rust, var(--accent));
+          color: var(--paper, #fffaf2);
+          border-color: var(--rust, var(--accent));
+        }
+        .srm-focus-hint {
+          font-size: 0.78rem;
+          color: var(--muted, var(--sub));
+          line-height: 1.4;
+        }
+        .srm-pillar-group {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          min-width: 0;
+        }
+        .srm-pillar-brief {
+          background: var(--paper);
+          border: 1px solid var(--line);
+          border-left: 4px solid var(--espresso, var(--ink));
+          border-radius: 12px;
+          padding: 18px 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          min-width: 0;
+        }
+        .srm-pillar-brief-head {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 0;
+        }
+        .srm-pillar-brief-meta {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+        }
+        .srm-pillar-brief-title {
+          margin: 0;
+          font-size: 1.08rem;
+          line-height: 1.3;
+          color: var(--ink, var(--text));
+          font-family: var(--font-display, inherit);
+        }
+        .srm-pillar-brief-summary {
+          margin: 0;
+          font-size: 0.88rem;
+          line-height: 1.55;
+          color: var(--muted, var(--sub));
+          overflow-wrap: anywhere;
+        }
+        .srm-why-hard-panel {
+          background: var(--sand);
+          border: 1px solid var(--line);
+          border-left: 3px solid var(--espresso, var(--ink));
+          border-radius: 10px;
+          padding: 12px 15px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 0;
+        }
+        .srm-panel-title--why-hard {
+          color: var(--espresso, var(--ink));
+        }
+        .srm-wave1-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          min-width: 0;
+        }
+        .srm-horizon-panel {
+          background: var(--sand);
+          border: 1px solid var(--line);
+          border-top: 3px solid var(--rust, var(--accent));
+          border-radius: 10px;
+          padding: 14px 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          min-width: 0;
+        }
+        .srm-panel-title--horizon {
+          color: var(--rust, var(--accent));
+        }
+        .srm-horizon-split {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+          min-width: 0;
+        }
+        .srm-horizon-item {
+          background: var(--paper);
+          border: 1px solid var(--line);
+          border-radius: 8px;
+          padding: 11px 13px;
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+          min-width: 0;
+        }
+        .srm-commercial-panel {
+          background: var(--bg);
+          border: 1px solid var(--line);
+          border-top: 3px solid var(--espresso, var(--ink));
+          border-radius: 10px;
+          padding: 14px 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          min-width: 0;
+        }
+        .srm-panel-title--commercial {
+          color: var(--espresso, var(--ink));
+        }
+        .srm-commercial-grid {
+          margin: 0;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+          min-width: 0;
+        }
+        .srm-commercial-item {
+          background: var(--paper);
+          border: 1px solid var(--line);
+          border-radius: 8px;
+          padding: 10px 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          min-width: 0;
+        }
+        .srm-commercial-item dd {
+          margin: 0;
+        }
+        .srm-sublabel {
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.05em;
+          text-transform: uppercase;
+        }
+        .srm-sublabel--rust {
+          color: var(--rust, var(--accent));
+        }
+        .srm-sublabel--espresso {
+          color: var(--espresso, var(--ink));
+        }
         @media (max-width: 1080px) {
           .srm-pillar-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -734,6 +1016,15 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
           }
           .srm-quad-grid {
             grid-template-columns: 1fr;
+          }
+          .srm-horizon-split {
+            grid-template-columns: 1fr;
+          }
+          .srm-commercial-grid {
+            grid-template-columns: 1fr;
+          }
+          .srm-pillar-brief {
+            padding: 14px;
           }
           .srm-filter-bar {
             padding: 14px;
@@ -838,7 +1129,7 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
             type="search"
             className="srm-search-input"
             aria-label="Search SOTA topics, problems, and solutions"
-            placeholder="Search SOTA topics, open problems, solution approaches, or platform controls…"
+            placeholder="Search SOTA topics, problems, 3–5 year horizon, buyers, or platform controls…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -847,6 +1138,26 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
               Reset filters
             </Button>
           )}
+        </div>
+
+        <div className="srm-filter-group">
+          <span className="srm-filter-label">Focus View</span>
+          <div className="srm-focus-row" role="group" aria-label="Focus View">
+            {FOCUS_VIEW_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="srm-focus-pill"
+                aria-pressed={focusView === opt.id}
+                onClick={() => setFocusView(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <span className="srm-focus-hint">
+              {FOCUS_VIEW_OPTIONS.find((opt) => opt.id === focusView)?.hint}
+            </span>
+          </div>
         </div>
 
         <div className="srm-filter-group">
@@ -904,7 +1215,8 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
       <div className="srm-results-bar" aria-live="polite">
         <span>
           Showing <strong>{filteredEntries.length}</strong> of <strong>{totalSubtopics}</strong>{" "}
-          subtopics
+          subtopics across <strong>{groupedPillars.length}</strong>{" "}
+          {groupedPillars.length === 1 ? "pillar" : "pillars"}
           {activePillar ? (
             <>
               {" "}
@@ -912,6 +1224,13 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
               <strong>
                 Pillar {activePillar.number} · {activePillar.title}
               </strong>
+            </>
+          ) : null}
+          {focusView !== "all" ? (
+            <>
+              {" "}
+              · Focus:{" "}
+              <strong>{FOCUS_VIEW_OPTIONS.find((opt) => opt.id === focusView)?.label}</strong>
             </>
           ) : null}
         </span>
@@ -922,7 +1241,7 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
         )}
       </div>
 
-      {/* 4. Structured Subtopic Breakdown Cards */}
+      {/* 4. Structured Pillar Summaries & Subtopic Breakdown Cards */}
       {filteredEntries.length === 0 ? (
         <div className="srm-empty">
           <p>No SOTA subtopics match the active filters.</p>
@@ -932,80 +1251,179 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
         </div>
       ) : (
         <div className="srm-cards-list">
-          {filteredEntries.map(({ pillar, subtopic }) => (
-            <article key={subtopic.id} className="srm-subtopic-card">
-              {/* Header */}
-              <div className="srm-card-header">
-                <div className="srm-card-badges">
-                  <span className="srm-pillar-ref">
-                    Pillar {pillar.number} · {pillar.title}
-                  </span>
-                  <StatusTag kind={LIMIT_TAG_KIND[subtopic.fundamental_limit] ?? "reading"}>
-                    {formatLimitLabel(subtopic.fundamental_limit)}
-                  </StatusTag>
-                  <StatusTag kind={MATURITY_TAG_KIND[subtopic.maturity] ?? "reading"}>
-                    {formatMaturityLabel(subtopic.maturity)}
-                  </StatusTag>
-                </div>
-
-                <h3 className="srm-card-title">{subtopic.title}</h3>
-
-                <blockquote className="srm-deep-why">
-                  <span className="srm-deep-why-label">Deep &ldquo;Why?&rdquo; Question</span>
-                  {subtopic.deep_why_question}
-                </blockquote>
-              </div>
-
-              {/* 1. Open Research Problem & 3. What Still Fails + 2. SOTA Solution Approaches */}
-              <div className="srm-quad-grid">
-                <div className="srm-panel">
-                  <h4 className="srm-panel-title">1. Open Research Problem</h4>
-                  <p className="srm-panel-body">{subtopic.research_problem}</p>
-                </div>
-
-                <div className="srm-panel">
-                  <h4 className="srm-panel-title">2. SOTA Solution Approaches</h4>
-                  <ul className="srm-solution-list">
-                    {(subtopic.solution_approaches ?? []).map((approach, idx) => (
-                      <li key={`${subtopic.id}-sol-${idx}`}>{approach}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="srm-panel srm-panel--boundary">
-                  <h4 className="srm-panel-title">3. What Still Fails / Boundary Condition</h4>
-                  <p className="srm-panel-body">{subtopic.what_still_fails}</p>
-                </div>
-
-                <div className="srm-controls-panel">
-                  <h4 className="srm-panel-title">4. Platform Controls &amp; Live Proof Link</h4>
-                  <div className="srm-controls-row">
-                    <div className="srm-control-badges">
-                      {(subtopic.platform_controls ?? []).map((ctrl) => (
-                        <span key={`${subtopic.id}-ctrl-${ctrl}`} className="srm-control-badge">
-                          {ctrl}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="srm-jump-action">
-                      {subtopic.jump_tab === "s2s" ? (
-                        <Button variant="secondary" size="sm" href="/s2s">
-                          {subtopic.jump_label}
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => onJump?.(subtopic.jump_tab, subtopic.fundamental_limit)}
-                        >
-                          {subtopic.jump_label}
-                        </Button>
-                      )}
-                    </div>
+          {groupedPillars.map(({ pillar, subtopics }) => (
+            <div key={pillar.id} className="srm-pillar-group">
+              {/* Pillar Summary with Wave 1 Horizon & Commercial Panels */}
+              <section
+                className="srm-pillar-brief"
+                aria-label={`Pillar ${pillar.number} Summary: ${pillar.title}`}
+              >
+                <div className="srm-pillar-brief-head">
+                  <div className="srm-pillar-brief-meta">
+                    <span className="srm-pillar-ref">Pillar {pillar.number}</span>
+                    <span className="srm-plane-badge">{pillar.plane}</span>
+                    <span className="srm-pillar-count">
+                      {subtopics.length} {subtopics.length === 1 ? "subtopic" : "subtopics"} shown
+                    </span>
                   </div>
+                  <h3 className="srm-pillar-brief-title">{pillar.title}</h3>
+                  <p className="srm-pillar-brief-summary">{pillar.summary}</p>
                 </div>
-              </div>
-            </article>
+
+                {(pillar.future_3_to_5_years || pillar.commercial_opportunity) && (
+                  <div className="srm-wave1-stack">
+                    {(focusView === "all" || focusView === "future") &&
+                      pillar.future_3_to_5_years && (
+                        <FutureHorizonPanel
+                          horizon={pillar.future_3_to_5_years}
+                          heading={`Pillar ${pillar.number} · Next 3–5 Years`}
+                        />
+                      )}
+                    {(focusView === "all" || focusView === "commercial") &&
+                      pillar.commercial_opportunity && (
+                        <CommercialOpportunityPanel
+                          opportunity={pillar.commercial_opportunity}
+                          heading={`Pillar ${pillar.number} · Commercial Opportunity`}
+                        />
+                      )}
+                  </div>
+                )}
+              </section>
+
+              {/* Subtopic Breakdown Cards */}
+              {subtopics.map((subtopic) => (
+                <article key={subtopic.id} className="srm-subtopic-card">
+                  {/* Header */}
+                  <div className="srm-card-header">
+                    <div className="srm-card-badges">
+                      <span className="srm-pillar-ref">
+                        Pillar {pillar.number} · {pillar.title}
+                      </span>
+                      <StatusTag kind={LIMIT_TAG_KIND[subtopic.fundamental_limit] ?? "reading"}>
+                        {formatLimitLabel(subtopic.fundamental_limit)}
+                      </StatusTag>
+                      <StatusTag kind={MATURITY_TAG_KIND[subtopic.maturity] ?? "reading"}>
+                        {formatMaturityLabel(subtopic.maturity)}
+                      </StatusTag>
+                    </div>
+
+                    <h3 className="srm-card-title">{subtopic.title}</h3>
+
+                    <blockquote className="srm-deep-why">
+                      <span className="srm-deep-why-label">Deep &ldquo;Why?&rdquo; Question</span>
+                      {subtopic.deep_why_question}
+                    </blockquote>
+                  </div>
+
+                  {/* Why It Is Hard */}
+                  {subtopic.why_it_is_hard && (
+                    <div className="srm-why-hard-panel">
+                      <h4 className="srm-panel-title srm-panel-title--why-hard">Why It Is Hard</h4>
+                      <p className="srm-panel-body">{subtopic.why_it_is_hard}</p>
+                    </div>
+                  )}
+
+                  {/* Full Technical Breakdown (All Sections view) */}
+                  {focusView === "all" && (
+                    <div className="srm-quad-grid">
+                      <div className="srm-panel">
+                        <h4 className="srm-panel-title">1. Open Research Problem</h4>
+                        <p className="srm-panel-body">{subtopic.research_problem}</p>
+                      </div>
+
+                      <div className="srm-panel">
+                        <h4 className="srm-panel-title">2. SOTA Solution Approaches</h4>
+                        <ul className="srm-solution-list">
+                          {(subtopic.solution_approaches ?? []).map((approach, idx) => (
+                            <li key={`${subtopic.id}-sol-${idx}`}>{approach}</li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="srm-panel srm-panel--boundary">
+                        <h4 className="srm-panel-title">3. What Still Fails / Boundary Condition</h4>
+                        <p className="srm-panel-body">{subtopic.what_still_fails}</p>
+                      </div>
+
+                      <div className="srm-controls-panel">
+                        <h4 className="srm-panel-title">4. Platform Controls &amp; Live Proof Link</h4>
+                        <div className="srm-controls-row">
+                          <div className="srm-control-badges">
+                            {(subtopic.platform_controls ?? []).map((ctrl) => (
+                              <span key={`${subtopic.id}-ctrl-${ctrl}`} className="srm-control-badge">
+                                {ctrl}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="srm-jump-action">
+                            {subtopic.jump_tab === "s2s" ? (
+                              <Button variant="secondary" size="sm" href="/s2s">
+                                {subtopic.jump_label}
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => onJump?.(subtopic.jump_tab, subtopic.fundamental_limit)}
+                              >
+                                {subtopic.jump_label}
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Wave 1 Horizon & Commercial Panels */}
+                  {(subtopic.future_3_to_5_years || subtopic.commercial_opportunity) && (
+                    <div className="srm-wave1-stack">
+                      {(focusView === "all" || focusView === "future") &&
+                        subtopic.future_3_to_5_years && (
+                          <FutureHorizonPanel horizon={subtopic.future_3_to_5_years} />
+                        )}
+                      {(focusView === "all" || focusView === "commercial") &&
+                        subtopic.commercial_opportunity && (
+                          <CommercialOpportunityPanel
+                            opportunity={subtopic.commercial_opportunity}
+                          />
+                        )}
+                    </div>
+                  )}
+
+                  {/* Compact Platform Controls & Live Proof Link in Focused Views */}
+                  {focusView !== "all" && (
+                    <div className="srm-controls-panel">
+                      <h4 className="srm-panel-title">Platform Controls &amp; Live Proof Link</h4>
+                      <div className="srm-controls-row">
+                        <div className="srm-control-badges">
+                          {(subtopic.platform_controls ?? []).map((ctrl) => (
+                            <span key={`${subtopic.id}-ctrl-${ctrl}`} className="srm-control-badge">
+                              {ctrl}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="srm-jump-action">
+                          {subtopic.jump_tab === "s2s" ? (
+                            <Button variant="secondary" size="sm" href="/s2s">
+                              {subtopic.jump_label}
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => onJump?.(subtopic.jump_tab, subtopic.fundamental_limit)}
+                            >
+                              {subtopic.jump_label}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
           ))}
         </div>
       )}
