@@ -1,0 +1,2996 @@
+#!/usr/bin/env python3
+"""Deterministically export standalone Coffee-Cream marketing decks and whitepaper.
+
+Generates three self-contained offline HTML files (zero external CDN dependencies,
+base64-embedded 2.5D Coffee-Cream illustrations):
+  1. apps/web/public/exports/agent-os-investor-deck.html   (12-slide Investor Pitch Deck)
+  2. apps/web/public/exports/agent-os-enterprise-deck.html (10-slide Enterprise & Community Deck)
+  3. apps/web/public/exports/all-9-fields-whitepaper.html  (Publication-grade Whitepaper)
+
+Pure Python 3.12 stdlib, zero external dependencies, 100% deterministic output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import html
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+ILLUSTRATIONS_DIR = REPO_ROOT / "apps" / "web" / "public" / "illustrations"
+DEFAULT_WHITEPAPER_MD = REPO_ROOT / "docs" / "ALL-9-FIELDS-WHITEPAPER.md"
+DEFAULT_EXPORT_DIR = REPO_ROOT / "apps" / "web" / "public" / "exports"
+
+PLAIN_ENGLISH_GLOSSARY: tuple[tuple[str, str], ...] = (
+    (
+        "AI text model",
+        "A program with billions of saved numbers that reads input text and predicts the next piece of text one step at a time.",
+    ),
+    (
+        "Word piece",
+        "A short chunk of letters, spaces, or punctuation assigned an integer ID number that the model reads and predicts instead of whole words.",
+    ),
+    (
+        "Context window",
+        "The single working block of text sent to the model on each turn, holding rules, task details, history, and tool outputs up to a fixed limit.",
+    ),
+    (
+        "Agent loop",
+        "A repeating software cycle that sends current state to the model, runs its chosen tool command on a computer, reads the output, and repeats until checks pass.",
+    ),
+    (
+        "Sandbox",
+        "A throwaway locked computer box (isolated container or small virtual machine) where tools run so a bad command cannot touch host files or secret keys.",
+    ),
+    (
+        "Automated checker",
+        "A separate program or grading script that inspects final files, code, or numbers to decide whether a task passed or failed.",
+    ),
+    (
+        "Proof bundle",
+        "A compact package pairing a small proposed edit with exact test outputs, source spans, and approval metadata so a human can verify it quickly.",
+    ),
+    (
+        "Training queue",
+        "A bounded background buffer that collects verified run logs and updates model weights in parallel without stalling live worker machines.",
+    ),
+)
+
+_IMAGE_DATA_CACHE: dict[str, str] = {}
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def embed_illustration_b64(filename: str) -> str:
+    """Return a base64 data URI for an illustration in apps/web/public/illustrations/."""
+    clean_name = Path(filename).name
+    if clean_name in _IMAGE_DATA_CACHE:
+        return _IMAGE_DATA_CACHE[clean_name]
+    img_path = ILLUSTRATIONS_DIR / clean_name
+    if not img_path.exists():
+        raise FileNotFoundError(f"Missing required illustration: {img_path}")
+    ext = img_path.suffix.lower().lstrip(".")
+    mime = "image/jpeg" if ext in ("jpg", "jpeg") else f"image/{ext}"
+    b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+    uri = f"data:{mime};base64,{b64}"
+    _IMAGE_DATA_CACHE[clean_name] = uri
+    return uri
+
+
+def resolve_image_src(url: str) -> str:
+    """Embed local /illustrations/... images as base64 data URIs for offline distribution."""
+    raw = url.strip()
+    if raw.startswith(("data:", "http://", "https://")):
+        return raw
+    candidate = Path(raw).name
+    if (ILLUSTRATIONS_DIR / candidate).exists():
+        return embed_illustration_b64(candidate)
+    return raw
+
+
+def render_embedded_image_card(filename: str, alt: str, caption: str) -> str:
+    uri = embed_illustration_b64(filename)
+    return (
+        '<div class="visual-card visual-image-card">'
+        f'<img src="{uri}" alt="{html.escape(alt)}">'
+        f'<div class="visual-caption">{html.escape(caption)}</div>'
+        "</div>"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Bespoke Coffee-Cream Inline SVGs (Generous Padding, Crisp Labels)
+# ---------------------------------------------------------------------------
+
+
+def _svg_compounding_error_curve() -> str:
+    """Investor Slide 02: 5-step compounding error & rework curve."""
+    x0, dx = 62.0, 48.0
+    y_bot, h_top = 176.0, 136.0
+
+    any_pts: list[str] = []
+    all_pts: list[str] = []
+    any_dots: list[str] = []
+    all_dots: list[str] = []
+    x_ticks: list[str] = []
+
+    for k in range(1, 11):
+        cx = x0 + (k - 1) * dx
+        p_any = 1.0 - (0.30**k)
+        p_all = 0.70**k
+        cy_any = y_bot - p_any * h_top
+        cy_all = y_bot - p_all * h_top
+        any_pts.append(f"{cx:.1f},{cy_any:.1f}")
+        all_pts.append(f"{cx:.1f},{cy_all:.1f}")
+        rad = 4.6 if k == 5 else 3.0
+        any_dots.append(
+            f'<circle cx="{cx:.1f}" cy="{cy_any:.1f}" r="{rad}" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/>'
+        )
+        all_dots.append(
+            f'<circle cx="{cx:.1f}" cy="{cy_all:.1f}" r="{rad}" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/>'
+        )
+        x_ticks.append(
+            f'<text x="{cx:.1f}" y="193" text-anchor="middle" font-size="10" fill="#5A4D44">{k}</text>'
+        )
+
+    k5_x = x0 + 4 * dx
+    k5_y_any = y_bot - (1.0 - 0.30**5) * h_top
+    k5_y_all = y_bot - (0.70**5) * h_top
+
+    return f"""
+    <div class="visual-card">
+      <div class="visual-caption">5-Step Compounding Error &amp; Prompt Rework Curve</div>
+      <svg viewBox="0 0 540 344" class="deck-svg" role="img" aria-label="Compounding error curve from 1 to 10 steps at 70 percent per step and rework comparison">
+        <rect x="0" y="0" width="540" height="344" rx="10" fill="#FFFDF9"/>
+
+        <text x="62" y="24" font-size="11.5" font-weight="700" fill="#2A211C">70% Single-Step Success Rate Across Chained Steps</text>
+
+        <!-- Gridlines -->
+        <line x1="62" y1="40" x2="508" y2="40" stroke="#E5D9C7" stroke-width="1"/>
+        <line x1="62" y1="74" x2="508" y2="74" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="62" y1="108" x2="508" y2="108" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="62" y1="142" x2="508" y2="142" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="62" y1="176" x2="508" y2="176" stroke="#2A211C" stroke-width="1.4"/>
+        <line x1="62" y1="40" x2="62" y2="176" stroke="#2A211C" stroke-width="1.4"/>
+
+        <!-- Y labels -->
+        <text x="53" y="44" text-anchor="end" font-size="10" fill="#5A4D44">100%</text>
+        <text x="53" y="78" text-anchor="end" font-size="10" fill="#5A4D44">75%</text>
+        <text x="53" y="112" text-anchor="end" font-size="10" fill="#5A4D44">50%</text>
+        <text x="53" y="146" text-anchor="end" font-size="10" fill="#5A4D44">25%</text>
+        <text x="53" y="180" text-anchor="end" font-size="10" fill="#5A4D44">0%</text>
+
+        {"".join(x_ticks)}
+        <text x="285" y="208" text-anchor="middle" font-size="9.8" fill="#5A4D44">Steps or Tries (k = 1 to 10)</text>
+
+        <!-- Polylines -->
+        <polyline fill="none" stroke="#2A211C" stroke-width="2.6" points="{' '.join(any_pts)}"/>
+        <polyline fill="none" stroke="#B84A27" stroke-width="2.6" points="{' '.join(all_pts)}"/>
+        {"".join(any_dots)}
+        {"".join(all_dots)}
+
+        <!-- k=5 Gap callout -->
+        <line x1="{k5_x:.1f}" y1="{k5_y_any + 6:.1f}" x2="{k5_x:.1f}" y2="{k5_y_all - 6:.1f}" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="3 3"/>
+        <rect x="{k5_x + 10:.1f}" y="82" width="148" height="38" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="{k5_x + 18:.1f}" y="97" font-size="10.2" font-weight="700" fill="#2A211C">Step 5 Gap: 83.0 pts</text>
+        <text x="{k5_x + 18:.1f}" y="112" font-size="9.4" fill="#5A4D44">99.8% demo vs 16.8% run</text>
+
+        <text x="504" y="55" text-anchor="end" font-size="9.8" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
+        <text x="504" y="139" text-anchor="end" font-size="9.6" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
+
+        <!-- Divider -->
+        <line x1="20" y1="220" x2="520" y2="220" stroke="#E5D9C7" stroke-width="1"/>
+
+        <!-- Bottom Rework Tax Comparison -->
+        <text x="24" y="240" font-size="11.2" font-weight="700" fill="#2A211C">12-Turn Prompt Rework Tax (Unfrozen Top vs. Frozen Rules)</text>
+
+        <text x="24" y="264" font-size="10" fill="#5A4D44">Changing Line 1 Each Turn</text>
+        <rect x="178" y="251" width="268" height="20" rx="5" fill="#B84A27"/>
+        <text x="454" y="265" font-size="10.5" font-weight="700" fill="#B84A27">245.0k words</text>
+
+        <text x="24" y="294" font-size="10" fill="#5A4D44">Frozen Fixed Rules at Top</text>
+        <rect x="178" y="281" width="268" height="20" rx="5" fill="#EFE6D8"/>
+        <rect x="178" y="281" width="42" height="20" rx="5" fill="#2A211C"/>
+        <text x="228" y="295" font-size="10.5" font-weight="700" fill="#2A211C">37.8k words (-84.6% rework)</text>
+
+        <rect x="24" y="311" width="492" height="22" rx="5" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="270" y="325.5" text-anchor="middle" font-size="9.6" font-weight="600" fill="#5A4D44">Multi-step workflows fail from compounding errors and repeated turn math, not missing chat fluency.</text>
+      </svg>
+    </div>
+    """
+
+
+def _svg_six_hard_limits() -> str:
+    """Investor Slide 03: 6 Hard Limits no larger model repeals."""
+    limits = [
+        ("01", "Rework & Waiting", "Re-reading from line 1 costs 6.5x math;", "slow tasks idle 71% of worker machines."),
+        ("02", "No Hard Wall", "Rules in one text stream suffer 38% escapes;", "outside-the-model walls cut escapes to 1.5%."),
+        ("03", "Bad Grader Score", "Rubber-stamp graders read 78.2% raw score", "while 15% false passes cap 64 retries at 60%."),
+        ("04", "Missing Facts", "Parallel writers collide on shared files;", "tight turn limits force unreadable shorthand."),
+        ("05", "Narrow Tries", "Keeping a broken first guess traps 5x retries;", "copying alone never teaches error recovery."),
+        ("06", "Late Signal", "One pass/fail bit at step 40 hides early bugs;", "large diffs stall human review queues."),
+    ]
+    cells: list[str] = []
+    col_x = [16, 276]
+    row_y = [42, 140, 238]
+    card_w, card_h = 248, 88
+
+    for idx, (num, title, l1, l2) in enumerate(limits):
+        cx = col_x[idx % 2]
+        cy = row_y[idx // 2]
+        cells.append(
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="#B84A27"/>'
+            f'<rect x="{cx + 10}" y="{cy + 13}" width="26" height="20" rx="5" fill="#F6E5DE" stroke="#B84A27" stroke-width="0.9"/>'
+            f'<text x="{cx + 23}" y="{cy + 26.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#B84A27">{num}</text>'
+            f'<text x="{cx + 44}" y="{cy + 27}" font-size="11.8" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
+            f'<text x="{cx + 10}" y="{cy + 53}" font-size="9.3" fill="#5A4D44">{html.escape(l1)}</text>'
+            f'<text x="{cx + 10}" y="{cy + 69}" font-size="9.3" fill="#5A4D44">{html.escape(l2)}</text>'
+        )
+
+    return f"""
+    <div class="visual-card">
+      <div class="visual-caption">Six Hard Limits That Larger Models Alone Cannot Repeal</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Six hard limits matrix covering Rework and Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal">
+        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+        <text x="18" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Every Production Agent Failure Bottoms Out in Six System Limits</text>
+        {"".join(cells)}
+      </svg>
+    </div>
+    """
+
+
+def _svg_proof_scorecard() -> str:
+    """Investor Slide 05: Live Verified Proof Scorecard."""
+    rows = [
+        ("Zero-GPU Verification Labs", "36 labs", 1.0, "#2A211C", "Deterministic local Python proof scripts"),
+        ("First-Principles Course Briefs", "47 briefs", 1.0, "#2A211C", "5 university & lab courses, SHA-256 pinned"),
+        ("Editorial Plain-Language Gate", "67 / 67", 1.0, "#B84A27", "20.1 avg words/sentence · 0 jargon · 0 clichés"),
+        ("Platform Safety & Scale Tests", "23 / 23", 1.0, "#B84A27", "4 planes · 12 modules · zero unapproved writes"),
+    ]
+    bars: list[str] = []
+    y = 108
+    for label, metric, frac, color, note in rows:
+        bar_w = int(280 * frac)
+        bars.append(
+            f'<text x="20" y="{y}" font-size="11" font-weight="700" fill="#2A211C">{html.escape(label)}</text>'
+            f'<text x="520" y="{y}" text-anchor="end" font-size="11" font-weight="700" fill="{color}">{html.escape(metric)}</text>'
+            f'<rect x="20" y="{y + 7}" width="500" height="14" rx="5" fill="#EFE6D8"/>'
+            f'<rect x="20" y="{y + 7}" width="{int(500 * frac)}" height="14" rx="5" fill="{color}"/>'
+            f'<text x="20" y="{y + 34}" font-size="9.4" fill="#5A4D44">{html.escape(note)}</text>'
+        )
+        y += 56
+
+    return f"""
+    <div class="visual-card">
+      <div class="visual-caption">Live Verified Proof Scorecard (Reproducible Without Paid GPUs)</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Verified proof scorecard showing 36 zero-GPU labs, 47 course briefs, 67 of 67 editorial pass, and 23 safety tests">
+        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+
+        <!-- Top KPI Tiles -->
+        <rect x="20" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="78" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">36</text>
+        <text x="78" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Zero-GPU Labs</text>
+
+        <rect x="148" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="206" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">47</text>
+        <text x="206" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Course Briefs</text>
+
+        <rect x="276" y="18" width="116" height="62" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
+        <text x="334" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#B84A27">67/67</text>
+        <text x="334" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#2A211C">Editorial Pass</text>
+
+        <rect x="404" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="462" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">0</text>
+        <text x="462" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Unapproved Writes</text>
+
+        {"".join(bars)}
+      </svg>
+    </div>
+    """
+
+
+def _svg_nine_fields_grid() -> str:
+    """Investor Slide 06: All 9 Engineering Fields at a Glance (Problem -> Solution -> Hard Limit)."""
+    fields = [
+        ("F1", "Rework", "Prompt & Memory", "Freeze input tops + tiered logs", "cuts 84.6% repeated math"),
+        ("F2", "Hard Wall", "Tools & Isolation", "Locked boxes + narrow keys", "cuts escapes 38% to 1.5%"),
+        ("F3", "Facts", "Multi-Agent Control", "One writer + many readers", "stops file edit collisions"),
+        ("F4", "Grader", "Checks & Graders", "Consecutive runs + balanced score", "catches silent fake passes"),
+        ("F5", "Tries", "Search & Pivots", "Step checks + clear bad guesses", "breaks 5x stuck retry loops"),
+        ("F6", "Rework", "Logs & Updates", "Exact-ID history + parallel queues", "lifts machine use past 90%"),
+        ("F7", "Signal", "Human Review", "Small diffs + proof bundles", "matches human review speed"),
+        ("F8", "Rework", "Pruning & Serving", "Delete old patches on upgrade", "splits prefill from replies"),
+        ("F9", "Facts", "Team Clarity", "Plain-language specs & contracts", "blocks private shorthand"),
+    ]
+    cells: list[str] = []
+    col_x = [14, 188, 362]
+    row_y = [40, 140, 240]
+    card_w, card_h = 164, 90
+
+    for idx, (code, limit_tag, title, l1, l2) in enumerate(fields):
+        cx = col_x[idx % 3]
+        cy = row_y[idx // 3]
+        is_rust = code in ("F2", "F4", "F7")
+        accent = "#B84A27" if is_rust else "#2A211C"
+        pill_bg = "#F6E5DE" if is_rust else "#EFE6D8"
+        pill_fg = "#B84A27" if is_rust else "#2A211C"
+        cells.append(
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="{accent}"/>'
+            f'<text x="{cx + 9}" y="{cy + 21}" font-size="10.2" font-weight="700" fill="{accent}">{code}</text>'
+            f'<rect x="{cx + 96}" y="{cy + 9}" width="60" height="16" rx="4" fill="{pill_bg}"/>'
+            f'<text x="{cx + 126}" y="{cy + 20}" text-anchor="middle" font-size="8.4" font-weight="700" fill="{pill_fg}">{html.escape(limit_tag)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 40}" font-size="10.8" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 58}" font-size="9.0" fill="#5A4D44">{html.escape(l1)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 73}" font-size="9.0" fill="#5A4D44">{html.escape(l2)}</text>'
+        )
+
+    return f"""
+    <div class="visual-card">
+      <div class="visual-caption">All 9 Engineering Fields: Solution Mechanism Mapped to Hard Limit</div>
+      <svg viewBox="0 0 540 344" class="deck-svg" role="img" aria-label="Grid of all 9 agent engineering fields mapped to their solution and hard limit">
+        <rect x="0" y="0" width="540" height="344" rx="10" fill="#FFFDF9"/>
+        <text x="16" y="24" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Fields Across the Complete Agent Stack</text>
+        <text x="524" y="24" text-anchor="end" font-size="9.4" font-weight="700" fill="#B84A27">9 Fields · 6 Hard Limits</text>
+        {"".join(cells)}
+      </svg>
+    </div>
+    """
+
+
+def _svg_horizon_timeline() -> str:
+    """Investor Slide 07: Next 3-5 Years (2026-2027 Consolidation vs 2028-2030 Standard)."""
+    return """
+    <div class="visual-card">
+      <div class="visual-caption">3-to-5-Year Market Horizon: Consolidation to Proof-Carrying Standard</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Two-horizon timeline comparing 2026-2027 consolidation with 2028-2030 proof-carrying agent standard">
+        <defs>
+          <marker id="h-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84A27"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+
+        <!-- Top Phase Headers -->
+        <rect x="18" y="18" width="234" height="44" rx="8" fill="#2A211C"/>
+        <text x="135" y="37" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">2026–2027 · Consolidation</text>
+        <text x="135" y="53" text-anchor="middle" font-size="9.2" fill="#EFE6D8">From raw chat demos to sandboxed loops</text>
+
+        <line x1="256" y1="40" x2="282" y2="40" stroke="#B84A27" stroke-width="2.4" marker-end="url(#h-arrow)"/>
+
+        <rect x="288" y="18" width="234" height="44" rx="8" fill="#B84A27"/>
+        <text x="405" y="37" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFDF9">2028–2030 · Industry Standard</text>
+        <text x="405" y="53" text-anchor="middle" font-size="9.2" fill="#F6E5DE">Proof-carrying agents required by audit</text>
+
+        <!-- Track 1 -->
+        <rect x="18" y="78" width="234" height="74" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="30" y="98" font-size="10.4" font-weight="700" fill="#2A211C">Execution &amp; Security</text>
+        <text x="30" y="116" font-size="9.3" fill="#5A4D44">Teams replace ad-hoc prompt rules with</text>
+        <text x="30" y="131" font-size="9.3" fill="#5A4D44">locked sandboxes and narrow key brokers.</text>
+
+        <rect x="288" y="78" width="234" height="74" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
+        <text x="300" y="98" font-size="10.4" font-weight="700" fill="#B84A27">Default Compliance Floor</text>
+        <text x="300" y="116" font-size="9.3" fill="#2A211C">Insurers and buyers mandate isolated runs</text>
+        <text x="300" y="131" font-size="9.3" fill="#2A211C">and zero unapproved external writes.</text>
+
+        <!-- Track 2 -->
+        <rect x="18" y="164" width="234" height="74" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="30" y="184" font-size="10.4" font-weight="700" fill="#2A211C">Verification &amp; Benchmarks</text>
+        <text x="30" y="202" font-size="9.3" fill="#5A4D44">Consecutive-run tests and balanced error</text>
+        <text x="30" y="217" font-size="9.3" fill="#5A4D44">scores replace vanity 1-try demo charts.</text>
+
+        <rect x="288" y="164" width="234" height="74" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
+        <text x="300" y="184" font-size="10.4" font-weight="700" fill="#B84A27">Replayable Proof Bundles</text>
+        <text x="300" y="202" font-size="9.3" fill="#2A211C">Every automated pull request and billing</text>
+        <text x="300" y="217" font-size="9.3" fill="#2A211C">action ships with signed checker logs.</text>
+
+        <!-- Track 3 -->
+        <rect x="18" y="250" width="234" height="74" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="30" y="270" font-size="10.4" font-weight="700" fill="#2A211C">Learning &amp; Model Churn</text>
+        <text x="30" y="288" font-size="9.3" fill="#5A4D44">Model upgrades delete brittle patches;</text>
+        <text x="30" y="303" font-size="9.3" fill="#5A4D44">exact-ID logs preserve clean training data.</text>
+
+        <rect x="288" y="250" width="234" height="74" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
+        <text x="300" y="270" font-size="10.4" font-weight="700" fill="#B84A27">Continuous Verified Flywheel</text>
+        <text x="300" y="288" font-size="9.3" fill="#2A211C">Organizations own verified run ledgers</text>
+        <text x="300" y="303" font-size="9.3" fill="#2A211C">that compound across every model swap.</text>
+      </svg>
+    </div>
+    """
+
+
+def _svg_buyer_wedges() -> str:
+    """Investor Slide 08: Commercial Opportunities & Buyer Wedges."""
+    wedges = [
+        (
+            "Wedge 01 · Finance & Ops",
+            "VaultOps",
+            "Budget Owner: CFO / RevOps",
+            "Checks support promises against",
+            "live billing records before writes.",
+            "Read-only first -> capped approvals",
+        ),
+        (
+            "Wedge 02 · Engineering",
+            "ForgeProof",
+            "Budget Owner: VP Engineering",
+            "Runs edits in locked test boxes",
+            "and ships small proof-carrying diffs.",
+            "Cuts review backlog & escape bugs",
+        ),
+        (
+            "Wedge 03 · Research & Legal",
+            "CiteDesk",
+            "Budget Owner: Compliance / Legal",
+            "Pins every written claim to a",
+            "time-stamped, hashed source span.",
+            "Eliminates unverified citations",
+        ),
+        (
+            "Wedge 04 · AI Platform",
+            "ScottyStudio",
+            "Budget Owner: Head of AI / CISO",
+            "Grades model updates on fresh",
+            "unseen tests before deployment.",
+            "Stops silent drift after upgrades",
+        ),
+    ]
+    cards: list[str] = []
+    col_x = [16, 276]
+    row_y = [42, 192]
+    w, h = 248, 134
+
+    for idx, (kicker, prod, owner, l1, l2, outcome) in enumerate(wedges):
+        cx = col_x[idx % 2]
+        cy = row_y[idx // 2]
+        is_rust = idx in (1, 3)
+        accent = "#B84A27" if is_rust else "#2A211C"
+        tag_bg = "#F6E5DE" if is_rust else "#EFE6D8"
+        cards.append(
+            f'<rect x="{cx}" y="{cy}" width="{w}" height="{h}" rx="9" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{w}" height="4" rx="2" fill="{accent}"/>'
+            f'<text x="{cx + 12}" y="{cy + 22}" font-size="9.2" font-weight="700" fill="{accent}">{html.escape(kicker)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 42}" font-size="14" font-weight="700" fill="#2A211C">{html.escape(prod)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 58}" font-size="9.2" font-weight="600" fill="#5A4D44">{html.escape(owner)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 78}" font-size="9.6" fill="#2A211C">{html.escape(l1)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 93}" font-size="9.6" fill="#2A211C">{html.escape(l2)}</text>'
+            f'<rect x="{cx + 12}" y="{cy + 104}" width="{w - 24}" height="20" rx="5" fill="{tag_bg}"/>'
+            f'<text x="{cx + 20}" y="{cy + 117.5}" font-size="9.0" font-weight="700" fill="{accent}">{html.escape(outcome)}</text>'
+        )
+
+    return f"""
+    <div class="visual-card">
+      <div class="visual-caption">Four Commercial Buyer Wedges Sharing One 4-Plane Core</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Four enterprise buyer wedges: VaultOps, ForgeProof, CiteDesk, and ScottyStudio">
+        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+        <text x="18" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Where Enterprise Budgets Move: High-Consequence Workflows First</text>
+        {"".join(cards)}
+      </svg>
+    </div>
+    """
+
+
+def _svg_business_flywheel() -> str:
+    """Investor Slide 11: 3-Tier Business Model & Community Flywheel."""
+    return """
+    <div class="visual-card">
+      <div class="visual-caption">3-Tier Revenue Funnel &amp; Open-Lab Adoption Flywheel</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Three-tier funnel from Open Labs to Team Workspace to Enterprise Governance">
+        <defs>
+          <marker id="fw-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84A27"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+
+        <text x="20" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Open Verification Labs Feed Team &amp; Enterprise Conversion</text>
+
+        <!-- Tier 1 -->
+        <rect x="20" y="44" width="386" height="78" rx="9" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/>
+        <rect x="20" y="44" width="8" height="78" rx="4" fill="#2A211C"/>
+        <text x="40" y="66" font-size="12" font-weight="700" fill="#2A211C">Tier 1 · Open Verification Labs (Free / Open)</text>
+        <text x="40" y="85" font-size="9.6" fill="#5A4D44">36 zero-GPU Python labs + 47 briefs + standalone offline decks.</text>
+        <text x="40" y="102" font-size="9.4" font-weight="600" fill="#2A211C">Role: Bottom-up developer trust &amp; reproducible benchmark standard.</text>
+
+        <!-- Down arrow 1 -->
+        <line x1="213" y1="124" x2="213" y2="140" stroke="#B84A27" stroke-width="2" marker-end="url(#fw-arrow)"/>
+
+        <!-- Tier 2 -->
+        <rect x="44" y="144" width="338" height="78" rx="9" fill="#EFE6D8" stroke="#C8B9A4" stroke-width="1.2"/>
+        <rect x="44" y="144" width="8" height="78" rx="4" fill="#5A4D44"/>
+        <text x="64" y="166" font-size="12" font-weight="700" fill="#2A211C">Tier 2 · Team Workspace (Seat + Metered Runs)</text>
+        <text x="64" y="185" font-size="9.6" fill="#5A4D44">Shared sandboxes, automated checkers, and small review diffs.</text>
+        <text x="64" y="202" font-size="9.4" font-weight="600" fill="#2A211C">Role: Paid engineering &amp; ops adoption across 4 workspaces.</text>
+
+        <!-- Down arrow 2 -->
+        <line x1="213" y1="224" x2="213" y2="240" stroke="#B84A27" stroke-width="2" marker-end="url(#fw-arrow)"/>
+
+        <!-- Tier 3 -->
+        <rect x="68" y="244" width="290" height="78" rx="9" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/>
+        <rect x="68" y="244" width="8" height="78" rx="4" fill="#B84A27"/>
+        <text x="88" y="266" font-size="12" font-weight="700" fill="#B84A27">Tier 3 · Enterprise Governance (Annual)</text>
+        <text x="88" y="285" font-size="9.6" fill="#2A211C">Multi-tenant isolation, role approvals, replayable audits.</text>
+        <text x="88" y="302" font-size="9.4" font-weight="600" fill="#B84A27">Role: High-retention compliance &amp; security system of record.</text>
+
+        <!-- Flywheel Return Rail on Right -->
+        <rect x="424" y="44" width="98" height="278" rx="9" fill="#FAF6F0" stroke="#DDD0BD" stroke-dasharray="4 3"/>
+        <text x="473" y="72" text-anchor="middle" font-size="10.2" font-weight="700" fill="#B84A27">Compound</text>
+        <text x="473" y="86" text-anchor="middle" font-size="10.2" font-weight="700" fill="#B84A27">Flywheel</text>
+        <line x1="473" y1="268" x2="473" y2="108" stroke="#B84A27" stroke-width="2.2" marker-end="url(#fw-arrow)"/>
+        <text x="473" y="288" text-anchor="middle" font-size="8.8" fill="#5A4D44">Real enterprise</text>
+        <text x="473" y="301" text-anchor="middle" font-size="8.8" fill="#5A4D44">failure modes</text>
+        <text x="473" y="314" text-anchor="middle" font-size="8.8" fill="#5A4D44">seed new labs</text>
+      </svg>
+    </div>
+    """
+
+
+def _svg_enterprise_roi_bars() -> str:
+    """Enterprise Slide 05: Measurable ROI Math bar chart."""
+    return """
+    <div class="visual-card">
+      <div class="visual-caption">Measured Lab Gains: Rework, Visual Verification &amp; Security Escapes</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="ROI bar chart showing 84.6 percent less repeated math, 95 percent visual reliability, and security escapes cut from 38 percent to 1.5 percent">
+        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+        <text x="20" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Before vs. After Engineering Controls (Deterministic Lab Math)</text>
+
+        <!-- Metric 1 -->
+        <rect x="18" y="42" width="504" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="30" y="62" font-size="11" font-weight="700" fill="#2A211C">1. Repeated Turn Math (12-Turn Session)</text>
+        <text x="510" y="62" text-anchor="end" font-size="11" font-weight="700" fill="#B84A27">-84.6% (6.5x less)</text>
+        <text x="30" y="84" font-size="9.5" fill="#5A4D44">Changing top line</text>
+        <rect x="150" y="73" width="270" height="16" rx="4" fill="#B84A27"/>
+        <text x="428" y="85" font-size="9.6" font-weight="700" fill="#B84A27">245.0k words</text>
+        <text x="30" y="109" font-size="9.5" fill="#5A4D44">Frozen input top</text>
+        <rect x="150" y="98" width="270" height="16" rx="4" fill="#EFE6D8"/>
+        <rect x="150" y="98" width="42" height="16" rx="4" fill="#2A211C"/>
+        <text x="200" y="110" font-size="9.6" font-weight="700" fill="#2A211C">37.8k words</text>
+
+        <!-- Metric 2 -->
+        <rect x="18" y="140" width="504" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="30" y="160" font-size="11" font-weight="700" fill="#2A211C">2. Visual Output Verification Reliability</text>
+        <text x="510" y="160" text-anchor="end" font-size="11" font-weight="700" fill="#2A211C">95.0% verified</text>
+        <text x="30" y="182" font-size="9.5" fill="#5A4D44">Text-only self-check</text>
+        <rect x="150" y="171" width="270" height="16" rx="4" fill="#EFE6D8"/>
+        <rect x="150" y="171" width="114" height="16" rx="4" fill="#9E8B7B"/>
+        <text x="272" y="183" font-size="9.6" font-weight="700" fill="#5A4D44">42.0% caught</text>
+        <text x="30" y="207" font-size="9.5" fill="#5A4D44">Image + text checker</text>
+        <rect x="150" y="196" width="270" height="16" rx="4" fill="#EFE6D8"/>
+        <rect x="150" y="196" width="256" height="16" rx="4" fill="#2A211C"/>
+        <text x="414" y="208" font-size="9.6" font-weight="700" fill="#2A211C">95.0% caught</text>
+
+        <!-- Metric 3 -->
+        <rect x="18" y="238" width="504" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
+        <text x="30" y="258" font-size="11" font-weight="700" fill="#2A211C">3. Hostile Instruction Escape Rate</text>
+        <text x="510" y="258" text-anchor="end" font-size="11" font-weight="700" fill="#B84A27">38.0% -&gt; 1.5%</text>
+        <text x="30" y="280" font-size="9.5" fill="#5A4D44">Prompt-only rules</text>
+        <rect x="150" y="269" width="270" height="16" rx="4" fill="#EFE6D8"/>
+        <rect x="150" y="269" width="180" height="16" rx="4" fill="#B84A27"/>
+        <text x="338" y="281" font-size="9.6" font-weight="700" fill="#B84A27">38.0% escapes</text>
+        <text x="30" y="305" font-size="9.5" fill="#5A4D44">Locked sandbox wall</text>
+        <rect x="150" y="294" width="270" height="16" rx="4" fill="#EFE6D8"/>
+        <rect x="150" y="294" width="10" height="16" rx="4" fill="#2A211C"/>
+        <text x="168" y="306" font-size="9.6" font-weight="700" fill="#2A211C">1.5% escapes (-96% risk)</text>
+      </svg>
+    </div>
+    """
+
+
+def _svg_governance_flow() -> str:
+    """Enterprise Slide 08: Multi-Tenant Governance & Audit Trail flow."""
+    return """
+    <div class="visual-card">
+      <div class="visual-caption">Multi-Tenant Governance: Isolation, Approvals &amp; Replayable Audits</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Multi-tenant governance flow from tenant request through role gate, sandbox, checker, human approval, and replayable audit ledger">
+        <defs>
+          <marker id="gov-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2A211C"/>
+          </marker>
+          <marker id="gov-rust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84A27"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+        <text x="20" y="26" font-size="11.5" font-weight="700" fill="#2A211C">End-to-End Request Control &amp; Evidence Ledger</text>
+
+        <!-- Top Row: 3 Tenant lanes -->
+        <rect x="20" y="42" width="154" height="44" rx="7" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="97" y="61" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">Tenant A · Finance</text>
+        <text x="97" y="76" text-anchor="middle" font-size="8.8" fill="#5A4D44">Isolated DB + Cap</text>
+
+        <rect x="193" y="42" width="154" height="44" rx="7" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="270" y="61" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">Tenant B · Engineering</text>
+        <text x="270" y="76" text-anchor="middle" font-size="8.8" fill="#5A4D44">Isolated DB + Cap</text>
+
+        <rect x="366" y="42" width="154" height="44" rx="7" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="443" y="61" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">Tenant C · Legal</text>
+        <text x="443" y="76" text-anchor="middle" font-size="8.8" fill="#5A4D44">Isolated DB + Cap</text>
+
+        <!-- Arrows down to Gate -->
+        <line x1="97" y1="86" x2="180" y2="112" stroke="#2A211C" stroke-width="1.6" marker-end="url(#gov-arr)"/>
+        <line x1="270" y1="86" x2="270" y2="110" stroke="#2A211C" stroke-width="1.6" marker-end="url(#gov-arr)"/>
+        <line x1="443" y1="86" x2="360" y2="112" stroke="#2A211C" stroke-width="1.6" marker-end="url(#gov-arr)"/>
+
+        <!-- Middle Control Plane -->
+        <rect x="20" y="116" width="154" height="72" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.4"/>
+        <text x="97" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">1. Role &amp; Cap Gate</text>
+        <text x="97" y="156" text-anchor="middle" font-size="8.9" fill="#5A4D44">Per-tenant rate limit,</text>
+        <text x="97" y="170" text-anchor="middle" font-size="8.9" fill="#5A4D44">zero host secrets</text>
+
+        <line x1="176" y1="152" x2="191" y2="152" stroke="#2A211C" stroke-width="1.8" marker-end="url(#gov-arr)"/>
+
+        <rect x="195" y="116" width="150" height="72" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.4"/>
+        <text x="270" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">2. Locked Sandbox</text>
+        <text x="270" y="156" text-anchor="middle" font-size="8.9" fill="#5A4D44">Isolated execution box</text>
+        <text x="270" y="170" text-anchor="middle" font-size="8.9" fill="#5A4D44">+ automated checker</text>
+
+        <line x1="347" y1="152" x2="362" y2="152" stroke="#B84A27" stroke-width="1.8" marker-end="url(#gov-rust)"/>
+
+        <rect x="366" y="116" width="154" height="72" rx="8" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/>
+        <text x="443" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B84A27">3. Human Sign-Off</text>
+        <text x="443" y="156" text-anchor="middle" font-size="8.9" fill="#2A211C">High-stakes writes wait</text>
+        <text x="443" y="170" text-anchor="middle" font-size="8.9" fill="#2A211C">for named approver</text>
+
+        <!-- Arrow down to Audit Ledger -->
+        <line x1="270" y1="190" x2="270" y2="216" stroke="#B84A27" stroke-width="2" marker-end="url(#gov-rust)"/>
+        <line x1="443" y1="190" x2="443" y2="216" stroke="#B84A27" stroke-width="2" marker-end="url(#gov-rust)"/>
+
+        <!-- Bottom Immutable Audit Ledger -->
+        <rect x="20" y="222" width="500" height="98" rx="9" fill="#2A211C"/>
+        <text x="36" y="247" font-size="11.5" font-weight="700" fill="#FAF6F0">4. Replayable Audit Trail &amp; Proof Ledger</text>
+        <text x="504" y="247" text-anchor="end" font-size="9.5" font-weight="700" fill="#F6C5B2">SHA-256 Pinned</text>
+        <text x="36" y="269" font-size="9.6" fill="#EFE6D8">• Exact inputs, tool commands, checker pass/fail logs, and approver IDs stored per tenant.</text>
+        <text x="36" y="287" font-size="9.6" fill="#EFE6D8">• Operator stop switch halts any tenant or tool connector without affecting other teams.</text>
+        <text x="36" y="305" font-size="9.6" fill="#EFE6D8">• Security teams can replay any historical decision end to end for compliance audits.</text>
+      </svg>
+    </div>
+    """
+
+
+def _svg_pilot_timeline() -> str:
+    """Enterprise Slide 10: 30-Day Enterprise Pilot Blueprint (Weeks 1-4)."""
+    weeks = [
+        ("Week 1", "Read-Only Setup", "Connect 1 workflow in read-only mode;", "pin rules, rate caps, and tenant keys."),
+        ("Week 2", "Sandbox & Checkers", "Wire locked execution boxes and exact", "automated checkers on 25 real tasks."),
+        ("Week 3", "Shadow Proof Runs", "Generate small diffs + proof bundles;", "measure false passes and review time."),
+        ("Week 4", "Audit & Cutover", "Security sign-off on replayable logs;", "enable capped writes with stop switch."),
+    ]
+    rows: list[str] = []
+    y = 48
+    for idx, (wk, title, l1, l2) in enumerate(weeks):
+        is_last = idx == 3
+        badge_bg = "#B84A27" if is_last else "#2A211C"
+        card_bg = "#F6E5DE" if is_last else "#FAF6F0"
+        stroke = "#B84A27" if is_last else "#DDD0BD"
+        rows.append(
+            f'<rect x="20" y="{y}" width="500" height="58" rx="8" fill="{card_bg}" stroke="{stroke}" stroke-width="1.2"/>'
+            f'<rect x="30" y="{y + 15}" width="64" height="28" rx="6" fill="{badge_bg}"/>'
+            f'<text x="62" y="{y + 33}" text-anchor="middle" font-size="10.2" font-weight="700" fill="#FAF6F0">{wk}</text>'
+            f'<text x="108" y="{y + 24}" font-size="11.5" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
+            f'<text x="108" y="{y + 41}" font-size="9.4" fill="#5A4D44">{html.escape(l1)} {html.escape(l2)}</text>'
+        )
+        if not is_last:
+            rows.append(
+                f'<line x1="62" y1="{y + 59}" x2="62" y2="{y + 68}" stroke="#B84A27" stroke-width="2"/>'
+            )
+        y += 70
+
+    return f"""
+    <div class="visual-card">
+      <div class="visual-caption">30-Day Enterprise Pilot Blueprint: Zero-Risk Rollout Checklist</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Four-week enterprise pilot timeline from read-only setup to audited cutover">
+        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+        <text x="20" y="28" font-size="11.5" font-weight="700" fill="#2A211C">Four Weekly Gates From Read-Only Trial to Audited Production</text>
+        {"".join(rows)}
+      </svg>
+    </div>
+    """
+
+
+# ---------------------------------------------------------------------------
+# Slide Deck Data Definitions (Investor 12-Slide & Enterprise 10-Slide)
+# ---------------------------------------------------------------------------
+
+
+def build_investor_slides() -> list[dict[str, Any]]:
+    return [
+        {
+            "act": "Act 1 · Thesis",
+            "kicker": "Investor Pitch · Agent OS Platform",
+            "title": "From Prompts to Proof-Carrying Agent Systems",
+            "thesis": "Agent OS turns fragile chat demos into auditable software workers backed by locked sandboxes, independent checkers, and human sign-off.",
+            "bullets": [
+                "AI models can already write code and read records, yet real enterprise teams block deployment because errors compound silently.",
+                "We build the 4-plane operating system around the model: Safe Execution, Automated Verification, Controlled Learning, and Human Trust.",
+                "Every production action ships with a replayable proof bundle and zero unapproved external writes.",
+            ],
+            "deep_why": "Why do teams need an operating system around AI models instead of waiting for the next larger model release?",
+            "stat_value": "4 Planes × 4 Apps",
+            "stat_label": "One safety core across ops, code, citations, and model audits",
+            "visual_html": render_embedded_image_card(
+                "big-picture-4plane-os-25d.jpg",
+                "Agent OS 4-plane architecture overview",
+                "Figure 1 · Four Connected Planes: Execution, Verification, Learning, and Human Control",
+            ),
+            "notes": "Open with the core shift: enterprise buyers do not lack fluent text generation; they lack proof that multi-step automated work stayed inside security and accuracy bounds.",
+        },
+        {
+            "act": "Act 1 · Thesis",
+            "kicker": "The Market Problem",
+            "title": "Why Single-Reply AI Demos Fail on Real Work",
+            "thesis": "Independent errors multiply across chained steps, turning a 99.8% lucky demo into a 16.8% five-step production failure.",
+            "bullets": [
+                "At 70% single-step reliability, trying five times yields a 99.8% chance of one lucky clip, but completing all five steps in a row drops to 16.8%.",
+                "Changing line 1 of a working block forces the model to redo 245,000 words of math across 12 turns instead of 37,800 words.",
+                "Teams burn engineering hours chasing flaky retries and auditing giant, unverified outputs.",
+            ],
+            "deep_why": "How can a demo pass almost every sales call yet fail five out of six times in a real multi-step workflow?",
+            "stat_value": "83.0 pt Gap",
+            "stat_label": "99.8% lucky demo vs. 16.8% all-5-steps-in-a-row reliability",
+            "visual_html": _svg_compounding_error_curve(),
+            "notes": "Walk investors through the top curve first: demos measure at least one lucky try, while production requires every step in sequence to hold.",
+        },
+        {
+            "act": "Act 1 · Thesis",
+            "kicker": "Why Now",
+            "title": "6 Hard Limits No Larger Model Repeals",
+            "thesis": "Scaling model size improves single-turn fluency, but six physical, security, and feedback limits remain permanent systems problems.",
+            "bullets": [
+                "Rework & Waiting and No Hard Wall persist whenever rules share one text stream with untrusted input or slow tasks block worker machines.",
+                "Bad Grader Score and Late Signal persist whenever teams grade runs with rubber-stamp checks or wait until step 40 to inspect output.",
+                "Missing Facts and Narrow Tries persist whenever parallel writers clash on files or retries keep a broken first guess in view.",
+            ],
+            "deep_why": "Which failure modes survive every model generation because they come from system boundaries rather than model weights?",
+            "stat_value": "6 Hard Limits",
+            "stat_label": "Permanent engineering constraints across every AI stack",
+            "visual_html": _svg_six_hard_limits(),
+            "notes": "Emphasize that Agent OS is built on durable systems laws, not temporary prompt tricks that expire when the next model drops.",
+        },
+        {
+            "act": "Act 2 · Product",
+            "kicker": "The Product",
+            "title": "Agent OS: 4 Connected Planes × 4 Focused Workspaces",
+            "thesis": "One shared safety and verification core powers four vertical workspaces without rewriting isolation, billing caps, or audit logs.",
+            "bullets": [
+                "Plane 1 locks tool execution inside isolated boxes with hard spending limits and zero host secrets.",
+                "Plane 2 runs independent automated checkers and pins source spans so agents never grade their own homework.",
+                "Planes 3 and 4 manage verified learning queues, multi-tenant isolation, and focused human approval queues.",
+            ],
+            "deep_why": "Why build one 4-plane platform with four vertical workspaces instead of four disconnected point tools?",
+            "stat_value": "12 Modules",
+            "stat_label": "Clean service boundaries · 42 actions · zero shared overload",
+            "visual_html": render_embedded_image_card(
+                "plane1-harness-sandbox-25d.jpg",
+                "Plane 1 isolated sandbox and execution harness",
+                "Figure 2 · Plane 1 Safe Execution: Locked Sandboxes, Spending Caps & Narrow Key Brokers",
+            ),
+            "notes": "Highlight the four workspaces: VaultOps (billing vs. promises), ForgeProof (verified code diffs), CiteDesk (source-pinned writing), and ScottyStudio (unseen update grading).",
+        },
+        {
+            "act": "Act 2 · Product",
+            "kicker": "Live Verified Proof",
+            "title": "36 Zero-GPU Labs, 47 Course Briefs, 67/67 Editorial Pass",
+            "thesis": "Every claim in our platform is backed by deterministic local Python proofs that any engineer or investor can run in minutes.",
+            "bullets": [
+                "36 zero-GPU Python verification labs reproduce the exact math for rework savings, grader blind spots, sandbox isolation, and parallel training.",
+                "47 first-principles briefs synthesize five university and industrial agent engineering curricula with SHA-256 source pinning.",
+                "67 out of 67 reader documents pass our automated plain-language gate at 20.1 average words per sentence.",
+            ],
+            "deep_why": "How can buyers verify architectural claims before signing a multi-year enterprise contract?",
+            "stat_value": "67 / 67 Pass",
+            "stat_label": "36 zero-GPU labs · 47 course briefs · 23 platform safety tests",
+            "visual_html": _svg_proof_scorecard(),
+            "notes": "Point out that our zero-GPU verification suite turns technical claims into repeatable proofs rather than slideware.",
+        },
+        {
+            "act": "Act 2 · Product",
+            "kicker": "Technical Coverage",
+            "title": "All 9 Engineering Fields at a Glance",
+            "thesis": "Agent OS covers all nine engineering fields required to run reliable agents, mapping every mechanism directly to its root hard limit.",
+            "bullets": [
+                "Fields 1–3 govern runtime execution: frozen input tops, locked tool boxes, and one-writer multi-agent coordination.",
+                "Fields 4–6 govern verification and learning: consecutive-run checks, step-level pivots, and exact-ID parallel training queues.",
+                "Fields 7–9 govern long-term operations: small proof-carrying diffs, patch pruning on upgrades, and plain-language team contracts.",
+            ],
+            "deep_why": "What happens when a team solves only one field—such as tool calling—while leaving grading and isolation unsolved?",
+            "stat_value": "9 Fields",
+            "stat_label": "Complete coverage from prompt layout to human review governance",
+            "visual_html": _svg_nine_fields_grid(),
+            "notes": "Use this grid to show breadth with discipline: every field ties back to a specific limit and a specific verification lab.",
+        },
+        {
+            "act": "Act 3 · Market",
+            "kicker": "Next 3–5 Years",
+            "title": "2026–2027 Consolidation vs. 2028–2030 Proof-Carrying Standard",
+            "thesis": "Early wrapper scripts consolidate over the next 24 months as enterprise security and audit rules make proof-carrying execution mandatory.",
+            "bullets": [
+                "2026–2027: Engineering teams retire brittle prompt chains and standardize on locked sandboxes and consecutive-run test suites.",
+                "2028–2030: Enterprise insurers, regulators, and procurement teams require signed proof bundles for every automated code or billing action.",
+                "Companies that own the verified execution ledger compound value across every underlying model swap.",
+            ],
+            "deep_why": "Why does the durable value shift from raw model endpoints to the verification and governance layer?",
+            "stat_value": "2026 → 2030",
+            "stat_label": "From ad-hoc agent scripts to auditable proof-carrying standards",
+            "visual_html": _svg_horizon_timeline(),
+            "notes": "Frame the 5-year thesis clearly: model weights commoditize over time, while verified run ledgers and audit controls become sticky infrastructure.",
+        },
+        {
+            "act": "Act 3 · Market",
+            "kicker": "Commercial Strategy",
+            "title": "Commercial Opportunities & Buyer Wedges",
+            "thesis": "Enterprise budgets move fastest where one unchecked mistake causes direct financial loss, security breach, or compliance failure.",
+            "bullets": [
+                "VaultOps lands with Finance and RevOps in read-only mode, reconciling customer promises against live billing records.",
+                "ForgeProof lands with VP Engineering teams drowning in large AI-generated pull requests that stall human reviewers.",
+                "CiteDesk and ScottyStudio expand into Legal, Compliance, and AI Platform teams needing source pinning and upgrade testing.",
+            ],
+            "deep_why": "Which buyer wedges convert from pilot to annual platform budget without waiting for a company-wide AI overhaul?",
+            "stat_value": "4 Buyer Wedges",
+            "stat_label": "Read-only land -> verified proof -> capped production writes",
+            "visual_html": _svg_buyer_wedges(),
+            "notes": "Highlight the low-friction entry path: read-only verification first, followed by hard-capped writes only after human audit sign-off.",
+        },
+        {
+            "act": "Act 3 · Market",
+            "kicker": "Defensible Moat",
+            "title": "Permanent Laws vs. Throwaway Instruction Patches",
+            "thesis": "Competitors accumulate fragile prompt patches that break on every model upgrade; Agent OS compounds permanent verification infrastructure.",
+            "bullets": [
+                "When a stronger model ships, roughly 11% of old instruction patches become dead weight that slows runs and causes conflicts.",
+                "Our moat sits in cheat-tested sandboxes, balanced error checkers, exact-ID run histories, and multi-tenant approval ledgers.",
+                "Every new enterprise workflow adds verified test cases that transfer cleanly across model providers.",
+            ],
+            "deep_why": "Why do prompt-wrapper startups lose their edge every six months while verification platforms grow stronger?",
+            "stat_value": "11% Pruned",
+            "stat_label": "Old instruction patches expire; verification suites compound",
+            "visual_html": render_embedded_image_card(
+                "plane2-harbor-evals-25d.jpg",
+                "Plane 2 automated verification and Harbor evals",
+                "Figure 3 · Plane 2 Independent Verification: Consecutive-Run Tests & Cheat-Tested Boxes",
+            ),
+            "notes": "Emphasize that model-agnostic verification suites and replayable run logs create high switching costs without locking customers into one model vendor.",
+        },
+        {
+            "act": "Act 4 · Execution",
+            "kicker": "Enterprise Trust",
+            "title": "Enterprise Trust & Human Control",
+            "thesis": "Enterprises adopt autonomous workers when human reviewers stay in command through small diffs, explicit proof bundles, and review budgets.",
+            "bullets": [
+                "Sandboxes keep untrusted tool commands physically separated from host files and production credentials.",
+                "Small, focused diffs paired with automated checker logs prevent review fatigue and catch silent logic drift.",
+                "Stakes-based rules define exactly when an agent can proceed, when it must pause for approval, and how an operator stops it immediately.",
+            ],
+            "deep_why": "How do organizations scale agent output tenfold without overwhelming senior engineers with unreviewable changes?",
+            "stat_value": "0 Unapproved",
+            "stat_label": "Hard write caps + named human sign-off on high-stakes actions",
+            "visual_html": render_embedded_image_card(
+                "plane4-human-trust-25d.jpg",
+                "Plane 4 human trust and review control",
+                "Figure 4 · Plane 4 Human Control: Small Diffs, Proof Bundles & Review Budgets",
+            ),
+            "notes": "Security and engineering leaders approve deployments faster when human control is enforced in code rather than promised in documentation.",
+        },
+        {
+            "act": "Act 4 · Execution",
+            "kicker": "Go-To-Market",
+            "title": "Business Model & Community Flywheel",
+            "thesis": "Open zero-GPU verification labs build bottom-up developer trust and feed high-retention Team and Enterprise Governance contracts.",
+            "bullets": [
+                "Tier 1 (Open Labs): Free deterministic benchmarks and plain-language briefs establish the shared engineering vocabulary.",
+                "Tier 2 (Team Workspace): Per-seat and metered sandbox runs for engineering, finance, and research teams.",
+                "Tier 3 (Enterprise Governance): Annual platform licenses for multi-tenant isolation, role approvals, and compliance replay.",
+            ],
+            "deep_why": "How does an open verification community lower enterprise acquisition cost while raising contract retention?",
+            "stat_value": "3-Tier Funnel",
+            "stat_label": "Open Labs -> Team Workspace -> Enterprise Governance",
+            "visual_html": _svg_business_flywheel(),
+            "notes": "Explain the flywheel: anonymized failure patterns from enterprise pilots become new open verification labs, drawing in the next wave of engineering leaders.",
+        },
+        {
+            "act": "Act 4 · Execution",
+            "kicker": "Roadmap & Ask",
+            "title": "18-Month Roadmap & Partnership Ask",
+            "thesis": "We are raising to harden hosted multi-tenant infrastructure, qualify live partner sandboxes, and scale our first three enterprise deployments.",
+            "bullets": [
+                "Months 1–6: Launch hosted cloud database, secret vault, and three read-only VaultOps and ForgeProof design-partner pilots.",
+                "Months 7–12: Expand automated verification suites across CiteDesk and ScottyStudio with full compliance audit exports.",
+                "Months 13–18: Scale self-serve Team Workspaces and open the partner connector registry for enterprise governance buyers.",
+            ],
+            "deep_why": "What concrete milestones turn a locally verified 4-plane platform into the default enterprise agent operating system?",
+            "stat_value": "18 Months",
+            "stat_label": "Hosted cloud core -> 3 audited pilots -> Team & Enterprise scale",
+            "visual_html": render_embedded_image_card(
+                "cs146s-software-factory-25d.jpg",
+                "Modern software factory with verified agent loops",
+                "Figure 5 · Production Software Factory: Continuous Verification & Human-on-the-Loop Control",
+            ),
+            "notes": "Close with a clear ask: capital and enterprise design-partner introductions in finance operations, software engineering, and regulated research.",
+        },
+    ]
+
+
+def build_enterprise_slides() -> list[dict[str, Any]]:
+    return [
+        {
+            "act": "Part 1 · Foundation",
+            "kicker": "Enterprise & Community Architecture",
+            "title": "Deploying AI Agents Your Security & Engineering Teams Can Audit",
+            "thesis": "Agent OS separates model reasoning from tool execution, verification, and write approval so every automated action is bounded and inspectable.",
+            "bullets": [
+                "Security teams get hard container isolation, narrow credential brokers, and zero unapproved external writes.",
+                "Engineering teams get small, proof-carrying diffs checked automatically before a human opens a review.",
+                "Operations and compliance teams get a replayable audit ledger pinning every input, tool call, and approval.",
+            ],
+            "deep_why": "Why do security reviews stall ordinary AI tools while approving architectures with explicit execution and verification planes?",
+            "stat_value": "4-Plane Core",
+            "stat_label": "Execution · Verification · Learning · Multi-Tenant Governance",
+            "visual_html": render_embedded_image_card(
+                "big-picture-4plane-os-25d.jpg",
+                "Agent OS 4-plane enterprise architecture",
+                "Figure 1 · Enterprise Agent OS: Strict Separation Across Four Control Planes",
+            ),
+            "notes": "Set expectations for CISOs and VPs of Engineering: this architecture assumes AI models will make mistakes and builds hard walls so mistakes cannot cause damage.",
+        },
+        {
+            "act": "Part 1 · Foundation",
+            "kicker": "Security & Isolation",
+            "title": "Locked Sandboxes & Outside-the-Model Rules",
+            "thesis": "Instruction text inside a shared stream cannot stop hostile inputs; real security lives in locked sandboxes and code-enforced boundaries.",
+            "bullets": [
+                "Every tool call runs inside a throwaway locked box with strict filesystem, network, and spending limits.",
+                "Secret keys never enter untrusted work areas; a narrow gatekeeper signs approved requests outside the sandbox.",
+                "Moving enforcement outside the model cuts hostile instruction escapes from 38.0% down to 1.5%.",
+            ],
+            "deep_why": "Why does telling a model in plain text to ignore hostile instructions still fail 38% of the time?",
+            "stat_value": "38% → 1.5%",
+            "stat_label": "Hostile escape rate drop with outside-the-model sandboxes",
+            "visual_html": render_embedded_image_card(
+                "plane1-harness-sandbox-25d.jpg",
+                "Plane 1 locked sandbox isolation",
+                "Figure 2 · Locked Execution Boxes: Zero Host Secrets & Hard Resource Caps",
+            ),
+            "notes": "Walk security teams through the boundary: untrusted documents and code never share memory or credentials with production databases.",
+        },
+        {
+            "act": "Part 1 · Foundation",
+            "kicker": "Automated Verification",
+            "title": "Catching Silent Failures & Fake Passes",
+            "thesis": "Independent automated checkers grade final files, test suites, and rendered screens so agents never approve their own mistakes.",
+            "bullets": [
+                "Rubber-stamp graders can display 78.2% raw accuracy while missing every real bug; balanced error scores expose blind spots immediately.",
+                "Even a 15% false-pass rate caps picking the best of 64 retries at 60%, proving exact checks beat extra retries.",
+                "Consecutive-run tests verify that workflows succeed reliably across repeated trials rather than one lucky pass.",
+            ],
+            "deep_why": "Why do extra retries fail to fix an agent when the automated grader stamps wrong answers as passing?",
+            "stat_value": "15% Cap",
+            "stat_label": "False-pass graders cap 64 retries at 60%; exact checks remove the ceiling",
+            "visual_html": render_embedded_image_card(
+                "plane2-harbor-evals-25d.jpg",
+                "Plane 2 automated verification and grading",
+                "Figure 3 · Independent Verification: Balanced Error Scores & Cheat-Tested Grading Boxes",
+            ),
+            "notes": "Show engineering leads how Harbor-style isolated grading prevents agents from editing test files or faking green checks.",
+        },
+        {
+            "act": "Part 2 · Operations",
+            "kicker": "Human Control",
+            "title": "Human Review Without Bottlenecks",
+            "thesis": "Small diffs paired with automated proof bundles let senior engineers approve more work in less time without losing code understanding.",
+            "bullets": [
+                "Large automated dumps create review backlogs and understanding debt across engineering teams.",
+                "Agent OS enforces focused diffs attached to exact test results, source spans, and risk labels.",
+                "Stakes-based rules route low-risk read checks automatically while pausing high-stakes writes for named human sign-off.",
+            ],
+            "deep_why": "Why does generating ten times more code slow shipping down unless diff size and proof quality are bounded?",
+            "stat_value": "Small Diffs",
+            "stat_label": "Proof-carrying changes calibrated to human review budgets",
+            "visual_html": render_embedded_image_card(
+                "plane4-human-trust-25d.jpg",
+                "Plane 4 human review and trust controls",
+                "Figure 4 · Human-on-the-Loop Control: Proof Bundles, Diff Budgets & Stop Switches",
+            ),
+            "notes": "Address the code-review bottleneck directly: engineering velocity increases only when verification and human comprehension keep pace with generation.",
+        },
+        {
+            "act": "Part 2 · Operations",
+            "kicker": "Measurable ROI",
+            "title": "Measurable ROI Math",
+            "thesis": "First-principles system controls deliver verified reductions in compute waste, silent visual defects, and security escape risk.",
+            "bullets": [
+                "Freezing fixed rules at line 1 cuts 12-turn repeated prompt math from 245,000 words to 37,800 words (84.6% less rework).",
+                "Pairing image inspection with text checks lifts visual verification reliability to 95.0% compared to blind text self-checks.",
+                "Moving policy enforcement outside the model cuts hostile escape rates from 38.0% down to 1.5%.",
+            ],
+            "deep_why": "Where do the largest day-one cost and risk savings come from before training a custom model?",
+            "stat_value": "-84.6% Math",
+            "stat_label": "84.6% less rework · 95% visual check · 38% -> 1.5% escapes",
+            "visual_html": _svg_enterprise_roi_bars(),
+            "notes": "Walk buyers through each bar pair: every number is reproduced by a deterministic local Python script in our open verification suite.",
+        },
+        {
+            "act": "Part 2 · Operations",
+            "kicker": "Safe Learning",
+            "title": "Safe Learning From Real Runs",
+            "thesis": "Exact-ID run logs and bounded parallel training queues let organizations improve agent reliability without stalling live machines or causing drift.",
+            "bullets": [
+                "Recording exact word-piece IDs prevents subtle boundary mismatches when replaying historical runs for model updates.",
+                "Overlapping practice runs through a bounded training queue lifts worker machine usage from 29% to above 90%.",
+                "Candidate updates must pass fresh unseen test suites in ScottyStudio before any production traffic shifts.",
+            ],
+            "deep_why": "Why do naive self-training loops degrade accuracy while exact-ID, unseen-tested updates compound reliability?",
+            "stat_value": "29% → >90%",
+            "stat_label": "Worker machine utilization via bounded parallel training queues",
+            "visual_html": render_embedded_image_card(
+                "plane3-scottyrl-flywheel-25d.jpg",
+                "Plane 3 safe learning flywheel and parallel queues",
+                "Figure 5 · Plane 3 Controlled Learning: Exact-ID History & Bounded Parallel Queues",
+            ),
+            "notes": "Clarify for privacy and ML leaders: learning uses explicit per-purpose permissions, withdrawal cleanup, and unseen holdout verification.",
+        },
+        {
+            "act": "Part 3 · Architecture",
+            "kicker": "Interoperability",
+            "title": "Protocol Interoperability",
+            "thesis": "Standardized tool manuals and agent-to-agent handoffs connect existing enterprise software without rewriting your security core.",
+            "bullets": [
+                "On-demand tool manuals load instructions only when needed, keeping the working context clean and predictable.",
+                "One-writer, many-readers coordination lets specialist read workers gather facts in parallel without file edit collisions.",
+                "An open tool registry lets internal APIs, ticketing systems, and billing ledgers plug in under existing tenant caps.",
+            ],
+            "deep_why": "How do enterprise teams connect dozens of internal tools without overloading the model context or breaking permissions?",
+            "stat_value": "1 Writer : N",
+            "stat_label": "Parallel read scouts + serialized writes + on-demand tool manuals",
+            "visual_html": render_embedded_image_card(
+                "advent-protocols-mesh-25d.jpg",
+                "Interoperable agent protocol mesh",
+                "Figure 6 · Protocol Interoperability: On-Demand Tool Manuals & Specialist Handoffs",
+            ),
+            "notes": "Reassure enterprise architects that Agent OS integrates with existing Git hosts, ticketing queues, and billing systems through narrow typed interfaces.",
+        },
+        {
+            "act": "Part 3 · Architecture",
+            "kicker": "Governance & Compliance",
+            "title": "Multi-Tenant Governance & Audit Trail",
+            "thesis": "Strict per-tenant isolation, fair-share request caps, and SHA-256 pinned evidence logs satisfy enterprise security and audit reviews.",
+            "bullets": [
+                "Each tenant runs with separate database boundaries and per-tenant rate caps so one busy team never stalls another.",
+                "Dedicated background workers keep maintenance and alert loops separated from live customer web traffic.",
+                "Every run stores exact inputs, checker outcomes, and named human approvals for full end-to-end replay.",
+            ],
+            "deep_why": "What architectural guarantees prevent one noisy team or runaway loop from impacting other business units?",
+            "stat_value": "100% Replay",
+            "stat_label": "Per-tenant isolation · role approvals · instant operator stop switch",
+            "visual_html": _svg_governance_flow(),
+            "notes": "Highlight operational maturity: 12 clean service modules, bounded database connections, and instant per-tenant kill switches.",
+        },
+        {
+            "act": "Part 3 · Architecture",
+            "kicker": "Open Community",
+            "title": "Community & Open Verification Labs",
+            "thesis": "Anyone on your security or engineering team can run all 36 zero-GPU Python labs locally to verify every claim before a pilot begins.",
+            "bullets": [
+                "All 36 verification labs run deterministically on a standard laptop with zero paid GPU clusters or hidden APIs.",
+                "47 plain-language briefs document the exact cause-and-effect mechanisms across five university and lab curricula.",
+                "Teams use the open labs to train internal engineers and establish shared hiring and review standards.",
+            ],
+            "deep_why": "Why publish our core verification labs openly instead of keeping evaluation methods behind a closed sales wall?",
+            "stat_value": "36 Open Labs",
+            "stat_label": "Zero-GPU deterministic benchmarks anyone can reproduce locally",
+            "visual_html": render_embedded_image_card(
+                "cs329z-compound-ai-25d.jpg",
+                "Compound AI engineering and open verification labs",
+                "Figure 7 · Open Verification Ecosystem: Reproducible Benchmarks & Shared Engineering Language",
+            ),
+            "notes": "Invite the audience to run the local verification suite with their own engineering teams during technical diligence.",
+        },
+        {
+            "act": "Part 3 · Architecture",
+            "kicker": "Pilot Blueprint",
+            "title": "30-Day Enterprise Pilot Blueprint",
+            "thesis": "A four-week gated rollout takes one high-value workflow from read-only discovery to audited, capped production writes.",
+            "bullets": [
+                "Week 1–2: Connect one target workflow in read-only mode, enforce tenant caps, and wire automated checkers on 25 real tasks.",
+                "Week 3: Run shadow tasks generating small proof-carrying diffs while measuring false passes and human review minutes.",
+                "Week 4: Complete security audit replay and enable hard-capped production writes with an instant operator stop switch.",
+            ],
+            "deep_why": "How can an enterprise prove measurable value in 30 days without exposing production systems to unverified writes?",
+            "stat_value": "30-Day Pilot",
+            "stat_label": "4 weekly gates · read-only first · audited production cutover",
+            "visual_html": _svg_pilot_timeline(),
+            "notes": "Close with clear next steps: select one high-consequence workflow, assign a security and engineering sponsor, and start Week 1 in read-only mode.",
+        },
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Standalone Deck HTML Renderer (Coffee-Cream Chrome, Keyboard Nav, Print PDF)
+# ---------------------------------------------------------------------------
+
+
+def build_deck_html(
+    *,
+    badge_text: str,
+    deck_title: str,
+    deck_subtitle: str,
+    footer_left: str,
+    sibling_links: list[tuple[str, str]],
+    slides: list[dict[str, Any]],
+) -> str:
+    total = len(slides)
+
+    # Build unique acts in order of appearance
+    acts: list[tuple[str, int]] = []
+    seen_acts: set[str] = set()
+    for idx, slide in enumerate(slides):
+        act = slide["act"]
+        if act not in seen_acts:
+            seen_acts.add(act)
+            acts.append((act, idx))
+
+    act_buttons_html = "\n      ".join(
+        f'<button type="button" class="act-btn" data-act="{html.escape(act)}" data-jump="{start_idx}">{html.escape(act)}</button>'
+        for act, start_idx in acts
+    )
+
+    sibling_links_html = "\n      ".join(
+        f'<a class="ctrl-btn" href="{html.escape(href)}">{html.escape(label)}</a>'
+        for label, href in sibling_links
+    )
+
+    slide_sections: list[str] = []
+    for idx, slide in enumerate(slides):
+        num = idx + 1
+        bullets_html = "\n".join(
+            f"<li>{html.escape(b)}</li>" for b in slide["bullets"]
+        )
+        slide_sections.append(
+            f"""
+            <section class="slide" data-slide-index="{idx}" data-act="{html.escape(slide['act'])}" aria-label="Slide {num:02d}: {html.escape(slide['title'])}">
+              <header class="slide-header">
+                <div class="slide-meta">
+                  <span class="act-pill">{html.escape(slide['act'])}</span>
+                  <span class="kicker-text">{html.escape(slide['kicker'])}</span>
+                </div>
+                <span class="slide-num">{num:02d} / {total:02d}</span>
+              </header>
+
+              <div class="slide-body">
+                <div class="slide-copy">
+                  <h1 class="slide-title">{html.escape(slide['title'])}</h1>
+                  <p class="slide-thesis">{html.escape(slide['thesis'])}</p>
+                  <ul class="slide-bullets">
+                    {bullets_html}
+                  </ul>
+                  <div class="deep-why-box">
+                    <span class="deep-why-label">First-Principles Question</span>
+                    <p>{html.escape(slide['deep_why'])}</p>
+                  </div>
+                </div>
+
+                <div class="slide-visual-col">
+                  <div class="stat-banner">
+                    <div class="stat-value">{html.escape(slide['stat_value'])}</div>
+                    <div class="stat-label">{html.escape(slide['stat_label'])}</div>
+                  </div>
+                  {slide['visual_html']}
+                </div>
+              </div>
+
+              <aside class="speaker-notes" aria-label="Presenter speaker notes">
+                <div class="notes-label">Presenter Notes · Slide {num:02d}</div>
+                <p>{html.escape(slide['notes'])}</p>
+              </aside>
+
+              <footer class="slide-footer">
+                <span>{html.escape(footer_left)}</span>
+                <span>{html.escape(deck_title)}</span>
+              </footer>
+            </section>
+            """
+        )
+
+    slides_joined = "\n".join(slide_sections)
+    glossary_items_html = "\n".join(
+        f'<div class="glossary-item">'
+        f'<dt class="glossary-term">{html.escape(term)}</dt>'
+        f'<dd class="glossary-def">{html.escape(defn)}</dd>'
+        f"</div>"
+        for term, defn in PLAIN_ENGLISH_GLOSSARY
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(deck_title)} — Agent OS</title>
+  <meta name="description" content="{html.escape(deck_subtitle)}">
+  <style>
+    :root {{
+      --cream: #FAF6F0;
+      --cream-deep: #EFE6D8;
+      --paper: #FFFDF9;
+      --espresso: #2A211C;
+      --espresso-muted: #5A4D44;
+      --rust: #B84A27;
+      --rust-soft: #F6E5DE;
+      --border: #DDD0BD;
+      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }}
+
+    * {{ box-sizing: border-box; }}
+
+    html, body {{
+      margin: 0;
+      padding: 0;
+      background: var(--cream-deep);
+      color: var(--espresso);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }}
+
+    .deck-toolbar {{
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 20px;
+      background: var(--espresso);
+      color: var(--cream);
+      border-bottom: 2px solid var(--rust);
+    }}
+
+    .brand-group {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }}
+
+    .brand-tag {{
+      background: var(--rust);
+      color: var(--cream);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }}
+
+    .act-nav {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }}
+
+    .act-btn, .ctrl-btn {{
+      appearance: none;
+      border: 1px solid rgba(250, 246, 240, 0.25);
+      background: rgba(250, 246, 240, 0.08);
+      color: var(--cream);
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      text-decoration: none;
+    }}
+
+    .act-btn:hover, .ctrl-btn:hover {{
+      background: rgba(250, 246, 240, 0.18);
+    }}
+
+    .act-btn.is-current {{
+      background: var(--rust);
+      border-color: var(--rust);
+      color: #FFFDF9;
+    }}
+
+    .ctrl-btn.is-toggled {{
+      background: var(--cream);
+      color: var(--espresso);
+      border-color: var(--cream);
+    }}
+
+    .ctrl-btn-primary {{
+      background: var(--rust);
+      border-color: var(--rust);
+      color: #FFFDF9;
+    }}
+
+    .ctrl-btn-primary:hover {{
+      background: #9E3D1E;
+    }}
+
+    .controls-group {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }}
+
+    .counter-pill {{
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      background: rgba(250, 246, 240, 0.12);
+      min-width: 68px;
+      text-align: center;
+    }}
+
+    .progress-track {{
+      height: 4px;
+      background: #D9CCB9;
+      width: 100%;
+    }}
+
+    .progress-fill {{
+      height: 100%;
+      width: {100.0 / total:.2f}%;
+      background: linear-gradient(90deg, var(--rust) 0%, #D2603B 100%);
+      transition: width 0.22s ease;
+    }}
+
+    .deck-stage {{
+      max-width: 1280px;
+      margin: 22px auto 24px;
+      padding: 0 20px;
+    }}
+
+    .slide {{
+      display: none;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 14% 12%, rgba(255, 253, 249, 0.72), transparent 52%),
+        radial-gradient(circle at 88% 88%, rgba(239, 230, 216, 0.55), transparent 50%),
+        var(--cream);
+      border: 1px solid var(--border);
+      outline: 1px solid rgba(255, 253, 249, 0.85);
+      outline-offset: -5px;
+      border-radius: 16px;
+      box-shadow:
+        0 20px 44px rgba(42, 33, 28, 0.11),
+        0 3px 10px rgba(42, 33, 28, 0.05);
+      padding: 28px 36px 20px;
+      aspect-ratio: 16 / 9;
+      min-height: 690px;
+    }}
+
+    .slide.is-active {{
+      display: flex;
+    }}
+
+    .slide-header {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 13px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }}
+
+    .slide-meta {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }}
+
+    .act-pill {{
+      background: var(--rust-soft);
+      color: var(--rust);
+      border: 1px solid rgba(184, 74, 39, 0.28);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }}
+
+    .kicker-text {{
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--espresso-muted);
+      letter-spacing: 0.01em;
+    }}
+
+    .slide-num {{
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--espresso-muted);
+      background: var(--cream-deep);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }}
+
+    .slide-body {{
+      display: grid;
+      grid-template-columns: 1.02fr 0.98fr;
+      gap: 28px;
+      flex: 1;
+      align-items: start;
+    }}
+
+    .slide-copy {{
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }}
+
+    .slide-title {{
+      font-family: var(--font-serif);
+      font-size: 28px;
+      line-height: 1.16;
+      margin: 0 0 12px;
+      color: var(--espresso);
+      letter-spacing: -0.015em;
+    }}
+
+    .slide-thesis {{
+      font-size: 15.2px;
+      line-height: 1.5;
+      color: var(--espresso-muted);
+      margin: 0 0 16px;
+      padding-left: 13px;
+      border-left: 3px solid var(--rust);
+    }}
+
+    .slide-bullets {{
+      margin: 0 0 18px;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+
+    .slide-bullets li {{
+      font-size: 14.4px;
+      line-height: 1.5;
+      color: var(--espresso);
+    }}
+
+    .slide-bullets li::marker {{
+      color: var(--rust);
+    }}
+
+    .deep-why-box {{
+      background: var(--cream-deep);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--espresso);
+      border-radius: 9px;
+      padding: 12px 15px;
+      margin-top: auto;
+    }}
+
+    .deep-why-label {{
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin-bottom: 4px;
+    }}
+
+    .deep-why-box p {{
+      margin: 0;
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 13.8px;
+      line-height: 1.45;
+      color: var(--espresso);
+    }}
+
+    .slide-visual-col {{
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }}
+
+    .stat-banner {{
+      background: var(--espresso);
+      color: var(--cream);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(42, 33, 28, 0.14);
+    }}
+
+    .stat-value {{
+      font-family: var(--font-mono);
+      font-size: 17.5px;
+      font-weight: 700;
+      color: #F6C5B2;
+      white-space: nowrap;
+    }}
+
+    .stat-label {{
+      font-size: 12px;
+      color: var(--cream-deep);
+      text-align: right;
+    }}
+
+    .visual-card {{
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 13px;
+      box-shadow: 0 2px 8px rgba(42, 33, 28, 0.04);
+    }}
+
+    .visual-image-card img {{
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 365px;
+      object-fit: cover;
+      border-radius: 7px;
+      border: 1px solid var(--cream-deep);
+    }}
+
+    .visual-caption {{
+      font-family: var(--font-mono);
+      font-size: 10.8px;
+      font-weight: 600;
+      color: var(--espresso-muted);
+      margin-top: 2px;
+      margin-bottom: 8px;
+      letter-spacing: 0.01em;
+    }}
+
+    .visual-image-card .visual-caption {{
+      margin-top: 8px;
+      margin-bottom: 0;
+    }}
+
+    .deck-svg {{
+      display: block;
+      width: 100%;
+      height: auto;
+    }}
+
+    .speaker-notes {{
+      display: none;
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: #FFFDF9;
+      border: 1px dashed var(--rust);
+      border-radius: 8px;
+    }}
+
+    body.show-notes .speaker-notes {{
+      display: block;
+    }}
+
+    .notes-label {{
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--rust);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }}
+
+    .speaker-notes p {{
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--espresso-muted);
+    }}
+
+    .slide-footer {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--espresso-muted);
+    }}
+
+    .kbd-hint {{
+      max-width: 1280px;
+      margin: 0 auto 28px;
+      padding: 0 20px;
+      font-size: 12px;
+      color: var(--espresso-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }}
+
+    .kbd-pill {{
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 13px;
+      box-shadow: 0 2px 6px rgba(42, 33, 28, 0.05);
+    }}
+
+    kbd {{
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: var(--cream-deep);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: var(--espresso);
+    }}
+
+    .glossary-backdrop {{
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(42, 33, 28, 0.42);
+    }}
+
+    .glossary-drawer {{
+      display: none;
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 100;
+      width: min(440px, 94vw);
+      background: var(--cream);
+      border-left: 2px solid var(--rust);
+      box-shadow: -14px 0 36px rgba(42, 33, 28, 0.24);
+      padding: 20px 22px 24px;
+      overflow-y: auto;
+      flex-direction: column;
+      gap: 14px;
+    }}
+
+    body.show-glossary .glossary-backdrop {{ display: block; }}
+    body.show-glossary .glossary-drawer {{ display: flex; }}
+
+    .glossary-drawer-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }}
+
+    .glossary-drawer-kicker {{
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin-bottom: 3px;
+    }}
+
+    .glossary-drawer-title {{
+      font-family: var(--font-serif);
+      font-size: 20px;
+      line-height: 1.2;
+      margin: 0;
+      color: var(--espresso);
+    }}
+
+    .glossary-close-btn {{
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      color: var(--espresso);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }}
+
+    .glossary-close-btn:hover {{
+      background: var(--cream-deep);
+      border-color: var(--rust);
+      color: var(--rust);
+    }}
+
+    .glossary-drawer-intro {{
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--espresso-muted);
+    }}
+
+    .glossary-list {{
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+
+    .glossary-item {{
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--rust);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }}
+
+    .glossary-term {{
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--espresso);
+      margin: 0 0 3px;
+    }}
+
+    .glossary-def {{
+      margin: 0;
+      font-size: 12.8px;
+      line-height: 1.45;
+      color: var(--espresso-muted);
+    }}
+
+    @media (max-width: 980px) {{
+      .slide-body {{ grid-template-columns: 1fr; }}
+      .slide {{ aspect-ratio: auto; padding: 20px; min-height: auto; }}
+    }}
+
+    @media print {{
+      @page {{
+        size: landscape;
+        margin: 0.35in;
+      }}
+      html, body {{
+        background: var(--cream) !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }}
+      .deck-toolbar, .progress-track, .kbd-hint, .glossary-backdrop, .glossary-drawer {{
+        display: none !important;
+      }}
+      .deck-stage {{
+        max-width: none;
+        margin: 0;
+        padding: 0;
+      }}
+      .slide {{
+        display: flex !important;
+        aspect-ratio: auto !important;
+        background: var(--cream) !important;
+        box-shadow: none !important;
+        outline: none !important;
+        border: 1px solid var(--border) !important;
+        border-radius: 8px !important;
+        min-height: 6.9in;
+        height: 7.4in;
+        padding: 20px 24px 14px !important;
+        page-break-after: always;
+        break-after: page;
+        break-inside: avoid;
+      }}
+      .slide:last-of-type {{
+        page-break-after: auto;
+        break-after: auto;
+      }}
+      .slide-title {{ font-size: 22px; }}
+      .slide-thesis {{ font-size: 13.5px; }}
+      .slide-bullets li {{ font-size: 12.8px; }}
+      .speaker-notes {{ display: none !important; }}
+    }}
+  </style>
+</head>
+<body>
+  <header class="deck-toolbar" role="banner">
+    <div class="brand-group">
+      <span class="brand-tag">{html.escape(badge_text)}</span>
+      <span>{html.escape(deck_title)}</span>
+    </div>
+
+    <nav class="act-nav" aria-label="Section navigation">
+      {act_buttons_html}
+    </nav>
+
+    <div class="controls-group">
+      <button type="button" class="ctrl-btn" id="btn-prev" aria-label="Previous slide">&larr; Prev</button>
+      <span class="counter-pill" id="slide-counter">01 / {total:02d}</span>
+      <button type="button" class="ctrl-btn" id="btn-next" aria-label="Next slide">Next &rarr;</button>
+      <button type="button" class="ctrl-btn" id="btn-notes" aria-pressed="false">Notes (N)</button>
+      <button type="button" class="ctrl-btn" id="btn-glossary" aria-pressed="false" aria-controls="glossary-drawer">Glossary (G)</button>
+      {sibling_links_html}
+      <button type="button" class="ctrl-btn ctrl-btn-primary" id="btn-print">Print / Save as PDF</button>
+    </div>
+  </header>
+
+  <div class="progress-track" aria-hidden="true">
+    <div class="progress-fill" id="progress-fill"></div>
+  </div>
+
+  <main class="deck-stage" id="deck-stage">
+    {slides_joined}
+  </main>
+
+  <div class="glossary-backdrop" id="glossary-backdrop" aria-hidden="true"></div>
+  <aside class="glossary-drawer" id="glossary-drawer" role="dialog" aria-modal="true" aria-labelledby="glossary-drawer-title" aria-hidden="true">
+    <div class="glossary-drawer-head">
+      <div>
+        <div class="glossary-drawer-kicker">No AI Background Needed</div>
+        <h2 class="glossary-drawer-title" id="glossary-drawer-title">8-Term Plain-English Glossary</h2>
+      </div>
+      <button type="button" class="glossary-close-btn" id="btn-glossary-close" aria-label="Close glossary">Close (Esc)</button>
+    </div>
+    <p class="glossary-drawer-intro">Check any term below without leaving the current slide. Press G anytime to open or close this panel.</p>
+    <dl class="glossary-list">
+      {glossary_items_html}
+    </dl>
+  </aside>
+
+  <div class="kbd-hint">
+    <span class="kbd-pill">Keyboard: <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> navigate &middot; <kbd>N</kbd> speaker notes &middot; <kbd>G</kbd> glossary &middot; <kbd>Home</kbd> / <kbd>End</kbd> first &amp; last slide</span>
+    <span class="kbd-pill">Offline-ready self-contained HTML &middot; Print renders 1 widescreen slide per landscape page</span>
+  </div>
+
+  <script>
+    (function () {{
+      var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+      var actButtons = Array.prototype.slice.call(document.querySelectorAll('.act-btn'));
+      var counter = document.getElementById('slide-counter');
+      var progressFill = document.getElementById('progress-fill');
+      var btnPrev = document.getElementById('btn-prev');
+      var btnNext = document.getElementById('btn-next');
+      var btnNotes = document.getElementById('btn-notes');
+      var btnGlossary = document.getElementById('btn-glossary');
+      var btnGlossaryClose = document.getElementById('btn-glossary-close');
+      var glossaryBackdrop = document.getElementById('glossary-backdrop');
+      var glossaryDrawer = document.getElementById('glossary-drawer');
+      var btnPrint = document.getElementById('btn-print');
+      var total = slides.length;
+      var current = 0;
+
+      function pad2(n) {{
+        return n < 10 ? '0' + n : '' + n;
+      }}
+
+      function showSlide(index) {{
+        if (index < 0) index = 0;
+        if (index >= total) index = total - 1;
+        current = index;
+
+        for (var i = 0; i < total; i++) {{
+          slides[i].classList.toggle('is-active', i === current);
+        }}
+
+        var activeAct = slides[current].getAttribute('data-act');
+        for (var j = 0; j < actButtons.length; j++) {{
+          actButtons[j].classList.toggle('is-current', actButtons[j].getAttribute('data-act') === activeAct);
+        }}
+
+        counter.textContent = pad2(current + 1) + ' / ' + pad2(total);
+        progressFill.style.width = (((current + 1) / total) * 100).toFixed(2) + '%';
+        btnPrev.disabled = current === 0;
+        btnNext.disabled = current === total - 1;
+      }}
+
+      function toggleNotes() {{
+        var on = document.body.classList.toggle('show-notes');
+        btnNotes.classList.toggle('is-toggled', on);
+        btnNotes.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }}
+
+      function setGlossaryOpen(open) {{
+        document.body.classList.toggle('show-glossary', open);
+        btnGlossary.classList.toggle('is-toggled', open);
+        btnGlossary.setAttribute('aria-pressed', open ? 'true' : 'false');
+        glossaryDrawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+        glossaryBackdrop.setAttribute('aria-hidden', open ? 'false' : 'true');
+      }}
+
+      function toggleGlossary() {{
+        setGlossaryOpen(!document.body.classList.contains('show-glossary'));
+      }}
+
+      btnPrev.addEventListener('click', function () {{ showSlide(current - 1); }});
+      btnNext.addEventListener('click', function () {{ showSlide(current + 1); }});
+      btnNotes.addEventListener('click', toggleNotes);
+      btnGlossary.addEventListener('click', toggleGlossary);
+      btnGlossaryClose.addEventListener('click', function () {{ setGlossaryOpen(false); }});
+      glossaryBackdrop.addEventListener('click', function () {{ setGlossaryOpen(false); }});
+      btnPrint.addEventListener('click', function () {{ window.print(); }});
+
+      for (var k = 0; k < actButtons.length; k++) {{
+        actButtons[k].addEventListener('click', function (ev) {{
+          var target = parseInt(ev.currentTarget.getAttribute('data-jump'), 10);
+          if (!isNaN(target)) showSlide(target);
+        }});
+      }}
+
+      document.addEventListener('keydown', function (ev) {{
+        if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+        if (ev.key === 'Escape' && document.body.classList.contains('show-glossary')) {{
+          ev.preventDefault();
+          setGlossaryOpen(false);
+          return;
+        }}
+        if (ev.key === 'g' || ev.key === 'G') {{
+          ev.preventDefault();
+          toggleGlossary();
+          return;
+        }}
+        if (ev.key === 'ArrowRight' || ev.key === 'PageDown' || ev.key === ' ') {{
+          ev.preventDefault();
+          showSlide(current + 1);
+        }} else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') {{
+          ev.preventDefault();
+          showSlide(current - 1);
+        }} else if (ev.key === 'Home') {{
+          ev.preventDefault();
+          showSlide(0);
+        }} else if (ev.key === 'End') {{
+          ev.preventDefault();
+          showSlide(total - 1);
+        }} else if (ev.key === 'n' || ev.key === 'N') {{
+          ev.preventDefault();
+          toggleNotes();
+        }}
+      }});
+
+      showSlide(0);
+    }})();
+  </script>
+</body>
+</html>
+"""
+
+
+# ---------------------------------------------------------------------------
+# Whitepaper Markdown Parser & Standalone Coffee-Cream Whitepaper Renderer
+# ---------------------------------------------------------------------------
+
+FALLBACK_WHITEPAPER_MD = """# All 9 Engineering Fields of Proof-Carrying Agent Systems
+
+> **Plain-Language Technical Whitepaper** · Agent OS Platform · Verified across 36 zero-GPU Python labs, 47 course briefs, and 67/67 editorial checks.
+
+---
+
+## 1. Executive Thesis: Why Systems Engineering Decides Agent Reliability
+
+Modern AI text models write code, inspect documents, and call software tools in seconds. Yet enterprise teams still block most multi-step agent deployments because independent step errors multiply across chained turns. At 70% single-step reliability, five independent tries give a 99.8% chance of one lucky clip, while completing all five steps in a row drops to 16.8%.
+
+Solving this gap does not come from waiting for a larger model. Six hard limits—Rework & Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal—persist across every model generation. Agent OS addresses all nine engineering fields with four connected control planes: Safe Execution, Automated Verification, Controlled Learning, and Human Governance.
+
+![Agent OS Four-Plane Architecture](/illustrations/big-picture-4plane-os-25d.jpg)
+
+---
+
+## 2. The Nine Engineering Fields Mapped to Six Hard Limits
+
+Every recurring agent failure traces back to one of nine engineering fields and one of six hard limits.
+
+| Field | Core Problem | Engineering Mechanism | Root Hard Limit | Verified Lab Result |
+| --- | --- | --- | --- | --- |
+| **F1 · Prompt & Memory** | Changing line 1 forces full turn recomputation | Frozen input tops, tiered logs, hybrid search | Rework & Waiting | 245k → 37.8k words (-84.6%) |
+| **F2 · Tools & Isolation** | Shared text streams let hostile input run tools | Locked sandboxes, on-demand manuals, narrow keys | No Hard Wall | 38.0% → 1.5% escapes |
+| **F3 · Multi-Agent Control** | Parallel writers overwrite shared files unseen | One writer + many read scouts, two progress lists | Missing Facts | Zero write collisions |
+| **F4 · Checks & Graders** | Rubber-stamp checks hide silent bugs | Consecutive-run tests, balanced error scores, isolated boxes | Bad Grader Score | Exposes 78.2% raw trap |
+| **F5 · Search & Pivots** | Broken first guesses trap repeated retries | Step-level checks, clearing stuck history, cheap-first gates | Narrow Tries | Breaks 5x retry stalls |
+| **F6 · Logs & Model Updates** | Slow tasks idle training machines; text splits drift | Exact word-piece IDs, bounded parallel training queues | Rework & Waiting | 29% → >90% machine use |
+| **F7 · Human Review** | Giant diffs exhaust senior engineering reviewers | Small diffs, proof bundles, stakes-based approval rules | Late Signal | Bounded review queues |
+| **F8 · Pruning & Serving** | Stale instruction patches slow upgraded models | Delete ~11% obsolete patches on upgrade, split serving | Rework & Waiting | Clean upgrade transfers |
+| **F9 · Team Clarity** | Tight turn caps breed unreadable private shorthand | Plain-language contracts, explicit source pinning | Missing Facts | 67/67 editorial pass |
+
+---
+
+## 3. Plane 1: Safe Execution, Context Discipline & Isolation
+
+### Field 1 · Prompt & Memory Economics
+
+When an agent loop changes a single timestamp or tool list at line 1 of the context window, the model must re-read every following word from scratch. Across 12 turns, that mistake costs 245,000 words of repeated math. Freezing static rules at the top and appending new tool outputs at the bottom drops the workload to 37,800 words—an 84.6% reduction in repeated math.
+
+### Field 2 · Tools & Sandbox Isolation
+
+Putting safety instructions in the same text stream as untrusted customer emails or web pages leaves no physical wall between instructions and data. Hostile text escapes prompt-only rules 38.0% of the time. Running every tool command inside a locked sandbox with a narrow outside-the-model key broker cuts escapes to 1.5%.
+
+![Plane 1 Locked Sandbox and Execution Harness](/illustrations/plane1-harness-sandbox-25d.jpg)
+
+### Field 3 · Multi-Agent Coordination
+
+Multiple autonomous writers editing the same repository create silent merge conflicts because neither worker sees the other's in-flight state. Assigning many parallel read-only scouts to gather facts while routing all edits through one serialized writer eliminates collisions.
+
+---
+
+## 4. Plane 2: Automated Verification & Search Discipline
+
+### Field 4 · Checks, Graders & Cheat-Tested Boxes
+
+Asking an agent whether it completed its own task hides broken code and missed billing discrepancies. Even worse, an imbalanced grader that stamps "pass" on everything can show 78.2% raw accuracy while missing every bug. Balanced error scoring and isolated grading boxes catch silent failures, while pairing image inspection with text checks lifts visual verification reliability to 95.0%.
+
+![Plane 2 Automated Verification and Grading](/illustrations/plane2-harbor-evals-25d.jpg)
+
+### Field 5 · Step-Level Search & Clean Pivots
+
+When an agent makes a wrong assumption on step 1 and keeps that failed attempt inside its working context, repeated retries stay anchored to the same mistake. Step-level checkers and clean context resets let the system pivot early instead of burning budget on doomed retries.
+
+---
+
+## 5. Plane 3: Safe Learning, Exact-ID History & Patch Pruning
+
+### Field 6 · Exact-ID Logs & Parallel Training Queues
+
+Re-splitting plain text back into word pieces during offline training introduces subtle boundary mismatches between what the agent generated and what the training loop grades. Logging exact integer word-piece IDs removes that mismatch. Overlapping practice runs through a bounded background queue lifts worker machine utilization from 29% to above 90%.
+
+![Plane 3 Controlled Learning Flywheel](/illustrations/plane3-scottyrl-flywheel-25d.jpg)
+
+### Field 8 · Pruning Obsolete Patches on Model Upgrades
+
+Teams often pile workarounds onto weaker models. When a stronger model releases, roughly 11% of legacy instruction patches actively hurt reliability or waste context budget. Systematic upgrade audits delete obsolete patches while keeping durable verification tests intact.
+
+---
+
+## 6. Plane 4: Human Governance, Team Clarity & Commercial Horizon
+
+### Field 7 · Small Proof-Carrying Diffs & Approval Budgets
+
+Generating ten times more code does not speed up delivery if human reviewers face giant, unverified changes. Agent OS pairs small diffs with automated test outputs, SHA-256 source spans, and stakes-based approval rules so senior engineers stay in control.
+
+### Field 9 · Team Clarity & Zero Understanding Debt
+
+Enforcing plain-language specifications and banning unanchored shorthand keeps engineering, security, and operations teams aligned on what an agent is allowed to do.
+
+![Plane 4 Human Control and Governance](/illustrations/plane4-human-trust-25d.jpg)
+
+---
+
+## 7. Next 3–5 Years & Commercial Adoption Path
+
+Over 2026–2027, engineering teams consolidate brittle prompt scripts into sandboxed, verified loops. By 2028–2030, proof-carrying execution becomes the standard compliance floor for automated finance operations, software factories, and regulated research. Organizations start safely in read-only mode across VaultOps, ForgeProof, CiteDesk, and ScottyStudio, then graduate to hard-capped writes only after replayable audit sign-off.
+"""
+
+
+def slugify(text: str) -> str:
+    cleaned = re.sub(r"`([^`]+)`", r"\1", text)
+    cleaned = re.sub(r"\*\*([^*]+)\*\*", r"\1", cleaned)
+    cleaned = re.sub(r"\*([^*]+)\*", r"\1", cleaned)
+    cleaned = re.sub(r"[^a-zA-Z0-9]+", "-", cleaned.strip().lower()).strip("-")
+    return cleaned or "section"
+
+
+def render_inline_markdown(text: str) -> str:
+    tokens: list[str] = []
+
+    def _stash(fragment: str) -> str:
+        idx = len(tokens)
+        tokens.append(fragment)
+        return f"\x00TOK{idx}\x00"
+
+    work = re.sub(
+        r"`([^`]+)`",
+        lambda m: _stash(f"<code>{html.escape(m.group(1))}</code>"),
+        text,
+    )
+    work = re.sub(
+        r"!\[([^\]]*)\]\(([^)]+)\)",
+        lambda m: _stash(
+            f'<img src="{html.escape(resolve_image_src(m.group(2)))}" alt="{html.escape(m.group(1))}">'
+        ),
+        work,
+    )
+    work = re.sub(
+        r"\[([^\]]+)\]\(([^)]+)\)",
+        lambda m: _stash(
+            f'<a href="{html.escape(m.group(2))}">{html.escape(m.group(1))}</a>'
+        ),
+        work,
+    )
+    work = html.escape(work)
+    work = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", work)
+    work = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", work)
+
+    for idx, fragment in enumerate(tokens):
+        work = work.replace(f"\x00TOK{idx}\x00", fragment)
+    return work
+
+
+def parse_markdown_to_html(md_text: str) -> tuple[str, list[dict[str, Any]], str]:
+    lines = md_text.splitlines()
+    n = len(lines)
+    i = 0
+    html_parts: list[str] = []
+    toc: list[dict[str, Any]] = []
+    used_slugs: dict[str, int] = {}
+    doc_title = "All 9 Engineering Fields of Proof-Carrying Agent Systems"
+
+    def _unique_slug(raw: str) -> str:
+        base = slugify(raw)
+        count = used_slugs.get(base, 0)
+        used_slugs[base] = count + 1
+        return base if count == 0 else f"{base}-{count + 1}"
+
+    def _is_table_sep(line: str) -> bool:
+        stripped = line.strip()
+        if "|" not in stripped:
+            return False
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        return bool(cells) and all(bool(re.fullmatch(r":?-{3,}:?", c)) for c in cells)
+
+    def _split_table_row(line: str) -> list[str]:
+        return [c.strip() for c in line.strip().strip("|").split("|")]
+
+    while i < n:
+        line = lines[i]
+        stripped = line.strip()
+
+        if not stripped:
+            i += 1
+            continue
+
+        if re.fullmatch(r"-{3,}|\*{3,}|_{3,}", stripped):
+            html_parts.append('<hr class="section-rule">')
+            i += 1
+            continue
+
+        fence_match = re.match(r"^```([a-zA-Z0-9_-]*)\s*$", stripped)
+        if fence_match:
+            lang = fence_match.group(1)
+            code_lines: list[str] = []
+            i += 1
+            while i < n and not lines[i].strip().startswith("```"):
+                code_lines.append(lines[i])
+                i += 1
+            if i < n:
+                i += 1
+            lang_attr = f' class="language-{html.escape(lang)}"' if lang else ""
+            html_parts.append(
+                f'<pre class="code-block"><code{lang_attr}>{html.escape(chr(10).join(code_lines))}</code></pre>'
+            )
+            continue
+
+        heading_match = re.match(r"^(#{1,4})\s+(.+)$", stripped)
+        if heading_match:
+            level = len(heading_match.group(1))
+            raw_heading = heading_match.group(2).strip()
+            if level == 1:
+                doc_title = raw_heading
+                i += 1
+                continue
+            slug = _unique_slug(raw_heading)
+            plain_label = re.sub(r"[`*]", "", raw_heading)
+            if level in (2, 3):
+                toc.append({"level": level, "id": slug, "label": plain_label})
+            html_parts.append(
+                f'<h{level} id="{slug}" class="wp-h{level}">{render_inline_markdown(raw_heading)}</h{level}>'
+            )
+            i += 1
+            continue
+
+        img_match = re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", stripped)
+        if img_match:
+            alt = html.escape(img_match.group(1))
+            src = html.escape(resolve_image_src(img_match.group(2)))
+            html_parts.append(
+                f'<figure class="wp-figure">'
+                f'<img src="{src}" alt="{alt}">'
+                f"<figcaption>{alt}</figcaption>"
+                f"</figure>"
+            )
+            i += 1
+            continue
+
+        if stripped.startswith(">"):
+            quote_lines: list[str] = []
+            while i < n and lines[i].strip().startswith(">"):
+                quote_lines.append(re.sub(r"^>\s?", "", lines[i].strip()))
+                i += 1
+            html_parts.append(
+                f'<blockquote class="wp-quote"><p>{render_inline_markdown(" ".join(quote_lines))}</p></blockquote>'
+            )
+            continue
+
+        if "|" in stripped and (i + 1 < n) and _is_table_sep(lines[i + 1]):
+            headers = _split_table_row(lines[i])
+            i += 2
+            rows: list[list[str]] = []
+            while i < n and lines[i].strip() and "|" in lines[i]:
+                rows.append(_split_table_row(lines[i]))
+                i += 1
+            th_html = "".join(f"<th>{render_inline_markdown(h)}</th>" for h in headers)
+            tr_parts: list[str] = []
+            for row in rows:
+                padded = row + [""] * max(0, len(headers) - len(row))
+                tds = "".join(
+                    f"<td>{render_inline_markdown(c)}</td>" for c in padded[: len(headers)]
+                )
+                tr_parts.append(f"<tr>{tds}</tr>")
+            html_parts.append(
+                '<div class="table-wrap"><table class="wp-table">'
+                f"<thead><tr>{th_html}</tr></thead>"
+                f'<tbody>{"".join(tr_parts)}</tbody>'
+                "</table></div>"
+            )
+            continue
+
+        if re.match(r"^\d+\.\s+", line):
+            ol_items: list[str] = []
+            while i < n and re.match(r"^\d+\.\s+", lines[i]):
+                item_text = re.sub(r"^\d+\.\s+", "", lines[i]).strip()
+                i += 1
+                ol_items.append(f"<li>{render_inline_markdown(item_text)}</li>")
+            html_parts.append(f'<ol class="wp-ol">{"".join(ol_items)}</ol>')
+            continue
+
+        if re.match(r"^[-*]\s+", line):
+            ul_items: list[str] = []
+            while i < n and re.match(r"^[-*]\s+", lines[i]):
+                item_text = re.sub(r"^[-*]\s+", "", lines[i]).strip()
+                i += 1
+                ul_items.append(f"<li>{render_inline_markdown(item_text)}</li>")
+            html_parts.append(f'<ul class="wp-ul">{"".join(ul_items)}</ul>')
+            continue
+
+        para_lines: list[str] = []
+        while i < n:
+            cur = lines[i]
+            cur_s = cur.strip()
+            if (
+                not cur_s
+                or cur_s.startswith("#")
+                or cur_s.startswith(">")
+                or cur_s.startswith("```")
+                or re.fullmatch(r"-{3,}|\*{3,}|_{3,}", cur_s)
+                or re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", cur_s)
+                or re.match(r"^[-*]\s+", cur)
+                or re.match(r"^\d+\.\s+", cur)
+                or ("|" in cur_s and (i + 1 < n) and _is_table_sep(lines[i + 1]))
+            ):
+                break
+            para_lines.append(cur_s)
+            i += 1
+        html_parts.append(
+            f'<p class="wp-p">{render_inline_markdown(" ".join(para_lines))}</p>'
+        )
+
+    return "\n".join(html_parts), toc, doc_title
+
+
+def _make_wp_figure(filename: str, alt: str, caption: str) -> str:
+    uri = embed_illustration_b64(filename)
+    return (
+        '<figure class="wp-figure">'
+        f'<img src="{uri}" alt="{html.escape(alt)}">'
+        f"<figcaption>{html.escape(caption)}</figcaption>"
+        "</figure>\n"
+    )
+
+
+def build_whitepaper_html(md_text: str, source_label: str) -> str:
+    body_html, toc, doc_title = parse_markdown_to_html(md_text)
+
+    # Embed 2.5D Coffee-Cream illustrations at key architectural milestones if not already in markdown
+    if "<img " not in body_html:
+        placements: list[tuple[str, str, str, str]] = [
+            (
+                r"(<h2\b[^>]*>[^<]*Deep End-to-End Analysis)",
+                "big-picture-4plane-os-25d.jpg",
+                "Agent OS 4-Plane Architecture Overview",
+                "Figure 1 · Agent OS Four Connected Planes Across All Nine Engineering Fields",
+            ),
+            (
+                r"(<h3\b[^>]*>[^<]*Field 02\b)",
+                "plane1-harness-sandbox-25d.jpg",
+                "Plane 1 Locked Sandbox and Execution Harness",
+                "Figure 2 · Plane 1 Safe Execution: Locked Sandboxes, Spending Caps & Narrow Key Brokers",
+            ),
+            (
+                r"(<h3\b[^>]*>[^<]*Field 04\b)",
+                "plane2-harbor-evals-25d.jpg",
+                "Plane 2 Automated Verification and Grading",
+                "Figure 3 · Plane 2 Independent Verification: Balanced Error Scores & Cheat-Tested Boxes",
+            ),
+            (
+                r"(<h3\b[^>]*>[^<]*Field 06\b)",
+                "plane3-scottyrl-flywheel-25d.jpg",
+                "Plane 3 Safe Learning Flywheel",
+                "Figure 4 · Plane 3 Controlled Learning: Exact-ID Run Logs & Bounded Parallel Queues",
+            ),
+            (
+                r"(<h3\b[^>]*>[^<]*Field 07\b)",
+                "plane4-human-trust-25d.jpg",
+                "Plane 4 Human Review and Governance",
+                "Figure 5 · Plane 4 Human Control: Small Diffs, Proof Bundles & Review Budgets",
+            ),
+        ]
+        inserted_any = False
+        for pattern, fname, alt, cap in placements:
+            fig_html = _make_wp_figure(fname, alt, cap)
+            body_html, count = re.subn(pattern, fig_html + r"\1", body_html, count=1)
+            if count:
+                inserted_any = True
+        if not inserted_any:
+            body_html = (
+                _make_wp_figure(
+                    "big-picture-4plane-os-25d.jpg",
+                    "Agent OS 4-Plane Architecture",
+                    "Figure 1 · Agent OS Four-Plane Architecture Across All Nine Engineering Fields",
+                )
+                + body_html
+            )
+
+    # Inject flagship 9-fields SVG chart before Field 01 or Cross-Field Synthesis
+    nine_fig = (
+        '<figure class="wp-figure wp-chart-figure">'
+        + _svg_nine_fields_grid()
+        + "<figcaption>Summary Map: All nine engineering fields mapped to their mechanism and root hard limit.</figcaption>"
+        + "</figure>\n"
+    )
+    body_html, injected = re.subn(
+        r"(<h2\b[^>]*>[^<]*(?:Cross-Field|3\.))", nine_fig + r"\1", body_html, count=1
+    )
+    if injected == 0:
+        body_html += "\n" + nine_fig
+
+    glossary_cards = "".join(
+        f'<div class="wp-glossary-item">'
+        f'<dt class="wp-glossary-term">{html.escape(term)}</dt>'
+        f'<dd class="wp-glossary-def">{html.escape(defn)}</dd>'
+        f"</div>"
+        for term, defn in PLAIN_ENGLISH_GLOSSARY
+    )
+    glossary_section = (
+        '<section class="start-here-card" id="plain-english-glossary" aria-label="8-Term Plain-English Glossary">\n'
+        '<div class="start-here-kicker">No AI Background Needed</div>\n'
+        '<h2 class="wp-h2">8-Term Plain-English Glossary</h2>\n'
+        f'<dl class="wp-glossary-grid">{glossary_cards}</dl>\n'
+        "</section>\n"
+    )
+
+    has_glossary_toc = any("glossary" in item["id"] for item in toc)
+    if has_glossary_toc:
+        full_toc = toc
+    else:
+        full_toc = [
+            {"level": 2, "id": "plain-english-glossary", "label": "8-Term Plain-English Glossary"}
+        ] + toc
+
+    toc_items = "".join(
+        f'<li class="toc-lvl-{item["level"]}">'
+        f'<a href="#{html.escape(item["id"])}" data-toc-link="{html.escape(item["id"])}">'
+        f'{html.escape(item["label"])}</a></li>'
+        for item in full_toc
+    )
+
+    source_sha = sha256_bytes(md_text.encode("utf-8"))[:16]
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(doc_title)} — Agent OS Whitepaper</title>
+  <style>
+    :root {{
+      --cream: #FAF6F0;
+      --cream-deep: #EFE6D8;
+      --paper: #FFFDF9;
+      --espresso: #2A211C;
+      --espresso-muted: #5A4D44;
+      --rust: #B84A27;
+      --rust-soft: #F6E5DE;
+      --border: #DDD0BD;
+      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }}
+
+    * {{ box-sizing: border-box; }}
+    html {{ scroll-behavior: smooth; }}
+
+    body {{
+      margin: 0;
+      padding: 0;
+      background: var(--cream);
+      color: var(--espresso);
+      font-family: var(--font-sans);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }}
+
+    .wp-topbar {{
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 24px;
+      background: var(--espresso);
+      color: var(--cream);
+      border-bottom: 2px solid var(--rust);
+    }}
+
+    .topbar-left {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }}
+
+    .topbar-badge {{
+      background: var(--rust);
+      color: #FFFDF9;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }}
+
+    .topbar-actions {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }}
+
+    .top-btn {{
+      appearance: none;
+      border: 1px solid rgba(250, 246, 240, 0.25);
+      background: rgba(250, 246, 240, 0.08);
+      color: var(--cream);
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }}
+
+    .top-btn:hover {{ background: rgba(250, 246, 240, 0.18); }}
+    .top-btn-primary {{ background: var(--rust); border-color: var(--rust); color: #FFFDF9; }}
+    .top-btn-primary:hover {{ background: #9E3D1E; }}
+
+    .wp-shell {{
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 36px;
+      align-items: start;
+    }}
+
+    .wp-toc {{
+      position: sticky;
+      top: 68px;
+      max-height: calc(100vh - 92px);
+      overflow-y: auto;
+      background: var(--cream-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 14px;
+    }}
+
+    .toc-heading {{
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin: 0 0 10px;
+    }}
+
+    .toc-list {{
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }}
+
+    .toc-list a {{
+      display: block;
+      text-decoration: none;
+      color: var(--espresso-muted);
+      font-size: 12.5px;
+      line-height: 1.35;
+      padding: 3px 6px;
+      border-radius: 4px;
+      border-left: 2px solid transparent;
+    }}
+
+    .toc-lvl-2 a {{ font-weight: 600; color: var(--espresso); }}
+    .toc-lvl-3 a {{ padding-left: 14px; font-size: 12px; }}
+
+    .toc-list a:hover,
+    .toc-list a.is-active {{
+      background: var(--paper);
+      color: var(--rust);
+      border-left-color: var(--rust);
+    }}
+
+    .wp-article {{
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 40px 48px 52px;
+      box-shadow: 0 10px 28px rgba(42, 33, 28, 0.06);
+    }}
+
+    .wp-masthead {{
+      border-bottom: 2px solid var(--espresso);
+      padding-bottom: 22px;
+      margin-bottom: 26px;
+    }}
+
+    .masthead-kicker {{
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin-bottom: 10px;
+    }}
+
+    .masthead-title {{
+      font-family: var(--font-serif);
+      font-size: 33px;
+      line-height: 1.18;
+      margin: 0 0 14px;
+      color: var(--espresso);
+    }}
+
+    .masthead-meta {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      font-size: 12.5px;
+      color: var(--espresso-muted);
+    }}
+
+    .masthead-meta code {{
+      background: var(--cream-deep);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--espresso);
+    }}
+
+    .wp-h2 {{
+      font-family: var(--font-serif);
+      font-size: 24px;
+      line-height: 1.25;
+      margin: 34px 0 14px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      color: var(--espresso);
+      scroll-margin-top: 72px;
+    }}
+
+    .wp-h3 {{
+      font-family: var(--font-serif);
+      font-size: 18.5px;
+      line-height: 1.3;
+      margin: 26px 0 10px;
+      color: var(--rust);
+      scroll-margin-top: 72px;
+    }}
+
+    .wp-h4 {{ font-size: 15.5px; margin: 18px 0 8px; color: var(--espresso); }}
+    .wp-p {{ margin: 0 0 14px; font-size: 15.5px; color: var(--espresso); }}
+    .wp-ul, .wp-ol {{ margin: 0 0 16px; padding-left: 22px; }}
+    .wp-ul li, .wp-ol li {{ margin-bottom: 8px; font-size: 15px; }}
+
+    code {{
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--cream-deep);
+      color: var(--espresso);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }}
+
+    .code-block {{
+      background: var(--espresso);
+      color: var(--cream);
+      padding: 14px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 16px 0;
+    }}
+
+    .code-block code {{ background: transparent; color: inherit; padding: 0; font-size: 13px; }}
+
+    .wp-quote {{
+      margin: 16px 0;
+      padding: 12px 16px;
+      background: var(--cream);
+      border-left: 4px solid var(--rust);
+      border-radius: 0 8px 8px 0;
+      font-family: var(--font-serif);
+      font-style: italic;
+      color: var(--espresso-muted);
+    }}
+
+    .wp-quote p {{ margin: 0; }}
+    .section-rule {{ border: none; border-top: 1px solid var(--border); margin: 28px 0; }}
+
+    .table-wrap {{
+      overflow-x: auto;
+      margin: 18px 0 22px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }}
+
+    .wp-table {{
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      line-height: 1.45;
+      background: var(--paper);
+    }}
+
+    .wp-table th {{
+      background: var(--cream-deep);
+      color: var(--espresso);
+      text-align: left;
+      font-weight: 700;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--border);
+    }}
+
+    .wp-table td {{
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--cream-deep);
+      vertical-align: top;
+    }}
+
+    .wp-table tbody tr:nth-child(even) {{ background: var(--cream); }}
+
+    .wp-figure {{
+      margin: 20px 0 24px;
+      padding: 12px;
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }}
+
+    .wp-figure img {{
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+    }}
+
+    .wp-figure figcaption {{
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--espresso-muted);
+      text-align: center;
+    }}
+
+    .wp-chart-figure {{
+      padding: 14px 16px;
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--rust);
+      border-radius: 12px;
+    }}
+
+    .visual-card {{
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+    }}
+
+    .visual-caption {{
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--espresso);
+      margin: 0 0 8px;
+    }}
+
+    .deck-svg {{ display: block; width: 100%; height: auto; }}
+
+    .start-here-card {{
+      margin: 22px 0 28px;
+      padding: 22px 24px 24px;
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--rust);
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(42, 33, 28, 0.05);
+    }}
+
+    .start-here-kicker {{
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rust);
+      margin-bottom: 6px;
+    }}
+
+    .start-here-card .wp-h2 {{
+      margin-top: 0;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+    }}
+
+    .wp-glossary-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+    }}
+
+    .wp-glossary-item {{
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--rust);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }}
+
+    .wp-glossary-term {{
+      font-family: var(--font-serif);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--espresso);
+      margin: 0 0 4px;
+    }}
+
+    .wp-glossary-def {{
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.48;
+      color: var(--espresso-muted);
+    }}
+
+    .wp-footer {{
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--espresso-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }}
+
+    @media (max-width: 960px) {{
+      .wp-shell {{ grid-template-columns: 1fr; gap: 20px; }}
+      .wp-toc {{ position: static; max-height: none; }}
+      .wp-article {{ padding: 24px 20px 32px; }}
+      .wp-glossary-grid {{ grid-template-columns: 1fr; }}
+    }}
+
+    @media print {{
+      @page {{ size: letter portrait; margin: 0.6in; }}
+      body {{
+        background: #FFFFFF !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }}
+      .wp-topbar, .wp-toc {{ display: none !important; }}
+      .wp-shell {{ display: block; max-width: none; padding: 0; }}
+      .wp-article {{ border: none; box-shadow: none; padding: 0; background: #FFFFFF; }}
+      .wp-h2, .wp-h3 {{ break-after: avoid; page-break-after: avoid; }}
+      .wp-figure, .table-wrap, .wp-quote, .code-block, .start-here-card {{ break-inside: avoid; page-break-inside: avoid; }}
+      .wp-table {{ font-size: 11px; }}
+    }}
+  </style>
+</head>
+<body>
+  <header class="wp-topbar" role="banner">
+    <div class="topbar-left">
+      <span class="topbar-badge">AGENT OS</span>
+      <span>All 9 Engineering Fields · Technical Whitepaper</span>
+    </div>
+    <div class="topbar-actions">
+      <a class="top-btn" href="agent-os-investor-deck.html">Investor Deck (12 Slides)</a>
+      <a class="top-btn" href="agent-os-enterprise-deck.html">Enterprise Deck (10 Slides)</a>
+      <button type="button" class="top-btn top-btn-primary" id="btn-print-wp">Print / Save as PDF</button>
+    </div>
+  </header>
+
+  <div class="wp-shell">
+    <aside class="wp-toc" aria-label="Table of contents">
+      <div class="toc-heading">Contents</div>
+      <ul class="toc-list">
+        {toc_items}
+      </ul>
+    </aside>
+
+    <article class="wp-article">
+      <header class="wp-masthead">
+        <div class="masthead-kicker">Agent OS Platform · First-Principles Technical Whitepaper</div>
+        <h1 class="masthead-title">{html.escape(doc_title)}</h1>
+        <div class="masthead-meta">
+          <span><strong>Source:</strong> <code>{html.escape(source_label)}</code></span>
+          <span><strong>SHA-256:</strong> <code>{source_sha}…</code></span>
+          <span><strong>Mode:</strong> Offline-Ready &amp; Print-Friendly</span>
+        </div>
+      </header>
+
+      {glossary_section}
+      {body_html}
+
+      <footer class="wp-footer">
+        <span>Agent OS Platform · All 9 Engineering Fields Whitepaper</span>
+        <span>Pinned source <code>{source_sha}</code> · Self-contained HTML5 export</span>
+      </footer>
+    </article>
+  </div>
+
+  <script>
+    (function () {{
+      var printBtn = document.getElementById('btn-print-wp');
+      if (printBtn) {{
+        printBtn.addEventListener('click', function () {{ window.print(); }});
+      }}
+      var links = Array.prototype.slice.call(document.querySelectorAll('[data-toc-link]'));
+      var headings = links
+        .map(function (a) {{ return document.getElementById(a.getAttribute('data-toc-link')); }})
+        .filter(Boolean);
+
+      if ('IntersectionObserver' in window && headings.length) {{
+        var observer = new IntersectionObserver(function (entries) {{
+          entries.forEach(function (entry) {{
+            if (entry.isIntersecting) {{
+              var id = entry.target.id;
+              links.forEach(function (a) {{
+                a.classList.toggle('is-active', a.getAttribute('data-toc-link') === id);
+              }});
+            }}
+          }});
+        }}, {{ rootMargin: '-15% 0px -75% 0px' }});
+        headings.forEach(function (h) {{ observer.observe(h); }});
+      }}
+    }})();
+  </script>
+</body>
+</html>
+"""
+
+
+# ---------------------------------------------------------------------------
+# Export Entrypoint
+# ---------------------------------------------------------------------------
+
+
+def export_marketing_artifacts(
+    whitepaper_md: Path = DEFAULT_WHITEPAPER_MD,
+    out_dir: Path = DEFAULT_EXPORT_DIR,
+) -> dict[str, dict[str, Any]]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    investor_slides = build_investor_slides()
+    enterprise_slides = build_enterprise_slides()
+
+    investor_html = build_deck_html(
+        badge_text="INVESTOR DECK",
+        deck_title="Agent OS · Investor Pitch Deck",
+        deck_subtitle="From Prompts to Proof-Carrying Agent Systems: 12-slide investor briefing.",
+        footer_left="Agent OS Platform · Proof-Carrying Agent Systems",
+        sibling_links=[
+            ("Enterprise Deck", "agent-os-enterprise-deck.html"),
+            ("Whitepaper", "all-9-fields-whitepaper.html"),
+        ],
+        slides=investor_slides,
+    )
+
+    enterprise_html = build_deck_html(
+        badge_text="ENTERPRISE",
+        deck_title="Agent OS · Enterprise & Community Architecture Deck",
+        deck_subtitle="Deploying AI Agents Your Security & Engineering Teams Can Audit: 10-slide architecture briefing.",
+        footer_left="Agent OS Platform · Security, Verification & Governance Architecture",
+        sibling_links=[
+            ("Investor Deck", "agent-os-investor-deck.html"),
+            ("Whitepaper", "all-9-fields-whitepaper.html"),
+        ],
+        slides=enterprise_slides,
+    )
+
+    if whitepaper_md.exists():
+        wp_md_text = whitepaper_md.read_text(encoding="utf-8")
+        source_label = str(whitepaper_md.relative_to(REPO_ROOT))
+    else:
+        wp_md_text = FALLBACK_WHITEPAPER_MD
+        source_label = "built-in fallback (docs/ALL-9-FIELDS-WHITEPAPER.md not present)"
+
+    whitepaper_html = build_whitepaper_html(wp_md_text, source_label=source_label)
+
+    investor_path = out_dir / "agent-os-investor-deck.html"
+    enterprise_path = out_dir / "agent-os-enterprise-deck.html"
+    whitepaper_path = out_dir / "all-9-fields-whitepaper.html"
+
+    investor_bytes = investor_html.encode("utf-8")
+    enterprise_bytes = enterprise_html.encode("utf-8")
+    whitepaper_bytes = whitepaper_html.encode("utf-8")
+
+    investor_path.write_bytes(investor_bytes)
+    enterprise_path.write_bytes(enterprise_bytes)
+    whitepaper_path.write_bytes(whitepaper_bytes)
+
+    return {
+        "investor_deck": {
+            "path": str(investor_path),
+            "bytes": len(investor_bytes),
+            "sha256": sha256_bytes(investor_bytes),
+            "slides": len(investor_slides),
+        },
+        "enterprise_deck": {
+            "path": str(enterprise_path),
+            "bytes": len(enterprise_bytes),
+            "sha256": sha256_bytes(enterprise_bytes),
+            "slides": len(enterprise_slides),
+        },
+        "whitepaper": {
+            "path": str(whitepaper_path),
+            "bytes": len(whitepaper_bytes),
+            "sha256": sha256_bytes(whitepaper_bytes),
+            "source": source_label,
+        },
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Export standalone Coffee-Cream Investor Deck, Enterprise Deck, and All-9-Fields Whitepaper."
+    )
+    parser.add_argument("--whitepaper-md", type=Path, default=DEFAULT_WHITEPAPER_MD)
+    parser.add_argument("--out-dir", type=Path, default=DEFAULT_EXPORT_DIR)
+    args = parser.parse_args(argv)
+
+    result = export_marketing_artifacts(
+        whitepaper_md=args.whitepaper_md,
+        out_dir=args.out_dir,
+    )
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
