@@ -548,6 +548,76 @@ def test_adr283_all_five_courses_pass_bespoke_editorial_review() -> None:
     assert not missing, f"Missing bespoke 2.5D Coffee-Cream illustrations: {missing}"
 
 
+def test_adr285_wave1_horizon_commercial_whitepaper_and_decks() -> None:
+    """Permanent ADR-285 gate: all 9 Pillars & 27 Subtopics include 3-5yr future & commercial fields, and all 3 new Coffee-Cream exports exist and are clean."""
+    data = _load_json(SOTA_RESEARCH_MAP_JSON)
+    forbidden = MARKETING_CLICHES + CIRCULAR_RESULT_WORDS
+    violations: list[str] = []
+
+    for p in data["pillars"]:
+        pid = p["id"]
+        fut = p.get("future_3_to_5_years") or {}
+        com = p.get("commercial_opportunity") or {}
+        for k in ("near_term_2026_2027", "long_term_2028_2030"):
+            val = str(fut.get(k, "")).strip()
+            if len(val) < 20:
+                violations.append(f"{pid}.future_3_to_5_years.{k}: missing or too short")
+            hits = _find_forbidden_phrases(val, forbidden)
+            if hits:
+                violations.append(f"{pid}.future_3_to_5_years.{k}: {hits}")
+        for k in ("who_buys", "business_value", "winning_product_shape", "durable_moat"):
+            val = str(com.get(k, "")).strip()
+            if len(val) < 15:
+                violations.append(f"{pid}.commercial_opportunity.{k}: missing or too short")
+            hits = _find_forbidden_phrases(val, forbidden)
+            if hits:
+                violations.append(f"{pid}.commercial_opportunity.{k}: {hits}")
+
+        for st in p["subtopics"]:
+            sid = st["id"]
+            if len(str(st.get("why_it_is_hard", "")).strip()) < 15:
+                violations.append(f"{sid}.why_it_is_hard: missing or too short")
+            sfut = st.get("future_3_to_5_years") or {}
+            scom = st.get("commercial_opportunity") or {}
+            for k in ("near_term_2026_2027", "long_term_2028_2030"):
+                val = str(sfut.get(k, "")).strip()
+                if len(val) < 15:
+                    violations.append(f"{sid}.future_3_to_5_years.{k}: missing or too short")
+                hits = _find_forbidden_phrases(val, forbidden)
+                if hits:
+                    violations.append(f"{sid}.future_3_to_5_years.{k}: {hits}")
+            for k in ("who_buys", "business_value", "winning_product_shape", "durable_moat"):
+                val = str(scom.get(k, "")).strip()
+                if len(val) < 15:
+                    violations.append(f"{sid}.commercial_opportunity.{k}: missing or too short")
+                hits = _find_forbidden_phrases(val, forbidden)
+                if hits:
+                    violations.append(f"{sid}.commercial_opportunity.{k}: {hits}")
+
+    whitepaper_md = ROOT / "docs" / "ALL-9-FIELDS-WHITEPAPER.md"
+    assert whitepaper_md.is_file(), f"Missing {whitepaper_md}"
+    wp_text = whitepaper_md.read_text(encoding="utf-8")
+    assert len(wp_text.split()) >= 5000, "Expected comprehensive All-9-Fields whitepaper (>= 5000 words)"
+    hits = _find_forbidden_phrases(wp_text, forbidden)
+    if hits:
+        violations.append(f"docs/ALL-9-FIELDS-WHITEPAPER.md: {hits}")
+
+    exports_dir = ROOT / "apps" / "web" / "public" / "exports"
+    for name in (
+        "agent-os-investor-deck.html",
+        "agent-os-enterprise-deck.html",
+        "all-9-fields-whitepaper.html",
+    ):
+        p = exports_dir / name
+        assert p.is_file(), f"Missing Wave 1 standalone export: {p}"
+        txt = p.read_text(encoding="utf-8")
+        hits = _find_forbidden_phrases(txt, forbidden)
+        if hits:
+            violations.append(f"exports/{name}: {hits}")
+
+    assert not violations, "ADR-285 Wave 1 gate violations:\n" + "\n".join(violations)
+
+
 
 
 

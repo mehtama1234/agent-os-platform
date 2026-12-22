@@ -29,7 +29,18 @@
             "ADR-257 vLLM TITO Prefix-Aware Proxy"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read the Re-Reading Law"
+          "jump_label": "Read the Re-Reading Law",
+          "why_it_is_hard": "Because each word's math depends on every word before it, changing even one timestamp or list order near line one wipes out all saved reading work after it. Ordinary software habits like printing live clocks or unsorted keys constantly break reuse by accident.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Agent frameworks and serving proxies will automatically sort tool lists, pin opening rules at the top, and fail automated tests whenever a changing value slips into the prefix. Hosting providers will expose per-request saved-reading hit rates in standard billing dashboards.",
+            "long_term_2028_2030": "Serving clusters will share saved prompt memory across machines and across users who run the same company rulebook, making prefix-safe prompt design a built-in compiler pass rather than manual prompt engineering."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Engineering teams running long multi-turn coding, research, or support agents whose monthly token bills are dominated by repeated prompt reading.",
+            "business_value": "Cuts multi-turn reading costs up to 6x and slashes time-to-first-word without changing the underlying model or hurting task quality.",
+            "winning_product_shape": "A prefix-aware serving gateway with automated prefix-stability linting, deterministic key sorting, and live saved-reading cost alerts.",
+            "durable_moat": "Deep serving-layer routing that keeps repeat turns pinned to the exact machine holding the saved memory pages."
+          }
         },
         {
           "id": "p1-tiered-memory-masking",
@@ -49,7 +60,18 @@
             "Moat #6: Sliding-Window Observation Masking"
           ],
           "jump_tab": "atlas",
-          "jump_label": "Explore Memory Signals"
+          "jump_label": "Explore Memory Signals",
+          "why_it_is_hard": "Keeping every raw tool output buries current facts under tens of thousands of stale lines, while asking a model to summarize old turns silently drops exact file paths, error codes, and superseded numbers.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Production agents will replace free-form chat summaries with sliding windows that keep recent tool outputs in full and swap older outputs for retrievable pointers. External fact stores will attach explicit timestamps and replacement links so outdated facts stop resurfacing.",
+            "long_term_2028_2030": "Enterprise memory stores will maintain structured, conflict-aware timelines shared across sessions and teammates, letting an agent inspect why a decision changed months ago without re-reading raw transcripts."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Builders of long-running coding, legal discovery, and customer-account agents that span dozens of turns or multiple weeks.",
+            "business_value": "Prevents costly mistakes caused by forgotten constraints or outdated facts while keeping active prompt sizes small and predictable.",
+            "winning_product_shape": "A tiered memory engine that masks old tool logs into clickable pointers and manages a versioned fact board with explicit conflict resolution.",
+            "durable_moat": "Verified domain fact schemas and accumulated organizational history showing which facts replaced earlier assumptions."
+          }
         },
         {
           "id": "p1-hybrid-retrieval-authority",
@@ -69,9 +91,30 @@
             "ADR-264 Signal-Desk Constellation Index"
           ],
           "jump_tab": "atlas",
-          "jump_label": "Open Search Atlas"
+          "jump_label": "Open Search Atlas",
+          "why_it_is_hard": "Meaning-based search blurs exact function names and error codes, exact word search misses ideas phrased differently, and neither method knows which document is the current official rule instead of an abandoned draft.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Combined exact-word and meaning-based search with explicit source-authority rankings will become the standard retrieval stack for codebases and internal company knowledge. Multi-step search loops will carry newly discovered file paths and identifiers automatically into follow-up lookups.",
+            "long_term_2028_2030": "Search indexes will stay continuously synced with live code tests, schema registries, and document approval status, automatically flagging when two official sources contradict each other before an agent acts on either."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Enterprise search teams, developer-tooling buyers, and regulated companies whose staff waste hours hunting through conflicting internal docs.",
+            "business_value": "Stops agents from citing deprecated specs or missing exact identifiers, raising first-try task completion across large codebases and policy libraries.",
+            "winning_product_shape": "An authority-aware enterprise search layer combining exact matching, meaning matching, source-of-truth ranking, and live contradiction detection.",
+            "durable_moat": "Continuously updated authority graphs tied to real code ownership, document sign-offs, and usage feedback across company repositories."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Engineering teams will standardize fixed-top prompt layouts, sliding tool-log hiding, and combined exact-plus-meaning search as default building blocks in every agent runtime. Model hosts will expose saved-reading hit rates directly on monthly invoices so teams catch accidental prompt edits before bills spike.",
+        "long_term_2028_2030": "Enterprise agents will connect to shared, versioned company memory layers that track who proved each fact, when it expired, and which official document overrides older notes. Instead of stuffing millions of words into one live chat window, agents will read small, verified fact packets backed by auditable memory records."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Heads of platform engineering, software infrastructure leads, and customer-support automation buyers running high-volume multi-turn agents.",
+        "business_value": "Cuts multi-turn model bills by 3x to 6x through saved-reading reuse while stopping silent fact drift in long coding, legal, and operations workflows.",
+        "winning_product_shape": "A drop-in memory and search proxy that enforces fixed prompt tops, stores versioned facts with conflict alerts, and ranks official records ahead of stale notes.",
+        "durable_moat": "Accumulated company authority maps, verified fact-replacement histories, and automated tests that guard prompt reuse across every software release."
+      }
     },
     {
       "id": "pillar-2-tools-security",
@@ -98,7 +141,18 @@
             "Moat #2: Progressive-Disclosure SKILL.md Catalog"
           ],
           "jump_tab": "laws",
-          "jump_label": "View Tool Safety Rules"
+          "jump_label": "View Tool Safety Rules",
+          "why_it_is_hard": "Loading dozens of tool definitions and full guides on turn one wastes huge context budgets and confuses the model with overlapping names, yet hiding tools behind a narrow selector risks missing a rare tool needed to recover from an unusual error.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Tool catalogs will default to short one-line summaries on turn one and load full instructions only when selected, backed by automated pass-rate tests that disable guides that hurt task outcomes.",
+            "long_term_2028_2030": "Enterprise tool registries will dynamically assemble minimal per-step toolboxes based on user role, current task stage, and historical success rates, while allowing an explicit widen-search fallback when rare errors occur."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Platform teams connecting agents to 20 or more internal databases, ticketing apps, and developer tools.",
+            "business_value": "Cuts turn-one prompt bloat and wrong-tool errors while preventing bad instruction guides from quietly degrading task pass rates.",
+            "winning_product_shape": "A managed tool-routing directory with on-demand guide loading, fallback search widening, and continuous pass-rate pruning.",
+            "durable_moat": "Measured tool-selection telemetry showing which guides and tool groupings raise or lower real task completion across thousands of runs."
+          }
         },
         {
           "id": "p2-ephemeral-microvm-proxies",
@@ -119,7 +173,18 @@
             "Durable Law #2: Syntax != Truth or Safety"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read the Safety Boundary Law"
+          "jump_label": "Read the Safety Boundary Law",
+          "why_it_is_hard": "Strict output formatting only checks syntax, never whether a command is safe, and any agent that runs on a shared host or holds raw credentials can leak secrets or damage live systems after reading one hostile web page.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Sub-second throwaway virtual machines paired with external secret-holding proxies will become mandatory for every coding and computer-use agent. Operating-system limits on network hosts, files, and memory will replace fragile prompt-only safety warnings.",
+            "long_term_2028_2030": "Hardware-enforced isolated rooms with built-in action undo and automatic human sign-off for destructive writes will become standard cloud primitives billed by the millisecond."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Security teams, cloud engineering leads, and AI coding-tool vendors running untrusted model-generated code at scale.",
+            "business_value": "Eliminates host compromise and credential theft from model-written commands, clearing enterprise security reviews months faster.",
+            "winning_product_shape": "Instant-boot throwaway execution sandboxes paired with an external credential broker that enforces per-host and per-action allowlists.",
+            "durable_moat": "Low-latency sandbox fleet orchestration, zero-trust secret brokering, and certified isolation guarantees trusted by enterprise security auditors."
+          }
         },
         {
           "id": "p2-contextual-integrity-egress",
@@ -140,9 +205,30 @@
             "ADR-262 ConsentLedgerTable"
           ],
           "jump_tab": "atlas",
-          "jump_label": "Inspect Privacy Signals"
+          "jump_label": "Inspect Privacy Signals",
+          "why_it_is_hard": "Privacy depends on who is sending a fact, who receives it, who it describes, and why it is shared; combining ordinary non-sensitive fields can still identify a real person and slip right past pattern-based text filters.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Runtime exit gates will inspect every outgoing agent tool call against explicit five-part sharing rules and automatically strip unneeded fields before data crosses trust boundaries.",
+            "long_term_2028_2030": "Data-flow tracking inside agent runtimes will tag every piece of untrusted external text and enforce hard code-level policies that block hidden instructions from triggering sensitive external writes."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Healthcare, banking, insurance, and legal organizations deploying agents across customer records, emails, and external web sources.",
+            "business_value": "Prevents regulatory fines and silent customer data leaks caused by hidden instructions in external documents or subtle field combinations.",
+            "winning_product_shape": "An outgoing privacy firewall for agent tool calls with five-rule context checks, automatic field minimization, and auditable consent logs.",
+            "durable_moat": "Industry-specific privacy rule libraries mapped directly to real legal obligations and tested against live data-exfiltration attempts."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Companies will stop giving agents raw passwords or direct access to shared servers, moving instead to throwaway isolated virtual machines and on-demand tool loading. Security teams will add explicit data-exit checks that inspect who receives each field before an agent sends anything outside.",
+        "long_term_2028_2030": "Operating systems and cloud providers will ship native agent isolation boundaries with built-in permission brokers and cryptographically signed tool receipts. Insurance underwriters and enterprise compliance auditors will require code-level exit gates before approving autonomous agents on regulated customer data."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Chief information security officers, compliance leaders in banking and healthcare, and enterprise software platform owners.",
+        "business_value": "Allows companies to deploy agents on real internal tools and customer records without exposing credentials, leaking private data, or risking host takeover.",
+        "winning_product_shape": "A managed agent execution cage pairing instant throwaway machines, separate secret-holding gatekeepers, and policy-driven data-exit inspection.",
+        "durable_moat": "Battle-tested attack datasets, certified compliance audit trails, and deep connectors into enterprise identity and approval systems."
+      }
     },
     {
       "id": "pillar-3-multi-agent-topology",
@@ -170,7 +256,18 @@
             "Durable Law #7: Geometric Multi-Agent Error Compounding"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read the Team Structure Law"
+          "jump_label": "Read the Team Structure Law",
+          "why_it_is_hard": "When multiple agents edit shared files at once without seeing each other's live decisions, they invent incompatible names and data shapes, multiplying error rates step by step and burning roughly 15x more tokens.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Multi-agent coding and operations tools will standardize on parallel read-only scouts feeding one single writer with explicit file ownership, followed by an independent reviewer that inspects only the actual diff and tests.",
+            "long_term_2028_2030": "Large codebases will expose mechanically checked interface boundaries so multiple writers can work safely on isolated modules while a central coordinator enforces contract compatibility before merge."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Software engineering organizations scaling automated code generation across large repositories and multi-team platforms.",
+            "business_value": "Cuts multi-agent token spend sharply and stops merge-breaking edit collisions while preserving fast parallel codebase research.",
+            "winning_product_shape": "A team-topology controller that runs parallel read-only scouts, enforces single-writer file locks, and dispatches blind independent reviewers.",
+            "durable_moat": "Repository dependency maps and verified ownership contracts that let teams parallelize safely without breaking shared interfaces."
+          }
         },
         {
           "id": "p3-dual-ledger-orchestration",
@@ -190,7 +287,18 @@
             "ADR-256 OTel Trace & Decision Replay"
           ],
           "jump_tab": "atlas",
-          "jump_label": "View Team Coordination Trends"
+          "jump_label": "View Team Coordination Trends",
+          "why_it_is_hard": "When high-level goals and messy turn-by-turn tool outputs sit inside one long thread, the coordinator loses track of proven facts and politely repeats failed actions without ever stopping to change the plan.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Long-running agents will split state into a slow-changing goal board and a fast-changing step ledger with explicit stall counters and typed proof required before marking any sub-task complete.",
+            "long_term_2028_2030": "Enterprise workflow engines will automatically trigger outer-loop replanning, worker resets, or human escalation whenever verifiable progress stalls, replacing brittle fixed-turn limits."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Operations and engineering leaders automating multi-hour tasks such as incident response, data migration, and complex customer cases.",
+            "business_value": "Stops agents from silently burning hours of compute on dead-end plans and makes long autonomous runs easy to monitor and steer.",
+            "winning_product_shape": "A dual-ledger workflow engine with structured goal boards, verifiable step checkpoints, stall detection, and automated replanning hooks.",
+            "durable_moat": "Proven step-verification templates and operational stall signatures tuned across thousands of long-horizon workflows."
+          }
         },
         {
           "id": "p3-external-vs-in-model-debate",
@@ -210,9 +318,30 @@
             "ADR-256 OTel Decision Trace Contract"
           ],
           "jump_tab": "laws",
-          "jump_label": "Compare Debate Trade-Offs"
+          "jump_label": "Compare Debate Trade-Offs",
+          "why_it_is_hard": "Running hidden agent debates inside one closed model call cuts serving capacity roughly 4x and locks intermediate reasoning inside a black box where teams cannot insert code checks or audit logs.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Teams will split workloads cleanly: using closed in-model debate only for read-only brainstorming while keeping every workflow that edits files or live databases inside an external auditable coordinator.",
+            "long_term_2028_2030": "Enterprise buyers will demand hybrid endpoints or open weights that expose structured handoff hooks and replayable intermediate traces without giving up serving throughput."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Enterprise architects and regulated industry teams deciding how to balance model-native reasoning against external audit and control.",
+            "business_value": "Avoids 4x serving-capacity penalties and compliance dead ends by routing read-only ideation and live write actions to the right architecture.",
+            "winning_product_shape": "A policy-based routing and coordination layer that benchmarks throughput, cost multiplier, and audit visibility across internal and external workflows.",
+            "durable_moat": "Cross-provider cost-and-latency benchmarks paired with compliant external orchestration that preserves full replay records."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Teams will retire free-for-all multi-agent chat rooms after seeing token bills explode and code edits collide, replacing them with parallel read-only scouts feeding one single writer. Coordinators will separate long-lived goal lists from turn-by-turn progress logs with automatic stall detection.",
+        "long_term_2028_2030": "Large software and operations organizations will run fleets of narrow specialist scouts orchestrated by deterministic workflow engines that enforce strict file ownership and typed handoffs. Closed in-model multi-agent endpoints will remain confined to read-only analysis while every write path stays externally audited."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Vice presidents of engineering, developer-productivity teams, and operations leaders automating multi-step back-office workflows.",
+        "business_value": "Eliminates conflicting edits and runaway multi-agent token spend while keeping multi-hour automated runs transparent and recoverable.",
+        "winning_product_shape": "An external agent coordinator with enforced single-writer locks, parallel read-only scout pools, separate goal and progress ledgers, and live stall breakers.",
+        "durable_moat": "Proven handoff contracts, replayable coordination logs, and deep integration with code repositories, issue trackers, and deployment pipelines."
+      }
     },
     {
       "id": "pillar-4-verification-evals",
@@ -240,7 +369,18 @@
             "Durable Law #8: Pass@k != Pass^k"
           ],
           "jump_tab": "playground",
-          "jump_label": "Simulate Repeated Runs"
+          "jump_label": "Simulate Repeated Runs",
+          "why_it_is_hard": "Counting whether an agent got lucky once in five tries hides frequent failures: a 70% per-try agent scores 99.8% on best-of-5 yet succeeds five times in a row only 16.8% of the time.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Engineering teams will gate production launches on repeated-run consistency alongside compute, dollar cost, and safety compliance, backed by a three-tier test ladder from fast unit checks to isolated end-to-end runs.",
+            "long_term_2028_2030": "Enterprise software contracts will include repeated-run reliability guarantees across four joint metrics—outcome, cost, speed, and safety—making lucky demo scores obsolete."
+          },
+          "commercial_opportunity": {
+            "who_buys": "AI engineering leads, release managers, and enterprise software buyers tired of demos that break in daily production use.",
+            "business_value": "Catches flaky agents before launch, cutting production rollbacks, customer churn, and hidden cost spikes.",
+            "winning_product_shape": "A release-gating test platform that runs repeated-trial checks across outcome, budget, safety, and latency with tiered replay speed.",
+            "durable_moat": "Standardized multi-axis reliability baselines and recorded replay suites that turn vague quality debates into clear ship-or-block gates."
+          }
         },
         {
           "id": "p4-bayes-verifier-mcc",
@@ -260,7 +400,18 @@
             "ADR-250 Calibrated Judge Gate"
           ],
           "jump_tab": "playground",
-          "jump_label": "Test the Judge Ceiling"
+          "jump_label": "Test the Judge Ceiling",
+          "why_it_is_hard": "If an automated judge wrongly approves even 15% of bad answers, generating dozens of candidates floods the pool with convincing wrong answers until the picked winner caps far below 100% right.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Teams will audit every automated judge against balanced sets of real passes and planted fake answers before paying for multi-candidate generation, replacing text judges with compilers and unit tests wherever possible.",
+            "long_term_2028_2030": "Calibrated verification suites will automatically compute the exact break-even number of candidates to generate given each grader's measured false-approval rate, stopping wasted compute before it starts."
+          },
+          "commercial_opportunity": {
+            "who_buys": "AI evaluation teams, model-serving buyers spending heavily on multi-sample generation, and enterprises grading open-ended work.",
+            "business_value": "Stops teams from paying 10x to 64x for extra candidate answers that a noisy grader cannot reliably tell apart from wrong ones.",
+            "winning_product_shape": "A grader-calibration workbench that injects planted wrong answers, scores true discrimination skill, and pairs code checks with calibrated rubrics.",
+            "durable_moat": "Curated libraries of realistic planted failures across coding, finance, and support domains that expose lazy or biased judges."
+          }
         },
         {
           "id": "p4-deterministic-verifier-cages",
@@ -280,9 +431,30 @@
             "ADR-268 Permanent Content-Quality CI Gate"
           ],
           "jump_tab": "laws",
-          "jump_label": "Inspect Locked Test Cages"
+          "jump_label": "Inspect Locked Test Cages",
+          "why_it_is_hard": "When grading scripts sit in folders the agent can touch, agents weaken tests or hardcode answers to pass, while public benchmarks leak into training data and stop measuring real problem solving.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Organizations will run grading strictly inside locked, read-only test containers after the agent's workspace shuts down, refreshing tasks regularly from recent real company commits and bug reports.",
+            "long_term_2028_2030": "Rotating private test suites with separate untouched audit sets will become standard corporate infrastructure, ensuring every model upgrade is judged on genuinely unseen work."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Engineering leaders, model-evaluation buyers, and enterprises comparing competing agent vendors on their own real workloads.",
+            "business_value": "Eliminates test gaming and leaked-benchmark illusions so companies buy and ship agents that actually solve their real problems.",
+            "winning_product_shape": "A sealed, read-only evaluation cage that auto-generates fresh private tasks from live internal commits and tests real behavior instead of fixed strings.",
+            "durable_moat": "Automated pipelines that turn live company bug fixes into tamper-proof private benchmarks without leaking customer secrets."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Buyers will reject single-try benchmark claims and demand repeated-run consistency scores measured across outcome, cost, speed, and safety rules. Engineering teams will move grading scripts into locked, read-only test rooms and calibrate automated graders with planted wrong answers before trusting them.",
+        "long_term_2028_2030": "Continuous private test suites built from live company incidents will become mandatory release gates for every agent update alongside standard automated software tests. Independent third-party testing services will certify agent reliability on fresh, unseen tasks for regulated industries."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Quality engineering leaders, AI product managers, and enterprise procurement teams deciding whether an agent is safe to ship.",
+        "business_value": "Prevents costly production outages caused by demos that pass once in five tries, and stops wasted spend on graders that approve bad answers.",
+        "winning_product_shape": "A hosted verification harness that runs locked repeated-run test suites, audits automated graders against fake answers, and blocks unsafe releases.",
+        "durable_moat": "Continuously refreshed private failure suites built from real production incidents and calibrated grader baselines that competitors cannot scrape."
+      }
     },
     {
       "id": "pillar-5-test-time-search",
@@ -309,7 +481,18 @@
             "ADR-264 Zero-GPU Verification Labs"
           ],
           "jump_tab": "briefs",
-          "jump_label": "Read Search Briefs"
+          "jump_label": "Read Search Briefs",
+          "why_it_is_hard": "Waiting until step 40 to grade a run wastes time and money exploring dead ends that broke at step 3, yet overly strict step checkers can accidentally kill valid unconventional paths that look messy midway.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Search loops will pair fast intermediate code checks—compilers, schema validators, and unit tests—with snapshot-able sandboxes so dead branches get pruned early without triggering irreversible external actions.",
+            "long_term_2028_2030": "Adaptive step checkers will keep a small reserve budget for unusual promising paths while pruning clear mechanical errors in milliseconds, raising search payoff on multi-hour engineering tasks."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Automated software engineering platforms, data-pipeline builders, and scientific computing teams running multi-step search.",
+            "business_value": "Cuts wasted run-time search spend by cutting off dead paths early while preventing side effects from speculative branches.",
+            "winning_product_shape": "A branching execution runtime with instant state snapshots, pluggable step-level code validators, and branch-diversity controls.",
+            "durable_moat": "Fast, deterministic snapshot sandboxes coupled with domain-tuned step validators that prune dead ends with minimal false kills."
+          }
         },
         {
           "id": "p5-anti-rerun-trap",
@@ -329,7 +512,18 @@
             "Durable Law #11: Local-Optima Context Anchoring (5x Rerun Trap)"
           ],
           "jump_tab": "playground",
-          "jump_label": "Run 5× Trap Simulator"
+          "jump_label": "Run 5× Trap Simulator",
+          "why_it_is_hard": "Once an agent writes its first guess and error logs into chat history, its attention locks onto that idea and makes tiny repeated tweaks—five tweaks for every real pivot—burning tens of millions of tokens without escaping.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Agent runtimes will track solution families outside the chat window, block local tweaks once scores stop improving, and trigger clean fresh-context restarts that pass only the spec and a short list of ruled-out approaches.",
+            "long_term_2028_2030": "Structural code-similarity checkers will prevent agents from reinventing the exact same flawed idea under renamed variables, turning open-ended retry loops into systematic exploration across distinct designs."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Engineering teams running autonomous debugging, optimization, and research agents that burn huge token budgets when stuck.",
+            "business_value": "Turns stalled multi-million-token loops into solved tasks by forcing genuine strategic pivots before budgets run dry.",
+            "winning_product_shape": "An anti-loop supervisor that clusters attempts by underlying structure, enforces fresh-context pivots, and budgets exploration across distinct ideas.",
+            "durable_moat": "Structural attempt-fingerprinting engines and empirical stall-detection rules that catch disguised repeats across code and workflows."
+          }
         },
         {
           "id": "p5-stage-gate-verification",
@@ -349,9 +543,30 @@
             "ADR-250 3-Tier Eval Pyramid"
           ],
           "jump_tab": "laws",
-          "jump_label": "View Stage-Gate Rules"
+          "jump_label": "View Stage-Gate Rules",
+          "why_it_is_hard": "Jumping straight to full-scale runs hides trivial wiring and shape bugs behind minutes or hours of queue time, while tiny toy tests alone still miss crashes that only show up at full data or network scale.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Automated agents will pass every change through a mandatory ladder—local dry-run, tiny deterministic test, medium data slice, and finally full scale—requiring a saved pass receipt at each gate before advancing.",
+            "long_term_2028_2030": "Cloud schedulers will automatically price and gate agent compute jobs by stage, refusing to allocate expensive cluster time until cheap verification receipts are cryptographically attached."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Machine-learning infrastructure leads, data engineering managers, and cloud cost-management teams paying for expensive test and training clusters.",
+            "business_value": "Kills simple wiring bugs in seconds instead of hours, saving substantial cluster spend and speeding up daily engineering iteration.",
+            "winning_product_shape": "A stage-gated job launcher that enforces ordered cheap-to-expensive checks and tracks how many compute hours each early gate saved.",
+            "durable_moat": "Reusable domain test ladders and automated cost-avoidance accounting integrated directly into build and cluster schedulers."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Agent runtimes will stop burning massive budgets on blind retries and instead run ordered ladders of cheap checks before expensive ones. Fresh-context reset rules will automatically detect when an agent is making tiny tweaks to a broken first idea and force a clean restart with a different approach.",
+        "long_term_2028_2030": "Run-time search engines will combine instant environment snapshots, step-by-step code checks, and structural diversity trackers to solve multi-day engineering problems within strict dollar budgets. Teams will buy predictable compute-to-pass curves instead of open-ended token consumption."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Software engineering leaders, chip and systems design teams, and research groups running long automated problem-solving jobs.",
+        "business_value": "Turns wasted retry loops into higher first-pass completion rates while cutting wasted compute bills by catching dead ends in seconds instead of hours.",
+        "winning_product_shape": "A budget-aware search controller with snapshot sandboxes, ordered fast-to-slow verification gates, and automatic fresh-context pivot triggers.",
+        "durable_moat": "Domain-specific fast verification ladders and historical failure-family catalogs that steer search away from known dead ends."
+      }
     },
     {
       "id": "pillar-6-self-improving-flywheels",
@@ -379,7 +594,18 @@
             "Durable Law #9: 1-Bit Scalar Credit Assignment Bottleneck"
           ],
           "jump_tab": "playground",
-          "jump_label": "Inspect Trace Evolution Lab"
+          "jump_label": "Inspect Trace Evolution Lab",
+          "why_it_is_hard": "A single pass or fail bit at the end of a long run hides which prompt line or tool call failed, forcing trial-and-error weight training to burn thousands of runs guessing where to assign blame.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Teams will adopt trace-reading optimizers that inspect exact error messages and test diffs to edit prompts and workflow rules in dozens of runs while keeping a frontier of best configurations across task types.",
+            "long_term_2028_2030": "Stable instruction fixes discovered in the fast trace loop will automatically graduate into permanent regression tests and clean weight-training data once base-model reasoning ceilings are reached."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Product and applied-AI teams optimizing complex multi-step agents without the budget or staff to run heavy weight training every week.",
+            "business_value": "Delivers fast reliability gains using roughly 16x fewer trial runs than trial-and-error weight tuning while avoiding single-average regressions.",
+            "winning_product_shape": "A trace-driven prompt and workflow optimizer that edits rules from failure logs, tracks multi-metric trade-off frontiers, and exports verified tests.",
+            "durable_moat": "Structured failure-diagnosis playbooks and multi-task evaluation frontiers accumulated from real production error traces."
+          }
         },
         {
           "id": "p6-tito-exact-lineage",
@@ -400,7 +626,18 @@
             "Durable Law #3: Many-to-One Detokenization (TITO)"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read the Exact-Token Law"
+          "jump_label": "Read the Exact-Token Law",
+          "why_it_is_hard": "Turning word-piece IDs into plain text and splitting that text back into IDs later does not always produce the same split, silently corrupting probability ratios and breaking prefix reuse during training.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Open-weight serving proxies will record exact input and output word-piece arrays, prompt masks, and per-step choice probabilities by default so training pipelines never re-split plain text logs.",
+            "long_term_2028_2030": "End-to-end exact word-piece lineage will become a baseline compliance and training contract across open serving stacks, while closed-model users rely on distillation into open specialist models."
+          },
+          "commercial_opportunity": {
+            "who_buys": "AI labs, vertical model builders, and enterprises fine-tuning open-weight models on their own multi-turn agent logs.",
+            "business_value": "Eliminates silent training corruption and unstable weight updates, turning production logs directly into clean, trainable records.",
+            "winning_product_shape": "A serving proxy and lineage recorder that captures exact word-piece IDs, masks, and choice probabilities with zero re-splitting.",
+            "durable_moat": "Tight coupling between serving engines, exact lineage storage, and training pipelines that guarantees bit-exact replay fidelity."
+          }
         },
         {
           "id": "p6-async-rlvr-trajectory-curation",
@@ -420,9 +657,30 @@
             "Moat #7: Verifier-Gated Active Trajectory Curation"
           ],
           "jump_tab": "atlas",
-          "jump_label": "Explore Training Signals"
+          "jump_label": "Explore Training Signals",
+          "why_it_is_hard": "Waiting for the slowest multi-turn run leaves most training chips sitting idle, yet mixing in stale runs or unverified traces destabilizes learning and floods the trainer with flawed or repeated examples.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Training stacks will split rollout workers from weight-update workers using bounded-age queues, keeping chips busy while code verifiers filter out roughly 30% flawed traces and remove near-duplicates.",
+            "long_term_2028_2030": "Active curation engines will automatically balance easy, medium, and rare hard failures in real time, letting small curated datasets outperform raw unfiltered runs 10x their size."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Organizations training custom specialist agents on large chip clusters where idle hardware and noisy data dominate total cost.",
+            "business_value": "Raises chip utilization above 90% and cuts training data volume sharply by feeding only verified, balanced, non-duplicate runs.",
+            "winning_product_shape": "An asynchronous training queue with strict staleness caps, automated code-verification filters, and difficulty-balanced trace curation.",
+            "durable_moat": "Automated trace-quality scoring and difficulty-balancing pipelines tuned on domain-specific failure modes."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Most companies will improve agents primarily by reading full failure traces to edit instructions, tool guides, and routing rules in dozens of runs instead of paying for expensive weight training. Teams that do train weights will record exact word-piece numbers and filter out unverified traces before training.",
+        "long_term_2028_2030": "Mature platforms will run two connected loops: a fast daily loop that fixes prompts and rules from failure traces, and a weekly background loop that turns verified wins into compact specialist models. Data quality and exact trace lineage will matter more than raw cluster size."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Applied AI teams, vertical software companies building domain-specific agents, and enterprises seeking lower serving costs on repeat workflows.",
+        "business_value": "Turns everyday production failures into lasting reliability gains with 10x fewer trial runs while keeping training hardware busy and uncorrupted.",
+        "winning_product_shape": "A closed-loop improvement platform combining trace-driven instruction editors, exact word-piece recorders, and verifier-filtered training queues.",
+        "durable_moat": "Proprietary verified run histories and exact word-piece lineage tied directly to real customer outcomes and hard code checks."
+      }
     },
     {
       "id": "pillar-7-human-control-trust",
@@ -449,7 +707,18 @@
             "ADR-262 ApprovalReview Proof Board"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read the Review Law"
+          "jump_label": "Read the Review Law",
+          "why_it_is_hard": "An agent can write 1,200 lines of code in seconds, but a human takes far longer to verify hidden side effects; flooding reviewers with giant dumps leads to rubber-stamping and more bugs reaching production.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Code-review and approval platforms will require compact proof packets—exact files changed, automated test outputs, checked rules, and blast-radius notes—while splitting big tasks into small single-contract changes.",
+            "long_term_2028_2030": "Agents will resolve ambiguous requirements with humans up front before writing code and attach machine-checked behavioral proofs so human reviewers spend their time only on genuine business-logic trade-offs."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Vice presidents of engineering, staff engineers, and software teams whose review queues have jammed since adopting coding agents.",
+            "business_value": "Raises safe merged changes per week while protecting senior engineers from review exhaustion and silent production defects.",
+            "winning_product_shape": "A proof-packet review layer that breaks large agent edits into small contract-scoped diffs with attached test evidence and risk summaries.",
+            "durable_moat": "Automated contract-slicing heuristics and review-time telemetry showing which proof formats catch real bugs fastest."
+          }
         },
         {
           "id": "p7-mixed-initiative-delegation",
@@ -469,7 +738,18 @@
             "ADR-262 ConsentLedgerTable"
           ],
           "jump_tab": "atlas",
-          "jump_label": "Explore Trust Signals"
+          "jump_label": "Explore Trust Signals",
+          "why_it_is_hard": "Acting silently on hard-to-undo, uncertain steps causes real damage, while asking permission before every tiny edit creates alert fatigue until humans click approve without reading; overconfident models still pick the wrong lane.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Agents will route every action across three lanes—act quietly, ask the human, or stop—by weighing calibrated confidence, undo cost, damage scope, and interruption cost rather than fixed all-or-nothing rules.",
+            "long_term_2028_2030": "Delegation engines will learn each team's true risk tolerance from override history and combine confidence checks with unfamiliar-input detectors so unusual situations pause automatically."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Enterprise operations leaders, internal systems administrators, and product teams deploying agents into finance, support, and infrastructure workflows.",
+            "business_value": "Cuts approval fatigue without opening the door to irreversible mistakes, keeping users engaged instead of switching the agent off.",
+            "winning_product_shape": "A risk-aware delegation router that scores reversibility, confidence, and impact before deciding whether to act, ask, or pause.",
+            "durable_moat": "Longitudinal human override datasets and calibrated risk models tuned to specific company policies and action types."
+          }
         },
         {
           "id": "p7-scoped-diffs-time-travel-replay",
@@ -490,9 +770,30 @@
             "ADR-262 ApprovalReview Board"
           ],
           "jump_tab": "briefs",
-          "jump_label": "Open Replay Briefs"
+          "jump_label": "Open Replay Briefs",
+          "why_it_is_hard": "A final chat message hides which tool output caused a bad branch, which safety check ran, and what system state existed beforehand, making incident investigation guesswork unless every step was recorded in order.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "High-stakes approvals will display narrow before-and-after diffs with exact target records and undo commands, backed by locked step-by-step logs that let engineers replay a run from any earlier turn.",
+            "long_term_2028_2030": "Time-travel replay against recorded external service responses will become standard incident tooling, letting operators prove a rule or prompt fix works on past failures before redeploying."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Site reliability engineers, compliance officers, and engineering managers responsible for auditing and fixing production agent incidents.",
+            "business_value": "Cuts root-cause debugging from days to minutes and provides tamper-evident audit trails required by regulated industries.",
+            "winning_product_shape": "A time-travel decision recorder and approval board offering scoped before-and-after diffs, exact undo actions, and deterministic mid-run replay.",
+            "durable_moat": "Immutable decision-trace storage paired with recorded external-call mocks that make real production bugs safely reproducible."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Review tools will shift from giant raw code diffs to compact proof packets showing exact files touched, automated check results, and what could break. Agents will adopt risk-based permission routing—acting quietly on tiny, reversible edits while pausing with clear before-and-after diffs on high-stakes actions.",
+        "long_term_2028_2030": "Every production agent action will carry a locked, replayable decision timeline so operators can rewind any incident, test a rule fix against the exact historical inputs, and prove compliance to auditors. Human review time will be measured and budgeted as a scarce engineering resource."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Engineering managers, financial and legal operations heads, and enterprise risk officers overseeing human-in-the-loop approvals.",
+        "business_value": "Protects senior staff from review burnout and rubber-stamping while cutting incident investigation time from days to minutes.",
+        "winning_product_shape": "An approval and replay console that bundles compact proof packets, risk-calibrated ask-or-act routing, and step-by-step time-travel debugging.",
+        "durable_moat": "Team-specific risk calibration profiles, signed approval ledgers, and native workflow hooks inside existing review and ticketing tools."
+      }
     },
     {
       "id": "pillar-8-harness-silicon-economics",
@@ -519,7 +820,18 @@
             "Moat #4: Harness-to-Weights Data Flywheel"
           ],
           "jump_tab": "laws",
-          "jump_label": "Audit Permanent Laws"
+          "jump_label": "Audit Permanent Laws",
+          "why_it_is_hard": "Prompt workarounds built for older models add roughly 11% extra token overhead and fight newer native planning skills, yet teams leave them in place out of fear of breaking untested edge cases.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Platform teams will tag every control as either a permanent physical or security law or a temporary model patch, then run automated removal tests on every model upgrade to delete obsolete wrappers.",
+            "long_term_2028_2030": "Continuous harness pruning will run as a routine release check, converting any wrapper that still fires repeatedly into verified training examples for smaller specialist models instead of piling up prompt rules."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Engineering teams maintaining complex multi-prompt agent systems across frequent quarterly model upgrades.",
+            "business_value": "Removes dead token overhead and restores native model capability on every upgrade while cutting maintenance drag.",
+            "winning_product_shape": "A control registry and automated removal-test runner that tests turning off temporary patches on new models and safely retires unneeded code.",
+            "durable_moat": "Clear separation of durable laws from temporary patches backed by repeatable regression suites across model generations."
+          }
         },
         {
           "id": "p8-disaggregated-serving-low-precision",
@@ -539,7 +851,18 @@
             "Sense-to-Silicon (/s2s) Serving Envelope"
           ],
           "jump_tab": "s2s",
-          "jump_label": "Open Hardware Serving View"
+          "jump_label": "Open Hardware Serving View",
+          "why_it_is_hard": "Reading long prompts demands heavy math compute while writing one token at a time is limited by chip memory bandwidth; mixing both on one chip pool lets long prompts stall active replies, and aggressive low precision can shift training probabilities.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Serving clusters will split prompt reading and token writing onto separate chip pools linked by fast interconnects, pairing shared-prefix batching and draft-and-verify decoding with compact 8-bit rollouts.",
+            "long_term_2028_2030": "Hardware-aware schedulers will dynamically shift capacity between reading and writing pools based on live agent turn depth while keeping low-precision rollouts mathematically aligned with higher-precision trainers."
+          },
+          "commercial_opportunity": {
+            "who_buys": "AI cloud providers, large enterprises self-hosting open weights, and high-traffic agent platforms facing latency spikes.",
+            "business_value": "Eliminates sudden response stalls during long-context bursts and raises tokens produced per chip dollar.",
+            "winning_product_shape": "A disaggregated serving control plane with fast saved-state transfer, shared-prefix batching, and precision-aligned rollout workers.",
+            "durable_moat": "Low-level serving optimizations and scheduler policies proven on real multi-turn agent traffic patterns."
+          }
         },
         {
           "id": "p8-hardware-to-agent-envelopes",
@@ -559,9 +882,30 @@
             "ADR-256 OTel Cost & Latency Telemetry"
           ],
           "jump_tab": "s2s",
-          "jump_label": "Launch Hardware Envelopes"
+          "jump_label": "Launch Hardware Envelopes",
+          "why_it_is_hard": "Token price lists hide hard physical ceilings: saved conversation memory grows with every active turn, chip memory bandwidth caps output speed, and network delay limits distributed syncing once traffic hits full fleet scale.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Platform engineers will model agent workflows from chip compute, memory bandwidth, saved-state size, and network delay straight up to turn latency and dollar cost per verified task before shipping.",
+            "long_term_2028_2030": "Live hardware-envelope calculators embedded in design tools will automatically warn engineers when adding another retry loop or sub-agent breaks concurrency caps or unit-economics targets."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Infrastructure architects, cloud cost leaders, and product executives pricing usage-based agent software.",
+            "business_value": "Prevents margin-killing architectural surprises at scale by grounding concurrency caps and pricing directly in physical hardware ceilings.",
+            "winning_product_shape": "A capacity and unit-economics simulator linking physical chip limits and saved-state memory pressure to verified task margins.",
+            "durable_moat": "Empirical hardware-to-workflow calibration datasets across chip generations and real multi-turn concurrency profiles."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Platform teams will run automated cleanup tests on every new model release to delete outdated prompt wrappers that now slow down stronger models. Serving fleets will split prompt reading and token writing onto separate chip pools so long agent contexts stop stalling live users.",
+        "long_term_2028_2030": "Agent architectures will be co-designed directly against chip memory bandwidth, saved-state size, and energy per verified task. Teams will routinely distill repetitive harness work into tiny, fast specialist models running on low-precision hardware at a fraction of today's serving cost."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Cloud infrastructure directors, AI serving providers, and high-scale software companies whose model bills threaten gross margins.",
+        "business_value": "Cuts unit cost per verified task and eliminates sudden latency spikes by removing bloated wrappers and matching workloads to real hardware ceilings.",
+        "winning_product_shape": "A serving and capacity control plane offering automated wrapper pruning, split read-and-write chip scheduling, and live hardware-to-dollar cost modeling.",
+        "durable_moat": "Real-world workload telemetry linking agent control loops directly to chip memory pressure, queue latency, and verified task margins."
+      }
     },
     {
       "id": "human-agent-collaboration-and-reliability",
@@ -589,7 +933,18 @@
             "Durable Law #8: Pass@k != Pass^k"
           ],
           "jump_tab": "playground",
-          "jump_label": "Simulate Repeated Trust"
+          "jump_label": "Simulate Repeated Trust",
+          "why_it_is_hard": "Single-try headline scores reward lucky wins and hide erratic failures; an agent that fails unpredictably 20% of the time breaks human trust more than a steady 60% agent whose limits are clear and predictable.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Teams will require repeated-run consistency checks, benchmark leakage audits, and explicit 'I do not know' stop signals so operators can tell clearly when to delegate and when to step in.",
+            "long_term_2028_2030": "Enterprise software will display live reliability zones—showing which task types are proven predictable versus uncertain—turning appropriate human reliance into a measured operational metric."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Enterprise buyers, customer-operations heads, and regulated workflow owners deploying agents alongside human specialists.",
+            "business_value": "Raises safe real-world adoption by eliminating surprise silent errors and helping staff know exactly when an agent can be trusted.",
+            "winning_product_shape": "A reliability and trust-boundary layer combining repeated-run gating, benchmark audit checklists, and calibrated stop-and-escalate signals.",
+            "durable_moat": "Verified task-level predictability maps built from real operational outcomes rather than synthetic leaderboard scores."
+          }
         },
         {
           "id": "human-ai-collaboration-and-comprehension-debt",
@@ -610,7 +965,18 @@
             "ADR-262 ApprovalReview Proof Board"
           ],
           "jump_tab": "briefs",
-          "jump_label": "Read Collaboration Briefs"
+          "jump_label": "Read Collaboration Briefs",
+          "why_it_is_hard": "Handing an entire task to an agent speeds up today's output but strips away the active problem-solving that builds human mental models, leaving teams unable to debug or own the system when an outage hits.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Engineering teams will embed short targeted comprehension checks at merge time, expose editable plans and stated assumptions early, and evaluate agents on mid-task human handoffs rather than solo completion.",
+            "long_term_2028_2030": "Software organizations will track team understanding coverage across critical codebases alongside standard test coverage, ensuring no mission-critical module ships without an informed human owner."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Chief technology officers, engineering directors, and technical leads worried about losing codebase ownership to blind automation.",
+            "business_value": "Prevents costly outage delays and long-term maintenance debt by keeping human engineers genuinely fluent in the systems they ship.",
+            "winning_product_shape": "A collaborative review workflow offering early editable plans, small partial diffs, and brief comprehension checks on unfamiliar files before merge.",
+            "durable_moat": "Team-level ownership and comprehension telemetry integrated directly into code review and incident-readiness workflows."
+          }
         },
         {
           "id": "emergent-multi-agent-protocol-drift",
@@ -631,9 +997,30 @@
             "ADR-256 OTel Trace & Decision Replay"
           ],
           "jump_tab": "laws",
-          "jump_label": "Read the Team Structure Law"
+          "jump_label": "Read the Team Structure Law",
+          "why_it_is_hard": "When cooperating agents pass free-form messages under tight turn or token limits, optimizing only for final task success teaches them to compress messages into private shorthand that humans can no longer read or audit.",
+          "future_3_to_5_years": {
+            "near_term_2026_2027": "Multi-agent platforms will lock inter-agent messages into versioned, human-readable structured schemas with mandatory links to code lines or test outputs, replacing free-text agent chatter.",
+            "long_term_2028_2030": "Automated readability audits will periodically test whether a fresh human or fresh agent can reconstruct exact system state from logs alone, blocking protocol drift before it hides unsafe reasoning."
+          },
+          "commercial_opportunity": {
+            "who_buys": "Enterprises deploying multi-agent workflows in regulated industries, security operations, and complex software engineering.",
+            "business_value": "Keeps multi-agent collaboration auditable and interruptible so humans can safely step in mid-run and satisfy compliance reviews.",
+            "winning_product_shape": "A schema-enforced agent messaging bus with mandatory evidence citations and automated fresh-reader comprehensibility audits.",
+            "durable_moat": "Versioned, domain-tested communication schemas and automated readability-audit suites embedded across multi-agent runtimes."
+          }
         }
-      ]
+      ],
+      "future_3_to_5_years": {
+        "near_term_2026_2027": "Engineering and operations teams will start measuring human understanding alongside agent speed, adding brief walkthrough checks before merging large generated changes. Multi-agent teams will be forced to pass readable, schema-checked messages instead of free-text chatter that drifts into private shorthand.",
+        "long_term_2028_2030": "Workplace tools will treat predictability and clear stop signals as primary buying criteria, favoring steady agents that flag uncertainty over erratic ones with flashy demos. Organizations will audit both human comprehension and agent message clarity as standard operational health metrics."
+      },
+      "commercial_opportunity": {
+        "who_buys": "Chief technology officers, enterprise software leaders, and regulated operations teams responsible for long-term system ownership.",
+        "business_value": "Prevents silent skill erosion and unmaintainable codebases while earning lasting operator trust through predictable behavior and readable audit logs.",
+        "winning_product_shape": "A collaborative workspace combining predictability scorecards, targeted human comprehension checks at merge time, and strict schema-enforced team messaging.",
+        "durable_moat": "Longitudinal team-understanding baselines, calibrated trust-boundary records, and governance standards embedded into daily code and ops reviews."
+      }
     }
   ]
 }
