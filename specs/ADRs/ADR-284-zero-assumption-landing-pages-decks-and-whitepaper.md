@@ -2,15 +2,15 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-21
-- **Scope:** `apps/web/src/Landing.tsx`, `apps/web/src/landing.css`, `apps/web/src/PlatformBlueprint.tsx`, `apps/web/src/S2S.tsx`, `apps/web/src/KnowledgeLibrary.tsx`, `apps/web/src/SotaResearchMap.tsx`, `apps/web/src/CmuCurriculumHub.tsx`, `apps/web/src/ZeroGpuPlayground.tsx`, `apps/web/src/CourseVisualsAndDeck.tsx`, `knowledge/cmu-11768/WHITEPAPER.md`, `knowledge/cmu-11768/CONFERENCE_DECK.md`, `knowledge/cmu-11768/conference-deck.json`, `scripts/export_conference_artifacts.py`, `apps/web/public/exports/*.html`, `apps/web/src/generated/knowledge-index.json`
+- **Scope:** `apps/web/src/Landing.tsx`, `apps/web/src/landing.css`, `apps/web/src/PlatformBlueprint.tsx`, `apps/web/src/Guide.tsx`, `apps/web/src/KnowledgeLibrary.tsx`, `apps/web/src/SotaResearchMap.tsx`, `apps/web/src/CmuCurriculumHub.tsx`, `apps/web/src/ZeroGpuPlayground.tsx`, `apps/web/src/CourseVisualsAndDeck.tsx`, `knowledge/cmu-11768/WHITEPAPER.md`, `knowledge/cmu-11768/CONFERENCE_DECK.md`, `knowledge/cmu-11768/conference-deck.json`, `scripts/export_conference_artifacts.py`, `apps/web/public/exports/*.html`, `apps/web/src/generated/knowledge-index.json`
 
 ## Context
-Even after polishing all 67 Markdown writeups and standalone HTML exports (ADR-282 and ADR-283), a first-time visitor with zero prior AI/ML or distributed-systems background still encountered unexplained acronyms and domain shorthand on the public Landing Page (`/`), Platform Blueprint (`/platform`), Sense-to-Silicon (`/s2s`), Research Library (`/library`), SOTA Research Map, CMU 11-768 Hub, and 10 Interactive Simulators (`TITO`, `KV-cache`, `Pass@k vs. Pass^k`, `GRPO`, `PRM vs. ORM`, `Macro-MCC`, `RLVR`, `MFL`, `MML`, `SFT`, `RAG`, `MCP`, `A2A`, `ADK`, `SLO`).
+Even after polishing all 67 Markdown writeups and standalone HTML exports (ADR-282 and ADR-283), a first-time visitor with zero prior AI/ML or distributed-systems background still encountered unexplained acronyms and domain shorthand on the public Landing Page (`/`), Platform Blueprint (`/platform`), Drawing Set (`/guide`), Research Library (`/library`), SOTA Research Map, CMU 11-768 Hub, and 10 Interactive Simulators (`TITO`, `KV-cache`, `Pass@k vs. Pass^k`, `GRPO`, `PRM vs. ORM`, `Macro-MCC`, `RLVR`, `MFL`, `MML`, `SFT`, `RAG`, `MCP`, `A2A`, `ADK`, `SLO`).
 
 ## Decision
-1. **Zero-Assumption Entry & Landing Pages (`Landing.tsx`, `PlatformBlueprint.tsx`, `S2S.tsx`):**
+1. **Zero-Assumption Entry & Landing Pages (`Landing.tsx`, `PlatformBlueprint.tsx`, `Guide.tsx`):**
    - Added a 3-card **"New to AI Agents? Start Here (No AI Background Needed)"** section right below the landing hero explaining (1) What an AI Agent is, (2) Why simple demos break on real work, and (3) How this platform solves it, with direct links to the Plain-English Whitepaper (`/library?tab=whitepaper`) and 16-Slide Conference Deck (`/library?tab=deck`).
-   - Updated live landing counts (`5 Courses · 47 Briefs`, `10 Simulators · 36 Verified Labs`) and replaced all unexplained landing/blueprint/S2S jargon with plain everyday English.
+   - Updated live landing counts (`5 Courses · 47 Briefs`, `10 Simulators · 36 Verified Labs`) and replaced all unexplained landing/blueprint/Guide jargon with plain everyday English.
 2. **Zero-Assumption Library, SOTA Map & CMU Curriculum Hub:**
    - Added a **"New Here? How to Read This Library (No AI Background Needed)"** orientation bar in `KnowledgeLibrary.tsx`, a plain-English explainer + 6 plain-English Hard Limits (`Missing Facts`, `Rework & Waiting`, `Late Signal`, `Narrow Tries`, `No Hard Wall`, `Bad Grader Score`) in `SotaResearchMap.tsx`, and a **"What This Course Covers (In Plain English)"** banner + acronym plainizer in `CmuCurriculumHub.tsx`.
 3. **Zero-Assumption Interactive Simulators & Deck UI:**

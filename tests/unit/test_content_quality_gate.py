@@ -12,7 +12,7 @@ SOTA_RESEARCH_MAP_JSON = ROOT / "apps" / "web" / "src" / "generated" / "sota-res
 
 SOTA_VALID_PLANES = {"Plane 1", "Plane 2", "Plane 3", "Plane 4"}
 SOTA_VALID_MATURITIES = {"systems_moat", "inflecting", "open_bottleneck"}
-SOTA_VALID_JUMP_TABS = {"briefs", "playground", "atlas", "laws", "s2s"}
+SOTA_VALID_JUMP_TABS = {"briefs", "playground", "atlas", "laws", "guide"}
 
 FUNDAMENTAL_LIMITS = {
     "information",

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (Implemented on `feat/adr-271-modularity-scalability-readiness`)
 - **Date:** 2026-12-13
-- **Extends:** ADR-266 (Single-Writer / Dual-Ledger), ADR-270 (S2S Platform Blueprint)
+- **Extends:** ADR-266 (Single-Writer / Dual-Ledger), ADR-270 (Guide Platform Blueprint)
 
 ## Context
 Achieving the Platform North Star requires not only individual plane controls and vertical products, but durable **modularity** (preventing architectural drift across Planes 1–4), **multi-tenant horizontal scalability** (preventing noisy-neighbor starvation and PostgreSQL connection exhaustion), **N-product extensibility** (adding new vertical products without modifying Planes 1–4), and a **single honest readiness gate** separating repository-owned checks from external operator/partner M4/M5 proof.

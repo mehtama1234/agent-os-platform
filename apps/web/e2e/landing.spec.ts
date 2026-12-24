@@ -34,13 +34,13 @@ test("platform landing pages connect each product to its workspace", async ({ pa
   expect(externalRequests).toEqual([]);
 });
 
-test("platform landing page surfaces Research Library (/library) and Sense-to-Silicon (/s2s)", async ({ page }) => {
+test("platform landing page surfaces Research Library (/library) and Drawing Set (/guide)", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Courses, 95 frontier trends, and live Zero-GPU labs/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Course MML Studio" })).toHaveAttribute("href", "/library?tab=briefs");
   await expect(page.getByRole("link", { name: "Open 3-Lens Frontier Atlas" })).toHaveAttribute("href", "/library?tab=atlas");
   await expect(page.getByRole("link", { name: "Launch Lab Playground" })).toHaveAttribute("href", "/library?tab=playground");
-  await expect(page.getByRole("link", { name: "Open Sense-to-Silicon" })).toHaveAttribute("href", "/s2s");
+  await expect(page.getByRole("link", { name: "Open Drawing Set" })).toHaveAttribute("href", "/guide");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByRole("link", { name: "Launch Lab Playground" }).click();

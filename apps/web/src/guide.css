@@ -1,0 +1,94 @@
+/* drawing-set pages (/guide). Fonts self-hosted under /guide/fonts (SIL OFL 1.1, licence files beside them).
+   Colours follow the Signal Desk house palette; values are pinned here so the drawing reads the same in every theme. */
+@font-face{font-family:'Fraunces';font-style:normal;font-weight:400;font-display:swap;src:url(/guide/fonts/fraunces-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Fraunces';font-style:italic;font-weight:400;font-display:swap;src:url(/guide/fonts/fraunces-latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:400;font-display:swap;src:url(/guide/fonts/inter-tight-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:500;font-display:swap;src:url(/guide/fonts/inter-tight-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/guide/fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url(/guide/fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2')}
+
+.guide{--pg:#f4ede1;--pp:#fbf8f2;--sd:#ece4d5;--ln:#dccfba;--ink:#211a16;--mut:#54493f;--ctl:#8f7d69;--esp:#3a2e26;--pch:#e3b98f;--rust:#9b4019;
+  min-height:100vh;background:var(--pg);color:var(--ink);font:400 16px/1.5 'Inter Tight',system-ui,sans-serif;overflow-x:hidden}
+.guide *,.guide *::before,.guide *::after{box-sizing:border-box}
+.guide a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.guide :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.guide .dk :focus-visible{outline-color:var(--pp)}
+.guide-skip{position:absolute;left:8px;top:-60px;background:var(--pp);color:var(--ink);padding:12px 16px;border:1.5px solid var(--ink);border-radius:6px;z-index:50}
+.guide-skip:focus{top:8px}
+.guide-wrap{max-width:1312px;margin:0 auto;padding:0 16px}
+@media (min-width:720px){.guide-wrap{padding:0 32px}}
+.guide .dk{background:var(--esp);color:var(--pp)}
+.guide .dk a{color:var(--pp)}
+.guide-hd .guide-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;min-height:64px}
+.guide-brand{font:500 13px/1 'JetBrains Mono',monospace;letter-spacing:.08em;text-decoration:none!important;margin-right:auto;min-height:44px;display:inline-flex;align-items:center}
+.guide-nav{display:flex;flex-wrap:wrap;gap:0 20px;list-style:none;margin:0;padding:0}
+.guide-nav a{display:inline-flex;align-items:center;min-height:44px;font-size:15px}
+.guide-nav a[aria-current=page]{color:var(--pch);text-decoration-thickness:2px}
+.guide-eyebrow{font:500 13px/1.4 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0}
+.guide h1,.guide h2,.guide h3{font-family:'Fraunces',Georgia,serif;font-weight:400;margin:0;letter-spacing:-.005em}
+.guide h1{font-size:clamp(34px,4.6vw,58px);line-height:1.06;max-width:22ch}
+.guide h2{font-size:clamp(26px,3vw,40px);line-height:1.1}
+.guide h3{font-size:22px;line-height:1.2}
+.guide h1 em,.guide h2 em,.guide h3 em{font-style:italic;color:var(--rust)}
+.guide-lead{font-size:18px;max-width:66ch;color:var(--mut);margin:12px 0 0}
+.guide-sec{padding:40px 0 56px}
+.guide-sheet{background:var(--pp);border:1px solid var(--ln);border-radius:6px;padding:20px;margin-top:24px}
+@media (max-width:719px){.guide-sheet{padding:12px}}
+.guide-fighead{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:flex-start}
+.guide-tb{width:min(100%,440px)}
+.guide-tb svg,.guide-model svg{display:block;width:100%;height:auto}
+.guide-model{max-width:980px;margin:8px auto 0}
+.guide-cap{font:400 13px/1.5 'JetBrains Mono',monospace;color:var(--mut);margin:0;max-width:90ch}
+.guide-foot{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;border-top:1px solid var(--ln);padding-top:16px;margin-top:16px}
+.guide-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:6px;font:500 15px 'Inter Tight',sans-serif;border:1.5px solid var(--ink);background:var(--ink);color:var(--pp);cursor:pointer}
+.guide-btn.ghost{background:transparent;color:var(--ink)}
+.guide-btn:hover{background:var(--esp)}.guide-btn.ghost:hover{background:var(--sd)}
+.guide-field{display:flex;flex-direction:column;gap:6px}
+.guide-field label{font:500 13px 'JetBrains Mono',monospace}
+.guide select{font:400 16px 'Inter Tight',sans-serif;color:var(--ink);background:var(--pp);border:1.5px solid var(--ink);border-radius:6px;min-height:44px;padding:8px 12px}
+.guide-notice{border:1.5px solid var(--ink);border-radius:6px;padding:16px 20px;background:var(--pp);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.guide-notice p{margin:0;max-width:70ch}
+.guide-notice.ghostbox{border-style:dashed;border-color:var(--ctl);background:var(--pg)}
+.guide-skel{border:1.5px dashed var(--ctl);border-radius:6px;min-height:220px;background-color:var(--pg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 10L10 -2M6 10L10 6M-2 2L2 -2' stroke='%238f7d69' stroke-opacity='.6'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:no-preference){.guide-skel{animation:guide-pulse 1.4s ease-in-out infinite}.guide-drop{animation:guide-drop 600ms cubic-bezier(.2,.7,.2,1) both}}
+@keyframes guide-pulse{50%{opacity:.55}}
+@keyframes guide-drop{from{opacity:.12;transform:translateY(-24px)}to{opacity:1;transform:none}}
+.guide-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:16px}
+.guide-card{background:var(--pp);border:1px solid var(--ln);border-radius:6px;padding:16px 18px;min-width:0}
+.guide-card.focus{border-color:var(--rust);box-shadow:inset 3px 0 0 var(--rust)}
+.guide-card dt{font:500 13px 'JetBrains Mono',monospace;color:var(--mut)}
+.guide-card dd{margin:4px 0 0;font:400 30px/1.15 'Fraunces',Georgia,serif;font-variant-numeric:tabular-nums lining-nums;overflow-wrap:anywhere}
+.guide-card .src{font:400 13px 'JetBrains Mono',monospace;color:var(--mut);margin:8px 0 0;overflow-wrap:anywhere}
+.guide-ghost{display:inline-flex;align-items:center;gap:8px;font:400 13px/1.3 'JetBrains Mono',monospace!important;color:var(--mut);white-space:nowrap}
+.guide-ghost::before{content:"";width:28px;height:14px;flex:none;border:1.5px dashed var(--ctl);border-radius:2px;background-color:var(--pg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 10L10 -2M6 10L10 6M-2 2L2 -2' stroke='%238f7d69' stroke-opacity='.6'/%3E%3C/svg%3E")}
+.guide-catch{border-left:3px solid var(--rust);padding-left:16px;margin-top:24px}
+.guide-catch p{margin:8px 0 0;max-width:72ch}
+.guide-catch h3{overflow-wrap:anywhere}
+.guide code{font:13px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.guide-ft{padding:32px 0 48px;font-size:14px}
+.guide-ft ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:0 24px}
+.guide-ft li a{display:inline-flex;align-items:center;min-height:44px}
+.guide-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.guide-model .lbl{display:inline}
+@media (max-width:719px){.guide-model .lbl-wide{display:none}}
+
+/* scope out the console's global element rules (style.css) inside the Guide pages.
+   :where(.guide) keeps these at element specificity so the Guide component classes still win. */
+:where(.guide) header{height:auto;padding:0;display:block;border-bottom:0;background:var(--esp);font-size:inherit;gap:0}
+:where(.guide) nav{background:none;border:0;display:block;padding:0;flex-direction:row}
+:where(.guide) nav [aria-current]{background:none}
+:where(.guide) main{max-width:none;width:auto;margin:0;padding:0}
+:where(.guide) footer{margin:0;padding:32px 0 48px;color:var(--pp);font-size:14px}
+:where(.guide) p,:where(.guide) li,:where(.guide) label,:where(.guide) button{font-size:inherit}
+:where(.guide) p{color:inherit;line-height:1.5}
+:where(.guide) code{display:inline;background:none;padding:0;max-height:none;overflow:visible;white-space:normal;font-size:13px}
+:where(.guide) dt{color:var(--mut)}
+:where(.guide) h1,:where(.guide) h2,:where(.guide) h3{font-weight:400;letter-spacing:-.005em}
+:where(.guide) h3{margin:0}
+.guide .guide-nav a[aria-current=page]{background:none;color:var(--pch)}
+.guide .dk p{color:var(--pp)}
+.guide-layers{list-style:none;margin:12px 0 0;padding:0;display:none}
+.guide-layers li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:10px 0;border-top:1px solid var(--ln);font-size:15px}
+.guide-layers .nm{font:500 13px 'JetBrains Mono',monospace}
+.guide-layers .focus .nm{color:var(--rust)}
+@media (max-width:719px){.guide-layers{display:block}.guide-model .lbl-wide{display:none}}

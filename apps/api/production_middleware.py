@@ -2,7 +2,7 @@
 
 Designed for horizontal multi-replica deployments behind TLS-terminating load balancers:
 - Propagates or generates a sanitized `X-Request-ID` on every request and response.
-- Attaches baseline browser/API security headers without interfering with S2S or SPA assets.
+- Attaches baseline browser/API security headers without interfering with Guide or SPA assets.
 - Optionally emits redacted structured JSON access logs (`AGENT_STRUCTURED_LOGS=1` or staging/prod).
 - Enforces per-tenant + global concurrency & sliding-window rate limits backed by
   `packages.core.scalability.TenantConcurrencyBulkhead` while keeping `/healthz` and `/readyz` exempt.
