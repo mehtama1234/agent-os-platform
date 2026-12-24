@@ -3358,7 +3358,7 @@ Publishes deterministic SHA-256-sealed swarm benchmark proof bundles
 `external_m5_acceptance: not_established`) covering ADR-265/266 anti-rerun pivot
 guards, single-writer/clean-reviewer topology isolation, and stage-gate floor
 enforcement; upgrades `/platform` (`apps/web/src/PlatformBlueprint.tsx`) with
-Section 4 (`DWG AOS-SWM-01`, `.s2s-sheet` + `TitleBlock`) displaying the 3/3
+Section 4 (`DWG AOS-SWM-01`, `.guide-sheet` + `TitleBlock`) displaying the 3/3
 verified scenario proof cards and 1-click links to ScottyStudio and the Zero-GPU
 Swarm Simulator; and extends `apps/web/e2e/platform_blueprint.spec.ts` to verify
 `DWG AOS-SWM-01` and all 3 scenarios at `1440px` and `390px` with zero horizontal

@@ -75,7 +75,7 @@ function ProductPage({ id }: { id: string }) {
         <nav aria-label="Main navigation">
           <a href="/#products">Products</a>
           <a href="/library">Library</a>
-          <a href="/s2s">Sense-to-Silicon</a>
+          <a href="/guide">Drawing Set</a>
           <a href="/workspace">Workspace</a>
         </nav>
         <ThemeToggle />
@@ -150,13 +150,13 @@ const researchSurfaces = [
   {
     mark: "S",
     category: "Live Scale Evidence",
-    title: "Sense-to-Silicon (/s2s)",
+    title: "Drawing Set (/guide)",
     headline: "Trace workload economics down to the hardware.",
     description:
       "Inspect live scale models, speed and capacity limits, and verified runtime evidence directly from the live platform.",
-    href: "/s2s",
-    cta: "Open Sense-to-Silicon",
-    ariaLabel: "Open Sense-to-Silicon",
+    href: "/guide",
+    cta: "Open Drawing Set",
+    ariaLabel: "Open Drawing Set",
   },
 ];
 
@@ -511,7 +511,7 @@ function LandingFooter() {
       <span>Evidence-first agent systems</span>
       <a href="/platform">Platform Blueprint</a>
       <a href="/library">Research Library</a>
-      <a href="/s2s">Sense-to-Silicon</a>
+      <a href="/guide">Drawing Set</a>
       <a href="/workspace">Open workspace →</a>
     </footer>
   );
@@ -529,7 +529,7 @@ export function LandingPage() {
           <a href="#products">Products</a>
           <a href="/platform">Platform Blueprint</a>
           <a href="#research-library">Research Library</a>
-          <a href="/s2s">Sense-to-Silicon</a>
+          <a href="/guide">Drawing Set</a>
           <a href="#approach">Approach</a>
         </nav>
         <ThemeToggle />

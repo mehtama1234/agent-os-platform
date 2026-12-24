@@ -848,9 +848,9 @@
           "what_still_fails": "Pushing rollout models down to aggressive 4-bit precision can shift output probabilities slightly away from the higher-precision trainer, making long-chain learning updates noisy.",
           "platform_controls": [
             "ADR-257 vLLM TITO Serving Proxy",
-            "Sense-to-Silicon (/s2s) Serving Envelope"
+            "Drawing Set (/guide) Serving Envelope"
           ],
-          "jump_tab": "s2s",
+          "jump_tab": "guide",
           "jump_label": "Open Hardware Serving View",
           "why_it_is_hard": "Reading long prompts demands heavy math compute while writing one token at a time is limited by chip memory bandwidth; mixing both on one chip pool lets long prompts stall active replies, and aggressive low precision can shift training probabilities.",
           "future_3_to_5_years": {
@@ -878,10 +878,10 @@
           ],
           "what_still_fails": "Hosted API prices can temporarily drift away from true hardware costs due to provider subsidies or volume tiers, making exact chip-to-dollar estimates approximate on closed endpoints.",
           "platform_controls": [
-            "Sense-to-Silicon (/s2s) Scale Envelope",
+            "Drawing Set (/guide) Scale Envelope",
             "ADR-256 OTel Cost & Latency Telemetry"
           ],
-          "jump_tab": "s2s",
+          "jump_tab": "guide",
           "jump_label": "Launch Hardware Envelopes",
           "why_it_is_hard": "Token price lists hide hard physical ceilings: saved conversation memory grows with every active turn, chip memory bandwidth caps output speed, and network delay limits distributed syncing once traffic hits full fleet scale.",
           "future_3_to_5_years": {

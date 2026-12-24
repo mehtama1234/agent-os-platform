@@ -18,7 +18,7 @@ import { CommandPalette, type PaletteAction } from "./CommandPalette";
 import { PanelBoundary } from "./PanelBoundary";
 import { ReliabilityGauges } from "./ReliabilityGauges";
 
-const S2SApp = lazy(() => import("./S2S").then((m) => ({ default: m.S2SApp })));
+const GuideApp = lazy(() => import("./Guide").then((m) => ({ default: m.GuideApp })));
 const WriteRecovery = lazy(() =>
   import("./WriteRecovery").then((m) => ({ default: m.WriteRecovery })),
 );
@@ -243,9 +243,9 @@ function WorkspaceApp() {
       },
       {
         id: "nav-platform",
-        label: "Platform Blueprint — 4 Planes × 4 Products (S2S)",
+        label: "Platform Blueprint — 4 Planes × 4 Products (Guide)",
         group: "Architecture",
-        keywords: "platform blueprint planes isometric s2s architecture",
+        keywords: "platform blueprint planes isometric guide architecture",
         run: () => {
           window.location.href = "/platform";
         },
@@ -577,10 +577,10 @@ function App() {
       : matchMedia("(prefers-color-scheme:dark)").matches;
     document.documentElement.dataset.theme = isDark ? "research-dark" : "research-light";
   }, []);
-  if (/^\/s2s(\/|$)/.test(window.location.pathname)) {
+  if (/^\/guide(\/|$)/.test(window.location.pathname)) {
     return (
       <Suspense fallback={<main aria-busy="true">Opening scale model…</main>}>
-        <S2SApp path={window.location.pathname} />
+        <GuideApp path={window.location.pathname} />
       </Suspense>
     );
   }

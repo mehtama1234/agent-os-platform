@@ -70,7 +70,7 @@ def evaluate_production_readiness() -> dict[str, object]:
     # 4. Frontend knowledge & SOTA artifacts
     frontend_artifacts = [
         "apps/web/src/PlatformBlueprint.tsx",
-        "apps/web/src/S2S.tsx",
+        "apps/web/src/Guide.tsx",
         "apps/web/src/KnowledgeLibrary.tsx",
         "apps/web/src/SotaResearchMap.tsx",
         "apps/web/src/generated/knowledge-index.json",

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import swarmBenchmarkProofRaw from "./generated/swarm-benchmark-proof.json";
-import "./s2s.css";
+import "./guide.css";
 
-/* ADR-270 / ADR-275: S2S-Grade Interactive 4-Plane × 4-Product Platform Blueprint (/platform)
+/* ADR-270 / ADR-275: Guide-Grade Interactive 4-Plane × 4-Product Platform Blueprint (/platform)
    and Verified Swarm Runtime Proof Sheet (DWG AOS-SWM-01).
-   Reuses ./s2s.css (Fraunces / Inter Tight / JetBrains Mono architectural drawing aesthetic).
+   Reuses ./guide.css (Fraunces / Inter Tight / JetBrains Mono architectural drawing aesthetic).
    Issues read-only GET requests to /healthz, /readyz, /v1/session, and /v1/platform/slo. */
 
 type SwarmProofBundle = {
@@ -476,7 +476,7 @@ function InteractiveBlueprintModel({
           <g
             key={plane.id}
             data-node={plane.id}
-            className="s2s-drop"
+            className="guide-drop"
             style={{ animationDelay: `${i * 60}ms`, cursor: "pointer" }}
             onClick={() => onSelect(plane.id)}
           >
@@ -548,7 +548,7 @@ function InteractiveBlueprintModel({
           <g
             key={prod.id}
             data-node={prod.id}
-            className="s2s-drop"
+            className="guide-drop"
             style={{ animationDelay: `${(PLANES.length + i) * 60}ms`, cursor: "pointer" }}
             onClick={() => onSelect(prod.id)}
           >
@@ -607,28 +607,28 @@ export function PlatformBlueprint() {
     state.kind === "ready" ? "LIVE" : state.kind === "error" ? "OFFLINE" : "READING";
 
   return (
-    <div className="s2s">
-      <a className="s2s-skip" href="#plt-main">
+    <div className="guide">
+      <a className="guide-skip" href="#plt-main">
         Skip to content
       </a>
 
-      <header className="s2s-hd dk">
-        <div className="s2s-wrap">
-          <a className="s2s-brand" href="/platform">
+      <header className="guide-hd dk">
+        <div className="guide-wrap">
+          <a className="guide-brand" href="/platform">
             AGENT OS · PLATFORM BLUEPRINT
           </a>
           <nav aria-label="Platform Blueprint">
-            <ul className="s2s-nav">
+            <ul className="guide-nav">
               <li>
                 <a href="/platform" aria-current="page">
                   Platform Blueprint
                 </a>
               </li>
               <li>
-                <a href="/s2s">Sense-to-Silicon</a>
+                <a href="/guide">Drawing Set</a>
               </li>
               <li>
-                <a href="/s2s/evidence">Evidence</a>
+                <a href="/guide/evidence">Evidence</a>
               </li>
               <li>
                 <a href="/library">Research Library</a>
@@ -646,13 +646,13 @@ export function PlatformBlueprint() {
 
       <main id="plt-main">
         {/* Section 1 — Interactive Isometric 4-Plane × 4-Product Scale Model */}
-        <section className="s2s-sec" style={{ paddingTop: 32, paddingBottom: 32 }} aria-labelledby="plt-h1">
-          <div className="s2s-wrap">
-            <p className="s2s-eyebrow">ADR-270 · Interactive Platform Architecture</p>
+        <section className="guide-sec" style={{ paddingTop: 32, paddingBottom: 32 }} aria-labelledby="plt-h1">
+          <div className="guide-wrap">
+            <p className="guide-eyebrow">ADR-270 · Interactive Platform Architecture</p>
             <h1 id="plt-h1">
               Four planes and four products, <em>mapped to live code</em>
             </h1>
-            <p className="s2s-lead">
+            <p className="guide-lead">
               Click any slab or product tower below to inspect its plain-language role, real package paths,
               live API readings, and hosted 503 gate boundaries.
             </p>
@@ -669,7 +669,7 @@ export function PlatformBlueprint() {
                 background: "var(--pg)",
               }}
             >
-              <p className="s2s-eyebrow" style={{ margin: 0, color: "#9b4019" }}>
+              <p className="guide-eyebrow" style={{ margin: 0, color: "#9b4019" }}>
                 In Plain English (No Background Needed)
               </p>
               <p style={{ margin: "8px 0 0", color: "var(--ink)", lineHeight: 1.55, maxWidth: "74ch" }}>
@@ -681,21 +681,21 @@ export function PlatformBlueprint() {
               </p>
             </aside>
 
-            <figure className="s2s-sheet" style={{ marginBottom: 0 }}>
-              <div className="s2s-fighead">
-                <p className="s2s-lead" style={{ margin: 0, maxWidth: "52ch", fontSize: 16 }}>
+            <figure className="guide-sheet" style={{ marginBottom: 0 }}>
+              <div className="guide-fighead">
+                <p className="guide-lead" style={{ margin: 0, maxWidth: "52ch", fontSize: 16 }}>
                   Drawing <code>AOS-PLT-01</code>. Solid slabs have active local routes; hatched slabs mark
                   hosted boundaries held pending external M4/M5 field evidence.
                 </p>
-                <div className="s2s-tb">
+                <div className="guide-tb">
                   <TitleBlock dwg="AOS-PLT-01" ops="32/101" status={titleStatus} />
                 </div>
               </div>
 
-              <div className="s2s-model" aria-busy={state.kind === "loading"}>
+              <div className="guide-model" aria-busy={state.kind === "loading"}>
                 {state.kind === "loading" ? (
-                  <div className="s2s-skel" data-state="loading" role="status">
-                    <span className="s2s-sr">Reading live platform telemetry…</span>
+                  <div className="guide-skel" data-state="loading" role="status">
+                    <span className="guide-sr">Reading live platform telemetry…</span>
                   </div>
                 ) : (
                   <InteractiveBlueprintModel
@@ -730,7 +730,7 @@ export function PlatformBlueprint() {
                       aria-selected={active}
                       aria-controls="plt-depth-inspector"
                       onClick={() => setSelectedId(node.id)}
-                      className={active ? "s2s-btn" : "s2s-btn ghost"}
+                      className={active ? "guide-btn" : "guide-btn ghost"}
                       style={
                         active
                           ? {
@@ -754,13 +754,13 @@ export function PlatformBlueprint() {
                 })}
               </div>
 
-              <div className="s2s-foot">
-                <figcaption className="s2s-cap">
+              <div className="guide-foot">
+                <figcaption className="guide-cap">
                   FIG. 1 — Agent OS 4-Plane substrate with 4 Product towers (P1 ForgeProof, P2 VaultOps, P3
                   CiteDesk, P4 ScottyStudio). Rust (#9b4019): active selection. Hatched: 503 held · external
                   M4/M5 gate.
                 </figcaption>
-                <span className="s2s-ghost">{HELD_BADGE}</span>
+                <span className="guide-ghost">{HELD_BADGE}</span>
               </div>
             </figure>
           </div>
@@ -768,16 +768,16 @@ export function PlatformBlueprint() {
 
         {/* Section 2 — Live Depth Inspector Sheet */}
         <section
-          className="s2s-sec"
+          className="guide-sec"
           style={{ paddingTop: 0, paddingBottom: 32 }}
           aria-label="Selected Architecture Depth Sheet"
         >
-          <div className="s2s-wrap">
+          <div className="guide-wrap">
             <article
               id="plt-depth-inspector"
               role="tabpanel"
               aria-labelledby={`tab-${selected.id}`}
-              className="s2s-sheet"
+              className="guide-sheet"
               style={{ marginTop: 0 }}
             >
               <div
@@ -792,28 +792,28 @@ export function PlatformBlueprint() {
                 }}
               >
                 <div style={{ minWidth: 0 }}>
-                  <p className="s2s-eyebrow">
+                  <p className="guide-eyebrow">
                     {selected.kind === "plane" ? "Selected Substrate Plane" : "Selected Product Vertical"} ·{" "}
                     {selected.code}
                   </p>
                   <h2 style={{ marginTop: 4 }}>{selected.title}</h2>
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-                  {selected.hostedHeld && <span className="s2s-ghost">{HELD_BADGE}</span>}
-                  <button type="button" className="s2s-btn ghost" onClick={retry}>
+                  {selected.hostedHeld && <span className="guide-ghost">{HELD_BADGE}</span>}
+                  <button type="button" className="guide-btn ghost" onClick={retry}>
                     Refresh readings
                   </button>
                 </div>
               </div>
 
               {/* Plain-Language Role & Deep Why */}
-              <div className="s2s-grid" style={{ marginTop: 20 }}>
-                <div className="s2s-card focus">
-                  <p className="s2s-eyebrow">Plain-Language Role</p>
+              <div className="guide-grid" style={{ marginTop: 20 }}>
+                <div className="guide-card focus">
+                  <p className="guide-eyebrow">Plain-Language Role</p>
                   <p style={{ margin: "10px 0 0", color: "var(--ink)" }}>{selected.plainRole}</p>
                 </div>
-                <div className="s2s-card">
-                  <p className="s2s-eyebrow">Deep “Why?” Question</p>
+                <div className="guide-card">
+                  <p className="guide-eyebrow">Deep “Why?” Question</p>
                   <p style={{ margin: "10px 0 0", fontWeight: 500, color: "var(--ink)" }}>
                     {selected.deepWhyQuestion}
                   </p>
@@ -823,7 +823,7 @@ export function PlatformBlueprint() {
 
               {/* Implemented Code Modules & ADRs */}
               <div style={{ marginTop: 24 }}>
-                <p className="s2s-eyebrow">Implemented Code Modules &amp; ADRs</p>
+                <p className="guide-eyebrow">Implemented Code Modules &amp; ADRs</p>
                 <ul
                   style={{
                     listStyle: "none",
@@ -868,34 +868,34 @@ export function PlatformBlueprint() {
 
               {/* Live API Reading vs. Hosted Gate Honesty */}
               <div style={{ marginTop: 24 }} aria-live="polite">
-                <p className="s2s-eyebrow">Live API Reading vs. Hosted Gate Honesty</p>
+                <p className="guide-eyebrow">Live API Reading vs. Hosted Gate Honesty</p>
 
                 {state.kind === "loading" && (
                   <div
-                    className="s2s-skel"
+                    className="guide-skel"
                     style={{ minHeight: 84, marginTop: 12 }}
                     data-state="loading"
                     role="status"
                   >
-                    <span className="s2s-sr">Loading live API readings…</span>
+                    <span className="guide-sr">Loading live API readings…</span>
                   </div>
                 )}
 
                 {state.kind === "error" && (
-                  <div className="s2s-notice" role="alert" data-state="error" style={{ marginTop: 12 }}>
+                  <div className="guide-notice" role="alert" data-state="error" style={{ marginTop: 12 }}>
                     <p>
                       <strong>Could not read the live API.</strong> {state.message}.
                     </p>
-                    <button type="button" className="s2s-btn" onClick={retry}>
+                    <button type="button" className="guide-btn" onClick={retry}>
                       Retry
                     </button>
                   </div>
                 )}
 
                 {data && (
-                  <div className="s2s-grid" data-state="populated" style={{ marginTop: 12 }}>
-                    <div className="s2s-card">
-                      <p className="s2s-eyebrow">Selected Node Reading</p>
+                  <div className="guide-grid" data-state="populated" style={{ marginTop: 12 }}>
+                    <div className="guide-card">
+                      <p className="guide-eyebrow">Selected Node Reading</p>
                       <p style={{ margin: "8px 0 0", color: "var(--ink)" }}>{selected.liveReading(data)}</p>
                       <p className="src">
                         healthz: {data.health.status} · readyz: {data.ready.status} · tenant:{" "}
@@ -903,16 +903,16 @@ export function PlatformBlueprint() {
                       </p>
                     </div>
                     <div
-                      className="s2s-card"
+                      className="guide-card"
                       style={{
                         borderStyle: "dashed",
                         borderColor: "var(--ctl)",
                         background: "var(--pg)",
                       }}
                     >
-                      <p className="s2s-eyebrow">Hosted Gate Honesty</p>
+                      <p className="guide-eyebrow">Hosted Gate Honesty</p>
                       <div style={{ marginTop: 8 }}>
-                        <span className="s2s-ghost">{HELD_BADGE}</span>
+                        <span className="guide-ghost">{HELD_BADGE}</span>
                       </div>
                       <p style={{ margin: "8px 0 0", fontSize: 14, color: "var(--mut)" }}>
                         {selected.hostedGateNote} {HELD_DISCLOSURE}.
@@ -934,25 +934,25 @@ export function PlatformBlueprint() {
                   alignItems: "center",
                 }}
               >
-                <a className="s2s-btn" href={selected.workspaceHref} style={{ textDecoration: "none" }}>
+                <a className="guide-btn" href={selected.workspaceHref} style={{ textDecoration: "none" }}>
                   {selected.workspaceLabel}
                 </a>
                 <a
-                  className="s2s-btn ghost"
+                  className="guide-btn ghost"
                   href="/library?tab=sota"
                   style={{ textDecoration: "none" }}
                 >
                   2026 Frontier Research Map
                 </a>
                 <a
-                  className="s2s-btn ghost"
+                  className="guide-btn ghost"
                   href="/library?tab=playground"
                   style={{ textDecoration: "none" }}
                 >
                   Zero-GPU Lab Playground
                 </a>
-                <a className="s2s-btn ghost" href="/s2s" style={{ textDecoration: "none" }}>
-                  Sense-to-Silicon
+                <a className="guide-btn ghost" href="/guide" style={{ textDecoration: "none" }}>
+                  Drawing Set
                 </a>
               </div>
             </article>
@@ -960,24 +960,24 @@ export function PlatformBlueprint() {
         </section>
 
         {/* Section 3 — Platform Breadth & Honesty Matrix (4 Cards) */}
-        <section className="s2s-sec" style={{ paddingTop: 0 }} aria-labelledby="plt-matrix-h2">
-          <div className="s2s-wrap">
-            <p className="s2s-eyebrow">Platform Breadth &amp; Honesty Matrix</p>
+        <section className="guide-sec" style={{ paddingTop: 0 }} aria-labelledby="plt-matrix-h2">
+          <div className="guide-wrap">
+            <p className="guide-eyebrow">Platform Breadth &amp; Honesty Matrix</p>
             <h2 id="plt-matrix-h2">
               Measured scope, <em>without hiding held gates</em>
             </h2>
 
-            <dl className="s2s-grid" style={{ margin: "16px 0 0" }}>
-              <div className="s2s-card focus">
+            <dl className="guide-grid" style={{ margin: "16px 0 0" }}>
+              <div className="guide-card focus">
                 <dt>Active Operations</dt>
                 <dd>32 / 101</dd>
                 <div style={{ marginTop: 8 }}>
-                  <span className="s2s-ghost">{HELD_BADGE}</span>
+                  <span className="guide-ghost">{HELD_BADGE}</span>
                 </div>
                 <p className="src">{HELD_DISCLOSURE}</p>
               </div>
 
-              <div className="s2s-card">
+              <div className="guide-card">
                 <dt>Architecture &amp; Modularity Gate</dt>
                 <dd style={{ fontSize: 22, lineHeight: 1.25 }}>
                   4 Planes × 4 Products · 0 Structure Violations
@@ -988,7 +988,7 @@ export function PlatformBlueprint() {
                 </p>
               </div>
 
-              <div className="s2s-card">
+              <div className="guide-card">
                 <dt>Research Corpus</dt>
                 <dd style={{ fontSize: 22, lineHeight: 1.25 }}>
                   5 Courses · 47 Briefs · 95 Trends · 24 Frontier Topics
@@ -998,7 +998,7 @@ export function PlatformBlueprint() {
                 </p>
               </div>
 
-              <div className="s2s-card">
+              <div className="guide-card">
                 <dt>Live Service Health</dt>
                 <dd style={{ fontSize: 22, lineHeight: 1.25 }}>
                   {data
@@ -1018,17 +1018,17 @@ export function PlatformBlueprint() {
         </section>
 
         {/* Section 4 — Verified Swarm Runtime Proof Sheet (DWG AOS-SWM-01) */}
-        <section className="s2s-sec" style={{ paddingTop: 0 }} aria-labelledby="plt-swarm-proof">
-          <div className="s2s-wrap">
-            <p className="s2s-eyebrow">ADR-275 · Unified Proof-Carrying Swarm Runtime</p>
+        <section className="guide-sec" style={{ paddingTop: 0 }} aria-labelledby="plt-swarm-proof">
+          <div className="guide-wrap">
+            <p className="guide-eyebrow">ADR-275 · Unified Proof-Carrying Swarm Runtime</p>
             <h2 id="plt-swarm-proof">
               Verified Swarm Runtime Proof Sheet, <em>sealed by tamper-proof checksum</em>
             </h2>
 
-            <figure className="s2s-sheet" style={{ marginBottom: 0 }}>
-              <div className="s2s-fighead">
+            <figure className="guide-sheet" style={{ marginBottom: 0 }}>
+              <div className="guide-fighead">
                 <div style={{ minWidth: 0, maxWidth: "62ch" }}>
-                  <p className="s2s-lead" style={{ margin: 0, fontSize: 16 }}>
+                  <p className="guide-lead" style={{ margin: 0, fontSize: 16 }}>
                     Drawing <code>AOS-SWM-01</code>.{" "}
                     <strong style={{ color: "var(--ink)" }}>
                       {
@@ -1040,14 +1040,14 @@ export function PlatformBlueprint() {
                     </strong>{" "}
                     · <code>suite_sha256 {SWARM_BENCHMARK_PROOF.suite_sha256.slice(0, 12)}</code>.
                   </p>
-                  <p className="s2s-cap" style={{ marginTop: 8 }}>
+                  <p className="guide-cap" style={{ marginTop: 8 }}>
                     Evidence class: <code>{SWARM_BENCHMARK_PROOF.evidence_class}</code> ·{" "}
                     <code>external_m5_acceptance: {SWARM_BENCHMARK_PROOF.external_m5_acceptance}</code>.
                     Deterministic repository-local verification suite; does not establish hosted
                     qualification or external M5 partner acceptance.
                   </p>
                 </div>
-                <div className="s2s-tb">
+                <div className="guide-tb">
                   <TitleBlock
                     dwg="AOS-SWM-01"
                     ops={`${
@@ -1060,7 +1060,7 @@ export function PlatformBlueprint() {
                 </div>
               </div>
 
-              <div className="s2s-grid" style={{ marginTop: 20 }}>
+              <div className="guide-grid" style={{ marginTop: 20 }}>
                 {SWARM_BENCHMARK_PROOF.scenarios.map((scenario) => {
                   const { bundle } = scenario;
                   const isBlockedGate = bundle.status === "blocked_stage_gate";
@@ -1068,7 +1068,7 @@ export function PlatformBlueprint() {
                     <article
                       key={scenario.id}
                       data-scenario-id={scenario.id}
-                      className={isBlockedGate ? "s2s-card" : "s2s-card focus"}
+                      className={isBlockedGate ? "guide-card" : "guide-card focus"}
                       style={
                         isBlockedGate
                           ? {
@@ -1088,7 +1088,7 @@ export function PlatformBlueprint() {
                           gap: "6px 10px",
                         }}
                       >
-                        <p className="s2s-eyebrow">{scenario.id}</p>
+                        <p className="guide-eyebrow">{scenario.id}</p>
                         <code
                           style={{
                             color: isBlockedGate ? "var(--mut)" : "#9b4019",
@@ -1160,36 +1160,36 @@ export function PlatformBlueprint() {
               </div>
 
               <div
-                className="s2s-foot"
+                className="guide-foot"
                 style={{
                   alignItems: "center",
                 }}
               >
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
                   <a
-                    className="s2s-btn"
+                    className="guide-btn"
                     href="/workspace?product=scottystudio"
                     style={{ textDecoration: "none" }}
                   >
                     Open Swarm Governance Control Plane →
                   </a>
                   <a
-                    className="s2s-btn ghost"
+                    className="guide-btn ghost"
                     href="/library?tab=playground"
                     style={{ textDecoration: "none" }}
                   >
                     Open Zero-GPU Swarm Simulator →
                   </a>
                 </div>
-                <span className="s2s-ghost">{SWARM_BENCHMARK_PROOF.evidence_class}</span>
+                <span className="guide-ghost">{SWARM_BENCHMARK_PROOF.evidence_class}</span>
               </div>
             </figure>
           </div>
         </section>
       </main>
 
-      <footer className="s2s-ft dk">
-        <div className="s2s-wrap">
+      <footer className="guide-ft dk">
+        <div className="guide-wrap">
           <p style={{ margin: 0, maxWidth: "68ch" }}>
             Read-only architectural blueprint. Every live reading arrives via GET from /healthz, /readyz,
             /v1/session, and /v1/platform/slo. {HELD_DISCLOSURE}.
@@ -1199,7 +1199,7 @@ export function PlatformBlueprint() {
               <a href="/platform">Platform Blueprint</a>
             </li>
             <li>
-              <a href="/s2s">Sense-to-Silicon</a>
+              <a href="/guide">Drawing Set</a>
             </li>
             <li>
               <a href="/library">Research Library</a>

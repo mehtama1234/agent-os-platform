@@ -3,7 +3,7 @@ import sotaResearchMapRaw from "./generated/sota-research-map.json";
 import { Button } from "./signal-desk-ui/src/components/Button";
 import { StatusTag, type StatusKind } from "./signal-desk-ui/src/components/Status";
 
-export type SotaJumpTab = "briefs" | "playground" | "atlas" | "laws" | "s2s";
+export type SotaJumpTab = "briefs" | "playground" | "atlas" | "laws" | "guide";
 
 export type SotaMaturity = "systems_moat" | "inflecting" | "open_bottleneck";
 
@@ -1356,8 +1356,8 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
                             ))}
                           </div>
                           <div className="srm-jump-action">
-                            {subtopic.jump_tab === "s2s" ? (
-                              <Button variant="secondary" size="sm" href="/s2s">
+                            {subtopic.jump_tab === "guide" ? (
+                              <Button variant="secondary" size="sm" href="/guide">
                                 {subtopic.jump_label}
                               </Button>
                             ) : (
@@ -1404,8 +1404,8 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
                           ))}
                         </div>
                         <div className="srm-jump-action">
-                          {subtopic.jump_tab === "s2s" ? (
-                            <Button variant="secondary" size="sm" href="/s2s">
+                          {subtopic.jump_tab === "guide" ? (
+                            <Button variant="secondary" size="sm" href="/guide">
                               {subtopic.jump_label}
                             </Button>
                           ) : (

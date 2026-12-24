@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/* S2S smoke: each page at 1440 and 390 wide renders with 0 console errors and no horizontal
+/* Guide smoke: each page at 1440 and 390 wide renders with 0 console errors and no horizontal
    scroll, and the model page shows real loading, error+retry, empty and populated states. */
 
 test.beforeEach(({}, testInfo) => {
@@ -15,16 +15,16 @@ function watchErrors(page: Page) {
 }
 
 for (const width of [1440, 390]) {
-  for (const path of ["/s2s", "/s2s/evidence"]) {
+  for (const path of ["/guide", "/guide/evidence"]) {
     test(`${path} at ${width}px renders cleanly`, async ({ page }) => {
       const errors = watchErrors(page);
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      if (path === "/s2s") {
+      if (path === "/guide") {
         await expect(page.locator("[data-state=populated]")).toBeVisible();
         await expect(page.getByRole("img", { name: /Isometric scale model/ })).toBeVisible();
-        await expect(page.getByRole("img", { name: /Title block DWG AOS-S2S-01/ })).toBeVisible();
+        await expect(page.getByRole("img", { name: /Title block DWG AOS-Guide-01/ })).toBeVisible();
       }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
@@ -45,7 +45,7 @@ test("model page shows loading, error with retry, empty and populated states", a
     return route.continue();
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/s2s");
+  await page.goto("/guide");
   await expect(page.locator("[data-state=loading]").first()).toBeVisible();
   release();
   await expect(page.locator("[data-state=populated]")).toBeVisible();

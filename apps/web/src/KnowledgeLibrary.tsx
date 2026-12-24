@@ -1899,8 +1899,8 @@ export function KnowledgeLibrary() {
             <Suspense fallback={<div className="kl-card">Loading 2026 SOTA Research Map…</div>}>
               <SotaResearchMap
                 onJump={(tab, limit) => {
-                  if (tab === "s2s") {
-                    window.location.href = "/s2s";
+                  if (tab === "guide") {
+                    window.location.href = "/guide";
                     return;
                   }
                   if (limit && (FUNDAMENTAL_LIMITS as readonly string[]).includes(limit)) {
