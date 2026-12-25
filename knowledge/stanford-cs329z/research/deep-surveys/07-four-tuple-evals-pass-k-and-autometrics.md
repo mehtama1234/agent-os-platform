@@ -19,7 +19,7 @@
 
 ---
 
-## 1. Executive Synthesis: Evals as the Source of Truth—and Goodhart's Law
+## Evals as the Source of Truth—and Goodhart's Law
 
 In traditional deductive software engineering, code is the source of truth; in inductive agent engineering, **evaluations become the source of truth** (Lecture 10 Slides 11–20, 40). Yet benchmarks sit directly on top of **Goodhart's Law**: *"When a measure becomes a target, it ceases to be a good measure"* (Lecture 13 Slide 28). Across CS329Z Lectures 10, 13, and 15—and concretely in the course's Assignment 1 and Assignment 2 harnesses—rigorous agent evaluation rests on four interlocking pillars:
 1. A **four-tuple benchmark specification** separating task formulation from evaluation protocol;
@@ -29,7 +29,7 @@ In traditional deductive software engineering, code is the source of truth; in i
 
 ---
 
-## 2. The Four-Tuple Agent Benchmark & Harbor Architecture
+## The Four-Tuple Agent Benchmark & Harbor Architecture
 
 Unlike static NLP benchmarks (`response = LM(prompt)`), an agent benchmark takes a **task + environment**, runs multi-turn `action <-> observation` loops, and grades the **trajectory + final environment state** (Lecture 13 Slides 30–37, 71). Every agent benchmark decomposes into a **four-tuple**:
 1. **Problem Statement (`instruction.md`)** — what deliverable is requested, specified concisely and naturally without leaking hidden test artifacts (Lecture 10 Slide 45; Lecture 13 Slide 34).
@@ -47,7 +47,7 @@ Lecture 13 (Slides 52–69) defines **seven benchmark qualities** (*Challenging,
 
 ---
 
-## 3. Handling Nondeterminism: Why Average Hides Variance (`pass@k` vs. `pass^k`)
+## Handling Nondeterminism: Why Average Hides Variance (`pass@k` vs. `pass^k`)
 
 Agents vary from run to run. Running 5 trials and observing `[fail, pass, fail, fail, pass]` yields a 40% average, which hides whether every task is a coin flip or some tasks always pass and others always fail (Lecture 15 Slides 9–10, 84–88). Two complementary metrics separate capability from reliability:
 - **`pass@k`** (HumanEval, Chen et al.): probability that **at least one** of $k$ independent attempts succeeds. Appropriate when you can retry and a reliable verifier picks the winner (e.g., coding with unit tests, research/search where one correct find suffices, Slide 88).
@@ -57,7 +57,7 @@ Lecture 15 Slide 87 gives the decisive contrast: two agents can both have a **50
 
 ---
 
-## 4. Grader Types, Judge Biases, Criteria Drift, and AutoMetrics
+## Grader Types, Judge Biases, Criteria Drift, and AutoMetrics
 
 Code-based graders are cheap, fast, and deterministic, but **prescriptive, static, and reductive**—they miss multiple valid solutions, process quality, and partial credit, and suffer both false negatives (Opus 4.5 finding a better unmodeled solution on $\tau^2$-bench) and false positives (passing F2P tests while breaking unregistered P2P tests, Lecture 15 Slides 7–8, 13–16). Human graders (Chatbot Arena, GDPval, Co-Gym) are high-fidelity but slow, costly, and hard to replay (Slides 17–19).
 
@@ -74,5 +74,5 @@ Because position, length, and self-preference biases lean systematically in the 
 
 ---
 
-## 5. Evidence Boundaries
+## Evidence Boundaries
 All numbers and definitions are pinned to `lecture10.md`, `lecture13.md`, `lecture15.md`, `papers/manifest.json`, and the Assignment 1 & 2 harnesses. Even calibrated proxy evaluators (like AutoMetrics) must be re-audited when agent policies shift under optimization pressure, because Goodhart's Law re-emerges whenever a proxy is heavily optimized.

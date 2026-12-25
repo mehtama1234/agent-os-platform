@@ -10,7 +10,7 @@
 - **SHA-256:** `bc07099e52f8956211997d1b01e0b426a2cfb5bb0006159fb466437002f34392`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Outcome supervision labels only whether a final answer is right or wrong. Process supervision labels each intermediate reasoning step as valid or invalid so training targets the exact step where reasoning breaks.
 2. **Why it helps:** Step-level labels pinpoint the broken link in a multi-step solution instead of averaging credit across the whole chain. A lucky final number can no longer mask a wrong middle step, and a single slip tells the model exactly which line failed.

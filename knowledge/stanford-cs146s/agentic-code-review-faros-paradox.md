@@ -10,7 +10,7 @@
 - **SHA-256:** `5c6e9385540fdedd5e802b1af8266af8239d5a5e079f42e29fb56a004993d7fc`
 - **Inspection scope:** `selected_sections_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** CS146S Week 6 treats code review as a core systems problem. It anchors on the Faros study: teams with high AI adoption merged 98% more PRs while PR review time rose 91%. This pushes teams toward adversarial multi-agent pre-review and smaller scoped diffs.
 2. **Why it helps:** AI speeds up code *generation* far faster than human *verification*. Seeing this gap shifts engineering effort away from faster typing. Teams invest instead in automated pre-merge filtering, smaller atomic PRs, and second-agent adversarial critique before a human opens the diff.

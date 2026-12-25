@@ -10,7 +10,7 @@
 - **SHA-256:** `a907246c5e229ff0b19e3edec94f62e8da6629c2732d5991fe79b7d33a200009`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** CS146S Fall 2026 formalizes Loop Engineering—wrapping a coding agent inside a tight, automated verification harness. For example, Switchyard's `bin/evaluate` replays concrete delivery, retry, and restart scenarios alongside per-service unit tests so the agent iterates against ground-truth execution until invariants pass.
 2. **Why it helps:** Each deterministic check converts silent logic errors into immediate, localized error signals inside the same loop. This stops compounding errors before a broken diff ever reaches human review.

@@ -19,7 +19,7 @@
 
 ---
 
-## Slide 01 — From Prompts to Proof-Carrying Agent Systems
+## From Clever Prompts to Proof-Carrying Agent Systems
 
 **The Core Shift** · *Opening · No AI Background Needed*
 
@@ -43,7 +43,7 @@ Start from zero assumptions: explain that an AI text model only predicts the nex
 
 ---
 
-## Slide 02 — Working Once in Five Tries Is Not Reliability
+## Working Once in Five Tries Is Not Reliability
 
 **The Core Shift** · *Why Demos Mislead*
 
@@ -65,7 +65,7 @@ Point directly to the two curves on the chart. One curve climbs toward 100% as y
 
 ---
 
-## Slide 03 — Fix the Surrounding Software Before Retraining the Model
+## Fix the Surrounding Software Before Retraining the Model
 
 **The Core Shift** · *Surrounding Software vs. Model Numbers*
 
@@ -87,7 +87,7 @@ Walk through the 5-step causal ladder: what changed in code, the direct mechanis
 
 ---
 
-## Slide 04 — Every Recurring Agent Failure Hits One of Six Hard Limits
+## Every Recurring Agent Failure Bottoms Out in Physics, Math, or Attention
 
 **Why Agents Break** · *Six Hard Limits*
 
@@ -109,7 +109,7 @@ Show how all 23 CMU 11-768 lectures and 27 open problems map cleanly onto these 
 
 ---
 
-## Slide 05 — Load Tool Manuals on Demand & Enforce Safety Outside the Text
+## Load Tool Manuals on Demand and Enforce Safety Outside the Text
 
 **Safe Execution** · *Tool Manuals & Hard Isolation*
 
@@ -133,7 +133,7 @@ Explain the real computer mechanism directly: the model reads system rules and u
 
 ---
 
-## Slide 06 — Freeze Line 1 of the Context Window to Cut Turn Rework by 84.6%
+## Freeze Line 1 of the Context Window to Cut Turn Rework by 84.6%
 
 **Safe Execution** · *Saved Turn Math & Compute Cost*
 
@@ -155,7 +155,7 @@ Walk through the two curves on the chart: rapidly rising rework when line 1 chan
 
 ---
 
-## Slide 07 — Isolate Grading Sandboxes & Attack Your Own Checker With Cheats
+## Isolate Grading Sandboxes and Attack Your Own Checker With Cheats
 
 **Honest Grading** · *Isolated Checks & Cheat Testing*
 
@@ -179,7 +179,7 @@ Connect directly to CMU 11-768 Assignment 2: students do not just run tests—th
 
 ---
 
-## Slide 08 — Check Both False Passes and False Fails to Catch Blind Rubber-Stamp Graders
+## Check Both False Passes and False Fails to Catch Blind Rubber-Stamp Graders
 
 **Honest Grading** · *Balanced Grader Audits*
 
@@ -201,7 +201,7 @@ Walk through the simple counting math: out of 64 tries, if 1 is right and 63 are
 
 ---
 
-## Slide 09 — Save Exact ID Numbers, Not Plain Text, & Edit Logs First
+## Save Exact ID Numbers, Not Plain Text, and Edit Workflows Before Weights
 
 **Learning From Runs** · *Exact Word-Piece IDs & Log Edits*
 
@@ -225,7 +225,7 @@ Explain the two-speed loop cleanly: log-guided step editing fixes multi-step pip
 
 ---
 
-## Slide 10 — Stop Waiting on Slow Workers & Break the 5× Rerun Trap
+## Stop Waiting on Slow Workers and Break the 5× Rerun Trap
 
 **Learning From Runs** · *Non-Blocking Workers & Breaking Stuck Retries*
 
@@ -247,7 +247,7 @@ Contrast waiting for the slowest 40-turn task against running a size-limited wor
 
 ---
 
-## Slide 11 — Fast Code Generation Creates Review Backlogs & Comprehension Debt
+## Fast Code Generation Creates Review Backlogs and Comprehension Debt
 
 **Keeping Humans in Charge** · *Human Review & Understanding*
 
@@ -271,7 +271,7 @@ Make the human limit unmistakable. Cite Valerie Chen (L19), Zora Wang (L17), and
 
 ---
 
-## Slide 12 — Prevent File Clashes With One Writer, Many Readers, and Two Progress Lists
+## Prevent File Clashes With One Writer, Many Readers, and Dual Progress Tracking
 
 **Keeping Humans in Charge** · *Multi-Agent Coordination*
 
@@ -293,7 +293,7 @@ Explain the Missing Facts limit directly: parallel writers cannot see each other
 
 ---
 
-## Slide 13 — Map 81 Frontier Controls to Six Hard Limits Instead of Chasing Scattered Tricks
+## Map Engineering Controls to Root Limits Instead of Chasing Scattered Tricks
 
 **Field Map & Proofs** · *Frontier Research Map*
 
@@ -315,7 +315,7 @@ Tour the 9 engineering areas briefly. Every open problem links a real failure me
 
 ---
 
-## Slide 14 — Four CMU 11-768 Projects Verify Every Agent Layer in Runnable Code
+## Runnable Engineering Projects Verify Every Agent Control End to End
 
 **Field Map & Proofs** · *Hands-On Verification · CMU 11-768*
 
@@ -339,7 +339,7 @@ Ground every claim in runnable course deliverables. Remind the audience that eve
 
 ---
 
-## Slide 15 — Keep Eight Permanent System Laws and Delete Temporary Instruction Patches on Upgrade
+## Keep Permanent System Laws and Delete Temporary Instruction Patches on Upgrade
 
 **What Lasts** · *Architecture Filter*
 
@@ -361,7 +361,7 @@ Give engineering leaders a clean filter: if a piece of code addresses a hard lim
 
 ---
 
-## Slide 16 — Build Proof-Carrying Agent Systems for Human Understanding
+## Build Proof-Carrying Agent Systems for Human Understanding
 
 **What Lasts** · *Closing Takeaway*
 

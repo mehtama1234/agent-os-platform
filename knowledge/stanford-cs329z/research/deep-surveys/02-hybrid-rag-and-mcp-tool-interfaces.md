@@ -12,7 +12,7 @@
 
 ---
 
-## 1. Why Retrieval and Tools Are Necessary
+## Why Retrieval and Tools Are Necessary
 
 Language models store static knowledge in parametric weights, which creates three hard blind spots (`lecture03.md` Slides 10–11; `lecture04.md` Slide 17):
 1. **What AI text models cannot compute reliably:** large-scale arithmetic, multi-step symbolic deduction, and deterministic verifiable operations.
@@ -23,22 +23,22 @@ Language models store static knowledge in parametric weights, which creates thre
 
 ---
 
-## 2. Indexing and Hybrid Retrieval Architecture
+## Indexing and Hybrid Retrieval Architecture
 
-### 2.1 Chunking & Context Preservation
+### Chunking & Context Preservation
 Chunking defines the atomic unit of retrieval (`lecture03.md` Slides 24–35). Fixed-size chunks (100–500 tokens) risk losing context when too small or averaging unrelated topics when too large. CS329Z contrasts four upgrades:
 - **Contextual Retrieval** (`lecture03.md` Slides 26–29): Prepend a succinct model-written document context (e.g., company name, filing quarter) to each chunk before embedding and exact-word indexing.
 - **Late Chunking** (Günther et al., 2024; `lecture03.md` Slide 30): Encode the full document with a long-context encoder first, then mean-pool token vectors per chunk span—carrying document context in the vector without per-chunk AI text model calls.
 - **Hierarchical & Graph Indexing:** RAPTOR (`lecture03.md` Slides 32–33) clusters and recursively summarizes chunks into a tree so thematic queries match upper nodes while detail queries match leaves; GraphRAG (`lecture03.md` Slides 34–35) detects communities over a model-built entity graph.
 
-### 2.2 Sparse, Dense, Late Interaction, and Reciprocal Rank Fusion
+### Sparse, Dense, Late Interaction, and Reciprocal Rank Fusion
 No single retriever wins on every query (`lecture03.md` Slides 40–54):
 - **Exact-word search (Sparse):** Inverted index (~62 ms query latency on MS MARCO); excels on exact literals (IDs, names, error codes) but misses paraphrases and synonyms.
 - **DPR (Dense Bi-Encoder, `2004.04906`):** Dual encoders trained with contrastive loss and exact-word hard negatives beat Lucene exact-word search by **9%–19% absolute** in top-20 passage retrieval accuracy, running in tens of milliseconds via approximate nearest neighbor indexes (IVF, PQ, HNSW), but miss rare literals.
 - **ColBERT (Late Interaction, `2004.12832`):** Retains one vector per token and computes token-level `MaxSim` at query time, executing **2 orders of magnitude faster** and using **4 orders of magnitude fewer FLOPs** than BERT cross-encoders (458 ms end-to-end vs. 10,700 ms per 1k passages for BERT-base cross-encoder; `lecture03.md` Slide 54), at the cost of larger token-level indexes.
 - **Hybrid Search + Rank-Blended Merging (`lecture03.md` Slide 49):** Running sparse + dense retrievers in parallel and fusing rankings via **Reciprocal Rank Fusion** (`RRF(d) = sum 1/(k + rank_r(d))`, `k=60`) merges complementary recall without fragile score-scale calibration.
 
-### 2.3 Agentic Search-Grounded Reading & Failure Modes
+### Agentic Search-Grounded Reading & Failure Modes
 Static one-shot retrieval cannot decide *whether* to retrieve, *how* to reformulate a query, or *when* to stop. Agentic search—`Self-RAG`, `CRAG`, and RL-trained `Search-R1` (`lecture03.md` Slides 56–61)—moves retrieval inside the agent loop. Still, CS329Z documents a **three-sided retrieval failure matrix** (`lecture03.md` Slide 63; `lecture04.md` Slide 4):
 - *Retrieval-side:* recall ceiling, stale embeddings/indexes, permission leaks.
 - *Reader-side:* lost-in-the-middle position bias, distraction from similar-but-irrelevant chunks, evidence conflicts, hallucinated citations (Liu et al., 2023; `lecture04.md` Slides 8–9).
@@ -46,7 +46,7 @@ Static one-shot retrieval cannot decide *whether* to retrieve, *how* to reformul
 
 ---
 
-## 3. Tool Learning to Standardized Runtime Contracts (MCP)
+## Tool Learning to Standardized Runtime Contracts (MCP)
 
 Early work taught models to call tools via weight updates (`lecture04.md` Slides 22–45):
 - **Toolformer (`2302.04761`):** Self-supervised GPT-J (6B) samples candidate API calls, executes them, and keeps only calls that reduce weighted next-token cross-entropy loss across 5 tools.
@@ -60,7 +60,7 @@ Retraining a model for every new API does not scale. CS329Z traces **three gener
 
 ---
 
-## 4. Tool Evaluation & Reliability Limits
+## Tool Evaluation & Reliability Limits
 
 Lecture 4 (`lecture04.md` Slides 58–67) evaluates tool use across three escalating regimes:
 - **BFCL (Berkeley Function-Calling Leaderboard):** Offline AST checks, live execution, stateful multi-turn calls, and *irrelevance detection* (refusing to call when no provided tool matches).

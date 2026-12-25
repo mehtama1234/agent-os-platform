@@ -9,7 +9,7 @@
 
 ---
 
-## 1. Executive Synthesis: The Information Boundary in Multi-Agent & Human-Agent Systems
+## The Information Boundary in Multi-Agent & Human-Agent Systems
 
 As agentic systems grow beyond a single framework and a plain text chat window, they run directly into an **information** limit: unstructured prose and framework-specific glue drop machine-readable metadata about what an agent can do, what typed inputs/outputs it expects, and how a human can interact with its results.
 
@@ -20,23 +20,23 @@ Across Seasons 1–3 of Google Cloud's *Advent of Agents*, this information bott
 
 ---
 
-## 2. The Agent2Agent (A2A) Mesh: Discovery, Decoupling, and Sidecar Extensions
+## The Agent2Agent (A2A) Mesh: Discovery, Decoupling, and Sidecar Extensions
 
-### 2.1 Cross-Framework & Cross-Language Interoperability
+### Cross-Framework & Cross-Language Interoperability
 - **Connecting heterogeneous agents (S1 Day 14, *Connecting Agents with A2A*):** Introduces the Agent2Agent (A2A) Protocol to connect agents across different teams, frameworks, and programming languages, with native support in Google's Agent Development Kit (ADK).
 - **Framework-agnostic adoption (S1 Day 16, *LangGraph + A2A*; S1 Day 24, *A2A-ify Anything*):** Demonstrates that A2A is not locked to ADK. Using the Agent Starter Pack, LangGraph agents gain A2A discoverability (S1 Day 16), and existing ADK or LangGraph samples can be wrapped with A2A capabilities via a single flag (S1 Day 24).
 - **Decoupling reasoning from execution (S2 Day 28, *A2A Protocol: Decoupling Reasoning from Execution*):** Uses the universal A2A 1.0 protocol to separate the reasoning engine from execution runtimes—specifically bridging a **Python LangGraph orchestrator** and a **Go ADK service**. Instead of rewriting services into one language, each runtime exposes a uniform A2A contract.
 
-### 2.2 Strict Core Schema + Flexible Sidecar Extensions
+### Strict Core Schema + Flexible Sidecar Extensions
 - **Preserving backward compatibility (S1 Day 20, *A2A Extensions: The Flexible Sidecar for Custom Data*):** A strict core protocol prevents ambiguity during cross-team handoffs, but real enterprise workflows require domain-specific metadata. **A2A Extensions** solve this tension with a **"Sidecar" pattern**: custom data rides alongside the core A2A envelope without breaking backward compatibility for agents that only understand the base protocol.
 
-### 2.3 Organizational Discovery and Fleet Composition
+### Organizational Discovery and Fleet Composition
 - **Enterprise registration (S1 Day 19, *Register to Gemini Enterprise*; S3 Day 18, *Agent Registry: Single Source of Truth for Agents & Tools*):** Individual A2A endpoints become an organizational mesh when registered in Gemini Enterprise and Agent Registry, providing a centralized directory to discover, connect, and govern agents, MCP servers, Skills, and endpoints.
 - **Autonomous fleet synthesis (S3 Day 31, *Halloween Finale: The Autonomous Night Watch*):** Combines ADK, A2A, WebMCP, and Cloud Run into a self-monitoring autonomous engineering fleet where specialized agents coordinate over standard protocols rather than bespoke RPC glue.
 
 ---
 
-## 3. Protocol Disambiguation: Six Protocols Working Together
+## Protocol Disambiguation: Six Protocols Working Together
 
 In **S2 Day 21 (*Developer's Guide to AI Agent Protocols*)**, the curriculum explicitly disambiguates **six protocols** and shows how they compose in a production supply-chain agent built with ADK:
 
@@ -53,19 +53,19 @@ Separating these six concerns prevents protocol overload: an agent does not have
 
 ---
 
-## 4. A2UI: Decoupling UI Definition from Rendering via Streaming JSONL
+## A2UI: Decoupling UI Definition from Rendering via Streaming JSONL
 
-### 4.1 Breaking the Chat-Box Ceiling Safely
+### Breaking the Chat-Box Ceiling Safely
 - **Declarative JSONL payloads (S1 Day 15, *Introducing A2UI*):** A2UI (Agent-to-User Interface) is an open project that enables agents to stream dynamic, generative user interfaces as **JSONL payloads**. Crucially, it **decouples UI definition from rendering**: the agent emits structured declarative descriptions of components and state updates, while the host client renders them using its own trusted native component library.
 - **Native micro-apps in enterprise hosts (S2 Day 31, *A2UI & A2A: Building the Dog Weather App*):** Combines A2A and A2UI to transform static text responses into interactive micro-apps rendered natively inside Gemini Enterprise.
 
-### 4.2 Why Declarative Surfaces Beat Raw Text and Raw HTML/JS
+### Why Declarative Surfaces Beat Raw Text and Raw HTML/JS
 1. **Vs. Plain Chat Text:** Plain text forces users to parse structured options, tables, and multi-field forms manually and reply in ambiguous prose, discarding structured state on every turn.
 2. **Vs. Agent-Generated Executable Code (HTML/JS):** Letting an untrusted model emit arbitrary client-side scripts creates a severe security and styling boundary problem. Streaming declarative JSONL lets the host application enforce its own component catalog, accessibility rules, theme, and execution safety while still giving the agent dynamic layout control.
 
 ---
 
-## 5. Evidence Boundaries & Open Tensions
+## Evidence Boundaries & Open Tensions
 
 1. **Inspection scope:** This survey is grounded in the exact episode titles, summaries, and protocol taxonomies recorded in `seasons/season-1-index.md`, `seasons/season-2-index.md`, `seasons/season-3-index.md`, and `raw-digests/llms.txt` (`selected_sections_read` relative to the upstream full day-by-day markdown pages not mirrored locally for Seasons 1–3).
 2. **Protocol overhead vs. single-agent simplicity:** A2A and A2UI add schema negotiation, registry maintenance, and client renderer contracts. For a single-team script talking only to one local tool and returning a short text answer, the protocol boundary provides little benefit until cross-framework delegation or rich structured user interaction is needed.

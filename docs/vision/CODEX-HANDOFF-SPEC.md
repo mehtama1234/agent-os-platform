@@ -4,7 +4,7 @@ Use this document as the **direct build specification** when handing off impleme
 
 ---
 
-## 1. Target Monorepo Layout
+## Target Monorepo Layout
 
 ```text
 agent-os-platform/
@@ -46,7 +46,7 @@ agent-os-platform/
 
 ---
 
-## 2. Phased Implementation Plan (Strict Build Order)
+## Phased Implementation Plan (Strict Build Order)
 
 ### Phase 0 — Contracts, Database & Mock Inference Harness (Days 1–2)
 - Define Pydantic v2 schemas in `packages/core/` matching `SYSTEM-DESIGN-BACKEND.md` (`AgentRun`, `TITOTurn`, `CredentialPolicy`, `Skill`, `EvalRun`, `RLJob`).
@@ -73,7 +73,7 @@ agent-os-platform/
 
 ---
 
-## 3. Mandatory Acceptance Tests (Codex Must Pass Before Merging)
+## Mandatory Acceptance Tests (Codex Must Pass Before Merging)
 
 1. **`test_prefix_cache_stability`**: Mutating nothing in `[SYSTEM + PINNED + SKILL_INDEX]` across 20 turns keeps prefix byte-identical (`kv_cache_hit_ratio >= 0.80`).
 2. **`test_pinned_rules_survive_compaction`**: Triggering 3 consecutive compactions above 6,000 tokens preserves 100% of pinned safety rules verbatim in the active prompt.
@@ -116,6 +116,6 @@ The pilot now validates deployment configuration before creating the app. Produc
 
 The production-readiness suite includes reviewer reassignment protection, cross-tenant isolation, expired-study rejection, export allowlisting, malformed configuration checks and sixteen concurrent read-only reconciliations across two tenants. These tests establish deterministic behavior under synthetic load. They do not establish capacity, latency SLOs or partner outcomes for a hosted deployment.
 
-## 4. Ready-to-Paste Kickoff Prompt for Codex
+## Ready-to-Paste Kickoff Prompt for Codex
 
 > Work in `agent-os-platform`. Read `AGENTS.md`, `docs/vision/`, the three course collections in `knowledge/`, and the contracts, decisions, fixtures and acceptance tests in `specs/`. Start with the implementation audit above. Trace each remaining Phase 0–4 requirement through the operator workflow and the corresponding test. Preserve the six architectural invariants and keep the offline tests runnable with `MockPolicy`. Verify acceptance, integration, the production web build and all four Playwright viewport/theme combinations. Identify which conclusions still require a partner pilot or a configured hosted adapter.

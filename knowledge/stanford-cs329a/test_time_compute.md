@@ -10,7 +10,7 @@
 - **SHA-256:** `843d6638b6d48983175a51dd411ef86885ed6f39540c72b0bf6d75bb9831acce`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Instead of taking a single fast pass from a frozen model, test-time compute spends extra inference budget at answer time. The model either writes longer step-by-step reasoning chains or generates multiple independent candidate answers and aggregates them with majority voting or a verifier.
 2. **Why it helps:** A single greedy pass commits to one noisy path early. Extra answer-time steps let the model run intermediate checks, and multiple independent rolls explore different paths so a vote or verifier can pick a reachable right answer without changing weights.

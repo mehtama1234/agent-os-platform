@@ -10,7 +10,7 @@
 - **SHA-256:** `28ffeae940d00a12fa534e51169dcdf17d45f627b70d8b6201c6102b6d37df0f`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Week 5 (with guest Eno Reyes, CTO of Factory) audits real open-source repos across eight readiness pillars: Style & Validation, Build System, Testing, Documentation, Dev Environment, Code Quality, Observability, and Security & Governance. Students compare three diverse repos to find the cheapest high-impact fix and critique where the scoring framework falls short.
 2. **Why it helps:** Most coding-agent failures blamed on 'weak models' are actually missing repository feedback loops—broken local builds, missing fast tests, or undocumented setup. Auditing repo infrastructure fixes root causes for every agent and human at once.

@@ -50,21 +50,21 @@ test("ADR-263 Knowledge Library Studio: 3-Layer MML, Why-Ladder, Labs & Durable 
     /incentive_or_proxy_gap|incentive.*proxy/i,
   );
 
-  // 3. Switch across 3-Layer MML tabs + 5-Rung Why-Ladder
+  // 3. Switch across plain-language reader tabs + Deep Why Chain
   const layer1Btn = page.getByRole("tab", {
-    name: "Layer 1: Plain Words",
+    name: "Plain Answer",
     exact: false,
   });
   const layer2Btn = page.getByRole("tab", {
-    name: "Layer 2: Analogy & Transfer Quiz",
+    name: "Real-World Check",
     exact: false,
   });
   const layer3Btn = page.getByRole("tab", {
-    name: "Layer 3: Formal Terms & Proof",
+    name: "Technical Proof & Sources",
     exact: false,
   });
   const whyLadderBtn = page.getByRole("tab", {
-    name: "5-Rung Why-Ladder",
+    name: "Deep Why Chain",
     exact: false,
   });
 

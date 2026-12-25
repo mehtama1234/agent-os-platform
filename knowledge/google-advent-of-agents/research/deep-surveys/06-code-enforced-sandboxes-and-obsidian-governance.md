@@ -12,7 +12,7 @@
 
 ---
 
-## 1. Executive Synthesis: Why Prompt Engineering Is Not a Security Boundary
+## Why Prompt Engineering Is Not a Security Boundary
 
 Across all four seasons, the single sharpest architectural thesis on agent safety is stated bluntly in **S1 Day 22 (*Security & Guardrails*)** and operationalized in **S4 Day 04 (*AI harnesses and production agents*)**:
 
@@ -23,25 +23,25 @@ This bottoms out in a **hard safety boundary** limit. Inside a language model's 
 
 ---
 
-## 2. Runtime Isolation: Air-Gapped Sandboxes and Synthetic Test Data
+## Runtime Isolation: Air-Gapped Sandboxes and Synthetic Test Data
 
-### 2.1 Sandboxing Untrusted Agent Code
+### Sandboxing Untrusted Agent Code
 - **Harness-level isolation (S4 Day 04, `05:18` *Runtime: sandboxing the coding agent*):** Coding agents execute inside an isolated sandbox with restricted filesystem and network access and **synthetic / sample customer data** rather than live production databases.
 - **Air-gapped stateful execution (S3 Day 13, *Code Execution Sandbox: Run Untrusted Agent Code Safely*):** Runs code written by an AI text model inside an isolated, **air-gapped sandbox** that still preserves stateful memory across conversation turns, preventing exfiltration while maintaining multi-step coding utility.
 - **Worktree and container isolation (S2 Day 27, *Scion: an open testbed for agent orchestration*):** Isolates multi-agent runs inside dedicated git worktrees and containers so concurrent agents cannot corrupt shared host filesystems.
 - **Cloud sandbox execution (S4 Day 01):** Persistent cloud Agent Sandbox executes planned subagent code away from the user's local machine.
 
-### 2.2 Resisting Indirect Prompt Injection & Auditing Data Flow
+### Resisting Indirect Prompt Injection & Auditing Data Flow
 - **Untrusted external files (S4 Day 04, `06:00` *Prompt injection and enforced permissions*):** External files are treated strictly as untrusted data. Tool permissions, credential isolation, and human-approval pauses for sensitive actions are enforced in harness software rather than prompt instructions.
 - **Privacy & data-flow auditing (S4 Day 04, `06:54` *Privacy: where tool output and memory actually go*):** Production harnesses explicitly audit where tool outputs, session transcripts, and distilled long-term memories are sent (hosted models, session stores, memory banks).
 
 ---
 
-## 3. The Hardened Enterprise Governance Stack (Season 3)
+## The Hardened Enterprise Governance Stack (Season 3)
 
 Season 3 expands single-harness sandboxing into a full multi-layer enterprise governance architecture:
 
-### 3.1 Threat Modeling, Maturity, and Cryptographic Identity
+### Threat Modeling, Maturity, and Cryptographic Identity
 - **Threat modeling (S3 Day 02, *Agent Security: Threat Modeling with SAIF*):** Maps agent architectures against Google's Secure AI Framework (SAIF) to identify prompt injection vectors, rogue tool actions, and sensitive data disclosure.
 - **Staged maturity (S3 Day 04, *Governance Maturity Model: Progressive Trust for Agents*):** Scores an agent estate across five governance layers—from Foundation to Continuous Alignment—into a staged 90-day roadmap.
 - **Per-agent identity & least-privilege delegation (S3 Days 05–07; S2 Day 26):**
@@ -49,14 +49,14 @@ Season 3 expands single-harness sandboxing into a full multi-layer enterprise go
   - **On-behalf-of delegation (S3 Day 06; S2 Day 26):** Propagates end-user identity via OAuth consent so the agent only sees records the signed-in user is authorized to see.
   - **Offline delegation (S3 Day 07):** Runs unattended background jobs using scoped offline refresh tokens in Agent Identity Auth Manager or Cloud Secret Manager without super-admin rights.
 
-### 3.2 Gateway Policy Enforcement, Blast-Radius Containment, and Firewalls
+### Gateway Policy Enforcement, Blast-Radius Containment, and Firewalls
 - **Agent Policies & Gateway deny rules (S3 Day 08):** Enforces network-level IAM access policies and explicit tool deny rules through **Agent Gateway** to block destructive actions.
 - **Principal Access Boundaries (S3 Day 09):** Contains cross-project blast radius by blocking agents from accessing resources outside their boundary even when broader folder IAM would otherwise allow it.
 - **Model Armor & PII Redaction (S2 Day 23; S3 Days 10–11):** **Model Armor** acts as an AI security firewall at the gateway to inspect and block prompt injections (including indirect injections hidden inside pull request diffs), jailbreaks, and data leakage; **Sensitive Data Protection** (S3 Day 11) redacts PII into safe placeholders before text enters the model context window or logs.
 - **Semantic policy & payment mandates (S3 Days 12, 16; S2 Day 14):** Agent Gateway evaluates plain-English semantic policies on every tool call (S3 Day 12); financial and commerce actions require explicit human-in-the-loop approval breakpoints (S2 Day 14) or AP2 mandates verifying the exact approved cart (S3 Day 16).
 - **Zero-trust egress & hub/mesh topologies (S3 Days 20–21):** Pairs **Agent Gateway** with **Apigee** to stop runaway agent loops and enforce zero-trust backend egress (S3 Day 20), scaling across lines of business via centralized hub-and-spoke gateways, federated regional registries, and two-tier SPIFFE access policies (S3 Day 21).
 
-### 3.3 Supply-Chain Scanning, Memory Scoping, Perimeters, and Kill-Switches
+### Supply-Chain Scanning, Memory Scoping, Perimeters, and Kill-Switches
 - **CI/CD Skill Scanning (S3 Day 14):** Scans `SKILL.md` modules in CI/CD to block hidden prompt injections and exfiltration before publishing to Agent Registry.
 - **Scoped Agent Memory (S3 Day 15):** Prevents cross-customer, cross-department, and cross-region memory leaks using Memory Bank scopes and Cloud IAM Conditions.
 - **Compliance Perimeters (S3 Day 27):** Enforces **VPC-SC**, **CMEK**, and **Data Residency** boundaries.
@@ -64,7 +64,7 @@ Season 3 expands single-harness sandboxing into a full multi-layer enterprise go
 
 ---
 
-## 4. Evidence Boundaries & Open Tensions
+## Evidence Boundaries & Open Tensions
 
 1. **Inspection scope:** Grounded in complete reads of `raw-digests/s4-day04.md` and `raw-digests/s4-day01.md`, plus complete index reads of `seasons/season-1-index.md`, `seasons/season-2-index.md`, and `seasons/season-3-index.md`.
 2. **Usability vs. friction tradeoff:** Strict sandboxes, air-gapped networks, OAuth consent prompts, and human-approval pauses add operational latency and developer setup cost; overly coarse deny rules can stall legitimate workflows, pushing users to bypass governance.

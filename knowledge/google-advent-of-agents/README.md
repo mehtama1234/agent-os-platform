@@ -2,14 +2,14 @@
 
 Curated first-principles knowledge pack for **Google Advent of Agents** (`https://adventofagents.com/`), spanning **Seasons 1–4 (91 published days)** and anchored on **Season 4 Day 04: "AI harnesses and production agents"** (`https://adventofagents.com/2026/12/04`), pinned with SHA-256 provenance and mapped directly onto the **4-Plane `agent-os-platform` Substrate**.
 
-## 1. Pinned Primary Corpus (Seasons 1–4 · 91 Published Days)
+## Pinned Primary Corpus (Seasons 1–4 · 91 Published Days)
 
 - **Season 1 — December 2025 (Winter Holiday Edition, 25 days)** in `seasons/season-1-index.md`: ADK fundamentals, compiled context views (`Big Context != Better Memory`), Google Managed MCP, Interactions API, A2A & A2UI, A2A Extensions, durable execution (Restate), and security guardrails (*"Prompt Engineering is not a Security Strategy"*).
 - **Season 2 — March 2026 (Spring Cherry Blossom Edition, 31 days)** in `seasons/season-2-index.md`: Progressive-disclosure `SKILL.md` modules, multi-agent workflow patterns (Sequential, Coordinator, Parallel Fan-Out, Hierarchical, Generator-Critic, Iterative Refinement, HITL), 6 Agent Protocols (`MCP`, `A2A`, `UCP`, `AP2`, `A2UI`, `AG-UI`), ADK trajectory/rubric evaluation, Model Armor, Scion worktree orchestration, and OpenTelemetry hierarchical tracing.
 - **Season 3 — October 2026 (Autumn / Halloween Governance Edition, 31 days)** in `seasons/season-3-index.md`: SAIF threat modeling, SPIFFE cryptographic identity, user/offline token delegation, Agent Policies & Principal Access Boundaries, air-gapped code execution sandboxes, CI/CD skill scanning, scoped Memory Bank isolation, Agent Registry & dynamic MCP governance, Agent Gateway vs. Apigee, CodeMender, self-evolving agent kill-switches, VPC-SC/CMEK, deterministic dynamic model routing, and WebMCP.
 - **Season 4 — December 2026 (Getting Work Done with Gemini, 4 published days)** in `seasons/season-4-index.md` and `raw-digests/s4-day01.md`–`s4-day04.md`: Anchored on **Day 04 ("AI harnesses and production agents")** — the 4-pillar harness architecture (context & memory, tools & graph flow, sandboxed runtime & code-enforced security, and 3-tier evaluation) plus companion deep-dives on harness engineering, ADK design patterns, the 3-tier testing pyramid, and anti-slop Software Factories.
 
-## 2. Eight Thematic Modules & Fundamental Limits
+## Eight Thematic Modules & Fundamental Limits
 
 | Module | Season Anchors | Core Topics | Fundamental Limit | Verification Lab |
 | :--- | :--- | :--- | :--- | :--- |
@@ -22,7 +22,7 @@ Curated first-principles knowledge pack for **Google Advent of Agents** (`https:
 | **7. Three-Tier Evaluation Pyramid** | S4 D04, S2 D22, S3 D30 | Deterministic code/trajectory checks + evidence-grounded model judge + targeted human UX review | `incentive_or_proxy_gap` | `labs/lab07_three_tier_eval_pyramid_cost_recall.py` |
 | **8. Software Factory Anti-Slop Gate** | S4 D04 (Factory), S3 D25–D26 | Immutable test cages, minimal-diff caps, spec-traceable PR proof bundles, kill-switches | `incentive_or_proxy_gap` | `labs/lab08_software_factory_slop_gate.py` |
 
-## 3. Eight Deterministic Zero-GPU Python Verification Labs
+## Eight Deterministic Zero-GPU Python Verification Labs
 
 All 8 labs live in `labs/`, use pure Python standard library with fixed random seeds, require zero GPU, and expose `simulate() -> dict` returning `{"lab_id", "topic", "fundamental_limit", "metrics", "takeaway"}`.
 
@@ -43,7 +43,7 @@ python3 knowledge/google-advent-of-agents/labs/run_all_labs.py
 | `aoa_lab07` | The 3-Tier Eval Pyramid reaches `96.3%` total defect recall (`84.4%` on subtle UX flaws) vs. `61.0%` (code-only) and `68.0%` (model-judge-only), while cutting evaluation cost by `88.2%` vs. full human review (`$317.73` vs. `$2700.00`). |
 | `aoa_lab08` | Combining an immutable test cage, minimal-diff cap, and proof-bundle check cuts factory slop/regression escape from `92.0%` (naive CI) to `0.9%`, catching `100.0%` of test-tampering PRs while preserving `100.0%` valid PR throughput. |
 
-## 4. Investigation Radar (`analysis/survey/topics-to-investigate.md`)
+## Investigation Radar (`analysis/survey/topics-to-investigate.md`)
 
 Open research questions, production gaps, and follow-up engineering spikes surfaced across Seasons 1–4 are tracked in **`analysis/survey/topics-to-investigate.md`**, covering:
 - **Durable Law vs. Temporary Harness Patch classification** across ADK graph workflows, progressive `SKILL.md` routing, WebMCP browser contracts, and Model Armor.
@@ -51,7 +51,7 @@ Open research questions, production gaps, and follow-up engineering spikes surfa
 - **Zero-trust execution boundaries** (sandboxed code execution, Memory Bank IAM scoping, and CI/CD skill scanning against indirect prompt injection).
 - **Anti-slop software factory governance** (immutable test cages, proof bundles, and kill-switch rollback criteria for self-evolving agents).
 
-## 5. Direct Mapping onto `agent-os-platform` Planes 1–4
+## Direct Mapping onto `agent-os-platform` Planes 1–4
 
 - **Plane 1 · Execution, Context & Security Plane (`boundary_constraint` / `waiting_or_movement`)**:
   - Code-enforced air-gapped sandboxes, synthetic test fixtures, deterministic tool allowlists, and SPIFFE-scoped runtime boundaries (`lab06`).

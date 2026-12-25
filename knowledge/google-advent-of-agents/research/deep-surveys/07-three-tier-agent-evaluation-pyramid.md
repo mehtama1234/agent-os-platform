@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Executive Synthesis: Closing the Proxy Gap in Agent Evaluation
+## Closing the Proxy Gap in Agent Evaluation
 
 Evaluating an AI agent is fundamentally harder than unit-testing a deterministic function because an agent combines **objective state transitions** (did it call the right tool and export a valid file?), **open-ended reasoning and communication** (was the explanation grounded and clear?), and **real-world user experience** (does the workflow feel trustworthy and coherent to a human?).
 
@@ -21,7 +21,7 @@ In **S4 Day 04 (*AI harnesses and production agents*)**, **S2 Day 22 (*ADK Evalu
 
 ---
 
-## 2. The Three-Tier Evaluation Pyramid
+## The Three-Tier Evaluation Pyramid
 
 From **S4 Day 04** (chapters `07:25`, `08:00`, `08:37`, Agent Action Patterns, and companion video *How to Evaluate Agents in Practice (3-Tier Testing Pyramid)* by Annie Wang, 11m):
 
@@ -39,7 +39,7 @@ From **S4 Day 04** (chapters `07:25`, `08:00`, `08:37`, Agent Action Patterns, a
 
 ---
 
-## 3. Observability, Cost-Quality Pairing, and Live Production Alignment
+## Observability, Cost-Quality Pairing, and Live Production Alignment
 
 Evaluation does not end at pre-merge CI. Seasons 2 and 3 extend the three-tier pyramid into production operations:
 
@@ -52,7 +52,7 @@ Evaluation does not end at pre-merge CI. Seasons 2 and 3 extend the three-tier p
 
 ---
 
-## 4. Evidence Boundaries & Open Tensions
+## Evidence Boundaries & Open Tensions
 
 1. **Inspection scope:** Grounded in a complete read of `raw-digests/s4-day04.md` and complete index reads of `seasons/season-2-index.md` and `seasons/season-3-index.md`. The linked 11-minute companion video (*How to Evaluate Agents in Practice (3-Tier Testing Pyramid)*) and external Gemini platform documentation were not downloaded or transcribed locally; only claims explicitly present in `s4-day04.md` and the season indices are asserted here.
 2. **Judge calibration risk:** Even evidence-grounded AI text model grader rubrics can suffer from judge bias, verbosity preference, or stale golden datasets if human review (Tier 3) is skipped over time.

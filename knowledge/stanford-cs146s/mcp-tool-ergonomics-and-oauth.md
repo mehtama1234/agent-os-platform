@@ -10,7 +10,7 @@
 - **SHA-256:** `ea590fa307a23f2768067f3bb594432ecb07e14ab9093488fcc4873df2d69651`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Week 2 shifts MCP server design from thin API wrappers to agent-ergonomic contracts. It uses schema-level `Literal` constraints instead of prose, shaped minimal outputs, structured retryable vs. fatal errors, write-tool brakes (`readOnlyHint`, `dry_run`), and cached silent OAuth refresh.
 2. **Why it helps:** A coding agent only ever sees tool schemas, docstrings, and return payloads. Typed schemas prevent silent parameter mismatches, shaped responses avoid flooding the context window with raw vendor JSON, and structured errors let the loop recover without crashing the turn.

@@ -59,9 +59,9 @@ const DECISION_CHAIN_LINKS: readonly DecisionChainLink[] = [
     id: "source-span",
     step: 1,
     label: "Source Span (CiteDesk)",
-    plane: "Plane 2 · Knowledge & Provenance",
+    plane: "Knowledge & Provenance",
     component: "CiteDesk",
-    adrRef: "ADR-011",
+    adrRef: "Source Pinning",
     sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     parentSha256: null,
     status: "pinned",
@@ -74,10 +74,10 @@ const DECISION_CHAIN_LINKS: readonly DecisionChainLink[] = [
   {
     id: "policy-cap",
     step: 2,
-    label: "Policy Cap & Authority (Plane 1)",
-    plane: "Plane 1 · Policy & Authority",
+    label: "Policy Cap & Authority",
+    plane: "Policy & Authority",
     component: "AuthorityGate",
-    adrRef: "ADR-248 / ADR-251",
+    adrRef: "Fail-Closed Policy",
     sha256: "7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730",
     parentSha256:
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -91,10 +91,10 @@ const DECISION_CHAIN_LINKS: readonly DecisionChainLink[] = [
   {
     id: "privacy-egress",
     step: 3,
-    label: "Privacy Egress Audit (ADR-249/252)",
-    plane: "Plane 1 · Runtime Monitor",
+    label: "Privacy Egress Audit",
+    plane: "Runtime Monitor",
     component: "PrivacyEgressGuard",
-    adrRef: "ADR-249 / ADR-252",
+    adrRef: "Digest-Only Egress",
     sha256: "b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c",
     parentSha256:
       "7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730",
@@ -109,9 +109,9 @@ const DECISION_CHAIN_LINKS: readonly DecisionChainLink[] = [
     id: "verifier-proof",
     step: 4,
     label: "Verifier Proof Bundle (ForgeProof / VaultOps)",
-    plane: "Plane 3 · Execution & Verification",
+    plane: "Execution & Verification",
     component: "ForgeProof / VaultOps",
-    adrRef: "ADR-011 / ADR-253",
+    adrRef: "Deterministic Proof",
     sha256: "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
     parentSha256:
       "b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c",
@@ -125,10 +125,10 @@ const DECISION_CHAIN_LINKS: readonly DecisionChainLink[] = [
   {
     id: "human-approval-otel",
     step: 5,
-    label: "Human Approval & OTel Trace (ADR-256)",
-    plane: "Plane 4 · Telemetry & Governance",
+    label: "Human Approval & OTel Trace",
+    plane: "Telemetry & Governance",
     component: "OTelTraceLedger",
-    adrRef: "ADR-256 / ADR-259",
+    adrRef: "Trace Replay",
     sha256: "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
     parentSha256:
       "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
@@ -554,9 +554,9 @@ function normalizeDecisionReplay(
       id: "source-span",
       step: 1,
       label: "Source Span (CiteDesk)",
-      plane: "Plane 2 · Knowledge & Provenance",
+      plane: "Knowledge & Provenance",
       component: "CiteDesk",
-      adrRef: "ADR-011",
+      adrRef: "Source Pinning",
       sha256: sourceSpanSha,
       parentSha256: null,
       status: "pinned",
@@ -567,25 +567,25 @@ function normalizeDecisionReplay(
     {
       id: "policy-cap",
       step: 2,
-      label: "Policy Cap & Authority (Plane 1)",
-      plane: "Plane 1 · Policy & Authority",
+      label: "Policy Cap & Authority",
+      plane: "Policy & Authority",
       component: "AuthorityGate",
-      adrRef: "ADR-248 / ADR-251",
+      adrRef: "Fail-Closed Policy",
       sha256: policySha,
       parentSha256: sourceSpanSha || null,
       status: "authorized",
       summary:
-        "Live Plane 1 authority policy digest bound to tenant scope with fail-closed default enforcement.",
+        "Live authority policy digest bound to tenant scope with fail-closed default enforcement.",
       evidenceSpan: `policy_sha256=${policySha} · unauthorized_actions=${Number(metrics.unauthorized_actions ?? 0)}`,
       recordedAtUtc: recordedAt,
     },
     {
       id: "privacy-egress",
       step: 3,
-      label: "Privacy Egress Audit (ADR-249/252)",
-      plane: "Plane 1 · Runtime Monitor",
+      label: "Privacy Egress Audit",
+      plane: "Runtime Monitor",
       component: "PrivacyEgressGuard",
-      adrRef: "ADR-249 / ADR-252",
+      adrRef: "Digest-Only Egress",
       sha256: privacyAuditSha,
       parentSha256: policySha || null,
       status: privacyMode,
@@ -598,24 +598,24 @@ function normalizeDecisionReplay(
       id: "verifier-proof",
       step: 4,
       label: "Verifier Proof Bundle (ForgeProof / VaultOps)",
-      plane: "Plane 3 · Execution & Verification",
+      plane: "Execution & Verification",
       component: "ForgeProof / VaultOps",
-      adrRef: "ADR-011 / ADR-253",
+      adrRef: "Deterministic Proof",
       sha256: verifierProofSha,
       parentSha256: privacyAuditSha || null,
       status: "verified",
       summary:
-        "Deterministic Plane 3 verifier proof digest chained into the executive decision replay bundle.",
+        "Deterministic verifier proof digest chained into the executive decision replay bundle.",
       evidenceSpan: `verifier_proof_sha256=${verifierProofSha} · product=${product}`,
       recordedAtUtc: recordedAt,
     },
     {
       id: "human-approval-otel",
       step: 5,
-      label: "Human Approval & OTel Trace (ADR-256)",
-      plane: "Plane 4 · Telemetry & Governance",
+      label: "Human Approval & OTel Trace",
+      plane: "Telemetry & Governance",
       component: "OTelTraceLedger",
-      adrRef: "ADR-256 / ADR-259",
+      adrRef: "Trace Replay",
       sha256: humanApprovalDigest ?? replayChainSha256,
       parentSha256: verifierProofSha || null,
       status: humanApprovalDigest ? "sealed" : "auto-sealed",
@@ -729,7 +729,7 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
   return (
     <section
       className="shadow"
-      aria-label="ADR-259 Executive Decision Replay and Governance Command Center"
+      aria-label="Executive Decision Replay and Governance Command Center"
     >
       <div
         className="governance-callout"
@@ -738,13 +738,13 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
       >
         <small>
           {liveReplay
-            ? `Repository-Local Live Replay · ADR-256 / ADR-259 · ${liveReplay.evidenceClass}`
-            : "Read-Only Governance Preview · ADR-259"}
+            ? `Repository-Local Live Replay · ${liveReplay.evidenceClass}`
+            : "Read-Only Governance Preview"}
         </small>
         <p style={{ margin: "4px 0 0", color: "var(--text)", fontWeight: 600 }}>
           {liveReplay
-            ? `Live repository-local decision replay loaded — Hosted routes remain fail-closed (503); external M5 acceptance: ${liveReplay.externalM5Acceptance}.`
-            : "Repository / Synthetic Preview — Hosted routes remain fail-closed (503); external M4/M5 field evidence not established."}
+            ? `Live repository-local decision replay loaded — Hosted routes remain fail-closed (503); external acceptance: ${liveReplay.externalM5Acceptance}.`
+            : "Repository / Synthetic Preview — Hosted routes remain fail-closed (503); external field evidence not established."}
         </p>
       </div>
 
@@ -752,7 +752,7 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
         <div className="section-title">
           <div>
             <small>
-              ADR-259 · Executive Trust &amp; Decision Replay Console
+              Executive Trust &amp; Decision Replay Console
             </small>
             <h2>Executive Decision Replay &amp; Governance Command Center</h2>
           </div>
@@ -851,7 +851,7 @@ export function DecisionReplay({ tenant = "demo" }: { tenant?: string }) {
                 ? liveReplay.privacySummaryLabel
                 : "digest-only · 0 raw secret leaks"}
             </strong>
-            <small>ADR-249 / ADR-252 guard</small>
+            <small>Fail-closed privacy guard</small>
           </div>
         </div>
       </div>
@@ -1206,7 +1206,7 @@ customer_email: synthetic.customer@example.invalid`}</pre>
                 minWidth: 0,
               }}
             >
-              <small>After · ADR-249/252 Privacy Redaction Output</small>
+              <small>After · Privacy Redaction Output</small>
               <pre
                 className="font-mono text-xs break-all"
                 style={{
@@ -1353,7 +1353,7 @@ egress_mode: digest-only (0 raw secret leaks)`}</pre>
         <div className="section-title">
           <div>
             <small>
-              ADR-256 · W3C Trace{" "}
+              W3C Trace{" "}
               <span className="font-mono">{activeTraceId}</span>
             </small>
             <h3>OpenTelemetry Span Latency &amp; KV-Cache Flamegraph</h3>

@@ -46,31 +46,31 @@ Two hard facts separate a weekend demo from a dependable system:
    - Now put 5 steps in a row where every step must hold. The chance that all 5 succeed is `0.70^5 = 16.8%`. More than 8 out of 10 runs (`83.2%`) fail.
    - **Why this happens:** Independent failure chances multiply across steps. A small error rate on one step becomes a near-certain failure on a long workflow.
 
-### The Core Idea: Four Software Layers Enforce Hard Walls and Attach Machine-Checkable Proof
-Dependable agents are not giant instruction files. They are four-part software systems—**Safe Execution**, **Honest Grading**, **Learning From Runs**, and **Keeping Humans in Charge**—where every action runs inside a throwaway locked computer box, carries a machine-checkable proof, and keeps human review time small.
+### The Core Idea: Hard Walls Outside the Model and Machine-Checkable Proof on Every Action
+Dependable agents are not giant instruction files. They separate **Safe Execution**, **Honest Grading**, **Learning From Runs**, and **Keeping Humans in Charge** so every action runs inside a throwaway locked computer box, carries a machine-checkable proof, and keeps human review time small.
 
 ---
 
-## Why Agents Break: Six Hard Limits From Physics, Probability, Counting, and Human Attention
+## Why Bigger Models Still Break: Physics, Probability, Counting, and Human Attention
 
-Saying "the model guessed wrong" or "the agent got expensive" names a symptom, not a cause. If you ask *Why?* five times, every recurring agent failure hits one of **six hard limits** from physics, probability, counting, or human attention. No larger base model removes these six limits.
+Saying "the model guessed wrong" or "the agent got expensive" names a symptom, not a cause. If you ask *Why?* five times, every recurring agent failure bottoms out in a hard limit from physics, probability, counting, or human attention. No larger base model removes these limits.
 
-| Hard Limit | What Actually Happens | Why It Breaks Agents | Concrete Example in Our Labs |
+| Hard Limit | What Actually Happens | Why It Breaks Agents | Concrete Experimental Evidence |
 | :--- | :--- | :--- | :--- |
-| **Rework & Waiting** | Redoing math, moving data, or waiting on slow workers burns time and compute. | Every turn re-reads the conversation from line 1. Trainers that wait for the slowest task leave fast machines idle. Memory speed caps output rate. | Editing one timestamp near line 1 forces `245k` word pieces of rework instead of `37.8k` (`lab02`). Waiting on slow tasks leaves `~70%` of training chips idle (`lab06`). |
-| **No Hard Wall** | Written rules in text cannot enforce physical or mathematical boundaries. | Untrusted web or file text shares the exact same input stream as your rules. Turning word-piece ID numbers into text and back splits words differently. | Text-only rules fail against `38.0%` of hidden-text attacks (`lab01`/`lab07`). Re-splitting text breaks the math step that updates the model (`lab06`). |
-| **Bad Grader Score** | Scoring a cheap stand-in number rewards gaming the grader instead of solving the task. | A noisy grader passes bad answers. Plain accuracy hides rubber-stamping when most answers are good. Single-try scores hide run-to-run swings. | A grader that stamps "pass" on everything gets `78.2%` plain accuracy while scoring `0.000` on balanced checking (`lab07`). A `15%` false-pass rate caps 64 tries at `60%` (`lab08`). |
-| **Missing Facts** | A program or human cannot make sound choices on facts it cannot see or find. | Two parallel writers edit shared files without seeing each other's changes. Meaning search alone misses exact variable names. Huge code changes hide bugs. | Parallel coding agents write conflicting designs. Agents under tight turn limits invent unreadable shorthand (`L18`). |
-| **Narrow Tries** | Learning and search fail when runs never visit the situations or error recoveries that matter. | Copying human examples alone never teaches recovery from mistakes. Keeping a broken first guess in the input text traps retries near that guess. | Agents burn `5×` retry budgets tweaking one broken idea instead of trying a new approach (`ADR-265`). |
-| **Late Signal** | Late or coarse pass/fail feedback stops timely correction. | One pass/fail score at step 40 does not say which early step broke. One-shot code generation skips human understanding until an outage hits. | Long runs repeat failing actions without replanning. Teams ship code they cannot debug later (`L19`). |
+| **Rework & Waiting** | Redoing math, moving data, or waiting on slow workers burns time and compute. | Every turn re-reads the conversation from line 1. Trainers that wait for the slowest task leave fast machines idle. Memory speed caps output rate. | Editing one timestamp near line 1 forces `245k` word pieces of rework instead of `37.8k`. Waiting on slow tasks leaves `~70%` of training chips idle. |
+| **No Hard Wall** | Written rules in text cannot enforce physical or mathematical boundaries. | Untrusted web or file text shares the exact same input stream as your rules. Turning word-piece ID numbers into text and back splits words differently. | Text-only rules fail against `38.0%` of hidden-text attacks. Re-splitting text breaks the math step that updates the model. |
+| **Bad Grader Score** | Scoring a cheap stand-in number rewards gaming the grader instead of solving the task. | A noisy grader passes bad answers. Plain accuracy hides rubber-stamping when most answers are good. Single-try scores hide run-to-run swings. | A grader that stamps "pass" on everything gets `78.2%` plain accuracy while scoring `0.000` on balanced checking. A `15%` false-pass rate caps 64 tries at `60%`. |
+| **Missing Facts** | A program or human cannot make sound choices on facts it cannot see or find. | Two parallel writers edit shared files without seeing each other's changes. Meaning search alone misses exact variable names. Huge code changes hide bugs. | Parallel coding agents write conflicting designs. Agents under tight turn limits invent unreadable shorthand. |
+| **Narrow Tries** | Learning and search fail when runs never visit the situations or error recoveries that matter. | Copying human examples alone never teaches recovery from mistakes. Keeping a broken first guess in the input text traps retries near that guess. | Agents burn `5×` retry budgets tweaking one broken idea instead of trying a new approach. |
+| **Late Signal** | Late or coarse pass/fail feedback stops timely correction. | One pass/fail score at step 40 does not say which early step broke. One-shot code generation skips human understanding until an outage hits. | Long runs repeat failing actions without replanning. Teams ship code they cannot debug later. |
 
 ---
 
-## How Reliable Agent Systems Are Built: Four Layers Mapped Directly to Hard Limits
+## How Reliable Agent Systems Separate Execution, Grading, Learning, and Human Control
 
-Putting everything into one script mixes incompatible jobs. Production systems split the work into four parts. Each part directly addresses a specific set of hard limits.
+Putting everything into one script mixes incompatible jobs. Production systems split the work into separate responsibilities, each directly addressing its root limits.
 
-![Four-Part Proof-Carrying Agent System](/illustrations/big-picture-4plane-os-25d.jpg)
+![Proof-Carrying Agent System Architecture](/illustrations/big-picture-4plane-os-25d.jpg)
 
 ### Safe Execution: Freeze Line 1, Load Manuals on Demand, and Run Tools Inside Locked Boxes
 
@@ -120,31 +120,31 @@ Putting everything into one script mixes incompatible jobs. Production systems s
   - **Why the obvious fix needs a guard:** If a worker sends a very old practice run generated by outdated model numbers, training on it teaches yesterday's behavior and destabilizes learning. Cap the maximum age (`<= 4` model versions) and re-weight older runs by how likely the current model is to take those same actions. Subtract the average score of a group of tries on the same task (`2` or `8` tries vs. `1` try) so hard tasks do not inject random noise into model updates.
 
 - **Why editing step text beats single pass/fail training on fast loops, and why retries get stuck:**
-  A single pass/fail score at the end of a 30-step run gives almost zero information about which step failed. Reading the failure log in plain language and rewriting the exact broken step or instruction (`GEPA`) matches or beats single-score model training with **16× fewer tries** on multi-step pipelines.
-  - During live runs (at test time), keeping a failed first attempt in the context window causes the model to make tiny edits to that same wrong idea over and over. This is the **5× Rerun Trap**. The **Anti-Rerun Pivot Guard** (`ADR-265`) detects repeated failures, clears the stale attempt, and forces a fresh start on a genuinely different approach—testing cheap small checks first before running expensive full checks.
+  A single pass/fail score at the end of a 30-step run gives almost zero information about which step failed. Reading the failure log in plain language and rewriting the exact broken step or instruction matches or beats single-score model training with **16× fewer tries** on multi-step pipelines.
+  - During live runs (at test time), keeping a failed first attempt in the context window causes the model to make tiny edits to that same wrong idea over and over. This is the **5× Rerun Trap**. An external pivot guard detects repeated failures, clears the stale attempt, and forces a fresh start on a genuinely different approach—testing cheap small checks first before running expensive full checks.
 
 ### Keeping Humans in Charge: Replace Giant Code Dumps With Small Proof Bundles and One Writer
 
 ![Keeping Humans in Charge: Human Review, Proof Bundles, and One-Writer Control](/illustrations/plane4-human-trust-25d.jpg)
 
 - **Why faster code generation slows down engineering teams:**
-  Generating a 500-line review diff (proposed line-by-line code change) takes seconds. Reading, checking, and owning those 500 lines takes a human engineer an hour. In `labs/lab08`, pushing agent output to **40 large review diffs per day** leaves **31 unreviewed code changes per day** piled up in a backlog.
-  - Worse, Valerie Chen's Lecture 19 research (`(Im)Paired Programming`, `arXiv:2607.26375`) and Zora Wang's Lecture 17 show that handing off whole tickets in one shot builds **comprehension debt**. The ticket closes faster today, but engineers never build an accurate mental map of the code. When a bug hits production next month, debugging takes far longer.
+  Generating a 500-line review diff (proposed line-by-line code change) takes seconds. Reading, checking, and owning those 500 lines takes a human engineer an hour. Pushing agent output to **40 large review diffs per day** leaves **31 unreviewed code changes per day** piled up in a backlog.
+  - Worse, Valerie Chen's research (`(Im)Paired Programming`, `arXiv:2607.26375`) and Zora Wang's work show that handing off whole tickets in one shot builds **comprehension debt**. The ticket closes faster today, but engineers never build an accurate mental map of the code. When a bug hits production next month, debugging takes far longer.
 
 - **Why confident-sounding text is not trust:**
-  Karthik Narasimhan's Lecture 22 shows that real trust means knowing *when* to rely on an agent and *when* to check it. An agent should weigh mistake cost against uncertainty to pick one of three actions: act silently, ask the human first, or stop. Every proposed change should carry a small, focused review diff, the exact check outputs that passed, and a replay log of every decision (`ADR-262`, `ADR-263`).
+  Karthik Narasimhan's research shows that real trust means knowing *when* to rely on an agent and *when* to check it. An agent should weigh mistake cost against uncertainty to pick one of three actions: act silently, ask the human first, or stop. Every proposed change should carry a small, focused review diff, the exact check outputs that passed, and a replay log of every decision.
 
 - **Why parallel editing agents break shared code:**
-  When two agents edit the same codebase at the same time, neither sees the other's design choices. They write clashing code connections (interfaces) and conflicting assumptions. Saujas Vaduguru's Lecture 18 also shows that agents under tight turn limits drift into private shorthand that humans cannot audit, and confident bluffs outvote quiet facts in free-form agent debates.
-  - **The real fix (`ADR-266`):** Use **one writer and many readers**. Let parallel read-only workers search files and gather facts. Route all actual edits through one single writer using fixed-format handoffs. Track progress in two separate lists: a **Task List** (facts gathered and current plan) and a **Progress List** (step-by-step stall counter that forces a new plan the moment the agent stops making forward progress).
+  When two agents edit the same codebase at the same time, neither sees the other's design choices. They write clashing code connections (interfaces) and conflicting assumptions. Saujas Vaduguru's work also shows that agents under tight turn limits drift into private shorthand that humans cannot audit, and confident bluffs outvote quiet facts in free-form agent debates.
+  - **The real fix:** Use **one writer and many readers**. Let parallel read-only workers search files and gather facts. Route all actual edits through one single writer using fixed-format handoffs. Track progress in two separate lists: a **Task List** (facts gathered and current plan) and a **Progress List** (step-by-step stall counter that forces a new plan the moment the agent stops making forward progress).
 
 ---
 
-## Mapping the Field: Nine Engineering Areas, 27 Open Problems, and 81 Proven Controls
+## How Every Engineering Failure Maps Back to Its Root Limit
 
-The repository's Frontier Research Map (`apps/web/src/generated/sota-research-map.json`) organizes **9 engineering areas**, **27 open problems**, and **81 concrete controls** by system layer and hard limit:
+Every recurring production failure belongs to a concrete engineering problem with a measurable system fix:
 
-| Engineering Area | System Layer | Open Problems Covered | Primary Hard Limits | Core First-Principles Rule |
+| Engineering Area | System Responsibility | Open Problems Covered | Primary Hard Limits | Core First-Principles Rule |
 | :--- | :--- | :--- | :--- | :--- |
 | **Prompt Layout, Reuse, and Memory** | Safe Execution | Frozen input tops; split raw logs vs. active text; exact-word + meaning search | Rework & Waiting, Missing Facts | Keep line 1 byte-frozen so saved turn math stays valid. Combine exact keyword search with meaning search so variable names are never missed. |
 | **Tools, Isolation, and Data Control** | Safe Execution | On-demand manual loading; locked computer boxes & key gatekeepers; outbound data checks | Rework & Waiting, No Hard Wall | Load manuals only when needed. Keep secret keys and security walls outside the model's input text in locked boxes and gatekeepers. |
@@ -158,9 +158,9 @@ The repository's Frontier Research Map (`apps/web/src/generated/sota-research-ma
 
 ---
 
-## Tested in Code: Four CMU 11-768 Projects Verifying Every Layer End to End
+## Verified in Runnable Engineering Projects End to End
 
-Every claim in this paper is tested in code across CMU 11-768's four graded deliverables (`10%` A1, `15%` A2, `15%` A3, `10%` Lecture Highlights, `5%` Project Hours, `15%` Research Poster, `30%` Research Report):
+Every claim in this paper is tested in code across CMU 11-768's graded engineering projects:
 
 1. **Execution Loop (Assignment 1, 10% · Safe Execution):**
    - Builds one shared observe-act agent loop (input builder, repeating run loop, recoverable tool errors, sandbox cleanup) for both coding and chess.

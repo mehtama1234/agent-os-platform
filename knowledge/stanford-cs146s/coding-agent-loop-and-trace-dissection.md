@@ -10,7 +10,7 @@
 - **SHA-256:** `690229137e566f4bd81ee591c71711ca6a965a089a2a5eb518d6a030d47e0ff8`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** CS146S Fall 2026 replaced introductory prompting lectures with a 200-line coding agent loop. In Week 1, students use a reverse proxy (`mitmweb`) to capture live `POST /v1/messages` traffic from Claude Code. They directly dissect system prompts, mid-turn `<system-reminder>` injections, tool lists, and recovery turns.
 2. **Why it helps:** Reading the exact JSON payloads sent over the wire separates model behavior from harness scaffolding. It exposes reminder injections, tool descriptions acting as guardrails, and task-state replay. Developers can then fix the actual control loop instead of guessing at hidden behavior.

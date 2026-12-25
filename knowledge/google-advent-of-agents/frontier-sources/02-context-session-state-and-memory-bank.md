@@ -9,7 +9,7 @@
   - `knowledge/google-advent-of-agents/seasons/season-3-index.md` (SHA-256: `5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437`, `complete_source_read`) — S3 Day 15 (Agent Memory: Stop Leaks Across Users, Teams & Regions)
 - **Fundamental Limit:** `information`
 
-## 1. Core Thesis from Inspected Sources
+## Core Thesis from Inspected Sources
 
 Across Seasons 1–4, Advent of Agents converges on a strict architectural separation of agent memory by scope and lifetime rather than dumping everything into a single growing prompt window:
 - **Context as a compiled view (S1 Day 08) & Big Context ≠ Better Memory (S1 Day 10):** Long-running sessions suffer from latency and "lost in the middle" degradation; ADK counters this with Context Caching, Context Compaction, and built-in time travel/undo (S1 Day 09).
@@ -20,7 +20,7 @@ Across Seasons 1–4, Advent of Agents converges on a strict architectural separ
 - **Four-layer memory and Dream Mode (S4 Day 01):** Gemini Enterprise extends this into four memory layers—**session** (multi-day tasks), **semantic** (structured knowledge), **procedural** (reusable skills), and **episodic** (past runs)—paired with **Dream Mode**, which distills conversations and user edits (such as diffs on drafted emails) into durable formatting and style preferences.
 - **Multi-tenant memory isolation (S3 Day 15):** Memory Bank scopes combined with Cloud IAM Conditions prevent distilled memories from leaking across customers, departments, and regulatory regions (GDPR).
 
-## 2. Three-Lens Synthesis
+## Three-Lens Synthesis
 
 ### Academia Signal
 Cognitive architectures for AI text model agents distinguish working memory (bounded attention window), episodic logs, semantic stores, and procedural routines. Long-context evaluations consistently show attention dilution ("lost in the middle") when raw transcripts accumulate without selective compilation or structured state extraction.
@@ -31,9 +31,9 @@ Google Cloud ADK and Gemini Enterprise operationalize this taxonomy in software:
 ### Industry Production Signal
 In enterprise deployments, unsegmented memory creates two production failures: (1) stale or noisy conversation history corrupts active task decisions and inflates token latency, and (2) cross-user or cross-region memory retrieval violates tenant isolation and privacy rules (S3 Day 15, S4 Day 04 privacy audit).
 
-## 3. Gap Diagnosis
+## Gap Diagnosis
 Labs and demos highlight automatic personalization (Dream Mode, persistent memory across desktop/mobile/CLI), while production security warns that every persisted memory record is a potential **cross-tenant leak vector** or **stale-preference trap**. Without explicit scope keys, IAM conditions, and clear boundaries between ephemeral scratchpad state and durable distilled memory, personalization degrades into data leakage and unpredictable drift.
 
-## 4. Evidence Boundaries
+## Evidence Boundaries
 - Grounded in `raw-digests/s4-day04.md`, `raw-digests/s4-day01.md`, `raw-digests/s4-day03.md`, and the ingested Season 1–3 index summaries.
 - Exact internal algorithms for Dream Mode distillation and ADK Context Compaction ratios are not published in the ingested markdown digests.

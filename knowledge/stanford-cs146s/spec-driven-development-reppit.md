@@ -10,7 +10,7 @@
 - **SHA-256:** `ec090946609b0712af021874945dc71f841e755cc71cb53e986fec184dfb7667`
 - **Inspection scope:** `selected_sections_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Fall 2026 Week 2 replaces bare-prompt code generation with spec-driven development and the RePPIT loop. Engineers write an explicit short design spec—constraints, non-goals, relevant files, invariants, and verifiable acceptance criteria—before any agent edits code.
 2. **Why it helps:** A bare prompt leaves architectural choices, existing data models, and non-goals underspecified, causing the agent to invent duplicate types or contradictory paths. An executable spec locks boundaries upfront and turns review into checking code against stated invariants.

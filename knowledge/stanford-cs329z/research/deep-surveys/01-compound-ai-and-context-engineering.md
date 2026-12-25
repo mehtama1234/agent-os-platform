@@ -12,25 +12,25 @@
 
 ---
 
-## 1. From Monolithic Models to Compound AI Systems
+## From Monolithic Models to Compound AI Systems
 
 CS329Z opens by framing modern agent engineering as the intersection of **modeling** (pretraining, post-training, prompting, evaluation) and **systems engineering** (tools, APIs, environments, infrastructure) (`lecture01.md` Slide 5). Rather than treating a single forward pass of an AI text model as the entire application, frontier systems are **compound AI systems** (Zaharia et al., BAIR 2024; `lecture01.md` Slide 56): an AI text model coupled with deterministic software components such as retrievers, code interpreters, verifiers, and state stores.
 
-### 1.1 The Agency Spectrum: Workflows vs. Agents
+### The Agency Spectrum: Workflows vs. Agents
 A central design boundary in CS329Z (`lecture01.md` Slide 56; `lecture06.md` Slides 9–12) is **who owns control flow**:
 - **Workflows:** Program code fixes the sequence of steps, branches, and loops (e.g., Agentless, AlphaCode 2 generating up to 1 million candidate programs then filtering and scoring them). Workflows are reproducible, predictable, and best for tasks with repeatable structure.
 - **Agents:** The AI text model dynamically chooses the next step based on environment observations (e.g., SWE-agent, coding agents, customer-support investigators). Agents handle open-ended exploration but introduce compounding errors and non-determinism.
 
 Lecture 6 (`lecture06.md` Slides 14–25) maps Anthropic's five canonical workflow patterns—**Prompt Chaining**, **Routing**, **Parallelization** (sectioning and voting), **Orchestrator-Workers**, and **Evaluator-Optimizer**—and shows how real systems like STORM (`arxiv:2402.14207`) compose these primitives rather than defaulting to unconstrained agent loops.
 
-### 1.2 Interleaving Reasoning and Acting (ReAct)
+### Interleaving Reasoning and Acting (ReAct)
 When an AI text model reasons purely in its own text (Chain-of-Thought), early factual errors propagate unchecked (`lecture01.md` Slides 35–37). **ReAct** (`2210.03629`) interleaves internal reasoning traces (`Think[...]`) with external environment actions (`Act:`) and observations (`Obs:`).
 - On HotpotQA and FEVER, querying a Wikipedia API mid-trajectory grounds intermediate claims and cuts hallucination.
 - On interactive benchmarks (ALFWorld and WebShop), ReAct beats imitation and reinforcement learning baselines by **+34%** and **+10%** absolute success rate with only 1–2 in-context examples.
 
 ---
 
-## 2. Why Long Contexts Still Fail: Attention, Saturation, and Inference Physics
+## Why Long Contexts Still Fail: Attention, Saturation, and Inference Physics
 
 A common engineering misconception is that larger advertised context windows eliminate the need for context curation. CS329Z grounds why raw context expansion runs into hard computational and informational limits:
 
@@ -40,7 +40,7 @@ A common engineering misconception is that larger advertised context windows eli
 
 ---
 
-## 3. Context Engineering: Two Invariants and Five Composable Patterns
+## Context Engineering: Two Invariants and Five Composable Patterns
 
 Lecture 6 (`lecture06.md` Slides 57–75) distills context engineering into two governing invariants:
 1. **Focus the Context:** Keep only what is needed for the immediate step; excess history becomes *context bloat* that distracts attention.
@@ -55,7 +55,7 @@ Five composable patterns enforce these invariants in production agents:
 
 ---
 
-## 4. Production Reliability & Evidence Boundaries
+## Production Reliability & Evidence Boundaries
 
 CS329Z emphasizes that single-run task success is not production reliability (`lecture01.md` Slides 61–64):
 - **Compounding Horizon Error:** Small per-step failure probabilities multiply across long trajectories.

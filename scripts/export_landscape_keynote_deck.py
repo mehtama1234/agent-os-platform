@@ -1167,7 +1167,7 @@ _SVG_VISUAL_BUILDERS: dict[str, Any] = {
     "strategic_playbook": _svg_strategic_playbook,
 }
 
-_SLIDE_HEADING_RE = re.compile(r"^##\s+Slide\s+(\d+):\s*(.+?)\s*$")
+_SLIDE_HEADING_RE = re.compile(r"^##\s+(?:Slide\s+(\d+):\s*)?(.+?)\s*$")
 _META_FIELD_RE = re.compile(
     r"^(?:-\s+)?(?:\*\*)?([A-Za-z][A-Za-z0-9 -]*?)(?:\*\*)?:\s*(?:\*\*)?(.*)$"
 )
@@ -1263,7 +1263,7 @@ def parse_keynote_markdown(md_path: Path) -> list[dict[str, Any]]:
         heading_match = _SLIDE_HEADING_RE.match(line)
         if heading_match:
             _flush_slide()
-            current_num = int(heading_match.group(1))
+            current_num = int(heading_match.group(1)) if heading_match.group(1) else len(slides) + 1
             current_title = heading_match.group(2).strip()
             continue
 

@@ -741,6 +741,83 @@ def test_adr292_markdown_first_single_source_and_recursive_audit() -> None:
     assert payload["failed"] == 0, f"Recursive editorial audit failures: {[r for r in payload['results'] if not r['passed']]}"
 
 
+def test_adr294_insightful_headlines_zero_internal_numbers() -> None:
+    """Permanent ADR-294 gate: flagship decks, whitepapers, authored Markdown headings, and core React UI pages contain zero internal numbering clichés."""
+    from scripts.recursive_editorial_audit import discover_reader_markdown_files
 
+    flagship_mds = (
+        ROOT / "docs" / "decks" / "INVESTOR-PITCH-DECK.md",
+        ROOT / "docs" / "decks" / "ENTERPRISE-ROLLOUT-DECK.md",
+        ROOT / "docs" / "decks" / "STATE-OF-FIELD-STARTUPS-PATENTS-KEYNOTE.md",
+        ROOT / "docs" / "ALL-9-FIELDS-WHITEPAPER.md",
+        ROOT / "docs" / "EXECUTIVE-DECK.md",
+        ROOT / "docs" / "EXECUTIVE-WHITEPAPER.md",
+        ROOT / "knowledge" / "cmu-11768" / "WHITEPAPER.md",
+        ROOT / "knowledge" / "cmu-11768" / "CONFERENCE_DECK.md",
+    )
+    banned_heading_re = re.compile(
+        r"^(#{1,3})\s+((\d+(?:\.\d+)?[\.\):\s]|Slide\s+\d+|Layer\s+[123]|5-Rung|Pillar\s+\d+|Plane\s+\d+|Part\s+\d+|Frontier Source Digest\s+\d+|Chapter\s+\d+)\b.*)",
+        re.I,
+    )
+    md_violations: list[str] = []
+    for p in discover_reader_markdown_files():
+        rel = str(p.resolve().relative_to(ROOT.resolve()))
+        for lineno, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            if banned_heading_re.match(line.strip()):
+                md_violations.append(f"{rel}:{lineno}: {line.strip()}")
+    assert not md_violations, "Mechanical numbered/template headings found in authored Markdown:\n" + "\n".join(md_violations[:30])
 
+    flagship_banned_phrases = (
+        "## Slide ",
+        "12-Slide",
+        "10-Slide",
+        "16-Slide",
+        "18-Slide",
+        "All-9-Fields",
+    )
+    flagship_violations: list[str] = []
+    for p in flagship_mds:
+        text = p.read_text(encoding="utf-8")
+        rel = str(p.relative_to(ROOT))
+        for phrase in flagship_banned_phrases:
+            if phrase in text:
+                flagship_violations.append(f"{rel}: contains {phrase!r}")
+    assert not flagship_violations, "Internal count clichés found in flagship decks/whitepapers:\n" + "\n".join(flagship_violations)
 
+    core_ui_files = (
+        ROOT / "apps" / "web" / "src" / "Landing.tsx",
+        ROOT / "apps" / "web" / "src" / "CourseVisualsAndDeck.tsx",
+        ROOT / "apps" / "web" / "src" / "PlatformBlueprint.tsx",
+        ROOT / "apps" / "web" / "src" / "KnowledgeLibrary.tsx",
+        ROOT / "apps" / "web" / "src" / "SotaResearchMap.tsx",
+        ROOT / "apps" / "web" / "src" / "DecisionReplay.tsx",
+    )
+    ui_banned_phrases = (
+        "01 / COMMUNITY",
+        "02 / TEAM",
+        "03 / ENTERPRISE",
+        "01 — 04",
+        "16-Slide Conference Deck",
+        "12-Slide",
+        "10-Slide",
+        "18-Slide",
+        "6 Fundamental Limits × 4 Agent OS Planes",
+        "5-Course Bespoke Visual Atlas",
+        "Layer 1: Plain Words",
+        "Layer 2: Analogy & Transfer Quiz",
+        "Layer 3: Formal Terms & Proof",
+        "Plane 1 · Policy",
+        "Plane 2 · Knowledge",
+        "Plane 3 · Self-Improving",
+        "Plane 4 · Telemetry",
+        "SOTA Research Map (9 Pillars)",
+        "ADR-259 ·",
+    )
+    ui_violations: list[str] = []
+    for p in core_ui_files:
+        text = p.read_text(encoding="utf-8")
+        rel = str(p.relative_to(ROOT))
+        for phrase in ui_banned_phrases:
+            if phrase in text:
+                ui_violations.append(f"{rel}: contains {phrase!r}")
+    assert not ui_violations, "Internal numbering clichés found in core React UI pages:\n" + "\n".join(ui_violations)

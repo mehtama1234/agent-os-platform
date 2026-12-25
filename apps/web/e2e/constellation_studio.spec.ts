@@ -126,7 +126,7 @@ test("ADR-264 Constellation Atlas, Zero-GPU Playground & Active Mastery Studio E
   });
   await expect(sotaTab).toBeVisible();
   await sotaTab.click();
-  await expect(page.locator("body")).toContainText(/9 Pillars/i);
+  await expect(page.locator("body")).toContainText(/Research Domains Overview/i);
   await expect(page.locator("body")).toContainText(/27 Subtopics/i);
   const sotaSearch = page.getByLabel("Search SOTA topics, problems, and solutions");
   await expect(sotaSearch).toBeVisible();

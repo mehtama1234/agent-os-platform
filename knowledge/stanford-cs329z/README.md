@@ -2,12 +2,12 @@
 
 Curated first-principles knowledge pack for **Stanford CS329Z: Engineering AI Agents** (Diyi Yang, Michael Ryan, John Yang — `https://cs329z.stanford.edu/`), pinned with SHA-256 provenance and mapped directly onto the **4-Plane `agent-os-platform` Substrate**.
 
-## 1. Pinned Primary Corpus
+## Pinned Primary Corpus
 - **17 Slide Decks (`1,491` pages total)** in `slides-digests/` (`lecture01.md`–`lecture13.md`, `lecture15.md`, `lecture17.md`–`lecture19.md`), each pinned to its Stanford PDF URL and SHA-256 hash in `slides-digests/manifest.json`.
 - **38 arXiv Papers** in `papers/cs329z-38-paper-matrix.md` and `papers/manifest.json` (with exact arXiv IDs, publication dates, and abstract SHA-256 hashes), spanning ReAct, CoALA, MemGPT, ColBERT, Toolformer, Gorilla, CodeAct, DSPy, MIPROv2, GEPA, group-ranked reward training (`GRPO`), LIMA, SWE-bench, SWE-agent, SWE-smith, OpenHands, Terminal-Bench, MAST, PrivacyLens, Contextualized Privacy Defense, Agentic Deanonymization, GUM, and AutoMetrics.
 - **93 Reference Code Files** in `reference-code/` (`assignment1-harness/`, `assignment2-harness/`, `lecture5-frameworks/`) indexed with per-file SHA-256 hashes in `reference-code/manifest.json`.
 
-## 2. Eight Thematic Modules & Fundamental Limits
+## Eight Thematic Modules & Fundamental Limits
 
 | Module | Lectures | Core Topics & Anchor Papers | Fundamental Limit | Verification Lab |
 | :--- | :--- | :--- | :--- | :--- |
@@ -20,7 +20,7 @@ Curated first-principles knowledge pack for **Stanford CS329Z: Engineering AI Ag
 | **7. Four-Tuple Eval, `Pass^k` & Judge Calibration** | L10, L13, L15 | Terminal-Bench/Harbor (`2601.11868`), `Pass@k` vs. `Pass^k`, model-as-a-judge correlation (`2404.12272`), tinyBenchmarks, AutoMetrics | `incentive_or_proxy_gap` | `labs/lab07_four_tuple_pass_at_k_vs_pass_power_k.py` |
 | **8. Contextual Privacy & Proactive Agents** | L17, L19 | Contextual Integrity (`2409.00138`, `2603.02983`), agentic deanonymization (`2601.05918`), GUM & mixed-initiative gating | `boundary_constraint` | `labs/lab08_contextual_privacy_and_mixed_initiative.py` |
 
-## 3. Eight Deterministic Zero-GPU Python Verification Labs
+## Eight Deterministic Zero-GPU Python Verification Labs
 
 All 8 labs live in `labs/`, use pure Python standard library with fixed random seeds, require zero GPU, and expose `simulate() -> dict` returning `{"lab_id", "topic", "fundamental_limit", "metrics", "takeaway"}`.
 
@@ -41,7 +41,7 @@ python3 knowledge/stanford-cs329z/labs/run_all_labs.py
 | `cs329z_lab07` | At `p = 0.70`, `Pass@5 = 99.8%` masks a `Pass^5 = 16.8%` production reliability collapse; an uncalibrated judge scores `82.8%` raw accuracy with only `0.291` MCC vs. `0.884` MCC after calibration. |
 | `cs329z_lab08` | Runtime Contextual Integrity gating cuts privacy leakage from `15.7%` to `2.7%` (`96.0%` utility retained; 7 linked quasi-identifiers push deanonymization risk to `88.3%`); expected-utility mixed-initiative gating lifts net utility to `341.2` vs. `-707.0` (always-act) and `195.0` (always-ask). |
 
-## 4. Direct Mapping onto `agent-os-platform` Planes 1–4
+## Direct Mapping onto `agent-os-platform` Planes 1–4
 
 - **Plane 1 · Execution, Context & Security Plane (`boundary_constraint` / `waiting_or_movement`)**:
   - Compound model routing, stable-prefix saved prompt math compilation, and sliding-window observation masking (`lab01`, `lab03`).

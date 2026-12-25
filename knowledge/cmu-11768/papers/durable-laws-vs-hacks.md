@@ -2,7 +2,7 @@
 
 > **Strategic Rule for a Multi-Product Agent Company:** Never build lasting company value on short-term prompt workarounds that model labs will absorb into their next model release within 6–12 months. Build your shared platform strictly on **Durable Laws** and **Active Systems Moats**.
 
-## 1. Durable Laws (Rules That Survive Every Model Upgrade)
+## Durable Laws (Rules That Survive Every Model Upgrade)
 
 These six rules come from computer hardware limits, probability math, formal text encoding, and human reading speed. Making a language model larger does not remove any of them:
 
@@ -15,7 +15,7 @@ These six rules come from computer hardware limits, probability math, formal tex
 | **Writing Output Is Cheap; Checking It Is Slow** | **Missing Facts** / **Late Signal** | Lectures 19 & 22 (*"Generation is cheap"*), `labs/lab08` — generating **40** oversized code changes per day creates a **31/day** unreviewed backlog | Human review time is the true limiting factor. Products win by cutting verification time—asking clarifying questions upfront, producing small scoped edits, and attaching test proof—rather than maximizing raw output volume. |
 | **Search Trees Require Cheap Undo** | **Rework & Waiting** | Lecture 21 (tree search and environment simulation) | Exploring multiple branches and backing up from dead ends requires cheap saved snapshots or an offline simulator. Never run branching search against live actions that cannot be undone, such as payments, emails, or production database writes. |
 
-## 2. Active Systems Moats (Compounding Engineering Advantages for 2026–2028)
+## Active Systems Moats (Compounding Engineering Advantages for 2026–2028)
 
 These four capabilities require sustained distributed-systems, evaluation, and security engineering that off-the-shelf model APIs do not supply by default:
 
@@ -24,7 +24,7 @@ These four capabilities require sustained distributed-systems, evaluation, and s
 3. **Combined Visual and Structural Screen Reading Plus Multi-Step Lookup:** Combining screen images with an app's underlying button-and-label tree lifts click reliability from **62.3% to 95.0%** when page layouts shift, and pairing step-by-step search with source checks lifts multi-hop fact recall from **30.3% to 90.0%** (`labs/lab04`).
 4. **Turning Verified Production Runs Into Faster Custom Weights:** Capturing verified exact-number-ID traces from production action loops and training small specialized add-on weights turns recurring failure fixes into cheaper, faster native model behavior (Lectures 1, 8, 9, and 12).
 
-## 3. Temporary Harness Patches (Delete and Re-Test on Every Model Upgrade)
+## Temporary Harness Patches (Delete and Re-Test on Every Model Upgrade)
 
 These workarounds exist only to cover weaknesses in older models. Treat them as disposable and prune them whenever a newer model no longer needs them:
 

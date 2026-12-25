@@ -233,20 +233,20 @@ const pressKitItems = [
 
 const deploymentTiers = [
   {
-    step: "01 / COMMUNITY",
+    step: "OPEN ACCESS",
     name: "Community",
     badge: "Free & Open Labs",
     summary: "Learn the first-principles math and test agent limits in your browser without a GPU or account.",
     points: [
-      "47 plain-language course briefs and 95 frontier trend notes",
-      "10 interactive browser simulators and 36 verified lab scripts",
+      "Plain-language engineering guides built from real multi-step failures",
+      "Interactive browser simulators and reproducible Python verification labs",
       "Offline investor, enterprise, and technical decks plus whitepapers",
     ],
     href: "/library?tab=playground",
     cta: "Explore open labs →",
   },
   {
-    step: "02 / TEAM",
+    step: "TEAM WORKSPACE",
     name: "Team",
     badge: "Governed Workspace",
     summary: "Run bounded multi-step tasks with locked regression checks and human sign-off on risky writes.",
@@ -259,7 +259,7 @@ const deploymentTiers = [
     cta: "Open team workspace →",
   },
   {
-    step: "03 / ENTERPRISE",
+    step: "ENTERPRISE",
     name: "Enterprise",
     badge: "Multi-Tenant & Audit-Ready",
     summary: "Operate agents under tenant policy caps, consent tracking, and full reviewable audit trails.",
@@ -584,12 +584,12 @@ export function LandingPage() {
           </div>
           <div className="start-here-links">
             <a className="button-link" href="/library?tab=whitepaper">Read the Plain-English Whitepaper →</a>
-            <a className="text-link" href="/library?tab=deck">View the 16-Slide Conference Deck →</a>
+            <a className="text-link" href="/library?tab=deck">View the Technical Conference Deck →</a>
             <a className="text-link" href="/library?tab=landscape">Explore Startups, Patents &amp; Whitespace →</a>
           </div>
         </section>
         <section className="product-section" id="products" aria-labelledby="products-title">
-          <div className="section-heading"><div><p className="eyebrow">Four connected products</p><h2 id="products-title">One platform, focused workspaces.</h2></div><span>01 — 04</span></div>
+          <div className="section-heading"><div><p className="eyebrow">One shared safety core</p><h2 id="products-title">Focused workspaces for finance, code, research, and audits.</h2></div><span>Built on one substrate</span></div>
           <div className="product-grid">
             {products.map((product) => (
               <article className="product-card" key={product.id}>
@@ -606,9 +606,9 @@ export function LandingPage() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">First-principles research &amp; course studio</p>
-              <h2 id="library-title">Courses, 95 frontier trends, and live Zero-GPU labs.</h2>
+              <h2 id="library-title">Why agents break in production — explained from first principles with live labs.</h2>
             </div>
-            <span>01 — 04</span>
+            <span>Open &amp; reproducible</span>
           </div>
           <div className="product-grid">
             {researchSurfaces.map((item) => (

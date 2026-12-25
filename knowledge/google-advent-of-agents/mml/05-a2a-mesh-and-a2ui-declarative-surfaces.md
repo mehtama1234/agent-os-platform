@@ -2,19 +2,19 @@
 
 > **Status:** `draft_awaiting_meaning_review` · `claims_allowed: false` · **Everyday words:** directory, envelope, sidecar, blueprint, screen, rules
 
-## Layer 1 — Everyday Puzzle & Plain Answer
+## Plain Answer: Why This Matters
 **Puzzle:** When several helpers and a person must work together across different apps, why does plain chat text break down?
 
 Plain chat hides what each helper can do and forces people to read walls of text. A shared directory and a standard envelope let helpers in different languages hand off work cleanly. A sidecar carries extra fields without breaking old rules. For people, streaming a screen blueprint lets the host app draw safe buttons and tables itself. This answer changes when one small helper only sends a short text reply to one person.
 
-## 5-Rung Why-Ladder (Fundamental Limit: Missing Facts)
+## Deep Why Chain (Fundamental Limit: Missing Facts)
 1. **What changed:** Agents stop exchanging unstructured prose or custom glue code. They adopt Agent2Agent (A2A) with sidecar extensions for cross-framework handoffs, plus A2UI streaming declarative JSONL payloads that host apps render natively.
 2. **Why it helps:** Separating agent discovery, typed task envelopes, optional sidecar metadata, and declarative UI descriptions preserves machine-readable structure across language boundaries. It also prevents an untrusted model from executing arbitrary frontend code.
 3. **Why that matters:** Flattening capabilities, schemas, and UI state into chat paragraphs drops required facts across mixed stacks, such as Python LangGraph orchestrators calling Go ADK services. Typed envelopes and blueprints preserve every field cleanly.
 4. **Simple picture:** A Python planner looks up a Go inventory agent in the shared registry and sends a typed A2A task envelope with a custom sidecar field for cold-chain limits. The Go service streams back an A2UI JSONL blueprint, and the mobile app renders native checkboxes on screen.
 5. **What would disprove it:** Test two teams running different agent frameworks that exchange only raw chat text. If they discover capabilities, pass custom fields without breaking older clients, and render interactive micro-apps safely with zero schema errors, this explanation is disproved.
 
-## Layer 2 — Real-World Example, Break Point & Transfer Check
+## Real-World Check: Where It Holds and Where It Breaks
 - **Real-world example:** Web services publish OpenAPI schemas for machine-to-machine calls and return JSON payloads that a mobile app renders with native UI widgets instead of raw executable scripts. A2A and A2UI bring that same contract separation to multi-agent systems.
 - **Where a Simple Mental Model Breaks Down:** A human teammate can ask a quick clarifying question when a message is vague. Automated cross-language agent services and UI renderers fail immediately or misroute actions if a field schema or component type is malformed.
 - **Boundary / counterexample:** Protocol layers add schema negotiation, registry upkeep, and client renderer contracts. For a single local script returning a brief text summary, A2A and A2UI add ceremony without solving a real cross-boundary problem.
@@ -22,7 +22,7 @@ Plain chat hides what each helper can do and forces people to read walls of text
   - *Strong answer:* Free-form markdown drops typed task contracts between Python and Go, so services need A2A with sidecar extensions for custom shipment fields. Raw HTML mixes untrusted generation with client execution, so the mobile host needs A2UI declarative JSONL rendered natively.
   - *Common misconception:* A stronger language model can parse free-form markdown between services and write safe frontend HTML and JavaScript on the fly without protocol separation.
 
-## Layer 3 — Technical Names & Provenance
+## Technical Proof & Primary Sources
 - **Technical names:**
   - **A2A (Agent2Agent Protocol):** The standard cross-framework envelope for discovering agents and delegating tasks across languages.
   - **A2A Extensions (Sidecar pattern):** An optional sidecar carrying custom domain data without breaking older A2A clients.

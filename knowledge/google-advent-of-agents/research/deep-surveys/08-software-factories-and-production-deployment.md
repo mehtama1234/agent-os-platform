@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Executive Synthesis: Turning Single-Shot "AI Slop" into Evidence-Backed Software Factories
+## Turning Single-Shot "AI Slop" into Evidence-Backed Software Factories
 
 A language model writing code in one pass produces plausible-looking text with **thin test coverage**: there is only one unverified generation and zero execution evidence that the code compiles, passes unit and browser tests, preserves production topology, or survives process crashes.
 
@@ -22,34 +22,34 @@ Across Seasons 1–4 of *Advent of Agents*, **Software Factories** and **Product
 
 ---
 
-## 2. The Software Factory Loop: Planning, Skills, Parallel Checks, and Self-Refinement
+## The Software Factory Loop: Planning, Skills, Parallel Checks, and Self-Refinement
 
-### 2.1 Four-Pillar Harness Execution (S4 Day 04)
+### Four-Pillar Harness Execution (S4 Day 04)
 In **S4 Day 04**, Annie Wang decomposes production coding harnesses into four interacting pillars:
 1. **Context and memory separation:** Full conversation/tool transcripts live in the **session**, active task fields live in structured key-value **application state**, and distilled cross-session preferences live in **long-term memory** (ADK session and memory services).
 2. **Tools and execution flow:** Python functions and MCP servers supply deterministic file editing, test execution, and build-log inspection. **ADK graph workflows** run independent verification checks (**unit tests and browser tests**) in parallel and enforce **strict retry limits** (`04:23`) so failing loops cannot burn unbounded tokens.
 3. **Runtime isolation and enforced permissions:** Sandboxed execution with synthetic test data and code-enforced tool permissions (`05:18`, `06:00`).
 4. **Three-part evaluation:** Deterministic checks, evidence-grounded AI text model grader, and human review (`07:25`–`08:37`).
 
-### 2.2 Progressive-Disclosure Skills and Anti-Slop Factories
+### Progressive-Disclosure Skills and Anti-Slop Factories
 - **Progressive-disclosure `SKILL.md` modules (S2 Days 06–07; S4 Day 04 Companion Reading):** Load complex instructions only when needed using five structured patterns (*Tool Wrapper, Generator, Reviewer, Inversion, Pipeline*) and curated cloud workflows (Google Cloud Developer Plugin, 150+ curated skills).
 - **Structured planning and parallel builds (S4 Day 02; S4 Day 04 Go Deeper):** Pairs `/grill-me` planning, parallel `/swarm` builds, and live browser verification (S4 Day 02) with Rody Davis's *Build a "Software Factory" That Doesn't Produce AI Slop* (Antigravity, 10m) and *How Google Engineers Build AI Agents in Production* (27m: Learn, Guard, Review, and Score).
 - **Meta-agents and isolated worktrees (S2 Days 13, 16, 27):** Composes Skills, MCP, and Code Execution into iterative build-test-refine loops (S2 Day 13), accelerates multi-agent scaffolding via ADK Dev Skills (S2 Day 16), and isolates concurrent agent workspaces in git worktrees and containers via **Scion** (S2 Day 27).
 
 ---
 
-## 3. Production Deployment, Durability, Pre-Merge Proof, and Fleet Scaling
+## Production Deployment, Durability, Pre-Merge Proof, and Fleet Scaling
 
-### 3.1 Declarative Deployment & Zero-Config Observability
+### Declarative Deployment & Zero-Config Observability
 - **Source-based & managed runtimes (S1 Day 04; S2 Day 25):** Deploy agents directly from source code to **Vertex AI Agent Engine** (eliminating serialization headaches) or **Google Cloud Run**.
 - **Infrastructure as Code (S3 Day 17, *Infrastructure as Code: Terraform & Cloud Build CI/CD*):** Pairs Terraform with Cloud Build to package agent containers and declaratively deploy Agent Runtimes, SPIFFE identities, and Agent Gateways.
 - **Built-in IDE & observability scaffolding (S1 Days 05–06):** Agent Starter Pack ships zero-config Cloud Trace, Log Analytics, and BigQuery integration alongside IDE context for Antigravity, Gemini CLI, Cursor, and Firebase Studio.
 
-### 3.2 Pre-Merge Proof & Topology Safety
+### Pre-Merge Proof & Topology Safety
 - **CodeMender (S3 Day 25, *CodeMender: Fix Vulnerable Code Before It Merges*):** Scans every pull request, **proves each finding with a sandboxed exploit**, and commits a reviewed patch before merge—replacing speculative static warnings with reproducible execution evidence.
 - **App Topology checks (S3 Day 23, *Agent Topology: See What Breaks Before You Delete a Tool*):** Queries live topology to map which agents are bound to an MCP server and actively calling it before shipping a breaking change.
 
-### 3.3 Durability, Batch Scale, and Deterministic Cost Routing
+### Durability, Batch Scale, and Deterministic Cost Routing
 - **Durable execution (S1 Day 23, *Durable, Resilient Agents with Google ADK + Restate*):** Prevents fragile agent crashes by persisting execution state so workflows survive failures and can pause for days without losing context.
 - **Asynchronous 10k-scale orchestration (S2 Day 24, *Batch Processing: Scale to 10k with ADK*):** Shifts high-volume workloads from interactive loops to an **Agent as Orchestrator** pattern backed by the **Gemini Batch API**.
 - **Cost caps and deterministic model routing (S3 Days 28–29):** Caps agent loops, Cloud Run instances, and project spend (S3 Day 28), and routes incoming requests across tiered Gemini models using a **deterministic ADK `FunctionNode` heuristic** over structured metadata with **zero AI text model calls in the router** (S3 Day 29).
@@ -57,7 +57,7 @@ In **S4 Day 04**, Annie Wang decomposes production coding harnesses into four in
 
 ---
 
-## 4. Evidence Boundaries & Open Tensions
+## Evidence Boundaries & Open Tensions
 
 1. **Inspection scope:** Grounded in complete reads of `raw-digests/s4-day04.md` and `raw-digests/s4-day02.md`, plus complete index reads of `seasons/season-1-index.md`, `seasons/season-2-index.md`, and `seasons/season-3-index.md`. Companion YouTube sessions linked from `s4-day04.md` (*Software Factory*, *27m production roadmap*, *Harness Engineering Explained*) were not transcribed locally; only titles, presenters, durations, and framing explicitly present in `s4-day04.md` are cited.
 2. **Orchestration overhead vs. prototype speed:** Multi-stage harnesses, Terraform/Cloud Build pipelines, Restate durability, and parallel test suites require upfront engineering investment; small one-off exploratory scripts rarely justify full factory machinery until code enters a shared production repository.

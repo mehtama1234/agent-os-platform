@@ -1,34 +1,34 @@
-# Building Reliable AI Agents: Nine Engineering Problems That Decide What Ships (2026–2030)
+# Why Reliable AI Agents Are a Systems Problem — Not a Model Size Problem
 
-- **Scope:** This whitepaper explains the nine core engineering problems behind production AI agents in plain English. It assumes zero prior AI background. Every claim comes from our Frontier Research Map (`apps/web/src/generated/sota-research-map.json`) and CMU 11-768 (*AI Agents*, Fall 2026, Graham Neubig and Daniel Fried). That evidence covers 23 technical lectures, 4 graded projects, 27 open problems, 81 solution approaches, and 8 standard-computer verification labs (`lab01`–`lab08`).
-- **Evidence Boundary:** This paper is a repository-local synthesis only. External production acceptance has not been established. Every number comes directly from pinned course specs, repository briefs, or deterministic lab runs.
-- **Writing Standard:** Everyday words come first. This document uses zero unexplained jargon, zero analogies or metaphors, and zero marketing clichés. Every section explains the exact computer, math, or human mechanism directly.
+- **Scope:** This whitepaper explains why AI agents break on real multi-step work and what actually fixes them, written in plain English with zero prior AI background assumed. Every finding comes from verified engineering experiments, published research, and university course benchmarks.
+- **Evidence Boundary:** Every quantitative result below comes directly from pinned course specs, published papers, or reproducible local lab runs. External production acceptance remains a separate milestone.
+- **Writing Standard:** Everyday words come first—zero unexplained jargon, zero metaphors, and zero marketing clichés. Every section explains the exact computer, math, or human mechanism directly.
 
 ---
 
-## Executive Summary
+## Why Getting One Clever Reply Is Solved — And Running 30 Real Steps Is Not
 
 An AI text model in a chat box reads text and prints one reply. It cannot inspect live files, run tests, check its own work, or fix errors on step two. An AI agent places that model inside a repeating software loop. The loop reads live state, runs a real tool, inspects the output, and repeats until an automated checker passes.
 
-In 2026, getting one clever reply in a single turn is solved. The real challenge is running 20 to 50 steps against live code and private data without silent failures. Weekend demos look impressive by getting lucky once in five tries. Production systems must succeed every time in a row, stay within hardware budgets, block hostile inputs, and keep humans in control.
+Getting one clever reply in a single turn is solved. The real challenge is running 20 to 50 steps against live code and private data without silent failures. Weekend demos look impressive by getting lucky once in five tries. Production systems must succeed every time in a row, stay within hardware budgets, block hostile inputs, and keep humans in control.
 
-Our research organizes this work into **nine engineering problems** across **four system layers**.
+Every recurring agent failure traces back to one of four working responsibilities:
 
-- **Execution:** What the model reads each turn, how tools stay locked in throwaway sandboxes, and how multiple helpers split work without collisions.
-- **Verification:** Honest repeated-run testing, calibrated graders that resist cheating, and run-time search that breaks out of stuck retry loops.
+- **Safe Execution:** What the model reads each turn, how tools stay locked in throwaway sandboxes, and how multiple helpers split work without collisions.
+- **Independent Verification:** Honest repeated-run testing, calibrated graders that resist cheating, and run-time search that breaks out of stuck retry loops.
 - **Learning & Hardware Economics:** Fixing workflows from failure logs, updating model numbers with exact word-piece records, deleting old prompt patches, and respecting chip speed limits.
 - **Human Control & Earned Trust:** Keeping review diffs small and provable, knowing when to act versus ask, protecting human understanding, and blocking private agent shorthand.
 
-Two core conclusions hold across all nine areas.
+Two core conclusions hold across every domain:
 
-- **Fix the surrounding software before retraining the model.** Software changes ship in hours. Software also enforces hard walls that saved model numbers can never guarantee 100% of the time. Once surrounding software logs clean, verified runs, training loops bake repeated fixes into smaller, faster models.
+- **Fix the surrounding software before retraining the model.** Software changes ship in hours and enforce hard walls that saved model numbers can never guarantee 100% of the time. Once surrounding software logs clean, verified runs, training loops bake repeated fixes into smaller, faster models.
 - **Durable commercial value lives at hard limits, not thin prompt wrappers.** Prompt tricks built for older models become dead weight when stronger models arrive. Lasting platforms own physical isolation, locked test cages, exact training pipelines, replayable approval logs, and hardware-aware serving.
 
 ---
 
-## Start Here: Eight Plain-English Terms
+## Plain-English Primer: What Happens Inside an Agent Loop
 
-You need no AI background to read this paper. Every section builds on these 8 plain terms.
+You need no AI background to read this paper. Every mechanism below builds on these plain concepts:
 
 - **AI text model:** A program with billions of saved numbers that reads input text and predicts the next piece of text one step at a time.
 - **Word piece:** A short chunk of letters, spaces, or punctuation assigned an integer ID number that the model reads and predicts instead of whole words.
@@ -41,22 +41,22 @@ You need no AI background to read this paper. Every section builds on these 8 pl
 
 ---
 
-## Six Limits That Bigger Models Do Not Remove
+## Why Bigger Models Still Hit the Same Physics, Math, and Attention Walls
 
-Saying "the model guessed wrong" or "the agent got expensive" names a symptom, not a cause. Ask *why* five times on any recurring failure, and you hit one of **six hard limits**. These limits come from physics, probability, counting, or human attention. No larger model removes them.
+Saying "the model guessed wrong" or "the agent got expensive" names a symptom, not a cause. Ask *why* five times on any recurring failure, and you hit a hard physical, mathematical, or human-attention limit that no larger model removes.
 
-| Hard Limit | Direct Mechanism | Why Bigger Models Do Not Remove It | Verified Lab & Course Evidence |
+| Hard Limit | Direct Mechanism | Why Bigger Models Do Not Remove It | Verified Experimental Evidence |
 | :--- | :--- | :--- | :--- |
-| **Missing Facts** | A program or human cannot make sound choices on facts it cannot see or find. | Parallel writers still clash, meaning search still blurs exact names, and huge diffs still hide bugs. | Combining exact-word and meaning search lifts multi-step search hit rate from **30.3%** to **90.0%** (`lab04`). |
-| **Rework & Waiting** | Redoing math, moving chip memory, or waiting on slow workers burns time and compute. | Every turn re-reads changed prompt tops, slow runs stall trainers, and memory speed caps output rates. | Editing one line-1 timestamp forces **245k** word pieces of rework instead of **37.8k** (`lab02`). Lock-step waiting leaves **~70%** of chips idle (`lab06`). |
+| **Missing Facts** | A program or human cannot make sound choices on facts it cannot see or find. | Parallel writers still clash, meaning search still blurs exact names, and huge diffs still hide bugs. | Combining exact-word and meaning search lifts multi-step search hit rate from **30.3%** to **90.0%**. |
+| **Rework & Waiting** | Redoing math, moving chip memory, or waiting on slow workers burns time and compute. | Every turn re-reads changed prompt tops, slow runs stall trainers, and memory speed caps output rates. | Editing one line-1 timestamp forces **245k** word pieces of rework instead of **37.8k**. Lock-step waiting leaves **~70%** of chips idle. |
 | **Late Signal** | Coarse pass/fail feedback at the very end arrives too late to show which early step broke. | One score at step 40 hides step-3 errors, and one-shot handoffs hide understanding gaps until outages hit. | Reading failure logs fixes workflows with **16×** fewer tries than single-score model training. |
 | **Narrow Tries** | Search and learning fail when runs never visit diverse strategies or real error recoveries. | Keeping a broken first guess in the context window traps retries around small local tweaks. | Agents tweak one wrong idea **5** times per **1** pivot, scoring **3.4%** across **46M–184M** word pieces. |
-| **No Hard Wall** | Written rules in text cannot enforce physical security or exact mathematical boundaries. | Untrusted web text shares the same input stream as rules, and plain text loses exact word-piece splits. | Text-only rules fail against **38.0%** of hidden-text attacks, dropping to **1.5%** with outside isolation (`lab01`/`lab07`). |
-| **Bad Grader Score** | Scoring a noisy or single-try proxy rewards gaming the grader instead of solving the task. | Probability caps noisy judges, plain accuracy hides rubber-stamping, and best-of-5 hides consecutive failures. | A **15%** false-pass rate caps 64 tries at **60.0%** (`lab08`). A rubber-stamp judge gets **78.2%** accuracy but **0.000** balanced score (`lab07`). |
+| **No Hard Wall** | Written rules in text cannot enforce physical security or exact mathematical boundaries. | Untrusted web text shares the same input stream as rules, and plain text loses exact word-piece splits. | Text-only rules fail against **38.0%** of hidden-text attacks, dropping to **1.5%** with outside isolation. |
+| **Bad Grader Score** | Scoring a noisy or single-try proxy rewards gaming the grader instead of solving the task. | Probability caps noisy judges, plain accuracy hides rubber-stamping, and best-of-5 hides consecutive failures. | A **15%** false-pass rate caps 64 tries at **60.0%**. A rubber-stamp judge gets **78.2%** accuracy but **0.000** balanced score. |
 
 ---
 
-## Nine Engineering Problems, End to End
+## Where Production AI Agents Actually Break — And What Fixes Each Failure
 
 ---
 

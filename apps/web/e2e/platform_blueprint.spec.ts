@@ -52,13 +52,11 @@ for (const width of [1440, 390]) {
     const inspector = page.getByLabel("Selected Architecture Depth Sheet");
     await expect(inspector).toBeVisible();
 
-    // Click Plane 3 · Self-Improving Flywheel tab and verify ADR-265 & ADR-266
-    const plane3Tab = page.getByRole("tab", { name: "Plane 3 · Self-Improving Flywheel" });
+    // Click Self-Improving Flywheel tab and verify Pivot Guard & Dual Ledger modules
+    const plane3Tab = page.getByRole("tab", { name: "Self-Improving Flywheel" });
     await plane3Tab.click();
     await expect(plane3Tab).toHaveAttribute("aria-selected", "true");
-    await expect(inspector).toContainText("ADR-265");
     await expect(inspector).toContainText("pivot_guard.py");
-    await expect(inspector).toContainText("ADR-266");
     await expect(inspector).toContainText("dual_ledger.py");
 
     // Click P1 · ForgeProof tab and verify ForgeProof workspace link

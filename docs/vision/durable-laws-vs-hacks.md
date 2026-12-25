@@ -2,7 +2,7 @@
 
 > **Strategic Rule for a Multi-Product Agent Company:** Never build company equity on temporary workarounds that base-model labs will absorb into weights within 6–12 months. Build the shared platform substrate strictly on **Durable Laws** and **Active Systems Moats**.
 
-## 1. Durable Laws (Survive Every Model Generation)
+## Durable Laws (Survive Every Model Generation)
 These stem from physics, probability, formal languages, or information theory—no larger base model repeals them:
 
 | Law | Fundamental Limit | Exact Evidence in This Repo | Platform Design Consequence |
@@ -20,7 +20,7 @@ These stem from physics, probability, formal languages, or information theory—
 | **Local-Optima Context Anchoring (The 5× Rerun Trap)** | `sample_support` | `Mini-Frontier-Lab` (`arXiv:2612.17333v1`, Dec 10, 2026: `~5:1` rerun-to-pivot ratio, `<50%` Frontier gap closed, `3.4%` pass@1 across `46M–184M` tokens/run) | Scaling token budget alone (`46M–184M` tokens/run) cannot overcome a `5:1` local-tweak bias once an agent anchors on its first hypothesis basin. Enforce an external hypothesis-diversity and fresh-context forced-pivot governor (`ADR-265`) once local tweaks stall. |
 | **Single-Writer / Multi-Reader Context Topology (Intelligence Fan-Out, Serialized Writes)** | `information` | Cognition (*Don't Build Multi-Agents*, Jun 2025 / *What's Actually Working*, Apr 2026), Anthropic (*Multi-Agent Research System*, Jun 2025: `~15×` token multiplier), Microsoft Research (*Magentic-One* `arXiv:2411.04468` Dual-Ledger), OpenAI (*Routines and Handoffs*), xAI (*Grok 4.20 In-Model Multi-Agent* `grok-4.20-multi-agent-0309`: `9 RPS / 2.5M TPM` vs. `37 RPS / 10M TPM`, `~4×` throughput & observability trade-off) | Uncoordinated parallel writers silently collide on implicit write decisions across partial context windows. Serialize state mutations behind a single writer, fan out read-only scouts in parallel, isolate reviewers with zero shared writer context, and control long-horizon execution with Dual Ledgers (`TaskLedger` + `ProgressLedger`) and typed stateful handoffs (`ADR-266`). |
 
-## 2. Active Systems Moats (2026–2028 Compounding Engineering Advantage)
+## Active Systems Moats (2026–2028 Compounding Engineering Advantage)
 These require serious distributed systems, evaluation, and security engineering that foundation-model APIs do not give you out of the box:
 1. **Bounded-Staleness Async Producer-Consumer RL (`SkyRL`/`Tinker` + Prefix Trees):** Lifting GPU utilization from ~29% under sync stragglers to >90% while preventing policy-lag collapse (`L12`, `A3`, `lab06`).
 2. **Progressive-Disclosure `SKILL.md` Catalog + Regression Pruning:** Cuts 20-skill prompt bloat by 89.6% (`lab03`), while continuously auditing skills because skills still hurt on 13/87 tasks (`L4` SkillsBench).
@@ -31,7 +31,7 @@ These require serious distributed systems, evaluation, and security engineering 
 7. **Verifier-Gated Active Trajectory Curation (`LIMA`/`SWE-smith` Flywheel):** Deduplicating and stratum-balancing verified trajectories beats `10x` larger raw trajectory dumps (`97.2%` vs. `82.4%`, `+14.8 pts`) by eliminating `29.6%` noisy imitation leakage (`CS329Z L11–L12`, `cs329z/labs/lab06`).
 8. **Decision-Theoretic Mixed-Initiative Delegation (`GUM` + Expected-Utility Interrupts):** Calibrating `act_silently` vs. `ask_user` vs. `do_nothing` against confidence, irreversibility, and interruption cost lifts net utility to `341.2` vs. `-707.0` (always-act) and `195.0` (always-ask) (`CS329Z L19`, `cs329z/labs/lab08`).
 
-## 3. Temporary Harness Patches (Treat as Disposable — Prune on Every Model Upgrade)
+## Temporary Harness Patches (Treat as Disposable — Prune on Every Model Upgrade)
 - Hand-tuned chain-of-thought formatting prompts (`Let's think step by step`, verbose few-shot roleplay).
 - Multi-stage static retry scripts built solely to compensate for an older model's weak tool calling.
 - Eagerly injected mega-prompts ("dump 25 runbooks into system prompt") that actively displace stronger native strategies in newer models.

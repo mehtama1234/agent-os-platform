@@ -2,7 +2,7 @@
 
 Use this template for one partner-authorized, read-only study. Keep partner exports and identifying details in the partner's protected evidence store; this repository should contain only approved opaque references and aggregate results. Mark unavailable evidence `not_run`, `not_available`, or `unresolved`; never infer a pass from missing evidence.
 
-## 1. Study identity and authority
+## Study identity and authority
 
 - Study ID:
 - Partner alias:
@@ -21,7 +21,7 @@ Use this template for one partner-authorized, read-only study. Keep partner expo
 - Live writes: `disabled` (required for this study)
 - Training: `disabled` (required absent a separate purpose grant and held-out gate)
 
-## 2. Cohort and denominator accounting
+## Cohort and denominator accounting
 
 Record the source-system query, eligibility rule, cutoff timestamps, and consecutive sampling method in the protected protocol. Do not replace consecutive cases with a hand-picked sample.
 
@@ -63,7 +63,7 @@ correction requires a new study ID and fresh review/outcome lineage. Record it
 before routing reviewers submit any judgments; the API rejects a late cohort
 freeze.
 
-## 3. Frozen comparisons
+## Frozen comparisons
 
 The exact same held-out eligible cases must be scored for each track. Freeze policy versions, input fields, and thresholds before outcomes are opened.
 
@@ -95,7 +95,7 @@ They are not calibrated model probabilities, a paired significance test, or
 finance-outcome evidence; small cohorts produce wide intervals and may remain
 inconclusive.
 
-## 4. Independent adjudication and outcome reconciliation
+## Independent adjudication and outcome reconciliation
 
 The current VaultOps `vaultops-adjudication.v1` receipt proves lineage for a
 reviewer's routing judgment only. It is not a finance outcome receipt and must
@@ -149,7 +149,7 @@ their protected source evidence is independently reviewed. Its
 
 Do not discard pending, uncertain, omitted, or reversed cases from denominator reporting. Show per-track confusion counts and supported confidence intervals only where assumptions are appropriate; sparse or incomplete evidence remains inconclusive.
 
-## 5. Error families, reviewer labor, and cost
+## Error families, reviewer labor, and cost
 
 Define error families before unblinding. Report counts against the eligible denominator, not only the subset each workflow decided.
 
@@ -216,7 +216,7 @@ older names do not prove verification. Both the economics report and the
 handoff emit `external_m5_acceptance: not_established`; external acceptance
 requires the independent partner-study decision and its evidence packet.
 
-## 6. Operations and withdrawal evidence
+## Operations and withdrawal evidence
 
 Link each rehearsal receipt, operator, timestamp, revision, and result. These must be owner-operated against the hosted candidate before any partner cohort is loaded.
 
@@ -232,7 +232,7 @@ Link each rehearsal receipt, operator, timestamp, revision, and result. These mu
 
 Any missed deletion location, failed stop, cross-tenant effect, or unaccounted write is an unresolved safety incident. Stop the study and preserve the incident record under the agreement.
 
-## 7. Decision
+## Decision
 
 - Result: `continue`, `stop`, or `inconclusive`
 - Decision owner and date:
