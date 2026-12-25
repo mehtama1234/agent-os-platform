@@ -1,0 +1,114 @@
+{
+  "source_path": "docs/LANDING-PAGE.md",
+  "source_sha256": "db2239094d14a4bc",
+  "sections": {
+    "hero": {
+      "raw_heading": "Hero: Move From Unchecked AI Actions to Proof You Can Verify",
+      "meta": {
+        "eyebrow": "Governed agent systems built from first principles",
+        "headline": "Move from unchecked AI actions to proof you can verify.",
+        "lede": "Agent OS connects isolated workspaces, independent checks, and source-linked learning in one platform so humans stay in command of every live write.",
+        "note": "Hosted write permissions remain gated by tenant policy, explicit approval, and reproducible field evidence."
+      },
+      "cards": [
+        {
+          "label": "Request",
+          "title": "Bound the Goal and Scope Before Any Tool Runs",
+          "body": "Every task starts with an explicit target, allowed tools, and hard write limits."
+        },
+        {
+          "label": "Supervise",
+          "title": "Pause for Human Sign-Off on Consequential Changes",
+          "body": "Unclear goals or high-impact writes stop cleanly for a clear human decision instead of guessing."
+        },
+        {
+          "label": "Verify",
+          "title": "Ship a Signed Proof Bundle Alongside Every Result",
+          "body": "Every completed action carries its exact logs, test results, and pinned source links."
+        }
+      ]
+    },
+    "first_principles": {
+      "raw_heading": "First Principles: Why Fluent AI Demos Break on Real Multi-Step Work",
+      "meta": {
+        "eyebrow": "Start here · Zero AI background needed",
+        "heading": "Why fluent AI demos break on real multi-step work — and what fixes them.",
+        "tag": "Plain English"
+      },
+      "cards": [
+        {
+          "label": "",
+          "title": "An AI Agent Is a Software Loop Around a Language Model",
+          "body": "An AI agent reads a goal, calls real tools like code editors or databases, checks the output, and repeats until the job finishes."
+        },
+        {
+          "label": "",
+          "title": "Ninety Percent Per Step Still Fails Most Ten-Step Jobs",
+          "body": "Small errors compound across chained steps, so an assistant that looks sharp in a short chat quietly breaks when asked to run a long workflow without hard checks."
+        },
+        {
+          "label": "",
+          "title": "Hard Boundaries Outside the Model Keep Every Run Predictable",
+          "body": "Isolated workspaces, independent checkers, and explicit approval gates enforce safety in code rather than hoping the model remembers a rule."
+        }
+      ]
+    },
+    "shared_safety_core": {
+      "raw_heading": "Shared Safety Core: One Foundation Powers Finance, Code, Research, and Audits",
+      "meta": {
+        "eyebrow": "One shared safety core",
+        "heading": "Focused workspaces for finance, code, research, and model audits.",
+        "tag": "One safety core"
+      },
+      "cards": [
+        {
+          "label": "ForgeProof",
+          "title": "Make Every Code Change Prove Itself",
+          "body": "Turn a requested software change into a bounded plan, locked regression checks, and a small diff a human can review in minutes."
+        },
+        {
+          "label": "VaultOps",
+          "title": "Keep Financial and Operational Writes Under Review",
+          "body": "Reconcile operational records, enforce dollar and rate caps, and route live writes through an explicit human approval step."
+        },
+        {
+          "label": "CiteDesk",
+          "title": "Trace Every Claim Back to Its Exact Source",
+          "body": "Link every answer to a pinned document span, keep policy history intact, and prevent assistants from citing expired rules."
+        },
+        {
+          "label": "ScottyStudio",
+          "title": "Improve Models Only From Measured Outcomes",
+          "body": "Audit grader balance, record exact word-piece logs during runs, and promote changes only when checked scores beat the baseline."
+        }
+      ]
+    },
+    "research_and_course_studio": {
+      "raw_heading": "Research & Course Studio: Learn Why Agents Break From First Principles",
+      "meta": {
+        "eyebrow": "Open research and plain-language study studio",
+        "heading": "Why agents break in production — explained from first principles with live labs.",
+        "tag": "Open and reproducible"
+      },
+      "cards": []
+    },
+    "whitepapers_and_slide_decks": {
+      "raw_heading": "Whitepapers & Slide Decks: Self-Contained Cream-and-Coffee Editions Built From Markdown",
+      "meta": {
+        "eyebrow": "Distributable whitepapers and slide decks",
+        "heading": "Every whitepaper and slide deck compiles directly from plain-English Markdown with handcrafted visuals.",
+        "tag": "Ready to present and share"
+      },
+      "cards": []
+    },
+    "deployment_scope": {
+      "raw_heading": "Deployment Scope: Start With Open Proofs and Scale to Audited Enterprise Control",
+      "meta": {
+        "eyebrow": "Deployment scope",
+        "heading": "Start with reproducible local proofs and expand to audited enterprise operations.",
+        "tag": "Open core to enterprise"
+      },
+      "cards": []
+    }
+  }
+}

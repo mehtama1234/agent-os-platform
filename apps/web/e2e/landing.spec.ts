@@ -6,7 +6,7 @@ test("platform landing pages connect each product to its workspace", async ({ pa
     if (new URL(request.url()).hostname !== "127.0.0.1") externalRequests.push(request.url());
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Move from agent action to evidence/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Move from unchecked AI actions to proof you can verify/i })).toBeVisible();
   const apiMiss = await page.request.get("/v1/not-a-real-route");
   expect(apiMiss.status()).toBe(404);
   expect(apiMiss.headers()["content-type"]).toContain("application/json");

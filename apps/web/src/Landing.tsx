@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button } from "./signal-desk-ui/src/components/Button";
+import landingContent from "./generated/landing-content.json";
+import { LandingVisuals } from "./LandingVisuals";
 import "./landing.css";
+
+const landingSections = landingContent.sections;
 
 const products = [
   {
@@ -98,9 +102,9 @@ function ProductPage({ id }: { id: string }) {
           <p className="eyebrow">In the workspace</p>
           <h2 id="capabilities-title">A governed path from task to evidence</h2>
           <div className="capability-grid">
-            {product.capabilities.map((capability, index) => (
+            {product.capabilities.map((capability) => (
               <article className="capability-card" key={capability}>
-                <span>0{index + 1}</span>
+                <span>Verified step</span>
                 <h3>{capability}</h3>
               </article>
             ))}
@@ -160,74 +164,92 @@ const researchSurfaces = [
   },
 ];
 
-const startHereCards = [
-  {
-    step: "What It Is",
-    title: "What an AI Agent is",
-    body: "An AI agent is software that reads a goal, uses real tools like code editors or databases, and completes multi-step work on its own—clicking buttons and editing files rather than only answering questions in chat.",
-  },
-  {
-    step: "Why Demos Break",
-    title: "Why simple demos break on real work",
-    body: "An assistant that gets 90% of single steps right still fails more than half the time on a 10-step job. Without locked checks, it can guess, get stuck in retry loops, or change the wrong record silently.",
-  },
-  {
-    step: "How Agent OS Fixes It",
-    title: "How this platform solves it",
-    body: "Agent OS runs every tool call inside a locked box, pauses for human approval on risky actions, checks work against locked tests, and turns real outcomes into safer updates.",
-  },
-];
+const startHereCards = landingSections.first_principles.cards.map((card) => ({
+  step: card.label || "First Principle",
+  title: card.title,
+  body: card.body,
+}));
 
 const pressKitItems = [
   {
-    mark: "I",
-    category: "For Investors",
-    title: "Investor Briefing",
-    headline: "Why multi-step agents break and how evidence-first workspaces fix them.",
-    description:
-      "Standalone coffee-cream briefing covering the reliability gap, four connected products, and the path from open labs to governed enterprise accounts.",
-    href: "/exports/agent-os-investor-deck.html",
-    cta: "Open Investor Briefing",
-  },
-  {
-    mark: "E",
-    category: "For Engineering & Security Teams",
-    title: "Enterprise Rollout Briefing",
-    headline: "Roll out governed agents from shadow mode to daily operations.",
-    description:
-      "Plain-English briefing on locked tool sandboxes, human approval checkpoints, policy caps, and reviewable audit history.",
-    href: "/exports/agent-os-enterprise-deck.html",
-    cta: "Open Enterprise Briefing",
-  },
-  {
     mark: "W",
-    category: "Complete Field Guide",
+    category: "Flagship Field Guide Whitepaper",
     title: "How Autonomous Software Agents Actually Work",
-    headline: "The complete system explained in everyday words first.",
+    headline: "Why fluent AI demos break on real work — and the hard limits that fix them.",
     description:
-      "Connects frozen prompt math, locked regression checks, judge calibration, and hardware limits into one readable reference.",
+      "Cream-and-coffee editorial whitepaper with handcrafted hardware diagrams, charts, and plain-English explanations across every agent systems discipline.",
     href: "/exports/all-9-fields-whitepaper.html",
     cta: "Read Field Guide Whitepaper",
   },
   {
+    mark: "P",
+    category: "State of the Field, Startups & Patents Keynote",
+    title: "Where Autonomous Agents Are Headed",
+    headline: "Where startups crowd, where U.S. patents pile up, and where open ground remains.",
+    description:
+      "Standalone keynote mapping active startups, 2023–2026 U.S. patent crowding, silicon splits, and defensible systems opportunities.",
+    href: "/exports/agent-os-state-of-field-startups-patents-deck.html",
+    cta: "Open Market & Patents Keynote",
+  },
+  {
+    mark: "I",
+    category: "Investor Pitch Deck",
+    title: "Proof-Carrying Agent Systems Replace Fragile Chat Demos",
+    headline: "Why multi-step agents break and how evidence-first workspaces compound.",
+    description:
+      "Standalone cream-and-coffee investor deck covering the reliability cliff, shared safety core, open verification wedge, and enterprise rollout.",
+    href: "/exports/agent-os-investor-deck.html",
+    cta: "Open Investor Deck",
+  },
+  {
+    mark: "E",
+    category: "Enterprise Rollout Deck",
+    title: "Deploy AI Agents Your Security Teams Can Audit End to End",
+    headline: "Roll out governed agents from read-only shadowing to hard-capped writes.",
+    description:
+      "Plain-English architecture briefing on locked sandboxes, balanced grader audits, policy caps, and SHA-256 replay trails.",
+    href: "/exports/agent-os-enterprise-deck.html",
+    cta: "Open Enterprise Deck",
+  },
+  {
+    mark: "X",
+    category: "Executive Whitepaper",
+    title: "Why Automated Assistants Need Hard Limits and Human Sign-Off",
+    headline: "How finance, code, research, and audits share one safety core.",
+    description:
+      "Plain-language executive whitepaper compiled directly from docs/EXECUTIVE-WHITEPAPER.md covering live guarantees, field boundaries, and disproof tests.",
+    href: "/exports/agent-os-executive-whitepaper.html",
+    cta: "Read Executive Whitepaper",
+  },
+  {
+    mark: "B",
+    category: "Executive Briefing Deck",
+    title: "Speed Without Proof Turns Small Mistakes Into Silent Outages",
+    headline: "Six concise visual slides for board and leadership reviews.",
+    description:
+      "Standalone briefing deck compiled directly from docs/EXECUTIVE-DECK.md with handcrafted reliability, governance, and pilot rollout charts.",
+    href: "/exports/agent-os-executive-deck.html",
+    cta: "Open Executive Deck",
+  },
+  {
     mark: "T",
-    category: "Technical Architecture",
-    title: "From Reliability Math to Live Systems",
+    category: "Technical Conference Deck",
+    title: "From Clever Prompts to Proof-Carrying Agent Systems",
     headline: "From course theory and reliability math to live platform proof.",
     description:
       "Conference deck pairing formal failure boundaries and zero-GPU experiments with the running Agent OS architecture.",
     href: "/exports/cmu-11768-conference-deck.html",
-    cta: "Open Technical Briefing",
+    cta: "Open Conference Deck",
   },
   {
-    mark: "P",
-    category: "Market, Startups & Patents",
-    title: "Where Autonomous Agents Are Headed",
-    headline: "Where startups are crowded, where patents pile up, and where open ground remains.",
+    mark: "G",
+    category: "Technical Course Whitepaper",
+    title: "A Plain-English Guide to Reliable AI Agents (CMU 11-768)",
+    headline: "Permanent engineering laws that survive every model upgrade.",
     description:
-      "Standalone coffee-cream keynote mapping active startups, 2023–2026 U.S. patent crowding, and defensible 2026–2030 systems opportunities.",
-    href: "/exports/agent-os-state-of-field-startups-patents-deck.html",
-    cta: "Open Market & Patents Keynote",
+      "Complete plain-English technical whitepaper explaining agent loops, frozen prompt math, locked grading boxes, and human-centered review.",
+    href: "/exports/cmu-11768-whitepaper.html",
+    cta: "Read Course Whitepaper",
   },
 ];
 
@@ -547,35 +569,42 @@ export function LandingPage() {
       <main>
         <section className="landing-hero">
           <div className="hero-copy">
-            <p className="eyebrow">A platform for governed agent work</p>
-            <h1>Move from agent action to evidence you can review.</h1>
-            <p className="landing-lede">Agent OS connects supervised execution, verification, and source-bound learning in one workspace.</p>
+            <p className="eyebrow">{landingSections.hero.meta.eyebrow}</p>
+            <h1>{landingSections.hero.meta.headline}</h1>
+            <p className="landing-lede">{landingSections.hero.meta.lede}</p>
             <div className="landing-actions">
               <a className="button-link" href="/workspace">Open the workspace</a>
               <a className="text-link" href="/library">Explore Research Library →</a>
-              <a className="text-link" href="#products">Explore the products ↓</a>
+              <a className="text-link" href="#press-kit">Read Whitepapers &amp; Decks ↓</a>
             </div>
-            <p className="landing-note">Hosted capabilities remain gated by tenant policy, authorization, and field evidence.</p>
+            <p className="landing-note">{landingSections.hero.meta.note}</p>
           </div>
           <div className="hero-art" aria-label="A task moves through plan, review, and proof">
-            <div className="flow-card flow-source"><small>01 / REQUEST</small><strong>Bounded task</strong><span>Intent and scope</span></div>
-            <div className="flow-line" aria-hidden="true">↓</div>
-            <div className="flow-card flow-review"><small>02 / SUPERVISE</small><strong>Human checkpoints</strong><span>Clarify · approve · inspect</span></div>
-            <div className="flow-line" aria-hidden="true">↓</div>
-            <div className="flow-card flow-proof"><small>03 / VERIFY</small><strong>Reviewable evidence</strong><span>Trace · tests · history</span></div>
+            {landingSections.hero.cards.map((step, idx) => (
+              <div key={step.label}>
+                <div className={`flow-card ${idx === 0 ? "flow-source" : idx === 1 ? "flow-review" : "flow-proof"}`}>
+                  <small>{step.label.toUpperCase()}</small>
+                  <strong>{step.title}</strong>
+                  <span>{step.body}</span>
+                </div>
+                {idx < landingSections.hero.cards.length - 1 && (
+                  <div className="flow-line" aria-hidden="true">↓</div>
+                )}
+              </div>
+            ))}
           </div>
         </section>
         <section className="start-here-section" id="start-here" aria-labelledby="start-here-title">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Start here · Zero AI background needed</p>
-              <h2 id="start-here-title">New to AI Agents? Start Here (No AI Background Needed)</h2>
+              <p className="eyebrow">{landingSections.first_principles.meta.eyebrow}</p>
+              <h2 id="start-here-title">{landingSections.first_principles.meta.heading}</h2>
             </div>
-            <span>01 — 03</span>
+            <span>{landingSections.first_principles.meta.tag}</span>
           </div>
           <div className="start-here-grid">
             {startHereCards.map((card) => (
-              <article className="start-here-card" key={card.step}>
+              <article className="start-here-card" key={card.title}>
                 <span className="start-here-step">{card.step}</span>
                 <h3>{card.title}</h3>
                 <p>{card.body}</p>
@@ -583,13 +612,20 @@ export function LandingPage() {
             ))}
           </div>
           <div className="start-here-links">
-            <a className="button-link" href="/library?tab=whitepaper">Read the Plain-English Whitepaper →</a>
-            <a className="text-link" href="/library?tab=deck">View the Technical Conference Deck →</a>
+            <a className="button-link" href="/exports/all-9-fields-whitepaper.html" target="_blank" rel="noopener noreferrer">Read the Plain-English Whitepaper →</a>
+            <a className="text-link" href="/exports/agent-os-state-of-field-startups-patents-deck.html" target="_blank" rel="noopener noreferrer">Open the State of the Field Keynote →</a>
             <a className="text-link" href="/library?tab=landscape">Explore Startups, Patents &amp; Whitespace →</a>
           </div>
         </section>
+        <LandingVisuals />
         <section className="product-section" id="products" aria-labelledby="products-title">
-          <div className="section-heading"><div><p className="eyebrow">One shared safety core</p><h2 id="products-title">Focused workspaces for finance, code, research, and audits.</h2></div><span>Built on one substrate</span></div>
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{landingSections.shared_safety_core.meta.eyebrow}</p>
+              <h2 id="products-title">{landingSections.shared_safety_core.meta.heading}</h2>
+            </div>
+            <span>{landingSections.shared_safety_core.meta.tag}</span>
+          </div>
           <div className="product-grid">
             {products.map((product) => (
               <article className="product-card" key={product.id}>
@@ -605,10 +641,10 @@ export function LandingPage() {
         <section className="product-section" id="research-library" aria-labelledby="library-title">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">First-principles research &amp; course studio</p>
-              <h2 id="library-title">Why agents break in production — explained from first principles with live labs.</h2>
+              <p className="eyebrow">{landingSections.research_and_course_studio.meta.eyebrow}</p>
+              <h2 id="library-title">{landingSections.research_and_course_studio.meta.heading}</h2>
             </div>
-            <span>Open &amp; reproducible</span>
+            <span>{landingSections.research_and_course_studio.meta.tag}</span>
           </div>
           <div className="product-grid">
             {researchSurfaces.map((item) => (
@@ -629,10 +665,10 @@ export function LandingPage() {
         <section className="press-kit-section" id="press-kit" aria-labelledby="press-kit-title">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Distributable investor &amp; enterprise press kit</p>
-              <h2 id="press-kit-title">Coffee-cream offline decks and whitepapers.</h2>
+              <p className="eyebrow">{landingSections.whitepapers_and_slide_decks.meta.eyebrow}</p>
+              <h2 id="press-kit-title">{landingSections.whitepapers_and_slide_decks.meta.heading}</h2>
             </div>
-            <span>01 — 05</span>
+            <span>{landingSections.whitepapers_and_slide_decks.meta.tag}</span>
           </div>
           <div className="product-grid">
             {pressKitItems.map((item) => (
@@ -654,10 +690,10 @@ export function LandingPage() {
         <section className="tiers-section" id="tiers" aria-labelledby="tiers-title">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Deployment &amp; community tiers</p>
-              <h2 id="tiers-title">Community, Team, and Enterprise scope.</h2>
+              <p className="eyebrow">{landingSections.deployment_scope.meta.eyebrow}</p>
+              <h2 id="tiers-title">{landingSections.deployment_scope.meta.heading}</h2>
             </div>
-            <span>01 — 03</span>
+            <span>{landingSections.deployment_scope.meta.tag}</span>
           </div>
           <div className="tiers-grid">
             {deploymentTiers.map((tier) => (
@@ -679,8 +715,8 @@ export function LandingPage() {
           </div>
         </section>
         <section className="approach-section" id="approach">
-          <div><p className="eyebrow">How it works</p><h2>Every step keeps its boundaries.</h2></div>
-          <div className="approach-copy"><p>Tasks start with a defined scope. The platform can pause for clarification or approval, then attach verification and lineage evidence to the result.</p><a className="text-link" href="/workspace">Continue to the workspace →</a></div>
+          <div><p className="eyebrow">Built-in boundaries</p><h2>Every step keeps its limits, tests, and proof intact.</h2></div>
+          <div className="approach-copy"><p>Tasks start with a defined scope. The platform pauses for clarification or approval, then attaches verification and source evidence to the final result.</p><a className="text-link" href="/workspace">Continue to the workspace →</a></div>
         </section>
       </main>
       <LandingFooter />
