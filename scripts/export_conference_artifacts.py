@@ -24,6 +24,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from s2s_theme import s2s_embedded_font_css, s2s_root_vars_css
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DECK_JSON = REPO_ROOT / "knowledge" / "cmu-11768" / "conference-deck.json"
 DEFAULT_WHITEPAPER_MD = REPO_ROOT / "knowledge" / "cmu-11768" / "WHITEPAPER.md"
@@ -407,7 +413,7 @@ EDITORIAL_ICONS: dict[str, str] = {
 }
 
 
-def render_icon(name: str, color: str = "#2A211C", size: int = 20) -> str:
+def render_icon(name: str, color: str = "#211a16", size: int = 20) -> str:
     body = EDITORIAL_ICONS.get(name, EDITORIAL_ICONS["part_execution"])
     return (
         f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" fill="none" '
@@ -417,7 +423,7 @@ def render_icon(name: str, color: str = "#2A211C", size: int = 20) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Conference Deck & Whitepaper Visual Panels (Publication-Grade Inline SVGs)
+# Conference Deck & Whitepaper Visual Panels (Sense-to-Silicon Inline SVGs)
 # ---------------------------------------------------------------------------
 
 
@@ -448,13 +454,13 @@ def _svg_pass_k_divergence(caption: str | None = None) -> str:
         r_any = 4.8 if k == 5 else 3.2
         r_all = 4.8 if k == 5 else 3.2
         at_least_one_dots.append(
-            f'<circle cx="{cx:.1f}" cy="{cy_any:.1f}" r="{r_any}" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy_any:.1f}" r="{r_any}" fill="#211a16" stroke="#fbf8f2" stroke-width="1.2"/>'
         )
         all_in_row_dots.append(
-            f'<circle cx="{cx:.1f}" cy="{cy_all:.1f}" r="{r_all}" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy_all:.1f}" r="{r_all}" fill="#9b4019" stroke="#fbf8f2" stroke-width="1.2"/>'
         )
         x_ticks.append(
-            f'<text x="{cx:.1f}" y="191" text-anchor="middle" font-size="10.5" fill="#5A4D44">{k}</text>'
+            f'<text x="{cx:.1f}" y="191" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="10" fill="#54493f">{k}</text>'
         )
 
     # Bottom crossover panel: Consistent 60% (flat) vs Noisy 80% (0.80^k) for k=1..10
@@ -470,7 +476,7 @@ def _svg_pass_k_divergence(caption: str | None = None) -> str:
         noisy_pts.append(f"{cx:.1f},{cy_n:.1f}")
         r_n = 4.5 if k == 3 else 2.8
         noisy_dots.append(
-            f'<circle cx="{cx:.1f}" cy="{cy_n:.1f}" r="{r_n}" fill="#B84A27" stroke="#FFFDF9" stroke-width="1"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy_n:.1f}" r="{r_n}" fill="#9b4019" stroke="#fbf8f2" stroke-width="1"/>'
         )
 
     k5_x = x0 + 4 * dx
@@ -482,76 +488,76 @@ def _svg_pass_k_divergence(caption: str | None = None) -> str:
     return f"""
     <div class="visual-card">
       <div class="visual-caption">{cap}</div>
-      <svg viewBox="0 0 520 342" class="deck-svg" role="img" aria-label="1-to-10 step curve comparing at least 1 win in k tries versus all k steps in a row, plus consistent 60 percent versus noisy 80 percent crossover">
-        <rect x="0" y="0" width="520" height="342" rx="10" fill="#FFFDF9"/>
+      <svg viewBox="0 0 520 342" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="1-to-10 step curve comparing at least 1 win in k tries versus all k steps in a row, plus consistent 60 percent versus noisy 80 percent crossover">
+        <rect x="0" y="0" width="520" height="342" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Top Panel Header -->
-        <text x="58" y="20" font-size="11.5" font-weight="700" fill="#2A211C">Single-Step Success Rate = 70% Across 1 to 10 Steps</text>
+        <text x="58" y="20" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Single-Step Success Rate = 70% Across 1 to 10 Steps</text>
 
         <!-- Gridlines (Top Panel) -->
-        <line x1="58" y1="34" x2="494" y2="34" stroke="#E5D9C7" stroke-width="1"/>
-        <line x1="58" y1="69" x2="494" y2="69" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="58" y1="104" x2="494" y2="104" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="58" y1="139" x2="494" y2="139" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="58" y1="174" x2="494" y2="174" stroke="#2A211C" stroke-width="1.4"/>
-        <line x1="58" y1="34" x2="58" y2="174" stroke="#2A211C" stroke-width="1.4"/>
+        <line x1="58" y1="34" x2="494" y2="34" stroke="#dccfba" stroke-width="1"/>
+        <line x1="58" y1="69" x2="494" y2="69" stroke="#dccfba" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="104" x2="494" y2="104" stroke="#dccfba" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="139" x2="494" y2="139" stroke="#dccfba" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="174" x2="494" y2="174" stroke="#211a16" stroke-width="1.4"/>
+        <line x1="58" y1="34" x2="58" y2="174" stroke="#211a16" stroke-width="1.4"/>
 
         <!-- Y Labels -->
-        <text x="50" y="38" text-anchor="end" font-size="10" fill="#5A4D44">100%</text>
-        <text x="50" y="73" text-anchor="end" font-size="10" fill="#5A4D44">75%</text>
-        <text x="50" y="108" text-anchor="end" font-size="10" fill="#5A4D44">50%</text>
-        <text x="50" y="143" text-anchor="end" font-size="10" fill="#5A4D44">25%</text>
-        <text x="50" y="178" text-anchor="end" font-size="10" fill="#5A4D44">0%</text>
+        <text x="50" y="38" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.5" fill="#54493f">100%</text>
+        <text x="50" y="73" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.5" fill="#54493f">75%</text>
+        <text x="50" y="108" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.5" fill="#54493f">50%</text>
+        <text x="50" y="143" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.5" fill="#54493f">25%</text>
+        <text x="50" y="178" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.5" fill="#54493f">0%</text>
 
         <!-- X Ticks -->
         {"".join(x_ticks)}
-        <text x="276" y="205" text-anchor="middle" font-size="10" fill="#5A4D44">Number of Tries or Steps in a Row (k = 1 to 10)</text>
+        <text x="276" y="205" text-anchor="middle" font-size="10" fill="#54493f">Number of Tries or Steps in a Row (k = 1 to 10)</text>
 
         <!-- Curves -->
-        <polyline fill="none" stroke="#2A211C" stroke-width="2.6" points="{' '.join(at_least_one_pts)}"/>
-        <polyline fill="none" stroke="#B84A27" stroke-width="2.6" points="{' '.join(all_in_row_pts)}"/>
+        <polyline fill="none" stroke="#211a16" stroke-width="2.6" points="{' '.join(at_least_one_pts)}"/>
+        <polyline fill="none" stroke="#9b4019" stroke-width="2.6" points="{' '.join(all_in_row_pts)}"/>
         {"".join(at_least_one_dots)}
         {"".join(all_in_row_dots)}
 
         <!-- k=5 Gap Callout -->
-        <line x1="{k5_x:.1f}" y1="{k5_y_any + 6:.1f}" x2="{k5_x:.1f}" y2="{k5_y_all - 6:.1f}" stroke="#B84A27" stroke-width="1.3" stroke-dasharray="3 3"/>
-        <rect x="{k5_x + 8:.1f}" y="82" width="126" height="36" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="{k5_x + 16:.1f}" y="97" font-size="10.5" font-weight="700" fill="#2A211C">At k = 5: 83.0 pt gap</text>
-        <text x="{k5_x + 16:.1f}" y="111" font-size="9.8" fill="#5A4D44">99.8% lucky vs 16.8% row</text>
+        <line x1="{k5_x:.1f}" y1="{k5_y_any + 6:.1f}" x2="{k5_x:.1f}" y2="{k5_y_all - 6:.1f}" stroke="#9b4019" stroke-width="1.3" stroke-dasharray="3 3"/>
+        <rect x="{k5_x + 8:.1f}" y="82" width="132" height="36" rx="4" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="{k5_x + 15:.1f}" y="97" font-family="'JetBrains Mono', monospace" font-size="9.8" font-weight="500" fill="#211a16">At k = 5: 83.0 pt gap</text>
+        <text x="{k5_x + 15:.1f}" y="111" font-size="9.6" fill="#54493f">99.8% lucky vs 16.8% row</text>
 
         <!-- Direct Curve Labels -->
-        <text x="490" y="49" text-anchor="end" font-size="10.2" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
-        <text x="490" y="136" text-anchor="end" font-size="9.8" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
+        <text x="490" y="49" text-anchor="end" font-size="10.2" font-weight="500" fill="#211a16">At Least 1 Win in k Tries (99.8% at k=5)</text>
+        <text x="490" y="136" text-anchor="end" font-size="9.8" font-weight="500" fill="#9b4019">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
 
         <!-- Divider to Crossover Panel -->
-        <line x1="20" y1="214" x2="500" y2="214" stroke="#E5D9C7" stroke-width="1"/>
-        <text x="58" y="227" font-size="11" font-weight="700" fill="#2A211C">Crossover: Consistent 60% vs. Noisy 80% Across 1 to 10 Steps</text>
+        <line x1="20" y1="214" x2="500" y2="214" stroke="#dccfba" stroke-width="1"/>
+        <text x="58" y="227" font-family="'Fraunces', Georgia, serif" font-size="11.5" font-weight="400" fill="#211a16">Crossover: Consistent 60% vs. Noisy 80% Across 1 to 10 Steps</text>
 
         <!-- Crossover Axes & Grid -->
-        <line x1="58" y1="230" x2="494" y2="230" stroke="#EFE6D8" stroke-width="1"/>
-        <line x1="58" y1="272" x2="494" y2="272" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="58" y1="314" x2="494" y2="314" stroke="#2A211C" stroke-width="1.2"/>
-        <line x1="58" y1="230" x2="58" y2="314" stroke="#2A211C" stroke-width="1.2"/>
-        <text x="50" y="234" text-anchor="end" font-size="9.5" fill="#5A4D44">100%</text>
-        <text x="50" y="267" text-anchor="end" font-size="9.5" font-weight="700" fill="#2A211C">60%</text>
-        <text x="50" y="317" text-anchor="end" font-size="9.5" fill="#5A4D44">0%</text>
+        <line x1="58" y1="230" x2="494" y2="230" stroke="#ece4d5" stroke-width="1"/>
+        <line x1="58" y1="272" x2="494" y2="272" stroke="#ece4d5" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="58" y1="314" x2="494" y2="314" stroke="#211a16" stroke-width="1.2"/>
+        <line x1="58" y1="230" x2="58" y2="314" stroke="#211a16" stroke-width="1.2"/>
+        <text x="50" y="234" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">100%</text>
+        <text x="50" y="267" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.2" font-weight="500" fill="#211a16">60%</text>
+        <text x="50" y="317" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">0%</text>
 
         <!-- Consistent 60% flat line -->
-        <line x1="58" y1="{y_const60:.1f}" x2="490" y2="{y_const60:.1f}" stroke="#2A211C" stroke-width="2.2" stroke-dasharray="6 4"/>
+        <line x1="58" y1="{y_const60:.1f}" x2="490" y2="{y_const60:.1f}" stroke="#211a16" stroke-width="2.2" stroke-dasharray="6 4"/>
         <!-- Noisy 80% decaying curve -->
-        <polyline fill="none" stroke="#B84A27" stroke-width="2.4" points="{' '.join(noisy_pts)}"/>
+        <polyline fill="none" stroke="#9b4019" stroke-width="2.4" points="{' '.join(noisy_pts)}"/>
         {"".join(noisy_dots)}
 
         <!-- Crossover Annotation at k=3 -->
-        <circle cx="{k3_x:.1f}" cy="{k3_y_noisy:.1f}" r="8" fill="none" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="2 2"/>
-        <text x="490" y="281" text-anchor="end" font-size="9.4" font-weight="700" fill="#B84A27">Step 3 crossover: Noisy 80% falls to 51.2% (10.7% at k=10)</text>
-        <text x="490" y="{y_const60 - 6:.1f}" text-anchor="end" font-size="10" font-weight="700" fill="#2A211C">Consistent 60% holds steady</text>
+        <circle cx="{k3_x:.1f}" cy="{k3_y_noisy:.1f}" r="8" fill="none" stroke="#9b4019" stroke-width="1.4" stroke-dasharray="2 2"/>
+        <text x="490" y="281" text-anchor="end" font-size="9.4" font-weight="500" fill="#9b4019">Step 3 crossover: Noisy 80% falls to 51.2% (10.7% at k=10)</text>
+        <text x="490" y="{y_const60 - 6:.1f}" text-anchor="end" font-size="10" font-weight="500" fill="#211a16">Consistent 60% holds steady</text>
 
         <!-- Bottom Legend -->
-        <line x1="58" y1="330" x2="74" y2="330" stroke="#2A211C" stroke-width="2.6"/>
-        <text x="80" y="334" font-size="10" fill="#2A211C">Lucky wins / Steady 60%</text>
-        <line x1="226" y1="330" x2="242" y2="330" stroke="#B84A27" stroke-width="2.6"/>
-        <text x="248" y="334" font-size="10" fill="#B84A27">Consecutive-step drop / Noisy 80% decay</text>
+        <line x1="58" y1="330" x2="74" y2="330" stroke="#211a16" stroke-width="2.6"/>
+        <text x="80" y="334" font-size="10" fill="#211a16">Lucky wins / Steady 60%</text>
+        <line x1="226" y1="330" x2="242" y2="330" stroke="#9b4019" stroke-width="2.6"/>
+        <text x="248" y="334" font-size="10" fill="#9b4019">Consecutive-step drop / Noisy 80% decay</text>
       </svg>
     </div>
     """
@@ -561,45 +567,45 @@ def _svg_judge_calibration() -> str:
     return """
     <div class="visual-card">
       <div class="visual-caption">Grader Blind Spots: Rubber-Stamp Trap vs. 15% False-Pass Ceiling</div>
-      <svg viewBox="0 0 520 296" class="deck-svg" role="img" aria-label="Imbalanced grader raw accuracy 78.2 percent versus 0.000 balanced error score, and 15 percent false-pass ceiling at 60 percent">
-        <rect x="0" y="0" width="520" height="296" rx="10" fill="#FFFDF9"/>
+      <svg viewBox="0 0 520 296" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="Imbalanced grader raw accuracy 78.2 percent versus 0.000 balanced error score, and 15 percent false-pass ceiling at 60 percent">
+        <rect x="0" y="0" width="520" height="296" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Left panel: Rubber-stamp grader -->
-        <text x="24" y="28" font-size="12" font-weight="700" fill="#2A211C">Imbalanced Grader Audit</text>
-        <text x="24" y="44" font-size="9.8" fill="#5A4D44">Stamping "pass" on everything hides bugs</text>
+        <text x="24" y="28" font-family="'Fraunces', Georgia, serif" font-size="13" font-weight="400" fill="#211a16">Imbalanced Grader Audit</text>
+        <text x="24" y="44" font-size="9.8" fill="#54493f">Stamping "pass" on everything hides bugs</text>
 
-        <text x="24" y="74" font-size="11" fill="#5A4D44">Raw Accuracy (Looks Fine)</text>
-        <rect x="24" y="82" width="210" height="24" rx="5" fill="#EFE6D8"/>
-        <rect x="24" y="82" width="164" height="24" rx="5" fill="#2A211C"/>
-        <text x="196" y="98" font-size="11.5" font-weight="700" fill="#2A211C">78.2%</text>
+        <text x="24" y="74" font-size="11" fill="#54493f">Raw Accuracy (Looks Fine)</text>
+        <rect x="24" y="82" width="210" height="24" rx="4" fill="#ece4d5"/>
+        <rect x="24" y="82" width="164" height="24" rx="4" fill="#3a2e26"/>
+        <text x="196" y="98" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#211a16">78.2%</text>
 
-        <text x="24" y="132" font-size="11" fill="#5A4D44">Balanced Error Score (False Pass + Fail)</text>
-        <rect x="24" y="140" width="210" height="24" rx="5" fill="#EFE6D8"/>
-        <rect x="24" y="140" width="5" height="24" rx="2.5" fill="#B84A27"/>
-        <text x="38" y="156" font-size="11" font-weight="700" fill="#B84A27">0.000 (Blind Rubber-Stamp)</text>
+        <text x="24" y="132" font-size="11" fill="#54493f">Balanced Error Score (False Pass + Fail)</text>
+        <rect x="24" y="140" width="210" height="24" rx="4" fill="#ece4d5"/>
+        <rect x="24" y="140" width="5" height="24" rx="2" fill="#9b4019"/>
+        <text x="38" y="156" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="500" fill="#9b4019">0.000 (Blind Rubber-Stamp)</text>
 
         <!-- Vertical Divider -->
-        <line x1="258" y1="18" x2="258" y2="180" stroke="#E2D7C6" stroke-width="1"/>
+        <line x1="258" y1="18" x2="258" y2="180" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Right panel: 64-try ceiling -->
-        <text x="278" y="28" font-size="12" font-weight="700" fill="#2A211C">Picking Best of 64 Tries</text>
-        <text x="278" y="44" font-size="9.8" fill="#5A4D44">Extra retries cannot beat a noisy grader</text>
+        <text x="278" y="28" font-family="'Fraunces', Georgia, serif" font-size="13" font-weight="400" fill="#211a16">Picking Best of 64 Tries</text>
+        <text x="278" y="44" font-size="9.8" fill="#54493f">Extra retries cannot beat a noisy grader</text>
 
-        <text x="278" y="74" font-size="11" fill="#5A4D44">Right Answer Exists in 64 Tries</text>
-        <rect x="278" y="82" width="216" height="24" rx="5" fill="#EFE6D8"/>
-        <rect x="278" y="82" width="216" height="24" rx="5" fill="#2A211C"/>
-        <text x="484" y="98" text-anchor="end" font-size="11.5" font-weight="700" fill="#FAF6F0">100.0%</text>
+        <text x="278" y="74" font-size="11" fill="#54493f">Right Answer Exists in 64 Tries</text>
+        <rect x="278" y="82" width="216" height="24" rx="4" fill="#ece4d5"/>
+        <rect x="278" y="82" width="216" height="24" rx="4" fill="#3a2e26"/>
+        <text x="484" y="98" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#fbf8f2">100.0%</text>
 
-        <text x="278" y="132" font-size="11" fill="#5A4D44">Picked Win Rate (15% False-Pass Grader)</text>
-        <rect x="278" y="140" width="216" height="24" rx="5" fill="#EFE6D8"/>
-        <rect x="278" y="140" width="130" height="24" rx="5" fill="#B84A27"/>
-        <text x="416" y="156" font-size="11.5" font-weight="700" fill="#B84A27">60.0% cap</text>
+        <text x="278" y="132" font-size="11" fill="#54493f">Picked Win Rate (15% False-Pass Grader)</text>
+        <rect x="278" y="140" width="216" height="24" rx="4" fill="#ece4d5"/>
+        <rect x="278" y="140" width="130" height="24" rx="4" fill="#9b4019"/>
+        <text x="416" y="156" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#9b4019">60.0% cap</text>
 
         <!-- Bottom note box -->
-        <rect x="24" y="198" width="470" height="78" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="38" y="220" font-size="11" font-weight="700" fill="#2A211C">Why Simple Counting Caps Retries:</text>
-        <text x="38" y="239" font-size="10.2" fill="#5A4D44">Out of 64 tries, suppose 1 is right and 63 are wrong. A 15% false-pass rate</text>
-        <text x="38" y="256" font-size="10.2" fill="#5A4D44">stamps ~9 wrong answers as "pass", flooding the pick unless checks are exact.</text>
+        <rect x="24" y="198" width="470" height="78" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="38" y="220" font-size="11" font-weight="500" fill="#211a16">Why Simple Counting Caps Retries:</text>
+        <text x="38" y="239" font-size="10.2" fill="#54493f">Out of 64 tries, suppose 1 is right and 63 are wrong. A 15% false-pass rate</text>
+        <text x="38" y="256" font-size="10.2" fill="#54493f">stamps ~9 wrong answers as "pass", flooding the pick unless checks are exact.</text>
       </svg>
     </div>
     """
@@ -619,35 +625,35 @@ def _svg_five_whys_ladder() -> str:
     gap = 12
     for idx, (num_lbl, title, desc) in enumerate(steps):
         elements.append(
-            f'<rect x="18" y="{y}" width="484" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/>'
-            f'<rect x="26" y="{y + 10}" width="54" height="20" rx="4" fill="#2A211C"/>'
-            f'<text x="53" y="{y + 23.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">{html.escape(num_lbl)}</text>'
-            f'<text x="92" y="{y + 17}" font-size="11.2" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<text x="92" y="{y + 32}" font-size="9.6" fill="#5A4D44">{html.escape(desc)}</text>'
+            f'<rect x="18" y="{y}" width="484" height="{card_h}" rx="6" fill="#f4ede1" stroke="#dccfba" stroke-width="1.2"/>'
+            f'<rect x="26" y="{y + 10}" width="54" height="20" rx="4" fill="#3a2e26"/>'
+            f'<text x="53" y="{y + 23.5}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="9.2" font-weight="500" fill="#fbf8f2">{html.escape(num_lbl)}</text>'
+            f'<text x="92" y="{y + 17}" font-family="\'Fraunces\', Georgia, serif" font-size="11.8" font-weight="400" fill="#211a16">{html.escape(title)}</text>'
+            f'<text x="92" y="{y + 32}" font-size="9.6" fill="#54493f">{html.escape(desc)}</text>'
         )
         # Downward arrow to next rung or root limit
         ay1 = y + card_h + 1
         ay2 = y + card_h + gap - 2
         elements.append(
-            f'<line x1="260" y1="{ay1}" x2="260" y2="{ay2}" stroke="#B84A27" stroke-width="1.8"/>'
-            f'<polyline points="255,{ay2 - 4} 260,{ay2 + 1} 265,{ay2 - 4}" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<line x1="260" y1="{ay1}" x2="260" y2="{ay2}" stroke="#9b4019" stroke-width="1.8"/>'
+            f'<polyline points="255,{ay2 - 4} 260,{ay2 + 1} 265,{ay2 - 4}" fill="none" stroke="#9b4019" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
         )
         y += card_h + gap
 
     # Root Hard Limit foundation box
     elements.append(
-        f'<rect x="18" y="{y}" width="484" height="50" rx="9" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.8"/>'
-        f'<rect x="26" y="{y + 13}" width="74" height="24" rx="5" fill="#B84A27"/>'
-        f'<text x="63" y="{y + 28.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Hard Limit</text>'
-        f'<text x="112" y="{y + 20}" font-size="11.5" font-weight="700" fill="#B84A27">Root Physical or Human Limit</text>'
-        f'<text x="112" y="{y + 36}" font-size="8.3" fill="#2A211C">Rework &amp; Waiting · No Hard Wall · Bad Grader · Missing Facts · Narrow Tries · Late Signal</text>'
+        f'<rect x="18" y="{y}" width="484" height="50" rx="6" fill="#f4e5dc" stroke="#9b4019" stroke-width="1.6"/>'
+        f'<rect x="26" y="{y + 13}" width="74" height="24" rx="4" fill="#9b4019"/>'
+        f'<text x="63" y="{y + 28.5}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="9.2" font-weight="500" fill="#fbf8f2">Hard Limit</text>'
+        f'<text x="112" y="{y + 20}" font-family="\'Fraunces\', Georgia, serif" font-size="12" font-weight="400" fill="#9b4019">Root Physical or Human Limit</text>'
+        f'<text x="112" y="{y + 36}" font-size="8.3" fill="#211a16">Rework &amp; Waiting · No Hard Wall · Bad Grader · Missing Facts · Narrow Tries · Late Signal</text>'
     )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Tracing Failures to Their Root Limit</div>
-      <svg viewBox="0 0 520 338" class="deck-svg" role="img" aria-label="Five-step causal flow from What Changed down to a Root Physical or Human Limit">
-        <rect x="0" y="0" width="520" height="338" rx="10" fill="#FFFDF9"/>
+      <svg viewBox="0 0 520 338" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="Five-step causal flow from What Changed down to a Root Physical or Human Limit">
+        <rect x="0" y="0" width="520" height="338" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
         {"".join(elements)}
       </svg>
     </div>
@@ -674,27 +680,27 @@ def _svg_nine_pillars_grid() -> str:
     for idx, (code, layer, title, line1, line2) in enumerate(pillars):
         cx = col_x[idx % 3]
         cy = row_y[idx // 3]
-        accent = "#B84A27" if layer in ("Grading", "Control") else "#2A211C"
-        pill_bg = "#F6E5DE" if layer in ("Grading", "Control") else "#EFE6D8"
-        pill_fg = "#B84A27" if layer in ("Grading", "Control") else "#2A211C"
+        accent = "#9b4019" if layer in ("Grading", "Control") else "#3a2e26"
+        pill_bg = "#f4e5dc" if layer in ("Grading", "Control") else "#ece4d5"
+        pill_fg = "#9b4019" if layer in ("Grading", "Control") else "#211a16"
         cells.append(
-            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="6" fill="#f4ede1" stroke="#dccfba" stroke-width="1.1"/>'
             f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="{accent}"/>'
-            f'<text x="{cx + 9}" y="{cy + 21}" font-size="10.2" font-weight="700" fill="{accent}">{html.escape(code)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 21}" font-family="\'JetBrains Mono\', monospace" font-size="10" font-weight="500" fill="{accent}">{html.escape(code)}</text>'
             f'<rect x="{cx + 94}" y="{cy + 9}" width="56" height="16" rx="4" fill="{pill_bg}"/>'
-            f'<text x="{cx + 122}" y="{cy + 20}" text-anchor="middle" font-size="8.4" font-weight="700" fill="{pill_fg}">{html.escape(layer)}</text>'
-            f'<text x="{cx + 9}" y="{cy + 39}" font-size="10.6" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<text x="{cx + 9}" y="{cy + 56}" font-size="9.0" fill="#5A4D44">{html.escape(line1)}</text>'
-            f'<text x="{cx + 9}" y="{cy + 70}" font-size="9.0" fill="#5A4D44">{html.escape(line2)}</text>'
+            f'<text x="{cx + 122}" y="{cy + 20}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="8.2" font-weight="500" fill="{pill_fg}">{html.escape(layer)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 39}" font-size="10.6" font-weight="500" fill="#211a16">{html.escape(title)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 56}" font-size="9.0" fill="#54493f">{html.escape(line1)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 70}" font-size="9.0" fill="#54493f">{html.escape(line2)}</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Mapping the Field: Nine Areas, 27 Open Problems, and 81 Controls</div>
-      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Nine engineering areas of 2026 agent systems mapped across Execution, Grading, Learning, and Control">
-        <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Areas Sorted by System Layer</text>
-        <text x="504" y="23" text-anchor="end" font-size="9.6" font-weight="700" fill="#B84A27">27 Problems · 81 Controls</text>
+      <svg viewBox="0 0 520 330" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="Nine engineering areas of 2026 agent systems mapped across Execution, Grading, Learning, and Control">
+        <rect x="0" y="0" width="520" height="330" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="16" y="23" font-family="'Fraunces', Georgia, serif" font-size="12" font-weight="400" fill="#211a16">Nine Engineering Areas Sorted by System Layer</text>
+        <text x="504" y="23" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.4" font-weight="500" fill="#9b4019">27 Problems · 81 Controls</text>
         {"".join(cells)}
       </svg>
     </div>
@@ -749,21 +755,21 @@ def _svg_six_limits_matrix() -> str:
         cx = col_x[idx % 2]
         cy = row_y[idx // 2]
         cells.append(
-            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
-            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="#B84A27"/>'
-            f'<rect x="{cx + 10}" y="{cy + 13}" width="24" height="20" rx="5" fill="#F6E5DE" stroke="#B84A27" stroke-width="0.9"/>'
-            f'<text x="{cx + 22}" y="{cy + 26.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#B84A27">{num}</text>'
-            f'<text x="{cx + 42}" y="{cy + 27}" font-size="11.8" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<text x="{cx + 10}" y="{cy + 52}" font-size="9.2" fill="#5A4D44">{html.escape(line1)}</text>'
-            f'<text x="{cx + 10}" y="{cy + 67}" font-size="9.2" fill="#5A4D44">{html.escape(line2)}</text>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="6" fill="#f4ede1" stroke="#dccfba" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="#9b4019"/>'
+            f'<rect x="{cx + 10}" y="{cy + 13}" width="24" height="20" rx="4" fill="#f4e5dc" stroke="#9b4019" stroke-width="0.9"/>'
+            f'<text x="{cx + 22}" y="{cy + 26.5}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="9.2" font-weight="500" fill="#9b4019">{num}</text>'
+            f'<text x="{cx + 42}" y="{cy + 27}" font-family="\'Fraunces\', Georgia, serif" font-size="12.2" font-weight="400" fill="#211a16">{html.escape(title)}</text>'
+            f'<text x="{cx + 10}" y="{cy + 52}" font-size="9.2" fill="#54493f">{html.escape(line1)}</text>'
+            f'<text x="{cx + 10}" y="{cy + 67}" font-size="9.2" fill="#54493f">{html.escape(line2)}</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Six Hard Limits Behind Every Recurring Agent Failure</div>
-      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Six hard limits matrix covering Rework and Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal">
-        <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Every Recurring Failure Bottoms Out in One of Six Hard Limits</text>
+      <svg viewBox="0 0 520 330" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="Six hard limits matrix covering Rework and Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal">
+        <rect x="0" y="0" width="520" height="330" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="16" y="23" font-family="'Fraunces', Georgia, serif" font-size="12" font-weight="400" fill="#211a16">Every Recurring Failure Bottoms Out in One of Six Hard Limits</text>
         {"".join(cells)}
       </svg>
     </div>
@@ -774,49 +780,49 @@ def _svg_swarm_topology() -> str:
     return """
     <div class="visual-card">
       <div class="visual-caption">One Writer, Many Readers &amp; Two Progress Lists</div>
-      <svg viewBox="0 0 520 290" class="deck-svg" role="img" aria-label="One Writer Many Readers architecture with Two Progress Lists">
+      <svg viewBox="0 0 520 290" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="One Writer Many Readers architecture with Two Progress Lists">
         <defs>
           <marker id="arrow-espresso" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2A211C"/>
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#211a16"/>
           </marker>
           <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5A4D44"/>
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#54493f"/>
           </marker>
         </defs>
-        <rect x="0" y="0" width="520" height="290" rx="10" fill="#FFFDF9"/>
+        <rect x="0" y="0" width="520" height="290" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Read-only scouts -->
-        <rect x="24" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="95" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker 1</text>
-        <text x="95" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Code &amp; Symbol Lookup</text>
+        <rect x="24" y="24" width="142" height="50" rx="6" fill="#ece4d5" stroke="#dccfba"/>
+        <text x="95" y="46" text-anchor="middle" font-size="11.5" font-weight="500" fill="#211a16">Read Worker 1</text>
+        <text x="95" y="62" text-anchor="middle" font-size="10" fill="#54493f">Code &amp; Symbol Lookup</text>
 
-        <rect x="189" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="260" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker 2</text>
-        <text x="260" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Specs &amp; Rules Check</text>
+        <rect x="189" y="24" width="142" height="50" rx="6" fill="#ece4d5" stroke="#dccfba"/>
+        <text x="260" y="46" text-anchor="middle" font-size="11.5" font-weight="500" fill="#211a16">Read Worker 2</text>
+        <text x="260" y="62" text-anchor="middle" font-size="10" fill="#54493f">Specs &amp; Rules Check</text>
 
-        <rect x="354" y="24" width="142" height="50" rx="8" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="425" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2A211C">Read Worker N</text>
-        <text x="425" y="62" text-anchor="middle" font-size="10" fill="#5A4D44">Logs &amp; Test Output</text>
+        <rect x="354" y="24" width="142" height="50" rx="6" fill="#ece4d5" stroke="#dccfba"/>
+        <text x="425" y="46" text-anchor="middle" font-size="11.5" font-weight="500" fill="#211a16">Read Worker N</text>
+        <text x="425" y="62" text-anchor="middle" font-size="10" fill="#54493f">Logs &amp; Test Output</text>
 
         <!-- Arrows down to Two-List Controller -->
-        <line x1="95" y1="74" x2="205" y2="114" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
-        <line x1="260" y1="74" x2="260" y2="112" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
-        <line x1="425" y1="74" x2="315" y2="114" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+        <line x1="95" y1="74" x2="205" y2="114" stroke="#54493f" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+        <line x1="260" y1="74" x2="260" y2="112" stroke="#54493f" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+        <line x1="425" y1="74" x2="315" y2="114" stroke="#54493f" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
 
         <!-- Two-List Controller -->
-        <rect x="64" y="116" width="392" height="68" rx="10" fill="#FAF6F0" stroke="#B84A27" stroke-width="2"/>
-        <text x="260" y="138" text-anchor="middle" font-size="12" font-weight="700" fill="#B84A27">Two-List Controller (Typed Plain-Text Handoffs)</text>
-        <text x="164" y="162" text-anchor="middle" font-size="11" fill="#2A211C">Task List: facts &amp; plan</text>
-        <line x1="260" y1="148" x2="260" y2="174" stroke="#D9CCB9" stroke-width="1.2"/>
-        <text x="356" y="162" text-anchor="middle" font-size="11" fill="#2A211C">Progress List: stall counter</text>
+        <rect x="64" y="116" width="392" height="68" rx="6" fill="#f4ede1" stroke="#9b4019" stroke-width="1.8"/>
+        <text x="260" y="138" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#9b4019">Two-List Controller (Typed Plain-Text Handoffs)</text>
+        <text x="164" y="162" text-anchor="middle" font-size="11" fill="#211a16">Task List: facts &amp; plan</text>
+        <line x1="260" y1="148" x2="260" y2="174" stroke="#dccfba" stroke-width="1.2"/>
+        <text x="356" y="162" text-anchor="middle" font-size="11" fill="#211a16">Progress List: stall counter</text>
 
         <!-- Arrow to Single Writer -->
-        <line x1="260" y1="184" x2="260" y2="210" stroke="#2A211C" stroke-width="2" marker-end="url(#arrow-espresso)"/>
+        <line x1="260" y1="184" x2="260" y2="210" stroke="#211a16" stroke-width="2" marker-end="url(#arrow-espresso)"/>
 
         <!-- Single Accountable Writer -->
-        <rect x="96" y="214" width="328" height="56" rx="9" fill="#2A211C"/>
-        <text x="260" y="238" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FAF6F0">Single Accountable Writer</text>
-        <text x="260" y="256" text-anchor="middle" font-size="10.8" fill="#EFE6D8">One owner applies edits in order · Zero file clashes</text>
+        <rect x="96" y="214" width="328" height="56" rx="6" fill="#3a2e26"/>
+        <text x="260" y="238" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="13" font-weight="400" fill="#fbf8f2">Single Accountable Writer</text>
+        <text x="260" y="256" text-anchor="middle" font-size="10.8" fill="#e3b98f">One owner applies edits in order · Zero file clashes</text>
       </svg>
     </div>
     """
@@ -855,13 +861,13 @@ def _svg_kv_cache(caption: str | None = None) -> str:
         r_b = 4.8 if t == 12 else 2.8
         r_f = 4.8 if t == 12 else 2.8
         broken_dots.append(
-            f'<circle cx="{cx:.1f}" cy="{cy_b:.1f}" r="{r_b}" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.1"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy_b:.1f}" r="{r_b}" fill="#9b4019" stroke="#fbf8f2" stroke-width="1.1"/>'
         )
         frozen_dots.append(
-            f'<circle cx="{cx:.1f}" cy="{cy_f:.1f}" r="{r_f}" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.1"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy_f:.1f}" r="{r_f}" fill="#211a16" stroke="#fbf8f2" stroke-width="1.1"/>'
         )
         x_ticks.append(
-            f'<text x="{cx:.1f}" y="229" text-anchor="middle" font-size="10" fill="#5A4D44">{t}</text>'
+            f'<text x="{cx:.1f}" y="229" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="9.5" fill="#54493f">{t}</text>'
         )
 
     broken_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in broken_pts)
@@ -880,47 +886,47 @@ def _svg_kv_cache(caption: str | None = None) -> str:
         gy = y_bot - (val / max_val) * h
         dash = "" if val == 250 else ' stroke-dasharray="3 3"'
         grid_lines.append(
-            f'<line x1="62" y1="{gy:.1f}" x2="486" y2="{gy:.1f}" stroke="#E5D9C7" stroke-width="1"{dash}/>'
-            f'<text x="54" y="{gy + 3.5:.1f}" text-anchor="end" font-size="10" fill="#5A4D44">{val}k</text>'
+            f'<line x1="62" y1="{gy:.1f}" x2="486" y2="{gy:.1f}" stroke="#dccfba" stroke-width="1"{dash}/>'
+            f'<text x="54" y="{gy + 3.5:.1f}" text-anchor="end" font-family="\'JetBrains Mono\', monospace" font-size="9.5" fill="#54493f">{val}k</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">{cap}</div>
-      <svg viewBox="0 0 520 306" class="deck-svg" role="img" aria-label="12-turn cost curve comparing Changed Line 1 at 245k words of rework versus Frozen Top at 37.8k words, an 84.6 percent reduction">
-        <rect x="0" y="0" width="520" height="306" rx="10" fill="#FFFDF9"/>
-        <text x="62" y="24" font-size="11.5" font-weight="700" fill="#2A211C">Cumulative Words Re-Read Across a 12-Turn Run</text>
+      <svg viewBox="0 0 520 306" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="12-turn cost curve comparing Changed Line 1 at 245k words of rework versus Frozen Top at 37.8k words, an 84.6 percent reduction">
+        <rect x="0" y="0" width="520" height="306" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="62" y="24" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Cumulative Words Re-Read Across a 12-Turn Run</text>
 
         <!-- Grid & Axes -->
         {"".join(grid_lines)}
-        <text x="54" y="215.5" text-anchor="end" font-size="10" fill="#5A4D44">0k</text>
-        <line x1="62" y1="212" x2="486" y2="212" stroke="#2A211C" stroke-width="1.4"/>
-        <line x1="62" y1="42" x2="62" y2="212" stroke="#2A211C" stroke-width="1.4"/>
+        <text x="54" y="215.5" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.5" fill="#54493f">0k</text>
+        <line x1="62" y1="212" x2="486" y2="212" stroke="#211a16" stroke-width="1.4"/>
+        <line x1="62" y1="42" x2="62" y2="212" stroke="#211a16" stroke-width="1.4"/>
         {"".join(x_ticks)}
-        <text x="271" y="244" text-anchor="middle" font-size="10" fill="#5A4D44">Conversation Turn (1 to 12)</text>
+        <text x="271" y="244" text-anchor="middle" font-size="10" fill="#54493f">Conversation Turn (1 to 12)</text>
 
         <!-- Shaded Rework Area -->
-        <polygon points="{rework_area}" fill="#F6E5DE" opacity="0.72"/>
+        <polygon points="{rework_area}" fill="#f4e5dc" opacity="0.78"/>
 
         <!-- Curves -->
-        <polyline fill="none" stroke="#B84A27" stroke-width="2.8" points="{broken_poly}"/>
-        <polyline fill="none" stroke="#2A211C" stroke-width="2.8" points="{frozen_poly}"/>
+        <polyline fill="none" stroke="#9b4019" stroke-width="2.8" points="{broken_poly}"/>
+        <polyline fill="none" stroke="#211a16" stroke-width="2.8" points="{frozen_poly}"/>
         {"".join(broken_dots)}
         {"".join(frozen_dots)}
 
         <!-- Direct Callout Annotations -->
-        <text x="472" y="37" text-anchor="end" font-size="10.8" font-weight="700" fill="#B84A27">Changed Line 1 (245k words of rework)</text>
-        <text x="472" y="{end_y_f - 10:.1f}" text-anchor="end" font-size="10.5" font-weight="700" fill="#2A211C">Frozen Top: 37.8k (84.6% less work)</text>
+        <text x="472" y="37" text-anchor="end" font-size="10.8" font-weight="500" fill="#9b4019">Changed Line 1 (245k words of rework)</text>
+        <text x="472" y="{end_y_f - 10:.1f}" text-anchor="end" font-size="10.5" font-weight="500" fill="#211a16">Frozen Top: 37.8k (84.6% less work)</text>
 
         <!-- Vertical Savings Bracket at Turn 12 -->
-        <line x1="{end_x:.1f}" y1="{end_y_b + 7:.1f}" x2="{end_x:.1f}" y2="{end_y_f - 7:.1f}" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="3 3"/>
-        <rect x="330" y="106" width="140" height="36" rx="6" fill="#FFFDF9" stroke="#B84A27" stroke-width="1.1"/>
-        <text x="400" y="121" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B84A27">207.2k wasted words</text>
-        <text x="400" y="135" text-anchor="middle" font-size="9.8" fill="#5A4D44">6.5× more work than frozen</text>
+        <line x1="{end_x:.1f}" y1="{end_y_b + 7:.1f}" x2="{end_x:.1f}" y2="{end_y_f - 7:.1f}" stroke="#9b4019" stroke-width="1.4" stroke-dasharray="3 3"/>
+        <rect x="326" y="106" width="146" height="36" rx="4" fill="#fbf8f2" stroke="#9b4019" stroke-width="1.1"/>
+        <text x="399" y="121" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.8" font-weight="500" fill="#9b4019">207.2k wasted words</text>
+        <text x="399" y="135" text-anchor="middle" font-size="9.6" fill="#54493f">6.5× more work than frozen</text>
 
         <!-- Bottom Rule Strip -->
-        <rect x="24" y="256" width="472" height="36" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="260" y="278" text-anchor="middle" font-size="9.8" fill="#5A4D44"><tspan font-weight="700" fill="#2A211C">Permanent Rule:</tspan> Freeze rules at line 1; append clocks &amp; tool outputs at the end.</text>
+        <rect x="24" y="256" width="472" height="36" rx="4" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="260" y="278" text-anchor="middle" font-size="9.8" fill="#54493f"><tspan font-weight="500" fill="#211a16">Permanent Rule:</tspan> Freeze rules at line 1; append clocks &amp; tool outputs at the end.</text>
       </svg>
     </div>
     """
@@ -934,53 +940,53 @@ def _svg_async_rl(caption: str | None = None) -> str:
     return f"""
     <div class="visual-card">
       <div class="visual-caption">{cap}</div>
-      <svg viewBox="0 0 520 310" class="deck-svg" role="img" aria-label="Machine usage comparison 29 percent waiting on slow tasks versus over 90 percent overlapping work, plus stability indicator">
-        <rect x="0" y="0" width="520" height="310" rx="10" fill="#FFFDF9"/>
+      <svg viewBox="0 0 520 310" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="Machine usage comparison 29 percent waiting on slow tasks versus over 90 percent overlapping work, plus stability indicator">
+        <rect x="0" y="0" width="520" height="310" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Machine Usage -->
-        <text x="26" y="26" font-size="12" font-weight="700" fill="#2A211C">Machine Usage During Multi-Step Training</text>
+        <text x="26" y="26" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Machine Usage During Multi-Step Training</text>
 
         <!-- Subtle vertical percentage gridlines (x=26..486, width=460) -->
-        <line x1="141" y1="36" x2="141" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="256" y1="36" x2="256" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="371" y1="36" x2="371" y2="174" stroke="#EFE6D8" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="486" y1="36" x2="486" y2="174" stroke="#E5D9C7" stroke-width="1"/>
+        <line x1="141" y1="36" x2="141" y2="174" stroke="#ece4d5" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="256" y1="36" x2="256" y2="174" stroke="#ece4d5" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="371" y1="36" x2="371" y2="174" stroke="#ece4d5" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="486" y1="36" x2="486" y2="174" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Bar 1: Waiting on Slow Tasks (29%) -->
-        <text x="26" y="54" font-size="11" font-weight="700" fill="#B84A27">Waiting on Slow Tasks (Wait-for-All)</text>
-        <rect x="26" y="62" width="133" height="34" rx="5" fill="#B84A27"/>
-        <rect x="163" y="62" width="323" height="34" rx="5" fill="#FAF6F0" stroke="#D9CCB9" stroke-dasharray="4 3"/>
-        <text x="92" y="83" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">29% Active</text>
-        <text x="324" y="83" text-anchor="middle" font-size="10.8" fill="#5A4D44">71% Machines Idle Behind Slowest Task</text>
+        <text x="26" y="54" font-size="11" font-weight="500" fill="#9b4019">Waiting on Slow Tasks (Wait-for-All)</text>
+        <rect x="26" y="62" width="133" height="34" rx="4" fill="#9b4019"/>
+        <rect x="163" y="62" width="323" height="34" rx="4" fill="#f4ede1" stroke="#8f7d69" stroke-dasharray="4 3"/>
+        <text x="92" y="83" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10.8" font-weight="500" fill="#fbf8f2">29% Active</text>
+        <text x="324" y="83" text-anchor="middle" font-size="10.8" fill="#54493f">71% Machines Idle Behind Slowest Task</text>
 
         <!-- Bar 2: Overlapping Work (>90%) -->
-        <text x="26" y="122" font-size="11" font-weight="700" fill="#2A211C">Overlapping Work (Bounded Queue)</text>
-        <rect x="26" y="130" width="424" height="34" rx="5" fill="#2A211C"/>
-        <rect x="454" y="130" width="32" height="34" rx="5" fill="#EFE6D8"/>
-        <text x="238" y="151" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">&gt;90% Active Machine Usage (3.1× Throughput)</text>
+        <text x="26" y="122" font-size="11" font-weight="500" fill="#211a16">Overlapping Work (Bounded Queue)</text>
+        <rect x="26" y="130" width="424" height="34" rx="4" fill="#3a2e26"/>
+        <rect x="454" y="130" width="32" height="34" rx="4" fill="#ece4d5"/>
+        <text x="238" y="151" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10.8" font-weight="500" fill="#fbf8f2">&gt;90% Active Machine Usage (3.1× Throughput)</text>
 
         <!-- Axis Labels -->
-        <text x="26" y="186" font-size="9.5" fill="#5A4D44">0%</text>
-        <text x="141" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">25%</text>
-        <text x="256" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">50%</text>
-        <text x="371" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">75%</text>
-        <text x="486" y="186" text-anchor="end" font-size="9.5" fill="#5A4D44">100%</text>
+        <text x="26" y="186" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">0%</text>
+        <text x="141" y="186" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">25%</text>
+        <text x="256" y="186" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">50%</text>
+        <text x="371" y="186" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">75%</text>
+        <text x="486" y="186" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">100%</text>
 
         <!-- Stability Indicator -->
-        <line x1="26" y1="198" x2="494" y2="198" stroke="#E5D9C7" stroke-width="1"/>
-        <text x="26" y="216" font-size="11" font-weight="700" fill="#2A211C">Stability Indicator: How Older Tries Affect Model Updates</text>
+        <line x1="26" y1="198" x2="494" y2="198" stroke="#dccfba" stroke-width="1"/>
+        <text x="26" y="216" font-family="'Fraunces', Georgia, serif" font-size="11.5" font-weight="400" fill="#211a16">Stability Indicator: How Older Tries Affect Model Updates</text>
 
         <!-- Left Card: Down-Weighting Old Tries -->
-        <rect x="26" y="226" width="224" height="68" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.3"/>
-        <text x="38" y="244" font-size="10.8" font-weight="700" fill="#2A211C">Down-Weighting Old Tries</text>
-        <polyline fill="none" stroke="#2A211C" stroke-width="2" points="38,278 68,272 98,266 128,261 158,257 188,254 218,252"/>
-        <text x="38" y="289" font-size="9.6" fill="#5A4D44">Cap lag &lt;= 4 + re-weight · Steady climb</text>
+        <rect x="26" y="226" width="224" height="68" rx="6" fill="#f4ede1" stroke="#3a2e26" stroke-width="1.2"/>
+        <text x="38" y="244" font-size="10.8" font-weight="500" fill="#211a16">Down-Weighting Old Tries</text>
+        <polyline fill="none" stroke="#211a16" stroke-width="2" points="38,278 68,272 98,266 128,261 158,257 188,254 218,252"/>
+        <text x="38" y="289" font-size="9.6" fill="#54493f">Cap lag &lt;= 4 + re-weight · Steady climb</text>
 
         <!-- Right Card: Unchecked Old Tries -->
-        <rect x="266" y="226" width="224" height="68" rx="8" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.3"/>
-        <text x="278" y="244" font-size="10.8" font-weight="700" fill="#B84A27">Unchecked Old Tries</text>
-        <polyline fill="none" stroke="#B84A27" stroke-width="2" points="278,262 308,255 338,274 368,254 398,279 428,264 458,282"/>
-        <text x="278" y="289" font-size="9.6" fill="#5A4D44">Stale tries uncorrected · Updates drift</text>
+        <rect x="266" y="226" width="224" height="68" rx="6" fill="#f4e5dc" stroke="#9b4019" stroke-width="1.2"/>
+        <text x="278" y="244" font-size="10.8" font-weight="500" fill="#9b4019">Unchecked Old Tries</text>
+        <polyline fill="none" stroke="#9b4019" stroke-width="2" points="278,262 308,255 338,274 368,254 398,279 428,264 458,282"/>
+        <text x="278" y="289" font-size="9.6" fill="#54493f">Stale tries uncorrected · Updates drift</text>
       </svg>
     </div>
     """
@@ -995,68 +1001,68 @@ def _svg_four_code_proofs() -> str:
             "Execution",
             "Execution Loop & Input Study",
             "Shared loop, on-demand manuals, 6k shortening, 4-way chess A/B",
-            "#2A211C",
-            "#FAF6F0",
+            "#3a2e26",
+            "#f4ede1",
         ),
         (
             "A2 · 15%",
             "Grading",
             "Isolated Verification & Cheat Tests",
             "Balanced visual audit, 5 unseen charts, 5 Harbor boxes, cheat tests",
-            "#B84A27",
-            "#FAF6F0",
+            "#9b4019",
+            "#f4ede1",
         ),
         (
             "A3 · 15%",
             "Learning",
             "Exact-ID Async Training Queue",
             "Exact word-piece merging, group baselines (1 vs. 2 & 8), non-blocking queue",
-            "#2A211C",
-            "#FAF6F0",
+            "#3a2e26",
+            "#f4ede1",
         ),
         (
             "Project · 50%",
             "All Layers",
             "Half-Semester Team Research Proof",
             "Original end-to-end system study evaluated on pinned tasks and failure traces",
-            "#B84A27",
-            "#F6E5DE",
+            "#9b4019",
+            "#f4e5dc",
         ),
     ]
     cards: list[str] = []
     y = 76
     for badge, layer, title, desc, accent, bg in items:
         cards.append(
-            f'<rect x="18" y="{y}" width="484" height="52" rx="8" fill="{bg}" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="18" y="{y}" width="484" height="52" rx="6" fill="{bg}" stroke="#dccfba" stroke-width="1.1"/>'
             f'<rect x="18" y="{y}" width="5" height="52" rx="2" fill="{accent}"/>'
-            f'<rect x="32" y="{y + 12}" width="76" height="22" rx="5" fill="{accent}"/>'
-            f'<text x="70" y="{y + 26.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">{html.escape(badge)}</text>'
-            f'<text x="120" y="{y + 21}" font-size="11.2" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<rect x="428" y="{y + 10}" width="64" height="17" rx="4" fill="#EFE6D8"/>'
-            f'<text x="460" y="{y + 21.5}" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">{html.escape(layer)}</text>'
-            f'<text x="120" y="{y + 39}" font-size="9.0" fill="#5A4D44">{html.escape(desc)}</text>'
+            f'<rect x="32" y="{y + 12}" width="76" height="22" rx="4" fill="{accent}"/>'
+            f'<text x="70" y="{y + 26.5}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="9" font-weight="500" fill="#fbf8f2">{html.escape(badge)}</text>'
+            f'<text x="120" y="{y + 21}" font-family="\'Fraunces\', Georgia, serif" font-size="11.6" font-weight="400" fill="#211a16">{html.escape(title)}</text>'
+            f'<rect x="428" y="{y + 10}" width="64" height="17" rx="4" fill="#ece4d5"/>'
+            f'<text x="460" y="{y + 21.5}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="8.2" font-weight="500" fill="#211a16">{html.escape(layer)}</text>'
+            f'<text x="120" y="{y + 39}" font-size="9.0" fill="#54493f">{html.escape(desc)}</text>'
         )
         y += 61
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">CMU 11-768 Course Projects: Weight Breakdown and System Coverage</div>
-      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Four graded course projects in CMU 11-768: A1 10 percent, A2 15 percent, A3 15 percent, and Half-Semester Research 50 percent">
-        <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
-        <text x="18" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Course Weight Across Four Runnable Code Projects</text>
+      <svg viewBox="0 0 520 330" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="Four graded course projects in CMU 11-768: A1 10 percent, A2 15 percent, A3 15 percent, and Half-Semester Research 50 percent">
+        <rect x="0" y="0" width="520" height="330" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="18" y="23" font-family="'Fraunces', Georgia, serif" font-size="12" font-weight="400" fill="#211a16">Course Weight Across Four Runnable Code Projects</text>
 
         <!-- Proportional Grade Bar (x=18..502, total=484px) -->
-        <rect x="18" y="34" width="52" height="26" rx="4" fill="#2A211C"/>
-        <text x="44" y="50.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#FAF6F0">A1 10%</text>
+        <rect x="18" y="34" width="52" height="26" rx="4" fill="#3a2e26"/>
+        <text x="44" y="50.5" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.8" font-weight="500" fill="#fbf8f2">A1 10%</text>
 
-        <rect x="74" y="34" width="80" height="26" rx="4" fill="#5A4D44"/>
-        <text x="114" y="50.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#FAF6F0">A2 15%</text>
+        <rect x="74" y="34" width="80" height="26" rx="4" fill="#54493f"/>
+        <text x="114" y="50.5" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.8" font-weight="500" fill="#fbf8f2">A2 15%</text>
 
-        <rect x="158" y="34" width="80" height="26" rx="4" fill="#8C7B6E"/>
-        <text x="198" y="50.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#FAF6F0">A3 15%</text>
+        <rect x="158" y="34" width="80" height="26" rx="4" fill="#8f7d69"/>
+        <text x="198" y="50.5" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.8" font-weight="500" fill="#fbf8f2">A3 15%</text>
 
-        <rect x="242" y="34" width="260" height="26" rx="4" fill="#B84A27"/>
-        <text x="372" y="50.5" text-anchor="middle" font-size="9.8" font-weight="700" fill="#FAF6F0">Half-Semester Research Project · 50%</text>
+        <rect x="242" y="34" width="260" height="26" rx="4" fill="#9b4019"/>
+        <text x="372" y="50.5" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.4" font-weight="500" fill="#fbf8f2">Half-Semester Research Project · 50%</text>
 
         {"".join(cards)}
       </svg>
@@ -1068,9 +1074,9 @@ def _svg_durable_laws_board() -> str:
     columns = [
         (
             "Permanent Rules",
-            "#FAF6F0",
-            "#2A211C",
-            "#2A211C",
+            "#f4ede1",
+            "#3a2e26",
+            "#211a16",
             "Keep Forever",
             [
                 ("Frozen input top", "(84.6% less work)"),
@@ -1083,9 +1089,9 @@ def _svg_durable_laws_board() -> str:
         ),
         (
             "Compounding Systems",
-            "#EFE6D8",
-            "#5A4D44",
-            "#2A211C",
+            "#ece4d5",
+            "#54493f",
+            "#211a16",
             "Invest Deeply",
             [
                 ("Overlapping worker", "queue (>90% use)"),
@@ -1097,9 +1103,9 @@ def _svg_durable_laws_board() -> str:
         ),
         (
             "Throwaway Patches",
-            "#F6E5DE",
-            "#B84A27",
-            "#B84A27",
+            "#f4e5dc",
+            "#9b4019",
+            "#9b4019",
             "Delete on Upgrade",
             [
                 ("Hand-tuned step", "phrasing scripts"),
@@ -1117,32 +1123,32 @@ def _svg_durable_laws_board() -> str:
     for idx, (title, bg, bar_color, head_color, pill_text, items) in enumerate(columns):
         cx = col_x[idx]
         svg_parts.append(
-            f'<rect x="{cx}" y="36" width="{col_w}" height="280" rx="8" fill="{bg}" stroke="#DDD0BD" stroke-width="1.1"/>'
-            f'<rect x="{cx}" y="36" width="{col_w}" height="5" rx="2" fill="{bar_color}"/>'
-            f'<text x="{cx + 10}" y="58" font-size="10.8" font-weight="700" fill="{head_color}">{html.escape(title)}</text>'
-            f'<line x1="{cx + 10}" y1="67" x2="{cx + col_w - 10}" y2="67" stroke="#D9CCB9" stroke-width="1"/>'
+            f'<rect x="{cx}" y="36" width="{col_w}" height="280" rx="6" fill="{bg}" stroke="#dccfba" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="36" width="{col_w}" height="4" rx="2" fill="{bar_color}"/>'
+            f'<text x="{cx + 10}" y="58" font-family="\'Fraunces\', Georgia, serif" font-size="11.2" font-weight="400" fill="{head_color}">{html.escape(title)}</text>'
+            f'<line x1="{cx + 10}" y1="67" x2="{cx + col_w - 10}" y2="67" stroke="#dccfba" stroke-width="1"/>'
         )
         iy = 84
         for l1, l2 in items:
             svg_parts.append(
                 f'<circle cx="{cx + 13}" cy="{iy - 3}" r="2.2" fill="{bar_color}"/>'
-                f'<text x="{cx + 21}" y="{iy}" font-size="9.4" font-weight="700" fill="#2A211C">{html.escape(l1)}</text>'
-                f'<text x="{cx + 21}" y="{iy + 12}" font-size="8.9" fill="#5A4D44">{html.escape(l2)}</text>'
+                f'<text x="{cx + 21}" y="{iy}" font-size="9.4" font-weight="500" fill="#211a16">{html.escape(l1)}</text>'
+                f'<text x="{cx + 21}" y="{iy + 12}" font-size="8.9" fill="#54493f">{html.escape(l2)}</text>'
             )
             iy += 31
 
         # Bottom action pill inside column
         svg_parts.append(
-            f'<rect x="{cx + 12}" y="286" width="{col_w - 24}" height="21" rx="5" fill="{bar_color}"/>'
-            f'<text x="{cx + col_w / 2:.1f}" y="299.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FAF6F0">{html.escape(pill_text)}</text>'
+            f'<rect x="{cx + 12}" y="286" width="{col_w - 24}" height="21" rx="4" fill="{bar_color}"/>'
+            f'<text x="{cx + col_w / 2:.1f}" y="299.5" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="8.8" font-weight="500" fill="#fbf8f2">{html.escape(pill_text)}</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Architecture Filter: Permanent Rules · Systems That Compound · Throwaway Patches</div>
-      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Architecture filter separating Permanent Rules, Systems That Compound, and Throwaway Patches to delete on model upgrade">
-        <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">What Survives Every Model Upgrade vs. What to Delete</text>
+      <svg viewBox="0 0 520 330" class="deck-svg" font-family="'Inter Tight', sans-serif" role="img" aria-label="Architecture filter separating Permanent Rules, Systems That Compound, and Throwaway Patches to delete on model upgrade">
+        <rect x="0" y="0" width="520" height="330" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="16" y="23" font-family="'Fraunces', Georgia, serif" font-size="12" font-weight="400" fill="#211a16">What Survives Every Model Upgrade vs. What to Delete</text>
         {"".join(svg_parts)}
       </svg>
     </div>
@@ -1292,18 +1298,12 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
   <title>{deck_title} — {course_code} Conference Deck</title>
   <meta name="description" content="{deck_subtitle}">
   <style>
+    {s2s_embedded_font_css()}
+{s2s_root_vars_css()}
+
     :root {{
-      --cream: #FAF6F0;
-      --cream-deep: #EFE6D8;
-      --paper: #FFFDF9;
-      --espresso: #2A211C;
-      --espresso-muted: #5A4D44;
-      --rust: #B84A27;
-      --rust-soft: #F6E5DE;
-      --border: #DDD0BD;
-      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --paper: var(--pp);
+      --border: var(--ln);
     }}
 
     * {{ box-sizing: border-box; }}
@@ -1311,10 +1311,15 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     html, body {{
       margin: 0;
       padding: 0;
-      background: var(--cream-deep);
-      color: var(--espresso);
+      background: var(--pg);
+      color: var(--ink);
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
+    }}
+
+    em {{
+      font-style: italic;
+      color: var(--rust);
     }}
 
     .deck-toolbar {{
@@ -1327,8 +1332,8 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       justify-content: space-between;
       gap: 10px;
       padding: 10px 20px;
-      background: var(--espresso);
-      color: var(--cream);
+      background: var(--esp);
+      color: var(--pp);
       border-bottom: 2px solid var(--rust);
     }}
 
@@ -1337,12 +1342,12 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       align-items: center;
       gap: 10px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
     }}
 
     .brand-tag {{
       background: var(--rust);
-      color: var(--cream);
+      color: var(--pp);
       padding: 3px 8px;
       border-radius: 4px;
       font-family: var(--font-mono);
@@ -1358,42 +1363,43 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
 
     .act-btn, .ctrl-btn {{
       appearance: none;
-      border: 1px solid rgba(250, 246, 240, 0.25);
-      background: rgba(250, 246, 240, 0.08);
-      color: var(--cream);
+      border: 1px solid rgba(251, 248, 242, 0.25);
+      background: rgba(251, 248, 242, 0.08);
+      color: var(--pp);
       padding: 5px 10px;
-      border-radius: 5px;
+      border-radius: 4px;
+      font-family: var(--font-sans);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       transition: background 0.15s ease, border-color 0.15s ease;
       text-decoration: none;
     }}
 
     .act-btn:hover, .ctrl-btn:hover {{
-      background: rgba(250, 246, 240, 0.18);
+      background: rgba(251, 248, 242, 0.18);
     }}
 
     .act-btn.is-current {{
       background: var(--rust);
       border-color: var(--rust);
-      color: #FFFDF9;
+      color: var(--pp);
     }}
 
     .ctrl-btn.is-toggled {{
-      background: var(--cream);
-      color: var(--espresso);
-      border-color: var(--cream);
+      background: var(--pp);
+      color: var(--ink);
+      border-color: var(--pp);
     }}
 
     .ctrl-btn-primary {{
       background: var(--rust);
       border-color: var(--rust);
-      color: #FFFDF9;
+      color: var(--pp);
     }}
 
     .ctrl-btn-primary:hover {{
-      background: #9E3D1E;
+      background: #7f3212;
     }}
 
     .controls-group {{
@@ -1407,21 +1413,22 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       font-size: 12px;
       padding: 4px 8px;
       border-radius: 4px;
-      background: rgba(250, 246, 240, 0.12);
+      background: rgba(251, 248, 242, 0.12);
+      color: var(--pch);
       min-width: 68px;
       text-align: center;
     }}
 
     .progress-track {{
-      height: 4px;
-      background: #D9CCB9;
+      height: 3px;
+      background: var(--ln);
       width: 100%;
     }}
 
     .progress-fill {{
       height: 100%;
       width: 6.25%;
-      background: linear-gradient(90deg, var(--rust) 0%, #D2603B 100%);
+      background: var(--rust);
       transition: width 0.22s ease;
     }}
 
@@ -1434,17 +1441,10 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .slide {{
       display: none;
       flex-direction: column;
-      background:
-        radial-gradient(circle at 14% 12%, rgba(255, 253, 249, 0.72), transparent 52%),
-        radial-gradient(circle at 88% 88%, rgba(239, 230, 216, 0.55), transparent 50%),
-        var(--cream);
-      border: 1px solid var(--border);
-      outline: 1px solid rgba(255, 253, 249, 0.85);
-      outline-offset: -5px;
-      border-radius: 16px;
-      box-shadow:
-        0 20px 44px rgba(42, 33, 28, 0.11),
-        0 3px 10px rgba(42, 33, 28, 0.05);
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
+      box-shadow: 0 12px 28px rgba(33, 26, 22, 0.08);
       padding: 28px 36px 20px;
       aspect-ratio: 16 / 9;
       min-height: 690px;
@@ -1460,7 +1460,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       align-items: center;
       gap: 12px;
       padding-bottom: 13px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--ln);
       margin-bottom: 18px;
     }}
 
@@ -1474,31 +1474,32 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .act-pill {{
       background: var(--rust-soft);
       color: var(--rust);
-      border: 1px solid rgba(184, 74, 39, 0.28);
-      font-size: 11px;
-      font-weight: 700;
+      border: 1px solid rgba(155, 64, 25, 0.28);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 3px 10px;
-      border-radius: 999px;
+      padding: 3px 9px;
+      border-radius: 4px;
     }}
 
     .kicker-text {{
       font-size: 12.5px;
-      font-weight: 600;
-      color: var(--espresso-muted);
+      font-weight: 500;
+      color: var(--mut);
       letter-spacing: 0.01em;
     }}
 
     .slide-num {{
       font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--espresso-muted);
-      background: var(--cream-deep);
-      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--mut);
+      background: var(--sd);
+      border: 1px solid var(--ln);
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: 4px;
     }}
 
     .slide-body {{
@@ -1517,17 +1518,18 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
 
     .slide-title {{
       font-family: var(--font-serif);
+      font-weight: 400;
       font-size: 29px;
       line-height: 1.16;
       margin: 0 0 12px;
-      color: var(--espresso);
+      color: var(--ink);
       letter-spacing: -0.015em;
     }}
 
     .slide-thesis {{
       font-size: 15.5px;
       line-height: 1.5;
-      color: var(--espresso-muted);
+      color: var(--mut);
       margin: 0 0 16px;
       padding-left: 13px;
       border-left: 3px solid var(--rust);
@@ -1544,7 +1546,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .slide-bullets li {{
       font-size: 14.5px;
       line-height: 1.5;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .slide-bullets li::marker {{
@@ -1552,10 +1554,10 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     }}
 
     .deep-why-box {{
-      background: var(--cream-deep);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--espresso);
-      border-radius: 9px;
+      background: var(--pg);
+      border: 1px solid var(--ln);
+      border-left: 3px solid var(--esp);
+      border-radius: 6px;
       padding: 12px 15px;
       margin-top: auto;
     }}
@@ -1564,7 +1566,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       display: inline-block;
       font-family: var(--font-mono);
       font-size: 10.5px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--rust);
@@ -1574,10 +1576,11 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .deep-why-box p {{
       margin: 0;
       font-family: var(--font-serif);
+      font-weight: 400;
       font-style: italic;
       font-size: 14px;
       line-height: 1.45;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .slide-visual-col {{
@@ -1587,52 +1590,51 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     }}
 
     .stat-banner {{
-      background: var(--espresso);
-      color: var(--cream);
-      border-radius: 10px;
+      background: var(--esp);
+      color: var(--pp);
+      border-radius: 6px;
       padding: 12px 16px;
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       gap: 12px;
-      box-shadow: 0 4px 12px rgba(42, 33, 28, 0.14);
+      border: 1px solid var(--esp);
     }}
 
     .stat-value {{
       font-family: var(--font-mono);
       font-size: 18px;
-      font-weight: 700;
-      color: #F6C5B2;
+      font-weight: 500;
+      color: var(--pch);
       white-space: nowrap;
     }}
 
     .stat-label {{
       font-size: 12px;
-      color: var(--cream-deep);
+      color: var(--sd);
       text-align: right;
     }}
 
     .visual-card {{
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 11px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 12px 13px;
-      box-shadow: 0 2px 8px rgba(42, 33, 28, 0.04);
     }}
 
     .visual-image-card img {{
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 7px;
-      border: 1px solid var(--cream-deep);
+      border-radius: 4px;
+      border: 1px solid var(--ln);
     }}
 
     .visual-caption {{
       font-family: var(--font-mono);
-      font-size: 10.8px;
-      font-weight: 600;
-      color: var(--espresso-muted);
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--mut);
       margin-top: 2px;
       margin-bottom: 8px;
       letter-spacing: 0.01em;
@@ -1704,7 +1706,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       font-size: 10.5px;
       font-weight: 700;
       background: var(--rust);
-      color: #FAF6F0;
+      color: var(--pp);
       padding: 3px 8px;
       border-radius: 5px;
       flex-shrink: 0;
@@ -1889,9 +1891,9 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       display: none;
       margin-top: 16px;
       padding: 12px 16px;
-      background: #FFFDF9;
+      background: var(--pg);
       border: 1px dashed var(--rust);
-      border-radius: 8px;
+      border-radius: 6px;
     }}
 
     body.show-notes .speaker-notes {{
@@ -1901,7 +1903,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     .notes-label {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--rust);
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -1912,7 +1914,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       margin: 0;
       font-size: 13.5px;
       line-height: 1.5;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .slide-footer {{
@@ -1922,9 +1924,9 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       gap: 12px;
       margin-top: 16px;
       padding-top: 10px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--ln);
       font-size: 11.5px;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .kbd-hint {{
@@ -1932,7 +1934,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       margin: 0 auto 28px;
       padding: 0 20px;
       font-size: 12px;
-      color: var(--espresso-muted);
+      color: var(--mut);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -1945,21 +1947,20 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 999px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 5px 13px;
-      box-shadow: 0 2px 6px rgba(42, 33, 28, 0.05);
     }}
 
     kbd {{
       font-family: var(--font-mono);
       font-size: 11px;
-      background: var(--cream-deep);
-      border: 1px solid var(--border);
+      background: var(--sd);
+      border: 1px solid var(--ln);
       border-radius: 4px;
       padding: 1px 6px;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     @media (max-width: 980px) {{
@@ -1987,7 +1988,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       position: fixed;
       inset: 0;
       z-index: 90;
-      background: rgba(42, 33, 28, 0.42);
+      background: rgba(33, 26, 22, 0.42);
     }}
 
     .glossary-drawer {{
@@ -1998,9 +1999,9 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       bottom: 0;
       z-index: 100;
       width: min(440px, 94vw);
-      background: var(--cream);
+      background: var(--pg);
       border-left: 2px solid var(--rust);
-      box-shadow: -14px 0 36px rgba(42, 33, 28, 0.24);
+      box-shadow: -14px 0 36px rgba(33, 26, 22, 0.24);
       padding: 20px 22px 24px;
       overflow-y: auto;
       flex-direction: column;
@@ -2021,13 +2022,13 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       align-items: flex-start;
       gap: 12px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--ln);
     }}
 
     .glossary-drawer-kicker {{
       font-family: var(--font-mono);
       font-size: 10.5px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--rust);
@@ -2036,27 +2037,28 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
 
     .glossary-drawer-title {{
       font-family: var(--font-serif);
+      font-weight: 400;
       font-size: 20px;
       line-height: 1.2;
       margin: 0;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .glossary-close-btn {{
       appearance: none;
-      border: 1px solid var(--border);
-      background: var(--paper);
-      color: var(--espresso);
-      border-radius: 6px;
+      border: 1px solid var(--ln);
+      background: var(--pp);
+      color: var(--ink);
+      border-radius: 4px;
       padding: 5px 10px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
     }}
 
     .glossary-close-btn:hover {{
-      background: var(--cream-deep);
+      background: var(--sd);
       border-color: var(--rust);
       color: var(--rust);
     }}
@@ -2065,7 +2067,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       margin: 0;
       font-size: 13px;
       line-height: 1.45;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .glossary-list {{
@@ -2077,18 +2079,18 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     }}
 
     .glossary-item {{
-      background: var(--paper);
-      border: 1px solid var(--border);
+      background: var(--pp);
+      border: 1px solid var(--ln);
       border-left: 3px solid var(--rust);
-      border-radius: 8px;
+      border-radius: 6px;
       padding: 10px 12px;
     }}
 
     .glossary-term {{
       font-family: var(--font-serif);
       font-size: 14px;
-      font-weight: 700;
-      color: var(--espresso);
+      font-weight: 500;
+      color: var(--ink);
       margin: 0 0 3px;
     }}
 
@@ -2096,7 +2098,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       margin: 0;
       font-size: 12.8px;
       line-height: 1.45;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     @media print {{
@@ -2105,7 +2107,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
         margin: 0.35in;
       }}
       html, body {{
-        background: var(--cream) !important;
+        background: var(--pp) !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }}
@@ -2120,11 +2122,11 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       .slide {{
         display: flex !important;
         aspect-ratio: auto !important;
-        background: var(--cream) !important;
+        background: var(--pp) !important;
         box-shadow: none !important;
         outline: none !important;
-        border: 1px solid var(--border) !important;
-        border-radius: 8px !important;
+        border: 1px solid var(--ln) !important;
+        border-radius: 6px !important;
         min-height: 6.9in;
         height: 7.4in;
         padding: 20px 24px 14px !important;
@@ -2377,7 +2379,7 @@ def _inject_whitepaper_charts(body_html: str) -> str:
 
 
 def _enhance_whitepaper_start_here(body_html: str) -> str:
-    """Wrap the Start Here section in a Coffee-Cream card and render Key Terms as a 2-column grid."""
+    """Wrap the Start Here section in a Sense-to-Silicon card and render Key Terms as a 2-column grid."""
     glossary_cards = "".join(
         f'<div class="wp-glossary-item">'
         f'<dt class="wp-glossary-term">{html.escape(term)}</dt>'
@@ -2388,18 +2390,28 @@ def _enhance_whitepaper_start_here(body_html: str) -> str:
     glossary_grid_html = f'<dl class="wp-glossary-grid">{glossary_cards}</dl>'
 
     pattern = re.compile(
-        r'(<h2 id="(?:start-here-how-ai-agents-work|start-here-no-ai-background-needed)"[^>]*>.*?</h2>\s*<ol class="wp-ol">.*?</ol>)'
-        r'(\s*<h3 id="(?:key-terms-in-plain-english|8-term-plain-english-glossary)"[^>]*>.*?</h3>\s*<ul class="wp-ul">.*?</ul>)?',
+        r'(<h2 id="start-here-[^"]*"[^>]*>.*?</h2>\s*<ol class="wp-ol">.*?</ol>)'
+        r'(\s*(<h3 id="(?:key-terms-in-plain-english[^"]*|8-term-plain-english-glossary[^"]*)"[^>]*>.*?</h3>)\s*<ul class="wp-ul">.*?</ul>)?',
         re.DOTALL,
     )
 
     def _repl(match: re.Match[str]) -> str:
         intro_part = match.group(1)
+        h3_part = match.group(3)
+        if h3_part:
+            h3_rendered = re.sub(
+                r'class="wp-h3"',
+                'class="wp-h3 start-here-glossary-title"',
+                h3_part,
+                count=1,
+            )
+        else:
+            h3_rendered = '<h3 id="key-terms-in-plain-english" class="wp-h3 start-here-glossary-title">Key Terms in Plain English: Eight Core Concepts Without AI Jargon</h3>'
         return (
             '<section class="start-here-card" aria-label="Start Here: How AI Agents Work">\n'
             '<div class="start-here-kicker">No AI Background Needed</div>\n'
             f"{intro_part}\n"
-            '<h3 id="key-terms-in-plain-english" class="wp-h3 start-here-glossary-title">Key Terms in Plain English</h3>\n'
+            f"{h3_rendered}\n"
             f"{glossary_grid_html}\n"
             "</section>"
         )
@@ -2432,18 +2444,12 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(doc_title)} — {course_code} Technical Whitepaper</title>
   <style>
+    {s2s_embedded_font_css()}
+{s2s_root_vars_css()}
+
     :root {{
-      --cream: #FAF6F0;
-      --cream-deep: #EFE6D8;
-      --paper: #FFFDF9;
-      --espresso: #2A211C;
-      --espresso-muted: #5A4D44;
-      --rust: #B84A27;
-      --rust-soft: #F6E5DE;
-      --border: #DDD0BD;
-      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --paper: var(--pp);
+      --border: var(--ln);
     }}
 
     * {{ box-sizing: border-box; }}
@@ -2455,11 +2461,16 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     body {{
       margin: 0;
       padding: 0;
-      background: var(--cream);
-      color: var(--espresso);
+      background: var(--pg);
+      color: var(--ink);
       font-family: var(--font-sans);
       line-height: 1.65;
       -webkit-font-smoothing: antialiased;
+    }}
+
+    em {{
+      font-style: italic;
+      color: var(--rust);
     }}
 
     .wp-topbar {{
@@ -2472,8 +2483,8 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       justify-content: space-between;
       gap: 10px;
       padding: 10px 24px;
-      background: var(--espresso);
-      color: var(--cream);
+      background: var(--esp);
+      color: var(--pp);
       border-bottom: 2px solid var(--rust);
     }}
 
@@ -2482,12 +2493,12 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       align-items: center;
       gap: 10px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
     }}
 
     .topbar-badge {{
       background: var(--rust);
-      color: #FFFDF9;
+      color: var(--pp);
       font-family: var(--font-mono);
       font-size: 11px;
       padding: 3px 8px;
@@ -2502,29 +2513,30 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
 
     .top-btn {{
       appearance: none;
-      border: 1px solid rgba(250, 246, 240, 0.25);
-      background: rgba(250, 246, 240, 0.08);
-      color: var(--cream);
+      border: 1px solid rgba(251, 248, 242, 0.25);
+      background: rgba(251, 248, 242, 0.08);
+      color: var(--pp);
       padding: 6px 12px;
-      border-radius: 5px;
+      border-radius: 4px;
+      font-family: var(--font-sans);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       text-decoration: none;
     }}
 
     .top-btn:hover {{
-      background: rgba(250, 246, 240, 0.18);
+      background: rgba(251, 248, 242, 0.18);
     }}
 
     .top-btn-primary {{
       background: var(--rust);
       border-color: var(--rust);
-      color: #FFFDF9;
+      color: var(--pp);
     }}
 
     .top-btn-primary:hover {{
-      background: #9E3D1E;
+      background: #7f3212;
     }}
 
     .wp-shell {{
@@ -2542,16 +2554,16 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       top: 68px;
       max-height: calc(100vh - 92px);
       overflow-y: auto;
-      background: var(--cream-deep);
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      background: var(--sd);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 16px 14px;
     }}
 
     .toc-heading {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--rust);
@@ -2570,7 +2582,7 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     .toc-list a {{
       display: block;
       text-decoration: none;
-      color: var(--espresso-muted);
+      color: var(--mut);
       font-size: 12.5px;
       line-height: 1.35;
       padding: 3px 6px;
@@ -2579,8 +2591,8 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     }}
 
     .toc-lvl-2 a {{
-      font-weight: 600;
-      color: var(--espresso);
+      font-weight: 500;
+      color: var(--ink);
     }}
 
     .toc-lvl-3 a {{
@@ -2590,21 +2602,21 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
 
     .toc-list a:hover,
     .toc-list a.is-active {{
-      background: var(--paper);
+      background: var(--pp);
       color: var(--rust);
       border-left-color: var(--rust);
     }}
 
     .wp-article {{
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 40px 48px 52px;
-      box-shadow: 0 10px 28px rgba(42, 33, 28, 0.06);
+      box-shadow: 0 10px 28px rgba(33, 26, 22, 0.06);
     }}
 
     .wp-masthead {{
-      border-bottom: 2px solid var(--espresso);
+      border-bottom: 2px solid var(--esp);
       padding-bottom: 22px;
       margin-bottom: 26px;
     }}
@@ -2612,7 +2624,7 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     .masthead-kicker {{
       font-family: var(--font-mono);
       font-size: 11.5px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--rust);
@@ -2621,10 +2633,11 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
 
     .masthead-title {{
       font-family: var(--font-serif);
+      font-weight: 400;
       font-size: 33px;
       line-height: 1.18;
       margin: 0 0 14px;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .masthead-meta {{
@@ -2632,31 +2645,33 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       flex-wrap: wrap;
       gap: 10px 18px;
       font-size: 12.5px;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .masthead-meta code {{
-      background: var(--cream-deep);
+      background: var(--sd);
       padding: 1px 5px;
       border-radius: 4px;
       font-family: var(--font-mono);
       font-size: 11.5px;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .wp-h2 {{
       font-family: var(--font-serif);
+      font-weight: 400;
       font-size: 24px;
       line-height: 1.25;
       margin: 34px 0 14px;
       padding-bottom: 6px;
-      border-bottom: 1px solid var(--border);
-      color: var(--espresso);
+      border-bottom: 1px solid var(--ln);
+      color: var(--ink);
       scroll-margin-top: 72px;
     }}
 
     .wp-h3 {{
       font-family: var(--font-serif);
+      font-weight: 400;
       font-size: 18.5px;
       line-height: 1.3;
       margin: 26px 0 10px;
@@ -2666,14 +2681,15 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
 
     .wp-h4 {{
       font-size: 15.5px;
+      font-weight: 500;
       margin: 18px 0 8px;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .wp-p {{
       margin: 0 0 14px;
       font-size: 15.5px;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .wp-ul, .wp-ol {{
@@ -2695,23 +2711,23 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     .wp-sublist li {{
       margin-bottom: 5px;
       font-size: 14.5px;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     code {{
       font-family: var(--font-mono);
       font-size: 0.88em;
-      background: var(--cream-deep);
-      color: var(--espresso);
+      background: var(--sd);
+      color: var(--ink);
       padding: 1px 5px;
       border-radius: 4px;
     }}
 
     .code-block {{
-      background: var(--espresso);
-      color: var(--cream);
+      background: var(--esp);
+      color: var(--pp);
       padding: 14px 16px;
-      border-radius: 8px;
+      border-radius: 6px;
       overflow-x: auto;
       margin: 16px 0;
     }}
@@ -2726,12 +2742,12 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     .wp-quote {{
       margin: 16px 0;
       padding: 12px 16px;
-      background: var(--cream);
-      border-left: 4px solid var(--rust);
-      border-radius: 0 8px 8px 0;
+      background: var(--pg);
+      border-left: 3px solid var(--rust);
+      border-radius: 0 6px 6px 0;
       font-family: var(--font-serif);
       font-style: italic;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .wp-quote p {{
@@ -2740,15 +2756,15 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
 
     .section-rule {{
       border: none;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--ln);
       margin: 28px 0;
     }}
 
     .table-wrap {{
       overflow-x: auto;
       margin: 18px 0 22px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      border: 1px solid var(--ln);
+      border-radius: 6px;
     }}
 
     .wp-table {{
@@ -2756,72 +2772,71 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       border-collapse: collapse;
       font-size: 13.5px;
       line-height: 1.45;
-      background: var(--paper);
+      background: var(--pp);
     }}
 
     .wp-table th {{
-      background: var(--cream-deep);
-      color: var(--espresso);
+      background: var(--sd);
+      color: var(--ink);
       text-align: left;
-      font-weight: 700;
+      font-weight: 500;
       padding: 10px 12px;
-      border-bottom: 2px solid var(--border);
+      border-bottom: 1.5px solid var(--ln);
     }}
 
     .wp-table td {{
       padding: 9px 12px;
-      border-bottom: 1px solid var(--cream-deep);
+      border-bottom: 1px solid var(--sd);
       vertical-align: top;
     }}
 
     .wp-table tbody tr:nth-child(even) {{
-      background: var(--cream);
+      background: var(--pg);
     }}
 
     .wp-figure {{
       margin: 20px 0 24px;
       padding: 12px;
-      background: var(--cream);
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      background: var(--pg);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
     }}
 
     .wp-figure img {{
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 6px;
+      border-radius: 4px;
     }}
 
     .wp-figure figcaption {{
       margin-top: 8px;
       font-family: var(--font-mono);
       font-size: 11.5px;
-      color: var(--espresso-muted);
+      color: var(--mut);
       text-align: center;
     }}
 
     .wp-chart-figure {{
       padding: 14px 16px;
-      background: var(--cream);
-      border: 1px solid var(--border);
+      background: var(--pg);
+      border: 1px solid var(--ln);
       border-top: 3px solid var(--rust);
-      border-radius: 12px;
-      box-shadow: 0 4px 14px rgba(42, 33, 28, 0.05);
+      border-radius: 6px;
     }}
 
     .wp-chart-figure .visual-card {{
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 9px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 12px 14px;
     }}
 
     .wp-chart-figure .visual-caption {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
-      color: var(--espresso);
+      font-weight: 500;
+      color: var(--ink);
       margin: 0 0 8px;
     }}
 
@@ -2834,17 +2849,16 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     .start-here-card {{
       margin: 22px 0 28px;
       padding: 22px 24px 24px;
-      background: var(--cream);
-      border: 1px solid var(--border);
+      background: var(--pg);
+      border: 1px solid var(--ln);
       border-top: 3px solid var(--rust);
-      border-radius: 12px;
-      box-shadow: 0 4px 14px rgba(42, 33, 28, 0.05);
+      border-radius: 6px;
     }}
 
     .start-here-kicker {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--rust);
@@ -2875,18 +2889,18 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
     }}
 
     .wp-glossary-item {{
-      background: var(--paper);
-      border: 1px solid var(--border);
+      background: var(--pp);
+      border: 1px solid var(--ln);
       border-left: 3px solid var(--rust);
-      border-radius: 8px;
+      border-radius: 6px;
       padding: 10px 12px;
     }}
 
     .wp-glossary-term {{
       font-family: var(--font-serif);
       font-size: 14.5px;
-      font-weight: 700;
-      color: var(--espresso);
+      font-weight: 500;
+      color: var(--ink);
       margin: 0 0 4px;
     }}
 
@@ -2894,15 +2908,15 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       margin: 0;
       font-size: 13.5px;
       line-height: 1.48;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .wp-footer {{
       margin-top: 36px;
       padding-top: 16px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--ln);
       font-size: 12px;
-      color: var(--espresso-muted);
+      color: var(--mut);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;

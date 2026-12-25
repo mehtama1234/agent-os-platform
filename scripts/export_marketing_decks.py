@@ -18,8 +18,16 @@ import hashlib
 import html
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from s2s_theme import (
+    s2s_embedded_font_css,
+    s2s_root_vars_css,
+    svg_s2s_ai_hardware_silicon_diagram,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ILLUSTRATIONS_DIR = REPO_ROOT / "apps" / "web" / "public" / "illustrations"
@@ -106,7 +114,7 @@ def render_embedded_image_card(filename: str, alt: str, caption: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Bespoke Coffee-Cream Inline SVGs (Generous Padding, Crisp Labels)
+# Sense-to-Silicon Inline SVGs (Exact S2S Palette & Typography)
 # ---------------------------------------------------------------------------
 
 
@@ -131,13 +139,13 @@ def _svg_compounding_error_curve() -> str:
         all_pts.append(f"{cx:.1f},{cy_all:.1f}")
         rad = 4.6 if k == 5 else 3.0
         any_dots.append(
-            f'<circle cx="{cx:.1f}" cy="{cy_any:.1f}" r="{rad}" fill="#2A211C" stroke="#FFFDF9" stroke-width="1.2"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy_any:.1f}" r="{rad}" fill="#211a16" stroke="#fbf8f2" stroke-width="1.2"/>'
         )
         all_dots.append(
-            f'<circle cx="{cx:.1f}" cy="{cy_all:.1f}" r="{rad}" fill="#B84A27" stroke="#FFFDF9" stroke-width="1.2"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy_all:.1f}" r="{rad}" fill="#9b4019" stroke="#fbf8f2" stroke-width="1.2"/>'
         )
         x_ticks.append(
-            f'<text x="{cx:.1f}" y="193" text-anchor="middle" font-size="10" fill="#5A4D44">{k}</text>'
+            f'<text x="{cx:.1f}" y="193" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="10" fill="#54493f">{k}</text>'
         )
 
     k5_x = x0 + 4 * dx
@@ -147,61 +155,61 @@ def _svg_compounding_error_curve() -> str:
     return f"""
     <div class="visual-card">
       <div class="visual-caption">5-Step Compounding Error &amp; Prompt Rework Curve</div>
-      <svg viewBox="0 0 540 344" class="deck-svg" role="img" aria-label="Compounding error curve from 1 to 10 steps at 70 percent per step and rework comparison">
-        <rect x="0" y="0" width="540" height="344" rx="10" fill="#FFFDF9"/>
+      <svg viewBox="0 0 540 344" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Compounding error curve from 1 to 10 steps at 70 percent per step and rework comparison">
+        <rect x="0" y="0" width="540" height="344" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
-        <text x="62" y="24" font-size="11.5" font-weight="700" fill="#2A211C">70% Single-Step Success Rate Across Chained Steps</text>
+        <text x="62" y="24" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">70% Single-Step Success Rate Across Chained Steps</text>
 
         <!-- Gridlines -->
-        <line x1="62" y1="40" x2="508" y2="40" stroke="#E5D9C7" stroke-width="1"/>
-        <line x1="62" y1="74" x2="508" y2="74" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="62" y1="108" x2="508" y2="108" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="62" y1="142" x2="508" y2="142" stroke="#E5D9C7" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="62" y1="176" x2="508" y2="176" stroke="#2A211C" stroke-width="1.4"/>
-        <line x1="62" y1="40" x2="62" y2="176" stroke="#2A211C" stroke-width="1.4"/>
+        <line x1="62" y1="40" x2="508" y2="40" stroke="#dccfba" stroke-width="1"/>
+        <line x1="62" y1="74" x2="508" y2="74" stroke="#dccfba" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="62" y1="108" x2="508" y2="108" stroke="#dccfba" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="62" y1="142" x2="508" y2="142" stroke="#dccfba" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="62" y1="176" x2="508" y2="176" stroke="#211a16" stroke-width="1.4"/>
+        <line x1="62" y1="40" x2="62" y2="176" stroke="#211a16" stroke-width="1.4"/>
 
         <!-- Y labels -->
-        <text x="53" y="44" text-anchor="end" font-size="10" fill="#5A4D44">100%</text>
-        <text x="53" y="78" text-anchor="end" font-size="10" fill="#5A4D44">75%</text>
-        <text x="53" y="112" text-anchor="end" font-size="10" fill="#5A4D44">50%</text>
-        <text x="53" y="146" text-anchor="end" font-size="10" fill="#5A4D44">25%</text>
-        <text x="53" y="180" text-anchor="end" font-size="10" fill="#5A4D44">0%</text>
+        <text x="53" y="44" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" fill="#54493f">100%</text>
+        <text x="53" y="78" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" fill="#54493f">75%</text>
+        <text x="53" y="112" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" fill="#54493f">50%</text>
+        <text x="53" y="146" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" fill="#54493f">25%</text>
+        <text x="53" y="180" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" fill="#54493f">0%</text>
 
         {"".join(x_ticks)}
-        <text x="285" y="208" text-anchor="middle" font-size="9.8" fill="#5A4D44">Steps or Tries (k = 1 to 10)</text>
+        <text x="285" y="208" text-anchor="middle" font-size="9.8" fill="#54493f">Steps or Tries (k = 1 to 10)</text>
 
         <!-- Polylines -->
-        <polyline fill="none" stroke="#2A211C" stroke-width="2.6" points="{' '.join(any_pts)}"/>
-        <polyline fill="none" stroke="#B84A27" stroke-width="2.6" points="{' '.join(all_pts)}"/>
+        <polyline fill="none" stroke="#211a16" stroke-width="2.4" points="{' '.join(any_pts)}"/>
+        <polyline fill="none" stroke="#9b4019" stroke-width="2.4" points="{' '.join(all_pts)}"/>
         {"".join(any_dots)}
         {"".join(all_dots)}
 
         <!-- k=5 Gap callout -->
-        <line x1="{k5_x:.1f}" y1="{k5_y_any + 6:.1f}" x2="{k5_x:.1f}" y2="{k5_y_all - 6:.1f}" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="3 3"/>
-        <rect x="{k5_x + 10:.1f}" y="82" width="148" height="38" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="{k5_x + 18:.1f}" y="97" font-size="10.2" font-weight="700" fill="#2A211C">Step 5 Gap: 83.0 pts</text>
-        <text x="{k5_x + 18:.1f}" y="112" font-size="9.4" fill="#5A4D44">99.8% demo vs 16.8% run</text>
+        <line x1="{k5_x:.1f}" y1="{k5_y_any + 6:.1f}" x2="{k5_x:.1f}" y2="{k5_y_all - 6:.1f}" stroke="#9b4019" stroke-width="1.4" stroke-dasharray="3 3"/>
+        <rect x="{k5_x + 10:.1f}" y="82" width="148" height="38" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="{k5_x + 18:.1f}" y="97" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="500" fill="#211a16">Step 5 Gap: 83.0 pts</text>
+        <text x="{k5_x + 18:.1f}" y="112" font-size="9.4" fill="#54493f">99.8% demo vs 16.8% run</text>
 
-        <text x="504" y="55" text-anchor="end" font-size="9.8" font-weight="700" fill="#2A211C">At Least 1 Win in k Tries (99.8% at k=5)</text>
-        <text x="504" y="139" text-anchor="end" font-size="9.6" font-weight="700" fill="#B84A27">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
+        <text x="504" y="55" text-anchor="end" font-size="9.8" font-weight="500" fill="#211a16">At Least 1 Win in k Tries (99.8% at k=5)</text>
+        <text x="504" y="139" text-anchor="end" font-size="9.6" font-weight="500" fill="#9b4019">All k Steps in a Row (16.8% at k=5 · 2.8% at k=10)</text>
 
         <!-- Divider -->
-        <line x1="20" y1="220" x2="520" y2="220" stroke="#E5D9C7" stroke-width="1"/>
+        <line x1="20" y1="220" x2="520" y2="220" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Bottom Rework Tax Comparison -->
-        <text x="24" y="240" font-size="11.2" font-weight="700" fill="#2A211C">12-Turn Prompt Rework Tax (Unfrozen Top vs. Frozen Rules)</text>
+        <text x="24" y="240" font-family="'Fraunces', Georgia, serif" font-size="12" font-weight="400" fill="#211a16">12-Turn Prompt Rework Tax (Unfrozen Top vs. Frozen Rules)</text>
 
-        <text x="24" y="264" font-size="10" fill="#5A4D44">Changing Line 1 Each Turn</text>
-        <rect x="178" y="251" width="268" height="20" rx="5" fill="#B84A27"/>
-        <text x="454" y="265" font-size="10.5" font-weight="700" fill="#B84A27">245.0k words</text>
+        <text x="24" y="264" font-size="10" fill="#54493f">Changing Line 1 Each Turn</text>
+        <rect x="178" y="251" width="268" height="20" rx="4" fill="#9b4019"/>
+        <text x="454" y="265" font-family="'JetBrains Mono', monospace" font-size="10.2" font-weight="500" fill="#9b4019">245.0k words</text>
 
-        <text x="24" y="294" font-size="10" fill="#5A4D44">Frozen Fixed Rules at Top</text>
-        <rect x="178" y="281" width="268" height="20" rx="5" fill="#EFE6D8"/>
-        <rect x="178" y="281" width="42" height="20" rx="5" fill="#2A211C"/>
-        <text x="228" y="295" font-size="10.5" font-weight="700" fill="#2A211C">37.8k words (-84.6% rework)</text>
+        <text x="24" y="294" font-size="10" fill="#54493f">Frozen Fixed Rules at Top</text>
+        <rect x="178" y="281" width="268" height="20" rx="4" fill="#ece4d5"/>
+        <rect x="178" y="281" width="42" height="20" rx="4" fill="#3a2e26"/>
+        <text x="228" y="295" font-family="'JetBrains Mono', monospace" font-size="10.2" font-weight="500" fill="#211a16">37.8k words (-84.6% rework)</text>
 
-        <rect x="24" y="311" width="492" height="22" rx="5" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="270" y="325.5" text-anchor="middle" font-size="9.6" font-weight="600" fill="#5A4D44">Multi-step workflows fail from compounding errors and repeated turn math, not missing chat fluency.</text>
+        <rect x="24" y="311" width="492" height="22" rx="4" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="270" y="325.5" text-anchor="middle" font-size="9.6" font-weight="500" fill="#54493f">Multi-step workflows fail from compounding errors and repeated turn math, not missing chat fluency.</text>
       </svg>
     </div>
     """
@@ -226,21 +234,21 @@ def _svg_six_hard_limits() -> str:
         cx = col_x[idx % 2]
         cy = row_y[idx // 2]
         cells.append(
-            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
-            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="#B84A27"/>'
-            f'<rect x="{cx + 10}" y="{cy + 13}" width="26" height="20" rx="5" fill="#F6E5DE" stroke="#B84A27" stroke-width="0.9"/>'
-            f'<text x="{cx + 23}" y="{cy + 26.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#B84A27">{num}</text>'
-            f'<text x="{cx + 44}" y="{cy + 27}" font-size="11.8" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<text x="{cx + 10}" y="{cy + 53}" font-size="9.3" fill="#5A4D44">{html.escape(l1)}</text>'
-            f'<text x="{cx + 10}" y="{cy + 69}" font-size="9.3" fill="#5A4D44">{html.escape(l2)}</text>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="6" fill="#f4ede1" stroke="#dccfba" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="#9b4019"/>'
+            f'<rect x="{cx + 10}" y="{cy + 13}" width="26" height="20" rx="4" fill="#f4e5dc" stroke="#9b4019" stroke-width="0.9"/>'
+            f'<text x="{cx + 23}" y="{cy + 26.5}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="9.5" font-weight="500" fill="#9b4019">{num}</text>'
+            f'<text x="{cx + 44}" y="{cy + 27}" font-family="\'Fraunces\', Georgia, serif" font-size="12.2" font-weight="400" fill="#211a16">{html.escape(title)}</text>'
+            f'<text x="{cx + 10}" y="{cy + 53}" font-size="9.3" fill="#54493f">{html.escape(l1)}</text>'
+            f'<text x="{cx + 10}" y="{cy + 69}" font-size="9.3" fill="#54493f">{html.escape(l2)}</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Six Hard Limits That Larger Models Alone Cannot Repeal</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Six hard limits matrix covering Rework and Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal">
-        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
-        <text x="18" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Every Production Agent Failure Bottoms Out in Six System Limits</text>
+      <svg viewBox="0 0 540 340" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Six hard limits matrix covering Rework and Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal">
+        <rect x="0" y="0" width="540" height="340" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="18" y="26" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Every Production Agent Failure Bottoms Out in Six System Limits</text>
         {"".join(cells)}
       </svg>
     </div>
@@ -250,46 +258,45 @@ def _svg_six_hard_limits() -> str:
 def _svg_proof_scorecard() -> str:
     """Investor Slide 05: Live Verified Proof Scorecard."""
     rows = [
-        ("Zero-GPU Verification Labs", "36 labs", 1.0, "#2A211C", "Deterministic local Python proof scripts"),
-        ("First-Principles Course Briefs", "47 briefs", 1.0, "#2A211C", "5 university & lab courses, SHA-256 pinned"),
-        ("Editorial Plain-Language Gate", "67 / 67", 1.0, "#B84A27", "20.1 avg words/sentence · 0 jargon · 0 clichés"),
-        ("Platform Safety & Scale Tests", "23 / 23", 1.0, "#B84A27", "4 planes · 12 modules · zero unapproved writes"),
+        ("Zero-GPU Verification Labs", "36 labs", 1.0, "#3a2e26", "Deterministic local Python proof scripts"),
+        ("First-Principles Course Briefs", "47 briefs", 1.0, "#3a2e26", "5 university & lab courses, SHA-256 pinned"),
+        ("Editorial Plain-Language Gate", "67 / 67", 1.0, "#9b4019", "20.1 avg words/sentence · 0 jargon · 0 clichés"),
+        ("Platform Safety & Scale Tests", "23 / 23", 1.0, "#9b4019", "4 planes · 12 modules · zero unapproved writes"),
     ]
     bars: list[str] = []
     y = 108
     for label, metric, frac, color, note in rows:
-        bar_w = int(280 * frac)
         bars.append(
-            f'<text x="20" y="{y}" font-size="11" font-weight="700" fill="#2A211C">{html.escape(label)}</text>'
-            f'<text x="520" y="{y}" text-anchor="end" font-size="11" font-weight="700" fill="{color}">{html.escape(metric)}</text>'
-            f'<rect x="20" y="{y + 7}" width="500" height="14" rx="5" fill="#EFE6D8"/>'
-            f'<rect x="20" y="{y + 7}" width="{int(500 * frac)}" height="14" rx="5" fill="{color}"/>'
-            f'<text x="20" y="{y + 34}" font-size="9.4" fill="#5A4D44">{html.escape(note)}</text>'
+            f'<text x="20" y="{y}" font-size="11" font-weight="500" fill="#211a16">{html.escape(label)}</text>'
+            f'<text x="520" y="{y}" text-anchor="end" font-family="\'JetBrains Mono\', monospace" font-size="10.8" font-weight="500" fill="{color}">{html.escape(metric)}</text>'
+            f'<rect x="20" y="{y + 7}" width="500" height="14" rx="4" fill="#ece4d5"/>'
+            f'<rect x="20" y="{y + 7}" width="{int(500 * frac)}" height="14" rx="4" fill="{color}"/>'
+            f'<text x="20" y="{y + 34}" font-size="9.4" fill="#54493f">{html.escape(note)}</text>'
         )
         y += 56
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Reproducible Proof Scorecard (No Paid GPUs Required)</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Reproducible proof scorecard showing local verification labs, source-pinned briefs, plain-language checks, and zero unapproved writes">
-        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+      <svg viewBox="0 0 540 340" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Reproducible proof scorecard showing local verification labs, source-pinned briefs, plain-language checks, and zero unapproved writes">
+        <rect x="0" y="0" width="540" height="340" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Top KPI Tiles -->
-        <rect x="20" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="78" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">36</text>
-        <text x="78" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Local Labs</text>
+        <rect x="20" y="18" width="116" height="62" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="78" y="45" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="21" font-weight="400" fill="#211a16">36</text>
+        <text x="78" y="66" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">Local Labs</text>
 
-        <rect x="148" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="206" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">47</text>
-        <text x="206" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Source Briefs</text>
+        <rect x="148" y="18" width="116" height="62" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="206" y="45" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="21" font-weight="400" fill="#211a16">47</text>
+        <text x="206" y="66" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">Source Briefs</text>
 
-        <rect x="276" y="18" width="116" height="62" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
-        <text x="334" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#B84A27">100%</text>
-        <text x="334" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#2A211C">Clarity Gate</text>
+        <rect x="276" y="18" width="116" height="62" rx="6" fill="#f4e5dc" stroke="#9b4019"/>
+        <text x="334" y="45" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="21" font-weight="400" fill="#9b4019">100%</text>
+        <text x="334" y="66" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#211a16">Clarity Gate</text>
 
-        <rect x="404" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="462" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">0</text>
-        <text x="462" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Unapproved Writes</text>
+        <rect x="404" y="18" width="116" height="62" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="462" y="45" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="21" font-weight="400" fill="#211a16">0</text>
+        <text x="462" y="66" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.2" fill="#54493f">Unapproved Writes</text>
 
         {"".join(bars)}
       </svg>
@@ -319,27 +326,27 @@ def _svg_nine_fields_grid() -> str:
         cx = col_x[idx % 3]
         cy = row_y[idx // 3]
         is_rust = code in ("02", "04", "07")
-        accent = "#B84A27" if is_rust else "#2A211C"
-        pill_bg = "#F6E5DE" if is_rust else "#EFE6D8"
-        pill_fg = "#B84A27" if is_rust else "#2A211C"
+        accent = "#9b4019" if is_rust else "#3a2e26"
+        pill_bg = "#f4e5dc" if is_rust else "#ece4d5"
+        pill_fg = "#9b4019" if is_rust else "#211a16"
         cells.append(
-            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="6" fill="#f4ede1" stroke="#dccfba" stroke-width="1.1"/>'
             f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="{accent}"/>'
-            f'<text x="{cx + 9}" y="{cy + 21}" font-size="10.2" font-weight="700" fill="{accent}">{code}</text>'
+            f'<text x="{cx + 9}" y="{cy + 21}" font-family="\'JetBrains Mono\', monospace" font-size="10" font-weight="500" fill="{accent}">{code}</text>'
             f'<rect x="{cx + 96}" y="{cy + 9}" width="60" height="16" rx="4" fill="{pill_bg}"/>'
-            f'<text x="{cx + 126}" y="{cy + 20}" text-anchor="middle" font-size="8.4" font-weight="700" fill="{pill_fg}">{html.escape(limit_tag)}</text>'
-            f'<text x="{cx + 9}" y="{cy + 40}" font-size="10.8" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<text x="{cx + 9}" y="{cy + 58}" font-size="9.0" fill="#5A4D44">{html.escape(l1)}</text>'
-            f'<text x="{cx + 9}" y="{cy + 73}" font-size="9.0" fill="#5A4D44">{html.escape(l2)}</text>'
+            f'<text x="{cx + 126}" y="{cy + 20}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="8.2" font-weight="500" fill="{pill_fg}">{html.escape(limit_tag)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 40}" font-family="\'Fraunces\', Georgia, serif" font-size="11.2" font-weight="400" fill="#211a16">{html.escape(title)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 58}" font-size="9.0" fill="#54493f">{html.escape(l1)}</text>'
+            f'<text x="{cx + 9}" y="{cy + 73}" font-size="9.0" fill="#54493f">{html.escape(l2)}</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Production Agent Stack: Mechanism Mapped to Underlying Limit</div>
-      <svg viewBox="0 0 540 344" class="deck-svg" role="img" aria-label="Grid of nine core agent engineering problems mapped to their solution and root limit">
-        <rect x="0" y="0" width="540" height="344" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="24" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Problems Across the Production Agent Stack</text>
-        <text x="524" y="24" text-anchor="end" font-size="9.4" font-weight="700" fill="#B84A27">Full Stack · Six Root Limits</text>
+      <svg viewBox="0 0 540 344" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Grid of nine core agent engineering problems mapped to their solution and root limit">
+        <rect x="0" y="0" width="540" height="344" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="16" y="24" font-family="'Fraunces', Georgia, serif" font-size="12.2" font-weight="400" fill="#211a16">Nine Engineering Problems Across the Production Agent Stack</text>
+        <text x="524" y="24" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.2" font-weight="500" fill="#9b4019">Full Stack · Six Root Limits</text>
         {"".join(cells)}
       </svg>
     </div>
@@ -351,57 +358,57 @@ def _svg_horizon_timeline() -> str:
     return """
     <div class="visual-card">
       <div class="visual-caption">3-to-5-Year Market Horizon: Consolidation to Proof-Carrying Standard</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Two-horizon timeline comparing 2026-2027 consolidation with 2028-2030 proof-carrying agent standard">
+      <svg viewBox="0 0 540 340" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Two-horizon timeline comparing 2026-2027 consolidation with 2028-2030 proof-carrying agent standard">
         <defs>
           <marker id="h-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84A27"/>
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#9b4019"/>
           </marker>
         </defs>
-        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+        <rect x="0" y="0" width="540" height="340" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
         <!-- Top Phase Headers -->
-        <rect x="18" y="18" width="234" height="44" rx="8" fill="#2A211C"/>
-        <text x="135" y="37" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FAF6F0">2026–2027 · Consolidation</text>
-        <text x="135" y="53" text-anchor="middle" font-size="9.2" fill="#EFE6D8">From raw chat demos to sandboxed loops</text>
+        <rect x="18" y="18" width="234" height="44" rx="6" fill="#3a2e26"/>
+        <text x="135" y="37" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="12" font-weight="400" fill="#fbf8f2">2026–2027 · Consolidation</text>
+        <text x="135" y="53" text-anchor="middle" font-size="9.2" fill="#e3b98f">From raw chat demos to sandboxed loops</text>
 
-        <line x1="256" y1="40" x2="282" y2="40" stroke="#B84A27" stroke-width="2.4" marker-end="url(#h-arrow)"/>
+        <line x1="256" y1="40" x2="282" y2="40" stroke="#9b4019" stroke-width="2.2" marker-end="url(#h-arrow)"/>
 
-        <rect x="288" y="18" width="234" height="44" rx="8" fill="#B84A27"/>
-        <text x="405" y="37" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFDF9">2028–2030 · Industry Standard</text>
-        <text x="405" y="53" text-anchor="middle" font-size="9.2" fill="#F6E5DE">Proof-carrying agents required by audit</text>
+        <rect x="288" y="18" width="234" height="44" rx="6" fill="#9b4019"/>
+        <text x="405" y="37" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="12" font-weight="400" fill="#fbf8f2">2028–2030 · Industry Standard</text>
+        <text x="405" y="53" text-anchor="middle" font-size="9.2" fill="#f4e5dc">Proof-carrying agents required by audit</text>
 
         <!-- Track 1 -->
-        <rect x="18" y="78" width="234" height="74" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="30" y="98" font-size="10.4" font-weight="700" fill="#2A211C">Execution &amp; Security</text>
-        <text x="30" y="116" font-size="9.3" fill="#5A4D44">Teams replace ad-hoc prompt rules with</text>
-        <text x="30" y="131" font-size="9.3" fill="#5A4D44">locked sandboxes and narrow key brokers.</text>
+        <rect x="18" y="78" width="234" height="74" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="30" y="98" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#211a16">Execution &amp; Security</text>
+        <text x="30" y="116" font-size="9.3" fill="#54493f">Teams replace ad-hoc prompt rules with</text>
+        <text x="30" y="131" font-size="9.3" fill="#54493f">locked sandboxes and narrow key brokers.</text>
 
-        <rect x="288" y="78" width="234" height="74" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
-        <text x="300" y="98" font-size="10.4" font-weight="700" fill="#B84A27">Default Compliance Floor</text>
-        <text x="300" y="116" font-size="9.3" fill="#2A211C">Insurers and buyers mandate isolated runs</text>
-        <text x="300" y="131" font-size="9.3" fill="#2A211C">and zero unapproved external writes.</text>
+        <rect x="288" y="78" width="234" height="74" rx="6" fill="#f4e5dc" stroke="#9b4019"/>
+        <text x="300" y="98" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#9b4019">Default Compliance Floor</text>
+        <text x="300" y="116" font-size="9.3" fill="#211a16">Insurers and buyers mandate isolated runs</text>
+        <text x="300" y="131" font-size="9.3" fill="#211a16">and zero unapproved external writes.</text>
 
         <!-- Track 2 -->
-        <rect x="18" y="164" width="234" height="74" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="30" y="184" font-size="10.4" font-weight="700" fill="#2A211C">Verification &amp; Benchmarks</text>
-        <text x="30" y="202" font-size="9.3" fill="#5A4D44">Consecutive-run tests and balanced error</text>
-        <text x="30" y="217" font-size="9.3" fill="#5A4D44">scores replace vanity 1-try demo charts.</text>
+        <rect x="18" y="164" width="234" height="74" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="30" y="184" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#211a16">Verification &amp; Benchmarks</text>
+        <text x="30" y="202" font-size="9.3" fill="#54493f">Consecutive-run tests and balanced error</text>
+        <text x="30" y="217" font-size="9.3" fill="#54493f">scores replace vanity 1-try demo charts.</text>
 
-        <rect x="288" y="164" width="234" height="74" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
-        <text x="300" y="184" font-size="10.4" font-weight="700" fill="#B84A27">Replayable Proof Bundles</text>
-        <text x="300" y="202" font-size="9.3" fill="#2A211C">Every automated pull request and billing</text>
-        <text x="300" y="217" font-size="9.3" fill="#2A211C">action ships with signed checker logs.</text>
+        <rect x="288" y="164" width="234" height="74" rx="6" fill="#f4e5dc" stroke="#9b4019"/>
+        <text x="300" y="184" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#9b4019">Replayable Proof Bundles</text>
+        <text x="300" y="202" font-size="9.3" fill="#211a16">Every automated pull request and billing</text>
+        <text x="300" y="217" font-size="9.3" fill="#211a16">action ships with signed checker logs.</text>
 
         <!-- Track 3 -->
-        <rect x="18" y="250" width="234" height="74" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="30" y="270" font-size="10.4" font-weight="700" fill="#2A211C">Learning &amp; Model Churn</text>
-        <text x="30" y="288" font-size="9.3" fill="#5A4D44">Model upgrades delete brittle patches;</text>
-        <text x="30" y="303" font-size="9.3" fill="#5A4D44">exact-ID logs preserve clean training data.</text>
+        <rect x="18" y="250" width="234" height="74" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="30" y="270" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#211a16">Learning &amp; Model Churn</text>
+        <text x="30" y="288" font-size="9.3" fill="#54493f">Model upgrades delete brittle patches;</text>
+        <text x="30" y="303" font-size="9.3" fill="#54493f">exact-ID logs preserve clean training data.</text>
 
-        <rect x="288" y="250" width="234" height="74" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
-        <text x="300" y="270" font-size="10.4" font-weight="700" fill="#B84A27">Continuous Verified Flywheel</text>
-        <text x="300" y="288" font-size="9.3" fill="#2A211C">Organizations own verified run ledgers</text>
-        <text x="300" y="303" font-size="9.3" fill="#2A211C">that compound across every model swap.</text>
+        <rect x="288" y="250" width="234" height="74" rx="6" fill="#f4e5dc" stroke="#9b4019"/>
+        <text x="300" y="270" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#9b4019">Continuous Verified Flywheel</text>
+        <text x="300" y="288" font-size="9.3" fill="#211a16">Organizations own verified run ledgers</text>
+        <text x="300" y="303" font-size="9.3" fill="#211a16">that compound across every model swap.</text>
       </svg>
     </div>
     """
@@ -452,26 +459,26 @@ def _svg_buyer_wedges() -> str:
         cx = col_x[idx % 2]
         cy = row_y[idx // 2]
         is_rust = idx in (1, 3)
-        accent = "#B84A27" if is_rust else "#2A211C"
-        tag_bg = "#F6E5DE" if is_rust else "#EFE6D8"
+        accent = "#9b4019" if is_rust else "#3a2e26"
+        tag_bg = "#f4e5dc" if is_rust else "#ece4d5"
         cards.append(
-            f'<rect x="{cx}" y="{cy}" width="{w}" height="{h}" rx="9" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'<rect x="{cx}" y="{cy}" width="{w}" height="{h}" rx="6" fill="#f4ede1" stroke="#dccfba" stroke-width="1.1"/>'
             f'<rect x="{cx}" y="{cy}" width="{w}" height="4" rx="2" fill="{accent}"/>'
-            f'<text x="{cx + 12}" y="{cy + 22}" font-size="9.2" font-weight="700" fill="{accent}">{html.escape(kicker)}</text>'
-            f'<text x="{cx + 12}" y="{cy + 42}" font-size="14" font-weight="700" fill="#2A211C">{html.escape(prod)}</text>'
-            f'<text x="{cx + 12}" y="{cy + 58}" font-size="9.2" font-weight="600" fill="#5A4D44">{html.escape(owner)}</text>'
-            f'<text x="{cx + 12}" y="{cy + 78}" font-size="9.6" fill="#2A211C">{html.escape(l1)}</text>'
-            f'<text x="{cx + 12}" y="{cy + 93}" font-size="9.6" fill="#2A211C">{html.escape(l2)}</text>'
-            f'<rect x="{cx + 12}" y="{cy + 104}" width="{w - 24}" height="20" rx="5" fill="{tag_bg}"/>'
-            f'<text x="{cx + 20}" y="{cy + 117.5}" font-size="9.0" font-weight="700" fill="{accent}">{html.escape(outcome)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 22}" font-family="\'JetBrains Mono\', monospace" font-size="8.8" font-weight="500" fill="{accent}">{html.escape(kicker)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 42}" font-family="\'Fraunces\', Georgia, serif" font-size="14.5" font-weight="400" fill="#211a16">{html.escape(prod)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 58}" font-size="9.2" font-weight="500" fill="#54493f">{html.escape(owner)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 78}" font-size="9.6" fill="#211a16">{html.escape(l1)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 93}" font-size="9.6" fill="#211a16">{html.escape(l2)}</text>'
+            f'<rect x="{cx + 12}" y="{cy + 104}" width="{w - 24}" height="20" rx="4" fill="{tag_bg}"/>'
+            f'<text x="{cx + 20}" y="{cy + 117.5}" font-family="\'JetBrains Mono\', monospace" font-size="8.8" font-weight="500" fill="{accent}">{html.escape(outcome)}</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Four Commercial Entry Points Sharing One Safety Core</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Four enterprise entry points: VaultOps, ForgeProof, CiteDesk, and ScottyStudio">
-        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
-        <text x="18" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Where Enterprise Budgets Move: High-Consequence Workflows First</text>
+      <svg viewBox="0 0 540 340" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Four enterprise entry points: VaultOps, ForgeProof, CiteDesk, and ScottyStudio">
+        <rect x="0" y="0" width="540" height="340" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="18" y="26" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Where Enterprise Budgets Move: High-Consequence Workflows First</text>
         {"".join(cards)}
       </svg>
     </div>
@@ -483,51 +490,51 @@ def _svg_business_flywheel() -> str:
     return """
     <div class="visual-card">
       <div class="visual-caption">3-Tier Revenue Funnel &amp; Open-Lab Adoption Flywheel</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Three-tier funnel from Open Labs to Team Workspace to Enterprise Governance">
+      <svg viewBox="0 0 540 340" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Three-tier funnel from Open Labs to Team Workspace to Enterprise Governance">
         <defs>
           <marker id="fw-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84A27"/>
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#9b4019"/>
           </marker>
         </defs>
-        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
+        <rect x="0" y="0" width="540" height="340" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
-        <text x="20" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Open Verification Labs Feed Team &amp; Enterprise Conversion</text>
+        <text x="20" y="26" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Open Verification Labs Feed Team &amp; Enterprise Conversion</text>
 
         <!-- Tier 1 -->
-        <rect x="20" y="44" width="386" height="78" rx="9" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/>
-        <rect x="20" y="44" width="8" height="78" rx="4" fill="#2A211C"/>
-        <text x="40" y="66" font-size="12" font-weight="700" fill="#2A211C">Tier 1 · Open Verification Labs (Free / Open)</text>
-        <text x="40" y="85" font-size="9.6" fill="#5A4D44">36 zero-GPU Python labs + 47 briefs + standalone offline decks.</text>
-        <text x="40" y="102" font-size="9.4" font-weight="600" fill="#2A211C">Role: Bottom-up developer trust &amp; reproducible benchmark standard.</text>
+        <rect x="20" y="44" width="386" height="78" rx="6" fill="#f4ede1" stroke="#dccfba" stroke-width="1.2"/>
+        <rect x="20" y="44" width="7" height="78" rx="3" fill="#3a2e26"/>
+        <text x="40" y="66" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Tier 1 · Open Verification Labs (Free / Open)</text>
+        <text x="40" y="85" font-size="9.6" fill="#54493f">36 zero-GPU Python labs + 47 briefs + standalone offline decks.</text>
+        <text x="40" y="102" font-size="9.4" font-weight="500" fill="#211a16">Role: Bottom-up developer trust &amp; reproducible benchmark standard.</text>
 
         <!-- Down arrow 1 -->
-        <line x1="213" y1="124" x2="213" y2="140" stroke="#B84A27" stroke-width="2" marker-end="url(#fw-arrow)"/>
+        <line x1="213" y1="124" x2="213" y2="140" stroke="#9b4019" stroke-width="2" marker-end="url(#fw-arrow)"/>
 
         <!-- Tier 2 -->
-        <rect x="44" y="144" width="338" height="78" rx="9" fill="#EFE6D8" stroke="#C8B9A4" stroke-width="1.2"/>
-        <rect x="44" y="144" width="8" height="78" rx="4" fill="#5A4D44"/>
-        <text x="64" y="166" font-size="12" font-weight="700" fill="#2A211C">Tier 2 · Team Workspace (Seat + Metered Runs)</text>
-        <text x="64" y="185" font-size="9.6" fill="#5A4D44">Shared sandboxes, automated checkers, and small review diffs.</text>
-        <text x="64" y="202" font-size="9.4" font-weight="600" fill="#2A211C">Role: Paid engineering &amp; ops adoption across 4 workspaces.</text>
+        <rect x="44" y="144" width="338" height="78" rx="6" fill="#ece4d5" stroke="#dccfba" stroke-width="1.2"/>
+        <rect x="44" y="144" width="7" height="78" rx="3" fill="#54493f"/>
+        <text x="64" y="166" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Tier 2 · Team Workspace (Seat + Metered Runs)</text>
+        <text x="64" y="185" font-size="9.6" fill="#54493f">Shared sandboxes, automated checkers, and small review diffs.</text>
+        <text x="64" y="202" font-size="9.4" font-weight="500" fill="#211a16">Role: Paid engineering &amp; ops adoption across 4 workspaces.</text>
 
         <!-- Down arrow 2 -->
-        <line x1="213" y1="224" x2="213" y2="240" stroke="#B84A27" stroke-width="2" marker-end="url(#fw-arrow)"/>
+        <line x1="213" y1="224" x2="213" y2="240" stroke="#9b4019" stroke-width="2" marker-end="url(#fw-arrow)"/>
 
         <!-- Tier 3 -->
-        <rect x="68" y="244" width="290" height="78" rx="9" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/>
-        <rect x="68" y="244" width="8" height="78" rx="4" fill="#B84A27"/>
-        <text x="88" y="266" font-size="12" font-weight="700" fill="#B84A27">Tier 3 · Enterprise Governance (Annual)</text>
-        <text x="88" y="285" font-size="9.6" fill="#2A211C">Multi-tenant isolation, role approvals, replayable audits.</text>
-        <text x="88" y="302" font-size="9.4" font-weight="600" fill="#B84A27">Role: High-retention compliance &amp; security system of record.</text>
+        <rect x="68" y="244" width="290" height="78" rx="6" fill="#f4e5dc" stroke="#9b4019" stroke-width="1.4"/>
+        <rect x="68" y="244" width="7" height="78" rx="3" fill="#9b4019"/>
+        <text x="88" y="266" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#9b4019">Tier 3 · Enterprise Governance (Annual)</text>
+        <text x="88" y="285" font-size="9.6" fill="#211a16">Multi-tenant isolation, role approvals, replayable audits.</text>
+        <text x="88" y="302" font-size="9.4" font-weight="500" fill="#9b4019">Role: High-retention compliance &amp; security system of record.</text>
 
         <!-- Flywheel Return Rail on Right -->
-        <rect x="424" y="44" width="98" height="278" rx="9" fill="#FAF6F0" stroke="#DDD0BD" stroke-dasharray="4 3"/>
-        <text x="473" y="72" text-anchor="middle" font-size="10.2" font-weight="700" fill="#B84A27">Compound</text>
-        <text x="473" y="86" text-anchor="middle" font-size="10.2" font-weight="700" fill="#B84A27">Flywheel</text>
-        <line x1="473" y1="268" x2="473" y2="108" stroke="#B84A27" stroke-width="2.2" marker-end="url(#fw-arrow)"/>
-        <text x="473" y="288" text-anchor="middle" font-size="8.8" fill="#5A4D44">Real enterprise</text>
-        <text x="473" y="301" text-anchor="middle" font-size="8.8" fill="#5A4D44">failure modes</text>
-        <text x="473" y="314" text-anchor="middle" font-size="8.8" fill="#5A4D44">seed new labs</text>
+        <rect x="424" y="44" width="98" height="278" rx="6" fill="#f4ede1" stroke="#8f7d69" stroke-dasharray="4 3"/>
+        <text x="473" y="72" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.8" font-weight="500" fill="#9b4019">COMPOUND</text>
+        <text x="473" y="86" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.8" font-weight="500" fill="#9b4019">FLYWHEEL</text>
+        <line x1="473" y1="268" x2="473" y2="108" stroke="#9b4019" stroke-width="2" marker-end="url(#fw-arrow)"/>
+        <text x="473" y="288" text-anchor="middle" font-size="8.8" fill="#54493f">Real enterprise</text>
+        <text x="473" y="301" text-anchor="middle" font-size="8.8" fill="#54493f">failure modes</text>
+        <text x="473" y="314" text-anchor="middle" font-size="8.8" fill="#54493f">seed new labs</text>
       </svg>
     </div>
     """
@@ -538,47 +545,47 @@ def _svg_enterprise_roi_bars() -> str:
     return """
     <div class="visual-card">
       <div class="visual-caption">Measured Lab Gains: Rework, Visual Verification &amp; Security Escapes</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="ROI bar chart showing 84.6 percent less repeated math, 95 percent visual reliability, and security escapes cut from 38 percent to 1.5 percent">
-        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
-        <text x="20" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Before vs. After Engineering Controls (Deterministic Lab Math)</text>
+      <svg viewBox="0 0 540 340" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="ROI bar chart showing 84.6 percent less repeated math, 95 percent visual reliability, and security escapes cut from 38 percent to 1.5 percent">
+        <rect x="0" y="0" width="540" height="340" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="20" y="26" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Before vs. After Engineering Controls (Deterministic Lab Math)</text>
 
         <!-- Metric 1 -->
-        <rect x="18" y="42" width="504" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="30" y="62" font-size="11" font-weight="700" fill="#2A211C">1. Repeated Turn Math (12-Turn Session)</text>
-        <text x="510" y="62" text-anchor="end" font-size="11" font-weight="700" fill="#B84A27">-84.6% (6.5x less)</text>
-        <text x="30" y="84" font-size="9.5" fill="#5A4D44">Changing top line</text>
-        <rect x="150" y="73" width="270" height="16" rx="4" fill="#B84A27"/>
-        <text x="428" y="85" font-size="9.6" font-weight="700" fill="#B84A27">245.0k words</text>
-        <text x="30" y="109" font-size="9.5" fill="#5A4D44">Frozen input top</text>
-        <rect x="150" y="98" width="270" height="16" rx="4" fill="#EFE6D8"/>
-        <rect x="150" y="98" width="42" height="16" rx="4" fill="#2A211C"/>
-        <text x="200" y="110" font-size="9.6" font-weight="700" fill="#2A211C">37.8k words</text>
+        <rect x="18" y="42" width="504" height="86" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="30" y="62" font-size="11" font-weight="500" fill="#211a16">1. Repeated Turn Math (12-Turn Session)</text>
+        <text x="510" y="62" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="500" fill="#9b4019">-84.6% (6.5x less)</text>
+        <text x="30" y="84" font-size="9.5" fill="#54493f">Changing top line</text>
+        <rect x="150" y="73" width="270" height="16" rx="4" fill="#9b4019"/>
+        <text x="428" y="85" font-family="'JetBrains Mono', monospace" font-size="9.4" font-weight="500" fill="#9b4019">245.0k words</text>
+        <text x="30" y="109" font-size="9.5" fill="#54493f">Frozen input top</text>
+        <rect x="150" y="98" width="270" height="16" rx="4" fill="#ece4d5"/>
+        <rect x="150" y="98" width="42" height="16" rx="4" fill="#3a2e26"/>
+        <text x="200" y="110" font-family="'JetBrains Mono', monospace" font-size="9.4" font-weight="500" fill="#211a16">37.8k words</text>
 
         <!-- Metric 2 -->
-        <rect x="18" y="140" width="504" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="30" y="160" font-size="11" font-weight="700" fill="#2A211C">2. Visual Output Verification Reliability</text>
-        <text x="510" y="160" text-anchor="end" font-size="11" font-weight="700" fill="#2A211C">95.0% verified</text>
-        <text x="30" y="182" font-size="9.5" fill="#5A4D44">Text-only self-check</text>
-        <rect x="150" y="171" width="270" height="16" rx="4" fill="#EFE6D8"/>
-        <rect x="150" y="171" width="114" height="16" rx="4" fill="#9E8B7B"/>
-        <text x="272" y="183" font-size="9.6" font-weight="700" fill="#5A4D44">42.0% caught</text>
-        <text x="30" y="207" font-size="9.5" fill="#5A4D44">Image + text checker</text>
-        <rect x="150" y="196" width="270" height="16" rx="4" fill="#EFE6D8"/>
-        <rect x="150" y="196" width="256" height="16" rx="4" fill="#2A211C"/>
-        <text x="414" y="208" font-size="9.6" font-weight="700" fill="#2A211C">95.0% caught</text>
+        <rect x="18" y="140" width="504" height="86" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="30" y="160" font-size="11" font-weight="500" fill="#211a16">2. Visual Output Verification Reliability</text>
+        <text x="510" y="160" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="500" fill="#211a16">95.0% verified</text>
+        <text x="30" y="182" font-size="9.5" fill="#54493f">Text-only self-check</text>
+        <rect x="150" y="171" width="270" height="16" rx="4" fill="#ece4d5"/>
+        <rect x="150" y="171" width="114" height="16" rx="4" fill="#8f7d69"/>
+        <text x="272" y="183" font-family="'JetBrains Mono', monospace" font-size="9.4" font-weight="500" fill="#54493f">42.0% caught</text>
+        <text x="30" y="207" font-size="9.5" fill="#54493f">Image + text checker</text>
+        <rect x="150" y="196" width="270" height="16" rx="4" fill="#ece4d5"/>
+        <rect x="150" y="196" width="256" height="16" rx="4" fill="#3a2e26"/>
+        <text x="414" y="208" font-family="'JetBrains Mono', monospace" font-size="9.4" font-weight="500" fill="#211a16">95.0% caught</text>
 
         <!-- Metric 3 -->
-        <rect x="18" y="238" width="504" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="30" y="258" font-size="11" font-weight="700" fill="#2A211C">3. Hostile Instruction Escape Rate</text>
-        <text x="510" y="258" text-anchor="end" font-size="11" font-weight="700" fill="#B84A27">38.0% -&gt; 1.5%</text>
-        <text x="30" y="280" font-size="9.5" fill="#5A4D44">Prompt-only rules</text>
-        <rect x="150" y="269" width="270" height="16" rx="4" fill="#EFE6D8"/>
-        <rect x="150" y="269" width="180" height="16" rx="4" fill="#B84A27"/>
-        <text x="338" y="281" font-size="9.6" font-weight="700" fill="#B84A27">38.0% escapes</text>
-        <text x="30" y="305" font-size="9.5" fill="#5A4D44">Locked sandbox wall</text>
-        <rect x="150" y="294" width="270" height="16" rx="4" fill="#EFE6D8"/>
-        <rect x="150" y="294" width="10" height="16" rx="4" fill="#2A211C"/>
-        <text x="168" y="306" font-size="9.6" font-weight="700" fill="#2A211C">1.5% escapes (-96% risk)</text>
+        <rect x="18" y="238" width="504" height="86" rx="6" fill="#f4ede1" stroke="#dccfba"/>
+        <text x="30" y="258" font-size="11" font-weight="500" fill="#211a16">3. Hostile Instruction Escape Rate</text>
+        <text x="510" y="258" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="500" fill="#9b4019">38.0% -&gt; 1.5%</text>
+        <text x="30" y="280" font-size="9.5" fill="#54493f">Prompt-only rules</text>
+        <rect x="150" y="269" width="270" height="16" rx="4" fill="#ece4d5"/>
+        <rect x="150" y="269" width="180" height="16" rx="4" fill="#9b4019"/>
+        <text x="338" y="281" font-family="'JetBrains Mono', monospace" font-size="9.4" font-weight="500" fill="#9b4019">38.0% escapes</text>
+        <text x="30" y="305" font-size="9.5" fill="#54493f">Locked sandbox wall</text>
+        <rect x="150" y="294" width="270" height="16" rx="4" fill="#ece4d5"/>
+        <rect x="150" y="294" width="10" height="16" rx="4" fill="#3a2e26"/>
+        <text x="168" y="306" font-family="'JetBrains Mono', monospace" font-size="9.4" font-weight="500" fill="#211a16">1.5% escapes (-96% risk)</text>
       </svg>
     </div>
     """
@@ -589,67 +596,67 @@ def _svg_governance_flow() -> str:
     return """
     <div class="visual-card">
       <div class="visual-caption">Multi-Tenant Governance: Isolation, Approvals &amp; Replayable Audits</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Multi-tenant governance flow from tenant request through role gate, sandbox, checker, human approval, and replayable audit ledger">
+      <svg viewBox="0 0 540 340" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Multi-tenant governance flow from tenant request through role gate, sandbox, checker, human approval, and replayable audit ledger">
         <defs>
           <marker id="gov-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2A211C"/>
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#211a16"/>
           </marker>
           <marker id="gov-rust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84A27"/>
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#9b4019"/>
           </marker>
         </defs>
-        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
-        <text x="20" y="26" font-size="11.5" font-weight="700" fill="#2A211C">End-to-End Request Control &amp; Evidence Ledger</text>
+        <rect x="0" y="0" width="540" height="340" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="20" y="26" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">End-to-End Request Control &amp; Evidence Ledger</text>
 
         <!-- Top Row: 3 Tenant lanes -->
-        <rect x="20" y="42" width="154" height="44" rx="7" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="97" y="61" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">Tenant A · Finance</text>
-        <text x="97" y="76" text-anchor="middle" font-size="8.8" fill="#5A4D44">Isolated DB + Cap</text>
+        <rect x="20" y="42" width="154" height="44" rx="6" fill="#ece4d5" stroke="#dccfba"/>
+        <text x="97" y="61" text-anchor="middle" font-size="10.5" font-weight="500" fill="#211a16">Tenant A · Finance</text>
+        <text x="97" y="76" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.6" fill="#54493f">Isolated DB + Cap</text>
 
-        <rect x="193" y="42" width="154" height="44" rx="7" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="270" y="61" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">Tenant B · Engineering</text>
-        <text x="270" y="76" text-anchor="middle" font-size="8.8" fill="#5A4D44">Isolated DB + Cap</text>
+        <rect x="193" y="42" width="154" height="44" rx="6" fill="#ece4d5" stroke="#dccfba"/>
+        <text x="270" y="61" text-anchor="middle" font-size="10.5" font-weight="500" fill="#211a16">Tenant B · Engineering</text>
+        <text x="270" y="76" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.6" fill="#54493f">Isolated DB + Cap</text>
 
-        <rect x="366" y="42" width="154" height="44" rx="7" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="443" y="61" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">Tenant C · Legal</text>
-        <text x="443" y="76" text-anchor="middle" font-size="8.8" fill="#5A4D44">Isolated DB + Cap</text>
+        <rect x="366" y="42" width="154" height="44" rx="6" fill="#ece4d5" stroke="#dccfba"/>
+        <text x="443" y="61" text-anchor="middle" font-size="10.5" font-weight="500" fill="#211a16">Tenant C · Legal</text>
+        <text x="443" y="76" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.6" fill="#54493f">Isolated DB + Cap</text>
 
         <!-- Arrows down to Gate -->
-        <line x1="97" y1="86" x2="180" y2="112" stroke="#2A211C" stroke-width="1.6" marker-end="url(#gov-arr)"/>
-        <line x1="270" y1="86" x2="270" y2="110" stroke="#2A211C" stroke-width="1.6" marker-end="url(#gov-arr)"/>
-        <line x1="443" y1="86" x2="360" y2="112" stroke="#2A211C" stroke-width="1.6" marker-end="url(#gov-arr)"/>
+        <line x1="97" y1="86" x2="180" y2="112" stroke="#211a16" stroke-width="1.5" marker-end="url(#gov-arr)"/>
+        <line x1="270" y1="86" x2="270" y2="110" stroke="#211a16" stroke-width="1.5" marker-end="url(#gov-arr)"/>
+        <line x1="443" y1="86" x2="360" y2="112" stroke="#211a16" stroke-width="1.5" marker-end="url(#gov-arr)"/>
 
         <!-- Middle Control Plane -->
-        <rect x="20" y="116" width="154" height="72" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.4"/>
-        <text x="97" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">1. Role &amp; Cap Gate</text>
-        <text x="97" y="156" text-anchor="middle" font-size="8.9" fill="#5A4D44">Per-tenant rate limit,</text>
-        <text x="97" y="170" text-anchor="middle" font-size="8.9" fill="#5A4D44">zero host secrets</text>
+        <rect x="20" y="116" width="154" height="72" rx="6" fill="#f4ede1" stroke="#3a2e26" stroke-width="1.3"/>
+        <text x="97" y="138" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#211a16">1. Role &amp; Cap Gate</text>
+        <text x="97" y="156" text-anchor="middle" font-size="8.9" fill="#54493f">Per-tenant rate limit,</text>
+        <text x="97" y="170" text-anchor="middle" font-size="8.9" fill="#54493f">zero host secrets</text>
 
-        <line x1="176" y1="152" x2="191" y2="152" stroke="#2A211C" stroke-width="1.8" marker-end="url(#gov-arr)"/>
+        <line x1="176" y1="152" x2="191" y2="152" stroke="#211a16" stroke-width="1.6" marker-end="url(#gov-arr)"/>
 
-        <rect x="195" y="116" width="150" height="72" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.4"/>
-        <text x="270" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2A211C">2. Locked Sandbox</text>
-        <text x="270" y="156" text-anchor="middle" font-size="8.9" fill="#5A4D44">Isolated execution box</text>
-        <text x="270" y="170" text-anchor="middle" font-size="8.9" fill="#5A4D44">+ automated checker</text>
+        <rect x="195" y="116" width="150" height="72" rx="6" fill="#f4ede1" stroke="#3a2e26" stroke-width="1.3"/>
+        <text x="270" y="138" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#211a16">2. Locked Sandbox</text>
+        <text x="270" y="156" text-anchor="middle" font-size="8.9" fill="#54493f">Isolated execution box</text>
+        <text x="270" y="170" text-anchor="middle" font-size="8.9" fill="#54493f">+ automated checker</text>
 
-        <line x1="347" y1="152" x2="362" y2="152" stroke="#B84A27" stroke-width="1.8" marker-end="url(#gov-rust)"/>
+        <line x1="347" y1="152" x2="362" y2="152" stroke="#9b4019" stroke-width="1.6" marker-end="url(#gov-rust)"/>
 
-        <rect x="366" y="116" width="154" height="72" rx="8" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/>
-        <text x="443" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B84A27">3. Human Sign-Off</text>
-        <text x="443" y="156" text-anchor="middle" font-size="8.9" fill="#2A211C">High-stakes writes wait</text>
-        <text x="443" y="170" text-anchor="middle" font-size="8.9" fill="#2A211C">for named approver</text>
+        <rect x="366" y="116" width="154" height="72" rx="6" fill="#f4e5dc" stroke="#9b4019" stroke-width="1.4"/>
+        <text x="443" y="138" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="11" font-weight="400" fill="#9b4019">3. Human Sign-Off</text>
+        <text x="443" y="156" text-anchor="middle" font-size="8.9" fill="#211a16">High-stakes writes wait</text>
+        <text x="443" y="170" text-anchor="middle" font-size="8.9" fill="#211a16">for named approver</text>
 
         <!-- Arrow down to Audit Ledger -->
-        <line x1="270" y1="190" x2="270" y2="216" stroke="#B84A27" stroke-width="2" marker-end="url(#gov-rust)"/>
-        <line x1="443" y1="190" x2="443" y2="216" stroke="#B84A27" stroke-width="2" marker-end="url(#gov-rust)"/>
+        <line x1="270" y1="190" x2="270" y2="216" stroke="#9b4019" stroke-width="1.8" marker-end="url(#gov-rust)"/>
+        <line x1="443" y1="190" x2="443" y2="216" stroke="#9b4019" stroke-width="1.8" marker-end="url(#gov-rust)"/>
 
         <!-- Bottom Immutable Audit Ledger -->
-        <rect x="20" y="222" width="500" height="98" rx="9" fill="#2A211C"/>
-        <text x="36" y="247" font-size="11.5" font-weight="700" fill="#FAF6F0">4. Replayable Audit Trail &amp; Proof Ledger</text>
-        <text x="504" y="247" text-anchor="end" font-size="9.5" font-weight="700" fill="#F6C5B2">SHA-256 Pinned</text>
-        <text x="36" y="269" font-size="9.6" fill="#EFE6D8">• Exact inputs, tool commands, checker pass/fail logs, and approver IDs stored per tenant.</text>
-        <text x="36" y="287" font-size="9.6" fill="#EFE6D8">• Operator stop switch halts any tenant or tool connector without affecting other teams.</text>
-        <text x="36" y="305" font-size="9.6" fill="#EFE6D8">• Security teams can replay any historical decision end to end for compliance audits.</text>
+        <rect x="20" y="222" width="500" height="98" rx="6" fill="#3a2e26"/>
+        <text x="36" y="247" font-family="'Fraunces', Georgia, serif" font-size="12" font-weight="400" fill="#fbf8f2">4. Replayable Audit Trail &amp; Proof Ledger</text>
+        <text x="504" y="247" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="500" fill="#e3b98f">SHA-256 PINNED</text>
+        <text x="36" y="269" font-size="9.6" fill="#ece4d5">• Exact inputs, tool commands, checker pass/fail logs, and approver IDs stored per tenant.</text>
+        <text x="36" y="287" font-size="9.6" fill="#ece4d5">• Operator stop switch halts any tenant or tool connector without affecting other teams.</text>
+        <text x="36" y="305" font-size="9.6" fill="#ece4d5">• Security teams can replay any historical decision end to end for compliance audits.</text>
       </svg>
     </div>
     """
@@ -667,28 +674,28 @@ def _svg_pilot_timeline() -> str:
     y = 48
     for idx, (wk, title, l1, l2) in enumerate(weeks):
         is_last = idx == 3
-        badge_bg = "#B84A27" if is_last else "#2A211C"
-        card_bg = "#F6E5DE" if is_last else "#FAF6F0"
-        stroke = "#B84A27" if is_last else "#DDD0BD"
+        badge_bg = "#9b4019" if is_last else "#3a2e26"
+        card_bg = "#f4e5dc" if is_last else "#f4ede1"
+        stroke = "#9b4019" if is_last else "#dccfba"
         rows.append(
-            f'<rect x="20" y="{y}" width="500" height="58" rx="8" fill="{card_bg}" stroke="{stroke}" stroke-width="1.2"/>'
-            f'<rect x="30" y="{y + 15}" width="64" height="28" rx="6" fill="{badge_bg}"/>'
-            f'<text x="62" y="{y + 33}" text-anchor="middle" font-size="10.2" font-weight="700" fill="#FAF6F0">{wk}</text>'
-            f'<text x="108" y="{y + 24}" font-size="11.5" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<text x="108" y="{y + 41}" font-size="9.4" fill="#5A4D44">{html.escape(l1)} {html.escape(l2)}</text>'
+            f'<rect x="20" y="{y}" width="500" height="58" rx="6" fill="{card_bg}" stroke="{stroke}" stroke-width="1.2"/>'
+            f'<rect x="30" y="{y + 15}" width="64" height="28" rx="4" fill="{badge_bg}"/>'
+            f'<text x="62" y="{y + 33}" text-anchor="middle" font-family="\'JetBrains Mono\', monospace" font-size="10" font-weight="500" fill="#fbf8f2">{wk}</text>'
+            f'<text x="108" y="{y + 24}" font-family="\'Fraunces\', Georgia, serif" font-size="12" font-weight="400" fill="#211a16">{html.escape(title)}</text>'
+            f'<text x="108" y="{y + 41}" font-size="9.4" fill="#54493f">{html.escape(l1)} {html.escape(l2)}</text>'
         )
         if not is_last:
             rows.append(
-                f'<line x1="62" y1="{y + 59}" x2="62" y2="{y + 68}" stroke="#B84A27" stroke-width="2"/>'
+                f'<line x1="62" y1="{y + 59}" x2="62" y2="{y + 68}" stroke="#9b4019" stroke-width="1.8"/>'
             )
         y += 70
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">30-Day Enterprise Pilot Blueprint: Zero-Risk Rollout Checklist</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Four-week enterprise pilot timeline from read-only setup to audited cutover">
-        <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
-        <text x="20" y="28" font-size="11.5" font-weight="700" fill="#2A211C">Four Weekly Gates From Read-Only Trial to Audited Production</text>
+      <svg viewBox="0 0 540 340" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Four-week enterprise pilot timeline from read-only setup to audited cutover">
+        <rect x="0" y="0" width="540" height="340" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
+        <text x="20" y="28" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">Four Weekly Gates From Read-Only Trial to Audited Production</text>
         {"".join(rows)}
       </svg>
     </div>
@@ -705,7 +712,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
         {
             "act": "Why Now",
             "kicker": "Investor Briefing · Agent OS",
-            "title": "From Prompts to Proof-Carrying Agent Systems",
+            "title": "Proof-Carrying Agent Systems Replace Fragile Chat Demos",
             "thesis": "Agent OS turns fragile chat demos into auditable software workers backed by locked sandboxes, independent checkers, and human sign-off.",
             "bullets": [
                 "AI models can already write code and read records, yet real enterprise teams block deployment because errors compound silently.",
@@ -761,7 +768,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
             "thesis": "One shared execution and verification core powers four vertical workspaces without rewriting isolation, billing caps, or audit logs.",
             "bullets": [
                 "Execution locks every tool call inside isolated boxes with hard spending limits and zero host secrets.",
-                "Verification runs independent automated checkers and pins source spans so agents never grade their own homework.",
+                "Verification runs independent automated checkers and pins source spans so agents never approve their own outputs.",
                 "Learning and governance manage verified training queues, multi-tenant isolation, and focused human approval queues.",
             ],
             "deep_why": "Why build one shared safety core powering four vertical workspaces instead of four disconnected point tools?",
@@ -793,7 +800,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
         {
             "act": "The Platform",
             "kicker": "Stack Coverage",
-            "title": "Every Failure Mode Across the Production Agent Stack",
+            "title": "Nine Engineering Problems Decide Whether Production Agents Hold Up",
             "thesis": "Agent OS covers all nine engineering problems required to run reliable agents, mapping every control directly to its root limit.",
             "bullets": [
                 "Execution controls keep prompt costs flat, lock tool sandboxes, and prevent parallel helpers from overwriting files.",
@@ -825,7 +832,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
         {
             "act": "Market & Moat",
             "kicker": "Commercial Strategy",
-            "title": "Where Enterprise Budgets Move First",
+            "title": "Enterprise Budgets Move First to High-Consequence Finance, Code, and Audit Work",
             "thesis": "Enterprise budgets move fastest where one unchecked mistake causes direct financial loss, security breach, or compliance failure.",
             "bullets": [
                 "VaultOps lands with Finance and RevOps in read-only mode, reconciling customer promises against live billing records.",
@@ -841,7 +848,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
         {
             "act": "Market & Moat",
             "kicker": "Defensible Moat",
-            "title": "Permanent Laws vs. Throwaway Instruction Patches",
+            "title": "Permanent Verification Laws Outlast Throwaway Instruction Patches",
             "thesis": "Competitors accumulate fragile prompt patches that break on every model upgrade; Agent OS compounds permanent verification infrastructure.",
             "bullets": [
                 "When a stronger model ships, roughly 11% of old instruction patches become dead weight that slows runs and causes conflicts.",
@@ -861,7 +868,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
         {
             "act": "Go-To-Market",
             "kicker": "Enterprise Trust",
-            "title": "Enterprise Trust & Human Control",
+            "title": "Small Proof-Carrying Diffs and Write Caps Keep Humans in Command",
             "thesis": "Enterprises adopt autonomous workers when human reviewers stay in command through small diffs, explicit proof bundles, and review budgets.",
             "bullets": [
                 "Sandboxes keep untrusted tool commands physically separated from host files and production credentials.",
@@ -881,7 +888,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
         {
             "act": "Go-To-Market",
             "kicker": "Business Model",
-            "title": "Business Model & Community Flywheel",
+            "title": "Open Verification Labs Feed Paid Team and Enterprise Governance Contracts",
             "thesis": "Open zero-GPU verification labs build bottom-up developer trust and feed high-retention Team and Enterprise Governance contracts.",
             "bullets": [
                 "Tier 1 (Open Labs): Free deterministic benchmarks and plain-language briefs establish the shared engineering vocabulary.",
@@ -897,7 +904,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
         {
             "act": "Go-To-Market",
             "kicker": "Roadmap & Ask",
-            "title": "18-Month Roadmap & Partnership Ask",
+            "title": "Eighteen-Month Roadmap: Hosted Multi-Tenant Core to Audited Enterprise Scale",
             "thesis": "We are raising to harden hosted multi-tenant infrastructure, qualify live partner sandboxes, and scale our first three enterprise deployments.",
             "bullets": [
                 "Months 1–6: Launch hosted cloud database, secret vault, and three read-only VaultOps and ForgeProof design-partner pilots.",
@@ -942,7 +949,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Security & Verification",
             "kicker": "Security & Isolation",
-            "title": "Locked Sandboxes & Outside-the-Model Rules",
+            "title": "Locked Sandboxes Cut Hostile Instruction Escapes From 38.0% to 1.5%",
             "thesis": "Instruction text inside a shared stream cannot stop hostile inputs; real security lives in locked sandboxes and code-enforced boundaries.",
             "bullets": [
                 "Every tool call runs inside a throwaway locked box with strict filesystem, network, and spending limits.",
@@ -962,7 +969,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Security & Verification",
             "kicker": "Automated Verification",
-            "title": "Catching Silent Failures & Fake Passes",
+            "title": "Independent Checkers and Balanced Audits Catch Silent Fake Passes",
             "thesis": "Independent automated checkers grade final files, test suites, and rendered screens so agents never approve their own mistakes.",
             "bullets": [
                 "Rubber-stamp graders can display 78.2% raw accuracy while missing every real bug; balanced error scores expose blind spots immediately.",
@@ -982,7 +989,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Operations & Learning",
             "kicker": "Human Control",
-            "title": "Human Review Without Bottlenecks",
+            "title": "Small Proof-Carrying Diffs Keep Human Reviewers Ahead of Agent Output",
             "thesis": "Small diffs paired with automated proof bundles let senior engineers approve more work in less time without losing code understanding.",
             "bullets": [
                 "Large automated dumps create review backlogs and understanding debt across engineering teams.",
@@ -1002,7 +1009,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Operations & Learning",
             "kicker": "Measurable ROI",
-            "title": "Measurable ROI Math",
+            "title": "System Controls Cut Rework by 84.6% Before Any Custom Model Training",
             "thesis": "First-principles system controls deliver verified reductions in compute waste, silent visual defects, and security escape risk.",
             "bullets": [
                 "Freezing fixed rules at line 1 cuts 12-turn repeated prompt math from 245,000 words to 37,800 words (84.6% less rework).",
@@ -1018,7 +1025,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Operations & Learning",
             "kicker": "Safe Learning",
-            "title": "Safe Learning From Real Runs",
+            "title": "Exact Word-Piece Logs and Parallel Queues Lift Training Chip Use Past 90%",
             "thesis": "Exact-ID run logs and bounded parallel training queues let organizations improve agent reliability without stalling live machines or causing drift.",
             "bullets": [
                 "Recording exact word-piece IDs prevents subtle boundary mismatches when replaying historical runs for model updates.",
@@ -1038,7 +1045,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Governance & Rollout",
             "kicker": "Interoperability",
-            "title": "Protocol Interoperability",
+            "title": "On-Demand Tool Manuals and Single-Writer Locks Connect Existing Software Cleanly",
             "thesis": "Standardized tool manuals and agent-to-agent handoffs connect existing enterprise software without rewriting your security core.",
             "bullets": [
                 "On-demand tool manuals load instructions only when needed, keeping the working context clean and predictable.",
@@ -1058,7 +1065,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Governance & Rollout",
             "kicker": "Governance & Compliance",
-            "title": "Multi-Tenant Governance & Audit Trail",
+            "title": "Per-Tenant Isolation, Rate Caps, and SHA-256 Logs Satisfy Enterprise Audits",
             "thesis": "Strict per-tenant isolation, fair-share request caps, and SHA-256 pinned evidence logs satisfy enterprise security and audit reviews.",
             "bullets": [
                 "Each tenant runs with separate database boundaries and per-tenant rate caps so one busy team never stalls another.",
@@ -1074,7 +1081,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Governance & Rollout",
             "kicker": "Open Verification",
-            "title": "Community & Open Verification Labs",
+            "title": "Laptop-Verifiable Open Labs Let Security Teams Audit Every Claim First",
             "thesis": "Anyone on your security or engineering team can run our local verification labs to verify every claim before a pilot begins.",
             "bullets": [
                 "Every verification lab runs deterministically on a standard laptop with zero paid GPU clusters or hidden APIs.",
@@ -1094,7 +1101,7 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
         {
             "act": "Governance & Rollout",
             "kicker": "Pilot Blueprint",
-            "title": "30-Day Enterprise Pilot Blueprint",
+            "title": "Thirty-Day Enterprise Pilot: Four Weekly Gates From Read-Only to Capped Writes",
             "thesis": "A four-week gated rollout takes one high-value workflow from read-only discovery to audited, capped production writes.",
             "bullets": [
                 "Week 1–2: Connect one target workflow in read-only mode, enforce tenant caps, and wire automated checkers on 25 real tasks.",
@@ -1214,29 +1221,23 @@ def build_deck_html(
   <title>{html.escape(deck_title)} — Agent OS</title>
   <meta name="description" content="{html.escape(deck_subtitle)}">
   <style>
-    :root {{
-      --cream: #FAF6F0;
-      --cream-deep: #EFE6D8;
-      --paper: #FFFDF9;
-      --espresso: #2A211C;
-      --espresso-muted: #5A4D44;
-      --rust: #B84A27;
-      --rust-soft: #F6E5DE;
-      --border: #DDD0BD;
-      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }}
+    {s2s_embedded_font_css()}
+{s2s_root_vars_css()}
 
     * {{ box-sizing: border-box; }}
 
     html, body {{
       margin: 0;
       padding: 0;
-      background: var(--cream-deep);
-      color: var(--espresso);
+      background: var(--pg);
+      color: var(--ink);
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
+    }}
+
+    em {{
+      font-style: italic;
+      color: var(--rust);
     }}
 
     .deck-toolbar {{
@@ -1249,8 +1250,8 @@ def build_deck_html(
       justify-content: space-between;
       gap: 10px;
       padding: 10px 20px;
-      background: var(--espresso);
-      color: var(--cream);
+      background: var(--esp);
+      color: var(--pp);
       border-bottom: 2px solid var(--rust);
     }}
 
@@ -1259,16 +1260,17 @@ def build_deck_html(
       align-items: center;
       gap: 10px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
     }}
 
     .brand-tag {{
       background: var(--rust);
-      color: var(--cream);
+      color: var(--pp);
       padding: 3px 8px;
       border-radius: 4px;
       font-family: var(--font-mono);
       font-size: 11px;
+      font-weight: 500;
       letter-spacing: 0.04em;
     }}
 
@@ -1280,42 +1282,43 @@ def build_deck_html(
 
     .act-btn, .ctrl-btn {{
       appearance: none;
-      border: 1px solid rgba(250, 246, 240, 0.25);
-      background: rgba(250, 246, 240, 0.08);
-      color: var(--cream);
+      border: 1px solid rgba(251, 248, 242, 0.25);
+      background: rgba(251, 248, 242, 0.08);
+      color: var(--pp);
       padding: 5px 10px;
-      border-radius: 5px;
+      border-radius: 4px;
+      font-family: var(--font-sans);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       transition: background 0.15s ease, border-color 0.15s ease;
       text-decoration: none;
     }}
 
     .act-btn:hover, .ctrl-btn:hover {{
-      background: rgba(250, 246, 240, 0.18);
+      background: rgba(251, 248, 242, 0.18);
     }}
 
     .act-btn.is-current {{
       background: var(--rust);
       border-color: var(--rust);
-      color: #FFFDF9;
+      color: var(--pp);
     }}
 
     .ctrl-btn.is-toggled {{
-      background: var(--cream);
-      color: var(--espresso);
-      border-color: var(--cream);
+      background: var(--pp);
+      color: var(--ink);
+      border-color: var(--pp);
     }}
 
     .ctrl-btn-primary {{
       background: var(--rust);
       border-color: var(--rust);
-      color: #FFFDF9;
+      color: var(--pp);
     }}
 
     .ctrl-btn-primary:hover {{
-      background: #9E3D1E;
+      background: #823514;
     }}
 
     .controls-group {{
@@ -1330,21 +1333,22 @@ def build_deck_html(
       font-size: 12px;
       padding: 4px 8px;
       border-radius: 4px;
-      background: rgba(250, 246, 240, 0.12);
+      background: rgba(251, 248, 242, 0.12);
+      color: var(--pch);
       min-width: 68px;
       text-align: center;
     }}
 
     .progress-track {{
-      height: 4px;
-      background: #D9CCB9;
+      height: 3px;
+      background: var(--ln);
       width: 100%;
     }}
 
     .progress-fill {{
       height: 100%;
       width: {100.0 / total:.2f}%;
-      background: linear-gradient(90deg, var(--rust) 0%, #D2603B 100%);
+      background: var(--rust);
       transition: width 0.22s ease;
     }}
 
@@ -1357,17 +1361,10 @@ def build_deck_html(
     .slide {{
       display: none;
       flex-direction: column;
-      background:
-        radial-gradient(circle at 14% 12%, rgba(255, 253, 249, 0.72), transparent 52%),
-        radial-gradient(circle at 88% 88%, rgba(239, 230, 216, 0.55), transparent 50%),
-        var(--cream);
-      border: 1px solid var(--border);
-      outline: 1px solid rgba(255, 253, 249, 0.85);
-      outline-offset: -5px;
-      border-radius: 16px;
-      box-shadow:
-        0 20px 44px rgba(42, 33, 28, 0.11),
-        0 3px 10px rgba(42, 33, 28, 0.05);
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
+      box-shadow: 0 12px 30px rgba(33, 26, 22, 0.07);
       padding: 28px 36px 20px;
       aspect-ratio: 16 / 9;
       min-height: 690px;
@@ -1383,7 +1380,7 @@ def build_deck_html(
       align-items: center;
       gap: 12px;
       padding-bottom: 13px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--ln);
       margin-bottom: 18px;
     }}
 
@@ -1397,31 +1394,33 @@ def build_deck_html(
     .act-pill {{
       background: var(--rust-soft);
       color: var(--rust);
-      border: 1px solid rgba(184, 74, 39, 0.28);
-      font-size: 11px;
-      font-weight: 700;
+      border: 1px solid rgba(155, 64, 25, 0.28);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 3px 10px;
-      border-radius: 999px;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 4px;
     }}
 
     .kicker-text {{
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--espresso-muted);
-      letter-spacing: 0.01em;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--mut);
+      letter-spacing: 0.02em;
     }}
 
     .slide-num {{
       font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--espresso-muted);
-      background: var(--cream-deep);
-      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--mut);
+      background: var(--sd);
+      border: 1px solid var(--ln);
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: 4px;
     }}
 
     .slide-body {{
@@ -1440,17 +1439,18 @@ def build_deck_html(
 
     .slide-title {{
       font-family: var(--font-serif);
-      font-size: 28px;
-      line-height: 1.16;
+      font-weight: 400;
+      font-size: 29px;
+      line-height: 1.15;
       margin: 0 0 12px;
-      color: var(--espresso);
+      color: var(--ink);
       letter-spacing: -0.015em;
     }}
 
     .slide-thesis {{
       font-size: 15.2px;
       line-height: 1.5;
-      color: var(--espresso-muted);
+      color: var(--mut);
       margin: 0 0 16px;
       padding-left: 13px;
       border-left: 3px solid var(--rust);
@@ -1467,7 +1467,7 @@ def build_deck_html(
     .slide-bullets li {{
       font-size: 14.4px;
       line-height: 1.5;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .slide-bullets li::marker {{
@@ -1475,10 +1475,10 @@ def build_deck_html(
     }}
 
     .deep-why-box {{
-      background: var(--cream-deep);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--espresso);
-      border-radius: 9px;
+      background: var(--pg);
+      border: 1px solid var(--ln);
+      border-left: 3px solid var(--esp);
+      border-radius: 6px;
       padding: 12px 15px;
       margin-top: auto;
     }}
@@ -1487,7 +1487,7 @@ def build_deck_html(
       display: inline-block;
       font-family: var(--font-mono);
       font-size: 10.5px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--rust);
@@ -1498,9 +1498,9 @@ def build_deck_html(
       margin: 0;
       font-family: var(--font-serif);
       font-style: italic;
-      font-size: 13.8px;
+      font-size: 14px;
       line-height: 1.45;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .slide-visual-col {{
@@ -1510,37 +1510,35 @@ def build_deck_html(
     }}
 
     .stat-banner {{
-      background: var(--espresso);
-      color: var(--cream);
-      border-radius: 10px;
+      background: var(--esp);
+      color: var(--pp);
+      border-radius: 6px;
       padding: 12px 16px;
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       gap: 12px;
-      box-shadow: 0 4px 12px rgba(42, 33, 28, 0.14);
     }}
 
     .stat-value {{
       font-family: var(--font-mono);
-      font-size: 17.5px;
-      font-weight: 700;
-      color: #F6C5B2;
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--pch);
       white-space: nowrap;
     }}
 
     .stat-label {{
       font-size: 12px;
-      color: var(--cream-deep);
+      color: var(--sd);
       text-align: right;
     }}
 
     .visual-card {{
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 11px;
+      background: var(--pg);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 12px 13px;
-      box-shadow: 0 2px 8px rgba(42, 33, 28, 0.04);
     }}
 
     .visual-image-card img {{
@@ -1549,18 +1547,18 @@ def build_deck_html(
       height: auto;
       max-height: 365px;
       object-fit: cover;
-      border-radius: 7px;
-      border: 1px solid var(--cream-deep);
+      border-radius: 4px;
+      border: 1px solid var(--ln);
     }}
 
     .visual-caption {{
       font-family: var(--font-mono);
-      font-size: 10.8px;
-      font-weight: 600;
-      color: var(--espresso-muted);
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--mut);
       margin-top: 2px;
       margin-bottom: 8px;
-      letter-spacing: 0.01em;
+      letter-spacing: 0.02em;
     }}
 
     .visual-image-card .visual-caption {{
@@ -1578,9 +1576,9 @@ def build_deck_html(
       display: none;
       margin-top: 16px;
       padding: 12px 16px;
-      background: #FFFDF9;
+      background: var(--pg);
       border: 1px dashed var(--rust);
-      border-radius: 8px;
+      border-radius: 6px;
     }}
 
     body.show-notes .speaker-notes {{
@@ -1590,7 +1588,7 @@ def build_deck_html(
     .notes-label {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--rust);
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -1601,7 +1599,7 @@ def build_deck_html(
       margin: 0;
       font-size: 13.5px;
       line-height: 1.5;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .slide-footer {{
@@ -1611,9 +1609,10 @@ def build_deck_html(
       gap: 12px;
       margin-top: 16px;
       padding-top: 10px;
-      border-top: 1px solid var(--border);
-      font-size: 11.5px;
-      color: var(--espresso-muted);
+      border-top: 1px solid var(--ln);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--mut);
     }}
 
     .kbd-hint {{
@@ -1621,7 +1620,7 @@ def build_deck_html(
       margin: 0 auto 28px;
       padding: 0 20px;
       font-size: 12px;
-      color: var(--espresso-muted);
+      color: var(--mut);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -1634,21 +1633,20 @@ def build_deck_html(
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 999px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 5px 13px;
-      box-shadow: 0 2px 6px rgba(42, 33, 28, 0.05);
     }}
 
     kbd {{
       font-family: var(--font-mono);
       font-size: 11px;
-      background: var(--cream-deep);
-      border: 1px solid var(--border);
+      background: var(--sd);
+      border: 1px solid var(--ln);
       border-radius: 4px;
       padding: 1px 6px;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .glossary-backdrop {{
@@ -1656,7 +1654,7 @@ def build_deck_html(
       position: fixed;
       inset: 0;
       z-index: 90;
-      background: rgba(42, 33, 28, 0.42);
+      background: rgba(33, 26, 22, 0.42);
     }}
 
     .glossary-drawer {{
@@ -1667,9 +1665,9 @@ def build_deck_html(
       bottom: 0;
       z-index: 100;
       width: min(440px, 94vw);
-      background: var(--cream);
+      background: var(--pg);
       border-left: 2px solid var(--rust);
-      box-shadow: -14px 0 36px rgba(42, 33, 28, 0.24);
+      box-shadow: -14px 0 36px rgba(33, 26, 22, 0.22);
       padding: 20px 22px 24px;
       overflow-y: auto;
       flex-direction: column;
@@ -1685,13 +1683,13 @@ def build_deck_html(
       align-items: flex-start;
       gap: 12px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--ln);
     }}
 
     .glossary-drawer-kicker {{
       font-family: var(--font-mono);
       font-size: 10.5px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--rust);
@@ -1700,27 +1698,28 @@ def build_deck_html(
 
     .glossary-drawer-title {{
       font-family: var(--font-serif);
-      font-size: 20px;
+      font-weight: 400;
+      font-size: 21px;
       line-height: 1.2;
       margin: 0;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .glossary-close-btn {{
       appearance: none;
-      border: 1px solid var(--border);
-      background: var(--paper);
-      color: var(--espresso);
-      border-radius: 6px;
+      border: 1px solid var(--ln);
+      background: var(--pp);
+      color: var(--ink);
+      border-radius: 4px;
       padding: 5px 10px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
     }}
 
     .glossary-close-btn:hover {{
-      background: var(--cream-deep);
+      background: var(--sd);
       border-color: var(--rust);
       color: var(--rust);
     }}
@@ -1729,7 +1728,7 @@ def build_deck_html(
       margin: 0;
       font-size: 13px;
       line-height: 1.45;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .glossary-list {{
@@ -1741,18 +1740,18 @@ def build_deck_html(
     }}
 
     .glossary-item {{
-      background: var(--paper);
-      border: 1px solid var(--border);
+      background: var(--pp);
+      border: 1px solid var(--ln);
       border-left: 3px solid var(--rust);
-      border-radius: 8px;
+      border-radius: 6px;
       padding: 10px 12px;
     }}
 
     .glossary-term {{
       font-family: var(--font-serif);
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--espresso);
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--ink);
       margin: 0 0 3px;
     }}
 
@@ -1760,7 +1759,7 @@ def build_deck_html(
       margin: 0;
       font-size: 12.8px;
       line-height: 1.45;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     @media (max-width: 980px) {{
@@ -1774,7 +1773,7 @@ def build_deck_html(
         margin: 0.35in;
       }}
       html, body {{
-        background: var(--cream) !important;
+        background: var(--pp) !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }}
@@ -1789,11 +1788,10 @@ def build_deck_html(
       .slide {{
         display: flex !important;
         aspect-ratio: auto !important;
-        background: var(--cream) !important;
+        background: var(--pp) !important;
         box-shadow: none !important;
-        outline: none !important;
-        border: 1px solid var(--border) !important;
-        border-radius: 8px !important;
+        border: 1px solid var(--ln) !important;
+        border-radius: 6px !important;
         min-height: 6.9in;
         height: 7.4in;
         padding: 20px 24px 14px !important;
@@ -2312,67 +2310,67 @@ def _make_wp_figure(
 
 
 def _wp_field_icon_svg(field_num: int) -> str:
-    """Return a crisp 24x24 Coffee-Cream & Espresso editorial SVG icon for Fields 01-09."""
+    """Return a crisp 24x24 Sense-to-Silicon editorial SVG icon for Fields 01-09."""
     icons: dict[int, str] = {
         1: (
-            '<rect x="4" y="3" width="16" height="5" rx="1.5" fill="#2A211C"/>'
-            '<rect x="4" y="10" width="16" height="4" rx="1.2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
-            '<rect x="4" y="16" width="12" height="4" rx="1.2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
-            '<circle cx="19" cy="18" r="1.8" fill="#B84A27"/>'
+            '<rect x="4" y="3" width="16" height="5" rx="1.5" fill="#211a16"/>'
+            '<rect x="4" y="10" width="16" height="4" rx="1.2" fill="#ece4d5" stroke="#211a16" stroke-width="1.4"/>'
+            '<rect x="4" y="16" width="12" height="4" rx="1.2" fill="#ece4d5" stroke="#211a16" stroke-width="1.4"/>'
+            '<circle cx="19" cy="18" r="1.8" fill="#9b4019"/>'
         ),
         2: (
-            '<path d="M12 3 L19 6 V11.5 C19 16 16 19.3 12 21 C8 19.3 5 16 5 11.5 V6 Z" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5" stroke-linejoin="round"/>'
-            '<rect x="9.2" y="10.8" width="5.6" height="4.8" rx="1" fill="#2A211C"/>'
-            '<path d="M10.4 10.8 V9.3 A1.6 1.6 0 0 1 13.6 9.3 V10.8" fill="none" stroke="#2A211C" stroke-width="1.4"/>'
-            '<circle cx="12" cy="13.2" r="0.9" fill="#B84A27"/>'
+            '<path d="M12 3 L19 6 V11.5 C19 16 16 19.3 12 21 C8 19.3 5 16 5 11.5 V6 Z" fill="#ece4d5" stroke="#211a16" stroke-width="1.5" stroke-linejoin="round"/>'
+            '<rect x="9.2" y="10.8" width="5.6" height="4.8" rx="1" fill="#211a16"/>'
+            '<path d="M10.4 10.8 V9.3 A1.6 1.6 0 0 1 13.6 9.3 V10.8" fill="none" stroke="#211a16" stroke-width="1.4"/>'
+            '<circle cx="12" cy="13.2" r="0.9" fill="#9b4019"/>'
         ),
         3: (
-            '<circle cx="5.5" cy="6.5" r="2.3" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
-            '<circle cx="5.5" cy="12" r="2.3" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
-            '<circle cx="5.5" cy="17.5" r="2.3" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
-            '<path d="M8 6.5 L14.5 11 M8 12 L14.5 12 M8 17.5 L14.5 13" stroke="#5A4D44" stroke-width="1.3"/>'
-            '<rect x="14.8" y="8.5" width="6.2" height="7" rx="1.5" fill="#2A211C"/>'
-            '<circle cx="17.9" cy="12" r="1.3" fill="#B84A27"/>'
+            '<circle cx="5.5" cy="6.5" r="2.3" fill="#ece4d5" stroke="#211a16" stroke-width="1.4"/>'
+            '<circle cx="5.5" cy="12" r="2.3" fill="#ece4d5" stroke="#211a16" stroke-width="1.4"/>'
+            '<circle cx="5.5" cy="17.5" r="2.3" fill="#ece4d5" stroke="#211a16" stroke-width="1.4"/>'
+            '<path d="M8 6.5 L14.5 11 M8 12 L14.5 12 M8 17.5 L14.5 13" stroke="#54493f" stroke-width="1.3"/>'
+            '<rect x="14.8" y="8.5" width="6.2" height="7" rx="1.5" fill="#211a16"/>'
+            '<circle cx="17.9" cy="12" r="1.3" fill="#9b4019"/>'
         ),
         4: (
-            '<line x1="12" y1="4" x2="12" y2="19" stroke="#2A211C" stroke-width="1.5"/>'
-            '<line x1="5" y1="8" x2="19" y2="8" stroke="#2A211C" stroke-width="1.5"/>'
-            '<path d="M5 8 L3.2 13.5 H6.8 Z M19 8 L17.2 13.5 H20.8 Z" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.2" stroke-linejoin="round"/>'
-            '<line x1="8" y1="19" x2="16" y2="19" stroke="#2A211C" stroke-width="1.6" stroke-linecap="round"/>'
-            '<circle cx="12" cy="8" r="1.6" fill="#B84A27"/>'
+            '<line x1="12" y1="4" x2="12" y2="19" stroke="#211a16" stroke-width="1.5"/>'
+            '<line x1="5" y1="8" x2="19" y2="8" stroke="#211a16" stroke-width="1.5"/>'
+            '<path d="M5 8 L3.2 13.5 H6.8 Z M19 8 L17.2 13.5 H20.8 Z" fill="#ece4d5" stroke="#211a16" stroke-width="1.2" stroke-linejoin="round"/>'
+            '<line x1="8" y1="19" x2="16" y2="19" stroke="#211a16" stroke-width="1.6" stroke-linecap="round"/>'
+            '<circle cx="12" cy="8" r="1.6" fill="#9b4019"/>'
         ),
         5: (
-            '<circle cx="5" cy="12" r="2.2" fill="#2A211C"/>'
-            '<path d="M7.2 12 H11.5 L15.5 7 H19" fill="none" stroke="#2A211C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-            '<path d="M11.5 12 L15.5 17 H19" fill="none" stroke="#5A4D44" stroke-width="1.4" stroke-dasharray="2 2" stroke-linecap="round"/>'
-            '<circle cx="19" cy="7" r="2" fill="#B84A27"/>'
-            '<path d="M17.5 15.5 L20.5 18.5 M20.5 15.5 L17.5 18.5" stroke="#5A4D44" stroke-width="1.3" stroke-linecap="round"/>'
+            '<circle cx="5" cy="12" r="2.2" fill="#211a16"/>'
+            '<path d="M7.2 12 H11.5 L15.5 7 H19" fill="none" stroke="#211a16" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<path d="M11.5 12 L15.5 17 H19" fill="none" stroke="#54493f" stroke-width="1.4" stroke-dasharray="2 2" stroke-linecap="round"/>'
+            '<circle cx="19" cy="7" r="2" fill="#9b4019"/>'
+            '<path d="M17.5 15.5 L20.5 18.5 M20.5 15.5 L17.5 18.5" stroke="#54493f" stroke-width="1.3" stroke-linecap="round"/>'
         ),
         6: (
-            '<path d="M18.5 10.5 A6.8 6.8 0 0 0 6.5 7.5" fill="none" stroke="#2A211C" stroke-width="1.6" stroke-linecap="round"/>'
-            '<polyline points="6.2,4.5 6.2,8 9.7,8" fill="none" stroke="#2A211C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-            '<path d="M5.5 13.5 A6.8 6.8 0 0 0 17.5 16.5" fill="none" stroke="#2A211C" stroke-width="1.6" stroke-linecap="round"/>'
-            '<polyline points="17.8,19.5 17.8,16 14.3,16" fill="none" stroke="#2A211C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-            '<circle cx="12" cy="12" r="2.1" fill="#B84A27"/>'
+            '<path d="M18.5 10.5 A6.8 6.8 0 0 0 6.5 7.5" fill="none" stroke="#211a16" stroke-width="1.6" stroke-linecap="round"/>'
+            '<polyline points="6.2,4.5 6.2,8 9.7,8" fill="none" stroke="#211a16" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<path d="M5.5 13.5 A6.8 6.8 0 0 0 17.5 16.5" fill="none" stroke="#211a16" stroke-width="1.6" stroke-linecap="round"/>'
+            '<polyline points="17.8,19.5 17.8,16 14.3,16" fill="none" stroke="#211a16" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<circle cx="12" cy="12" r="2.1" fill="#9b4019"/>'
         ),
         7: (
-            '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5"/>'
-            '<line x1="7.5" y1="8.5" x2="14.5" y2="8.5" stroke="#5A4D44" stroke-width="1.4" stroke-linecap="round"/>'
-            '<line x1="7.5" y1="12" x2="12" y2="12" stroke="#5A4D44" stroke-width="1.4" stroke-linecap="round"/>'
-            '<polyline points="12.5,14.8 14.6,16.8 18.2,12.4" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="#ece4d5" stroke="#211a16" stroke-width="1.5"/>'
+            '<line x1="7.5" y1="8.5" x2="14.5" y2="8.5" stroke="#54493f" stroke-width="1.4" stroke-linecap="round"/>'
+            '<line x1="7.5" y1="12" x2="12" y2="12" stroke="#54493f" stroke-width="1.4" stroke-linecap="round"/>'
+            '<polyline points="12.5,14.8 14.6,16.8 18.2,12.4" fill="none" stroke="#9b4019" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
         ),
         8: (
-            '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5"/>'
-            '<rect x="9.5" y="9.5" width="5" height="5" rx="0.8" fill="#2A211C"/>'
-            '<path d="M9.5 3.5 V6.5 M14.5 3.5 V6.5 M9.5 17.5 V20.5 M14.5 17.5 V20.5 M3.5 9.5 H6.5 M3.5 14.5 H6.5 M17.5 9.5 H20.5 M17.5 14.5 H20.5" stroke="#5A4D44" stroke-width="1.4" stroke-linecap="round"/>'
-            '<circle cx="12" cy="12" r="1.1" fill="#B84A27"/>'
+            '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="#ece4d5" stroke="#211a16" stroke-width="1.5"/>'
+            '<rect x="9.5" y="9.5" width="5" height="5" rx="0.8" fill="#211a16"/>'
+            '<path d="M9.5 3.5 V6.5 M14.5 3.5 V6.5 M9.5 17.5 V20.5 M14.5 17.5 V20.5 M3.5 9.5 H6.5 M3.5 14.5 H6.5 M17.5 9.5 H20.5 M17.5 14.5 H20.5" stroke="#54493f" stroke-width="1.4" stroke-linecap="round"/>'
+            '<circle cx="12" cy="12" r="1.1" fill="#9b4019"/>'
         ),
         9: (
-            '<path d="M4 6.2 C7 5 9.8 5.2 12 6.8 C14.2 5.2 17 5 20 6.2 V18.5 C17 17.4 14.2 17.6 12 19 C9.8 17.6 7 17.4 4 18.5 Z" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5" stroke-linejoin="round"/>'
-            '<line x1="12" y1="6.8" x2="12" y2="19" stroke="#2A211C" stroke-width="1.4"/>'
-            '<line x1="6.5" y1="10" x2="9.8" y2="10" stroke="#5A4D44" stroke-width="1.3" stroke-linecap="round"/>'
-            '<line x1="14.2" y1="10" x2="17.5" y2="10" stroke="#5A4D44" stroke-width="1.3" stroke-linecap="round"/>'
-            '<circle cx="15.8" cy="13.8" r="1.5" fill="#B84A27"/>'
+            '<path d="M4 6.2 C7 5 9.8 5.2 12 6.8 C14.2 5.2 17 5 20 6.2 V18.5 C17 17.4 14.2 17.6 12 19 C9.8 17.6 7 17.4 4 18.5 Z" fill="#ece4d5" stroke="#211a16" stroke-width="1.5" stroke-linejoin="round"/>'
+            '<line x1="12" y1="6.8" x2="12" y2="19" stroke="#211a16" stroke-width="1.4"/>'
+            '<line x1="6.5" y1="10" x2="9.8" y2="10" stroke="#54493f" stroke-width="1.3" stroke-linecap="round"/>'
+            '<line x1="14.2" y1="10" x2="17.5" y2="10" stroke="#54493f" stroke-width="1.3" stroke-linecap="round"/>'
+            '<circle cx="15.8" cy="13.8" r="1.5" fill="#9b4019"/>'
         ),
     }
     inner = icons.get(field_num, icons[1])
@@ -2392,36 +2390,36 @@ def _svg_wp_field01_rework_savings() -> str:
           <span class="visual-caption">12-Turn Repeated Math Comparison</span>
           <span class="visual-focal-pill">84.6% saved</span>
         </div>
-        <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Bar chart comparing 245,000 recomputed word pieces when line 1 changes each turn against 37,800 word pieces with a frozen top, saving 84.6 percent">
-          <rect x="0" y="0" width="640" height="226" rx="10" fill="#FFFDF9"/>
+        <svg viewBox="0 0 640 226" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Bar chart comparing 245,000 recomputed word pieces when line 1 changes each turn against 37,800 word pieces with a frozen top, saving 84.6 percent">
+          <rect x="0" y="0" width="640" height="226" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
-          <text x="24" y="28" font-size="11.5" font-weight="700" fill="#2A211C">Recomputed Word Pieces Across a 12-Turn Agent Session</text>
-          <text x="616" y="28" text-anchor="end" font-size="10.2" fill="#5A4D44">Lower is faster and cheaper</text>
+          <text x="24" y="28" font-family="'Fraunces', Georgia, serif" font-size="13" font-weight="400" fill="#211a16">Recomputed Word Pieces Across a 12-Turn Agent Session</text>
+          <text x="616" y="28" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" fill="#54493f">Lower is faster and cheaper</text>
 
           <!-- Bar 1: Unfrozen -->
-          <text x="24" y="68" font-size="11" font-weight="600" fill="#2A211C">Changing line 1 each turn</text>
-          <text x="24" y="84" font-size="9.6" fill="#5A4D44">Live clock or counter at top</text>
-          <rect x="212" y="54" width="280" height="28" rx="6" fill="#EFE6D8"/>
-          <rect x="212" y="54" width="280" height="28" rx="6" fill="#5A4D44"/>
-          <text x="504" y="72" font-size="11.5" font-weight="700" fill="#2A211C">245.0k word pieces</text>
+          <text x="24" y="68" font-size="11" font-weight="500" fill="#211a16">Changing line 1 each turn</text>
+          <text x="24" y="84" font-size="9.6" fill="#54493f">Live clock or counter at top</text>
+          <rect x="212" y="54" width="280" height="28" rx="4" fill="#ece4d5"/>
+          <rect x="212" y="54" width="280" height="28" rx="4" fill="#54493f"/>
+          <text x="504" y="72" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#211a16">245.0k word pieces</text>
 
           <!-- Bar 2: Frozen -->
-          <text x="24" y="128" font-size="11" font-weight="600" fill="#2A211C">Frozen fixed rules at top</text>
-          <text x="24" y="144" font-size="9.6" fill="#5A4D44">Appends new outputs at bottom</text>
-          <rect x="212" y="114" width="280" height="28" rx="6" fill="#EFE6D8"/>
-          <rect x="212" y="114" width="43" height="28" rx="6" fill="#2A211C"/>
-          <text x="266" y="132" font-size="11.5" font-weight="700" fill="#2A211C">37.8k word pieces</text>
-          <text x="386" y="132" font-size="11.5" font-weight="700" fill="#B84A27">(84.6% saved · 6.5x less)</text>
+          <text x="24" y="128" font-size="11" font-weight="500" fill="#211a16">Frozen fixed rules at top</text>
+          <text x="24" y="144" font-size="9.6" fill="#54493f">Appends new outputs at bottom</text>
+          <rect x="212" y="114" width="280" height="28" rx="4" fill="#ece4d5"/>
+          <rect x="212" y="114" width="43" height="28" rx="4" fill="#3a2e26"/>
+          <text x="266" y="132" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#211a16">37.8k word pieces</text>
+          <text x="392" y="132" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#9b4019">(84.6% saved · 6.5x less)</text>
 
           <!-- Axis ticks -->
-          <line x1="212" y1="158" x2="492" y2="158" stroke="#DDD0BD" stroke-width="1"/>
-          <text x="212" y="172" font-size="9.4" fill="#5A4D44">0</text>
-          <text x="352" y="172" text-anchor="middle" font-size="9.4" fill="#5A4D44">122.5k</text>
-          <text x="492" y="172" text-anchor="end" font-size="9.4" fill="#5A4D44">245.0k</text>
+          <line x1="212" y1="158" x2="492" y2="158" stroke="#dccfba" stroke-width="1"/>
+          <text x="212" y="172" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">0</text>
+          <text x="352" y="172" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">122.5k</text>
+          <text x="492" y="172" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">245.0k</text>
 
           <!-- Footer strip -->
-          <rect x="24" y="186" width="592" height="26" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Keeping opening rules byte-identical preserves saved turn math instead of redoing every prior turn.</text>
+          <rect x="24" y="186" width="592" height="26" rx="4" fill="#f4ede1" stroke="#dccfba"/>
+          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="500" fill="#54493f">Keeping opening rules byte-identical preserves saved turn math instead of redoing every prior turn.</text>
         </svg>
       </div>
       <figcaption>Deterministic turn-rework math: 245.0k recomputed word pieces vs. 37.8k with frozen opening rules.</figcaption>
@@ -2438,36 +2436,36 @@ def _svg_wp_field02_escape_drop() -> str:
           <span class="visual-caption">Hidden-Command Escape Rate</span>
           <span class="visual-focal-pill">38.0% → 1.5%</span>
         </div>
-        <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Bar chart showing hidden-command escape rate dropping from 38.0 percent with text-only rules to 1.5 percent with outside locked isolation">
-          <rect x="0" y="0" width="640" height="226" rx="10" fill="#FFFDF9"/>
+        <svg viewBox="0 0 640 226" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Bar chart showing hidden-command escape rate dropping from 38.0 percent with text-only rules to 1.5 percent with outside locked isolation">
+          <rect x="0" y="0" width="640" height="226" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
-          <text x="24" y="28" font-size="11.5" font-weight="700" fill="#2A211C">Share of Hidden-Text Attacks That Escape Control</text>
-          <text x="616" y="28" text-anchor="end" font-size="10.2" fill="#5A4D44">Scale: 0% to 50% escape rate</text>
+          <text x="24" y="28" font-family="'Fraunces', Georgia, serif" font-size="13" font-weight="400" fill="#211a16">Share of Hidden-Text Attacks That Escape Control</text>
+          <text x="616" y="28" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" fill="#54493f">Scale: 0% to 50% escape rate</text>
 
           <!-- Bar 1: Text-only rules -->
-          <text x="24" y="68" font-size="11" font-weight="600" fill="#2A211C">Text-only prompt rules</text>
-          <text x="24" y="84" font-size="9.6" fill="#5A4D44">Rules share stream with web text</text>
-          <rect x="212" y="54" width="280" height="28" rx="6" fill="#EFE6D8"/>
-          <rect x="212" y="54" width="213" height="28" rx="6" fill="#5A4D44"/>
-          <text x="436" y="72" font-size="11.5" font-weight="700" fill="#2A211C">38.0% escaped</text>
+          <text x="24" y="68" font-size="11" font-weight="500" fill="#211a16">Text-only prompt rules</text>
+          <text x="24" y="84" font-size="9.6" fill="#54493f">Rules share stream with web text</text>
+          <rect x="212" y="54" width="280" height="28" rx="4" fill="#ece4d5"/>
+          <rect x="212" y="54" width="213" height="28" rx="4" fill="#54493f"/>
+          <text x="436" y="72" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#211a16">38.0% escaped</text>
 
           <!-- Bar 2: Outside sandbox -->
-          <text x="24" y="128" font-size="11" font-weight="600" fill="#2A211C">Outside locked sandbox</text>
-          <text x="24" y="144" font-size="9.6" fill="#5A4D44">Keys held outside by gatekeeper</text>
-          <rect x="212" y="114" width="280" height="28" rx="6" fill="#EFE6D8"/>
-          <rect x="212" y="114" width="9" height="28" rx="4" fill="#2A211C"/>
-          <text x="232" y="132" font-size="11.5" font-weight="700" fill="#B84A27">1.5% escaped</text>
-          <text x="326" y="132" font-size="10.8" font-weight="600" fill="#5A4D44">(96% drop in escapes)</text>
+          <text x="24" y="128" font-size="11" font-weight="500" fill="#211a16">Outside locked sandbox</text>
+          <text x="24" y="144" font-size="9.6" fill="#54493f">Keys held outside by gatekeeper</text>
+          <rect x="212" y="114" width="280" height="28" rx="4" fill="#ece4d5"/>
+          <rect x="212" y="114" width="9" height="28" rx="3" fill="#3a2e26"/>
+          <text x="232" y="132" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#9b4019">1.5% escaped</text>
+          <text x="332" y="132" font-size="10.8" font-weight="500" fill="#54493f">(96% drop in escapes)</text>
 
           <!-- Axis ticks -->
-          <line x1="212" y1="158" x2="492" y2="158" stroke="#DDD0BD" stroke-width="1"/>
-          <text x="212" y="172" font-size="9.4" fill="#5A4D44">0%</text>
-          <text x="352" y="172" text-anchor="middle" font-size="9.4" fill="#5A4D44">25%</text>
-          <text x="492" y="172" text-anchor="end" font-size="9.4" fill="#5A4D44">50%</text>
+          <line x1="212" y1="158" x2="492" y2="158" stroke="#dccfba" stroke-width="1"/>
+          <text x="212" y="172" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">0%</text>
+          <text x="352" y="172" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">25%</text>
+          <text x="492" y="172" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">50%</text>
 
           <!-- Footer strip -->
-          <rect x="24" y="186" width="592" height="26" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Enforcing file, network, and key limits outside the model stream blocks attacks that written rules miss.</text>
+          <rect x="24" y="186" width="592" height="26" rx="4" fill="#f4ede1" stroke="#dccfba"/>
+          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="500" fill="#54493f">Enforcing file, network, and key limits outside the model stream blocks attacks that written rules miss.</text>
         </svg>
       </div>
       <figcaption>Security boundary test: 38.0% escape rate with text-only rules vs. 1.5% with outside sandbox isolation.</figcaption>
@@ -2484,36 +2482,36 @@ def _svg_wp_field04_grader_audit() -> str:
           <span class="visual-caption">Raw Pass Score vs. Balanced Grader Check</span>
           <span class="visual-focal-pill">78.2% vs. 0.000</span>
         </div>
-        <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Comparison showing a rubber-stamp grader reports 78.2 percent raw accuracy while scoring 0.000 on balanced error checking">
-          <rect x="0" y="0" width="640" height="226" rx="10" fill="#FFFDF9"/>
+        <svg viewBox="0 0 640 226" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Comparison showing a rubber-stamp grader reports 78.2 percent raw accuracy while scoring 0.000 on balanced error checking">
+          <rect x="0" y="0" width="640" height="226" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
-          <text x="24" y="28" font-size="11.5" font-weight="700" fill="#2A211C">Why Plain Pass Accuracy Hides a Rubber-Stamp Grader</text>
-          <text x="616" y="28" text-anchor="end" font-size="10.2" fill="#5A4D44">Same always-pass grader</text>
+          <text x="24" y="28" font-family="'Fraunces', Georgia, serif" font-size="13" font-weight="400" fill="#211a16">Why Plain Pass Accuracy Hides a Rubber-Stamp Grader</text>
+          <text x="616" y="28" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" fill="#54493f">Same always-pass grader</text>
 
           <!-- Bar 1: Raw accuracy -->
-          <text x="24" y="68" font-size="11" font-weight="600" fill="#2A211C">Raw pass accuracy</text>
-          <text x="24" y="84" font-size="9.6" fill="#5A4D44">Counts easy passes, hides fakes</text>
-          <rect x="224" y="54" width="276" height="28" rx="6" fill="#EFE6D8"/>
-          <rect x="224" y="54" width="216" height="28" rx="6" fill="#5A4D44"/>
-          <text x="452" y="72" font-size="11.5" font-weight="700" fill="#2A211C">78.2% raw score</text>
+          <text x="24" y="68" font-size="11" font-weight="500" fill="#211a16">Raw pass accuracy</text>
+          <text x="24" y="84" font-size="9.6" fill="#54493f">Counts easy passes, hides fakes</text>
+          <rect x="224" y="54" width="276" height="28" rx="4" fill="#ece4d5"/>
+          <rect x="224" y="54" width="216" height="28" rx="4" fill="#54493f"/>
+          <text x="452" y="72" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#211a16">78.2% raw score</text>
 
           <!-- Bar 2: Balanced error score -->
-          <text x="24" y="128" font-size="11" font-weight="600" fill="#2A211C">Balanced error score</text>
-          <text x="24" y="144" font-size="9.6" fill="#5A4D44">Tests both real passes and fakes</text>
-          <rect x="224" y="114" width="276" height="28" rx="6" fill="#EFE6D8"/>
-          <rect x="224" y="114" width="5" height="28" rx="2.5" fill="#B84A27"/>
-          <text x="240" y="132" font-size="11.5" font-weight="700" fill="#B84A27">0.000 true skill</text>
-          <text x="348" y="132" font-size="10.6" font-weight="600" fill="#5A4D44">(zero ability to catch fakes)</text>
+          <text x="24" y="128" font-size="11" font-weight="500" fill="#211a16">Balanced error score</text>
+          <text x="24" y="144" font-size="9.6" fill="#54493f">Tests both real passes and fakes</text>
+          <rect x="224" y="114" width="276" height="28" rx="4" fill="#ece4d5"/>
+          <rect x="224" y="114" width="5" height="28" rx="2.5" fill="#9b4019"/>
+          <text x="240" y="132" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500" fill="#9b4019">0.000 true skill</text>
+          <text x="356" y="132" font-size="10.6" font-weight="500" fill="#54493f">(zero ability to catch fakes)</text>
 
           <!-- Axis ticks -->
-          <line x1="224" y1="158" x2="500" y2="158" stroke="#DDD0BD" stroke-width="1"/>
-          <text x="224" y="172" font-size="9.4" fill="#5A4D44">0.000</text>
-          <text x="362" y="172" text-anchor="middle" font-size="9.4" fill="#5A4D44">0.500</text>
-          <text x="500" y="172" text-anchor="end" font-size="9.4" fill="#5A4D44">1.000 (100%)</text>
+          <line x1="224" y1="158" x2="500" y2="158" stroke="#dccfba" stroke-width="1"/>
+          <text x="224" y="172" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">0.000</text>
+          <text x="362" y="172" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">0.500</text>
+          <text x="500" y="172" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="9.4" fill="#54493f">1.000 (100%)</text>
 
           <!-- Footer strip -->
-          <rect x="24" y="186" width="592" height="26" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Auditing graders on planted fakes exposes blind spots before teams ship broken checks.</text>
+          <rect x="24" y="186" width="592" height="26" rx="4" fill="#f4ede1" stroke="#dccfba"/>
+          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="500" fill="#54493f">Auditing graders on planted fakes exposes blind spots before teams ship broken checks.</text>
         </svg>
       </div>
       <figcaption>Balanced grader audit: 78.2% raw pass accuracy vs. 0.000 balanced error score on an always-pass grader.</figcaption>
@@ -2530,45 +2528,61 @@ def _svg_wp_field06_training_speedup() -> str:
           <span class="visual-caption">Shared-Turn Speedup &amp; Active Chip Use</span>
           <span class="visual-focal-pill">7.15× speedup · &gt;90% chip use</span>
         </div>
-        <svg viewBox="0 0 640 278" class="deck-svg" role="img" aria-label="Two-panel chart showing merging shared turns cuts training work by 7.15 times and bounded parallel queues lift chip use from 29 percent to over 90 percent">
-          <rect x="0" y="0" width="640" height="278" rx="10" fill="#FFFDF9"/>
+        <svg viewBox="0 0 640 278" class="deck-svg" font-family="'Inter Tight', system-ui, sans-serif" role="img" aria-label="Two-panel chart showing merging shared turns cuts training work by 7.15 times and bounded parallel queues lift chip use from 29 percent to over 90 percent">
+          <rect x="0" y="0" width="640" height="278" rx="6" fill="#fbf8f2" stroke="#dccfba" stroke-width="1"/>
 
           <!-- Top panel: Training work -->
-          <text x="24" y="26" font-size="11.2" font-weight="700" fill="#2A211C">1. Repeated Training Work Across Multi-Turn Runs</text>
+          <text x="24" y="26" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">1. Repeated Training Work Across Multi-Turn Runs</text>
 
-          <text x="24" y="56" font-size="10.6" font-weight="600" fill="#5A4D44">Re-encoding every turn</text>
-          <rect x="212" y="42" width="280" height="22" rx="5" fill="#EFE6D8"/>
-          <rect x="212" y="42" width="280" height="22" rx="5" fill="#5A4D44"/>
-          <text x="504" y="57" font-size="11" font-weight="700" fill="#2A211C">7.15x baseline work</text>
+          <text x="24" y="56" font-size="10.6" font-weight="500" fill="#54493f">Re-encoding every turn</text>
+          <rect x="212" y="42" width="280" height="22" rx="4" fill="#ece4d5"/>
+          <rect x="212" y="42" width="280" height="22" rx="4" fill="#54493f"/>
+          <text x="504" y="57" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="500" fill="#211a16">7.15x baseline work</text>
 
-          <text x="24" y="90" font-size="10.6" font-weight="600" fill="#2A211C">Merged exact-ID turns</text>
-          <rect x="212" y="76" width="280" height="22" rx="5" fill="#EFE6D8"/>
-          <rect x="212" y="76" width="39" height="22" rx="5" fill="#2A211C"/>
-          <text x="262" y="91" font-size="11" font-weight="700" fill="#2A211C">1.00x work</text>
-          <text x="336" y="91" font-size="11" font-weight="700" fill="#B84A27">(7.15x faster)</text>
+          <text x="24" y="90" font-size="10.6" font-weight="500" fill="#211a16">Merged exact-ID turns</text>
+          <rect x="212" y="76" width="280" height="22" rx="4" fill="#ece4d5"/>
+          <rect x="212" y="76" width="39" height="22" rx="4" fill="#3a2e26"/>
+          <text x="262" y="91" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="500" fill="#211a16">1.00x work</text>
+          <text x="342" y="91" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="500" fill="#9b4019">(7.15x faster)</text>
 
           <!-- Divider -->
-          <line x1="24" y1="116" x2="616" y2="116" stroke="#E5D9C7" stroke-width="1"/>
+          <line x1="24" y1="116" x2="616" y2="116" stroke="#dccfba" stroke-width="1"/>
 
           <!-- Bottom panel: Chip use -->
-          <text x="24" y="142" font-size="11.2" font-weight="700" fill="#2A211C">2. Active Training Chip Use (Rollouts vs. Weight Updates)</text>
+          <text x="24" y="142" font-family="'Fraunces', Georgia, serif" font-size="12.5" font-weight="400" fill="#211a16">2. Active Training Chip Use (Rollouts vs. Weight Updates)</text>
 
-          <text x="24" y="172" font-size="10.6" font-weight="600" fill="#5A4D44">Lock-step waiting</text>
-          <rect x="212" y="158" width="280" height="22" rx="5" fill="#EFE6D8"/>
-          <rect x="212" y="158" width="81" height="22" rx="5" fill="#9E8B7B"/>
-          <text x="304" y="173" font-size="11" font-weight="700" fill="#5A4D44">29% active (~70% idle)</text>
+          <text x="24" y="172" font-size="10.6" font-weight="500" fill="#54493f">Lock-step waiting</text>
+          <rect x="212" y="158" width="280" height="22" rx="4" fill="#ece4d5"/>
+          <rect x="212" y="158" width="81" height="22" rx="4" fill="#8f7d69"/>
+          <text x="304" y="173" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="500" fill="#54493f">29% active (~70% idle)</text>
 
-          <text x="24" y="206" font-size="10.6" font-weight="600" fill="#2A211C">Bounded parallel queue</text>
-          <rect x="212" y="192" width="280" height="22" rx="5" fill="#EFE6D8"/>
-          <rect x="212" y="192" width="258" height="22" rx="5" fill="#2A211C"/>
-          <text x="480" y="207" font-size="11.2" font-weight="700" fill="#B84A27">&gt;90% active</text>
+          <text x="24" y="206" font-size="10.6" font-weight="500" fill="#211a16">Bounded parallel queue</text>
+          <rect x="212" y="192" width="280" height="22" rx="4" fill="#ece4d5"/>
+          <rect x="212" y="192" width="258" height="22" rx="4" fill="#3a2e26"/>
+          <text x="480" y="207" font-family="'JetBrains Mono', monospace" font-size="10.8" font-weight="500" fill="#9b4019">&gt;90% active</text>
 
           <!-- Footer strip -->
-          <rect x="24" y="234" width="592" height="28" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-          <text x="320" y="252" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Exact word-piece records merge shared turns while bounded queues keep training chips working.</text>
+          <rect x="24" y="234" width="592" height="28" rx="4" fill="#f4ede1" stroke="#dccfba"/>
+          <text x="320" y="252" text-anchor="middle" font-size="10" font-weight="500" fill="#54493f">Exact word-piece records merge shared turns while bounded queues keep training chips working.</text>
         </svg>
       </div>
       <figcaption>Training throughput: 7.15× speedup from merged shared turns and &gt;90% active chip use via bounded queues.</figcaption>
+    </figure>
+    """
+
+
+def _svg_wp_field08_hardware_silicon() -> str:
+    """Chapter 8 inline SVG architecture diagram: Sense-to-Silicon AI hardware prefill vs decode split."""
+    return f"""
+    <figure class="wp-figure wp-data-figure">
+      <div class="visual-card">
+        <div class="visual-card-head">
+          <span class="visual-caption">AI Hardware Architecture · Silicon Bottleneck Split</span>
+          <span class="visual-focal-pill">Prefill Compute vs. Decode Memory</span>
+        </div>
+        {svg_s2s_ai_hardware_silicon_diagram()}
+      </div>
+      <figcaption class="wp-serif-caption"><em>Hardware regime split: prompt reading stresses chip math units (cut 84.6% by frozen prefix reuse), while token writing saturates high-bandwidth memory pipes.</em></figcaption>
     </figure>
     """
 
@@ -2652,7 +2666,7 @@ WP_FIELD_VISUALS: tuple[dict[str, Any], ...] = (
         "caption": "Automated patch pruning on model upgrades, split read/write pools, and chip cost envelopes.",
         "focal_metric": "11% wasted overhead",
         "focal_label": "Removed by deleting old model workarounds on every upgrade cycle",
-        "data_svg": None,
+        "data_svg": _svg_wp_field08_hardware_silicon,
     },
     {
         "num": 9,
@@ -2668,7 +2682,7 @@ WP_FIELD_VISUALS: tuple[dict[str, Any], ...] = (
 
 
 def _inject_field_visual_anchors(body_html: str) -> str:
-    """Inject editorial SVG icons, 1-to-1 2.5D illustrations, and 4 inline SVG data graphs into all 9 chapters."""
+    """Inject editorial SVG icons, 1-to-1 2.5D illustrations, and 5 inline SVG data/architecture diagrams into all 9 chapters."""
     overview_fig = _make_wp_figure(
         "big-picture-4plane-os-25d.jpg",
         "Four connected system layers organizing the nine engineering problems of reliable AI agents",
@@ -2724,7 +2738,7 @@ def _inject_field_visual_anchors(body_html: str) -> str:
             )
             body_html, matched = legacy_re.subn(_replace_field_heading, body_html, count=1)
 
-        # Weave inline SVG data graph inside Chapters 1, 2, 4, and 6 right before "What Still Breaks"
+        # Weave inline SVG data/architecture diagrams inside Chapters 1, 2, 4, 6, and 8 right before the 4th H4
         data_svg_fn = spec["data_svg"]
         if matched and data_svg_fn is not None and matched_title_holder:
             graph_html = data_svg_fn()
@@ -2735,9 +2749,9 @@ def _inject_field_visual_anchors(body_html: str) -> str:
                 next_sec_m = re.search(r"<h[23]\b", body_html[sec_start:])
                 sec_end = sec_start + next_sec_m.start() if next_sec_m else len(body_html)
                 section_chunk = body_html[sec_start:sec_end]
-                target_h4 = re.search(r"<h4\b[^>]*>[^<]*(?:4\.\s*)?What Still Breaks", section_chunk)
-                if target_h4:
-                    insert_at = sec_start + target_h4.start()
+                h4_matches = list(re.finditer(r"<h4\b", section_chunk))
+                if len(h4_matches) >= 4:
+                    insert_at = sec_start + h4_matches[3].start()
                     body_html = body_html[:insert_at] + "\n" + graph_html + "\n" + body_html[insert_at:]
                 else:
                     fig_end = section_chunk.find("</figure>")
@@ -2812,19 +2826,8 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(doc_title)} — Agent OS Whitepaper</title>
   <style>
-    :root {{
-      --cream: #FAF6F0;
-      --cream-deep: #EFE6D8;
-      --paper: #FFFDF9;
-      --espresso: #2A211C;
-      --espresso-muted: #5A4D44;
-      --rust: #B84A27;
-      --rust-soft: #F6E5DE;
-      --border: #DDD0BD;
-      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }}
+    {s2s_embedded_font_css()}
+{s2s_root_vars_css()}
 
     * {{ box-sizing: border-box; }}
     html {{ scroll-behavior: smooth; }}
@@ -2832,11 +2835,16 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     body {{
       margin: 0;
       padding: 0;
-      background: var(--cream);
-      color: var(--espresso);
+      background: var(--pg);
+      color: var(--ink);
       font-family: var(--font-sans);
       line-height: 1.66;
       -webkit-font-smoothing: antialiased;
+    }}
+
+    em {{
+      font-style: italic;
+      color: var(--rust);
     }}
 
     .wp-topbar {{
@@ -2849,9 +2857,9 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       justify-content: space-between;
       gap: 10px;
       padding: 10px 24px;
-      background: var(--espresso);
-      color: var(--cream);
-      border-bottom: 1px solid #433730;
+      background: var(--esp);
+      color: var(--pp);
+      border-bottom: 2px solid var(--rust);
     }}
 
     .topbar-left {{
@@ -2859,15 +2867,15 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       align-items: center;
       gap: 10px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
     }}
 
     .topbar-badge {{
-      background: var(--cream-deep);
-      color: var(--espresso);
+      background: var(--rust);
+      color: var(--pp);
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       padding: 3px 8px;
       border-radius: 4px;
       letter-spacing: 0.04em;
@@ -2882,20 +2890,21 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
 
     .top-btn {{
       appearance: none;
-      border: 1px solid rgba(250, 246, 240, 0.28);
-      background: rgba(250, 246, 240, 0.08);
-      color: var(--cream);
+      border: 1px solid rgba(251, 248, 242, 0.28);
+      background: rgba(251, 248, 242, 0.08);
+      color: var(--pp);
       padding: 6px 12px;
-      border-radius: 5px;
+      border-radius: 4px;
+      font-family: var(--font-sans);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       text-decoration: none;
     }}
 
-    .top-btn:hover {{ background: rgba(250, 246, 240, 0.18); }}
-    .top-btn-primary {{ background: var(--cream); border-color: var(--cream); color: var(--espresso); }}
-    .top-btn-primary:hover {{ background: var(--cream-deep); }}
+    .top-btn:hover {{ background: rgba(251, 248, 242, 0.18); }}
+    .top-btn-primary {{ background: var(--rust); border-color: var(--rust); color: var(--pp); }}
+    .top-btn-primary:hover {{ background: #823514; }}
 
     .wp-shell {{
       max-width: 1240px;
@@ -2912,19 +2921,19 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       top: 68px;
       max-height: calc(100vh - 92px);
       overflow-y: auto;
-      background: var(--cream-deep);
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      background: var(--sd);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 16px 14px;
     }}
 
     .toc-heading {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--espresso-muted);
+      color: var(--mut);
       margin: 0 0 10px;
     }}
 
@@ -2940,7 +2949,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     .toc-list a {{
       display: block;
       text-decoration: none;
-      color: var(--espresso-muted);
+      color: var(--mut);
       font-size: 12.5px;
       line-height: 1.35;
       padding: 3px 6px;
@@ -2948,47 +2957,49 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       border-left: 2px solid transparent;
     }}
 
-    .toc-lvl-2 a {{ font-weight: 600; color: var(--espresso); }}
+    .toc-lvl-2 a {{ font-weight: 500; color: var(--ink); }}
     .toc-lvl-3 a {{ padding-left: 14px; font-size: 12px; }}
 
     .toc-list a:hover,
     .toc-list a.is-active {{
-      background: var(--paper);
-      color: var(--espresso);
-      font-weight: 600;
-      border-left-color: var(--espresso);
+      background: var(--pp);
+      color: var(--ink);
+      font-weight: 500;
+      border-left-color: var(--rust);
     }}
 
     .wp-article {{
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 42px 48px 54px;
-      box-shadow: 0 10px 28px rgba(42, 33, 28, 0.05);
+      box-shadow: 0 10px 28px rgba(33, 26, 22, 0.05);
     }}
 
     .wp-masthead {{
-      border-bottom: 2px solid var(--espresso);
+      border-bottom: 2px solid var(--esp);
       padding-bottom: 22px;
       margin-bottom: 28px;
     }}
 
     .masthead-kicker {{
       font-family: var(--font-mono);
-      font-size: 11.5px;
-      font-weight: 700;
+      font-size: 11px;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--espresso-muted);
+      color: var(--rust);
       margin-bottom: 10px;
     }}
 
     .masthead-title {{
       font-family: var(--font-serif);
-      font-size: 34px;
-      line-height: 1.18;
+      font-weight: 400;
+      font-size: 35px;
+      line-height: 1.16;
       margin: 0 0 14px;
-      color: var(--espresso);
+      color: var(--ink);
+      letter-spacing: -0.015em;
     }}
 
     .masthead-meta {{
@@ -2996,35 +3007,37 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       flex-wrap: wrap;
       gap: 10px 18px;
       font-size: 12.5px;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .masthead-meta code {{
-      background: var(--cream-deep);
+      background: var(--sd);
       padding: 1px 5px;
       border-radius: 4px;
       font-family: var(--font-mono);
       font-size: 11.5px;
-      color: var(--espresso);
+      color: var(--ink);
     }}
 
     .wp-h2 {{
       font-family: var(--font-serif);
-      font-size: 24px;
-      line-height: 1.25;
+      font-weight: 400;
+      font-size: 25px;
+      line-height: 1.24;
       margin: 36px 0 14px;
       padding-bottom: 7px;
-      border-bottom: 1px solid var(--border);
-      color: var(--espresso);
+      border-bottom: 1px solid var(--ln);
+      color: var(--ink);
       scroll-margin-top: 72px;
     }}
 
     .wp-h3 {{
       font-family: var(--font-serif);
-      font-size: 19px;
-      line-height: 1.3;
+      font-weight: 400;
+      font-size: 20px;
+      line-height: 1.28;
       margin: 28px 0 10px;
-      color: var(--espresso);
+      color: var(--ink);
       scroll-margin-top: 72px;
     }}
 
@@ -3034,12 +3047,12 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       gap: 12px;
       margin: 36px 0 12px;
       padding: 12px 14px;
-      background: var(--cream);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--espresso);
-      border-radius: 10px;
-      font-size: 20px;
-      color: var(--espresso);
+      background: var(--pg);
+      border: 1px solid var(--ln);
+      border-left: 3px solid var(--rust);
+      border-radius: 6px;
+      font-size: 21px;
+      color: var(--ink);
     }}
 
     .wp-field-icon {{
@@ -3049,34 +3062,41 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       justify-content: center;
       width: 34px;
       height: 34px;
-      border-radius: 8px;
-      background: var(--paper);
-      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
     }}
 
     .wp-field-title-text {{
       flex: 1 1 auto;
     }}
 
-    .wp-h4 {{ font-size: 15.5px; margin: 18px 0 8px; color: var(--espresso); }}
-    .wp-p {{ margin: 0 0 14px; font-size: 15.5px; color: var(--espresso); }}
+    .wp-h4 {{
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 16.5px;
+      line-height: 1.32;
+      margin: 20px 0 8px;
+      color: var(--ink);
+    }}
+    .wp-p {{ margin: 0 0 14px; font-size: 15.5px; color: var(--ink); }}
     .wp-ul, .wp-ol {{ margin: 0 0 16px; padding-left: 22px; }}
     .wp-ul li, .wp-ol li {{ margin-bottom: 8px; font-size: 15px; }}
 
     code {{
       font-family: var(--font-mono);
       font-size: 0.88em;
-      background: var(--cream-deep);
-      color: var(--espresso);
+      background: var(--sd);
+      color: var(--ink);
       padding: 1px 5px;
       border-radius: 4px;
     }}
 
     .code-block {{
-      background: var(--espresso);
-      color: var(--cream);
+      background: var(--esp);
+      color: var(--pp);
       padding: 14px 16px;
-      border-radius: 8px;
+      border-radius: 6px;
       overflow-x: auto;
       margin: 16px 0;
     }}
@@ -3086,22 +3106,22 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     .wp-quote {{
       margin: 16px 0;
       padding: 12px 16px;
-      background: var(--cream);
-      border-left: 3px solid var(--espresso);
-      border-radius: 0 8px 8px 0;
+      background: var(--pg);
+      border-left: 3px solid var(--rust);
+      border-radius: 0 6px 6px 0;
       font-family: var(--font-serif);
       font-style: italic;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .wp-quote p {{ margin: 0; }}
-    .section-rule {{ border: none; border-top: 1px solid var(--border); margin: 30px 0; }}
+    .section-rule {{ border: none; border-top: 1px solid var(--ln); margin: 30px 0; }}
 
     .table-wrap {{
       overflow-x: auto;
       margin: 18px 0 22px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      border: 1px solid var(--ln);
+      border-radius: 6px;
     }}
 
     .wp-table {{
@@ -3109,46 +3129,45 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       border-collapse: collapse;
       font-size: 13.5px;
       line-height: 1.45;
-      background: var(--paper);
+      background: var(--pp);
     }}
 
     .wp-table th {{
-      background: var(--cream-deep);
-      color: var(--espresso);
+      background: var(--sd);
+      color: var(--ink);
       text-align: left;
-      font-weight: 700;
+      font-weight: 500;
       padding: 10px 12px;
-      border-bottom: 2px solid var(--border);
+      border-bottom: 2px solid var(--ln);
     }}
 
     .wp-table td {{
       padding: 9px 12px;
-      border-bottom: 1px solid var(--cream-deep);
+      border-bottom: 1px solid var(--sd);
       vertical-align: top;
     }}
 
-    .wp-table tbody tr:nth-child(even) {{ background: var(--cream); }}
+    .wp-table tbody tr:nth-child(even) {{ background: var(--pg); }}
 
     .wp-figure {{
       margin: 20px 0 24px;
       padding: 14px;
-      background: var(--cream);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      background: var(--pg);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
     }}
 
     .wp-field-figure {{
-      background: var(--cream);
-      border: 1px solid var(--border);
-      box-shadow: 0 4px 16px rgba(42, 33, 28, 0.04);
+      background: var(--pg);
+      border: 1px solid var(--ln);
     }}
 
     .wp-figure img {{
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 8px;
-      border: 1px solid var(--border);
+      border-radius: 4px;
+      border: 1px solid var(--ln);
     }}
 
     .wp-figure-callout {{
@@ -3158,44 +3177,55 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       gap: 8px 12px;
       margin-top: 10px;
       padding: 9px 12px;
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
     }}
 
     .wp-focal-num {{
       font-family: var(--font-mono);
       font-size: 12.5px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--rust);
       white-space: nowrap;
     }}
 
     .wp-focal-label {{
       font-size: 12.5px;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .wp-figure figcaption {{
       margin-top: 9px;
       font-family: var(--font-mono);
       font-size: 11.5px;
-      color: var(--espresso-muted);
+      color: var(--mut);
       text-align: center;
+    }}
+
+    .wp-figure figcaption.wp-serif-caption {{
+      font-family: var(--font-serif);
+      font-size: 13px;
+      color: var(--mut);
+    }}
+
+    .wp-figure figcaption.wp-serif-caption em {{
+      color: var(--mut);
+      font-style: italic;
     }}
 
     .wp-chart-figure,
     .wp-data-figure {{
       padding: 14px 16px;
-      background: var(--cream);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      background: var(--pg);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
     }}
 
     .visual-card {{
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-radius: 9px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-radius: 6px;
       padding: 12px 14px;
     }}
 
@@ -3211,20 +3241,20 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     .visual-caption {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
-      color: var(--espresso);
+      font-weight: 500;
+      color: var(--ink);
       margin: 0;
     }}
 
     .visual-focal-pill {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--rust);
-      background: var(--cream);
-      border: 1px solid var(--border);
+      background: var(--rust-soft);
+      border: 1px solid rgba(155, 64, 25, 0.28);
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: 4px;
     }}
 
     .deck-svg {{ display: block; width: 100%; height: auto; }}
@@ -3232,20 +3262,19 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     .start-here-card {{
       margin: 22px 0 28px;
       padding: 22px 24px 24px;
-      background: var(--cream);
-      border: 1px solid var(--border);
-      border-top: 3px solid var(--espresso);
-      border-radius: 12px;
-      box-shadow: 0 4px 14px rgba(42, 33, 28, 0.04);
+      background: var(--pg);
+      border: 1px solid var(--ln);
+      border-top: 3px solid var(--esp);
+      border-radius: 6px;
     }}
 
     .start-here-kicker {{
       font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--espresso-muted);
+      color: var(--rust);
       margin-bottom: 6px;
     }}
 
@@ -3264,18 +3293,18 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     }}
 
     .wp-glossary-item {{
-      background: var(--paper);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--espresso-muted);
-      border-radius: 8px;
+      background: var(--pp);
+      border: 1px solid var(--ln);
+      border-left: 3px solid var(--rust);
+      border-radius: 6px;
       padding: 10px 12px;
     }}
 
     .wp-glossary-term {{
       font-family: var(--font-serif);
       font-size: 14.5px;
-      font-weight: 700;
-      color: var(--espresso);
+      font-weight: 500;
+      color: var(--ink);
       margin: 0 0 4px;
     }}
 
@@ -3283,15 +3312,16 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       margin: 0;
       font-size: 13.5px;
       line-height: 1.48;
-      color: var(--espresso-muted);
+      color: var(--mut);
     }}
 
     .wp-footer {{
       margin-top: 36px;
       padding-top: 16px;
-      border-top: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--espresso-muted);
+      border-top: 1px solid var(--ln);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--mut);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;

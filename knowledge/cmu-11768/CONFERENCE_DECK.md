@@ -6,7 +6,7 @@
 - **Total Slides:** 16
 - **Companion Whitepaper:** [`knowledge/cmu-11768/WHITEPAPER.md`](WHITEPAPER.md)
 
-### Key Terms in Plain English
+### Key Terms in Plain English: Eight Core Concepts Without AI Jargon
 
 - **AI text model:** A program with billions of saved numbers that reads input text and predicts the next piece of text one step at a time.
 - **Word piece:** A short chunk of letters, spaces, or punctuation assigned an integer ID number that the model reads and predicts instead of whole words.
@@ -87,11 +87,11 @@ Walk through the 5-step causal ladder: what changed in code, the direct mechanis
 
 ---
 
-## Slide 04 — Six Hard Limits Behind Every Agent Failure
+## Slide 04 — Every Recurring Agent Failure Hits One of Six Hard Limits
 
 **Why Agents Break** · *Six Hard Limits*
 
-> **Core Point:** Every recurring agent failure bottoms out in one of six limits from compute time, memory, probability, counting, or human attention.
+> **Core Point:** No larger AI model repeals the six limits of compute time, memory, probability, counting, and human attention.
 
 **Key Number:** `6 Hard Limits` — Verified Across 23 CMU 11-768 Lectures
 
@@ -133,7 +133,7 @@ Explain the real computer mechanism directly: the model reads system rules and u
 
 ---
 
-## Slide 06 — Never Change the Top of the Context Window
+## Slide 06 — Freeze Line 1 of the Context Window to Cut Turn Rework by 84.6%
 
 **Safe Execution** · *Saved Turn Math & Compute Cost*
 
@@ -179,7 +179,7 @@ Connect directly to CMU 11-768 Assignment 2: students do not just run tests—th
 
 ---
 
-## Slide 08 — Check Both False Passes and False Fails
+## Slide 08 — Check Both False Passes and False Fails to Catch Blind Rubber-Stamp Graders
 
 **Honest Grading** · *Balanced Grader Audits*
 
@@ -271,7 +271,7 @@ Make the human limit unmistakable. Cite Valerie Chen (L19), Zora Wang (L17), and
 
 ---
 
-## Slide 12 — One Writer, Many Readers & Two Progress Lists
+## Slide 12 — Prevent File Clashes With One Writer, Many Readers, and Two Progress Lists
 
 **Keeping Humans in Charge** · *Multi-Agent Coordination*
 
@@ -293,7 +293,7 @@ Explain the Missing Facts limit directly: parallel writers cannot see each other
 
 ---
 
-## Slide 13 — Organizing 81 Frontier Techniques by Hard Limit
+## Slide 13 — Map 81 Frontier Controls to Six Hard Limits Instead of Chasing Scattered Tricks
 
 **Field Map & Proofs** · *Frontier Research Map*
 
@@ -315,7 +315,7 @@ Tour the 9 engineering areas briefly. Every open problem links a real failure me
 
 ---
 
-## Slide 14 — Tested in Code: Three Assignments and Team Research
+## Slide 14 — Four CMU 11-768 Projects Verify Every Agent Layer in Runnable Code
 
 **Field Map & Proofs** · *Hands-On Verification · CMU 11-768*
 
@@ -323,7 +323,7 @@ Tour the 9 engineering areas briefly. Every open problem links a real failure me
 
 **Key Number:** `4 Graded Projects` — Execution Loop, Eval Suite, Training Loop, and Research
 
-![Slide 14: Tested in Code: Three Assignments and Team Research](/illustrations/plane2-harbor-evals-25d.jpg)
+![Slide 14: Four CMU 11-768 Projects Verify Every Agent Layer in Runnable Code](/illustrations/plane2-harbor-evals-25d.jpg)
 
 - Execution Loop (Assignment 1, 10%): Shared observe-act agent loop, on-demand manuals, middle-turn shortening at 6,000 word pieces, and a 4-way chess input study.
 - Honest Grading (Assignment 2, 15%): Balanced grader audit on an image-and-text AI grader, 5 unseen chart tasks, 5 isolated Harbor grading sandboxes, reference checks, and deliberate cheat tests.
@@ -339,7 +339,7 @@ Ground every claim in runnable course deliverables. Remind the audience that eve
 
 ---
 
-## Slide 15 — Permanent Laws vs. Temporary Instruction Patches
+## Slide 15 — Keep Eight Permanent System Laws and Delete Temporary Instruction Patches on Upgrade
 
 **What Lasts** · *Architecture Filter*
 
