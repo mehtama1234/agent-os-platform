@@ -25,6 +25,9 @@ const WhitepaperStudio = lazy(() =>
 const ConferenceDeckPresenter = lazy(() =>
   import("./CourseVisualsAndDeck").then((m) => ({ default: m.ConferenceDeckPresenter })),
 );
+const StartupPatentLandscape = lazy(() =>
+  import("./StartupPatentLandscape").then((m) => ({ default: m.StartupPatentLandscape })),
+);
 import type { CmuCurriculumData } from "./CmuCurriculumHub";
 import type { ConferenceDeckData } from "./CourseVisualsAndDeck";
 
@@ -131,7 +134,8 @@ type StudioTab =
   | "sota"
   | "cmu"
   | "whitepaper"
-  | "deck";
+  | "deck"
+  | "landscape";
 type ConceptLayerTab = "layer1" | "layer2" | "layer3" | "whyladder";
 
 const PLANES = [
@@ -1036,7 +1040,8 @@ export function KnowledgeLibrary() {
       raw === "sota" ||
       raw === "cmu" ||
       raw === "whitepaper" ||
-      raw === "deck"
+      raw === "deck" ||
+      raw === "landscape"
     ) {
       return raw;
     }
@@ -1422,6 +1427,17 @@ export function KnowledgeLibrary() {
             onClick={() => setStudioTab("deck")}
           >
             Conference Deck (16 Slides)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-landscape"
+            aria-selected={studioTab === "landscape"}
+            aria-controls="panel-landscape"
+            className="kl-tab"
+            onClick={() => setStudioTab("landscape")}
+          >
+            Startups &amp; Patents
           </button>
         </div>
 
@@ -1979,6 +1995,17 @@ export function KnowledgeLibrary() {
                 lectures={knowledgeIndex.cmu_curriculum?.lectures ?? []}
                 onJumpToWhitepaper={() => setStudioTab("whitepaper")}
               />
+            </Suspense>
+          </section>
+        )}
+
+        {/* ADR-288: Interactive Startup, Patent & Whitespace Explorer */}
+        {studioTab === "landscape" && (
+          <section id="panel-landscape" role="tabpanel" aria-labelledby="tab-landscape">
+            <Suspense
+              fallback={<div className="kl-card">Loading Startups, Patents &amp; Whitespace Explorer…</div>}
+            >
+              <StartupPatentLandscape />
             </Suspense>
           </section>
         )}

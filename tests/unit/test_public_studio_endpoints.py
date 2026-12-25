@@ -17,10 +17,11 @@ EXPECTED_EXPORTS = (
     "cmu-11768-conference-deck.html",
     "all-9-fields-whitepaper.html",
     "cmu-11768-whitepaper.html",
+    "agent-os-state-of-field-startups-patents-deck.html",
 )
 
 
-def test_public_press_kit_returns_all_five_exports_and_metrics(tmp_path) -> None:
+def test_public_press_kit_returns_all_six_exports_and_metrics(tmp_path) -> None:
     db_url = f"sqlite+aiosqlite:///{(tmp_path / 'presskit.sqlite3').as_posix()}"
     app = create_app(url=db_url)
     with TestClient(app) as client:
@@ -29,7 +30,7 @@ def test_public_press_kit_returns_all_five_exports_and_metrics(tmp_path) -> None
         body = response.json()
 
     assert body["theme"] == "coffee-cream"
-    assert body["export_count"] == 5
+    assert body["export_count"] == 6
     assert body["platform_metrics"] == {
         "fields": 9,
         "open_problems": 27,

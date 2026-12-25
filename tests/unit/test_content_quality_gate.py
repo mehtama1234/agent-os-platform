@@ -634,6 +634,38 @@ def test_guide_route_and_distributable_exports_intact() -> None:
     assert not missing, f"Missing required Guide/export files: {missing}"
 
 
+def test_adr288_startup_patent_whitespace_and_keynote_deck() -> None:
+    """Permanent ADR-288 gate: 9 startup categories, 36 startups, 6 USPTO patent clusters, 6 new 2.5D illustrations, and 18-slide Keynote Deck."""
+    landscape_json = ROOT / "apps" / "web" / "src" / "generated" / "startup-patent-landscape.json"
+    landscape_md = ROOT / "docs" / "STARTUP-PATENT-WHITESPACE-LANDSCAPE.md"
+    keynote_html = ROOT / "apps" / "web" / "public" / "exports" / "agent-os-state-of-field-startups-patents-deck.html"
+    assert landscape_json.is_file(), f"Missing {landscape_json}"
+    assert landscape_md.is_file(), f"Missing {landscape_md}"
+    assert keynote_html.is_file(), f"Missing {keynote_html}"
+
+    data = _load_json(landscape_json)
+    assert len(data.get("categories", [])) == 9
+    assert sum(len(c.get("startups", [])) for c in data["categories"]) == 36
+    assert len(data.get("notable_patent_clusters", [])) == 6
+    assert len(data.get("open_whitespace_bets", [])) == 6
+
+    forbidden = MARKETING_CLICHES + CIRCULAR_RESULT_WORDS
+    for path in (landscape_md, keynote_html):
+        hits = _find_forbidden_phrases(path.read_text(encoding="utf-8"), forbidden)
+        assert not hits, f"Editorial violation in {path.relative_to(ROOT)}: {hits}"
+
+    ill_dir = ROOT / "apps" / "web" / "public" / "illustrations"
+    for name in (
+        "landscape-startup-ecosystem-25d.jpg",
+        "landscape-patent-terrain-25d.jpg",
+        "landscape-whitespace-canyon-25d.jpg",
+        "landscape-research-to-startup-25d.jpg",
+        "landscape-compounding-moat-25d.jpg",
+        "landscape-2030-horizon-25d.jpg",
+    ):
+        assert (ill_dir / name).is_file(), f"Missing ADR-288 2.5D illustration: {name}"
+
+
 
 
 

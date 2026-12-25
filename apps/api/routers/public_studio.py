@@ -41,6 +41,11 @@ PRESS_KIT_EXPORTS: tuple[dict[str, str], ...] = (
         "title": "CMU 11-768 Systems & Verification Whitepaper",
         "audience": "Course & Systems Reference",
     },
+    {
+        "filename": "agent-os-state-of-field-startups-patents-deck.html",
+        "title": "Agent OS 18-Slide State-of-Field, Startups & Patents Keynote Deck",
+        "audience": "Founders, Investors & IP Strategy",
+    },
 )
 
 PLATFORM_METRICS: dict[str, int] = {
