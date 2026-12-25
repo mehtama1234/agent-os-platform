@@ -100,21 +100,18 @@ RAW_SNAKE_LIMITS = [
 
 
 def discover_reader_markdown_files() -> list[Path]:
-    """Return all canonical reader-facing Markdown files across docs/ and knowledge/."""
-    files: list[Path] = []
-    # 1. Flagship whitepapers, landscape reports, and canonical deck Markdown sources
-    for rel in (
-        "docs/ALL-9-FIELDS-WHITEPAPER.md",
-        "docs/STARTUP-PATENT-WHITESPACE-LANDSCAPE.md",
-    ):
-        p = ROOT / rel
-        if p.is_file():
-            files.append(p)
-    decks_dir = ROOT / "docs" / "decks"
-    if decks_dir.is_dir():
-        files.extend(sorted(decks_dir.glob("*.md")))
+    """Return all 149 canonical authored Markdown files across docs/ and knowledge/.
 
-    # 2. All reader-facing course writeups across all 5 courses
+    Preserves verbatim upstream primary-source archives untouched (slides-digests,
+    raw-digests, assignments, reference-code, notebooklm-source, seasons, videos,
+    and generated scorecards).
+    """
+    files: list[Path] = []
+    # 1. All authored Markdown files under docs/
+    for p in sorted((ROOT / "docs").rglob("*.md")):
+        files.append(p)
+
+    # 2. All authored course writeups, surveys, frontier digests, and README/INDEX files
     skip_markers = (
         "reference-code",
         "slides-digests",
@@ -125,9 +122,7 @@ def discover_reader_markdown_files() -> list[Path]:
         "BACKFILL-QUEUE",
         "seasons/",
         "videos/",
-        "INDEX.md",
-        "README.md",
-        "frontier-sources/",
+        "data/exports/notebooklm/INDEX.md",
     )
     for p in sorted((ROOT / "knowledge").rglob("*.md")):
         rel = str(p.relative_to(ROOT))

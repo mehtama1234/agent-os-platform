@@ -38,7 +38,7 @@ Before onboarding any external enterprise workspace, replace static demo credent
   - Cache immutable frontend assets (`/assets/*`) and static press-kit exports (`/exports/*.html`) at the CDN edge.
   - Never cache tenant-scoped API routes (`/v1/*`); the API enforces `Cache-Control: no-store` on all tenant data and control paths.
   - Keep public read-only studio endpoints (`GET /api/v1/public/press-kit`, `POST /api/v1/public/roi-estimate`) and infrastructure probes (`GET /healthz`, `GET /readyz`) reachable without tenant credentials.
-- [ ] **Reverse-proxy body limits**: Set edge request-body caps at or below the application's 16 MiB cap (and 2 MiB on the TITO shim) so oversized payloads fail fast with `413`.
+- [ ] **Reverse-proxy body limits**: Set edge request-body caps at or below the application's 16 MiB cap (and 2 MiB on the exact-token capture shim) so oversized payloads fail fast with `413`.
 
 ### PostgreSQL Capacity & Backup Rehearsal
 - [ ] **Connection pool budget**: Size Uvicorn workers and SQLAlchemy pools using `AGENT_WORKERS`, `AGENT_DB_POOL_SIZE`, `AGENT_DB_MAX_OVERFLOW`, and `AGENT_DB_MAX_CONNECTIONS`. Startup fails closed via `scripts/run_api.py` if peak connections exceed the cluster budget.

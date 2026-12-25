@@ -37,7 +37,7 @@ state hashes and untracked file count, not source contents or path names. The
 receipt verifier can compare that snapshot to the current checkout with
 `--check-current-source-state`. The runner renders fresh SQLite and PostgreSQL migration DDL, audits
 staging and production route classifications against the checked-in OpenAPI
-contract, checks tenant-table retention inventory coverage, exact TITO
+contract, checks tenant-table retention inventory coverage, exact-token
 request/OpenAPI schemas, and the signed M4 field-evidence packet contract, then
 runs source-import, tenant provisioning, SLO, kill
 and outbox, purpose withdrawal, retention, restore-quarantine, and pilot dry-run
@@ -97,7 +97,7 @@ configured policy. Review purge candidates with
 `python3 -m scripts.purge_purpose_consent_uses --tenant-id TENANT` in dry-run
 mode first. Apply only after the approved operations review; each deletion
 leaves an immutable digest tombstone. The report includes digest-only holds
-when an expired receipt is still cited by a retained TITO training job or its
+when an expired receipt is still cited by a retained exact-token training job or its
 lineage is malformed. In that case, resolve the hold through the coordinated
 VaultOps retention sweep, then rerun the receipt purge; do not treat a blocked
 apply as completed. Reconcile backups, logs, exports, and other external copies
@@ -106,7 +106,7 @@ If the report marks candidates changed during apply, reconcile the candidate,
 purged, and changed ID digests. Some earlier candidates may already have
 immutable tombstones; rerun dry-run and review the remaining candidates before
 another apply.
-Restore quarantine follows this dependency order too: validate TITO source
+Restore quarantine follows this dependency order too: validate exact-token source
 lineage and scrub ineligible jobs while receipts are present, then purge expired
 receipts before releasing runtime access.
 Each VaultOps finance outcome receipt must retain evaluation and retention grant
@@ -137,7 +137,7 @@ even after a checklist item is complete; a field-readiness
 decision must cite the actual independently reviewed evidence packet and
 deployed revision.
 
-The exact-token inference gate applies only if a TITO learning workflow is
+The exact-token inference gate applies only if an exact-token learning workflow is
 proposed. The hostile-code sandbox gate applies only if ForgeProof will execute
 untrusted code. Keep both conditional unless the corresponding workflow is in
 scope; their synthetic adapters do not count as provider qualification.
@@ -420,7 +420,7 @@ Create a synthetic source under an exact purpose grant, create dependent
 training/release artifacts, then withdraw the grant or mutate the source.
 Confirm API reads fail closed, derived application payloads and routing
 references are scrubbed or revoked, and immutable invalidation events remain.
-For any new TITO completion, turn capture, or upstream ingest, use the matching
+For any new exact-token completion, turn capture, or upstream ingest, use the matching
 prepare route to compute its canonical digest and issue separate exact
 inference, provider-processing, and retention grants. Withdraw each grant and
 verify the bound turn and linked local provider response are scrubbed to
@@ -428,7 +428,7 @@ no-resample tombstones before the withdrawal returns. Legacy turn/ingest rows
 without exact grant bindings must appear in retention review; do not invent
 grants for them. For an expired grant before its cleanup sweep, confirm an
 individual run read returns `403` and the run is omitted from the list with only
-the unavailable-run count incremented. All TITO hosted routes remain held
+the unavailable-run count incremented. All exact-token hosted routes remain held
 pending external authority and provider deletion evidence.
 For repository/local transport rehearsal, verify the six API capture/completion
 endpoints, `/v1/rl/jobs`, and CiteDesk query, policy, verification, and evidence
@@ -449,7 +449,7 @@ The grant ledger marks an intent-digest mismatch invalid on every read. A live
 withdrawal still fans out all purpose-specific cleanup by immutable grant ID,
 returns `202` for review, and reports `grant_integrity` until the owner reconciles
 the original authority and row lineage.
-When a TITO request derives from a registered source family, include its
+When an exact-token request derives from a registered source family, include its
 `source_family_id` on preparation and execution. The registration digest is
 then bound into the request digest and all three grant bindings. Family
 withdrawal reports `tito_family_payload_purge`; turns and cached provider
@@ -457,9 +457,9 @@ responses are scrubbed while request identities remain blocked against replay.
 If the report is `review_required`, inspect its pending/ambiguous provider
 counts. A provider call left in `ambiguous` must be abandoned and independently
 reviewed using the existing named-operator workflow before cleanup can report
-complete. Hosted TITO routes remain held throughout this rehearsal.
+complete. Hosted exact-token routes remain held throughout this rehearsal.
 Record `X-TITO-Completion-Needs-Review` and its candidate-key digest from grant
-withdrawal. HTTP `202` means the grant is revoked but TITO cleanup remains
+withdrawal. HTTP `202` means the grant is revoked but exact-token cleanup remains
 `review_required`; inspect `X-TITO-Cleanup-Status` and the pending count. A
 nonzero pending count means a provider operation crossed the withdrawal
 boundary. Repeat the idempotent withdrawal request until cleanup returns
@@ -528,7 +528,7 @@ second named tenant operator reviews once at
 `{"accepted":true,"reason_code":"digest_checked"}`. Use the exact
 worklist/evidence SHA-256s and retain the original receipt in approved custody.
 
-For a TITO provider call linked to a withdrawn source family, export the current
+For an exact-token provider call linked to a withdrawn source family, export the current
 source-family worklist as described in section 6 and submit
 `target_type: "tito_provider_call"`, the entry's `request_id_sha256` as
 `target_id_sha256`, the
@@ -568,7 +568,7 @@ path outside the repository for that command as well.
 only after
 the account owner has placed the artifacts in approved storage and reviewed its
 controls. The command accepts only the current v7 recovery manifest with a
-consistent, review-free TITO and source-family quarantine summary, matching
+consistent, review-free exact-token and source-family quarantine summary, matching
 candidate/purge counts for every registered restore-quarantine path, and the
 current immutable delete-guard inventory evidence. It also checks that all
 source-family purge totals are valid and that their aggregate agrees with the
@@ -614,13 +614,13 @@ status to be `clean` or `purged`, its aggregate lineage-review count and digest
 to be clear, and both Closed-Loop intent and outcome-review counts to be zero.
 The custody registrar validates and hashes this complete sanitized summary.
 Review `tito_payload_quarantine` in both the verifier output and the protected
-recovery manifest for turn counts and candidate/purged ID digests. Expired or withdrawn TITO
+recovery manifest for turn counts and candidate/purged ID digests. Expired or withdrawn exact-token
 purpose grants and withdrawn source families cause local turns and linked
 provider response payloads to be scrubbed while preserving request identity.
 Review `withdrawn_family_candidate_count` alongside the total candidate count.
 The quarantine validates the family registration digest and exact
 source-reference/content-digest membership against the restored registry before
-purging. Pending, unbound, or mismatched TITO lineage and orphan provider
+purging. Pending, unbound, or mismatched exact-token lineage and orphan provider
 responses block restore for owner review. This report does not verify
 provider-side deletion.
 Review `tito_training_source_quarantine` in the verifier output and protected
@@ -631,7 +631,7 @@ VaultOps finance receipt. Expired or inactive bindings are removed to immutable
 digest tombstones; malformed or mismatched bindings block restore. Recovery
 manifest and custody records use format v7 and custody rejects a missing or
 unresolved training-source report or missing/stale immutable delete-guard
-inventory evidence. It also rejects any unresolved training-job grant, TITO
+inventory evidence. It also rejects any unresolved training-job grant, exact-token
 binding, orphan-binding, or source-manifest review count. It rejects nonzero
 `product_artifact_retention_missing_policy` or
 `product_artifact_retention_invalid_deadlines` counts. Resolve those rows
@@ -663,7 +663,7 @@ records.
 Grant and trajectory withdrawal also report review-required when a job has a
 malformed source manifest, unsupported source kind, missing run/source/grant
 identity, malformed legacy source-ID list, or legacy grant lineage that cannot
-be attributed. A TITO source-kind/use-marker/binding mismatch is also review
+be attributed. An exact-token source-kind/use-marker/binding mismatch is also review
 work in both revocation sweeps. They continue processing other well-formed
 jobs.
 For the restore-time training-job purge, inspect
@@ -674,11 +674,11 @@ local checkpoint/job payload is tombstoned, while the purge result remains
 authority and expiry evidence with the owner; do not treat the tombstone as
 repairing the grant or proving external checkpoint deletion.
 Also inspect `tito_lineage_review_candidates` and its candidate-ID digest.
-Restore requires the durable TITO-use record, binding digest, and
+Restore requires the durable exact-token-use record, binding digest, and
 `source_kind` entries to agree; a missing or mismatched marker is quarantined
 and keeps the result `review_required` after local payload scrubbing.
 Inspect `source_manifest_review_candidates` separately for malformed
-non-TITO source manifests; these are tombstoned locally but retain a
+non-exact-token source manifests; these are tombstoned locally but retain a
 `review_required` result for owner reconciliation.
 Preserve the archive, manifest, and custody attestation under
 approved retention. The custody record is owner-attested; it does not
@@ -908,16 +908,16 @@ cleanup component before downstream purge counts. Purpose-grant withdrawal runs
 both training cleanup passes immediately after recording withdrawal; source-
 family withdrawal scrubs dependent jobs before purpose-bound runs and family
 payloads. The fan-out tombstones dependent jobs and local release artifacts
-first; if that cleanup needs review, TITO manifests and captured turns are held
+first; if that cleanup needs review, exact-token manifests and captured turns are held
 for the idempotent retry while the withdrawn grant/family stays unavailable.
 For family withdrawal, a failed trajectory-to-family inventory also leaves
-the dependent-job set incomplete and holds the TITO purge.
+the dependent-job set incomplete and holds the exact-token purge.
 Also inspect `tito_inactive_grant_payloads`: apply only after reviewing its
 candidate key digest, provider-response count, and lineage-review counts. The
-report must flag unbound TITO payloads rather than infer their source grants.
-For governed TITO training, the owner command revalidates and scrubs dependent
+report must flag unbound exact-token payloads rather than infer their source grants.
+For governed exact-token training, the owner command revalidates and scrubs dependent
 jobs and local release artifacts before deleting training-source manifests or
-TITO turns. The owner sweep reconciles manifest bindings while live capture
+exact-token turns. The owner sweep reconciles manifest bindings while live capture
 payloads still exist, deletes eligible manifests, and only then purges capture
 payloads. It checks the manifest deadline and configured turn-retention
 horizon during that pass. Review `tito_training_jobs` first, then review
@@ -934,20 +934,20 @@ report is `review_required`, verify the tenant's finance-adjudicator and blind
 reviewer maps from the protected owner configuration (`VAULTOPS_FINANCE_ADJUDICATORS`
 and `VAULTOPS_STUDY_REVIEWERS`). Missing maps mean the outcome cannot be
 revalidated; in apply mode the owner sweep preserves those jobs and holds all
-TITO source/turn deletion for that tenant. Source-manifest integrity review
+exact-token source/turn deletion for that tenant. Source-manifest integrity review
 also holds capture-payload deletion so exact grant bindings remain available
 for reconciliation. Never supply
 guessed role maps. After the owner-approved maps are restored, repeat dry-run
 and compare the candidate digest before applying. Local checkpoint deletion
 does not verify deletion of an external checkpoint. A job with a malformed
-source manifest (including a non-object source entry), malformed TITO-use
+source manifest (including a non-object source entry), malformed exact-token-use
 marker, invalid admission-binding digest, or mismatch between the durable
-TITO-use marker and source-kind entries is counted in `needs_review` and left
-intact; reconcile its original TITO admission and source lineage before any
+exact-token-use marker and source-kind entries is counted in `needs_review` and left
+intact; reconcile its original exact-token admission and source lineage before any
 cleanup decision. Restore quarantine applies the same binding-marker and
 source-kind consistency check and keeps runtime access closed pending review.
 The RL job read path also returns the existing no-store `503` review response
-for malformed source entries or an inconsistent TITO-use marker, even when no
+for malformed source entries or an inconsistent exact-token-use marker, even when no
 checkpoint has yet been published.
 ADR-118's hash-only admission registry must also match. Jobs without a registry
 row or with changed use/source digests remain unavailable and are listed in
@@ -961,11 +961,11 @@ Verify remaining tenant rows, revoked credentials, and restored immutability
 guards. Tenant offboarding removes purpose-use receipts and their tombstones,
 as well as append-only source-family registration/member/withdrawal rows, inside
 its owner-confirmed transaction. It also temporarily disables the immutable
-TITO training-job admission digest guard and the VaultOps
+exact-token training-job admission digest guard and the VaultOps
 adjudication-receipt tombstone and purpose-bound `run_journal` deletion guards
 for this full tenant erasure; this does not authorize partial row deletion. The
 explicit trigger inventory includes append-only source identity, training
-manifest tombstone-before-delete and source-tombstone guards, immutable TITO
+manifest tombstone-before-delete and source-tombstone guards, immutable exact-token
 training-job admission digests, training invalidation guards, VaultOps
 receipt-tombstone guards, and the immutable `scottystudio_run_tombstones`
 delete guard; every guard is restored before commit. The shared inventory digest
@@ -984,7 +984,7 @@ guard list and aborts if a trigger is unclassified or not enabled in normal
 origin mode. Before the operation, run
 `python3 -m scripts.check_runtime_schema_head`; the offboarding command then
 independently checks that the target database is at the repository's Alembic
-head. Confirm that the TITO training-source tombstone guard is present and
+head. Confirm that the exact-token training-source tombstone guard is present and
 restored after the transaction.
 
 Expected result: application-side deletion is tenant-scoped and verifiable;

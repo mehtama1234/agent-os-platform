@@ -40,7 +40,7 @@ Built with **React 19 + TypeScript + Vite (or Next.js App Router) + Tailwind CSS
 - Displays a **compact timeline of structured turns** (never raw JSON dumps):
   - **Header Telemetry Pill Strip:** Live `KV-Cache Hit %`, `Active Context Tokens / 6,000 Compaction Bar`, `Loaded Skills (1–3 max)`, and `Total Cost ($)`.
   - **Compaction Event Marker:** Visually highlights when `compact_context()` fired and displays the **Pinned Rules Lock Badge** proving standing constraints survived verbatim.
-  - **Expandable TITO Inspector:** Toggle to inspect exact `token_ids`, `extends_prev_turn` badge (green = stitched, amber = split), and `action_loss_mask` shading.
+  - **Expandable Exact-Token Inspector:** Toggle to inspect exact `token_ids`, `extends_prev_turn` badge (green = stitched, amber = split), and `action_loss_mask` shading.
 
 ### 2.3 `<ApprovalInterruptModal />` *(Plane 1 — Runtime Monitor & Proxy Gate)*
 - Pops immediately when `monitor_verdict == "pause_approval"` (e.g., VaultOps refund > \$50, ForgeProof schema migration, CiteDesk external API call).
@@ -57,8 +57,8 @@ Tailored per vertical product, always structured around **proof before prose**:
 - **CiteDesk (Deep Research):** Split-Pane Evidence Dossier — Left: Claim-numbered intelligence memo; Right: **Pinned Primary Source Viewer** (exact SEC filing / arXiv paper span + SHA-256 hash) + explicit *"What Proof Does Not Establish"* banner.
 
 ### 2.5 `<MacroMCCEvalBoard />` *(ScottyStudio — Calibrated Eval Dashboard)*
-- Displays the **4-Family (or custom) Confusion Matrix & Macro-MCC Heatmap** (`execution_failure`, `wrong_data`, `wrong_chart`, `hard_to_read`).
-- Explicitly renders **Naive Accuracy vs. Macro-MCC side by side** with an automatic **Rubber-Stamp Warning Banner** whenever a judge predicts a constant class (`MCC == 0.000`).
+- Displays the **4-Family (or custom) Confusion Matrix & Balanced Grader Correlation Heatmap** (`execution_failure`, `wrong_data`, `wrong_chart`, `hard_to_read`).
+- Explicitly renders **Naive Accuracy vs. Balanced Grader Correlation side by side** with an automatic **Rubber-Stamp Warning Banner** whenever a judge predicts a constant class (`MCC == 0.000`).
 - Includes an **Observation A/B Experiment Comparator** (e.g., Board-only vs. Board+Legal-Moves) and a **`SKILL.md` Regression Matrix** flagging any skill that hurts on held-out tasks (highlighting SkillsBench-style regressions for 1-click pruning).
 
 ### 2.6 `<AsyncRLTelemetryView />` *(ScottyStudio — Flywheel Control Room)*
@@ -76,4 +76,4 @@ Tailored per vertical product, always structured around **proof before prose**:
 ```
 
 - **Zero Silent Failures:** Network drops, Modal sandbox timeouts, and tool-parse errors render as explicit structured timeline cards with 1-click `Retry Step` or `Fork from Checkpoint` (reversible branching).
-- **Keyboard-First Review Velocity:** `j/k` navigates runs/turns, `a` approves safe pending action, `x` blocks, `p` toggles Proof Bundle vs. Raw TITO Trace, `d` toggles light/dark theme.
+- **Keyboard-First Review Velocity:** `j/k` navigates runs/turns, `a` approves safe pending action, `x` blocks, `p` toggles Proof Bundle vs. Raw Exact-Token Trace, `d` toggles light/dark theme.

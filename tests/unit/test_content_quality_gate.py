@@ -737,7 +737,7 @@ def test_adr292_markdown_first_single_source_and_recursive_audit() -> None:
     )
     assert proc.returncode == 0, f"Recursive editorial audit failed:\n{proc.stdout}\n{proc.stderr}"
     payload = json.loads(proc.stdout)
-    assert payload["total"] >= 105, f"Expected >= 105 audited Markdown files, got {payload['total']}"
+    assert payload["total"] >= 149, f"Expected >= 149 audited Markdown files (ADR-293), got {payload['total']}"
     assert payload["failed"] == 0, f"Recursive editorial audit failures: {[r for r in payload['results'] if not r['passed']]}"
 
 
