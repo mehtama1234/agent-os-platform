@@ -78,5 +78,5 @@ Every reader-facing writeup and standalone presentation file is checked against 
 | `knowledge/stanford-cs329z/mml/07-four-tuple-evals-pass-k-and-autometrics.md` | Plain-Language Brief | 16.4 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/stanford-cs329z/mml/08-contextual-privacy-coding-and-proactive-agents.md` | Plain-Language Brief | 18.8 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/stanford-cs329z/papers/cs329z-38-paper-matrix.md` | Paper Synthesis | 21.8 | 0 | 0 | 0 | 0 | **PASS** |
-| `apps/web/public/exports/cmu-11768-conference-deck.html` | Standalone HTML Export | 11.8 | 0 | 0 | 0 | 0 | **PASS** |
-| `apps/web/public/exports/cmu-11768-whitepaper.html` | Standalone HTML Export | 15.4 | 0 | 0 | 0 | 0 | **PASS** |
+| `apps/web/public/exports/cmu-11768-conference-deck.html` | Standalone HTML Export | 11.9 | 0 | 0 | 0 | 0 | **PASS** |
+| `apps/web/public/exports/cmu-11768-whitepaper.html` | Standalone HTML Export | 16.2 | 0 | 0 | 0 | 0 | **PASS** |

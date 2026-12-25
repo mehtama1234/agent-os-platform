@@ -5065,8 +5065,8 @@
         "slide_number": 4,
         "act": "Why Agents Break",
         "kicker": "Six Hard Limits",
-        "title": "Six Hard Limits Behind Every Agent Failure",
-        "headline_thesis": "Every recurring agent failure bottoms out in one of six limits from compute time, memory, probability, counting, or human attention.",
+        "title": "Every Recurring Agent Failure Hits One of Six Hard Limits",
+        "headline_thesis": "No larger AI model repeals the six limits of compute time, memory, probability, counting, and human attention.",
         "bullets": [
           "Rework & Waiting and No Hard Wall: redoing turn math, waiting on slow workers, mixed rule/data text streams, and changing word splits when converting text.",
           "Bad Grader Score and Narrow Tries: lazy rubber-stamp graders, false-pass ceilings, and retrying one broken guess five times.",
@@ -5105,7 +5105,7 @@
         "slide_number": 6,
         "act": "Safe Execution",
         "kicker": "Saved Turn Math & Compute Cost",
-        "title": "Never Change the Top of the Context Window",
+        "title": "Freeze Line 1 of the Context Window to Cut Turn Rework by 84.6%",
         "headline_thesis": "The computer saves its math for every word piece from line 1 onward. Changing one number near the top forces it to redo all math after it.",
         "bullets": [
           "Every new turn replays the entire conversation from line 1. Putting clocks, counters, and live tool outputs only at the bottom keeps saved math valid.",
@@ -5145,7 +5145,7 @@
         "slide_number": 8,
         "act": "Honest Grading",
         "kicker": "Balanced Grader Audits",
-        "title": "Check Both False Passes and False Fails",
+        "title": "Check Both False Passes and False Fails to Catch Blind Rubber-Stamp Graders",
         "headline_thesis": "If 80% of answers are good, a lazy automated checker that stamps 'pass' on everything gets 80% plain accuracy while missing every single bug.",
         "bullets": [
           "In labs/lab07, a blind rubber-stamp grader scores 78.2% fake accuracy while earning 0.000 on a balanced score that checks both false passes and false fails.",
@@ -5225,7 +5225,7 @@
         "slide_number": 12,
         "act": "Keeping Humans in Charge",
         "kicker": "Multi-Agent Coordination",
-        "title": "One Writer, Many Readers & Two Progress Lists",
+        "title": "Prevent File Clashes With One Writer, Many Readers, and Two Progress Lists",
         "headline_thesis": "Parallel agents editing the same files write conflicting designs and drift into private shorthand. Run reads in parallel, route all edits through one writer, and count stalls.",
         "bullets": [
           "CMU 11-768 Lecture 18 shows agents under tight turn limits invent unreadable shorthand humans cannot audit, and confident bluffs outvote quiet facts.",
@@ -5245,7 +5245,7 @@
         "slide_number": 13,
         "act": "Field Map & Proofs",
         "kicker": "Frontier Research Map",
-        "title": "Organizing 81 Frontier Techniques by Hard Limit",
+        "title": "Map 81 Frontier Controls to Six Hard Limits Instead of Chasing Scattered Tricks",
         "headline_thesis": "Sorting 81 frontier techniques by system layer and hard limit turns scattered papers into a practical engineering map.",
         "bullets": [
           "Safe Execution: Frozen input tops, combined keyword + meaning search, throwaway sandboxes, and one-writer multi-agent control.",
@@ -5265,7 +5265,7 @@
         "slide_number": 14,
         "act": "Field Map & Proofs",
         "kicker": "Hands-On Verification · CMU 11-768",
-        "title": "Tested in Code: Three Assignments and Team Research",
+        "title": "Four CMU 11-768 Projects Verify Every Agent Layer in Runnable Code",
         "headline_thesis": "Every layer of this four-part system is built and measured in runnable code across CMU 11-768's four graded projects.",
         "bullets": [
           "Execution Loop (Assignment 1, 10%): Shared observe-act agent loop, on-demand manuals, middle-turn shortening at 6,000 word pieces, and a 4-way chess input study.",
@@ -5285,7 +5285,7 @@
         "slide_number": 15,
         "act": "What Lasts",
         "kicker": "Architecture Filter",
-        "title": "Permanent Laws vs. Temporary Instruction Patches",
+        "title": "Keep Eight Permanent System Laws and Delete Temporary Instruction Patches on Upgrade",
         "headline_thesis": "Invest engineering time in rules that survive every model upgrade, and delete old instruction workarounds whenever a stronger model arrives.",
         "bullets": [
           "Permanent Rules: Frozen input top (84.6% saved work), throwaway sandboxes (38.0% → 1.5%), exact word-piece IDs (7.15×), false-pass ceiling (60%), review backlog, and 5-in-a-row math.",
@@ -5323,5 +5323,5 @@
       }
     ]
   },
-  "index_sha256": "f4075bab00f3a2bca73de15821bf3a067b051b092c1c00ad4ab0eb4314d5222b"
+  "index_sha256": "a87724886c6b19a34f637dba8a0746ff5dd604c1e3ef2ff60a26a69a93d389c0"
 }

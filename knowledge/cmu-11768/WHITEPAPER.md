@@ -6,14 +6,14 @@
 
 ---
 
-## Start Here: How AI Agents Work
+## Start Here: How an AI Agent Loop Reads State, Runs Tools, and Updates Model Numbers
 
 1. **What an AI text model is:** A program with billions of saved numbers that splits input text into word-piece ID numbers and predicts the next piece one step at a time.
 2. **What a tool call is:** A structured command printed by the model (such as "read file X" or "run test Y") that surrounding software runs on a real computer and sends back as text.
 3. **What an agent loop is:** A repeating cycle that sends the task and history to the model, runs its chosen tool call, appends the result, and repeats until a check passes.
 4. **What updating the model means:** Running a math step over logged practice runs to adjust the saved numbers inside the model so it makes fewer mistakes next time, rather than only changing the surrounding software.
 
-### Key Terms in Plain English
+### Key Terms in Plain English: Eight Core Concepts Without AI Jargon
 
 - **AI text model:** A program with billions of saved numbers that reads input text and predicts the next piece of text one step at a time.
 - **Word piece:** A short chunk of letters, spaces, or punctuation assigned an integer ID number that the model reads and predicts instead of whole words.
@@ -26,7 +26,7 @@
 
 ---
 
-## Why Demos Work and Production Agents Break
+## Why Demos Work and Production Agents Break: Fix Software Loops First and Measure Chained Steps
 
 An AI text model in a chat box takes input text and prints a single reply. It cannot run code, read live files, check its own work, or fix an error on step two. An **AI agent** puts that model inside a repeating software loop: read the current state, pick a tool call, run it on a real computer, read the output, and repeat until an automated check passes.
 
@@ -46,12 +46,12 @@ Two hard facts separate a weekend demo from a dependable system:
    - Now put 5 steps in a row where every step must hold. The chance that all 5 succeed is `0.70^5 = 16.8%`. More than 8 out of 10 runs (`83.2%`) fail.
    - **Why this happens:** Independent failure chances multiply across steps. A small error rate on one step becomes a near-certain failure on a long workflow.
 
-### The Core Idea
+### The Core Idea: Four Software Layers Enforce Hard Walls and Attach Machine-Checkable Proof
 Dependable agents are not giant instruction files. They are four-part software systems—**Safe Execution**, **Honest Grading**, **Learning From Runs**, and **Keeping Humans in Charge**—where every action runs inside a throwaway locked computer box, carries a machine-checkable proof, and keeps human review time small.
 
 ---
 
-## Why Agents Break: Six Hard Limits
+## Why Agents Break: Six Hard Limits From Physics, Probability, Counting, and Human Attention
 
 Saying "the model guessed wrong" or "the agent got expensive" names a symptom, not a cause. If you ask *Why?* five times, every recurring agent failure hits one of **six hard limits** from physics, probability, counting, or human attention. No larger base model removes these six limits.
 
@@ -66,13 +66,13 @@ Saying "the model guessed wrong" or "the agent got expensive" names a symptom, n
 
 ---
 
-## How Reliable Agent Systems Are Built
+## How Reliable Agent Systems Are Built: Four Layers Mapped Directly to Hard Limits
 
 Putting everything into one script mixes incompatible jobs. Production systems split the work into four parts. Each part directly addresses a specific set of hard limits.
 
 ![Four-Part Proof-Carrying Agent System](/illustrations/big-picture-4plane-os-25d.jpg)
 
-### Safe Execution: Prompt Layout, On-Demand Manuals, and Locked Boxes
+### Safe Execution: Freeze Line 1, Load Manuals on Demand, and Run Tools Inside Locked Boxes
 
 ![Safe Execution: Agent Loop, Saved Turn Math, and Locked Computer Box](/illustrations/plane1-harness-sandbox-25d.jpg)
 
@@ -88,7 +88,7 @@ Putting everything into one script mixes incompatible jobs. Production systems s
   An AI model reads your system rules and untrusted webpage text in the exact same stream of word-piece ID numbers. It has no physical hardware wall between "instructions to obey" and "data to read." Formatting rules that force valid structured text (JSON) only stop syntax crashes; an attacker can still trigger a valid command that deletes files or leaks secrets.
   - **The real fix:** Enforce safety strictly outside the model's input text. Run every tool inside a throwaway sandbox (an isolated container or small virtual machine). Keep real secret access keys outside that sandbox behind a narrow gatekeeper program that only allows approved actions, and inspect every action as it runs. In `labs/lab01` and `labs/lab07`, moving from text-only rules to hard outside isolation cuts attack escapes from **38.0%** down to **1.5%**.
 
-### Honest Grading: Isolated Checks, Balanced Audits, and Cheat Tests
+### Honest Grading: Isolate Test Boxes, Audit False Passes, and Attack Your Checker With Cheats
 
 ![Honest Grading: Isolated Container Checks, Balanced Grader Scores, and Cheat Tests](/illustrations/plane2-harbor-evals-25d.jpg)
 
@@ -106,7 +106,7 @@ Putting everything into one script mixes incompatible jobs. Production systems s
 - **Why trying 64 times still hits a hard ceiling:**
   Suppose your agent generates 64 candidate answers, and at least one of the 64 is right 100% of the time (`1.000`). Now suppose your automated checker mistakenly passes bad answers 15% of the time. Out of 63 wrong candidates, roughly 9 wrong answers will get a false "pass." Picking among all "passed" candidates then fails often. In `labs/lab08` (Lecture 20), a **15%** false-pass rate caps the chosen answer at **60.0%** (`0.600`), no matter how many extra tries you generate.
 
-### Learning From Runs: Exact Word-Piece IDs, Non-Blocking Workers, and Forced Pivots
+### Learning From Runs: Log Exact Word-Piece IDs, Overlap Workers, and Force Fresh Pivots
 
 ![Learning From Runs: Exact Word-Piece ID Training and Non-Blocking Worker Loop](/illustrations/plane3-scottyrl-flywheel-25d.jpg)
 
@@ -123,7 +123,7 @@ Putting everything into one script mixes incompatible jobs. Production systems s
   A single pass/fail score at the end of a 30-step run gives almost zero information about which step failed. Reading the failure log in plain language and rewriting the exact broken step or instruction (`GEPA`) matches or beats single-score model training with **16× fewer tries** on multi-step pipelines.
   - During live runs (at test time), keeping a failed first attempt in the context window causes the model to make tiny edits to that same wrong idea over and over. This is the **5× Rerun Trap**. The **Anti-Rerun Pivot Guard** (`ADR-265`) detects repeated failures, clears the stale attempt, and forces a fresh start on a genuinely different approach—testing cheap small checks first before running expensive full checks.
 
-### Keeping Humans in Charge: Review Backlogs, Understanding Debt, and One Writer per File
+### Keeping Humans in Charge: Replace Giant Code Dumps With Small Proof Bundles and One Writer
 
 ![Keeping Humans in Charge: Human Review, Proof Bundles, and One-Writer Control](/illustrations/plane4-human-trust-25d.jpg)
 
@@ -140,7 +140,7 @@ Putting everything into one script mixes incompatible jobs. Production systems s
 
 ---
 
-## Mapping the Field: Open Problems and Proven Controls
+## Mapping the Field: Nine Engineering Areas, 27 Open Problems, and 81 Proven Controls
 
 The repository's Frontier Research Map (`apps/web/src/generated/sota-research-map.json`) organizes **9 engineering areas**, **27 open problems**, and **81 concrete controls** by system layer and hard limit:
 
@@ -158,7 +158,7 @@ The repository's Frontier Research Map (`apps/web/src/generated/sota-research-ma
 
 ---
 
-## Tested in Code: CMU 11-768 Course Projects
+## Tested in Code: Four CMU 11-768 Projects Verifying Every Layer End to End
 
 Every claim in this paper is tested in code across CMU 11-768's four graded deliverables (`10%` A1, `15%` A2, `15%` A3, `10%` Lecture Highlights, `5%` Project Hours, `15%` Research Poster, `30%` Research Report):
 
@@ -179,11 +179,11 @@ Every claim in this paper is tested in code across CMU 11-768's four graded deli
 
 ---
 
-## What Lasts Across Model Upgrades vs. What to Delete
+## What Lasts Across Model Upgrades vs. What to Delete When Stronger Models Ship
 
 A common engineering mistake is building permanent code around a temporary model weakness. When a stronger model ships 6 to 12 months later, old instruction workarounds add roughly **11%** wasted overhead and often fight the newer model's own planning.
 
-### Permanent Rules That Survive Every Model Upgrade
+### Permanent Rules That Survive Every Model Upgrade: Eight Laws From Hardware, Math, and Human Speed
 These come from hardware math, probability, word-piece encoding, and human review speed. No larger model repeals them:
 1. **Unchanged Input Top (Rework & Waiting):** Keep line 1 of the context window exact and unchanged, and append live state only at the bottom (**84.6%** saved work in `lab02`).
 2. **Valid Formatting Is Not Safety (No Hard Wall):** Structured text rules only stop syntax crashes. Real security lives outside the input text in throwaway sandboxes, key gatekeepers, and runtime checks (**38.0% → 1.5%** attack escapes in `lab01`/`lab07`).
@@ -194,28 +194,28 @@ These come from hardware math, probability, word-piece encoding, and human revie
 7. **One Lucky Try Is Not Reliability (Bad Grader Score):** Promote agents on 5-in-a-row stability (`0.70^5 = 16.8%`), not 1-of-5 lucky peaks (`99.8%`).
 8. **One Writer, Many Readers (Missing Facts):** Parallel reads scale cleanly; uncoordinated parallel writes to shared files create silent design clashes.
 
-### Engineering Investments That Compound
+### Engineering Investments That Compound: Non-Blocking Training, Audited Manuals, and Verified Loops
 - **Non-blocking parallel training with capped lag:** Raises machine use from **29%** to **>90%** (`lab06`).
 - **On-demand manual catalogs with before-and-after task checks:** Cuts 20-manual input size by **89.6%** while catching manuals that hurt (`lab03`, `L4`).
 - **Combined visual + page-structure targeting & multi-step search:** Lifts click reliability from **62.3%** to **95.0%** under layout shifts and multi-step search hit rate (recall) from **30.3%** to **90.0%** (`lab04`).
 - **Surrounding software to model updates:** Turns verified exact-ID runs into faster, cheaper specialized model numbers.
 
-### Temporary Patches to Delete on Upgrade
+### Temporary Patches to Delete on Upgrade: Remove ~11% Legacy Instruction Workarounds
 - Long step-by-step phrasing tricks written to force an older model to write out intermediate steps.
 - Rigid retry scripts built only because an older model misformatted tool calls.
 - Giant turn-1 mega-instructions that dump 25 manuals upfront and crowd out the newer model's own planning.
 
 ---
 
-## Open Problems and Practical Next Steps
+## Open Problems and Practical Next Steps for Building Proof-Carrying Agent Systems
 
-### Four Open Research Problems
+### Four Open Research Problems: Comprehension Debt, Private Shorthand, Anchoring, and Live Rubrics
 1. **Stopping Comprehension Debt:** Designing coding agents that keep human engineers' mental models sharp so long-term maintenance speed does not decay (`(Im)Paired Programming`).
 2. **Preventing Private Agent Shorthand:** Enforcing fixed-format, human-readable handoffs between agents without slowing multi-step work under tight turn limits.
 3. **Escaping First-Guess Anchoring:** Automatically detecting when a long-running agent is polishing one broken idea and forcing a clean pivot to a distinct approach.
 4. **Cheat-Resistant Scoring Rules (Live Rubrics):** Building isolated, cheat-tested grading suites for open-ended research and workplace tasks where no single answer string exists.
 
-### Five Practical Steps for Builders
+### Five Practical Steps for Builders: Ship Safe Software Loops Before Spending Chip Hours
 1. **Fix the surrounding software first, update model numbers second:** Lock down frozen input tops, throwaway sandboxes, and clean inputs in code before spending chip hours on training.
 2. **Gate releases on consecutive runs and balanced grader scores:** Test your automated checker with deliberate fakes before trusting it to grade your agent.
 3. **Move security outside the input text:** Treat every webpage, file, and tool output as hostile input behind a throwaway sandbox and a narrow key gatekeeper.

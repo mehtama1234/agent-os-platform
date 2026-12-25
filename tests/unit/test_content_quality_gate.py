@@ -666,6 +666,51 @@ def test_adr288_startup_patent_whitespace_and_keynote_deck() -> None:
         assert (ill_dir / name).is_file(), f"Missing ADR-288 2.5D illustration: {name}"
 
 
+def test_adr291_sense_to_silicon_design_system_and_standalone_headers() -> None:
+    """Permanent ADR-291 gate: all 6 standalone exports embed Sense-to-Silicon fonts/palette, S2S AI hardware SVG, and standalone subheaders."""
+    exports_dir = ROOT / "apps" / "web" / "public" / "exports"
+    all_exports = (
+        "agent-os-state-of-field-startups-patents-deck.html",
+        "all-9-fields-whitepaper.html",
+        "agent-os-investor-deck.html",
+        "agent-os-enterprise-deck.html",
+        "cmu-11768-conference-deck.html",
+        "cmu-11768-whitepaper.html",
+    )
+    required_s2s_tokens = (
+        "Fraunces",
+        "Inter Tight",
+        "JetBrains Mono",
+        "data:font/woff2;base64,",
+        "#f4ede1",
+        "#fbf8f2",
+        "#9b4019",
+    )
+    for name in all_exports:
+        html = (exports_dir / name).read_text(encoding="utf-8")
+        missing = [tok for tok in required_s2s_tokens if tok not in html]
+        assert not missing, f"{name} missing Sense-to-Silicon tokens: {missing}"
+
+    for hw_export in (
+        "agent-os-state-of-field-startups-patents-deck.html",
+        "all-9-fields-whitepaper.html",
+    ):
+        html = (exports_dir / hw_export).read_text(encoding="utf-8")
+        assert "s2s-hw-hatch" in html, f"{hw_export} missing S2S AI hardware silicon diagram (s2s-hw-hatch)"
+
+    wp_text = (ROOT / "docs" / "ALL-9-FIELDS-WHITEPAPER.md").read_text(encoding="utf-8")
+    banned_template_subheaders = (
+        "#### The Problem",
+        "#### Why It Is Hard",
+        "#### What Works Today",
+        "#### What Still Breaks",
+        "#### The Next Three to Five Years",
+        "#### Where Businesses Win",
+    )
+    found_generic = [h for h in banned_template_subheaders if h in wp_text]
+    assert not found_generic, f"Generic non-standalone subheaders found in ALL-9-FIELDS-WHITEPAPER.md: {found_generic}"
+
+
 
 
 
