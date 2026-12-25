@@ -270,22 +270,22 @@ def _svg_proof_scorecard() -> str:
 
     return f"""
     <div class="visual-card">
-      <div class="visual-caption">Live Verified Proof Scorecard (Reproducible Without Paid GPUs)</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Verified proof scorecard showing 36 zero-GPU labs, 47 course briefs, 67 of 67 editorial pass, and 23 safety tests">
+      <div class="visual-caption">Reproducible Proof Scorecard (No Paid GPUs Required)</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Reproducible proof scorecard showing local verification labs, source-pinned briefs, plain-language checks, and zero unapproved writes">
         <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
 
         <!-- Top KPI Tiles -->
         <rect x="20" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
         <text x="78" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">36</text>
-        <text x="78" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Zero-GPU Labs</text>
+        <text x="78" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Local Labs</text>
 
         <rect x="148" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
         <text x="206" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">47</text>
-        <text x="206" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Course Briefs</text>
+        <text x="206" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#5A4D44">Source Briefs</text>
 
         <rect x="276" y="18" width="116" height="62" rx="8" fill="#F6E5DE" stroke="#B84A27"/>
-        <text x="334" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#B84A27">67/67</text>
-        <text x="334" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#2A211C">Editorial Pass</text>
+        <text x="334" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#B84A27">100%</text>
+        <text x="334" y="66" text-anchor="middle" font-size="9.4" font-weight="600" fill="#2A211C">Clarity Gate</text>
 
         <rect x="404" y="18" width="116" height="62" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
         <text x="462" y="45" text-anchor="middle" font-size="20" font-weight="700" fill="#2A211C">0</text>
@@ -298,17 +298,17 @@ def _svg_proof_scorecard() -> str:
 
 
 def _svg_nine_fields_grid() -> str:
-    """Investor Slide 06: All 9 Engineering Fields at a Glance (Problem -> Solution -> Hard Limit)."""
+    """Investor Slide 06: Nine Core Engineering Areas Mapped to Root Limits."""
     fields = [
-        ("F1", "Rework", "Prompt & Memory", "Freeze input tops + tiered logs", "cuts 84.6% repeated math"),
-        ("F2", "Hard Wall", "Tools & Isolation", "Locked boxes + narrow keys", "cuts escapes 38% to 1.5%"),
-        ("F3", "Facts", "Multi-Agent Control", "One writer + many readers", "stops file edit collisions"),
-        ("F4", "Grader", "Checks & Graders", "Consecutive runs + balanced score", "catches silent fake passes"),
-        ("F5", "Tries", "Search & Pivots", "Step checks + clear bad guesses", "breaks 5x stuck retry loops"),
-        ("F6", "Rework", "Logs & Updates", "Exact-ID history + parallel queues", "lifts machine use past 90%"),
-        ("F7", "Signal", "Human Review", "Small diffs + proof bundles", "matches human review speed"),
-        ("F8", "Rework", "Pruning & Serving", "Delete old patches on upgrade", "splits prefill from replies"),
-        ("F9", "Facts", "Team Clarity", "Plain-language specs & contracts", "blocks private shorthand"),
+        ("01", "Rework", "Prompt & Memory", "Freeze input tops + tiered logs", "cuts 84.6% repeated math"),
+        ("02", "Hard Wall", "Tools & Isolation", "Locked boxes + narrow keys", "cuts escapes 38% to 1.5%"),
+        ("03", "Facts", "Multi-Agent Control", "One writer + many readers", "stops file edit collisions"),
+        ("04", "Grader", "Checks & Graders", "Consecutive runs + balanced score", "catches silent fake passes"),
+        ("05", "Tries", "Search & Pivots", "Step checks + clear bad guesses", "breaks 5x stuck retry loops"),
+        ("06", "Rework", "Logs & Updates", "Exact-ID history + parallel queues", "lifts machine use past 90%"),
+        ("07", "Signal", "Human Review", "Small diffs + proof bundles", "matches human review speed"),
+        ("08", "Rework", "Pruning & Serving", "Delete old patches on upgrade", "splits prefill from replies"),
+        ("09", "Facts", "Team Clarity", "Plain-language specs & contracts", "blocks private shorthand"),
     ]
     cells: list[str] = []
     col_x = [14, 188, 362]
@@ -318,7 +318,7 @@ def _svg_nine_fields_grid() -> str:
     for idx, (code, limit_tag, title, l1, l2) in enumerate(fields):
         cx = col_x[idx % 3]
         cy = row_y[idx // 3]
-        is_rust = code in ("F2", "F4", "F7")
+        is_rust = code in ("02", "04", "07")
         accent = "#B84A27" if is_rust else "#2A211C"
         pill_bg = "#F6E5DE" if is_rust else "#EFE6D8"
         pill_fg = "#B84A27" if is_rust else "#2A211C"
@@ -335,11 +335,11 @@ def _svg_nine_fields_grid() -> str:
 
     return f"""
     <div class="visual-card">
-      <div class="visual-caption">All 9 Engineering Fields: Solution Mechanism Mapped to Hard Limit</div>
-      <svg viewBox="0 0 540 344" class="deck-svg" role="img" aria-label="Grid of all 9 agent engineering fields mapped to their solution and hard limit">
+      <div class="visual-caption">Production Agent Stack: Mechanism Mapped to Underlying Limit</div>
+      <svg viewBox="0 0 540 344" class="deck-svg" role="img" aria-label="Grid of nine core agent engineering problems mapped to their solution and root limit">
         <rect x="0" y="0" width="540" height="344" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="24" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Fields Across the Complete Agent Stack</text>
-        <text x="524" y="24" text-anchor="end" font-size="9.4" font-weight="700" fill="#B84A27">9 Fields · 6 Hard Limits</text>
+        <text x="16" y="24" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Problems Across the Production Agent Stack</text>
+        <text x="524" y="24" text-anchor="end" font-size="9.4" font-weight="700" fill="#B84A27">Full Stack · Six Root Limits</text>
         {"".join(cells)}
       </svg>
     </div>
@@ -411,7 +411,7 @@ def _svg_buyer_wedges() -> str:
     """Investor Slide 08: Commercial Opportunities & Buyer Wedges."""
     wedges = [
         (
-            "Wedge 01 · Finance & Ops",
+            "Finance & Operations",
             "VaultOps",
             "Budget Owner: CFO / RevOps",
             "Checks support promises against",
@@ -419,7 +419,7 @@ def _svg_buyer_wedges() -> str:
             "Read-only first -> capped approvals",
         ),
         (
-            "Wedge 02 · Engineering",
+            "Software Engineering",
             "ForgeProof",
             "Budget Owner: VP Engineering",
             "Runs edits in locked test boxes",
@@ -427,7 +427,7 @@ def _svg_buyer_wedges() -> str:
             "Cuts review backlog & escape bugs",
         ),
         (
-            "Wedge 03 · Research & Legal",
+            "Research & Legal",
             "CiteDesk",
             "Budget Owner: Compliance / Legal",
             "Pins every written claim to a",
@@ -435,7 +435,7 @@ def _svg_buyer_wedges() -> str:
             "Eliminates unverified citations",
         ),
         (
-            "Wedge 04 · AI Platform",
+            "AI Platform & Security",
             "ScottyStudio",
             "Budget Owner: Head of AI / CISO",
             "Grades model updates on fresh",
@@ -468,8 +468,8 @@ def _svg_buyer_wedges() -> str:
 
     return f"""
     <div class="visual-card">
-      <div class="visual-caption">Four Commercial Buyer Wedges Sharing One 4-Plane Core</div>
-      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Four enterprise buyer wedges: VaultOps, ForgeProof, CiteDesk, and ScottyStudio">
+      <div class="visual-caption">Four Commercial Entry Points Sharing One Safety Core</div>
+      <svg viewBox="0 0 540 340" class="deck-svg" role="img" aria-label="Four enterprise entry points: VaultOps, ForgeProof, CiteDesk, and ScottyStudio">
         <rect x="0" y="0" width="540" height="340" rx="10" fill="#FFFDF9"/>
         <text x="18" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Where Enterprise Budgets Move: High-Consequence Workflows First</text>
         {"".join(cards)}
@@ -703,27 +703,27 @@ def _svg_pilot_timeline() -> str:
 def build_investor_slides() -> list[dict[str, Any]]:
     return [
         {
-            "act": "Act 1 · Thesis",
-            "kicker": "Investor Pitch · Agent OS Platform",
+            "act": "Why Now",
+            "kicker": "Investor Briefing · Agent OS",
             "title": "From Prompts to Proof-Carrying Agent Systems",
             "thesis": "Agent OS turns fragile chat demos into auditable software workers backed by locked sandboxes, independent checkers, and human sign-off.",
             "bullets": [
                 "AI models can already write code and read records, yet real enterprise teams block deployment because errors compound silently.",
-                "We build the 4-plane operating system around the model: Safe Execution, Automated Verification, Controlled Learning, and Human Trust.",
+                "We build the safety and verification layer around the model: locked execution, independent checking, controlled learning, and human approval.",
                 "Every production action ships with a replayable proof bundle and zero unapproved external writes.",
             ],
             "deep_why": "Why do teams need an operating system around AI models instead of waiting for the next larger model release?",
-            "stat_value": "4 Planes × 4 Apps",
-            "stat_label": "One safety core across ops, code, citations, and model audits",
+            "stat_value": "Zero Unapproved Writes",
+            "stat_label": "Every production action runs in a locked box with replayable proof",
             "visual_html": render_embedded_image_card(
                 "big-picture-4plane-os-25d.jpg",
-                "Agent OS 4-plane architecture overview",
-                "Figure 1 · Four Connected Planes: Execution, Verification, Learning, and Human Control",
+                "Agent OS four-layer architecture overview",
+                "Safe execution, independent verification, controlled learning, and human sign-off around the model.",
             ),
             "notes": "Open with the core shift: enterprise buyers do not lack fluent text generation; they lack proof that multi-step automated work stayed inside security and accuracy bounds.",
         },
         {
-            "act": "Act 1 · Thesis",
+            "act": "Why Now",
             "kicker": "The Market Problem",
             "title": "Why Single-Reply AI Demos Fail on Real Work",
             "thesis": "Independent errors multiply across chained steps, turning a 99.8% lucky demo into a 16.8% five-step production failure.",
@@ -739,9 +739,9 @@ def build_investor_slides() -> list[dict[str, Any]]:
             "notes": "Walk investors through the top curve first: demos measure at least one lucky try, while production requires every step in sequence to hold.",
         },
         {
-            "act": "Act 1 · Thesis",
-            "kicker": "Why Now",
-            "title": "6 Hard Limits No Larger Model Repeals",
+            "act": "Why Now",
+            "kicker": "Durable Constraints",
+            "title": "Six System Limits Larger Models Do Not Remove",
             "thesis": "Scaling model size improves single-turn fluency, but six physical, security, and feedback limits remain permanent systems problems.",
             "bullets": [
                 "Rework & Waiting and No Hard Wall persist whenever rules share one text stream with untrusted input or slow tasks block worker machines.",
@@ -749,66 +749,66 @@ def build_investor_slides() -> list[dict[str, Any]]:
                 "Missing Facts and Narrow Tries persist whenever parallel writers clash on files or retries keep a broken first guess in view.",
             ],
             "deep_why": "Which failure modes survive every model generation because they come from system boundaries rather than model weights?",
-            "stat_value": "6 Hard Limits",
-            "stat_label": "Permanent engineering constraints across every AI stack",
+            "stat_value": "Six Root Limits",
+            "stat_label": "Permanent engineering constraints that larger models do not erase",
             "visual_html": _svg_six_hard_limits(),
             "notes": "Emphasize that Agent OS is built on durable systems laws, not temporary prompt tricks that expire when the next model drops.",
         },
         {
-            "act": "Act 2 · Product",
+            "act": "The Platform",
             "kicker": "The Product",
-            "title": "Agent OS: 4 Connected Planes × 4 Focused Workspaces",
-            "thesis": "One shared safety and verification core powers four vertical workspaces without rewriting isolation, billing caps, or audit logs.",
+            "title": "One Safety Core Across Finance, Code, Research, and Model Audits",
+            "thesis": "One shared execution and verification core powers four vertical workspaces without rewriting isolation, billing caps, or audit logs.",
             "bullets": [
-                "Plane 1 locks tool execution inside isolated boxes with hard spending limits and zero host secrets.",
-                "Plane 2 runs independent automated checkers and pins source spans so agents never grade their own homework.",
-                "Planes 3 and 4 manage verified learning queues, multi-tenant isolation, and focused human approval queues.",
+                "Execution locks every tool call inside isolated boxes with hard spending limits and zero host secrets.",
+                "Verification runs independent automated checkers and pins source spans so agents never grade their own homework.",
+                "Learning and governance manage verified training queues, multi-tenant isolation, and focused human approval queues.",
             ],
-            "deep_why": "Why build one 4-plane platform with four vertical workspaces instead of four disconnected point tools?",
-            "stat_value": "12 Modules",
-            "stat_label": "Clean service boundaries · 42 actions · zero shared overload",
+            "deep_why": "Why build one shared safety core powering four vertical workspaces instead of four disconnected point tools?",
+            "stat_value": "4 Workflows, 1 Core",
+            "stat_label": "Shared isolation, spending caps, and audit logs across every team",
             "visual_html": render_embedded_image_card(
                 "plane1-harness-sandbox-25d.jpg",
-                "Plane 1 isolated sandbox and execution harness",
-                "Figure 2 · Plane 1 Safe Execution: Locked Sandboxes, Spending Caps & Narrow Key Brokers",
+                "Isolated sandbox and execution harness",
+                "Locked sandboxes, hard spending caps, and outside key gatekeepers isolate every tool call.",
             ),
             "notes": "Highlight the four workspaces: VaultOps (billing vs. promises), ForgeProof (verified code diffs), CiteDesk (source-pinned writing), and ScottyStudio (unseen update grading).",
         },
         {
-            "act": "Act 2 · Product",
-            "kicker": "Live Verified Proof",
-            "title": "36 Zero-GPU Labs, 47 Course Briefs, 67/67 Editorial Pass",
+            "act": "The Platform",
+            "kicker": "Verifiable Proof",
+            "title": "Reproducible Proofs Anyone Can Run on a Laptop",
             "thesis": "Every claim in our platform is backed by deterministic local Python proofs that any engineer or investor can run in minutes.",
             "bullets": [
-                "36 zero-GPU Python verification labs reproduce the exact math for rework savings, grader blind spots, sandbox isolation, and parallel training.",
-                "47 first-principles briefs synthesize five university and industrial agent engineering curricula with SHA-256 source pinning.",
-                "67 out of 67 reader documents pass our automated plain-language gate at 20.1 average words per sentence.",
+                "Local Python verification labs reproduce the exact math for rework savings, grader blind spots, sandbox isolation, and parallel training.",
+                "Source-pinned engineering briefs document every mechanism directly from university curricula and measured lab runs.",
+                "Automated plain-language checks keep every brief and customer report clear, concise, and free of jargon.",
             ],
             "deep_why": "How can buyers verify architectural claims before signing a multi-year enterprise contract?",
-            "stat_value": "67 / 67 Pass",
-            "stat_label": "36 zero-GPU labs · 47 course briefs · 23 platform safety tests",
+            "stat_value": "100% Reproducible",
+            "stat_label": "Every cost, security, and accuracy claim runs locally without GPUs",
             "visual_html": _svg_proof_scorecard(),
             "notes": "Point out that our zero-GPU verification suite turns technical claims into repeatable proofs rather than slideware.",
         },
         {
-            "act": "Act 2 · Product",
-            "kicker": "Technical Coverage",
-            "title": "All 9 Engineering Fields at a Glance",
-            "thesis": "Agent OS covers all nine engineering fields required to run reliable agents, mapping every mechanism directly to its root hard limit.",
+            "act": "The Platform",
+            "kicker": "Stack Coverage",
+            "title": "Every Failure Mode Across the Production Agent Stack",
+            "thesis": "Agent OS covers all nine engineering problems required to run reliable agents, mapping every control directly to its root limit.",
             "bullets": [
-                "Fields 1–3 govern runtime execution: frozen input tops, locked tool boxes, and one-writer multi-agent coordination.",
-                "Fields 4–6 govern verification and learning: consecutive-run checks, step-level pivots, and exact-ID parallel training queues.",
-                "Fields 7–9 govern long-term operations: small proof-carrying diffs, patch pruning on upgrades, and plain-language team contracts.",
+                "Execution controls keep prompt costs flat, lock tool sandboxes, and prevent parallel helpers from overwriting files.",
+                "Verification and learning controls enforce consecutive-run tests, break stuck retry loops, and train on exact word-piece records.",
+                "Operations and human controls ship small proof-carrying diffs, delete obsolete patches on upgrades, and block private agent shorthand.",
             ],
-            "deep_why": "What happens when a team solves only one field—such as tool calling—while leaving grading and isolation unsolved?",
-            "stat_value": "9 Fields",
-            "stat_label": "Complete coverage from prompt layout to human review governance",
+            "deep_why": "What happens when a team solves only one problem—such as tool calling—while leaving grading and isolation unsolved?",
+            "stat_value": "End-to-End Coverage",
+            "stat_label": "From prompt cost control to human review governance",
             "visual_html": _svg_nine_fields_grid(),
-            "notes": "Use this grid to show breadth with discipline: every field ties back to a specific limit and a specific verification lab.",
+            "notes": "Use this grid to show breadth with discipline: every area ties back to a specific limit and a specific verification lab.",
         },
         {
-            "act": "Act 3 · Market",
-            "kicker": "Next 3–5 Years",
+            "act": "Market & Moat",
+            "kicker": "Three-to-Five-Year Horizon",
             "title": "2026–2027 Consolidation vs. 2028–2030 Proof-Carrying Standard",
             "thesis": "Early wrapper scripts consolidate over the next 24 months as enterprise security and audit rules make proof-carrying execution mandatory.",
             "bullets": [
@@ -823,23 +823,23 @@ def build_investor_slides() -> list[dict[str, Any]]:
             "notes": "Frame the 5-year thesis clearly: model weights commoditize over time, while verified run ledgers and audit controls become sticky infrastructure.",
         },
         {
-            "act": "Act 3 · Market",
+            "act": "Market & Moat",
             "kicker": "Commercial Strategy",
-            "title": "Commercial Opportunities & Buyer Wedges",
+            "title": "Where Enterprise Budgets Move First",
             "thesis": "Enterprise budgets move fastest where one unchecked mistake causes direct financial loss, security breach, or compliance failure.",
             "bullets": [
                 "VaultOps lands with Finance and RevOps in read-only mode, reconciling customer promises against live billing records.",
                 "ForgeProof lands with VP Engineering teams drowning in large AI-generated pull requests that stall human reviewers.",
                 "CiteDesk and ScottyStudio expand into Legal, Compliance, and AI Platform teams needing source pinning and upgrade testing.",
             ],
-            "deep_why": "Which buyer wedges convert from pilot to annual platform budget without waiting for a company-wide AI overhaul?",
-            "stat_value": "4 Buyer Wedges",
-            "stat_label": "Read-only land -> verified proof -> capped production writes",
+            "deep_why": "Which buyer entry points convert from pilot to annual platform budget without waiting for a company-wide AI overhaul?",
+            "stat_value": "Read-Only Entry",
+            "stat_label": "Land with zero write risk -> prove ROI -> enable capped writes",
             "visual_html": _svg_buyer_wedges(),
             "notes": "Highlight the low-friction entry path: read-only verification first, followed by hard-capped writes only after human audit sign-off.",
         },
         {
-            "act": "Act 3 · Market",
+            "act": "Market & Moat",
             "kicker": "Defensible Moat",
             "title": "Permanent Laws vs. Throwaway Instruction Patches",
             "thesis": "Competitors accumulate fragile prompt patches that break on every model upgrade; Agent OS compounds permanent verification infrastructure.",
@@ -853,13 +853,13 @@ def build_investor_slides() -> list[dict[str, Any]]:
             "stat_label": "Old instruction patches expire; verification suites compound",
             "visual_html": render_embedded_image_card(
                 "plane2-harbor-evals-25d.jpg",
-                "Plane 2 automated verification and Harbor evals",
-                "Figure 3 · Plane 2 Independent Verification: Consecutive-Run Tests & Cheat-Tested Boxes",
+                "Automated verification and isolated grading boxes",
+                "Consecutive-run release gates and cheat-tested grading cages compound across every model swap.",
             ),
             "notes": "Emphasize that model-agnostic verification suites and replayable run logs create high switching costs without locking customers into one model vendor.",
         },
         {
-            "act": "Act 4 · Execution",
+            "act": "Go-To-Market",
             "kicker": "Enterprise Trust",
             "title": "Enterprise Trust & Human Control",
             "thesis": "Enterprises adopt autonomous workers when human reviewers stay in command through small diffs, explicit proof bundles, and review budgets.",
@@ -869,18 +869,18 @@ def build_investor_slides() -> list[dict[str, Any]]:
                 "Stakes-based rules define exactly when an agent can proceed, when it must pause for approval, and how an operator stops it immediately.",
             ],
             "deep_why": "How do organizations scale agent output tenfold without overwhelming senior engineers with unreviewable changes?",
-            "stat_value": "0 Unapproved",
+            "stat_value": "Human in Command",
             "stat_label": "Hard write caps + named human sign-off on high-stakes actions",
             "visual_html": render_embedded_image_card(
                 "plane4-human-trust-25d.jpg",
-                "Plane 4 human trust and review control",
-                "Figure 4 · Plane 4 Human Control: Small Diffs, Proof Bundles & Review Budgets",
+                "Human trust and review control",
+                "Small review diffs, compact proof bundles, and explicit stop switches keep operators in command.",
             ),
             "notes": "Security and engineering leaders approve deployments faster when human control is enforced in code rather than promised in documentation.",
         },
         {
-            "act": "Act 4 · Execution",
-            "kicker": "Go-To-Market",
+            "act": "Go-To-Market",
+            "kicker": "Business Model",
             "title": "Business Model & Community Flywheel",
             "thesis": "Open zero-GPU verification labs build bottom-up developer trust and feed high-retention Team and Enterprise Governance contracts.",
             "bullets": [
@@ -895,7 +895,7 @@ def build_investor_slides() -> list[dict[str, Any]]:
             "notes": "Explain the flywheel: anonymized failure patterns from enterprise pilots become new open verification labs, drawing in the next wave of engineering leaders.",
         },
         {
-            "act": "Act 4 · Execution",
+            "act": "Go-To-Market",
             "kicker": "Roadmap & Ask",
             "title": "18-Month Roadmap & Partnership Ask",
             "thesis": "We are raising to harden hosted multi-tenant infrastructure, qualify live partner sandboxes, and scale our first three enterprise deployments.",
@@ -904,13 +904,13 @@ def build_investor_slides() -> list[dict[str, Any]]:
                 "Months 7–12: Expand automated verification suites across CiteDesk and ScottyStudio with full compliance audit exports.",
                 "Months 13–18: Scale self-serve Team Workspaces and open the partner connector registry for enterprise governance buyers.",
             ],
-            "deep_why": "What concrete milestones turn a locally verified 4-plane platform into the default enterprise agent operating system?",
+            "deep_why": "What concrete milestones turn a locally verified safety platform into the default enterprise agent operating system?",
             "stat_value": "18 Months",
             "stat_label": "Hosted cloud core -> 3 audited pilots -> Team & Enterprise scale",
             "visual_html": render_embedded_image_card(
                 "cs146s-software-factory-25d.jpg",
                 "Modern software factory with verified agent loops",
-                "Figure 5 · Production Software Factory: Continuous Verification & Human-on-the-Loop Control",
+                "Continuous verification and human-on-the-loop control across production engineering workflows.",
             ),
             "notes": "Close with a clear ask: capital and enterprise design-partner introductions in finance operations, software engineering, and regulated research.",
         },
@@ -920,8 +920,8 @@ def build_investor_slides() -> list[dict[str, Any]]:
 def build_enterprise_slides() -> list[dict[str, Any]]:
     return [
         {
-            "act": "Part 1 · Foundation",
-            "kicker": "Enterprise & Community Architecture",
+            "act": "Security & Verification",
+            "kicker": "Enterprise Architecture",
             "title": "Deploying AI Agents Your Security & Engineering Teams Can Audit",
             "thesis": "Agent OS separates model reasoning from tool execution, verification, and write approval so every automated action is bounded and inspectable.",
             "bullets": [
@@ -929,18 +929,18 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
                 "Engineering teams get small, proof-carrying diffs checked automatically before a human opens a review.",
                 "Operations and compliance teams get a replayable audit ledger pinning every input, tool call, and approval.",
             ],
-            "deep_why": "Why do security reviews stall ordinary AI tools while approving architectures with explicit execution and verification planes?",
-            "stat_value": "4-Plane Core",
-            "stat_label": "Execution · Verification · Learning · Multi-Tenant Governance",
+            "deep_why": "Why do security reviews stall ordinary AI tools while approving architectures with explicit execution and verification boundaries?",
+            "stat_value": "Auditable by Default",
+            "stat_label": "Strict separation between reasoning, execution, checking, and sign-off",
             "visual_html": render_embedded_image_card(
                 "big-picture-4plane-os-25d.jpg",
-                "Agent OS 4-plane enterprise architecture",
-                "Figure 1 · Enterprise Agent OS: Strict Separation Across Four Control Planes",
+                "Enterprise agent architecture",
+                "Strict separation across execution, automated verification, learning, and governance.",
             ),
             "notes": "Set expectations for CISOs and VPs of Engineering: this architecture assumes AI models will make mistakes and builds hard walls so mistakes cannot cause damage.",
         },
         {
-            "act": "Part 1 · Foundation",
+            "act": "Security & Verification",
             "kicker": "Security & Isolation",
             "title": "Locked Sandboxes & Outside-the-Model Rules",
             "thesis": "Instruction text inside a shared stream cannot stop hostile inputs; real security lives in locked sandboxes and code-enforced boundaries.",
@@ -954,13 +954,13 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
             "stat_label": "Hostile escape rate drop with outside-the-model sandboxes",
             "visual_html": render_embedded_image_card(
                 "plane1-harness-sandbox-25d.jpg",
-                "Plane 1 locked sandbox isolation",
-                "Figure 2 · Locked Execution Boxes: Zero Host Secrets & Hard Resource Caps",
+                "Locked sandbox isolation",
+                "Throwaway execution boxes keep host files and secret keys unreachable from untrusted tool runs.",
             ),
             "notes": "Walk security teams through the boundary: untrusted documents and code never share memory or credentials with production databases.",
         },
         {
-            "act": "Part 1 · Foundation",
+            "act": "Security & Verification",
             "kicker": "Automated Verification",
             "title": "Catching Silent Failures & Fake Passes",
             "thesis": "Independent automated checkers grade final files, test suites, and rendered screens so agents never approve their own mistakes.",
@@ -974,13 +974,13 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
             "stat_label": "False-pass graders cap 64 retries at 60%; exact checks remove the ceiling",
             "visual_html": render_embedded_image_card(
                 "plane2-harbor-evals-25d.jpg",
-                "Plane 2 automated verification and grading",
-                "Figure 3 · Independent Verification: Balanced Error Scores & Cheat-Tested Grading Boxes",
+                "Automated verification and grading",
+                "Balanced error scores and locked post-run grading cages prevent agents from gaming their own checks.",
             ),
             "notes": "Show engineering leads how Harbor-style isolated grading prevents agents from editing test files or faking green checks.",
         },
         {
-            "act": "Part 2 · Operations",
+            "act": "Operations & Learning",
             "kicker": "Human Control",
             "title": "Human Review Without Bottlenecks",
             "thesis": "Small diffs paired with automated proof bundles let senior engineers approve more work in less time without losing code understanding.",
@@ -994,13 +994,13 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
             "stat_label": "Proof-carrying changes calibrated to human review budgets",
             "visual_html": render_embedded_image_card(
                 "plane4-human-trust-25d.jpg",
-                "Plane 4 human review and trust controls",
-                "Figure 4 · Human-on-the-Loop Control: Proof Bundles, Diff Budgets & Stop Switches",
+                "Human review and trust controls",
+                "Proof bundles, diff budgets, and instant stop switches keep human reviewers in command.",
             ),
             "notes": "Address the code-review bottleneck directly: engineering velocity increases only when verification and human comprehension keep pace with generation.",
         },
         {
-            "act": "Part 2 · Operations",
+            "act": "Operations & Learning",
             "kicker": "Measurable ROI",
             "title": "Measurable ROI Math",
             "thesis": "First-principles system controls deliver verified reductions in compute waste, silent visual defects, and security escape risk.",
@@ -1010,13 +1010,13 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
                 "Moving policy enforcement outside the model cuts hostile escape rates from 38.0% down to 1.5%.",
             ],
             "deep_why": "Where do the largest day-one cost and risk savings come from before training a custom model?",
-            "stat_value": "-84.6% Math",
-            "stat_label": "84.6% less rework · 95% visual check · 38% -> 1.5% escapes",
+            "stat_value": "-84.6% Rework",
+            "stat_label": "84.6% less prompt rework · 95% visual check · 38% -> 1.5% escapes",
             "visual_html": _svg_enterprise_roi_bars(),
             "notes": "Walk buyers through each bar pair: every number is reproduced by a deterministic local Python script in our open verification suite.",
         },
         {
-            "act": "Part 2 · Operations",
+            "act": "Operations & Learning",
             "kicker": "Safe Learning",
             "title": "Safe Learning From Real Runs",
             "thesis": "Exact-ID run logs and bounded parallel training queues let organizations improve agent reliability without stalling live machines or causing drift.",
@@ -1030,13 +1030,13 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
             "stat_label": "Worker machine utilization via bounded parallel training queues",
             "visual_html": render_embedded_image_card(
                 "plane3-scottyrl-flywheel-25d.jpg",
-                "Plane 3 safe learning flywheel and parallel queues",
-                "Figure 5 · Plane 3 Controlled Learning: Exact-ID History & Bounded Parallel Queues",
+                "Safe learning flywheel and parallel queues",
+                "Exact word-piece history and bounded parallel queues turn verified runs into safer model updates.",
             ),
             "notes": "Clarify for privacy and ML leaders: learning uses explicit per-purpose permissions, withdrawal cleanup, and unseen holdout verification.",
         },
         {
-            "act": "Part 3 · Architecture",
+            "act": "Governance & Rollout",
             "kicker": "Interoperability",
             "title": "Protocol Interoperability",
             "thesis": "Standardized tool manuals and agent-to-agent handoffs connect existing enterprise software without rewriting your security core.",
@@ -1046,17 +1046,17 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
                 "An open tool registry lets internal APIs, ticketing systems, and billing ledgers plug in under existing tenant caps.",
             ],
             "deep_why": "How do enterprise teams connect dozens of internal tools without overloading the model context or breaking permissions?",
-            "stat_value": "1 Writer : N",
-            "stat_label": "Parallel read scouts + serialized writes + on-demand tool manuals",
+            "stat_value": "Zero Edit Collisions",
+            "stat_label": "Parallel read scouts paired with serialized writes and on-demand manuals",
             "visual_html": render_embedded_image_card(
                 "advent-protocols-mesh-25d.jpg",
                 "Interoperable agent protocol mesh",
-                "Figure 6 · Protocol Interoperability: On-Demand Tool Manuals & Specialist Handoffs",
+                "On-demand tool manuals and typed handoffs connect existing enterprise systems cleanly.",
             ),
             "notes": "Reassure enterprise architects that Agent OS integrates with existing Git hosts, ticketing queues, and billing systems through narrow typed interfaces.",
         },
         {
-            "act": "Part 3 · Architecture",
+            "act": "Governance & Rollout",
             "kicker": "Governance & Compliance",
             "title": "Multi-Tenant Governance & Audit Trail",
             "thesis": "Strict per-tenant isolation, fair-share request caps, and SHA-256 pinned evidence logs satisfy enterprise security and audit reviews.",
@@ -1069,30 +1069,30 @@ def build_enterprise_slides() -> list[dict[str, Any]]:
             "stat_value": "100% Replay",
             "stat_label": "Per-tenant isolation · role approvals · instant operator stop switch",
             "visual_html": _svg_governance_flow(),
-            "notes": "Highlight operational maturity: 12 clean service modules, bounded database connections, and instant per-tenant kill switches.",
+            "notes": "Highlight operational maturity: clean service boundaries, bounded database connections, and instant per-tenant kill switches.",
         },
         {
-            "act": "Part 3 · Architecture",
-            "kicker": "Open Community",
+            "act": "Governance & Rollout",
+            "kicker": "Open Verification",
             "title": "Community & Open Verification Labs",
-            "thesis": "Anyone on your security or engineering team can run all 36 zero-GPU Python labs locally to verify every claim before a pilot begins.",
+            "thesis": "Anyone on your security or engineering team can run our local verification labs to verify every claim before a pilot begins.",
             "bullets": [
-                "All 36 verification labs run deterministically on a standard laptop with zero paid GPU clusters or hidden APIs.",
-                "47 plain-language briefs document the exact cause-and-effect mechanisms across five university and lab curricula.",
+                "Every verification lab runs deterministically on a standard laptop with zero paid GPU clusters or hidden APIs.",
+                "Plain-language engineering briefs document the exact cause-and-effect mechanisms across university and lab curricula.",
                 "Teams use the open labs to train internal engineers and establish shared hiring and review standards.",
             ],
             "deep_why": "Why publish our core verification labs openly instead of keeping evaluation methods behind a closed sales wall?",
-            "stat_value": "36 Open Labs",
-            "stat_label": "Zero-GPU deterministic benchmarks anyone can reproduce locally",
+            "stat_value": "Laptop-Verifiable",
+            "stat_label": "Independent benchmarks your security team can run before a pilot",
             "visual_html": render_embedded_image_card(
                 "cs329z-compound-ai-25d.jpg",
                 "Compound AI engineering and open verification labs",
-                "Figure 7 · Open Verification Ecosystem: Reproducible Benchmarks & Shared Engineering Language",
+                "Reproducible local benchmarks give security and engineering teams a shared verification standard.",
             ),
             "notes": "Invite the audience to run the local verification suite with their own engineering teams during technical diligence.",
         },
         {
-            "act": "Part 3 · Architecture",
+            "act": "Governance & Rollout",
             "kicker": "Pilot Blueprint",
             "title": "30-Day Enterprise Pilot Blueprint",
             "thesis": "A four-week gated rollout takes one high-value workflow from read-only discovery to audited, capped production writes.",
@@ -1153,13 +1153,13 @@ def build_deck_html(
         )
         slide_sections.append(
             f"""
-            <section class="slide" data-slide-index="{idx}" data-act="{html.escape(slide['act'])}" aria-label="Slide {num:02d}: {html.escape(slide['title'])}">
+            <section class="slide" data-slide-index="{idx}" data-act="{html.escape(slide['act'])}" aria-label="{html.escape(slide['title'])}">
               <header class="slide-header">
                 <div class="slide-meta">
                   <span class="act-pill">{html.escape(slide['act'])}</span>
                   <span class="kicker-text">{html.escape(slide['kicker'])}</span>
                 </div>
-                <span class="slide-num">{num:02d} / {total:02d}</span>
+                <span class="slide-num">{num} / {total}</span>
               </header>
 
               <div class="slide-body">
@@ -1170,7 +1170,7 @@ def build_deck_html(
                     {bullets_html}
                   </ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">First-Principles Question</span>
+                    <span class="deep-why-label">Key Question</span>
                     <p>{html.escape(slide['deep_why'])}</p>
                   </div>
                 </div>
@@ -1185,7 +1185,7 @@ def build_deck_html(
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
-                <div class="notes-label">Presenter Notes · Slide {num:02d}</div>
+                <div class="notes-label">Presenter Notes</div>
                 <p>{html.escape(slide['notes'])}</p>
               </aside>
 
@@ -2384,12 +2384,12 @@ def _wp_field_icon_svg(field_num: int) -> str:
 
 
 def _svg_wp_field01_rework_savings() -> str:
-    """Field 01 inline SVG data graph: 12-turn rework savings (245k vs 37.8k = 84.6% saved)."""
+    """Chapter 1 inline SVG data graph: 12-turn rework savings (245k vs 37.8k = 84.6% saved)."""
     return """
     <figure class="wp-figure wp-data-figure">
       <div class="visual-card">
         <div class="visual-card-head">
-          <span class="visual-caption">Field 01 Data · 12-Turn Repeated Math Comparison</span>
+          <span class="visual-caption">12-Turn Repeated Math Comparison</span>
           <span class="visual-focal-pill">84.6% saved</span>
         </div>
         <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Bar chart comparing 245,000 recomputed word pieces when line 1 changes each turn against 37,800 word pieces with a frozen top, saving 84.6 percent">
@@ -2424,18 +2424,18 @@ def _svg_wp_field01_rework_savings() -> str:
           <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Keeping opening rules byte-identical preserves saved turn math instead of redoing every prior turn.</text>
         </svg>
       </div>
-      <figcaption>Graph 1 · Deterministic turn-rework math from Lab 02 (245.0k vs. 37.8k recomputed word pieces).</figcaption>
+      <figcaption>Deterministic turn-rework math: 245.0k recomputed word pieces vs. 37.8k with frozen opening rules.</figcaption>
     </figure>
     """
 
 
 def _svg_wp_field02_escape_drop() -> str:
-    """Field 02 inline SVG data graph: Hidden-command escape rate drop (38.0% -> 1.5%)."""
+    """Chapter 2 inline SVG data graph: Hidden-command escape rate drop (38.0% -> 1.5%)."""
     return """
     <figure class="wp-figure wp-data-figure">
       <div class="visual-card">
         <div class="visual-card-head">
-          <span class="visual-caption">Field 02 Data · Hidden-Command Escape Rate</span>
+          <span class="visual-caption">Hidden-Command Escape Rate</span>
           <span class="visual-focal-pill">38.0% → 1.5%</span>
         </div>
         <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Bar chart showing hidden-command escape rate dropping from 38.0 percent with text-only rules to 1.5 percent with outside locked isolation">
@@ -2470,18 +2470,18 @@ def _svg_wp_field02_escape_drop() -> str:
           <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Enforcing file, network, and key limits outside the model stream blocks attacks that written rules miss.</text>
         </svg>
       </div>
-      <figcaption>Graph 2 · Security boundary test from Labs 01 and 07 (38.0% text-only vs. 1.5% isolated sandbox).</figcaption>
+      <figcaption>Security boundary test: 38.0% escape rate with text-only rules vs. 1.5% with outside sandbox isolation.</figcaption>
     </figure>
     """
 
 
 def _svg_wp_field04_grader_audit() -> str:
-    """Field 04 inline SVG data graph: Raw accuracy vs balanced grader score (78.2% vs 0.000)."""
+    """Chapter 4 inline SVG data graph: Raw accuracy vs balanced grader score (78.2% vs 0.000)."""
     return """
     <figure class="wp-figure wp-data-figure">
       <div class="visual-card">
         <div class="visual-card-head">
-          <span class="visual-caption">Field 04 Data · Raw Pass Score vs. Balanced Grader Check</span>
+          <span class="visual-caption">Raw Pass Score vs. Balanced Grader Check</span>
           <span class="visual-focal-pill">78.2% vs. 0.000</span>
         </div>
         <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Comparison showing a rubber-stamp grader reports 78.2 percent raw accuracy while scoring 0.000 on balanced error checking">
@@ -2516,18 +2516,18 @@ def _svg_wp_field04_grader_audit() -> str:
           <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Auditing graders on planted fakes exposes blind spots before teams ship broken checks.</text>
         </svg>
       </div>
-      <figcaption>Graph 3 · Balanced grader audit from Lab 07 (78.2% raw accuracy vs. 0.000 balanced error score).</figcaption>
+      <figcaption>Balanced grader audit: 78.2% raw pass accuracy vs. 0.000 balanced error score on an always-pass grader.</figcaption>
     </figure>
     """
 
 
 def _svg_wp_field06_training_speedup() -> str:
-    """Field 06 inline SVG data graph: Training speedup 7.15x and chip use >90%."""
+    """Chapter 6 inline SVG data graph: Training speedup 7.15x and chip use >90%."""
     return """
     <figure class="wp-figure wp-data-figure">
       <div class="visual-card">
         <div class="visual-card-head">
-          <span class="visual-caption">Field 06 Data · Shared-Turn Speedup &amp; Chip Use</span>
+          <span class="visual-caption">Shared-Turn Speedup &amp; Active Chip Use</span>
           <span class="visual-focal-pill">7.15× speedup · &gt;90% chip use</span>
         </div>
         <svg viewBox="0 0 640 278" class="deck-svg" role="img" aria-label="Two-panel chart showing merging shared turns cuts training work by 7.15 times and bounded parallel queues lift chip use from 29 percent to over 90 percent">
@@ -2568,7 +2568,7 @@ def _svg_wp_field06_training_speedup() -> str:
           <text x="320" y="252" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Exact word-piece records merge shared turns while bounded queues keep training chips working.</text>
         </svg>
       </div>
-      <figcaption>Graph 4 · Training throughput math from Lab 06 (7.15× merged-turn speedup and &gt;90% active chip use).</figcaption>
+      <figcaption>Training throughput: 7.15× speedup from merged shared turns and &gt;90% active chip use via bounded queues.</figcaption>
     </figure>
     """
 
@@ -2576,81 +2576,90 @@ def _svg_wp_field06_training_speedup() -> str:
 WP_FIELD_VISUALS: tuple[dict[str, Any], ...] = (
     {
         "num": 1,
+        "heading_match": "Keeping Track of Long Conversations Without Going Broke",
         "image": "field-memory-context-25d.jpg",
-        "alt": "Field 01 illustration showing frozen opening prompt rules, tiered tool pointers, and hybrid search",
-        "caption": "Field 01 Visual Anchor · Frozen Prompt Tops, Pointer-Backed Logs & Authority-Ranked Search",
+        "alt": "Illustration showing frozen opening prompt rules, tiered tool pointers, and hybrid search",
+        "caption": "Frozen opening rules, pointer-backed tool logs, and authority-ranked hybrid search.",
         "focal_metric": "84.6% less rework",
         "focal_label": "245k → 37.8k word pieces · 30.3% → 90.0% multi-step search hit rate",
         "data_svg": _svg_wp_field01_rework_savings,
     },
     {
         "num": 2,
+        "heading_match": "Running Tools Safely Without Handing Over the Keys",
         "image": "field-security-walls-25d.jpg",
-        "alt": "Field 02 illustration showing throwaway locked sandboxes, external key gatekeepers, and exit checks",
-        "caption": "Field 02 Visual Anchor · On-Demand Tool Manuals, Locked Sandboxes & External Key Gatekeepers",
+        "alt": "Illustration showing throwaway locked sandboxes, external key gatekeepers, and exit checks",
+        "caption": "On-demand tool manuals, throwaway locked sandboxes, and outside key gatekeepers.",
         "focal_metric": "38.0% → 1.5%",
         "focal_label": "Hidden-command escape rate with outside isolation · 89.6% smaller tool input",
         "data_svg": _svg_wp_field02_escape_drop,
     },
     {
         "num": 3,
+        "heading_match": "Splitting Work Across Helpers Without Collisions",
         "image": "field-multiagent-control-25d.jpg",
-        "alt": "Field 03 illustration showing many read-only scout agents feeding one single writer with a stall counter",
-        "caption": "Field 03 Visual Anchor · Many Read-Only Scouts, One Single Writer & Separate Goal vs. Progress Lists",
+        "alt": "Illustration showing many read-only scout agents feeding one single writer with a stall counter",
+        "caption": "Many read-only scouts feeding one single writer with separate goal and progress lists.",
         "focal_metric": "15× token burn",
         "focal_label": "Avoided when replacing free-form multi-agent chat with single-writer locks",
         "data_svg": None,
     },
     {
         "num": 4,
+        "heading_match": "Grading Work Honestly Instead of Rubber-Stamping",
         "image": "plane2-harbor-evals-25d.jpg",
-        "alt": "Field 04 illustration showing locked post-run test cages and balanced grader audits",
-        "caption": "Field 04 Visual Anchor · Consecutive-Run Gates, Balanced Grader Audits & Locked Private Test Cages",
+        "alt": "Illustration showing locked post-run test cages and balanced grader audits",
+        "caption": "Consecutive-run release gates, balanced grader audits, and locked private test cages.",
         "focal_metric": "78.2% vs. 0.000",
         "focal_label": "Raw pass accuracy vs. balanced error score on a rubber-stamp grader",
         "data_svg": _svg_wp_field04_grader_audit,
     },
     {
         "num": 5,
+        "heading_match": "Breaking Out of Stuck Loops",
         "image": "field-search-compute-25d.jpg",
-        "alt": "Field 05 illustration showing step checks, fresh-context pivots, and cheap-to-expensive stage gates",
-        "caption": "Field 05 Visual Anchor · Early Step Checks, Fresh-Context Pivots & Cheap-to-Expensive Stage Gates",
+        "alt": "Illustration showing step checks, fresh-context pivots, and cheap-to-expensive stage gates",
+        "caption": "Early step checks, fresh-context pivots, and cheap-to-expensive stage gates.",
         "focal_metric": "5:1 rerun trap",
         "focal_label": "Broken by clearing anchored guesses and enforcing ordered cheap stage gates",
         "data_svg": None,
     },
     {
         "num": 6,
+        "heading_match": "Learning From Past Runs Without Breaking What Works",
         "image": "plane3-scottyrl-flywheel-25d.jpg",
-        "alt": "Field 06 illustration showing failure-trace editing, exact word-piece ID logging, and parallel training queues",
-        "caption": "Field 06 Visual Anchor · Failure-Trace Editing, Exact Word-Piece ID Logs & Bounded Parallel Queues",
+        "alt": "Illustration showing failure-trace editing, exact word-piece ID logging, and parallel training queues",
+        "caption": "Failure-trace editing, exact word-piece ID logging, and parallel training queues.",
         "focal_metric": "7.15× speedup",
         "focal_label": "Shared-turn merge gain · >90% active chip use vs. 29% lock-step waiting",
         "data_svg": _svg_wp_field06_training_speedup,
     },
     {
         "num": 7,
+        "heading_match": "Keeping Humans in Charge When Software Moves Fast",
         "image": "plane4-human-trust-25d.jpg",
-        "alt": "Field 07 illustration showing small proof-carrying review diffs, stakes routing, and replayable history",
-        "caption": "Field 07 Visual Anchor · Small Proof-Carrying Diffs, Stakes-Based Ask-vs-Act & Time-Travel Replay",
+        "alt": "Illustration showing small proof-carrying review diffs, stakes routing, and replayable history",
+        "caption": "Small proof-carrying review diffs, stakes-based approval rules, and time-travel replay.",
         "focal_metric": "31 queued diffs/day",
         "focal_label": "Review backlog avoided by shipping small scoped diffs with compact proof packets",
         "data_svg": None,
     },
     {
         "num": 8,
+        "heading_match": "Knowing What to Keep and What to Delete",
         "image": "landscape-compounding-moat-25d.jpg",
-        "alt": "Field 08 illustration showing automated patch pruning on upgrades and split prompt-reading vs writing pools",
-        "caption": "Field 08 Visual Anchor · Automated Upgrade Patch Pruning, Split Read/Write Pools & Chip Cost Envelopes",
+        "alt": "Illustration showing automated patch pruning on upgrades and split prompt-reading vs writing pools",
+        "caption": "Automated patch pruning on model upgrades, split read/write pools, and chip cost envelopes.",
         "focal_metric": "11% wasted overhead",
         "focal_label": "Removed by deleting old model workarounds on every upgrade cycle",
         "data_svg": None,
     },
     {
         "num": 9,
+        "heading_match": "Earning Trust Through Clear Handoffs",
         "image": "landscape-2030-horizon-25d.jpg",
-        "alt": "Field 09 illustration showing predictable abstention, merge-time understanding checks, and readable handoffs",
-        "caption": "Field 09 Visual Anchor · Predictable Reliability, Merge-Time Understanding Checks & Readable Handoffs",
+        "alt": "Illustration showing predictable abstention, merge-time understanding checks, and readable handoffs",
+        "caption": "Predictable reliability, merge-time understanding checks, and readable team handoffs.",
         "focal_metric": "62.3% → 95.0%",
         "focal_label": "Browser click reliability with visual + page-structure cues under layout shifts",
         "data_svg": None,
@@ -2659,16 +2668,15 @@ WP_FIELD_VISUALS: tuple[dict[str, Any], ...] = (
 
 
 def _inject_field_visual_anchors(body_html: str) -> str:
-    """Inject editorial SVG icons, 1-to-1 2.5D illustrations, and 4 inline SVG data graphs into Fields 01-09."""
-    # Overview 4-plane illustration before the Deep End-to-End Analysis section
+    """Inject editorial SVG icons, 1-to-1 2.5D illustrations, and 4 inline SVG data graphs into all 9 chapters."""
     overview_fig = _make_wp_figure(
         "big-picture-4plane-os-25d.jpg",
-        "Agent OS four connected system parts across all nine engineering fields",
-        "Overview Figure · Four Connected System Parts Organizing All Nine Engineering Fields",
+        "Four connected system layers organizing the nine engineering problems of reliable AI agents",
+        "Four connected system layers organizing the nine engineering problems of reliable AI agents.",
         extra_class="wp-overview-figure",
     )
     body_html, overview_count = re.subn(
-        r"(<h2\b[^>]*>[^<]*Deep End-to-End Analysis)",
+        r"(<h2\b[^>]*>[^<]*(?:Nine Engineering Problems|Deep End-to-End Analysis))",
         overview_fig + r"\1",
         body_html,
         count=1,
@@ -2679,6 +2687,7 @@ def _inject_field_visual_anchors(body_html: str) -> str:
     for spec in WP_FIELD_VISUALS:
         fnum = spec["num"]
         tag = f"Field {fnum:02d}"
+        heading_match = html.escape(spec["heading_match"])
         icon_html = _wp_field_icon_svg(fnum)
         fig_html = _make_wp_figure(
             spec["image"],
@@ -2689,16 +2698,12 @@ def _inject_field_visual_anchors(body_html: str) -> str:
             focal_label=spec["focal_label"],
         )
 
-        # Match <h3 ...>Field 0N: ...</h3> plus optional immediate italic subtitle <p class="wp-p"><em>...</em></p>
-        heading_re = re.compile(
-            rf'(<h3\b[^>]*class="wp-h3"[^>]*>)(?P<title>[^<]*\b{re.escape(tag)}\b[^<]*)(</h3>)'
-            rf'(\s*<p class="wp-p"><em>.*?</em></p>)?',
-            re.DOTALL,
-        )
+        matched_title_holder: list[str] = []
 
         def _replace_field_heading(match: re.Match[str]) -> str:
             open_tag = match.group(1).replace('class="wp-h3"', 'class="wp-h3 wp-field-heading"')
             title_text = match.group("title")
+            matched_title_holder.append(title_text)
             close_tag = match.group(3)
             subtitle = match.group(4) or ""
             return (
@@ -2706,26 +2711,35 @@ def _inject_field_visual_anchors(body_html: str) -> str:
                 f"{subtitle}\n{fig_html}"
             )
 
-        body_html, matched = heading_re.subn(_replace_field_heading, body_html, count=1)
+        # Try exact human chapter title first, then legacy "Field 0N" fallback
+        exact_re = re.compile(
+            rf'(<h3\b[^>]*class="wp-h3"[^>]*>)(?P<title>{re.escape(heading_match)})(</h3>)'
+            rf'(\s*<p class="wp-p"><em>[^<]*</em></p>)?',
+        )
+        body_html, matched = exact_re.subn(_replace_field_heading, body_html, count=1)
+        if not matched:
+            legacy_re = re.compile(
+                rf'(<h3\b[^>]*class="wp-h3"[^>]*>)(?P<title>[^<]*\b{re.escape(tag)}\b[^<]*)(</h3>)'
+                rf'(\s*<p class="wp-p"><em>[^<]*</em></p>)?',
+            )
+            body_html, matched = legacy_re.subn(_replace_field_heading, body_html, count=1)
 
-        # Weave inline SVG data graph inside Fields 01, 02, 04, and 06 right before "4. What Still Breaks Today"
-        # (immediately after "3. Today's Leading Solutions" so the graph sits directly beside the measured proof)
+        # Weave inline SVG data graph inside Chapters 1, 2, 4, and 6 right before "What Still Breaks"
         data_svg_fn = spec["data_svg"]
-        if matched and data_svg_fn is not None:
+        if matched and data_svg_fn is not None and matched_title_holder:
             graph_html = data_svg_fn()
-            # Find the span of this Field section up to the next Field heading or next h2
-            start_m = re.search(rf'class="wp-h3 wp-field-heading"[^>]*>.*?\b{re.escape(tag)}\b', body_html, re.DOTALL)
-            if start_m:
-                sec_start = start_m.start()
-                next_sec_m = re.search(r"<h[23]\b", body_html[start_m.end():])
-                sec_end = start_m.end() + next_sec_m.start() if next_sec_m else len(body_html)
+            marker = f'<span class="wp-field-title-text">{matched_title_holder[0]}</span></h3>'
+            marker_pos = body_html.find(marker)
+            if marker_pos != -1:
+                sec_start = marker_pos + len(marker)
+                next_sec_m = re.search(r"<h[23]\b", body_html[sec_start:])
+                sec_end = sec_start + next_sec_m.start() if next_sec_m else len(body_html)
                 section_chunk = body_html[sec_start:sec_end]
-                target_h4 = re.search(r"<h4\b[^>]*>[^<]*4\.\s*What Still Breaks", section_chunk)
+                target_h4 = re.search(r"<h4\b[^>]*>[^<]*(?:4\.\s*)?What Still Breaks", section_chunk)
                 if target_h4:
                     insert_at = sec_start + target_h4.start()
                     body_html = body_html[:insert_at] + "\n" + graph_html + "\n" + body_html[insert_at:]
                 else:
-                    # Fallback: place right after the Field's 2.5D figure
                     fig_end = section_chunk.find("</figure>")
                     if fig_end != -1:
                         insert_at = sec_start + fig_end + len("</figure>")
@@ -2737,19 +2751,22 @@ def _inject_field_visual_anchors(body_html: str) -> str:
 def build_whitepaper_html(md_text: str, source_label: str) -> str:
     body_html, toc, doc_title = parse_markdown_to_html(md_text)
 
-    # Inject bespoke per-field SVG icons, 1-to-1 2.5D illustrations (Fields 01-09),
-    # and 4 handcrafted inline SVG data graphs (Fields 01, 02, 04, 06)
+    # Inject bespoke per-chapter SVG icons, 1-to-1 2.5D illustrations (all 9 chapters),
+    # and 4 handcrafted inline SVG data graphs (Chapters 1, 2, 4, 6)
     body_html = _inject_field_visual_anchors(body_html)
 
-    # Inject flagship 9-fields SVG summary grid before Cross-Field Synthesis
+    # Inject flagship 9-area SVG summary grid before the closing commercial synthesis section
     nine_fig = (
         '<figure class="wp-figure wp-chart-figure">'
         + _svg_nine_fields_grid()
-        + "<figcaption>Summary Map · All nine engineering fields mapped to their mechanism and root hard limit.</figcaption>"
+        + "<figcaption>All nine engineering problems mapped to their core mechanism and underlying limit.</figcaption>"
         + "</figure>\n"
     )
     body_html, injected = re.subn(
-        r"(<h2\b[^>]*>[^<]*(?:Cross-Field|3\.))", nine_fig + r"\1", body_html, count=1
+        r"(<h2\b[^>]*>[^<]*(?:Where Lasting Businesses Compound|Cross-Field|3\.))",
+        nine_fig + r"\1",
+        body_html,
+        count=1,
     )
     if injected == 0:
         body_html += "\n" + nine_fig
@@ -2762,19 +2779,21 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
         for term, defn in PLAIN_ENGLISH_GLOSSARY
     )
     glossary_section = (
-        '<section class="start-here-card" id="plain-english-glossary" aria-label="8-Term Plain-English Glossary">\n'
+        '<section class="start-here-card" id="plain-english-glossary" aria-label="Eight Plain-English Terms">\n'
         '<div class="start-here-kicker">No AI Background Needed</div>\n'
-        '<h2 class="wp-h2">8-Term Plain-English Glossary</h2>\n'
+        '<h2 class="wp-h2">Eight Plain-English Terms</h2>\n'
         f'<dl class="wp-glossary-grid">{glossary_cards}</dl>\n'
         "</section>\n"
     )
 
-    has_glossary_toc = any("glossary" in item["id"] for item in toc)
+    has_glossary_toc = any(
+        "glossary" in item["id"] or "plain-english" in item["id"] for item in toc
+    )
     if has_glossary_toc:
         full_toc = toc
     else:
         full_toc = [
-            {"level": 2, "id": "plain-english-glossary", "label": "8-Term Plain-English Glossary"}
+            {"level": 2, "id": "plain-english-glossary", "label": "Eight Plain-English Terms"}
         ] + toc
 
     toc_items = "".join(
@@ -3306,11 +3325,11 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
   <header class="wp-topbar" role="banner">
     <div class="topbar-left">
       <span class="topbar-badge">AGENT OS</span>
-      <span>All 9 Engineering Fields · Technical Whitepaper</span>
+      <span>Reliable AI Agents · Technical Whitepaper</span>
     </div>
     <div class="topbar-actions">
-      <a class="top-btn" href="agent-os-investor-deck.html">Investor Deck (12 Slides)</a>
-      <a class="top-btn" href="agent-os-enterprise-deck.html">Enterprise Deck (10 Slides)</a>
+      <a class="top-btn" href="agent-os-investor-deck.html">Investor Deck</a>
+      <a class="top-btn" href="agent-os-enterprise-deck.html">Enterprise Deck</a>
       <button type="button" class="top-btn top-btn-primary" id="btn-print-wp">Print / Save as PDF</button>
     </div>
   </header>
@@ -3325,12 +3344,12 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
 
     <article class="wp-article">
       <header class="wp-masthead">
-        <div class="masthead-kicker">Agent OS Platform · First-Principles Technical Whitepaper</div>
+        <div class="masthead-kicker">Agent OS · Technical Whitepaper</div>
         <h1 class="masthead-title">{html.escape(doc_title)}</h1>
         <div class="masthead-meta">
-          <span><strong>Source:</strong> <code>{html.escape(source_label)}</code></span>
-          <span><strong>Source Fingerprint:</strong> <code>{source_sha}…</code></span>
-          <span><strong>Mode:</strong> Offline-Ready &amp; Print-Friendly</span>
+          <span><strong>Edition:</strong> 2026–2030 Technical Report</span>
+          <span><strong>Audience:</strong> Engineering, Security &amp; Product Leaders</span>
+          <span><strong>Format:</strong> Offline-Ready &amp; Print-Friendly</span>
         </div>
       </header>
 
@@ -3338,8 +3357,8 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       {body_html}
 
       <footer class="wp-footer">
-        <span>Agent OS Platform · All 9 Engineering Fields Whitepaper</span>
-        <span>Pinned source <code>{source_sha}</code> · Self-contained offline export</span>
+        <span>Agent OS · Reliable AI Agents Whitepaper</span>
+        <span>Self-contained offline edition</span>
       </footer>
     </article>
   </div>

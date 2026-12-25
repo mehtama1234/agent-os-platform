@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>From Prompts to Proof-Carrying Agent Systems — CMU 11-768 Conference Deck</title>
-  <meta name="description" content="Zero-Assumption Plain-English First Principles for Reliable AI Agents (CMU 11-768 &amp; 2026 Frontier)">
+  <meta name="description" content="A Plain-English Guide to Building Reliable AI Agents (CMU 11-768)">
   <style>
     :root {
       --cream: #FAF6F0;
@@ -872,8 +872,8 @@
       <span>From Prompts to Proof-Carrying Agent Systems</span>
     </div>
 
-    <nav class="act-nav" aria-label="Act navigation">
-      <button type="button" class="act-btn" data-act="Act I · The Big Picture" data-jump="0" title="Jump to Act I · The Big Picture">Act I</button><button type="button" class="act-btn" data-act="Act II · Six Hard Limits" data-jump="3" title="Jump to Act II · Six Hard Limits">Act II</button><button type="button" class="act-btn" data-act="Act III · Four-Part Agent System" data-jump="4" title="Jump to Act III · Four-Part Agent System">Act III</button><button type="button" class="act-btn" data-act="Act IV · Breadth, Depth &amp; Code Proofs" data-jump="12" title="Jump to Act IV · Breadth, Depth &amp; Code Proofs">Act IV</button><button type="button" class="act-btn" data-act="Act V · Permanent Strategy &amp; Takeaways" data-jump="14" title="Jump to Act V · Permanent Strategy &amp; Takeaways">Act V</button>
+    <nav class="act-nav" aria-label="Section navigation">
+      <button type="button" class="act-btn" data-act="The Core Shift" data-jump="0" title="Jump to The Core Shift">The Core Shift</button><button type="button" class="act-btn" data-act="Why Agents Break" data-jump="3" title="Jump to Why Agents Break">Why Agents Break</button><button type="button" class="act-btn" data-act="Safe Execution" data-jump="4" title="Jump to Safe Execution">Safe Execution</button><button type="button" class="act-btn" data-act="Honest Grading" data-jump="6" title="Jump to Honest Grading">Honest Grading</button><button type="button" class="act-btn" data-act="Learning From Runs" data-jump="8" title="Jump to Learning From Runs">Learning From Runs</button><button type="button" class="act-btn" data-act="Keeping Humans in Charge" data-jump="10" title="Jump to Keeping Humans in Charge">Keeping Humans in Charge</button><button type="button" class="act-btn" data-act="Field Map &amp; Proofs" data-jump="12" title="Jump to Field Map &amp; Proofs">Field Map &amp; Proofs</button><button type="button" class="act-btn" data-act="What Lasts" data-jump="14" title="Jump to What Lasts">What Lasts</button>
     </nav>
 
     <div class="controls-group">
@@ -893,11 +893,11 @@
 
   <main class="deck-stage" id="deck-stage">
     
-            <section class="slide is-active" data-index="0" data-slide="1" data-act="Act I · The Big Picture" aria-label="Slide 1 of 16: From Prompts to Proof-Carrying Agent Systems">
+            <section class="slide is-active" data-index="0" data-slide="1" data-act="The Core Shift" aria-label="Slide 1 of 16: From Prompts to Proof-Carrying Agent Systems">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act I · The Big Picture</span>
-                  <span class="kicker-text">Keynote Opening · No AI Background Needed</span>
+                  <span class="act-pill">The Core Shift</span>
+                  <span class="kicker-text">Opening · No AI Background Needed</span>
                 </div>
                 <div class="slide-num">01 / 16</div>
               </header>
@@ -906,25 +906,25 @@
                 <div class="slide-copy">
                   <h1 class="slide-title">From Prompts to Proof-Carrying Agent Systems</h1>
                   <p class="slide-thesis">Dependable AI agents are not giant instruction files. They are four-part software systems built around six hard limits from compute time, probability, and human attention.</p>
-                  <ul class="slide-bullets"><li>An AI text model reads text split into small word pieces and predicts the next piece. An agent puts that model in a repeating loop: read state, call a tool, check the output, and repeat.</li><li>Single-reply demos hide three production failures: redoing the same math every turn, multiplying step errors, and burying human reviewers.</li><li>Reliable systems split the job into four clear parts: Execution, Verification, Learning Loop, and Human Control.</li></ul>
+                  <ul class="slide-bullets"><li>An AI text model reads text split into small word pieces and predicts the next piece. An agent puts that model in a repeating loop: read state, call a tool, check the output, and repeat.</li><li>Single-reply demos hide three production failures: redoing the same math every turn, multiplying step errors, and burying human reviewers.</li><li>Reliable systems split the job into four clear layers: Safe Execution, Honest Grading, Learning From Runs, and Keeping Humans in Charge.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why do teams that treat AI agents as instruction-writing exercises stall the moment real tools and multi-step jobs enter production?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">4 Parts · 6 Limits</div>
-                    <div class="stat-label">Proof-Carrying Agent System</div>
+                    <div class="stat-value">4 Core Layers</div>
+                    <div class="stat-label">Execution, Grading, Learning, and Human Control</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="From Prompts to Proof-Carrying Agent Systems" loading="eager"><div class="visual-caption">Keynote Opening · No AI Background Needed</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="From Prompts to Proof-Carrying Agent Systems" loading="eager"><div class="visual-caption">Opening · No AI Background Needed</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 01</div>
-                <p>Start from zero assumptions: explain that an AI text model only predicts the next word piece from input text, while an agent wraps it in normal software that runs tools and checks results in a loop. Walk through the four-part diagram before showing why each part fails.</p>
+                <p>Start from zero assumptions: explain that an AI text model only predicts the next word piece from input text, while an agent wraps it in normal software that runs tools and checks results in a loop. Walk through the four-layer diagram before showing why each layer fails.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -934,10 +934,10 @@
             </section>
             
 
-            <section class="slide" data-index="1" data-slide="2" data-act="Act I · The Big Picture" aria-label="Slide 2 of 16: Working Once in Five Tries Is Not Reliability">
+            <section class="slide" data-index="1" data-slide="2" data-act="The Core Shift" aria-label="Slide 2 of 16: Working Once in Five Tries Is Not Reliability">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act I · The Big Picture</span>
+                  <span class="act-pill">The Core Shift</span>
                   <span class="kicker-text">Why Demos Mislead</span>
                 </div>
                 <div class="slide-num">02 / 16</div>
@@ -949,7 +949,7 @@
                   <p class="slide-thesis">A demo checks whether at least one try worked. Production requires every step in a row to succeed without breaking.</p>
                   <ul class="slide-bullets"><li>Suppose an agent succeeds 7 out of 10 times on one step (70%). Across 5 tries, getting at least one win happens 99.8% of the time.</li><li>Now chain 5 steps in a row where every step must hold. Success drops to 0.70^5 = 16.8%, so 83.2% of jobs fail.</li><li>Because independent step chances multiply, promote agents on 5-in-a-row stability, never on a single lucky try.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why can an agent succeed 99.8% of the time with five retries during testing and still fail 83.2% of five-step production jobs?</p>
                   </div>
                 </div>
@@ -957,7 +957,7 @@
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">99.8% vs. 16.8%</div>
-                    <div class="stat-label">1-of-5 Wins vs. 5-in-a-Row Reliability (70%/step)</div>
+                    <div class="stat-label">1-of-5 Lucky Win vs. 5 Steps in a Row (70%/step)</div>
                   </div>
                   
     <div class="visual-card">
@@ -1050,34 +1050,34 @@
             </section>
             
 
-            <section class="slide" data-index="2" data-slide="3" data-act="Act I · The Big Picture" aria-label="Slide 3 of 16: Ask Why Five Times: Fix Surrounding Software Before Retraining">
+            <section class="slide" data-index="2" data-slide="3" data-act="The Core Shift" aria-label="Slide 3 of 16: Fix the Surrounding Software Before Retraining the Model">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act I · The Big Picture</span>
-                  <span class="kicker-text">First-Principles Method · Surrounding Code vs. Model Numbers</span>
+                  <span class="act-pill">The Core Shift</span>
+                  <span class="kicker-text">Surrounding Software vs. Model Numbers</span>
                 </div>
                 <div class="slide-num">03 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Ask Why Five Times: Fix Surrounding Software Before Retraining</h1>
+                  <h1 class="slide-title">Fix the Surrounding Software Before Retraining the Model</h1>
                   <p class="slide-thesis">Tracing a failure down five causal steps shows whether to fix the surrounding software code or update the saved numbers inside the AI model.</p>
                   <ul class="slide-bullets"><li>Saying &#x27;the model guessed wrong&#x27; hides concrete bugs in tool inputs, input layout, or broken automated checkers.</li><li>Surrounding software fixes ship in hours and enforce hard walls—like file checks or blocked network calls—that the saved numbers inside a model can never guarantee.</li><li>Update the model&#x27;s saved numbers only after the surrounding software logs clean, verified runs, and delete old instruction patches whenever a stronger base model arrives.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why should teams fix recurring agent failures in the surrounding software first instead of jumping straight to retraining the AI model?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">5 Steps → 1 Limit</div>
-                    <div class="stat-label">Root-Cause Diagnosis Before Training</div>
+                    <div class="stat-value">Code First, Train Second</div>
+                    <div class="stat-label">Trace Every Failure to Its Root Limit</div>
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">Ask Why Five Times: Step-by-Step Causal Flow to a Hard Limit</div>
+      <div class="visual-caption">Tracing Failures to Their Root Limit</div>
       <svg viewBox="0 0 520 338" class="deck-svg" role="img" aria-label="Five-step causal flow from What Changed down to a Root Physical or Human Limit">
         <rect x="0" y="0" width="520" height="338" rx="10" fill="#FFFDF9"/>
         <rect x="18" y="14" width="484" height="40" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/><rect x="26" y="24" width="54" height="20" rx="4" fill="#2A211C"/><text x="53" y="37.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Step 1</text><text x="92" y="31" font-size="11.2" font-weight="700" fill="#2A211C">What Changed</text><text x="92" y="46" font-size="9.6" fill="#5A4D44">Pin the exact tool input, rule line, checker, or training edit.</text><line x1="260" y1="55" x2="260" y2="64" stroke="#B84A27" stroke-width="1.8"/><polyline points="255,60 260,65 265,60" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="66" width="484" height="40" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/><rect x="26" y="76" width="54" height="20" rx="4" fill="#2A211C"/><text x="53" y="89.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Step 2</text><text x="92" y="83" font-size="11.2" font-weight="700" fill="#2A211C">Direct Mechanism</text><text x="92" y="98" font-size="9.6" fill="#5A4D44">Trace the immediate software, math, or timing cause in plain words.</text><line x1="260" y1="107" x2="260" y2="116" stroke="#B84A27" stroke-width="1.8"/><polyline points="255,112 260,117 265,112" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="118" width="484" height="40" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/><rect x="26" y="128" width="54" height="20" rx="4" fill="#2A211C"/><text x="53" y="141.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Step 3</text><text x="92" y="135" font-size="11.2" font-weight="700" fill="#2A211C">System Bottleneck</text><text x="92" y="150" font-size="9.6" fill="#5A4D44">Show why the change moves cost, errors, or waiting time.</text><line x1="260" y1="159" x2="260" y2="168" stroke="#B84A27" stroke-width="1.8"/><polyline points="255,164 260,169 265,164" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="170" width="484" height="40" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/><rect x="26" y="180" width="54" height="20" rx="4" fill="#2A211C"/><text x="53" y="193.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Step 4</text><text x="92" y="187" font-size="11.2" font-weight="700" fill="#2A211C">Everyday Picture</text><text x="92" y="202" font-size="9.6" fill="#5A4D44">Verify the mechanism is clear before adding technical labels.</text><line x1="260" y1="211" x2="260" y2="220" stroke="#B84A27" stroke-width="1.8"/><polyline points="255,216 260,221 265,216" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="222" width="484" height="40" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/><rect x="26" y="232" width="54" height="20" rx="4" fill="#2A211C"/><text x="53" y="245.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Step 5</text><text x="92" y="239" font-size="11.2" font-weight="700" fill="#2A211C">Disproof Test</text><text x="92" y="254" font-size="9.6" fill="#5A4D44">Name the exact measurement that would prove the diagnosis wrong.</text><line x1="260" y1="263" x2="260" y2="272" stroke="#B84A27" stroke-width="1.8"/><polyline points="255,268 260,273 265,268" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="274" width="484" height="50" rx="9" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.8"/><rect x="26" y="287" width="74" height="24" rx="5" fill="#B84A27"/><text x="63" y="302.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Hard Limit</text><text x="112" y="294" font-size="11.5" font-weight="700" fill="#B84A27">Root Physical or Human Limit</text><text x="112" y="310" font-size="8.3" fill="#2A211C">Rework &amp; Waiting · No Hard Wall · Bad Grader · Missing Facts · Narrow Tries · Late Signal</text>
@@ -1099,11 +1099,11 @@
             </section>
             
 
-            <section class="slide" data-index="3" data-slide="4" data-act="Act II · Six Hard Limits" aria-label="Slide 4 of 16: Six Hard Limits Behind Every Agent Failure">
+            <section class="slide" data-index="3" data-slide="4" data-act="Why Agents Break" aria-label="Slide 4 of 16: Six Hard Limits Behind Every Agent Failure">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act II · Six Hard Limits</span>
-                  <span class="kicker-text">Root-Cause Map</span>
+                  <span class="act-pill">Why Agents Break</span>
+                  <span class="kicker-text">Six Hard Limits</span>
                 </div>
                 <div class="slide-num">04 / 16</div>
               </header>
@@ -1114,15 +1114,15 @@
                   <p class="slide-thesis">Every recurring agent failure bottoms out in one of six limits from compute time, memory, probability, counting, or human attention.</p>
                   <ul class="slide-bullets"><li>Rework &amp; Waiting and No Hard Wall: redoing turn math, waiting on slow workers, mixed rule/data text streams, and changing word splits when converting text.</li><li>Bad Grader Score and Narrow Tries: lazy rubber-stamp graders, false-pass ceilings, and retrying one broken guess five times.</li><li>Missing Facts and Late Signal: parallel writers clashing on shared files, unreadable agent shorthand, late pass/fail scores, and human review backlogs.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why does no larger AI model repeal these six limits, even as single-turn coding and math scores keep climbing?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">6 Limits · 23 Lectures</div>
-                    <div class="stat-label">CMU 11-768 Root-Cause Map</div>
+                    <div class="stat-value">6 Hard Limits</div>
+                    <div class="stat-label">Verified Across 23 CMU 11-768 Lectures</div>
                   </div>
                   
     <div class="visual-card">
@@ -1149,11 +1149,11 @@
             </section>
             
 
-            <section class="slide" data-index="4" data-slide="5" data-act="Act III · Four-Part Agent System" aria-label="Slide 5 of 16: Load Tool Manuals on Demand &amp; Enforce Safety Outside the Text">
+            <section class="slide" data-index="4" data-slide="5" data-act="Safe Execution" aria-label="Slide 5 of 16: Load Tool Manuals on Demand &amp; Enforce Safety Outside the Text">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 1 · Execution &amp; Hard Isolation</span>
+                  <span class="act-pill">Safe Execution</span>
+                  <span class="kicker-text">Tool Manuals &amp; Hard Isolation</span>
                 </div>
                 <div class="slide-num">05 / 16</div>
               </header>
@@ -1164,7 +1164,7 @@
                   <p class="slide-thesis">Written rules cannot stop hostile data from hijacking tool calls, and dumping 20 manuals into turn 1 wastes work and weakens focus.</p>
                   <ul class="slide-bullets"><li>Keep only short titles in turn 1 and load full manuals only when needed, cutting 20-manual context window size by 89.6% (lab03).</li><li>Test every added manual on real tasks: CMU 11-768 Lecture 4 (SkillsBench) found added manual text hurt solve rates on 13 of 87 tasks.</li><li>Text-format rules stop syntax crashes, never attacks. Running tools in a throwaway sandbox with a narrow key gatekeeper cuts attack escapes from 38.0% to 1.5%.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why do strict text-format rules and polite system warnings fail against hostile instructions hidden inside webpages or files?</p>
                   </div>
                 </div>
@@ -1172,9 +1172,9 @@
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">38.0% → 1.5%</div>
-                    <div class="stat-label">Attack Escape Drop With Sandbox Isolation</div>
+                    <div class="stat-label">Attack Escapes Cut by Sandbox Isolation</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane1-harness-sandbox-25d.jpg" alt="Load Tool Manuals on Demand &amp; Enforce Safety Outside the Text" loading="eager"><div class="visual-caption">Part 1 · Execution &amp; Hard Isolation</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane1-harness-sandbox-25d.jpg" alt="Load Tool Manuals on Demand &amp; Enforce Safety Outside the Text" loading="eager"><div class="visual-caption">Tool Manuals &amp; Hard Isolation</div></div>
                 </div>
               </div>
 
@@ -1190,11 +1190,11 @@
             </section>
             
 
-            <section class="slide" data-index="5" data-slide="6" data-act="Act III · Four-Part Agent System" aria-label="Slide 6 of 16: Never Change the Top of the Context Window">
+            <section class="slide" data-index="5" data-slide="6" data-act="Safe Execution" aria-label="Slide 6 of 16: Never Change the Top of the Context Window">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 1 · Saved Turn Math &amp; Compute Cost</span>
+                  <span class="act-pill">Safe Execution</span>
+                  <span class="kicker-text">Saved Turn Math &amp; Compute Cost</span>
                 </div>
                 <div class="slide-num">06 / 16</div>
               </header>
@@ -1205,15 +1205,15 @@
                   <p class="slide-thesis">The computer saves its math for every word piece from line 1 onward. Changing one number near the top forces it to redo all math after it.</p>
                   <ul class="slide-bullets"><li>Every new turn replays the entire conversation from line 1. Putting clocks, counters, and live tool outputs only at the bottom keeps saved math valid.</li><li>In labs/lab02, freezing line 1 onward cuts a multi-turn run from 245k recomputed word pieces to 37.8k—84.6% saved work (over 6× cheaper).</li><li>When runs grow too long (6,000 word pieces in Assignment 1), shorten older middle turns while keeping the top rules exact and unchanged.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why does updating one timestamp or step counter near line 1 multiply compute work by more than 6× across a 30-turn run?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">84.6% Saved Work</div>
-                    <div class="stat-label">245k Broken-Top vs. 37.8k Frozen-Top Word Pieces</div>
+                    <div class="stat-value">84.6% Less Rework</div>
+                    <div class="stat-label">37.8k Frozen-Top vs. 245k Broken-Top Word Pieces</div>
                   </div>
                   
     <div class="visual-card">
@@ -1260,7 +1260,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 06</div>
-                <p>Walk through the two curves on the chart: rapidly rising rework when line 1 changes versus flat reuse when the top stays frozen. This is Permanent Law #1—it comes directly from how computer memory and model math work, not model quality.</p>
+                <p>Walk through the two curves on the chart: rapidly rising rework when line 1 changes versus flat reuse when the top stays frozen. This is Permanent Rule #1—it comes directly from how computer memory and model math work, not model quality.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1270,11 +1270,11 @@
             </section>
             
 
-            <section class="slide" data-index="6" data-slide="7" data-act="Act III · Four-Part Agent System" aria-label="Slide 7 of 16: Isolate Grading Sandboxes &amp; Attack Your Own Checker With Cheats">
+            <section class="slide" data-index="6" data-slide="7" data-act="Honest Grading" aria-label="Slide 7 of 16: Isolate Grading Sandboxes &amp; Attack Your Own Checker With Cheats">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 2 · Verification &amp; Cheat Testing</span>
+                  <span class="act-pill">Honest Grading</span>
+                  <span class="kicker-text">Isolated Checks &amp; Cheat Testing</span>
                 </div>
                 <div class="slide-num">07 / 16</div>
               </header>
@@ -1285,7 +1285,7 @@
                   <p class="slide-thesis">Every automated checker is code with blind spots. Run checks in locked sandboxes and test the checker itself with deliberate fakes.</p>
                   <ul class="slide-bullets"><li>Isolated grading sandboxes keep test scripts unreachable during the run, checking exact output files and computed numbers directly.</li><li>Before testing any agent, run a known-good reference script and prove it scores 1.0.</li><li>Inject deliberate fakes (forged charts, hardcoded numbers, unreadable plots, wrong totals) to prove both halves: a caught cheat scoring 0.0 and a broken output still slipping past at 1.0.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why do public coding and chart tests stop measuring real skill the moment agents can inspect grading files or exploit checker shortcuts?</p>
                   </div>
                 </div>
@@ -1293,9 +1293,9 @@
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">Ref 1.0 · Cheat 0.0</div>
-                    <div class="stat-label">Isolated Grading Sandbox Rule</div>
+                    <div class="stat-label">Isolated Grading Sandbox Standard</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Isolate Grading Sandboxes &amp; Attack Your Own Checker With Cheats" loading="eager"><div class="visual-caption">Part 2 · Verification &amp; Cheat Testing</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane2-harbor-evals-25d.jpg" alt="Isolate Grading Sandboxes &amp; Attack Your Own Checker With Cheats" loading="eager"><div class="visual-caption">Isolated Checks &amp; Cheat Testing</div></div>
                 </div>
               </div>
 
@@ -1311,11 +1311,11 @@
             </section>
             
 
-            <section class="slide" data-index="7" data-slide="8" data-act="Act III · Four-Part Agent System" aria-label="Slide 8 of 16: Check Both False Passes and False Fails">
+            <section class="slide" data-index="7" data-slide="8" data-act="Honest Grading" aria-label="Slide 8 of 16: Check Both False Passes and False Fails">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 2 · Balanced Grader Audits</span>
+                  <span class="act-pill">Honest Grading</span>
+                  <span class="kicker-text">Balanced Grader Audits</span>
                 </div>
                 <div class="slide-num">08 / 16</div>
               </header>
@@ -1326,7 +1326,7 @@
                   <p class="slide-thesis">If 80% of answers are good, a lazy automated checker that stamps &#x27;pass&#x27; on everything gets 80% plain accuracy while missing every single bug.</p>
                   <ul class="slide-bullets"><li>In labs/lab07, a blind rubber-stamp grader scores 78.2% fake accuracy while earning 0.000 on a balanced score that checks both false passes and false fails.</li><li>Assignment 2 audits an image-and-text AI grader strictly by balanced error checking across unseen, harder chart runs.</li><li>In labs/lab08 (Lecture 20), 64 tries contain a right answer 100% of the time, yet a 15% false-pass grader caps picked accuracy at 60%.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why does generating 64 candidate answers still hit a 60% ceiling whenever your automated checker has a 15% false-pass rate?</p>
                   </div>
                 </div>
@@ -1334,7 +1334,7 @@
                 <div class="slide-visual-col">
                   <div class="stat-banner">
                     <div class="stat-value">78.2% vs. 0.000</div>
-                    <div class="stat-label">Fake Accuracy vs. Balanced Score (60% Ceiling)</div>
+                    <div class="stat-label">Raw Accuracy vs. Balanced Score (60% Retry Cap)</div>
                   </div>
                   
     <div class="visual-card">
@@ -1396,11 +1396,11 @@
             </section>
             
 
-            <section class="slide" data-index="8" data-slide="9" data-act="Act III · Four-Part Agent System" aria-label="Slide 9 of 16: Save Exact ID Numbers, Not Plain Text, &amp; Edit Logs First">
+            <section class="slide" data-index="8" data-slide="9" data-act="Learning From Runs" aria-label="Slide 9 of 16: Save Exact ID Numbers, Not Plain Text, &amp; Edit Logs First">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 3 · Learning Loop &amp; Exact Word-Piece IDs</span>
+                  <span class="act-pill">Learning From Runs</span>
+                  <span class="kicker-text">Exact Word-Piece IDs &amp; Log Edits</span>
                 </div>
                 <div class="slide-num">09 / 16</div>
               </header>
@@ -1411,17 +1411,17 @@
                   <p class="slide-thesis">Turning model word-piece ID numbers into text and back splits words differently, so the training loop grades a different action than the model took.</p>
                   <ul class="slide-bullets"><li>Text conversion is not reversible: saving plain chat text and re-splitting it during training shifts word boundaries and corrupts the math step that updates the model.</li><li>Passing exact word-piece ID numbers and choice odds straight to the trainer and merging shared starting turns cuts repeated training work by 7.15× (lab06).</li><li>Before spending chip hours on single pass/fail score training, reading failure logs and rewriting broken steps directly needs 16× fewer tries.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why does converting model outputs to plain text and re-splitting them before training silently corrupt the model&#x27;s updated numbers?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">7.15× · 16×</div>
-                    <div class="stat-label">Less Repeated Training Work · Fewer Log-Edit Tries</div>
+                    <div class="stat-value">7.15× Less Rework</div>
+                    <div class="stat-label">Exact-ID Merging · 16× Fewer Tries via Log Edits</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane3-scottyrl-flywheel-25d.jpg" alt="Save Exact ID Numbers, Not Plain Text, &amp; Edit Logs First" loading="eager"><div class="visual-caption">Part 3 · Learning Loop &amp; Exact Word-Piece IDs</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane3-scottyrl-flywheel-25d.jpg" alt="Save Exact ID Numbers, Not Plain Text, &amp; Edit Logs First" loading="eager"><div class="visual-caption">Exact Word-Piece IDs &amp; Log Edits</div></div>
                 </div>
               </div>
 
@@ -1437,11 +1437,11 @@
             </section>
             
 
-            <section class="slide" data-index="9" data-slide="10" data-act="Act III · Four-Part Agent System" aria-label="Slide 10 of 16: Stop Waiting on Slow Workers &amp; Break the 5× Rerun Trap">
+            <section class="slide" data-index="9" data-slide="10" data-act="Learning From Runs" aria-label="Slide 10 of 16: Stop Waiting on Slow Workers &amp; Break the 5× Rerun Trap">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 3 · Non-Blocking Workers &amp; Breaking Stuck Retries</span>
+                  <span class="act-pill">Learning From Runs</span>
+                  <span class="kicker-text">Non-Blocking Workers &amp; Breaking Stuck Retries</span>
                 </div>
                 <div class="slide-num">10 / 16</div>
               </header>
@@ -1452,14 +1452,14 @@
                   <p class="slide-thesis">Making fast machines sit idle for one slow task wastes 70% of compute time, while keeping a broken first guess in the context window traps retries.</p>
                   <ul class="slide-bullets"><li>Subtracting the group average score across 2 or 8 tries (instead of 1) removes task-difficulty noise on pass/fail runs.</li><li>A size-limited worker waiting line (bounded queue) lifts machine use from 29% to &gt;90%, while capping model version age (&lt;= 4 updates) and re-weighting older runs prevents drift.</li><li>During live runs, the Anti-Rerun Pivot Guard (ADR-265) clears repeated failed tries and forces a fresh start on a distinct approach.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why do wait-for-all training loops leave ~70% of machines idle, and why does training on very old practice runs destabilize model updates?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">29% → &gt;90% Use</div>
+                    <div class="stat-value">29% → &gt;90% Active</div>
                     <div class="stat-label">Non-Blocking Queue With Capped Version Age</div>
                   </div>
                   
@@ -1468,7 +1468,7 @@
       <svg viewBox="0 0 520 310" class="deck-svg" role="img" aria-label="Machine usage comparison 29 percent waiting on slow tasks versus over 90 percent overlapping work, plus stability indicator">
         <rect x="0" y="0" width="520" height="310" rx="10" fill="#FFFDF9"/>
 
-        <!-- Section 1: Machine Usage -->
+        <!-- Machine Usage -->
         <text x="26" y="26" font-size="12" font-weight="700" fill="#2A211C">Machine Usage During Multi-Step Training</text>
 
         <!-- Subtle vertical percentage gridlines (x=26..486, width=460) -->
@@ -1497,7 +1497,7 @@
         <text x="371" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">75%</text>
         <text x="486" y="186" text-anchor="end" font-size="9.5" fill="#5A4D44">100%</text>
 
-        <!-- Section 2: Stability Indicator -->
+        <!-- Stability Indicator -->
         <line x1="26" y1="198" x2="494" y2="198" stroke="#E5D9C7" stroke-width="1"/>
         <text x="26" y="216" font-size="11" font-weight="700" fill="#2A211C">Stability Indicator: How Older Tries Affect Model Updates</text>
 
@@ -1530,11 +1530,11 @@
             </section>
             
 
-            <section class="slide" data-index="10" data-slide="11" data-act="Act III · Four-Part Agent System" aria-label="Slide 11 of 16: Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt">
+            <section class="slide" data-index="10" data-slide="11" data-act="Keeping Humans in Charge" aria-label="Slide 11 of 16: Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 4 · Human Review &amp; Understanding</span>
+                  <span class="act-pill">Keeping Humans in Charge</span>
+                  <span class="kicker-text">Human Review &amp; Understanding</span>
                 </div>
                 <div class="slide-num">11 / 16</div>
               </header>
@@ -1545,7 +1545,7 @@
                   <p class="slide-thesis">Generating code takes seconds while human review takes an hour. Full one-shot handoffs speed up one ticket while hollowing out team knowledge.</p>
                   <ul class="slide-bullets"><li>In labs/lab08, raising agent output to 40 large review diffs per day leaves 31 proposed code changes per day sitting unreviewed.</li><li>Valerie Chen&#x27;s Lecture 19 ((Im)Paired Programming, arXiv:2607.26375) shows closing a ticket without human mental engagement creates comprehension debt.</li><li>Weigh stakes and uncertainty across three actions (act silently, ask the human, or stop), and attach small review diffs, check outputs, and replay logs.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why can handing entire coding tickets to an agent speed up today&#x27;s code release while slowing down a team&#x27;s ability to debug next month&#x27;s outage?</p>
                   </div>
                 </div>
@@ -1555,7 +1555,7 @@
                     <div class="stat-value">40 Diffs → 31 Backlog</div>
                     <div class="stat-label">Daily Code Output vs. Human Review Speed</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/plane4-human-trust-25d.jpg" alt="Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt" loading="eager"><div class="visual-caption">Part 4 · Human Review &amp; Understanding</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/plane4-human-trust-25d.jpg" alt="Fast Code Generation Creates Review Backlogs &amp; Comprehension Debt" loading="eager"><div class="visual-caption">Human Review &amp; Understanding</div></div>
                 </div>
               </div>
 
@@ -1571,11 +1571,11 @@
             </section>
             
 
-            <section class="slide" data-index="11" data-slide="12" data-act="Act III · Four-Part Agent System" aria-label="Slide 12 of 16: One Writer, Many Readers &amp; Two Progress Lists">
+            <section class="slide" data-index="11" data-slide="12" data-act="Keeping Humans in Charge" aria-label="Slide 12 of 16: One Writer, Many Readers &amp; Two Progress Lists">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act III · Four-Part Agent System</span>
-                  <span class="kicker-text">Part 4 · Multi-Agent Coordination</span>
+                  <span class="act-pill">Keeping Humans in Charge</span>
+                  <span class="kicker-text">Multi-Agent Coordination</span>
                 </div>
                 <div class="slide-num">12 / 16</div>
               </header>
@@ -1586,14 +1586,14 @@
                   <p class="slide-thesis">Parallel agents editing the same files write conflicting designs and drift into private shorthand. Run reads in parallel, route all edits through one writer, and count stalls.</p>
                   <ul class="slide-bullets"><li>CMU 11-768 Lecture 18 shows agents under tight turn limits invent unreadable shorthand humans cannot audit, and confident bluffs outvote quiet facts.</li><li>One Writer / Many Readers (ADR-266) runs read-only workers in parallel to gather facts, while one accountable writer applies all edits via fixed-format handoffs.</li><li>Two separate lists prevent polite infinite loops: a Task List holds facts and plans, while a Progress List counts stalls and forces replanning.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why do two parallel coding agents editing the same codebase often produce broken combined code even when each change passes its own local test?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">1 Writer · N Readers</div>
+                    <div class="stat-value">1 Writer, Many Readers</div>
                     <div class="stat-label">Auditable Multi-Agent Control Rule</div>
                   </div>
                   
@@ -1660,39 +1660,39 @@
             </section>
             
 
-            <section class="slide" data-index="12" data-slide="13" data-act="Act IV · Breadth, Depth &amp; Code Proofs" aria-label="Slide 13 of 16: 9 Pillars, 27 Open Problems, 81 Concrete Approaches">
+            <section class="slide" data-index="12" data-slide="13" data-act="Field Map &amp; Proofs" aria-label="Slide 13 of 16: Organizing 81 Frontier Techniques by Hard Limit">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act IV · Breadth, Depth &amp; Code Proofs</span>
-                  <span class="kicker-text">2026 Frontier Research Map</span>
+                  <span class="act-pill">Field Map &amp; Proofs</span>
+                  <span class="kicker-text">Frontier Research Map</span>
                 </div>
                 <div class="slide-num">13 / 16</div>
               </header>
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">9 Pillars, 27 Open Problems, 81 Concrete Approaches</h1>
-                  <p class="slide-thesis">Sorting 81 frontier techniques by system part and hard limit turns scattered papers into a practical engineering map.</p>
-                  <ul class="slide-bullets"><li>Part 1 (Pillars 1–3): Frozen input tops, combined keyword + meaning search, throwaway sandboxes, and one-writer multi-agent control.</li><li>Part 2 (Pillars 4–5): Consecutive-run checks, balanced grader audits, isolated test sandboxes, step-level checks, and forced fresh-start pivots.</li><li>Parts 3–4 (Pillars 6–9): Log-guided edits, exact word-piece ID non-blocking training, pruning old patches, stopping comprehension debt, and fixed-format handoffs.</li></ul>
+                  <h1 class="slide-title">Organizing 81 Frontier Techniques by Hard Limit</h1>
+                  <p class="slide-thesis">Sorting 81 frontier techniques by system layer and hard limit turns scattered papers into a practical engineering map.</p>
+                  <ul class="slide-bullets"><li>Safe Execution: Frozen input tops, combined keyword + meaning search, throwaway sandboxes, and one-writer multi-agent control.</li><li>Honest Grading: Consecutive-run checks, balanced grader audits, isolated test sandboxes, step-level checks, and forced fresh-start pivots.</li><li>Learning &amp; Human Control: Log-guided edits, exact word-piece ID non-blocking training, pruning old patches, stopping comprehension debt, and fixed-format handoffs.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why does grouping 81 frontier techniques by hard limit prevent teams from adopting flashy patches that break under real workloads?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">9 · 27 · 81</div>
-                    <div class="stat-label">Pillars · Open Problems · Approaches</div>
+                    <div class="stat-value">81 Proven Controls</div>
+                    <div class="stat-label">Mapped Across 27 Open Problems and 9 Areas</div>
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">2026 Frontier Research Map: 9 Pillars · 27 Open Problems · 81 Approaches</div>
-      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Nine pillars of 2026 agent systems mapped across Parts 1 to 4">
+      <div class="visual-caption">Mapping the Field: Nine Areas, 27 Open Problems, and 81 Controls</div>
+      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Nine engineering areas of 2026 agent systems mapped across Execution, Grading, Learning, and Control">
         <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Pillars Sorted by System Part</text>
+        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Areas Sorted by System Layer</text>
         <text x="504" y="23" text-anchor="end" font-size="9.6" font-weight="700" fill="#B84A27">27 Problems · 81 Controls</text>
-        <rect x="14" y="38" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="14" y="38" width="158" height="4" rx="2" fill="#2A211C"/><text x="23" y="59" font-size="10.2" font-weight="700" fill="#2A211C">P1</text><rect x="120" y="47" width="44" height="16" rx="4" fill="#EFE6D8"/><text x="142" y="58" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Part 1</text><text x="23" y="77" font-size="10.6" font-weight="700" fill="#2A211C">Prompt &amp; Memory</text><text x="23" y="94" font-size="9.0" fill="#5A4D44">Frozen input tops, tiered logs,</text><text x="23" y="108" font-size="9.0" fill="#5A4D44">keyword + meaning search</text><rect x="181" y="38" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="181" y="38" width="158" height="4" rx="2" fill="#2A211C"/><text x="190" y="59" font-size="10.2" font-weight="700" fill="#2A211C">P2</text><rect x="287" y="47" width="44" height="16" rx="4" fill="#EFE6D8"/><text x="309" y="58" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Part 1</text><text x="190" y="77" font-size="10.6" font-weight="700" fill="#2A211C">Tools &amp; Isolation</text><text x="190" y="94" font-size="9.0" fill="#5A4D44">On-demand manuals, locked boxes</text><text x="190" y="108" font-size="9.0" fill="#5A4D44">narrow key gatekeepers</text><rect x="348" y="38" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="348" y="38" width="158" height="4" rx="2" fill="#2A211C"/><text x="357" y="59" font-size="10.2" font-weight="700" fill="#2A211C">P3</text><rect x="454" y="47" width="44" height="16" rx="4" fill="#EFE6D8"/><text x="476" y="58" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Part 1</text><text x="357" y="77" font-size="10.6" font-weight="700" fill="#2A211C">Multi-Agent Control</text><text x="357" y="94" font-size="9.0" fill="#5A4D44">One writer + many readers,</text><text x="357" y="108" font-size="9.0" fill="#5A4D44">two-list stall tracking</text><rect x="14" y="134" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="14" y="134" width="158" height="4" rx="2" fill="#B84A27"/><text x="23" y="155" font-size="10.2" font-weight="700" fill="#B84A27">P4</text><rect x="120" y="143" width="44" height="16" rx="4" fill="#F6E5DE"/><text x="142" y="154" text-anchor="middle" font-size="8.6" font-weight="700" fill="#B84A27">Part 2</text><text x="23" y="173" font-size="10.6" font-weight="700" fill="#2A211C">Checks &amp; Graders</text><text x="23" y="190" font-size="9.0" fill="#5A4D44">Consecutive-run tests, balanced</text><text x="23" y="204" font-size="9.0" fill="#5A4D44">scores, cheat-tested boxes</text><rect x="181" y="134" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="181" y="134" width="158" height="4" rx="2" fill="#B84A27"/><text x="190" y="155" font-size="10.2" font-weight="700" fill="#B84A27">P5</text><rect x="287" y="143" width="44" height="16" rx="4" fill="#F6E5DE"/><text x="309" y="154" text-anchor="middle" font-size="8.6" font-weight="700" fill="#B84A27">Part 2</text><text x="190" y="173" font-size="10.6" font-weight="700" fill="#2A211C">Search &amp; Pivots</text><text x="190" y="190" font-size="9.0" fill="#5A4D44">Step checks, clearing stuck</text><text x="190" y="204" font-size="9.0" fill="#5A4D44">retries, cheap-first gates</text><rect x="348" y="134" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="348" y="134" width="158" height="4" rx="2" fill="#2A211C"/><text x="357" y="155" font-size="10.2" font-weight="700" fill="#2A211C">P6</text><rect x="454" y="143" width="44" height="16" rx="4" fill="#EFE6D8"/><text x="476" y="154" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Part 3</text><text x="357" y="173" font-size="10.6" font-weight="700" fill="#2A211C">Logs &amp; Model Updates</text><text x="357" y="190" font-size="9.0" fill="#5A4D44">Log edits first, exact ID codes,</text><text x="357" y="204" font-size="9.0" fill="#5A4D44">overlapping parallel workers</text><rect x="14" y="230" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="14" y="230" width="158" height="4" rx="2" fill="#B84A27"/><text x="23" y="251" font-size="10.2" font-weight="700" fill="#B84A27">P7</text><rect x="120" y="239" width="44" height="16" rx="4" fill="#F6E5DE"/><text x="142" y="250" text-anchor="middle" font-size="8.6" font-weight="700" fill="#B84A27">Part 4</text><text x="23" y="269" font-size="10.6" font-weight="700" fill="#2A211C">Human Review</text><text x="23" y="286" font-size="9.0" fill="#5A4D44">Small diffs, proof bundles,</text><text x="23" y="300" font-size="9.0" fill="#5A4D44">stakes-based ask-or-act</text><rect x="181" y="230" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="181" y="230" width="158" height="4" rx="2" fill="#2A211C"/><text x="190" y="251" font-size="10.2" font-weight="700" fill="#2A211C">P8</text><rect x="287" y="239" width="44" height="16" rx="4" fill="#EFE6D8"/><text x="309" y="250" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Part 3</text><text x="190" y="269" font-size="10.6" font-weight="700" fill="#2A211C">Pruning &amp; Serving</text><text x="190" y="286" font-size="9.0" fill="#5A4D44">Delete ~11% old patches on</text><text x="190" y="300" font-size="9.0" fill="#5A4D44">upgrade, split serving</text><rect x="348" y="230" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="348" y="230" width="158" height="4" rx="2" fill="#B84A27"/><text x="357" y="251" font-size="10.2" font-weight="700" fill="#B84A27">P9</text><rect x="454" y="239" width="44" height="16" rx="4" fill="#F6E5DE"/><text x="476" y="250" text-anchor="middle" font-size="8.6" font-weight="700" fill="#B84A27">Part 4</text><text x="357" y="269" font-size="10.6" font-weight="700" fill="#2A211C">Team Clarity</text><text x="357" y="286" font-size="9.0" fill="#5A4D44">Prevent understanding debt,</text><text x="357" y="300" font-size="9.0" fill="#5A4D44">block private shorthand</text>
+        <rect x="14" y="38" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="14" y="38" width="158" height="4" rx="2" fill="#2A211C"/><text x="23" y="59" font-size="10.2" font-weight="700" fill="#2A211C">01</text><rect x="108" y="47" width="56" height="16" rx="4" fill="#EFE6D8"/><text x="136" y="58" text-anchor="middle" font-size="8.4" font-weight="700" fill="#2A211C">Execution</text><text x="23" y="77" font-size="10.6" font-weight="700" fill="#2A211C">Prompt &amp; Memory</text><text x="23" y="94" font-size="9.0" fill="#5A4D44">Frozen input tops, tiered logs,</text><text x="23" y="108" font-size="9.0" fill="#5A4D44">keyword + meaning search</text><rect x="181" y="38" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="181" y="38" width="158" height="4" rx="2" fill="#2A211C"/><text x="190" y="59" font-size="10.2" font-weight="700" fill="#2A211C">02</text><rect x="275" y="47" width="56" height="16" rx="4" fill="#EFE6D8"/><text x="303" y="58" text-anchor="middle" font-size="8.4" font-weight="700" fill="#2A211C">Execution</text><text x="190" y="77" font-size="10.6" font-weight="700" fill="#2A211C">Tools &amp; Isolation</text><text x="190" y="94" font-size="9.0" fill="#5A4D44">On-demand manuals, locked boxes</text><text x="190" y="108" font-size="9.0" fill="#5A4D44">narrow key gatekeepers</text><rect x="348" y="38" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="348" y="38" width="158" height="4" rx="2" fill="#2A211C"/><text x="357" y="59" font-size="10.2" font-weight="700" fill="#2A211C">03</text><rect x="442" y="47" width="56" height="16" rx="4" fill="#EFE6D8"/><text x="470" y="58" text-anchor="middle" font-size="8.4" font-weight="700" fill="#2A211C">Execution</text><text x="357" y="77" font-size="10.6" font-weight="700" fill="#2A211C">Multi-Agent Control</text><text x="357" y="94" font-size="9.0" fill="#5A4D44">One writer + many readers,</text><text x="357" y="108" font-size="9.0" fill="#5A4D44">two-list stall tracking</text><rect x="14" y="134" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="14" y="134" width="158" height="4" rx="2" fill="#B84A27"/><text x="23" y="155" font-size="10.2" font-weight="700" fill="#B84A27">04</text><rect x="108" y="143" width="56" height="16" rx="4" fill="#F6E5DE"/><text x="136" y="154" text-anchor="middle" font-size="8.4" font-weight="700" fill="#B84A27">Grading</text><text x="23" y="173" font-size="10.6" font-weight="700" fill="#2A211C">Checks &amp; Graders</text><text x="23" y="190" font-size="9.0" fill="#5A4D44">Consecutive-run tests, balanced</text><text x="23" y="204" font-size="9.0" fill="#5A4D44">scores, cheat-tested boxes</text><rect x="181" y="134" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="181" y="134" width="158" height="4" rx="2" fill="#B84A27"/><text x="190" y="155" font-size="10.2" font-weight="700" fill="#B84A27">05</text><rect x="275" y="143" width="56" height="16" rx="4" fill="#F6E5DE"/><text x="303" y="154" text-anchor="middle" font-size="8.4" font-weight="700" fill="#B84A27">Grading</text><text x="190" y="173" font-size="10.6" font-weight="700" fill="#2A211C">Search &amp; Pivots</text><text x="190" y="190" font-size="9.0" fill="#5A4D44">Step checks, clearing stuck</text><text x="190" y="204" font-size="9.0" fill="#5A4D44">retries, cheap-first gates</text><rect x="348" y="134" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="348" y="134" width="158" height="4" rx="2" fill="#2A211C"/><text x="357" y="155" font-size="10.2" font-weight="700" fill="#2A211C">06</text><rect x="442" y="143" width="56" height="16" rx="4" fill="#EFE6D8"/><text x="470" y="154" text-anchor="middle" font-size="8.4" font-weight="700" fill="#2A211C">Learning</text><text x="357" y="173" font-size="10.6" font-weight="700" fill="#2A211C">Logs &amp; Model Updates</text><text x="357" y="190" font-size="9.0" fill="#5A4D44">Log edits first, exact ID codes,</text><text x="357" y="204" font-size="9.0" fill="#5A4D44">overlapping parallel workers</text><rect x="14" y="230" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="14" y="230" width="158" height="4" rx="2" fill="#B84A27"/><text x="23" y="251" font-size="10.2" font-weight="700" fill="#B84A27">07</text><rect x="108" y="239" width="56" height="16" rx="4" fill="#F6E5DE"/><text x="136" y="250" text-anchor="middle" font-size="8.4" font-weight="700" fill="#B84A27">Control</text><text x="23" y="269" font-size="10.6" font-weight="700" fill="#2A211C">Human Review</text><text x="23" y="286" font-size="9.0" fill="#5A4D44">Small diffs, proof bundles,</text><text x="23" y="300" font-size="9.0" fill="#5A4D44">stakes-based ask-or-act</text><rect x="181" y="230" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="181" y="230" width="158" height="4" rx="2" fill="#2A211C"/><text x="190" y="251" font-size="10.2" font-weight="700" fill="#2A211C">08</text><rect x="275" y="239" width="56" height="16" rx="4" fill="#EFE6D8"/><text x="303" y="250" text-anchor="middle" font-size="8.4" font-weight="700" fill="#2A211C">Learning</text><text x="190" y="269" font-size="10.6" font-weight="700" fill="#2A211C">Pruning &amp; Serving</text><text x="190" y="286" font-size="9.0" fill="#5A4D44">Delete ~11% old patches on</text><text x="190" y="300" font-size="9.0" fill="#5A4D44">upgrade, split serving</text><rect x="348" y="230" width="158" height="86" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="348" y="230" width="158" height="4" rx="2" fill="#B84A27"/><text x="357" y="251" font-size="10.2" font-weight="700" fill="#B84A27">09</text><rect x="442" y="239" width="56" height="16" rx="4" fill="#F6E5DE"/><text x="470" y="250" text-anchor="middle" font-size="8.4" font-weight="700" fill="#B84A27">Control</text><text x="357" y="269" font-size="10.6" font-weight="700" fill="#2A211C">Team Clarity</text><text x="357" y="286" font-size="9.0" fill="#5A4D44">Prevent understanding debt,</text><text x="357" y="300" font-size="9.0" fill="#5A4D44">block private shorthand</text>
       </svg>
     </div>
     
@@ -1701,7 +1701,7 @@
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 13</div>
-                <p>Tour the 9 pillars briefly. Every open problem links a real failure mechanism to one of the six hard limits (Rework &amp; Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, Late Signal) and a concrete engineering control.</p>
+                <p>Tour the 9 engineering areas briefly. Every open problem links a real failure mechanism to one of the six hard limits (Rework &amp; Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, Late Signal) and a concrete engineering control.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1711,10 +1711,10 @@
             </section>
             
 
-            <section class="slide" data-index="13" data-slide="14" data-act="Act IV · Breadth, Depth &amp; Code Proofs" aria-label="Slide 14 of 16: Four Code Proofs: Assignments 1–3 &amp; Half-Semester Research">
+            <section class="slide" data-index="13" data-slide="14" data-act="Field Map &amp; Proofs" aria-label="Slide 14 of 16: Tested in Code: Three Assignments and Team Research">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act IV · Breadth, Depth &amp; Code Proofs</span>
+                  <span class="act-pill">Field Map &amp; Proofs</span>
                   <span class="kicker-text">Hands-On Verification · CMU 11-768</span>
                 </div>
                 <div class="slide-num">14 / 16</div>
@@ -1722,26 +1722,26 @@
 
               <div class="slide-body">
                 <div class="slide-copy">
-                  <h1 class="slide-title">Four Code Proofs: Assignments 1–3 &amp; Half-Semester Research</h1>
-                  <p class="slide-thesis">Every part of this four-part system is built and measured in runnable code across CMU 11-768&#x27;s four graded deliverables.</p>
-                  <ul class="slide-bullets"><li>A1 Execution Loop (10%): Shared observe-act agent loop, on-demand manuals, middle-turn shortening at 6,000 word pieces, and a 4-way chess input study.</li><li>A2 Verification (15%): Balanced grader audit on an image-and-text AI grader, 5 unseen chart tasks, 5 isolated Harbor grading sandboxes, reference checks, and deliberate cheat tests.</li><li>A3 Training (15%) &amp; Research (50%): Exact word-piece ID merging, group baselines (1 vs. 2 and 8 tries), non-blocking worker queue with small add-on model layers, plus team research.</li></ul>
+                  <h1 class="slide-title">Tested in Code: Three Assignments and Team Research</h1>
+                  <p class="slide-thesis">Every layer of this four-part system is built and measured in runnable code across CMU 11-768&#x27;s four graded projects.</p>
+                  <ul class="slide-bullets"><li>Execution Loop (Assignment 1, 10%): Shared observe-act agent loop, on-demand manuals, middle-turn shortening at 6,000 word pieces, and a 4-way chess input study.</li><li>Honest Grading (Assignment 2, 15%): Balanced grader audit on an image-and-text AI grader, 5 unseen chart tasks, 5 isolated Harbor grading sandboxes, reference checks, and deliberate cheat tests.</li><li>Training Loop (Assignment 3, 15%) &amp; Research (50%): Exact word-piece ID merging, group baselines (1 vs. 2 and 8 tries), non-blocking worker queue with small add-on model layers, plus team research.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why does building turn shortening, cheat-tested graders, and exact-ID non-blocking training from scratch expose bugs that off-the-shelf tool wrappers hide?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">10% · 15% · 15% · 50%</div>
-                    <div class="stat-label">A1 Loop · A2 Eval · A3 Training · Research</div>
+                    <div class="stat-value">4 Graded Projects</div>
+                    <div class="stat-label">Execution Loop, Eval Suite, Training Loop, and Research</div>
                   </div>
                   
     <div class="visual-card">
-      <div class="visual-caption">CMU 11-768 Four Graded Code Proofs: Weight Breakdown &amp; System Coverage</div>
-      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Four graded code proofs in CMU 11-768: A1 10 percent, A2 15 percent, A3 15 percent, and Half-Semester Research 50 percent">
+      <div class="visual-caption">CMU 11-768 Course Projects: Weight Breakdown and System Coverage</div>
+      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Four graded course projects in CMU 11-768: A1 10 percent, A2 15 percent, A3 15 percent, and Half-Semester Research 50 percent">
         <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
-        <text x="18" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Course Weight Across Four Runnable Code Deliverables</text>
+        <text x="18" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Course Weight Across Four Runnable Code Projects</text>
 
         <!-- Proportional Grade Bar (x=18..502, total=484px) -->
         <rect x="18" y="34" width="52" height="26" rx="4" fill="#2A211C"/>
@@ -1756,7 +1756,7 @@
         <rect x="242" y="34" width="260" height="26" rx="4" fill="#B84A27"/>
         <text x="372" y="50.5" text-anchor="middle" font-size="9.8" font-weight="700" fill="#FAF6F0">Half-Semester Research Project · 50%</text>
 
-        <rect x="18" y="76" width="484" height="52" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="18" y="76" width="5" height="52" rx="2" fill="#2A211C"/><rect x="32" y="88" width="76" height="22" rx="5" fill="#2A211C"/><text x="70" y="102.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">A1 · 10%</text><text x="120" y="97" font-size="11.2" font-weight="700" fill="#2A211C">Execution Loop &amp; Input Study</text><rect x="434" y="86" width="58" height="17" rx="4" fill="#EFE6D8"/><text x="463" y="97.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#2A211C">Part 1</text><text x="120" y="115" font-size="9.0" fill="#5A4D44">Shared loop, on-demand manuals, 6k shortening, 4-way chess A/B</text><rect x="18" y="137" width="484" height="52" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="18" y="137" width="5" height="52" rx="2" fill="#B84A27"/><rect x="32" y="149" width="76" height="22" rx="5" fill="#B84A27"/><text x="70" y="163.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">A2 · 15%</text><text x="120" y="158" font-size="11.2" font-weight="700" fill="#2A211C">Isolated Verification &amp; Cheat Tests</text><rect x="434" y="147" width="58" height="17" rx="4" fill="#EFE6D8"/><text x="463" y="158.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#2A211C">Part 2</text><text x="120" y="176" font-size="9.0" fill="#5A4D44">Balanced visual audit, 5 unseen charts, 5 Harbor boxes, cheat tests</text><rect x="18" y="198" width="484" height="52" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="18" y="198" width="5" height="52" rx="2" fill="#2A211C"/><rect x="32" y="210" width="76" height="22" rx="5" fill="#2A211C"/><text x="70" y="224.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">A3 · 15%</text><text x="120" y="219" font-size="11.2" font-weight="700" fill="#2A211C">Exact-ID Async Training Queue</text><rect x="434" y="208" width="58" height="17" rx="4" fill="#EFE6D8"/><text x="463" y="219.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#2A211C">Part 3</text><text x="120" y="237" font-size="9.0" fill="#5A4D44">Exact word-piece merging, group baselines (1 vs. 2 &amp; 8), non-blocking queue</text><rect x="18" y="259" width="484" height="52" rx="8" fill="#F6E5DE" stroke="#DDD0BD" stroke-width="1.1"/><rect x="18" y="259" width="5" height="52" rx="2" fill="#B84A27"/><rect x="32" y="271" width="76" height="22" rx="5" fill="#B84A27"/><text x="70" y="285.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Project · 50%</text><text x="120" y="280" font-size="11.2" font-weight="700" fill="#2A211C">Half-Semester Team Research Proof</text><rect x="434" y="269" width="58" height="17" rx="4" fill="#EFE6D8"/><text x="463" y="280.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#2A211C">Parts 1–4</text><text x="120" y="298" font-size="9.0" fill="#5A4D44">Original end-to-end system study evaluated on pinned tasks and failure traces</text>
+        <rect x="18" y="76" width="484" height="52" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="18" y="76" width="5" height="52" rx="2" fill="#2A211C"/><rect x="32" y="88" width="76" height="22" rx="5" fill="#2A211C"/><text x="70" y="102.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">A1 · 10%</text><text x="120" y="97" font-size="11.2" font-weight="700" fill="#2A211C">Execution Loop &amp; Input Study</text><rect x="428" y="86" width="64" height="17" rx="4" fill="#EFE6D8"/><text x="460" y="97.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Execution</text><text x="120" y="115" font-size="9.0" fill="#5A4D44">Shared loop, on-demand manuals, 6k shortening, 4-way chess A/B</text><rect x="18" y="137" width="484" height="52" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="18" y="137" width="5" height="52" rx="2" fill="#B84A27"/><rect x="32" y="149" width="76" height="22" rx="5" fill="#B84A27"/><text x="70" y="163.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">A2 · 15%</text><text x="120" y="158" font-size="11.2" font-weight="700" fill="#2A211C">Isolated Verification &amp; Cheat Tests</text><rect x="428" y="147" width="64" height="17" rx="4" fill="#EFE6D8"/><text x="460" y="158.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Grading</text><text x="120" y="176" font-size="9.0" fill="#5A4D44">Balanced visual audit, 5 unseen charts, 5 Harbor boxes, cheat tests</text><rect x="18" y="198" width="484" height="52" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/><rect x="18" y="198" width="5" height="52" rx="2" fill="#2A211C"/><rect x="32" y="210" width="76" height="22" rx="5" fill="#2A211C"/><text x="70" y="224.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">A3 · 15%</text><text x="120" y="219" font-size="11.2" font-weight="700" fill="#2A211C">Exact-ID Async Training Queue</text><rect x="428" y="208" width="64" height="17" rx="4" fill="#EFE6D8"/><text x="460" y="219.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Learning</text><text x="120" y="237" font-size="9.0" fill="#5A4D44">Exact word-piece merging, group baselines (1 vs. 2 &amp; 8), non-blocking queue</text><rect x="18" y="259" width="484" height="52" rx="8" fill="#F6E5DE" stroke="#DDD0BD" stroke-width="1.1"/><rect x="18" y="259" width="5" height="52" rx="2" fill="#B84A27"/><rect x="32" y="271" width="76" height="22" rx="5" fill="#B84A27"/><text x="70" y="285.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">Project · 50%</text><text x="120" y="280" font-size="11.2" font-weight="700" fill="#2A211C">Half-Semester Team Research Proof</text><rect x="428" y="269" width="64" height="17" rx="4" fill="#EFE6D8"/><text x="460" y="280.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">All Layers</text><text x="120" y="298" font-size="9.0" fill="#5A4D44">Original end-to-end system study evaluated on pinned tasks and failure traces</text>
       </svg>
     </div>
     
@@ -1775,10 +1775,10 @@
             </section>
             
 
-            <section class="slide" data-index="14" data-slide="15" data-act="Act V · Permanent Strategy &amp; Takeaways" aria-label="Slide 15 of 16: Permanent Laws vs. Temporary Instruction Patches">
+            <section class="slide" data-index="14" data-slide="15" data-act="What Lasts" aria-label="Slide 15 of 16: Permanent Laws vs. Temporary Instruction Patches">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act V · Permanent Strategy &amp; Takeaways</span>
+                  <span class="act-pill">What Lasts</span>
                   <span class="kicker-text">Architecture Filter</span>
                 </div>
                 <div class="slide-num">15 / 16</div>
@@ -1787,18 +1787,18 @@
               <div class="slide-body">
                 <div class="slide-copy">
                   <h1 class="slide-title">Permanent Laws vs. Temporary Instruction Patches</h1>
-                  <p class="slide-thesis">Invest engineering time in laws that survive every model upgrade, and delete old instruction workarounds whenever a stronger model arrives.</p>
-                  <ul class="slide-bullets"><li>Permanent Laws: Frozen input top (84.6% saved work), throwaway sandboxes (38.0% → 1.5%), exact word-piece IDs (7.15×), false-pass ceiling (60%), review backlog, and 5-in-a-row math.</li><li>Compounding Engineering: Non-blocking parallel training (&gt;90% machine use), audited manual catalogs (89.6% size cut), and visual + page-structure clicks (62.3% → 95.0%).</li><li>Delete on Upgrade: Hand-tuned step scripts, rigid retry scripts, and turn-1 mega-instructions (~11% overhead that fights stronger newer models).</li></ul>
+                  <p class="slide-thesis">Invest engineering time in rules that survive every model upgrade, and delete old instruction workarounds whenever a stronger model arrives.</p>
+                  <ul class="slide-bullets"><li>Permanent Rules: Frozen input top (84.6% saved work), throwaway sandboxes (38.0% → 1.5%), exact word-piece IDs (7.15×), false-pass ceiling (60%), review backlog, and 5-in-a-row math.</li><li>Compounding Engineering: Non-blocking parallel training (&gt;90% machine use), audited manual catalogs (89.6% size cut), and visual + page-structure clicks (62.3% → 95.0%).</li><li>Delete on Upgrade: Hand-tuned step scripts, rigid retry scripts, and turn-1 mega-instructions (~11% overhead that fights stronger newer models).</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>Why does keeping last year&#x27;s elaborate instruction scaffolding often make a newly released stronger model cost more and solve fewer tasks?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">8 Laws · ~11% Deleted</div>
-                    <div class="stat-label">Permanent Foundation vs. Temporary Patches</div>
+                    <div class="stat-value">~11% Overhead Cut</div>
+                    <div class="stat-label">Keep 8 Permanent Rules, Delete Temporary Patches</div>
                   </div>
                   
     <div class="visual-card">
@@ -1825,11 +1825,11 @@
             </section>
             
 
-            <section class="slide" data-index="15" data-slide="16" data-act="Act V · Permanent Strategy &amp; Takeaways" aria-label="Slide 16 of 16: Build Proof-Carrying Agent Systems for Human Understanding">
+            <section class="slide" data-index="15" data-slide="16" data-act="What Lasts" aria-label="Slide 16 of 16: Build Proof-Carrying Agent Systems for Human Understanding">
               <header class="slide-header">
                 <div class="slide-meta">
-                  <span class="act-pill">Act V · Permanent Strategy &amp; Takeaways</span>
-                  <span class="kicker-text">Closing Blueprint</span>
+                  <span class="act-pill">What Lasts</span>
+                  <span class="kicker-text">Closing Takeaway</span>
                 </div>
                 <div class="slide-num">16 / 16</div>
               </header>
@@ -1840,23 +1840,23 @@
                   <p class="slide-thesis">The dependable agent systems of 2026 prioritize verified consecutive-run reliability and human understanding, not raw text speed.</p>
                   <ul class="slide-bullets"><li>Fix the surrounding software first (frozen input tops, throwaway sandboxes, strictly checked tools) and update model numbers later using exact word-piece IDs and capped-age worker queues.</li><li>Gate every release on 5-in-a-row stability, balanced grader scores, and isolated cheat-tested automated checkers.</li><li>Ship small, reversible review diffs with attached proof outputs under one-writer, two-list control so humans stay in command.</li></ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>When generating code becomes nearly free, what happens to your organization if verification and human understanding stay unbuilt?</p>
                   </div>
                 </div>
 
                 <div class="slide-visual-col">
                   <div class="stat-banner">
-                    <div class="stat-value">Proof-Carrying OS</div>
-                    <div class="stat-label">Execution · Verification · Learning · Control</div>
+                    <div class="stat-value">Proof-Carrying Agents</div>
+                    <div class="stat-label">Safe Execution, Honest Grading, Learning, and Human Control</div>
                   </div>
-                  <div class="visual-card visual-image-card"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="Build Proof-Carrying Agent Systems for Human Understanding" loading="eager"><div class="visual-caption">Closing Blueprint</div></div>
+                  <div class="visual-card visual-image-card"><img src="../illustrations/big-picture-4plane-os-25d.jpg" alt="Build Proof-Carrying Agent Systems for Human Understanding" loading="eager"><div class="visual-caption">Closing Takeaway</div></div>
                 </div>
               </div>
 
               <aside class="speaker-notes" aria-label="Presenter speaker notes">
                 <div class="notes-label">Presenter Notes · Slide 16</div>
-                <p>Close on the four-part system diagram. Leave the audience with one concrete takeaway: stop trying to instruct a model into being safe and reliable—build the four software parts that enforce hard walls and attach proof to every action.</p>
+                <p>Close on the four-part system diagram. Leave the audience with one concrete takeaway: stop trying to instruct a model into being safe and reliable—build the four software layers that enforce hard walls and attach proof to every action.</p>
               </aside>
 
               <footer class="slide-footer">
@@ -1872,7 +1872,7 @@
     <div class="glossary-drawer-head">
       <div>
         <div class="glossary-drawer-kicker">No AI Background Needed</div>
-        <h2 class="glossary-drawer-title" id="glossary-drawer-title">8-Term Plain-English Glossary</h2>
+        <h2 class="glossary-drawer-title" id="glossary-drawer-title">Key Terms in Plain English</h2>
       </div>
       <button type="button" class="glossary-close-btn" id="btn-glossary-close" aria-label="Close glossary">Close (Esc)</button>
     </div>

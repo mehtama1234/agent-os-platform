@@ -645,7 +645,7 @@ def _svg_five_whys_ladder() -> str:
 
     return f"""
     <div class="visual-card">
-      <div class="visual-caption">Ask Why Five Times: Step-by-Step Causal Flow to a Hard Limit</div>
+      <div class="visual-caption">Tracing Failures to Their Root Limit</div>
       <svg viewBox="0 0 520 338" class="deck-svg" role="img" aria-label="Five-step causal flow from What Changed down to a Root Physical or Human Limit">
         <rect x="0" y="0" width="520" height="338" rx="10" fill="#FFFDF9"/>
         {"".join(elements)}
@@ -656,33 +656,33 @@ def _svg_five_whys_ladder() -> str:
 
 def _svg_nine_pillars_grid() -> str:
     pillars = [
-        ("P1", "Part 1", "Prompt & Memory", "Frozen input tops, tiered logs,", "keyword + meaning search"),
-        ("P2", "Part 1", "Tools & Isolation", "On-demand manuals, locked boxes", "narrow key gatekeepers"),
-        ("P3", "Part 1", "Multi-Agent Control", "One writer + many readers,", "two-list stall tracking"),
-        ("P4", "Part 2", "Checks & Graders", "Consecutive-run tests, balanced", "scores, cheat-tested boxes"),
-        ("P5", "Part 2", "Search & Pivots", "Step checks, clearing stuck", "retries, cheap-first gates"),
-        ("P6", "Part 3", "Logs & Model Updates", "Log edits first, exact ID codes,", "overlapping parallel workers"),
-        ("P7", "Part 4", "Human Review", "Small diffs, proof bundles,", "stakes-based ask-or-act"),
-        ("P8", "Part 3", "Pruning & Serving", "Delete ~11% old patches on", "upgrade, split serving"),
-        ("P9", "Part 4", "Team Clarity", "Prevent understanding debt,", "block private shorthand"),
+        ("01", "Execution", "Prompt & Memory", "Frozen input tops, tiered logs,", "keyword + meaning search"),
+        ("02", "Execution", "Tools & Isolation", "On-demand manuals, locked boxes", "narrow key gatekeepers"),
+        ("03", "Execution", "Multi-Agent Control", "One writer + many readers,", "two-list stall tracking"),
+        ("04", "Grading", "Checks & Graders", "Consecutive-run tests, balanced", "scores, cheat-tested boxes"),
+        ("05", "Grading", "Search & Pivots", "Step checks, clearing stuck", "retries, cheap-first gates"),
+        ("06", "Learning", "Logs & Model Updates", "Log edits first, exact ID codes,", "overlapping parallel workers"),
+        ("07", "Control", "Human Review", "Small diffs, proof bundles,", "stakes-based ask-or-act"),
+        ("08", "Learning", "Pruning & Serving", "Delete ~11% old patches on", "upgrade, split serving"),
+        ("09", "Control", "Team Clarity", "Prevent understanding debt,", "block private shorthand"),
     ]
     cells: list[str] = []
     col_x = [14, 181, 348]
     row_y = [38, 134, 230]
     card_w, card_h = 158, 86
 
-    for idx, (code, part, title, line1, line2) in enumerate(pillars):
+    for idx, (code, layer, title, line1, line2) in enumerate(pillars):
         cx = col_x[idx % 3]
         cy = row_y[idx // 3]
-        accent = "#B84A27" if part in ("Part 2", "Part 4") else "#2A211C"
-        pill_bg = "#F6E5DE" if part in ("Part 2", "Part 4") else "#EFE6D8"
-        pill_fg = "#B84A27" if part in ("Part 2", "Part 4") else "#2A211C"
+        accent = "#B84A27" if layer in ("Grading", "Control") else "#2A211C"
+        pill_bg = "#F6E5DE" if layer in ("Grading", "Control") else "#EFE6D8"
+        pill_fg = "#B84A27" if layer in ("Grading", "Control") else "#2A211C"
         cells.append(
             f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
             f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="{accent}"/>'
             f'<text x="{cx + 9}" y="{cy + 21}" font-size="10.2" font-weight="700" fill="{accent}">{html.escape(code)}</text>'
-            f'<rect x="{cx + 106}" y="{cy + 9}" width="44" height="16" rx="4" fill="{pill_bg}"/>'
-            f'<text x="{cx + 128}" y="{cy + 20}" text-anchor="middle" font-size="8.6" font-weight="700" fill="{pill_fg}">{html.escape(part)}</text>'
+            f'<rect x="{cx + 94}" y="{cy + 9}" width="56" height="16" rx="4" fill="{pill_bg}"/>'
+            f'<text x="{cx + 122}" y="{cy + 20}" text-anchor="middle" font-size="8.4" font-weight="700" fill="{pill_fg}">{html.escape(layer)}</text>'
             f'<text x="{cx + 9}" y="{cy + 39}" font-size="10.6" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
             f'<text x="{cx + 9}" y="{cy + 56}" font-size="9.0" fill="#5A4D44">{html.escape(line1)}</text>'
             f'<text x="{cx + 9}" y="{cy + 70}" font-size="9.0" fill="#5A4D44">{html.escape(line2)}</text>'
@@ -690,10 +690,10 @@ def _svg_nine_pillars_grid() -> str:
 
     return f"""
     <div class="visual-card">
-      <div class="visual-caption">2026 Frontier Research Map: 9 Pillars · 27 Open Problems · 81 Approaches</div>
-      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Nine pillars of 2026 agent systems mapped across Parts 1 to 4">
+      <div class="visual-caption">Mapping the Field: Nine Areas, 27 Open Problems, and 81 Controls</div>
+      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Nine engineering areas of 2026 agent systems mapped across Execution, Grading, Learning, and Control">
         <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Pillars Sorted by System Part</text>
+        <text x="16" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Nine Engineering Areas Sorted by System Layer</text>
         <text x="504" y="23" text-anchor="end" font-size="9.6" font-weight="700" fill="#B84A27">27 Problems · 81 Controls</text>
         {"".join(cells)}
       </svg>
@@ -937,7 +937,7 @@ def _svg_async_rl(caption: str | None = None) -> str:
       <svg viewBox="0 0 520 310" class="deck-svg" role="img" aria-label="Machine usage comparison 29 percent waiting on slow tasks versus over 90 percent overlapping work, plus stability indicator">
         <rect x="0" y="0" width="520" height="310" rx="10" fill="#FFFDF9"/>
 
-        <!-- Section 1: Machine Usage -->
+        <!-- Machine Usage -->
         <text x="26" y="26" font-size="12" font-weight="700" fill="#2A211C">Machine Usage During Multi-Step Training</text>
 
         <!-- Subtle vertical percentage gridlines (x=26..486, width=460) -->
@@ -966,7 +966,7 @@ def _svg_async_rl(caption: str | None = None) -> str:
         <text x="371" y="186" text-anchor="middle" font-size="9.5" fill="#5A4D44">75%</text>
         <text x="486" y="186" text-anchor="end" font-size="9.5" fill="#5A4D44">100%</text>
 
-        <!-- Section 2: Stability Indicator -->
+        <!-- Stability Indicator -->
         <line x1="26" y1="198" x2="494" y2="198" stroke="#E5D9C7" stroke-width="1"/>
         <text x="26" y="216" font-size="11" font-weight="700" fill="#2A211C">Stability Indicator: How Older Tries Affect Model Updates</text>
 
@@ -992,7 +992,7 @@ def _svg_four_code_proofs() -> str:
     items = [
         (
             "A1 · 10%",
-            "Part 1",
+            "Execution",
             "Execution Loop & Input Study",
             "Shared loop, on-demand manuals, 6k shortening, 4-way chess A/B",
             "#2A211C",
@@ -1000,7 +1000,7 @@ def _svg_four_code_proofs() -> str:
         ),
         (
             "A2 · 15%",
-            "Part 2",
+            "Grading",
             "Isolated Verification & Cheat Tests",
             "Balanced visual audit, 5 unseen charts, 5 Harbor boxes, cheat tests",
             "#B84A27",
@@ -1008,7 +1008,7 @@ def _svg_four_code_proofs() -> str:
         ),
         (
             "A3 · 15%",
-            "Part 3",
+            "Learning",
             "Exact-ID Async Training Queue",
             "Exact word-piece merging, group baselines (1 vs. 2 & 8), non-blocking queue",
             "#2A211C",
@@ -1016,7 +1016,7 @@ def _svg_four_code_proofs() -> str:
         ),
         (
             "Project · 50%",
-            "Parts 1–4",
+            "All Layers",
             "Half-Semester Team Research Proof",
             "Original end-to-end system study evaluated on pinned tasks and failure traces",
             "#B84A27",
@@ -1025,25 +1025,25 @@ def _svg_four_code_proofs() -> str:
     ]
     cards: list[str] = []
     y = 76
-    for badge, part, title, desc, accent, bg in items:
+    for badge, layer, title, desc, accent, bg in items:
         cards.append(
             f'<rect x="18" y="{y}" width="484" height="52" rx="8" fill="{bg}" stroke="#DDD0BD" stroke-width="1.1"/>'
             f'<rect x="18" y="{y}" width="5" height="52" rx="2" fill="{accent}"/>'
             f'<rect x="32" y="{y + 12}" width="76" height="22" rx="5" fill="{accent}"/>'
             f'<text x="70" y="{y + 26.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FAF6F0">{html.escape(badge)}</text>'
             f'<text x="120" y="{y + 21}" font-size="11.2" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<rect x="434" y="{y + 10}" width="58" height="17" rx="4" fill="#EFE6D8"/>'
-            f'<text x="463" y="{y + 21.5}" text-anchor="middle" font-size="8.8" font-weight="700" fill="#2A211C">{html.escape(part)}</text>'
+            f'<rect x="428" y="{y + 10}" width="64" height="17" rx="4" fill="#EFE6D8"/>'
+            f'<text x="460" y="{y + 21.5}" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">{html.escape(layer)}</text>'
             f'<text x="120" y="{y + 39}" font-size="9.0" fill="#5A4D44">{html.escape(desc)}</text>'
         )
         y += 61
 
     return f"""
     <div class="visual-card">
-      <div class="visual-caption">CMU 11-768 Four Graded Code Proofs: Weight Breakdown &amp; System Coverage</div>
-      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Four graded code proofs in CMU 11-768: A1 10 percent, A2 15 percent, A3 15 percent, and Half-Semester Research 50 percent">
+      <div class="visual-caption">CMU 11-768 Course Projects: Weight Breakdown and System Coverage</div>
+      <svg viewBox="0 0 520 330" class="deck-svg" role="img" aria-label="Four graded course projects in CMU 11-768: A1 10 percent, A2 15 percent, A3 15 percent, and Half-Semester Research 50 percent">
         <rect x="0" y="0" width="520" height="330" rx="10" fill="#FFFDF9"/>
-        <text x="18" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Course Weight Across Four Runnable Code Deliverables</text>
+        <text x="18" y="23" font-size="11.2" font-weight="700" fill="#2A211C">Course Weight Across Four Runnable Code Projects</text>
 
         <!-- Proportional Grade Bar (x=18..502, total=484px) -->
         <rect x="18" y="34" width="52" height="26" rx="4" fill="#2A211C"/>
@@ -1197,11 +1197,11 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     deck_title = html.escape(deck.get("title", "Conference Deck"))
     deck_subtitle = html.escape(deck.get("subtitle", ""))
 
-    # Ordered unique acts -> first slide index (0-based)
+    # Ordered unique sections -> first slide index (0-based)
     acts: list[tuple[str, int]] = []
     seen_acts: set[str] = set()
     for idx, slide in enumerate(slides):
-        act_name = slide.get("act", f"Act {idx + 1}")
+        act_name = slide.get("act", f"Section {idx + 1}")
         if act_name not in seen_acts:
             seen_acts.add(act_name)
             acts.append((act_name, idx))
@@ -1248,7 +1248,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
                   <p class="slide-thesis">{thesis}</p>
                   <ul class="slide-bullets">{bullets}</ul>
                   <div class="deep-why-box">
-                    <span class="deep-why-label">Deep-Why Question</span>
+                    <span class="deep-why-label">The Question That Matters</span>
                     <p>{deep_why}</p>
                   </div>
                 </div>
@@ -2158,7 +2158,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
       <span>{deck_title}</span>
     </div>
 
-    <nav class="act-nav" aria-label="Act navigation">
+    <nav class="act-nav" aria-label="Section navigation">
       {act_buttons_html}
     </nav>
 
@@ -2186,7 +2186,7 @@ def build_conference_deck_html(deck: dict[str, Any], curriculum: dict[str, Any])
     <div class="glossary-drawer-head">
       <div>
         <div class="glossary-drawer-kicker">No AI Background Needed</div>
-        <h2 class="glossary-drawer-title" id="glossary-drawer-title">8-Term Plain-English Glossary</h2>
+        <h2 class="glossary-drawer-title" id="glossary-drawer-title">Key Terms in Plain English</h2>
       </div>
       <button type="button" class="glossary-close-btn" id="btn-glossary-close" aria-label="Close glossary">Close (Esc)</button>
     </div>
@@ -2342,27 +2342,32 @@ def _inject_whitepaper_charts(body_html: str) -> str:
 
     out = body_html
 
-    # 1. Reliability Collapse Chart at end of Section 1 (before Section 2 heading)
+    # 1. Reliability Collapse Chart at end of opening section (before Why Agents Break heading)
     out, n1 = re.subn(
-        r'(<hr class="section-rule">\s*<h2\b[^>]*>\s*2\.)',
+        r'(<hr class="section-rule">\s*<h2\b[^>]*>\s*(?:Why Agents Break|2\.))',
         fig1 + r"\1",
         out,
         count=1,
     )
     if n1 == 0:
-        out, _ = re.subn(r"(<h2\b[^>]*>\s*2\.)", fig1 + r"\1", out, count=1)
+        out, _ = re.subn(
+            r"(<h2\b[^>]*>\s*(?:Why Agents Break|2\.))",
+            fig1 + r"\1",
+            out,
+            count=1,
+        )
 
-    # 2. Rework Savings Chart at end of Section 3 Part 1 (before Part 2 / Plane 2 heading)
+    # 2. Rework Savings Chart at end of Safe Execution (before Honest Grading / Part 2 heading)
     out, _ = re.subn(
-        r"(<h3\b[^>]*>\s*(?:Part|Plane)\s*2\b)",
+        r"(<h3\b[^>]*>\s*(?:Honest Grading|(?:Part|Plane)\s*2\b))",
         fig2 + r"\1",
         out,
         count=1,
     )
 
-    # 3. Machine Usage Chart at end of Section 3 Part 3 (before Part 4 / Plane 4 heading)
+    # 3. Machine Usage Chart at end of Learning From Runs (before Keeping Humans in Charge / Part 4 heading)
     out, _ = re.subn(
-        r"(<h3\b[^>]*>\s*(?:Part|Plane)\s*4\b)",
+        r"(<h3\b[^>]*>\s*(?:Keeping Humans in Charge|(?:Part|Plane)\s*4\b))",
         fig3 + r"\1",
         out,
         count=1,
@@ -2372,7 +2377,7 @@ def _inject_whitepaper_charts(body_html: str) -> str:
 
 
 def _enhance_whitepaper_start_here(body_html: str) -> str:
-    """Wrap the Start Here section in a Coffee-Cream card and render the 8-Term Glossary as a 2-column grid."""
+    """Wrap the Start Here section in a Coffee-Cream card and render Key Terms as a 2-column grid."""
     glossary_cards = "".join(
         f'<div class="wp-glossary-item">'
         f'<dt class="wp-glossary-term">{html.escape(term)}</dt>'
@@ -2383,18 +2388,18 @@ def _enhance_whitepaper_start_here(body_html: str) -> str:
     glossary_grid_html = f'<dl class="wp-glossary-grid">{glossary_cards}</dl>'
 
     pattern = re.compile(
-        r'(<h2 id="start-here-no-ai-background-needed"[^>]*>.*?</h2>\s*<ol class="wp-ol">.*?</ol>)'
-        r'(\s*<h3 id="8-term-plain-english-glossary"[^>]*>.*?</h3>\s*<ul class="wp-ul">.*?</ul>)?',
+        r'(<h2 id="(?:start-here-how-ai-agents-work|start-here-no-ai-background-needed)"[^>]*>.*?</h2>\s*<ol class="wp-ol">.*?</ol>)'
+        r'(\s*<h3 id="(?:key-terms-in-plain-english|8-term-plain-english-glossary)"[^>]*>.*?</h3>\s*<ul class="wp-ul">.*?</ul>)?',
         re.DOTALL,
     )
 
     def _repl(match: re.Match[str]) -> str:
         intro_part = match.group(1)
         return (
-            '<section class="start-here-card" aria-label="Start Here: No AI Background Needed">\n'
-            '<div class="start-here-kicker">Zero-Assumption Reader Guide</div>\n'
+            '<section class="start-here-card" aria-label="Start Here: How AI Agents Work">\n'
+            '<div class="start-here-kicker">No AI Background Needed</div>\n'
             f"{intro_part}\n"
-            '<h3 id="8-term-plain-english-glossary" class="wp-h3 start-here-glossary-title">8-Term Plain-English Glossary</h3>\n'
+            '<h3 id="key-terms-in-plain-english" class="wp-h3 start-here-glossary-title">Key Terms in Plain English</h3>\n'
             f"{glossary_grid_html}\n"
             "</section>"
         )
@@ -2981,7 +2986,7 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
 
     <article class="wp-article">
       <header class="wp-masthead">
-        <div class="masthead-kicker">{course_code} · {course_title} · {term} · First-Principles Technical Whitepaper</div>
+        <div class="masthead-kicker">{course_code} · {course_title} ({term}) · Technical Whitepaper</div>
         <h1 class="masthead-title">{html.escape(doc_title)}</h1>
         <div class="masthead-meta">
           <span><strong>Course Instructors:</strong> {instructors}</span>
@@ -2993,7 +2998,7 @@ def build_whitepaper_html(md_text: str, curriculum: dict[str, Any]) -> str:
       {body_html}
 
       <footer class="wp-footer">
-        <span>{course_code}: {course_title} ({term}) · Signal-Desk Editorial Export</span>
+        <span>{course_code}: {course_title} ({term}) · Technical Whitepaper</span>
         <span>Pinned source bundle <code>{bundle_sha}</code> · Deterministic HTML5 export</span>
       </footer>
     </article>

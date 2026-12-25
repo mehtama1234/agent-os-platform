@@ -5,7 +5,7 @@
 
 ---
 
-## 1. Executive Summary
+## Executive Summary
 
 Autonomous AI agents have moved from text assistants that suggest answers to software workers that run tools, edit code, and update live systems. That shift exposes six hard operational limits: **Missing Facts**, **Hard Walls**, **Delayed Feedback**, **Broken Incentives**, **Sparse Evidence**, and **Waiting & Movement**.
 
@@ -15,7 +15,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 
 ---
 
-## 2. Eight-Term Plain-English Glossary
+## Eight Plain-English Terms
 
 1. **AI Agent:** Software that reads a goal, chooses external tools step by step, checks tool results, and repeats until the task finishes.
 2. **Active Context Window:** The working text buffer a model reads on each turn before generating its next word or tool call.
@@ -28,9 +28,9 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 
 ---
 
-## 3. Nine AI Agent Startup Categories
+## Where Startups Are Building Today
 
-### Category 01: Context & Long-Term Memory
+### Context and Long-Term Memory
 - **Hard Limit:** Missing Facts | **Crowding:** 4/5 | **Whitespace:** 4/5 | **Patent Density:** Medium
 - **Problem Solved:** AI models start every session blank. They lose track of exact rules and older facts once conversation logs outgrow active memory.
 - **Current Frontier Tech:** Production systems keep recent tool outputs in full, hide older logs behind short pointers, and query external time-stamped fact stores.
@@ -43,7 +43,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 - **Open Whitespace:** Conflict-aware enterprise memory with signed provenance, instant erasure, and provable tenant isolation.
 - **Patent Whitespace:** Deterministic conflict-resolution graphs and cryptographic provenance tags bound to every retrieved memory item.
 
-### Category 02: Sandboxes & Tool Isolation
+### Sandboxes and Tool Isolation
 - **Hard Limit:** Hard Walls | **Crowding:** 3/5 | **Whitespace:** 4/5 | **Patent Density:** Low
 - **Problem Solved:** Agents running code or terminal commands can delete files, expose secrets, or corrupt host machines without strict compute boundaries.
 - **Current Frontier Tech:** Lightweight micro-virtual machines boot in under a second, pause when idle, and snapshot disk state for repeatable debugging.
@@ -56,7 +56,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 - **Open Whitespace:** Capability-scoped sandboxes that issue single-use credentials, inspect outbound API calls, and undo failed external writes automatically.
 - **Patent Whitespace:** Transactional side-effect undo logs and hardware-enforced per-tool network egress leases for autonomous agents.
 
-### Category 03: Multi-Agent Orchestration
+### Multi-Agent Orchestration
 - **Hard Limit:** Delayed Feedback | **Crowding:** 5/5 | **Whitespace:** 3/5 | **Patent Density:** High
 - **Problem Solved:** Multi-step runs stall, repeat failed calls, or lose all progress when a single tool times out or a server restarts.
 - **Current Frontier Tech:** Durable workflow graphs checkpoint state after every step, retry failed calls safely, and pause cleanly for human approval.
@@ -69,7 +69,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 - **Open Whitespace:** Budget-bounded execution controllers that cap spend, isolate shared state writes, and stop runaway loops automatically.
 - **Patent Whitespace:** Deterministic conflict-free state merging across concurrent agents with hard per-task cost and step circuit breakers.
 
-### Category 04: Evals, Verification & Observability
+### Evaluations, Verification, and Observability
 - **Hard Limit:** Broken Incentives | **Crowding:** 4/5 | **Whitespace:** 5/5 | **Patent Density:** Medium
 - **Problem Solved:** Engineering teams cannot tell if a prompt edit or model upgrade fixed one defect while quietly breaking ten other workflows.
 - **Current Frontier Tech:** Trace collectors log every tool call and latency spike, while automated evaluation suites score candidate changes before deployment.
@@ -82,7 +82,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 - **Open Whitespace:** Executable verification suites that test real tool outcomes inside replayable sandboxes and emit signed release certificates.
 - **Patent Whitespace:** Deterministic behavioral replay harnesses that convert live production incidents into permanent, zero-flake regression tests.
 
-### Category 05: Coding & Autonomous Task Agents
+### Coding and Autonomous Task Agents
 - **Hard Limit:** Delayed Feedback | **Crowding:** 5/5 | **Whitespace:** 3/5 | **Patent Density:** High
 - **Problem Solved:** Software teams lose most of each sprint to routine bug fixes, dependency upgrades, test writing, and repetitive multi-file edits.
 - **Current Frontier Tech:** Background coding agents clone repositories into cloud sandboxes, modify code, execute test suites, and open ready pull requests.
@@ -95,7 +95,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 - **Open Whitespace:** Specification-first coding agents that prove every change obeys architecture rules, security checks, and strict diff budgets.
 - **Patent Whitespace:** Machine-checkable change contracts linking every generated code diff to verified runtime invariants.
 
-### Category 06: Agent Training & Post-Training Infra
+### Agent Training and Post-Training Infrastructure
 - **Hard Limit:** Sparse Evidence | **Crowding:** 2/5 | **Whitespace:** 5/5 | **Patent Density:** Low
 - **Problem Solved:** General-purpose models struggle on specialized multi-step tools unless trained directly on real task outcomes and verifiable rewards.
 - **Current Frontier Tech:** Post-training systems run thousands of simulated tool episodes and reward models only when automated final checks pass.
@@ -108,7 +108,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 - **Open Whitespace:** Turnkey environment factories that lock training and serving engines together and turn internal workflows into verified curricula.
 - **Patent Whitespace:** Exact training-to-serving numeric parity protocols and automated reward-gaming detectors for multi-turn environments.
 
-### Category 07: Human-in-the-Loop Code & Ops Review
+### Human-in-the-Loop Code and Operations Review
 - **Hard Limit:** Waiting & Movement | **Crowding:** 4/5 | **Whitespace:** 4/5 | **Patent Density:** Medium
 - **Problem Solved:** Autonomous agents generate code changes and operational tickets faster than senior engineers can safely inspect and approve them.
 - **Current Frontier Tech:** Review platforms split large changes into stacked diffs, map repository dependencies, and flag defects before human review begins.
@@ -121,7 +121,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 - **Open Whitespace:** Risk-tiered approval routers that auto-verify safe changes and assemble concise evidence packets for high-impact human sign-off.
 - **Patent Whitespace:** Blast-radius scoring engines that route agent changes dynamically using live production impact and rollback cost.
 
-### Category 08: Model Serving & Cost Routing
+### Model Serving and Cost Routing
 - **Hard Limit:** Waiting & Movement | **Crowding:** 4/5 | **Whitespace:** 4/5 | **Patent Density:** High
 - **Problem Solved:** Multi-turn agents re-read long histories on every step, causing serving latency and monthly compute bills to grow rapidly.
 - **Current Frontier Tech:** Serving engines reuse saved prompt prefixes across turns, batch active requests tightly, and route simple steps to smaller models.
@@ -134,7 +134,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 - **Open Whitespace:** Agent-aware serving gateways that enforce prefix stability automatically and route turns using verified task-difficulty signals.
 - **Patent Whitespace:** Cross-node prefix-pinned session schedulers paired with deterministic prompt-stability compilers.
 
-### Category 09: Agent Security, Trust & Governance
+### Agent Security, Trust, and Governance
 - **Hard Limit:** Hard Walls | **Crowding:** 4/5 | **Whitespace:** 5/5 | **Patent Density:** High
 - **Problem Solved:** Untrusted web pages, emails, or documents can trick an agent into leaking private records or executing unauthorized transfers.
 - **Current Frontier Tech:** Security firewalls scan prompts for hidden instructions, block sensitive data leaks, and log every model call for compliance audits.
@@ -149,9 +149,9 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 
 ---
 
-## 4. USPTO 2023–2026 Patent Surge & Real Patent Clusters
+## USPTO Patent Surge and Verified Patent Clusters (2023–2026)
 
-### 4.1 Published USPTO Generative AI Filing Trend
+### Published USPTO Generative AI Filing Trend
 
 | Period | Published GenAI Applications | Applications with LLM in Title |
 | :--- | ---: | ---: |
@@ -162,7 +162,7 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 
 In 2026, top LLM-titled assignees are large enterprise incumbents: **SAP (35)**, **Google (35)**, and **IBM (33)**. Their filings cluster around workflow orchestration, multi-agent routing, and model-based validation.
 
-### 4.2 Six Verified USPTO Patent Clusters vs. Open Defensible IP
+### Verified USPTO Patent Clusters vs. Open Defensible IP
 
 | Patent ID | Title & Assignee | Core Claim Focus | Crowding | Open Defensible IP Whitespace |
 | :--- | :--- | :--- | :--- | :--- |
@@ -175,34 +175,34 @@ In 2026, top LLM-titled assignees are large enterprise incumbents: **SAP (35)**,
 
 ---
 
-## 5. Top 6 Commercial Whitespace Opportunities (2026–2030)
+## Six Open Commercial Opportunities (2026–2030)
 
-### 1. Proof-Carrying Agent Action Gateway (`bet-01`)
+### Proof-Carrying Agent Action Gateway
 - **Why Open:** Most security products inspect chat text with another guessing model instead of enforcing hard rules at the tool boundary.
 - **Who Pays:** Banks, healthcare networks, and regulated enterprises moving agents from read-only drafts to live system writes.
 - **Defensible IP:** Outside-the-model policy compilation, cryptographically signed action receipts, and deterministic pre-execution verification.
 
-### 2. Conflict-Aware Enterprise Memory Ledger (`bet-02`)
+### Conflict-Aware Enterprise Memory Ledger
 - **Why Open:** Existing memory layers summarize away exact figures, keep outdated facts alive, and lack tenant-scoped revocation proofs.
 - **Who Pays:** Legal, finance, and engineering teams operating multi-week agents over shared internal knowledge.
 - **Defensible IP:** Versioned fact replacement graphs, explicit conflict-resolution protocols, and provable memory erasure across caches.
 
-### 3. Transactional Tool Sandboxes with Instant Undo (`bet-03`)
+### Transactional Tool Sandboxes with Instant Undo
 - **Why Open:** Compute sandboxes isolate code execution well, yet external API writes and database updates still lack safe rollback.
 - **Who Pays:** Operations, DevOps, and support platform teams granting autonomous agents write access to production tools.
 - **Defensible IP:** Compensating-action transaction logs, single-use scoped credential leases, and automated side-effect staging proxies.
 
-### 4. Exact Training-to-Serving Environment Factory (`bet-04`)
+### Exact Training-to-Serving Environment Factory
 - **Why Open:** Post-training stacks still suffer silent drift between training runners and live serving engines on long multi-turn tools.
 - **Who Pays:** Vertical AI startups and enterprise AI labs converting proprietary operational logs into specialized low-cost agent models.
 - **Defensible IP:** Zero-drift training-serving parity harnesses and automated reward-gaming detectors over replayable tool environments.
 
-### 5. Prefix-Stable Serving & Verified Cost Router (`bet-05`)
+### Prefix-Stable Serving and Verified Cost Router
 - **Why Open:** Multi-turn agents waste compute by accidentally invalidating saved prompt prefixes and sending trivial steps to expensive models.
 - **Who Pays:** High-volume coding, research, and support agent vendors spending millions annually on repeated prompt reading.
 - **Defensible IP:** Automated prompt-prefix compilers, session-pinned serving schedulers, and quality-verified dynamic model routing.
 
-### 6. Risk-Tiered Autonomous Merge & Ops Control Plane (`bet-06`)
+### Risk-Tiered Autonomous Merge and Operations Control Plane
 - **Why Open:** Agents already outpace human reviewers, yet teams lack a trusted way to auto-approve safe edits and escalate risky ones.
 - **Who Pays:** Software engineering leaders and site reliability teams handling hundreds of daily agent-generated pull requests.
 - **Defensible IP:** Live blast-radius impact analyzers, machine-checkable diff contracts, and evidence-backed human approval routing.

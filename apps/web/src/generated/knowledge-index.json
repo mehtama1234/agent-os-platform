@@ -4997,33 +4997,33 @@
   "conference_deck": {
     "schema_version": "conference-deck/v1",
     "title": "From Prompts to Proof-Carrying Agent Systems",
-    "subtitle": "Zero-Assumption Plain-English First Principles for Reliable AI Agents (CMU 11-768 & 2026 Frontier)",
-    "audience": "Conference Keynote / Systems & AI Engineering Track",
+    "subtitle": "A Plain-English Guide to Building Reliable AI Agents (CMU 11-768)",
+    "audience": "Systems & AI Engineering Keynote",
     "total_slides": 16,
     "slides": [
       {
         "slide_number": 1,
-        "act": "Act I · The Big Picture",
-        "kicker": "Keynote Opening · No AI Background Needed",
+        "act": "The Core Shift",
+        "kicker": "Opening · No AI Background Needed",
         "title": "From Prompts to Proof-Carrying Agent Systems",
         "headline_thesis": "Dependable AI agents are not giant instruction files. They are four-part software systems built around six hard limits from compute time, probability, and human attention.",
         "bullets": [
           "An AI text model reads text split into small word pieces and predicts the next piece. An agent puts that model in a repeating loop: read state, call a tool, check the output, and repeat.",
           "Single-reply demos hide three production failures: redoing the same math every turn, multiplying step errors, and burying human reviewers.",
-          "Reliable systems split the job into four clear parts: Execution, Verification, Learning Loop, and Human Control."
+          "Reliable systems split the job into four clear layers: Safe Execution, Honest Grading, Learning From Runs, and Keeping Humans in Charge."
         ],
         "deep_why_callout": "Why do teams that treat AI agents as instruction-writing exercises stall the moment real tools and multi-step jobs enter production?",
         "visual_type": "hero_25d",
         "illustration_url": "/illustrations/big-picture-4plane-os-25d.jpg",
         "key_stat": {
-          "value": "4 Parts · 6 Limits",
-          "label": "Proof-Carrying Agent System"
+          "value": "4 Core Layers",
+          "label": "Execution, Grading, Learning, and Human Control"
         },
-        "speaker_notes": "Start from zero assumptions: explain that an AI text model only predicts the next word piece from input text, while an agent wraps it in normal software that runs tools and checks results in a loop. Walk through the four-part diagram before showing why each part fails."
+        "speaker_notes": "Start from zero assumptions: explain that an AI text model only predicts the next word piece from input text, while an agent wraps it in normal software that runs tools and checks results in a loop. Walk through the four-layer diagram before showing why each layer fails."
       },
       {
         "slide_number": 2,
-        "act": "Act I · The Big Picture",
+        "act": "The Core Shift",
         "kicker": "Why Demos Mislead",
         "title": "Working Once in Five Tries Is Not Reliability",
         "headline_thesis": "A demo checks whether at least one try worked. Production requires every step in a row to succeed without breaking.",
@@ -5037,15 +5037,15 @@
         "illustration_url": null,
         "key_stat": {
           "value": "99.8% vs. 16.8%",
-          "label": "1-of-5 Wins vs. 5-in-a-Row Reliability (70%/step)"
+          "label": "1-of-5 Lucky Win vs. 5 Steps in a Row (70%/step)"
         },
         "speaker_notes": "Point directly to the two curves on the chart. One curve climbs toward 100% as you add retries; the other plunges toward zero as you chain steps. Cite Karthik Narasimhan's CMU 11-768 Lecture 22: single-try scores hide run-to-run swings from teams."
       },
       {
         "slide_number": 3,
-        "act": "Act I · The Big Picture",
-        "kicker": "First-Principles Method · Surrounding Code vs. Model Numbers",
-        "title": "Ask Why Five Times: Fix Surrounding Software Before Retraining",
+        "act": "The Core Shift",
+        "kicker": "Surrounding Software vs. Model Numbers",
+        "title": "Fix the Surrounding Software Before Retraining the Model",
         "headline_thesis": "Tracing a failure down five causal steps shows whether to fix the surrounding software code or update the saved numbers inside the AI model.",
         "bullets": [
           "Saying 'the model guessed wrong' hides concrete bugs in tool inputs, input layout, or broken automated checkers.",
@@ -5056,15 +5056,15 @@
         "visual_type": "five_whys_ladder",
         "illustration_url": null,
         "key_stat": {
-          "value": "5 Steps → 1 Limit",
-          "label": "Root-Cause Diagnosis Before Training"
+          "value": "Code First, Train Second",
+          "label": "Trace Every Failure to Its Root Limit"
         },
         "speaker_notes": "Walk through the 5-step causal ladder: what changed in code, the direct mechanism, which hard limit it hits, what happens in the computer, and what test would prove the explanation wrong. Connect to CMU 11-768 Lecture 1 and Sasha Rush's Lecture 23."
       },
       {
         "slide_number": 4,
-        "act": "Act II · Six Hard Limits",
-        "kicker": "Root-Cause Map",
+        "act": "Why Agents Break",
+        "kicker": "Six Hard Limits",
         "title": "Six Hard Limits Behind Every Agent Failure",
         "headline_thesis": "Every recurring agent failure bottoms out in one of six limits from compute time, memory, probability, counting, or human attention.",
         "bullets": [
@@ -5076,15 +5076,15 @@
         "visual_type": "chart_limits_matrix",
         "illustration_url": null,
         "key_stat": {
-          "value": "6 Limits · 23 Lectures",
-          "label": "CMU 11-768 Root-Cause Map"
+          "value": "6 Hard Limits",
+          "label": "Verified Across 23 CMU 11-768 Lectures"
         },
         "speaker_notes": "Show how all 23 CMU 11-768 lectures and 27 open problems map cleanly onto these 6 hard limits: Rework & Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal. Naming the exact limit turns guesswork into direct engineering."
       },
       {
         "slide_number": 5,
-        "act": "Act III · Four-Part Agent System",
-        "kicker": "Part 1 · Execution & Hard Isolation",
+        "act": "Safe Execution",
+        "kicker": "Tool Manuals & Hard Isolation",
         "title": "Load Tool Manuals on Demand & Enforce Safety Outside the Text",
         "headline_thesis": "Written rules cannot stop hostile data from hijacking tool calls, and dumping 20 manuals into turn 1 wastes work and weakens focus.",
         "bullets": [
@@ -5097,14 +5097,14 @@
         "illustration_url": "/illustrations/plane1-harness-sandbox-25d.jpg",
         "key_stat": {
           "value": "38.0% → 1.5%",
-          "label": "Attack Escape Drop With Sandbox Isolation"
+          "label": "Attack Escapes Cut by Sandbox Isolation"
         },
         "speaker_notes": "Explain the real computer mechanism directly: the model reads system rules and untrusted webpage text in the exact same word-piece stream. There is no hardware wall inside input text. Real safety lives outside the model in a throwaway sandbox and a narrow key gatekeeper. Cite lab01, lab03, lab07, and Lectures 2, 4, 13."
       },
       {
         "slide_number": 6,
-        "act": "Act III · Four-Part Agent System",
-        "kicker": "Part 1 · Saved Turn Math & Compute Cost",
+        "act": "Safe Execution",
+        "kicker": "Saved Turn Math & Compute Cost",
         "title": "Never Change the Top of the Context Window",
         "headline_thesis": "The computer saves its math for every word piece from line 1 onward. Changing one number near the top forces it to redo all math after it.",
         "bullets": [
@@ -5116,15 +5116,15 @@
         "visual_type": "chart_kv_cache",
         "illustration_url": null,
         "key_stat": {
-          "value": "84.6% Saved Work",
-          "label": "245k Broken-Top vs. 37.8k Frozen-Top Word Pieces"
+          "value": "84.6% Less Rework",
+          "label": "37.8k Frozen-Top vs. 245k Broken-Top Word Pieces"
         },
-        "speaker_notes": "Walk through the two curves on the chart: rapidly rising rework when line 1 changes versus flat reuse when the top stays frozen. This is Permanent Law #1—it comes directly from how computer memory and model math work, not model quality."
+        "speaker_notes": "Walk through the two curves on the chart: rapidly rising rework when line 1 changes versus flat reuse when the top stays frozen. This is Permanent Rule #1—it comes directly from how computer memory and model math work, not model quality."
       },
       {
         "slide_number": 7,
-        "act": "Act III · Four-Part Agent System",
-        "kicker": "Part 2 · Verification & Cheat Testing",
+        "act": "Honest Grading",
+        "kicker": "Isolated Checks & Cheat Testing",
         "title": "Isolate Grading Sandboxes & Attack Your Own Checker With Cheats",
         "headline_thesis": "Every automated checker is code with blind spots. Run checks in locked sandboxes and test the checker itself with deliberate fakes.",
         "bullets": [
@@ -5137,14 +5137,14 @@
         "illustration_url": "/illustrations/plane2-harbor-evals-25d.jpg",
         "key_stat": {
           "value": "Ref 1.0 · Cheat 0.0",
-          "label": "Isolated Grading Sandbox Rule"
+          "label": "Isolated Grading Sandbox Standard"
         },
         "speaker_notes": "Connect directly to CMU 11-768 Assignment 2: students do not just run tests—they build deliberate fake answers to expose where their own checker still fails, catching shortcut gaming before training or shipping."
       },
       {
         "slide_number": 8,
-        "act": "Act III · Four-Part Agent System",
-        "kicker": "Part 2 · Balanced Grader Audits",
+        "act": "Honest Grading",
+        "kicker": "Balanced Grader Audits",
         "title": "Check Both False Passes and False Fails",
         "headline_thesis": "If 80% of answers are good, a lazy automated checker that stamps 'pass' on everything gets 80% plain accuracy while missing every single bug.",
         "bullets": [
@@ -5157,14 +5157,14 @@
         "illustration_url": null,
         "key_stat": {
           "value": "78.2% vs. 0.000",
-          "label": "Fake Accuracy vs. Balanced Score (60% Ceiling)"
+          "label": "Raw Accuracy vs. Balanced Score (60% Retry Cap)"
         },
         "speaker_notes": "Walk through the simple counting math: out of 64 tries, if 1 is right and 63 are wrong, a 15% false-pass rate lets roughly 9 wrong answers pass. Picking among all passed answers then selects a wrong answer most of the time."
       },
       {
         "slide_number": 9,
-        "act": "Act III · Four-Part Agent System",
-        "kicker": "Part 3 · Learning Loop & Exact Word-Piece IDs",
+        "act": "Learning From Runs",
+        "kicker": "Exact Word-Piece IDs & Log Edits",
         "title": "Save Exact ID Numbers, Not Plain Text, & Edit Logs First",
         "headline_thesis": "Turning model word-piece ID numbers into text and back splits words differently, so the training loop grades a different action than the model took.",
         "bullets": [
@@ -5176,15 +5176,15 @@
         "visual_type": "plane3_25d",
         "illustration_url": "/illustrations/plane3-scottyrl-flywheel-25d.jpg",
         "key_stat": {
-          "value": "7.15× · 16×",
-          "label": "Less Repeated Training Work · Fewer Log-Edit Tries"
+          "value": "7.15× Less Rework",
+          "label": "Exact-ID Merging · 16× Fewer Tries via Log Edits"
         },
         "speaker_notes": "Explain the two-speed loop cleanly: log-guided step editing fixes multi-step pipelines fast with 16x fewer runs; exact word-piece ID training bakes verified behavior into the model's saved numbers without text re-splitting errors."
       },
       {
         "slide_number": 10,
-        "act": "Act III · Four-Part Agent System",
-        "kicker": "Part 3 · Non-Blocking Workers & Breaking Stuck Retries",
+        "act": "Learning From Runs",
+        "kicker": "Non-Blocking Workers & Breaking Stuck Retries",
         "title": "Stop Waiting on Slow Workers & Break the 5× Rerun Trap",
         "headline_thesis": "Making fast machines sit idle for one slow task wastes 70% of compute time, while keeping a broken first guess in the context window traps retries.",
         "bullets": [
@@ -5196,15 +5196,15 @@
         "visual_type": "chart_async_rl",
         "illustration_url": null,
         "key_stat": {
-          "value": "29% → >90% Use",
+          "value": "29% → >90% Active",
           "label": "Non-Blocking Queue With Capped Version Age"
         },
         "speaker_notes": "Contrast waiting for the slowest 40-turn task against running a size-limited worker queue from Assignment 3. Then connect training variety to live-run variety: without clearing stale failed tries, agents spend 5x retries tweaking their first wrong guess."
       },
       {
         "slide_number": 11,
-        "act": "Act III · Four-Part Agent System",
-        "kicker": "Part 4 · Human Review & Understanding",
+        "act": "Keeping Humans in Charge",
+        "kicker": "Human Review & Understanding",
         "title": "Fast Code Generation Creates Review Backlogs & Comprehension Debt",
         "headline_thesis": "Generating code takes seconds while human review takes an hour. Full one-shot handoffs speed up one ticket while hollowing out team knowledge.",
         "bullets": [
@@ -5223,8 +5223,8 @@
       },
       {
         "slide_number": 12,
-        "act": "Act III · Four-Part Agent System",
-        "kicker": "Part 4 · Multi-Agent Coordination",
+        "act": "Keeping Humans in Charge",
+        "kicker": "Multi-Agent Coordination",
         "title": "One Writer, Many Readers & Two Progress Lists",
         "headline_thesis": "Parallel agents editing the same files write conflicting designs and drift into private shorthand. Run reads in parallel, route all edits through one writer, and count stalls.",
         "bullets": [
@@ -5236,59 +5236,59 @@
         "visual_type": "chart_limits_matrix",
         "illustration_url": null,
         "key_stat": {
-          "value": "1 Writer · N Readers",
+          "value": "1 Writer, Many Readers",
           "label": "Auditable Multi-Agent Control Rule"
         },
         "speaker_notes": "Explain the Missing Facts limit directly: parallel writers cannot see each other's in-flight design choices. Separating parallel read-only fact gathering from a single writer eliminates silent clashes while the stall counter breaks loops."
       },
       {
         "slide_number": 13,
-        "act": "Act IV · Breadth, Depth & Code Proofs",
-        "kicker": "2026 Frontier Research Map",
-        "title": "9 Pillars, 27 Open Problems, 81 Concrete Approaches",
-        "headline_thesis": "Sorting 81 frontier techniques by system part and hard limit turns scattered papers into a practical engineering map.",
+        "act": "Field Map & Proofs",
+        "kicker": "Frontier Research Map",
+        "title": "Organizing 81 Frontier Techniques by Hard Limit",
+        "headline_thesis": "Sorting 81 frontier techniques by system layer and hard limit turns scattered papers into a practical engineering map.",
         "bullets": [
-          "Part 1 (Pillars 1–3): Frozen input tops, combined keyword + meaning search, throwaway sandboxes, and one-writer multi-agent control.",
-          "Part 2 (Pillars 4–5): Consecutive-run checks, balanced grader audits, isolated test sandboxes, step-level checks, and forced fresh-start pivots.",
-          "Parts 3–4 (Pillars 6–9): Log-guided edits, exact word-piece ID non-blocking training, pruning old patches, stopping comprehension debt, and fixed-format handoffs."
+          "Safe Execution: Frozen input tops, combined keyword + meaning search, throwaway sandboxes, and one-writer multi-agent control.",
+          "Honest Grading: Consecutive-run checks, balanced grader audits, isolated test sandboxes, step-level checks, and forced fresh-start pivots.",
+          "Learning & Human Control: Log-guided edits, exact word-piece ID non-blocking training, pruning old patches, stopping comprehension debt, and fixed-format handoffs."
         ],
         "deep_why_callout": "Why does grouping 81 frontier techniques by hard limit prevent teams from adopting flashy patches that break under real workloads?",
         "visual_type": "five_whys_ladder",
         "illustration_url": null,
         "key_stat": {
-          "value": "9 · 27 · 81",
-          "label": "Pillars · Open Problems · Approaches"
+          "value": "81 Proven Controls",
+          "label": "Mapped Across 27 Open Problems and 9 Areas"
         },
-        "speaker_notes": "Tour the 9 pillars briefly. Every open problem links a real failure mechanism to one of the six hard limits (Rework & Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, Late Signal) and a concrete engineering control."
+        "speaker_notes": "Tour the 9 engineering areas briefly. Every open problem links a real failure mechanism to one of the six hard limits (Rework & Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, Late Signal) and a concrete engineering control."
       },
       {
         "slide_number": 14,
-        "act": "Act IV · Breadth, Depth & Code Proofs",
+        "act": "Field Map & Proofs",
         "kicker": "Hands-On Verification · CMU 11-768",
-        "title": "Four Code Proofs: Assignments 1–3 & Half-Semester Research",
-        "headline_thesis": "Every part of this four-part system is built and measured in runnable code across CMU 11-768's four graded deliverables.",
+        "title": "Tested in Code: Three Assignments and Team Research",
+        "headline_thesis": "Every layer of this four-part system is built and measured in runnable code across CMU 11-768's four graded projects.",
         "bullets": [
-          "A1 Execution Loop (10%): Shared observe-act agent loop, on-demand manuals, middle-turn shortening at 6,000 word pieces, and a 4-way chess input study.",
-          "A2 Verification (15%): Balanced grader audit on an image-and-text AI grader, 5 unseen chart tasks, 5 isolated Harbor grading sandboxes, reference checks, and deliberate cheat tests.",
-          "A3 Training (15%) & Research (50%): Exact word-piece ID merging, group baselines (1 vs. 2 and 8 tries), non-blocking worker queue with small add-on model layers, plus team research."
+          "Execution Loop (Assignment 1, 10%): Shared observe-act agent loop, on-demand manuals, middle-turn shortening at 6,000 word pieces, and a 4-way chess input study.",
+          "Honest Grading (Assignment 2, 15%): Balanced grader audit on an image-and-text AI grader, 5 unseen chart tasks, 5 isolated Harbor grading sandboxes, reference checks, and deliberate cheat tests.",
+          "Training Loop (Assignment 3, 15%) & Research (50%): Exact word-piece ID merging, group baselines (1 vs. 2 and 8 tries), non-blocking worker queue with small add-on model layers, plus team research."
         ],
         "deep_why_callout": "Why does building turn shortening, cheat-tested graders, and exact-ID non-blocking training from scratch expose bugs that off-the-shelf tool wrappers hide?",
         "visual_type": "plane2_25d",
         "illustration_url": "/illustrations/plane2-harbor-evals-25d.jpg",
         "key_stat": {
-          "value": "10% · 15% · 15% · 50%",
-          "label": "A1 Loop · A2 Eval · A3 Training · Research"
+          "value": "4 Graded Projects",
+          "label": "Execution Loop, Eval Suite, Training Loop, and Research"
         },
         "speaker_notes": "Ground every claim in runnable course deliverables. Remind the audience that every number on these slides comes from pinned course specifications and repeatable standard-computer verification labs."
       },
       {
         "slide_number": 15,
-        "act": "Act V · Permanent Strategy & Takeaways",
+        "act": "What Lasts",
         "kicker": "Architecture Filter",
         "title": "Permanent Laws vs. Temporary Instruction Patches",
-        "headline_thesis": "Invest engineering time in laws that survive every model upgrade, and delete old instruction workarounds whenever a stronger model arrives.",
+        "headline_thesis": "Invest engineering time in rules that survive every model upgrade, and delete old instruction workarounds whenever a stronger model arrives.",
         "bullets": [
-          "Permanent Laws: Frozen input top (84.6% saved work), throwaway sandboxes (38.0% → 1.5%), exact word-piece IDs (7.15×), false-pass ceiling (60%), review backlog, and 5-in-a-row math.",
+          "Permanent Rules: Frozen input top (84.6% saved work), throwaway sandboxes (38.0% → 1.5%), exact word-piece IDs (7.15×), false-pass ceiling (60%), review backlog, and 5-in-a-row math.",
           "Compounding Engineering: Non-blocking parallel training (>90% machine use), audited manual catalogs (89.6% size cut), and visual + page-structure clicks (62.3% → 95.0%).",
           "Delete on Upgrade: Hand-tuned step scripts, rigid retry scripts, and turn-1 mega-instructions (~11% overhead that fights stronger newer models)."
         ],
@@ -5296,15 +5296,15 @@
         "visual_type": "durable_laws_board",
         "illustration_url": null,
         "key_stat": {
-          "value": "8 Laws · ~11% Deleted",
-          "label": "Permanent Foundation vs. Temporary Patches"
+          "value": "~11% Overhead Cut",
+          "label": "Keep 8 Permanent Rules, Delete Temporary Patches"
         },
         "speaker_notes": "Give engineering leaders a clean filter: if a piece of code addresses a hard limit of compute time, probability, or human attention, keep it and invest deeply. If it only patches an older model's formatting bug, delete it on the next model upgrade."
       },
       {
         "slide_number": 16,
-        "act": "Act V · Permanent Strategy & Takeaways",
-        "kicker": "Closing Blueprint",
+        "act": "What Lasts",
+        "kicker": "Closing Takeaway",
         "title": "Build Proof-Carrying Agent Systems for Human Understanding",
         "headline_thesis": "The dependable agent systems of 2026 prioritize verified consecutive-run reliability and human understanding, not raw text speed.",
         "bullets": [
@@ -5316,12 +5316,12 @@
         "visual_type": "hero_25d",
         "illustration_url": "/illustrations/big-picture-4plane-os-25d.jpg",
         "key_stat": {
-          "value": "Proof-Carrying OS",
-          "label": "Execution · Verification · Learning · Control"
+          "value": "Proof-Carrying Agents",
+          "label": "Safe Execution, Honest Grading, Learning, and Human Control"
         },
-        "speaker_notes": "Close on the four-part system diagram. Leave the audience with one concrete takeaway: stop trying to instruct a model into being safe and reliable—build the four software parts that enforce hard walls and attach proof to every action."
+        "speaker_notes": "Close on the four-part system diagram. Leave the audience with one concrete takeaway: stop trying to instruct a model into being safe and reliable—build the four software layers that enforce hard walls and attach proof to every action."
       }
     ]
   },
-  "index_sha256": "119184f55eb59ce85cc8664aad373e6e2a8a8438e6a2e2f9cc13547cdad09236"
+  "index_sha256": "f4075bab00f3a2bca73de15821bf3a067b051b092c1c00ad4ab0eb4314d5222b"
 }
