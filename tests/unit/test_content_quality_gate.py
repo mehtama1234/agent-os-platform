@@ -618,6 +618,22 @@ def test_adr285_wave1_horizon_commercial_whitepaper_and_decks() -> None:
     assert not violations, "ADR-285 Wave 1 gate violations:\n" + "\n".join(violations)
 
 
+def test_guide_route_and_distributable_exports_intact() -> None:
+    """Ensure the renamed /guide drawing-set route and all 5 distributable Coffee-Cream exports stay wired end-to-end."""
+    required_files = (
+        ROOT / "apps" / "web" / "src" / "Guide.tsx",
+        ROOT / "apps" / "web" / "src" / "guide.css",
+        ROOT / "apps" / "web" / "e2e" / "guide.spec.ts",
+        ROOT / "apps" / "web" / "public" / "exports" / "agent-os-investor-deck.html",
+        ROOT / "apps" / "web" / "public" / "exports" / "agent-os-enterprise-deck.html",
+        ROOT / "apps" / "web" / "public" / "exports" / "cmu-11768-conference-deck.html",
+        ROOT / "apps" / "web" / "public" / "exports" / "all-9-fields-whitepaper.html",
+        ROOT / "apps" / "web" / "public" / "exports" / "cmu-11768-whitepaper.html",
+    )
+    missing = [str(p.relative_to(ROOT)) for p in required_files if not p.is_file()]
+    assert not missing, f"Missing required Guide/export files: {missing}"
+
+
 
 
 
