@@ -3179,11 +3179,11 @@ def build_executive_slides(md_path: Path) -> list[dict[str, Any]]:
             if not s or s == "---":
                 continue
             if s.startswith("- "):
-                bullets.append(s[2:].strip())
+                bullets.append(s[2:].replace("**", "").strip())
             elif re.match(r"^\d+\.\s+", s):
-                bullets.append(re.sub(r"^\d+\.\s+", "", s))
+                bullets.append(re.sub(r"^\d+\.\s+", "", s).replace("**", "").strip())
             else:
-                paragraphs.append(s)
+                paragraphs.append(s.replace("**", "").strip())
 
         act, kicker, stat_val, stat_lbl, svg_key, deep_why = meta_by_index[min(idx, len(meta_by_index) - 1)]
         thesis = paragraphs[0] if paragraphs else title

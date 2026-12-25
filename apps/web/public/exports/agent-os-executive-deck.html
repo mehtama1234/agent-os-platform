@@ -680,9 +680,9 @@
                   <h1 class="slide-title">Speed Without Proof Turns Small Assistant Mistakes Into Silent Outages</h1>
                   <p class="slide-thesis">Automated software assistants can now read customer messages, edit files, and inspect billing records in seconds. Speed is no longer the bottleneck. Knowing whether an action was allowed, whether the real outcome matched the promise, and stopping unapproved changes before they hit live systems is the real challenge.</p>
                   <ul class="slide-bullets">
-                    <li>**Non-negotiable rule:** Zero unapproved writes to live money, code, or customer records.</li>
-<li>**How Agent OS helps:** It sits between the assistant and company systems to enforce hard limits, check real outcomes independently, and pause before risky actions go live.</li>
-<li>**Honest deployment posture:** Live partner writes remain turned off until cloud isolation and partner trials complete.</li>
+                    <li>Non-negotiable rule: Zero unapproved writes to live money, code, or customer records.</li>
+<li>How Agent OS helps: It sits between the assistant and company systems to enforce hard limits, check real outcomes independently, and pause before risky actions go live.</li>
+<li>Honest deployment posture: Live partner writes remain turned off until cloud isolation and partner trials complete.</li>
                   </ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Key Question</span>
@@ -791,10 +791,10 @@
                   <h1 class="slide-title">Why Ordinary Automation Breaks When Connected to Live Systems</h1>
                   <p class="slide-thesis">Why Ordinary Automation Breaks When Connected to Live Systems</p>
                   <ul class="slide-bullets">
-                    <li>**Broad passwords create blast radius:** Giving an assistant unrestricted credentials lets one mistake issue refunds or expose private records.</li>
-<li>**Self-grading hides silent failures:** Asking an assistant whether it finished correctly hides broken edits and missed billing mismatches.</li>
-<li>**One runaway job can starve everyone:** Unbounded shared database connections let one busy workload stall every other team.</li>
-<li>**Retraining on unchecked outputs teaches shortcuts:** Feeding unverified runs back into training lowers real reliability while gaming easy scores.</li>
+                    <li>Broad passwords create blast radius: Giving an assistant unrestricted credentials lets one mistake issue refunds or expose private records.</li>
+<li>Self-grading hides silent failures: Asking an assistant whether it finished correctly hides broken edits and missed billing mismatches.</li>
+<li>One runaway job can starve everyone: Unbounded shared database connections let one busy workload stall every other team.</li>
+<li>Retraining on unchecked outputs teaches shortcuts: Feeding unverified runs back into training lowers real reliability while gaming easy scores.</li>
                   </ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Key Question</span>
@@ -897,10 +897,10 @@
                   <h1 class="slide-title">Separating Execution, Checking, Learning, and Tenant Isolation Stops Cascading Failures</h1>
                   <p class="slide-thesis">Separating Execution, Checking, Learning, and Tenant Isolation Stops Cascading Failures</p>
                   <ul class="slide-bullets">
-                    <li>**Safe Execution:** Keeps secret passwords out of untrusted work areas, enforces hard spending and action limits, and logs planned actions before calling outside systems so retries never double-charge.</li>
-<li>**Independent Verification:** Checks real outcomes using locked test rooms, locked source copies, and time-stamped records instead of trusting the assistant&#x27;s own summary.</li>
-<li>**Controlled Improvement:** Records exact inputs and outputs, tracks explicit permission grants per purpose, and halts training immediately if a source is withdrawn or an operator flips the stop switch.</li>
-<li>**Multi-Tenant Isolation:** Separates every customer&#x27;s records at the database row level and bounds per-customer request load so one tenant never degrades another.</li>
+                    <li>Safe Execution: Keeps secret passwords out of untrusted work areas, enforces hard spending and action limits, and logs planned actions before calling outside systems so retries never double-charge.</li>
+<li>Independent Verification: Checks real outcomes using locked test rooms, locked source copies, and time-stamped records instead of trusting the assistant&#x27;s own summary.</li>
+<li>Controlled Improvement: Records exact inputs and outputs, tracks explicit permission grants per purpose, and halts training immediately if a source is withdrawn or an operator flips the stop switch.</li>
+<li>Multi-Tenant Isolation: Separates every customer&#x27;s records at the database row level and bounds per-customer request load so one tenant never degrades another.</li>
                   </ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Key Question</span>
@@ -952,10 +952,10 @@
                   <h1 class="slide-title">One Safety Core Powers Finance, Software, Research, and Model Audits</h1>
                   <p class="slide-thesis">One Safety Core Powers Finance, Software, Research, and Model Audits</p>
                   <ul class="slide-bullets">
-                    <li>**VaultOps:** Compares support promises against billing records—starting read-only and allowing hard-capped writes only after explicit human approval.</li>
-<li>**ForgeProof:** Runs assistant-written software edits inside locked test rooms and attaches a reproducible proof bundle before a human reviews the diff.</li>
-<li>**CiteDesk:** Ties every written claim to a locked, time-stamped source passage and blocks expired or withdrawn sources automatically.</li>
-<li>**ScottyStudio:** Grades candidate model or workflow updates on unseen test cases before deployment so regressions never reach production.</li>
+                    <li>VaultOps: Compares support promises against billing records—starting read-only and allowing hard-capped writes only after explicit human approval.</li>
+<li>ForgeProof: Runs assistant-written software edits inside locked test rooms and attaches a reproducible proof bundle before a human reviews the diff.</li>
+<li>CiteDesk: Ties every written claim to a locked, time-stamped source passage and blocks expired or withdrawn sources automatically.</li>
+<li>ScottyStudio: Grades candidate model or workflow updates on unseen test cases before deployment so regressions never reach production.</li>
                   </ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Key Question</span>
@@ -1007,10 +1007,10 @@
                   <h1 class="slide-title">Built for Predictable Operations Under Real Load</h1>
                   <p class="slide-thesis">Built for Predictable Operations Under Real Load</p>
                   <ul class="slide-bullets">
-                    <li>**Modular service boundaries:** Each product capability runs behind clean, isolated interfaces so teams can add new tools without rewriting the safety core.</li>
-<li>**Bounded database connections:** Startup checks prevent connection exhaustion before a deployment accepts traffic.</li>
-<li>**Dedicated background workers:** Retention cleanup and alerting run separately from live customer request paths.</li>
-<li>**Fair-share rate protection:** Per-customer request caps protect shared capacity while keeping health checks responsive.</li>
+                    <li>Modular service boundaries: Each product capability runs behind clean, isolated interfaces so teams can add new tools without rewriting the safety core.</li>
+<li>Bounded database connections: Startup checks prevent connection exhaustion before a deployment accepts traffic.</li>
+<li>Dedicated background workers: Retention cleanup and alerting run separately from live customer request paths.</li>
+<li>Fair-share rate protection: Per-customer request caps protect shared capacity while keeping health checks responsive.</li>
                   </ul>
                   <div class="deep-why-box">
                     <span class="deep-why-label">Key Question</span>
@@ -1097,7 +1097,7 @@
               <div class="slide-body">
                 <div class="slide-copy">
                   <h1 class="slide-title">What Would Prove This Design Unnecessary — And What Ships Next</h1>
-                  <p class="slide-thesis">**Disproof test:** This platform would be unnecessary if unrestricted assistants never exceeded spending limits, never misreported failed outcomes, and improved reliably without outside verification.</p>
+                  <p class="slide-thesis">Disproof test: This platform would be unnecessary if unrestricted assistants never exceeded spending limits, never misreported failed outcomes, and improved reliably without outside verification.</p>
                   <ul class="slide-bullets">
                     <li>Provision the hosted cloud database and secret vault under owner control.</li>
 <li>Qualify live model providers and isolated execution sandboxes against hostile inputs.</li>

@@ -30,8 +30,13 @@
 }
 .landing-header nav {
   display: flex;
+  flex-direction: row;
+  align-items: center;
   gap: 26px;
   margin-left: auto;
+  padding: 0;
+  border-right: 0;
+  background: transparent;
 }
 .landing-header nav a,
 .landing-footer a,
