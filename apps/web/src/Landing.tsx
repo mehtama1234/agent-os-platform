@@ -116,7 +116,7 @@ function ProductPage({ id }: { id: string }) {
 const researchSurfaces = [
   {
     mark: "M",
-    category: "5 Courses · 47 Briefs",
+    category: "Plain-Language Study Guides",
     title: "Plain-Language Course Studio",
     headline: "Everyday words first, formal proofs second.",
     description:
@@ -127,20 +127,20 @@ const researchSurfaces = [
   },
   {
     mark: "A",
-    category: "95 Trends · 28 Courses",
+    category: "Research, Labs & Industry",
     title: "3-Lens Frontier Atlas",
     headline: "Triangulate academia, frontier labs, and industry.",
     description:
-      "Inspect 95 source-verified trends and 461 cross-course briefs mapped across the 6 Fundamental Limits with interactive topic filtering.",
+      "Inspect source-verified trends and cross-course briefs mapped across the fundamental limits of autonomous software with interactive topic filtering.",
     href: "/library?tab=atlas",
     cta: "Open 3-Lens Frontier Atlas",
     ariaLabel: "Open 3-Lens Frontier Atlas",
   },
   {
     mark: "L",
-    category: "10 Simulators · 36 Verified Labs",
+    category: "Interactive Math Checks",
     title: "Zero-GPU Lab Playground",
-    headline: "Test the math before burning GPU hours.",
+    headline: "Test the math before burning compute budgets.",
     description:
       "Run interactive browser simulators for saved prompt math, 5-in-a-row reliability, false-pass ceilings, parallel training queues, and stuck-retry loops.",
     href: "/library?tab=playground",
@@ -162,17 +162,17 @@ const researchSurfaces = [
 
 const startHereCards = [
   {
-    step: "01 / THE BASICS",
+    step: "What It Is",
     title: "What an AI Agent is",
-    body: "An AI agent is software that reads a goal, uses real tools like code editors or databases, and completes multi-step work on its own—like a junior coworker who can actually click buttons, not just chat.",
+    body: "An AI agent is software that reads a goal, uses real tools like code editors or databases, and completes multi-step work on its own—clicking buttons and editing files rather than only answering questions in chat.",
   },
   {
-    step: "02 / THE PROBLEM",
+    step: "Why Demos Break",
     title: "Why simple demos break on real work",
     body: "An assistant that gets 90% of single steps right still fails more than half the time on a 10-step job. Without locked checks, it can guess, get stuck in retry loops, or change the wrong record silently.",
   },
   {
-    step: "03 / THE SOLUTION",
+    step: "How Agent OS Fixes It",
     title: "How this platform solves it",
     body: "Agent OS runs every tool call inside a locked box, pauses for human approval on risky actions, checks work against locked tests, and turns real outcomes into safer updates.",
   },
@@ -181,53 +181,53 @@ const startHereCards = [
 const pressKitItems = [
   {
     mark: "I",
-    category: "Investor Deck · 12 Slides",
-    title: "12-Slide Investor Pitch Deck",
+    category: "For Investors",
+    title: "Investor Briefing",
     headline: "Why multi-step agents break and how evidence-first workspaces fix them.",
     description:
-      "Offline coffee-cream edition covering the reliability gap, four connected products, and the path from open labs to governed enterprise accounts.",
+      "Standalone coffee-cream briefing covering the reliability gap, four connected products, and the path from open labs to governed enterprise accounts.",
     href: "/exports/agent-os-investor-deck.html",
-    cta: "Open Investor Pitch Deck",
+    cta: "Open Investor Briefing",
   },
   {
     mark: "E",
-    category: "Enterprise Deck · 10 Slides",
-    title: "10-Slide Enterprise Deck",
+    category: "For Engineering & Security Teams",
+    title: "Enterprise Rollout Briefing",
     headline: "Roll out governed agents from shadow mode to daily operations.",
     description:
       "Plain-English briefing on locked tool sandboxes, human approval checkpoints, policy caps, and reviewable audit history.",
     href: "/exports/agent-os-enterprise-deck.html",
-    cta: "Open Enterprise Deck",
+    cta: "Open Enterprise Briefing",
   },
   {
     mark: "W",
-    category: "Whitepaper · All 9 Fields",
-    title: "All-9-Fields End-to-End Whitepaper",
+    category: "Complete Field Guide",
+    title: "How Autonomous Software Agents Actually Work",
     headline: "The complete system explained in everyday words first.",
     description:
       "Connects frozen prompt math, locked regression checks, judge calibration, and hardware limits into one readable reference.",
     href: "/exports/all-9-fields-whitepaper.html",
-    cta: "Read All-9-Fields Whitepaper",
+    cta: "Read Field Guide Whitepaper",
   },
   {
     mark: "T",
-    category: "Technical Deck · 16 Slides",
-    title: "16-Slide Technical Deck",
+    category: "Technical Architecture",
+    title: "From Reliability Math to Live Systems",
     headline: "From course theory and reliability math to live platform proof.",
     description:
       "Conference deck pairing formal failure boundaries and zero-GPU experiments with the running Agent OS architecture.",
     href: "/exports/cmu-11768-conference-deck.html",
-    cta: "Open Technical Deck",
+    cta: "Open Technical Briefing",
   },
   {
     mark: "P",
-    category: "State-of-Field Deck · 18 Slides",
-    title: "18-Slide State-of-Field, Startups & Patents Deck",
-    headline: "9 startup categories, 4,187 USPTO filings, and 6 open whitespace bets.",
+    category: "Market, Startups & Patents",
+    title: "Where Autonomous Agents Are Headed",
+    headline: "Where startups are crowded, where patents pile up, and where open ground remains.",
     description:
-      "Offline coffee-cream keynote mapping 36 verified startups, 2023–2026 patent crowding, and defensible 2026–2030 systems opportunities.",
+      "Standalone coffee-cream keynote mapping active startups, 2023–2026 U.S. patent crowding, and defensible 2026–2030 systems opportunities.",
     href: "/exports/agent-os-state-of-field-startups-patents-deck.html",
-    cta: "Open State-of-Field & Patents Deck",
+    cta: "Open Market & Patents Keynote",
   },
 ];
 

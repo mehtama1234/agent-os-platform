@@ -989,9 +989,9 @@ export function PlatformBlueprint() {
               </div>
 
               <div className="guide-card">
-                <dt>Research Corpus</dt>
+                <dt>Research Library</dt>
                 <dd style={{ fontSize: 22, lineHeight: 1.25 }}>
-                  5 Courses · 47 Briefs · 95 Trends · 24 Frontier Topics
+                  Courses, Study Guides &amp; Market Signals
                 </dd>
                 <p className="src">
                   <a href="/library">Open Research Library (/library)</a>
