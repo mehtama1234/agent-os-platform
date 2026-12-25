@@ -10,7 +10,7 @@
 - **SHA-256:** `ec090946609b0712af021874945dc71f841e755cc71cb53e986fec184dfb7667`
 - **Inspection scope:** `selected_sections_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Fall 2026 Weeks 9–10 frame the Software Factory: human-on-the-loop orchestration from issue to spec, agent build, automated checks, review, and governance via MCP portals and AI text model gateways. Grading shifts 30% to real PRs merged into 15 open-source partner repos.
 2. **Why it helps:** Humans move from 'in the loop' (approving every keystroke) to 'on the loop' (setting intent, owning the quality bar, and governing high-risk boundaries). Delivery scales only when real external acceptance gates—such as OSS maintainers—stop low-value AI slop from shipping.

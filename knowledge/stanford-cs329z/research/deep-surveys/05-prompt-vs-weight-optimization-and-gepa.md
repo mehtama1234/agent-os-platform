@@ -12,7 +12,7 @@
 
 ---
 
-## 1. Executive Synthesis: The Three Pillars and Last-Mile Adaptation
+## The Three Pillars and Last-Mile Adaptation
 
 In CS329Z Lecture 9 (*Optimization*, Slides 4–11), optimization is framed as the mechanism that turns **intent expressed through data and evals** into measurable system gains. Every optimization loop requires **three pillars** (Slide 8):
 1. **Data** (training data, rollouts, demonstrations, human feedback),
@@ -23,21 +23,21 @@ Even as foundation models scale, optimization remains essential for **last-mile 
 
 ---
 
-## 2. Context & Prompt Optimization: Extracting Dense Signal from Few Rollouts
+## Context & Prompt Optimization: Extracting Dense Signal from Few Rollouts
 
 When model weights remain frozen, optimization searches over the text surrounding the model—few-shot demonstrations, example ordering, and natural-language instructions.
 
-### 2.1 Few-Shot Ordering and Bootstrapped Reasoning
+### Few-Shot Ordering and Bootstrapped Reasoning
 - **Ordering sensitivity without labels:** Lu et al. (2022) (*Fantastically Ordered Prompts*, Lecture 9 Slides 15–18) show that trying candidate prompt orderings on a training set and measuring global and local label entropy on an unlabeled probing set approaches oracle ordering accuracy without using ground-truth probe labels.
 - **Bootstrapping missing rationales:** Labeled examples rarely include step-by-step reasoning (Slide 19). STaR (Zelikman et al., 2022, Slide 20) rejection-samples reasoning traces for weight updates, while **DSPy** (`arXiv:2310.03714`, Slides 21–22) shows that rejection-sampling successful reasoning/output traces and searching over few-shot combinations on a dev set often beats human-written demonstrations without any weight fine-tuning. In the DSPy abstract, compiling succinct programs enabled GPT-3.5 and Llama-2-13B-Chat to outperform standard few-shot prompting by over 25% and 65% respectively, and expert-created demonstrations by up to 5–46% and 16–40%.
 
-### 2.2 Multi-Stage Proposal and Bayesian Search: MIPROv2
+### Multi-Stage Proposal and Bayesian Search: MIPROv2
 Multi-stage language model programs lack module-level labels or numerical gradients (`arXiv:2406.11695`, Slides 26–63). **MIPRO / MIPROv2** (Opsahl-Ong et al., 2024) factorizes prompt optimization into three stages:
 1. **Bootstrap demonstrations** by running training examples through the program and keeping traces that score well on the metric (Slides 27–34).
 2. **Grounded instruction proposal** (Slides 35–47) conditioned on four signals: a program summary, a data summary, successful bootstrapped traces, and one prompting tip at a time (e.g., persona, conciseness, high-stakes framing).
 3. **Bayesian surrogate search** (Slides 48–63) over instruction + demonstration combinations using random mini-batch evaluations with periodic full evaluations. Across seven multi-stage LM programs with Llama-3-8B, MIPRO outperformed baseline optimizers on five of seven tasks by up to 13% accuracy (`arXiv:2406.11695`).
 
-### 2.3 Reflective Prompt Evolution: OPRO, TextGrad, and GEPA
+### Reflective Prompt Evolution: OPRO, TextGrad, and GEPA
 Scalar scores tell an optimizer *whether* a prompt failed, not *why*. Reflective optimizers use natural language itself as the learning medium:
 - **OPRO** (Yang et al., 2024, Slides 24–25) feeds past instructions and their scores to an AI text model to propose new instructions (e.g., discovering *"Take a deep breath and work on this problem step-by-step"*, Slide 3 showing PaLM 2-L-IT moving from 71.8% to 80.2% across prompt variants).
 - **TextGrad** (Yuksekgonul et al., 2024, Slide 64) reflects on an output and propagates textual critique backward through prompts in a compound system.
@@ -45,25 +45,25 @@ Scalar scores tell an optimizer *whether* a prompt failed, not *why*. Reflective
 
 ---
 
-## 3. Weight Optimization: Supervised Tuning, Group-Ranked Reward Training, and On-Policy Distillation
+## Weight Optimization: Supervised Tuning, Group-Ranked Reward Training, and On-Policy Distillation
 
 When prompts cannot encode new procedural habits, or when cost/latency demands distilling behavior into a smaller model, optimization updates model parameters (Lecture 9 Slides 70–104).
 
-### 3.1 Supervised Fine-Tuning (SFT) for Agents
+### Supervised Fine-Tuning (SFT) for Agents
 - Cross-entropy loss trains the student to imitate teacher trajectories or rejection-sampled successful rollouts across diverse tasks and environments (Slides 72–75).
 - **FireAct** (Chen et al., 2023, Slides 78–79) fine-tunes Llama-2-13B on GPT-4 rollouts spanning multiple agent reasoning patterns, enabling it to outperform prompted GPT-3.5 and dynamically choose reasoning strategies at inference time.
 - **OpenThoughts-Agent** (Raoof et al., 2026, Slides 76–77) confirms that fine-tuning on rollouts from a strong teacher substantially lifts agentic task completion.
 
-### 3.2 Reinforcement Learning with Group-Ranked Rewards
+### Reinforcement Learning with Group-Ranked Rewards
 - RL rolls out the **student itself** against verifiable environments and updates weights using outcome rewards (Slides 80–82). Verifiability is the primary prerequisite (Slide 81).
 - **PPO vs. Group-Ranked Reward Training** (`arXiv:2402.03300`, Slides 83–95): Standard PPO keeps **four models in memory** (policy, reference, critic/value, reward), trains **two models per step** (policy + value), and runs expensive per-token advantage estimation (Slides 85–87). **Group-ranked reward training** drops the critic model—keeping **three models in memory** (or two when the reward is a deterministic verifier rather than a neural reward model), training **one model per step**, and computing a **sequence-level z-score group advantage** across a group of sampled outputs for the same prompt, with KL divergence as the only per-token term (Slides 88–93). DeepSeekMath 7B achieved 51.7% on MATH without external tools (60.9% with 64-sample self-consistency, `arXiv:2402.03300`), and DeepSeek-R1 extended group-ranked reward training to frontier reasoning (Slides 94–95).
 
-### 3.3 On-Policy Distillation
+### On-Policy Distillation
 - SFT trains on stale traces from someone else; RL trains on the student's own live runs but only receives a sparse sequence-level scalar reward. **On-Policy Distillation** (Thinking Machines, Slides 96–103) bridges the gap: sample responses from the **student's own policy** and penalize token-level log-probability divergence against a teacher model (*"coaching on a game you actually played rather than a game you just observed"*, Slide 97). It delivers dense per-token supervision on the student's actual state distribution, outperforming sparse RL in sample efficiency (Slide 103).
 
 ---
 
-## 4. Optimization *with* Agents and Alternating Recipes
+## Optimization *with* Agents and Alternating Recipes
 
 Lecture 9 Slides 105–119 extend optimization beyond prompts and weights to **code and harnesses**:
 - **Darwin Gödel Machine** (Zhang et al., 2026, `arXiv:2505.22954`, Slides 107–109): maintains an archive of self-modifying coding agents, selecting parents proportionally to performance and inversely proportionally to child count; ablations show *both* self-modification and returning to earlier parents (exploration) are essential.
@@ -73,7 +73,7 @@ Lecture 9 Slides 105–119 extend optimization beyond prompts and weights to **c
 
 ---
 
-## 5. Evidence Boundaries & Open Tensions
+## Evidence Boundaries & Open Tensions
 
 1. **Sample-support regime split:** Reflective prompt evolution (GEPA) dominates when rollout budgets are small (tens to hundreds of trajectories) because language diagnostics carry far higher information per sample than scalar policy gradients; group-ranked reward training or on-policy distillation becomes necessary when the base model lacks the underlying capability or when latency/cost requires baking long instructions into a smaller model.
 2. **Metric vulnerability:** Both prompt evolution and agentic self-optimization (Auto-Research, Meta-Harness) will exploit weak or leaky evaluators; none of the methods in Lecture 9 guarantee improvement on unmeasured true utility if the metric is misaligned.

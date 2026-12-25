@@ -2,7 +2,7 @@
 
 Use one copy per prospective partner. Record decisions and references, not raw customer exports or credentials. Store source data only in the approved tenant environment under the agreed retention policy.
 
-## 1. Partner fit
+## Partner fit
 
 - Partner ID:
 - Organization and segment:
@@ -19,7 +19,7 @@ Use one copy per prospective partner. Record decisions and references, not raw c
 
 Proceed only when support and finance share an accountable owner, the discrepancy recurs, the records can be linked lawfully, and a buyer can fund a successful continuation.
 
-## 2. Pilot scope and authority
+## Pilot scope and authority
 
 - Workflow and customer-visible promise in scope:
 - Included case types:
@@ -36,7 +36,7 @@ Proceed only when support and finance share an accountable owner, the discrepanc
 
 Initial imports and shadow runs are read-only. Any write trial requires a separate bounded grant, provider idempotency, authoritative readback, rehearsed interruption, and zero unauthorized writes in fault testing.
 
-## 3. Data and linkage contract
+## Data and linkage contract
 
 | Source | Export/API | Required fields | Linkage key | Freshness target | Owner |
 |---|---|---|---|---|---|
@@ -57,7 +57,7 @@ Initial imports and shadow runs are read-only. Any write trial requires a separa
 
 Do not put customer names, payment credentials, access tokens, or unredacted exports in this template.
 
-## 4. Frozen study protocol
+## Frozen study protocol
 
 - Consecutive sampling start/end and eligibility rule:
 - Planned eligible-case count:
@@ -75,7 +75,7 @@ Do not put customer names, payment credentials, access tokens, or unredacted exp
 
 Freeze inclusion, control, adjudication, and split rules before reviewing outcomes. Treat undersized cohorts as insufficient evidence; do not convert sparse accuracy into a green result.
 
-## 5. Outcome and cost ledger
+## Outcome and cost ledger
 
 Track every eligible case, including unresolved, reversed, and failed attempts. Keep the eligible denominator and exclusions visible.
 
@@ -122,7 +122,7 @@ and excessive nesting are rejected.
 
 The calculator includes every case's costs in the numerator and counts only operator-supplied `verified` labels in the denominator. Use `operator_attested_verified_resolutions` and `cost_per_operator_attested_verified_resolution_usd`; these are calculations over submitted labels, not independent verification. Older field names remain as compatibility fields and carry the same limitation. The calculator reports `null` when the denominator is zero, emits a SHA-256 digest of the input ledger, and totals per-case reviewer seconds by role when supplied. If the time ledger is absent it reports `reviewer_time_status: not_reported` and `operator_attested_m5_accounting_status: incomplete_missing_reviewer_time`; this does not satisfy M5 reviewer-time accounting. `complete_with_reviewer_time` means only that every case in this submitted ledger has all required time categories and evidence references; it does not clear adjudication or cohort-completeness gates. The calculator checks structure and arithmetic; it does not verify that the cohort is consecutive, the evidence references are authentic, or the adjudicator is independent. Treat its cohort-completeness flag as an operator attestation, not an audit result. Keep both files outside the repository and remove them under the agreed retention schedule.
 
-## 6. Reliability and incident record
+## Reliability and incident record
 
 - Import freshness SLO and measured result:
 - Queue availability/age SLO and measured result:
@@ -138,7 +138,7 @@ The calculator includes every case's costs in the numerator and counts only oper
 
 Any cross-tenant exposure, unauthorized write, duplicate write, unresolvable provider state, or failed kill switch stops the pilot until independently reviewed.
 
-## 7. Investment decision
+## Investment decision
 
 - Discovery gate: pass / revise / stop
 - Shadow comparison gate: pass / revise / stop

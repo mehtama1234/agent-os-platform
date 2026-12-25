@@ -7,7 +7,7 @@ Every arXiv paper linked in the CMU 11-768 Fall 2026 syllabus (`raw-material/rea
 - **By Half-Life:** `durable_law`: 21 · `active_systems_moat`: 36 · `temporary_harness_patch`: 4
 - **By Root Limit:** **No Hard Wall**: 7 · **Late Signal**: 10 · **Bad Grader Score**: 6 · **Missing Facts**: 22 · **Narrow Tries**: 11 · **Rework & Waiting**: 5
 
-## 1. Harness Loops & Tool Protocols (6 papers)
+## Harness Loops & Tool Protocols (6 papers)
 
 | arXiv | Date | Paper | Root Limit | Platform Plane | Half-Life | Grounded Finding |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -18,7 +18,7 @@ Every arXiv paper linked in the CMU 11-768 Fall 2026 syllabus (`raw-material/rea
 | [`2302.04761`](https://arxiv.org/abs/2302.04761) | 2023-02-09 | **Toolformer** | **No Hard Wall** | Plane 1 · Execution & Security | `active_systems_moat` | Language models (LMs) exhibit remarkable abilities to solve new tasks from just a few examples or textual instructions, especially at scale. |
 | [`2210.03629`](https://arxiv.org/abs/2210.03629) | 2022-10-06 | **ReAct** | **No Hard Wall** | Plane 1 · Execution & Security | `durable_law` | While AI text models have demonstrated impressive capabilities across tasks in language understanding and interactive decision making, their abilities for reasoning (e.g. |
 
-## 3. Skills, Memory & Grounded Planning (21 papers)
+## Skills, Memory & Grounded Planning (21 papers)
 
 | arXiv | Date | Paper | Root Limit | Platform Plane | Half-Life | Grounded Finding |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -44,7 +44,7 @@ Every arXiv paper linked in the CMU 11-768 Fall 2026 syllabus (`raw-material/rea
 | [`2205.10625`](https://arxiv.org/abs/2205.10625) | 2022-05-21 | **Least-to-Most Prompting** | **Late Signal** | Plane 3 · Self-Improving Flywheel | `temporary_harness_patch` | Chain-of-thought prompting has demonstrated remarkable performance on various natural language reasoning tasks. |
 | [`2204.01691`](https://arxiv.org/abs/2204.01691) | 2022-04-04 | **SayCan** | **Narrow Tries** | Plane 1 · Execution & Security | `active_systems_moat` | Large language models can encode a wealth of semantic knowledge about the world. |
 
-## 4. Vertical Domains (Coding, GUI, Deep Research) (14 papers)
+## Vertical Domains (Coding, GUI, Deep Research) (14 papers)
 
 | arXiv | Date | Paper | Root Limit | Platform Plane | Half-Life | Grounded Finding |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -63,7 +63,7 @@ Every arXiv paper linked in the CMU 11-768 Fall 2026 syllabus (`raw-material/rea
 | [`2307.13854`](https://arxiv.org/abs/2307.13854) | 2023-07-25 | **WebArena** | **Missing Facts** | Vertical Products (Ops / Research) | `active_systems_moat` | With advances in generative AI, there is now potential for autonomous agents to manage daily tasks via natural language commands. |
 | [`2207.01206`](https://arxiv.org/abs/2207.01206) | 2022-07-04 | **WebShop: Towards Scalable Real-World Web Interaction with Grounded Language Agents** | **Missing Facts** | Vertical Products (Ops / Research) | `active_systems_moat` | Existing benchmarks for grounding language in interactive environments either lack real-world linguistic elements, or prove difficult to scale up due to substantial human involvement in t... |
 
-## 5. Trajectory SFT & Group RL (6 papers)
+## Trajectory SFT & Group RL (6 papers)
 
 | arXiv | Date | Paper | Root Limit | Platform Plane | Half-Life | Grounded Finding |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -74,13 +74,13 @@ Every arXiv paper linked in the CMU 11-768 Fall 2026 syllabus (`raw-material/rea
 | [`2312.06585`](https://arxiv.org/abs/2312.06585) | 2023-12-11 | **ReST-EM** | **Bad Grader Score** | Plane 3 · Self-Improving Flywheel | `durable_law` | Fine-tuning language models~(LMs) on human-generated data remains a prevalent practice. |
 | [`2308.08998`](https://arxiv.org/abs/2308.08998) | 2023-08-17 | **ReST** | **Bad Grader Score** | Plane 3 · Self-Improving Flywheel | `durable_law` | Reinforcement learning from human feedback (RLHF) can improve the quality of AI text model outputs by aligning them with human preferences. |
 
-## 7. Evals, Sandboxing & Monitoring (1 papers)
+## Evals, Sandboxing & Monitoring (1 papers)
 
 | arXiv | Date | Paper | Root Limit | Platform Plane | Half-Life | Grounded Finding |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`2604.11072`](https://arxiv.org/abs/2604.11072) | 2026-04-13 | **Hodoscope: Unsupervised Monitoring for AI Misbehaviors** | **No Hard Wall** | Plane 1 · Execution & Security | `durable_law` | Existing approaches to monitoring AI agents rely on supervised evaluation: human-written rules or model-based judges that check for known failure modes. |
 
-## 8. Test-Time Search, Frameworks & Trust (13 papers)
+## Test-Time Search, Frameworks & Trust (13 papers)
 
 | arXiv | Date | Paper | Root Limit | Platform Plane | Half-Life | Grounded Finding |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

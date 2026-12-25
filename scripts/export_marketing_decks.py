@@ -721,7 +721,7 @@ SVG_VISUAL_REGISTRY: dict[str, Callable[[], str]] = {
     "pilot_timeline": _svg_pilot_timeline,
 }
 
-_SLIDE_HEADER_RE = re.compile(r"^##\s+Slide\s+(\d+):\s*(.+?)\s*$", re.MULTILINE)
+_SLIDE_HEADER_RE = re.compile(r"^##\s+(?:Slide\s+(\d+):\s*)?(.+?)\s*$", re.MULTILINE)
 
 
 def _resolve_slide_visual(visual_spec: str, title: str, caption: str) -> str:
@@ -746,7 +746,7 @@ def parse_deck_markdown(md_path: Path) -> list[dict[str, Any]]:
     raw = md_path.read_text(encoding="utf-8")
     matches = list(_SLIDE_HEADER_RE.finditer(raw))
     if not matches:
-        raise ValueError(f"No '## Slide N: ...' sections found in {md_path}")
+        raise ValueError(f"No '## ...' slide sections found in {md_path}")
 
     slides: list[dict[str, Any]] = []
     field_map = {
@@ -762,7 +762,7 @@ def parse_deck_markdown(md_path: Path) -> list[dict[str, Any]]:
     }
 
     for idx, match in enumerate(matches):
-        slide_num = int(match.group(1))
+        slide_num = int(match.group(1)) if match.group(1) else idx + 1
         title = match.group(2).strip()
         body_start = match.end()
         body_end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
@@ -1698,103 +1698,101 @@ def build_deck_html(
 # Whitepaper Markdown Parser & Standalone Coffee-Cream Whitepaper Renderer
 # ---------------------------------------------------------------------------
 
-FALLBACK_WHITEPAPER_MD = """# All 9 Engineering Fields of Proof-Carrying Agent Systems
+FALLBACK_WHITEPAPER_MD = """# Why Reliable AI Agents Are a Systems Problem — Not a Model Size Problem
 
-> **Plain-Language Technical Whitepaper** · Agent OS Platform · Verified across 36 zero-GPU Python labs, 47 course briefs, and 67/67 editorial checks.
+> **Plain-Language Technical Whitepaper** · Agent OS Platform · Grounded in reproducible verification experiments and first-principles engineering.
 
 ---
 
-## 1. Executive Thesis: Why Systems Engineering Decides Agent Reliability
+## Why Getting One Clever Reply Is Solved — And Running 30 Real Steps Is Not
 
 Modern AI text models write code, inspect documents, and call software tools in seconds. Yet enterprise teams still block most multi-step agent deployments because independent step errors multiply across chained turns. At 70% single-step reliability, five independent tries give a 99.8% chance of one lucky clip, while completing all five steps in a row drops to 16.8%.
 
-Solving this gap does not come from waiting for a larger model. Six hard limits—Rework & Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal—persist across every model generation. Agent OS addresses all nine engineering fields with four connected control planes: Safe Execution, Automated Verification, Controlled Learning, and Human Governance.
+Solving this gap does not come from waiting for a larger model. Physical, mathematical, and human-attention limits—Rework & Waiting, No Hard Wall, Bad Grader Score, Missing Facts, Narrow Tries, and Late Signal—persist across every model generation. Agent OS addresses these root limits through Safe Execution, Independent Verification, Controlled Learning, and Human Governance.
 
-![Agent OS Four-Plane Architecture](/illustrations/big-picture-4plane-os-25d.jpg)
+![Agent OS Proof-Carrying Architecture](/illustrations/big-picture-4plane-os-25d.jpg)
 
 ---
 
-## 2. The Nine Engineering Fields Mapped to Six Hard Limits
+## How Recurring Agent Failures Trace Back to Root System Limits
 
-Every recurring agent failure traces back to one of nine engineering fields and one of six hard limits.
-
-| Field | Core Problem | Engineering Mechanism | Root Hard Limit | Verified Lab Result |
+| Problem Area | Core Failure | Engineering Fix | Root Hard Limit | Verified Result |
 | --- | --- | --- | --- | --- |
-| **F1 · Prompt & Memory** | Changing line 1 forces full turn recomputation | Frozen input tops, tiered logs, hybrid search | Rework & Waiting | 245k → 37.8k words (-84.6%) |
-| **F2 · Tools & Isolation** | Shared text streams let hostile input run tools | Locked sandboxes, on-demand manuals, narrow keys | No Hard Wall | 38.0% → 1.5% escapes |
-| **F3 · Multi-Agent Control** | Parallel writers overwrite shared files unseen | One writer + many read scouts, two progress lists | Missing Facts | Zero write collisions |
-| **F4 · Checks & Graders** | Rubber-stamp checks hide silent bugs | Consecutive-run tests, balanced error scores, isolated boxes | Bad Grader Score | Exposes 78.2% raw trap |
-| **F5 · Search & Pivots** | Broken first guesses trap repeated retries | Step-level checks, clearing stuck history, cheap-first gates | Narrow Tries | Breaks 5x retry stalls |
-| **F6 · Logs & Model Updates** | Slow tasks idle training machines; text splits drift | Exact word-piece IDs, bounded parallel training queues | Rework & Waiting | 29% → >90% machine use |
-| **F7 · Human Review** | Giant diffs exhaust senior engineering reviewers | Small diffs, proof bundles, stakes-based approval rules | Late Signal | Bounded review queues |
-| **F8 · Pruning & Serving** | Stale instruction patches slow upgraded models | Delete ~11% obsolete patches on upgrade, split serving | Rework & Waiting | Clean upgrade transfers |
-| **F9 · Team Clarity** | Tight turn caps breed unreadable private shorthand | Plain-language contracts, explicit source pinning | Missing Facts | 67/67 editorial pass |
+| **Prompt & Memory Economics** | Changing line 1 forces full turn recomputation | Frozen input tops, tiered logs, hybrid search | Rework & Waiting | 245k → 37.8k words (-84.6%) |
+| **Tools & Sandbox Isolation** | Shared text streams let hostile input run tools | Locked sandboxes, on-demand manuals, narrow keys | No Hard Wall | 38.0% → 1.5% escapes |
+| **Multi-Agent Coordination** | Parallel writers overwrite shared files unseen | One writer + many read scouts, two progress lists | Missing Facts | Zero write collisions |
+| **Checks & Balanced Graders** | Rubber-stamp checks hide silent bugs | Consecutive-run tests, balanced error scores, isolated boxes | Bad Grader Score | Exposes 78.2% raw trap |
+| **Step-Level Search & Pivots** | Broken first guesses trap repeated retries | Step-level checks, clearing stuck history, cheap-first gates | Narrow Tries | Breaks 5x retry stalls |
+| **Exact-ID Logs & Parallel Training** | Slow tasks idle training machines; text splits drift | Exact word-piece IDs, bounded parallel training queues | Rework & Waiting | 29% → >90% machine use |
+| **Human Review & Proof Bundles** | Giant diffs exhaust senior engineering reviewers | Small diffs, proof bundles, stakes-based approval rules | Late Signal | Bounded review queues |
+| **Pruning Obsolete Patches** | Stale instruction patches slow upgraded models | Delete ~11% obsolete patches on upgrade, split serving | Rework & Waiting | Clean upgrade transfers |
+| **Team Clarity & Shared Language** | Tight turn caps breed unreadable private shorthand | Plain-language contracts, explicit source pinning | Missing Facts | Auditable handoffs |
 
 ---
 
-## 3. Plane 1: Safe Execution, Context Discipline & Isolation
+## Safe Execution: Keeping Memory Cheap and Hostile Inputs Locked Out
 
-### Field 1 · Prompt & Memory Economics
+### Why Editing Line 1 Multiplies Compute Cost by Six
 
 When an agent loop changes a single timestamp or tool list at line 1 of the context window, the model must re-read every following word from scratch. Across 12 turns, that mistake costs 245,000 words of repeated math. Freezing static rules at the top and appending new tool outputs at the bottom drops the workload to 37,800 words—an 84.6% reduction in repeated math.
 
-### Field 2 · Tools & Sandbox Isolation
+### Why Safety Rules Must Live Outside the Text Stream
 
 Putting safety instructions in the same text stream as untrusted customer emails or web pages leaves no physical wall between instructions and data. Hostile text escapes prompt-only rules 38.0% of the time. Running every tool command inside a locked sandbox with a narrow outside-the-model key broker cuts escapes to 1.5%.
 
-![Plane 1 Locked Sandbox and Execution Harness](/illustrations/plane1-harness-sandbox-25d.jpg)
+![Locked Sandbox and Safe Execution Harness](/illustrations/plane1-harness-sandbox-25d.jpg)
 
-### Field 3 · Multi-Agent Coordination
+### Why Parallel Writers Collide and One Serialized Writer Wins
 
 Multiple autonomous writers editing the same repository create silent merge conflicts because neither worker sees the other's in-flight state. Assigning many parallel read-only scouts to gather facts while routing all edits through one serialized writer eliminates collisions.
 
 ---
 
-## 4. Plane 2: Automated Verification & Search Discipline
+## Independent Verification: Catching Silent Fake Passes Before They Ship
 
-### Field 4 · Checks, Graders & Cheat-Tested Boxes
+### Why Rubber-Stamp Graders Score High Accuracy While Missing Every Bug
 
 Asking an agent whether it completed its own task hides broken code and missed billing discrepancies. Even worse, an imbalanced grader that stamps "pass" on everything can show 78.2% raw accuracy while missing every bug. Balanced error scoring and isolated grading boxes catch silent failures, while pairing image inspection with text checks lifts visual verification reliability to 95.0%.
 
-![Plane 2 Automated Verification and Grading](/illustrations/plane2-harbor-evals-25d.jpg)
+![Independent Verification and Balanced Grading](/illustrations/plane2-harbor-evals-25d.jpg)
 
-### Field 5 · Step-Level Search & Clean Pivots
+### Why Stuck Retries Need Fresh Contexts and Cheap-First Checks
 
 When an agent makes a wrong assumption on step 1 and keeps that failed attempt inside its working context, repeated retries stay anchored to the same mistake. Step-level checkers and clean context resets let the system pivot early instead of burning budget on doomed retries.
 
 ---
 
-## 5. Plane 3: Safe Learning, Exact-ID History & Patch Pruning
+## Controlled Learning: Exact History, Busy Chips, and Deleting Stale Patches
 
-### Field 6 · Exact-ID Logs & Parallel Training Queues
+### Why Plain-Text Logs Corrupt Training and Lock-Step Queues Waste Chips
 
 Re-splitting plain text back into word pieces during offline training introduces subtle boundary mismatches between what the agent generated and what the training loop grades. Logging exact integer word-piece IDs removes that mismatch. Overlapping practice runs through a bounded background queue lifts worker machine utilization from 29% to above 90%.
 
-![Plane 3 Controlled Learning Flywheel](/illustrations/plane3-scottyrl-flywheel-25d.jpg)
+![Controlled Learning Flywheel](/illustrations/plane3-scottyrl-flywheel-25d.jpg)
 
-### Field 8 · Pruning Obsolete Patches on Model Upgrades
+### Why Stronger Models Require Deleting Old Workaround Patches
 
 Teams often pile workarounds onto weaker models. When a stronger model releases, roughly 11% of legacy instruction patches actively hurt reliability or waste context budget. Systematic upgrade audits delete obsolete patches while keeping durable verification tests intact.
 
 ---
 
-## 6. Plane 4: Human Governance, Team Clarity & Commercial Horizon
+## Human Governance: Keeping People Ahead of Automated Speed
 
-### Field 7 · Small Proof-Carrying Diffs & Approval Budgets
+### Why Small Proof-Carrying Diffs Beat Giant Unverified Code Dumps
 
 Generating ten times more code does not speed up delivery if human reviewers face giant, unverified changes. Agent OS pairs small diffs with automated test outputs, SHA-256 source spans, and stakes-based approval rules so senior engineers stay in control.
 
-### Field 9 · Team Clarity & Zero Understanding Debt
+### Why Plain-Language Handoffs Prevent Comprehension Debt
 
 Enforcing plain-language specifications and banning unanchored shorthand keeps engineering, security, and operations teams aligned on what an agent is allowed to do.
 
-![Plane 4 Human Control and Governance](/illustrations/plane4-human-trust-25d.jpg)
+![Human Governance and Replayable Proof](/illustrations/plane4-human-trust-25d.jpg)
 
 ---
 
-## 7. Next 3–5 Years & Commercial Adoption Path
+## From Early Pilots to the Proof-Carrying Enterprise Standard
 
-Over 2026–2027, engineering teams consolidate brittle prompt scripts into sandboxed, verified loops. By 2028–2030, proof-carrying execution becomes the standard compliance floor for automated finance operations, software factories, and regulated research. Organizations start safely in read-only mode across VaultOps, ForgeProof, CiteDesk, and ScottyStudio, then graduate to hard-capped writes only after replayable audit sign-off.
+Over the next two years, engineering teams consolidate brittle prompt scripts into sandboxed, verified loops. By 2028–2030, proof-carrying execution becomes the standard compliance floor for automated finance operations, software factories, and regulated research. Organizations start safely in read-only mode across VaultOps, ForgeProof, CiteDesk, and ScottyStudio, then graduate to hard-capped writes only after replayable audit sign-off.
 """
 
 

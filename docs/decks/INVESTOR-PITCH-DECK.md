@@ -1,12 +1,12 @@
 # Agent OS — Investor Pitch Deck
 
-**Format:** Canonical Markdown Single Source of Truth (12 Slides)  
+**Format:** Canonical Plain-Language Briefing  
 **Rendered Export:** `apps/web/public/exports/agent-os-investor-deck.html`  
 **Audience:** Venture Investors, Enterprise Design Partners, and Technical Evaluators
 
 ---
 
-## Slide 1: Proof-Carrying Agent Systems Replace Fragile Chat Demos
+## Proof-Carrying Agent Systems Replace Fragile Chat Demos
 
 Section: Why Now
 Eyebrow: Investor Briefing · Agent OS
@@ -24,7 +24,7 @@ Speaker Notes: Open with the core shift: enterprise buyers do not lack fluent te
 
 ---
 
-## Slide 2: Why Single-Reply AI Demos Fail on Real Work
+## Why Single-Reply AI Demos Collapse on Real Multi-Step Work
 
 Section: Why Now
 Eyebrow: The Market Problem
@@ -42,7 +42,7 @@ Speaker Notes: Walk investors through the top curve first: demos measure at leas
 
 ---
 
-## Slide 3: Six System Limits Larger Models Do Not Remove
+## Why Bigger Models Still Hit the Same Physical and Verification Walls
 
 Section: Why Now
 Eyebrow: Durable Constraints
@@ -60,7 +60,7 @@ Speaker Notes: Emphasize that Agent OS is built on durable systems laws, not tem
 
 ---
 
-## Slide 4: One Safety Core Across Finance, Code, Research, and Model Audits
+## One Safety Core Powers Finance, Code, Research, and Model Audits
 
 Section: The Platform
 Eyebrow: The Product
@@ -78,7 +78,7 @@ Speaker Notes: Highlight the four workspaces: VaultOps (billing vs. promises), F
 
 ---
 
-## Slide 5: Reproducible Proofs Anyone Can Run on a Laptop
+## Every Core Claim Ships as a Reproducible Proof Anyone Can Run
 
 Section: The Platform
 Eyebrow: Verifiable Proof
@@ -96,7 +96,7 @@ Speaker Notes: Point out that our zero-GPU verification suite turns technical cl
 
 ---
 
-## Slide 6: Nine Engineering Problems Decide Whether Production Agents Hold Up
+## Where Production AI Agents Actually Break — From Context Bloat to Silent Grading Errors
 
 Section: The Platform
 Eyebrow: Stack Coverage
@@ -114,7 +114,7 @@ Speaker Notes: Use this grid to show breadth with discipline: every area ties ba
 
 ---
 
-## Slide 7: 2026–2027 Consolidation vs. 2028–2030 Proof-Carrying Standard
+## Thin Wrappers Consolidate First; Proof-Carrying Execution Becomes the Default Floor
 
 Section: Market & Moat
 Eyebrow: Three-to-Five-Year Horizon
@@ -132,7 +132,7 @@ Speaker Notes: Frame the 5-year thesis clearly: model weights commoditize over t
 
 ---
 
-## Slide 8: Enterprise Budgets Move First to High-Consequence Finance, Code, and Audit Work
+## Enterprise Budgets Move First to High-Consequence Finance, Code, and Audit Work
 
 Section: Market & Moat
 Eyebrow: Commercial Strategy
@@ -150,7 +150,7 @@ Speaker Notes: Highlight the low-friction entry path: read-only verification fir
 
 ---
 
-## Slide 9: Permanent Verification Laws Outlast Throwaway Instruction Patches
+## Permanent Verification Laws Outlast Throwaway Instruction Patches
 
 Section: Market & Moat
 Eyebrow: Defensible Moat
@@ -168,7 +168,7 @@ Speaker Notes: Emphasize that model-agnostic verification suites and replayable 
 
 ---
 
-## Slide 10: Small Proof-Carrying Diffs and Write Caps Keep Humans in Command
+## Small Proof-Carrying Diffs and Write Caps Keep Humans in Command
 
 Section: Go-To-Market
 Eyebrow: Enterprise Trust
@@ -186,7 +186,7 @@ Speaker Notes: Security and engineering leaders approve deployments faster when 
 
 ---
 
-## Slide 11: Open Verification Labs Feed Paid Team and Enterprise Governance Contracts
+## Open Verification Labs Feed Paid Team and Enterprise Governance Contracts
 
 Section: Go-To-Market
 Eyebrow: Business Model
@@ -204,7 +204,7 @@ Speaker Notes: Explain the flywheel: anonymized failure patterns from enterprise
 
 ---
 
-## Slide 12: Eighteen-Month Roadmap: Hosted Multi-Tenant Core to Audited Enterprise Scale
+## From Hosted Multi-Tenant Core to Audited Enterprise Scale
 
 Section: Go-To-Market
 Eyebrow: Roadmap & Ask

@@ -1,12 +1,12 @@
 # Agent OS — Enterprise Rollout & Architecture Deck
 
-**Format:** Canonical Markdown Single Source of Truth (10 Slides)  
+**Format:** Canonical Plain-Language Briefing  
 **Rendered Export:** `apps/web/public/exports/agent-os-enterprise-deck.html`  
 **Audience:** Chief Information Security Officers, Engineering Leaders, Operations, and Compliance Teams
 
 ---
 
-## Slide 1: Deploying AI Agents Your Security & Engineering Teams Can Audit
+## Deploy AI Agents Your Security and Engineering Teams Can Audit End to End
 
 Section: Security & Verification
 Eyebrow: Enterprise Architecture
@@ -24,7 +24,7 @@ Speaker Notes: Set expectations for security and engineering leaders: this archi
 
 ---
 
-## Slide 2: Locked Sandboxes Cut Hostile Instruction Escapes From 38.0% to 1.5%
+## Locked Sandboxes Cut Hostile Instruction Escapes From 38.0% to 1.5%
 
 Section: Security & Verification
 Eyebrow: Security & Isolation
@@ -42,7 +42,7 @@ Speaker Notes: Walk security teams through the boundary: untrusted documents and
 
 ---
 
-## Slide 3: Independent Checkers and Balanced Audits Catch Silent Fake Passes
+## Independent Checkers and Balanced Audits Catch Silent Fake Passes
 
 Section: Security & Verification
 Eyebrow: Automated Verification
@@ -60,7 +60,7 @@ Speaker Notes: Show engineering leads how isolated post-run grading prevents age
 
 ---
 
-## Slide 4: Small Proof-Carrying Diffs Keep Human Reviewers Ahead of Agent Output
+## Small Proof-Carrying Diffs Keep Human Reviewers Ahead of Agent Output
 
 Section: Operations & Learning
 Eyebrow: Human Control
@@ -78,7 +78,7 @@ Speaker Notes: Address the code-review bottleneck directly: engineering velocity
 
 ---
 
-## Slide 5: System Controls Cut Rework by 84.6% Before Any Custom Model Training
+## System Controls Cut Rework by 84.6% Before Any Custom Model Training
 
 Section: Operations & Learning
 Eyebrow: Measurable ROI
@@ -96,7 +96,7 @@ Speaker Notes: Walk buyers through each bar pair: every number is reproduced by 
 
 ---
 
-## Slide 6: Exact Word-Piece Logs and Parallel Queues Lift Training Chip Use Past 90%
+## Exact Word-Piece Logs and Parallel Queues Lift Training Chip Use Past 90%
 
 Section: Operations & Learning
 Eyebrow: Safe Learning
@@ -114,7 +114,7 @@ Speaker Notes: Clarify for privacy and AI platform leaders: learning uses explic
 
 ---
 
-## Slide 7: On-Demand Tool Manuals and Single-Writer Locks Connect Existing Software Cleanly
+## On-Demand Tool Manuals and Single-Writer Locks Connect Existing Software Cleanly
 
 Section: Governance & Rollout
 Eyebrow: Interoperability
@@ -132,7 +132,7 @@ Speaker Notes: Reassure enterprise architects that Agent OS integrates with exis
 
 ---
 
-## Slide 8: Per-Tenant Isolation, Rate Caps, and SHA-256 Logs Satisfy Enterprise Audits
+## Per-Tenant Isolation, Rate Caps, and SHA-256 Logs Satisfy Enterprise Audits
 
 Section: Governance & Rollout
 Eyebrow: Governance & Compliance
@@ -150,7 +150,7 @@ Speaker Notes: Highlight operational maturity: clean service boundaries, bounded
 
 ---
 
-## Slide 9: Laptop-Verifiable Open Labs Let Security Teams Audit Every Claim First
+## Reproducible Open Proofs Let Security Teams Audit Every Claim Before Buying
 
 Section: Governance & Rollout
 Eyebrow: Open Verification
@@ -168,7 +168,7 @@ Speaker Notes: Invite the audience to run the local verification suite with thei
 
 ---
 
-## Slide 10: Thirty-Day Enterprise Pilot: Four Weekly Gates From Read-Only to Capped Writes
+## Safe Enterprise Rollout: Gated Progression From Read-Only Shadowing to Capped Writes
 
 Section: Governance & Rollout
 Eyebrow: Pilot Blueprint

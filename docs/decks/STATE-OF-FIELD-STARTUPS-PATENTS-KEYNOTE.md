@@ -1,11 +1,11 @@
 # AI Agents: What Works, Who Wins & What Remains Open
 
-> Canonical Markdown single source of truth for the 18-slide Market, Startups & Patents Keynote Deck (`2026–2030`).
+> Canonical plain-language keynote briefing on the AI Agent Market, Startups, and Patent Landscape (`2026–2030`).
 > Exported to `apps/web/public/exports/agent-os-state-of-field-startups-patents-deck.html` via `scripts/export_landscape_keynote_deck.py`.
 
 ---
 
-## Slide 1: Fluent AI Demos Break at Work Without Verifiable Control
+## Fluent AI Demos Break at Work Without Verifiable Control
 
 - **Section:** The Problem
 - **Eyebrow:** Market Reality · Proof Over Fluency
@@ -25,7 +25,7 @@
 
 ---
 
-## Slide 2: Every AI Agent Runs as a Four-Step Software Loop
+## An AI Agent Is a Software Loop Around a Text Model — Not a Mysterious Mind
 
 - **Section:** The Problem
 - **Eyebrow:** Core Mechanism · Four-Step Loop
@@ -44,7 +44,7 @@
 
 ---
 
-## Slide 3: Six Engineering Walls That Bigger Models Cannot Erase
+## Why Bigger Models Cannot Erase Physical, Math, and Attention Walls
 
 - **Section:** The Problem
 - **Eyebrow:** Systems Laws · Six Hard Limits
@@ -63,7 +63,7 @@
 
 ---
 
-## Slide 4: Nine Engineering Domains Hold Twenty-Seven Unsolved Agent Problems
+## Where Production AI Agents Break Across Execution, Grading, Memory, and Control
 
 - **Section:** The Problem
 - **Eyebrow:** Field Map · Nine Engineering Domains
@@ -82,7 +82,7 @@
 
 ---
 
-## Slide 5: Why Clean Research Benchmarks Fail in Multi-Tenant Work
+## Why Clean Research Benchmarks Collapse Under Real Multi-Tenant Work
 
 - **Section:** Startups
 - **Eyebrow:** Research to Production · Handoff Gap
@@ -102,7 +102,7 @@
 
 ---
 
-## Slide 6: Startup Capital Crowds Coding Screens While Audit Layers Stay Thin
+## Startup Capital Crowds Coding Screens While Verification and Audit Layers Stay Thin
 
 - **Section:** Startups
 - **Eyebrow:** Startup Map · 36 Active Companies
@@ -121,7 +121,7 @@
 
 ---
 
-## Slide 7: Isolated Sandboxes Cut Escapes but Still Lack Replayable Proof
+## Isolated Sandboxes Cut Escapes — Yet Almost None Ship Replayable Proof
 
 - **Section:** Startups
 - **Eyebrow:** Execution Isolation · Sandboxes & Proof
@@ -140,7 +140,7 @@
 
 ---
 
-## Slide 8: Unversioned Chat History Causes Agents to Cite Expired Policies
+## Unversioned Chat History Causes Agents to Cite Expired Policies
 
 - **Section:** Startups
 - **Eyebrow:** Governed Memory · Expiry & Provenance
@@ -159,7 +159,7 @@
 
 ---
 
-## Slide 9: A 15% False-Pass Grader Caps 64 Retries at 60% Real Success
+## A 15% False-Pass Grader Caps 64 Retries at 60% Real Success
 
 - **Section:** The Numbers
 - **Eyebrow:** Evaluation Math · Balanced Grading
@@ -178,7 +178,7 @@
 
 ---
 
-## Slide 10: Why Agent Serving Splits Into Separate Reading and Writing Chips
+## Why Agent Serving Splits Into Separate Reading and Writing Chips
 
 - **Section:** The Numbers
 - **Eyebrow:** AI Hardware & Serving · Silicon Split
@@ -197,7 +197,7 @@
 
 ---
 
-## Slide 11: Parallel Coding Agents Collide; One Serialized Writer Restores Merge Speed
+## Parallel Coding Agents Collide; One Serialized Writer Restores Merge Speed
 
 - **Section:** The Numbers
 - **Eyebrow:** Multi-Agent Control · Human Review
@@ -216,7 +216,7 @@
 
 ---
 
-## Slide 12: Stitching Five Point Vendors Breaks End-to-End Audit Trails
+## Stitching Point Vendors Breaks End-to-End Audit Trails
 
 - **Section:** Open Gaps & Patents
 - **Eyebrow:** Integration Gap · Disconnected Vendors
@@ -236,7 +236,7 @@
 
 ---
 
-## Slide 13: Four High-Margin Agent Categories Remain Open Despite Startup Crowding
+## High-Margin Verification and Governance Categories Stay Open Despite Demo Crowding
 
 - **Section:** Open Gaps & Patents
 - **Eyebrow:** Whitespace Scoring · Four Open Markets
@@ -255,7 +255,7 @@
 
 ---
 
-## Slide 14: U.S. Text-and-Image AI Patent Filings Surged 84% to 4,187 in 2026
+## U.S. Patent Filings Surged 84% to 4,187 — Yet Verification Protocols Stay Open
 
 - **Section:** Open Gaps & Patents
 - **Eyebrow:** U.S. Patent Surge · 2023–2026 Filings
@@ -274,7 +274,7 @@
 
 ---
 
-## Slide 15: Prompt Patents Age Out Quickly; Deterministic Verification Protocols Last
+## Prompt Patents Age Out Quickly; Deterministic Verification Protocols Last
 
 - **Section:** Open Gaps & Patents
 - **Eyebrow:** Patent Defensibility · Prompts vs. Systems
@@ -294,7 +294,7 @@
 
 ---
 
-## Slide 16: Falling Model Prices Compress Wrappers While Verification Ledgers Keep Margins
+## Falling Model Prices Compress Wrappers While Verification Ledgers Keep Margins
 
 - **Section:** What Wins
 - **Eyebrow:** Margin Migration · Ledgers Over Wrappers
@@ -314,7 +314,7 @@
 
 ---
 
-## Slide 17: Proof-Carrying Execution Moves From 2026 Pilots to Mandatory 2030 Floor
+## Proof-Carrying Execution Moves From Early Pilots to the Mandatory Enterprise Floor
 
 - **Section:** What Wins
 - **Eyebrow:** 2026–2030 Horizon · Mandatory Standards
@@ -334,7 +334,7 @@
 
 ---
 
-## Slide 18: Anchor 2026–2030 Decisions on Hard Limits, Balanced Graders, and Proof
+## Anchor Engineering and Investment Decisions on Hard Limits, Balanced Graders, and Proof
 
 - **Section:** What Wins
 - **Eyebrow:** Action Plan · Founders, Buyers & Investors

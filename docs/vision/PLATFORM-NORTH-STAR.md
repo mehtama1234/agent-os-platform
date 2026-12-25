@@ -8,7 +8,7 @@ The [founding strategy and field test](FOUNDING-STRATEGY.md) evaluates competing
 
 The [production north star and execution roadmap](PRODUCTION-NORTH-STAR-AND-EXECUTION-ROADMAP.md) is the current operating plan for moving from offline feasibility to a hosted, multi-tenant product. It sequences shared PostgreSQL persistence, capability-gated inference and sandbox providers, governed cross-product learning, and the first three design partners. Production claims remain conditional on field evidence.
 
-## 1. Why Single-Vertical Agent Wrappers Die — And Why a 4-Plane Substrate Wins
+## Why Single-Vertical Agent Wrappers Die — And Why a 4-Plane Substrate Wins
 Model upgrades can absorb prompting techniques. They can also make existing business software a stronger competitor. The case for a shared substrate rests on whether the next workflow can reuse the first workflow's authorization, evidence and recovery machinery at materially lower implementation cost.
 
 A **Multi-Product Agent Company** wins by inverting the architecture:
@@ -18,7 +18,7 @@ A **Multi-Product Agent Company** wins by inverting the architecture:
   2. **An Immutable Domain Verifier Cage** (tests, schema checks, policy monitors, citation grounders).
 - Tenant-authorized sessions with exact word-piece ID logging and independently checked outcomes can enter that tenant's evaluation corpus. Training requires a separate grant, adequate sample support and a measured advantage over improving the harness.
 
-## 2. The 4-Plane Agent OS Architecture
+## The 4-Plane Agent OS Architecture
 
 ```text
 ================================================================================
@@ -54,14 +54,14 @@ PLANE 1 · EXECUTION, CONTEXT & SECURITY PLANE        [Limit: boundary / waiting
 ================================================================================
 ```
 
-## 3. How the Four Products Reinforce Each Other (The Multi-Product Flywheel)
+## How the Four Products Reinforce Each Other (The Multi-Product Flywheel)
 
 The [cross-product operating model](CROSS-PRODUCT-OPERATING-MODEL.md) specifies the tenant boundary, evidence lineage, failure recovery and cost per verified resolution. Tenant authorization governs every stage of reuse.
 1. **Product 1 (Software Factory)** and **Product 2 (Enterprise Ops)** generate high-volume, high-stakes production trajectories with hard deterministic verifiers (`pytest`, SQL/API schemas, financial caps).
 2. **Product 3 (Deep Research Desk)** battles open-ended verification (`information` limit), pushing Plane 2's citation-grounding and PDR/RTV distillation engines to frontier quality.
 3. **Product 4 (Eval & RL Flywheel Studio)** starts as our internal platform powering Products 1–3, then ships externally as the **"picks and shovels"** developer platform—monetizing the exact balanced grader correlation evaluation, harness-ablation, and bounded-staleness asynchronous group-ranked reward training infrastructure that enterprises cannot build in-house.
 
-## 4. Non-Negotiable Architectural Invariants (Company Constitution)
+## Non-Negotiable Architectural Invariants (Company Constitution)
 1. **Zero Raw Credentials Inside Agent Sandboxes:** Every external API key lives in Plane 1's Credential Proxy behind deterministic policy caps (e.g., max refund amount, read-only DB role).
 2. **Zero Unpinned Context Compaction:** Standing safety rules, active user constraints, and task specs are structurally pinned outside the summarized middle-turn buffer.
 3. **Zero Prefix-Busting Dynamic Headers:** Leading system prompts and skill catalogs are byte-stable across turns to preserve ~85% saved prompt math read savings.

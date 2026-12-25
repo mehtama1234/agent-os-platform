@@ -168,7 +168,7 @@ export function WriteRecovery({ tenant = "demo" }: { tenant?: string }) {
       <div className="card">
         <div className="section-title">
           <div>
-            <small>ADR-008 · Supervised Live Writes</small>
+            <small>Supervised Live Writes</small>
             <h2>Live Write &amp; Chaos Recovery Queue</h2>
           </div>
           <div className="actions">

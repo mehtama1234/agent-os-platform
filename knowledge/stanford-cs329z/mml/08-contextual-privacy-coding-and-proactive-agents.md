@@ -2,19 +2,19 @@
 
 > **Status:** `draft_awaiting_meaning_review` · `claims_allowed: false` · **Everyday words:** wall, context, tools, timing, secrets, permission
 
-## Layer 1 — Everyday Puzzle & Plain Answer
+## Plain Answer: Why This Matters
 **Puzzle:** When an assistant watches your screen, reads messages, and runs terminal commands, why aren't polite safety rules enough to stop leaks and hijacks?
 
 Polite rules fail when one assistant reads untrusted text and holds live tools in the same room. Tricky text can redirect it into leaking secrets or deleting files. Safe autonomy puts a hard wall between planning with tools and reading untrusted context. It also adds step-by-step privacy checks and gates timing so the helper speaks up only when value beats interruption cost. This answer changes only for read-only tasks with no private context; any real action still needs clear permission boundaries.
 
-## 5-Rung Why-Ladder (Fundamental Limit: **No Hard Wall**)
+## Deep Why Chain (Fundamental Limit: **No Hard Wall**)
 1. **What changed:** Modern agent safety pairs hard architectural separation between data and control (CaMeL dual-model and Plan-Then-Execute) with step-specific privacy advice (CDI). It also adds sandboxed terminal interfaces and expected-utility interruption gates (GUMBO/Coco) running on local hardware.
 2. **Why it helps:** Splitting the privileged tool planner from the quarantined untrusted-data reader stops injected text from altering control flow. Step-level privacy guidance catches audience-dependent leaks that static prompts miss. Expected-utility gating also suppresses unhelpful interruptions.
 3. **Why that matters:** Architecture enforces a hard wall instead of hoping the model resists attacks. PrivacyLens showed GPT-4 still leaked secrets in 25.68% of actions despite privacy prompts, and adaptive attacks broke 12 prompt and guardrail defenses. By contrast, CaMeL blocked nearly all AgentDojo attacks, and CDI reached 94.2% privacy preservation with 80.6% helpfulness.
 4. **Simple picture:** A bank vault manager decides which transfers are allowed without ever reading unverified notes from strangers. A separate clerk summarizes incoming mail behind glass and passes only typed facts, never the vault keys.
 5. **What would disprove it:** Test a single-model agent with direct tool access and only a static system prompt against adaptive indirect prompt injections (AgentDojo, pop-up injections) and PrivacyLens. If it blocks those attacks and keeps >90% contextual privacy without architectural walls or step-level guidance, this no-hard-wall explanation is disproved.
 
-## Layer 2 — Real-World Example, Break Point & Transfer Check
+## Real-World Check: Where It Holds and Where It Breaks
 - **Real-world example:** An executive assistant drafts replies from your inbox and calendar using a locked approval queue before emailing outsiders. They redact third-party messages and knock on your door only when an alert is urgent.
 - **Where a Simple Mental Model Breaks Down:** A human assistant uses social judgment and knows an email from a stranger is data rather than a boss's order. A language model reads system instructions and untrusted text in the same token stream unless separated by system architecture.
 - **Boundary / counterexample:** Hard walls such as CaMeL block control-flow hijacking by untrusted data. Yet they cannot alone solve unclear privacy policies, bystander consent, or platform incentive conflicts ('whose agent is it?'). Overly tight permission walls also lower task usefulness.
@@ -22,7 +22,7 @@ Polite rules fail when one assistant reads untrusted text and holds live tools i
   - *Strong answer:* Identifies (1) indirect prompt injection from untrusted email or Slack text hijacking terminal or send tools, and (2) contextual privacy leaks or destructive commands (such as deleting `.env` files) despite the prompt. Prescribes dual-model or Plan-Then-Execute separation (CaMeL), step-level privacy checks with confirm-before-share, sandboxed tool permissions, and a local expected-utility interrupt gate.
   - *Common misconception:* Assumes a frontier model that passes privacy quizzes and has a strict system prompt will reliably separate untrusted Slack text from user commands.
 
-## Layer 3 — Technical Names & Provenance
+## Technical Proof & Primary Sources
 - **Technical names:** **PrivacyLens & Contextualized Defense Instructing (CDI)** (testing whether agents leak secrets during real actions and training a small step-by-step privacy advisor). **CaMeL (dual-model + Plan-Then-Execute)** (building a hard wall where a privileged planner holds tools and a quarantined reader parses untrusted text without tool access). **Agent-Computer Interface (SWE-agent / mini-SWE-agent)** (the terminal harness and sandbox boundary shaping how a coding agent inspects, edits, and tests code). **GUM / GUMBO & LongNAP** (inferring confidence-weighted user models and next actions from screen context, gated by an expected-utility interruption check). **Deep Personalization (Coco)** (running an always-on local observer on-device that learns interruption timing from user reactions and stuck-workflow signals).
 - **Source:** `knowledge/stanford-cs329z/research/deep-surveys/08-contextual-privacy-coding-and-proactive-agents.md` (SHA-256: `12c1e33886247a97…`)
 - **What proof does not establish:** Does not prove that architectural isolation and contextual privacy models resolve misaligned platform incentives, bystander consent norms, or long-term human skill atrophy.

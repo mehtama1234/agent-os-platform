@@ -10,7 +10,7 @@
 - **SHA-256:** `2e942e8a4a915fbb956fadf691215d6ab57e0f141992cec72836dce63aec02b7`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Week 3 introduces portable Agent Skills (SKILL.md following agentskills.io). Each skill keeps only a brief trigger line always visible. It loads detailed decision rules and reference files only when triggered, instead of loading dozens of MCP tool schemas upfront.
 2. **Why it helps:** Always-on tool schemas consume prompt tokens on every turn even when unused, crowding out task context. A skill stays tiny until its description matches the user's request. Then it injects repeatable decision rules and exact commands on demand.

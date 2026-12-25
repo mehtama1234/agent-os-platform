@@ -9,7 +9,7 @@
       "slide_number": 1,
       "act": "The Core Shift",
       "kicker": "Opening · No AI Background Needed",
-      "title": "From Prompts to Proof-Carrying Agent Systems",
+      "title": "From Clever Prompts to Proof-Carrying Agent Systems",
       "headline_thesis": "Dependable AI agents are not giant instruction files. They are four-part software systems built around six hard limits from compute time, probability, and human attention.",
       "bullets": [
         "An AI text model reads text split into small word pieces and predicts the next piece. An agent puts that model in a repeating loop: read state, call a tool, check the output, and repeat.",
@@ -69,7 +69,7 @@
       "slide_number": 4,
       "act": "Why Agents Break",
       "kicker": "Six Hard Limits",
-      "title": "Every Recurring Agent Failure Hits One of Six Hard Limits",
+      "title": "Every Recurring Agent Failure Bottoms Out in Physics, Math, or Attention",
       "headline_thesis": "No larger AI model repeals the six limits of compute time, memory, probability, counting, and human attention.",
       "bullets": [
         "Rework & Waiting and No Hard Wall: redoing turn math, waiting on slow workers, mixed rule/data text streams, and changing word splits when converting text.",
@@ -89,7 +89,7 @@
       "slide_number": 5,
       "act": "Safe Execution",
       "kicker": "Tool Manuals & Hard Isolation",
-      "title": "Load Tool Manuals on Demand & Enforce Safety Outside the Text",
+      "title": "Load Tool Manuals on Demand and Enforce Safety Outside the Text",
       "headline_thesis": "Written rules cannot stop hostile data from hijacking tool calls, and dumping 20 manuals into turn 1 wastes work and weakens focus.",
       "bullets": [
         "Keep only short titles in turn 1 and load full manuals only when needed, cutting 20-manual context window size by 89.6% (lab03).",
@@ -129,7 +129,7 @@
       "slide_number": 7,
       "act": "Honest Grading",
       "kicker": "Isolated Checks & Cheat Testing",
-      "title": "Isolate Grading Sandboxes & Attack Your Own Checker With Cheats",
+      "title": "Isolate Grading Sandboxes and Attack Your Own Checker With Cheats",
       "headline_thesis": "Every automated checker is code with blind spots. Run checks in locked sandboxes and test the checker itself with deliberate fakes.",
       "bullets": [
         "Isolated grading sandboxes keep test scripts unreachable during the run, checking exact output files and computed numbers directly.",
@@ -169,7 +169,7 @@
       "slide_number": 9,
       "act": "Learning From Runs",
       "kicker": "Exact Word-Piece IDs & Log Edits",
-      "title": "Save Exact ID Numbers, Not Plain Text, & Edit Logs First",
+      "title": "Save Exact ID Numbers, Not Plain Text, and Edit Workflows Before Weights",
       "headline_thesis": "Turning model word-piece ID numbers into text and back splits words differently, so the training loop grades a different action than the model took.",
       "bullets": [
         "Text conversion is not reversible: saving plain chat text and re-splitting it during training shifts word boundaries and corrupts the math step that updates the model.",
@@ -189,7 +189,7 @@
       "slide_number": 10,
       "act": "Learning From Runs",
       "kicker": "Non-Blocking Workers & Breaking Stuck Retries",
-      "title": "Stop Waiting on Slow Workers & Break the 5× Rerun Trap",
+      "title": "Stop Waiting on Slow Workers and Break the 5× Rerun Trap",
       "headline_thesis": "Making fast machines sit idle for one slow task wastes 70% of compute time, while keeping a broken first guess in the context window traps retries.",
       "bullets": [
         "Subtracting the group average score across 2 or 8 tries (instead of 1) removes task-difficulty noise on pass/fail runs.",
@@ -209,7 +209,7 @@
       "slide_number": 11,
       "act": "Keeping Humans in Charge",
       "kicker": "Human Review & Understanding",
-      "title": "Fast Code Generation Creates Review Backlogs & Comprehension Debt",
+      "title": "Fast Code Generation Creates Review Backlogs and Comprehension Debt",
       "headline_thesis": "Generating code takes seconds while human review takes an hour. Full one-shot handoffs speed up one ticket while hollowing out team knowledge.",
       "bullets": [
         "In labs/lab08, raising agent output to 40 large review diffs per day leaves 31 proposed code changes per day sitting unreviewed.",
@@ -229,7 +229,7 @@
       "slide_number": 12,
       "act": "Keeping Humans in Charge",
       "kicker": "Multi-Agent Coordination",
-      "title": "Prevent File Clashes With One Writer, Many Readers, and Two Progress Lists",
+      "title": "Prevent File Clashes With One Writer, Many Readers, and Dual Progress Tracking",
       "headline_thesis": "Parallel agents editing the same files write conflicting designs and drift into private shorthand. Run reads in parallel, route all edits through one writer, and count stalls.",
       "bullets": [
         "CMU 11-768 Lecture 18 shows agents under tight turn limits invent unreadable shorthand humans cannot audit, and confident bluffs outvote quiet facts.",
@@ -249,7 +249,7 @@
       "slide_number": 13,
       "act": "Field Map & Proofs",
       "kicker": "Frontier Research Map",
-      "title": "Map 81 Frontier Controls to Six Hard Limits Instead of Chasing Scattered Tricks",
+      "title": "Map Engineering Controls to Root Limits Instead of Chasing Scattered Tricks",
       "headline_thesis": "Sorting 81 frontier techniques by system layer and hard limit turns scattered papers into a practical engineering map.",
       "bullets": [
         "Safe Execution: Frozen input tops, combined keyword + meaning search, throwaway sandboxes, and one-writer multi-agent control.",
@@ -269,7 +269,7 @@
       "slide_number": 14,
       "act": "Field Map & Proofs",
       "kicker": "Hands-On Verification · CMU 11-768",
-      "title": "Four CMU 11-768 Projects Verify Every Agent Layer in Runnable Code",
+      "title": "Runnable Engineering Projects Verify Every Agent Control End to End",
       "headline_thesis": "Every layer of this four-part system is built and measured in runnable code across CMU 11-768's four graded projects.",
       "bullets": [
         "Execution Loop (Assignment 1, 10%): Shared observe-act agent loop, on-demand manuals, middle-turn shortening at 6,000 word pieces, and a 4-way chess input study.",
@@ -289,7 +289,7 @@
       "slide_number": 15,
       "act": "What Lasts",
       "kicker": "Architecture Filter",
-      "title": "Keep Eight Permanent System Laws and Delete Temporary Instruction Patches on Upgrade",
+      "title": "Keep Permanent System Laws and Delete Temporary Instruction Patches on Upgrade",
       "headline_thesis": "Invest engineering time in rules that survive every model upgrade, and delete old instruction workarounds whenever a stronger model arrives.",
       "bullets": [
         "Permanent Rules: Frozen input top (84.6% saved work), throwaway sandboxes (38.0% → 1.5%), exact word-piece IDs (7.15×), false-pass ceiling (60%), review backlog, and 5-in-a-row math.",

@@ -248,7 +248,7 @@ excessive nesting.
 
 ## Ordered rehearsal
 
-### 1. Freeze target and actors
+### Freeze target and actors
 
 Record repository commit, image digest, Alembic head, target environment,
 tenant reference, account owner, operator, independent reviewer, and on-call
@@ -258,7 +258,7 @@ hosted data gate is closed until this rehearsal is approved.
 Expected result: a reproducible target is identified; the deployment does not
 accept partner records while authority, retention, and source scope are open.
 
-### 2. Provision isolated tenant access
+### Provision isolated tenant access
 
 Run the provisioning module from the operations host, writing new
 credentials into a protected temporary directory outside the repository.
@@ -301,7 +301,7 @@ are distinct. After secret upload, authorized access works; cross-tenant access
 is denied; the wrong-tenant probe creates no state. Revoke and replace
 credentials before any real-data trial if any credential was exposed.
 
-### 3. Confirm read-only support and billing source boundaries
+### Confirm read-only support and billing source boundaries
 
 For each connected source, record the account owner, source system, approved
 GET scopes, pagination ceiling, fields imported, tenant mapping, source export
@@ -387,7 +387,7 @@ and study revision in one transaction. A concurrent study update returns `409`
 for retry; a withdrawal or invalid grant returns `410` after local dependent
 data cleanup. This control does not prove external provider or backup deletion.
 
-### 4. Verify service alert fire, delivery, recovery, and retry
+### Verify service alert fire, delivery, recovery, and retry
 
 Configure tenant-approved `PILOT_SLO_THRESHOLDS` and an HTTPS receiver with an
 independent secret. Cause one synthetic threshold violation, verify the HMAC
@@ -401,7 +401,7 @@ retry is at least once and deduplicable; delivery alone is not treated as a
 human acknowledgment. If a hosted receiver or on-call owner is not available,
 mark `not_run` and leave partner traffic disabled.
 
-### 5. Exercise incident stop and recovery
+### Exercise incident stop and recovery
 
 Use synthetic VaultOps writes to exercise the tenant write kill switch and the
 training kill switch. Confirm new writes/jobs and relevant outbox retries stop,
@@ -414,7 +414,7 @@ Expected result: stop is immediate for new work; already-submitted provider
 operations are identified as in-flight and reconciled before any retry. A kill
 switch is not a substitute for consent withdrawal or provider deletion.
 
-### 6. Withdraw purpose and follow derived artifacts
+### Withdraw purpose and follow derived artifacts
 
 Create a synthetic source under an exact purpose grant, create dependent
 training/release artifacts, then withdraw the grant or mutate the source.
@@ -545,7 +545,7 @@ is denied. The report may show `evidence_reviewed`, but provider deletion stays
 checks actual provider evidence. Include provider backups, logs, snapshots, and
 exports in the owner follow-up list.
 
-### 7. Restore and quarantine
+### Restore and quarantine
 
 Run `python3 -m scripts.verify_postgres_backup` against a controlled PostgreSQL target
 with at least two synthetic tenants, producing both the archive and protected
@@ -686,7 +686,7 @@ independently verify remote encryption, access controls, retention enforcement,
 or deletion. Keep external-copy deletion `not_verified` until separately
 evidenced.
 
-### 8. Retention, tenant offboarding, and final review
+### Retention, tenant offboarding, and final review
 
 Run `python3 -m scripts.purge_vaultops_retention`,
 `python3 -m scripts.purge_purpose_consent_uses --tenant-id TENANT`, and each

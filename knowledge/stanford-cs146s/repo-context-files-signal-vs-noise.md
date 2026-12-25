@@ -10,7 +10,7 @@
 - **SHA-256:** `f807f34e31c0e58b9d77bd2409be8774108e8847dd2c7c246eb985cae057cc99`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Week 4 defines a strict ~1-page quality bar for root AGENTS.md/CLAUDE.md files. It covers domain summary, directory entry points, exact copy-pasteable build, test, and lint commands, tacit repo conventions, and off-limits guardrails—banning generic coding advice and README restatements.
 2. **Why it helps:** Root config files load into every single session turn. Exact commands eliminate trial-and-error shell exploration, while cutting generic filler preserves context budget and prevents rules from going stale and causing context conflict.

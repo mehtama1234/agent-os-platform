@@ -212,7 +212,7 @@ const DISTRIBUTABLE_EXPORTS: ReadonlyArray<DistributableExportItem> = [
   {
     id: "investor-deck",
     category: "Deck",
-    title: "12-Slide Investor Pitch Deck",
+    title: "Investor Briefing: Proof-Carrying Agent Systems",
     href: "/exports/agent-os-investor-deck.html",
     summary: "Executive thesis, market pull, and unit-economics story ready to present or save as PDF.",
     tagKind: "public",
@@ -220,7 +220,7 @@ const DISTRIBUTABLE_EXPORTS: ReadonlyArray<DistributableExportItem> = [
   {
     id: "enterprise-deck",
     category: "Deck",
-    title: "10-Slide Enterprise Buyer Deck",
+    title: "Enterprise Buyer & Security Rollout Deck",
     href: "/exports/agent-os-enterprise-deck.html",
     summary: "Security boundaries, reliability checks, and rollout plan for platform buyers.",
     tagKind: "company",
@@ -228,7 +228,7 @@ const DISTRIBUTABLE_EXPORTS: ReadonlyArray<DistributableExportItem> = [
   {
     id: "conference-deck",
     category: "Deck",
-    title: "16-Slide Technical Conference Deck",
+    title: "Technical Conference Keynote: From Prompts to Proof",
     href: "/exports/cmu-11768-conference-deck.html",
     summary: "Full CMU 11-768 technical keynote with architecture plates and speaker notes.",
     tagKind: "reading",
@@ -236,26 +236,26 @@ const DISTRIBUTABLE_EXPORTS: ReadonlyArray<DistributableExportItem> = [
   {
     id: "all-9-fields-whitepaper",
     category: "Whitepaper",
-    title: "All-9-Fields End-to-End Whitepaper",
+    title: "Why Reliable AI Agents Are a Systems Problem (Whitepaper)",
     href: "/exports/all-9-fields-whitepaper.html",
-    summary: "Complete cross-field synthesis connecting all nine operating pillars end to end.",
+    summary: "Complete cross-field synthesis connecting execution, verification, learning, and human control.",
     tagKind: "proposal",
   },
   {
     id: "cmu-11768-whitepaper",
     category: "Whitepaper",
-    title: "CMU 11-768 Course Whitepaper",
+    title: "CMU 11-768 First-Principles Technical Whitepaper",
     href: "/exports/cmu-11768-whitepaper.html",
-    summary: "Printable course monograph with four-plane plates, evidence charts, and durable laws.",
+    summary: "Printable course monograph with system plates, evidence charts, and durable laws.",
     tagKind: "illustrative",
   },
   {
     id: "state-of-field-startups-patents-deck",
     category: "Deck",
-    title: "18-Slide State-of-Field, Startups & Patents Keynote Deck",
+    title: "State of the Field: Startups, Patents & Open Whitespace",
     href: "/exports/agent-os-state-of-field-startups-patents-deck.html",
     summary:
-      "2026–2030 state of the field covering 9 categories, 36 startups, USPTO patent surge, and 6 open whitespace bets.",
+      "Market reality across active startups, U.S. patent filings, and open high-margin governance categories.",
     tagKind: "public",
   },
 ];
@@ -583,40 +583,40 @@ interface PlaneMeta {
 const FOUR_PLANES: PlaneMeta[] = [
   {
     id: "plane1",
-    shortLabel: "Plane 1",
+    shortLabel: "Execution",
     title: "Execution Harness & Sandbox",
     illustration: "/illustrations/plane1-harness-sandbox-25d.jpg",
-    alt: "2.5D isometric view of Plane 1 Execution Harness and Sandbox",
+    alt: "2.5D isometric view of Execution Harness and Sandbox",
     caption:
       "Keeps starting instructions and tool rules frozen at the top of the prompt so saved prompt math stays reusable while every command runs inside an isolated sandbox.",
     matchTokens: ["plane 1", "plane1", "harness", "sandbox", "execution", "context", "tool"],
   },
   {
     id: "plane2",
-    shortLabel: "Plane 2",
+    shortLabel: "Verification",
     title: "Harbor Evals & Verifiers",
     illustration: "/illustrations/plane2-harbor-evals-25d.jpg",
-    alt: "2.5D isometric view of Plane 2 Harbor Evals and Verifiers",
+    alt: "2.5D isometric view of Harbor Evals and Verifiers",
     caption:
       "Replaces subjective text grading with repeatable sandbox test suites and consecutive-run checks that expose flaky behavior before deployment.",
     matchTokens: ["plane 2", "plane2", "eval", "harbor", "verifier", "benchmark", "test"],
   },
   {
     id: "plane3",
-    shortLabel: "Plane 3",
+    shortLabel: "Learning",
     title: "ScottyRL Post-Training Flywheel",
     illustration: "/illustrations/plane3-scottyrl-flywheel-25d.jpg",
-    alt: "2.5D isometric view of Plane 3 ScottyRL Post-Training Flywheel",
+    alt: "2.5D isometric view of ScottyRL Post-Training Flywheel",
     caption:
       "Separates practice workers from model updates and reweights slightly outdated runs so 4-step-old practice data trains stably without stalling.",
     matchTokens: ["plane 3", "plane3", "rl", "scotty", "train", "post-training", "grpo"],
   },
   {
     id: "plane4",
-    shortLabel: "Plane 4",
+    shortLabel: "Governance",
     title: "Human Trust & Governance",
     illustration: "/illustrations/plane4-human-trust-25d.jpg",
-    alt: "2.5D isometric view of Plane 4 Human Trust and Governance",
+    alt: "2.5D isometric view of Human Trust and Governance",
     caption:
       "Pins every claim to inspected evidence, enforces approval gates on irreversible actions, and separates draft traces from verified releases.",
     matchTokens: ["plane 4", "plane4", "human", "trust", "governance", "safety", "ux"],
@@ -1674,12 +1674,12 @@ export function FundamentalLimitsMatrix({
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <h4 style={{ margin: 0, fontSize: compact ? 14 : 16, color: "var(--ink)" }}>
-              6 Fundamental Limits × 4 Agent OS Planes
+              Why Every Agent Failure Hits a Hard Limit — and Which Layer Stops It
             </h4>
-            <StatusTag kind="public">{totalMapped} Course Items</StatusTag>
+            <StatusTag kind="public">Course Coverage</StatusTag>
           </div>
           <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--muted)" }}>
-            Every CMU 11-768 lecture and assignment bottoms out in one of six limits. Click any plane card or limit chip to inspect coverage.
+            Every CMU 11-768 lecture and assignment bottoms out in a physical or information bottleneck. Click any layer card or limit chip to inspect coverage.
           </p>
         </div>
 
@@ -1916,15 +1916,15 @@ export function FiveCourseVisualAtlas({
       >
         <div>
           <h3 style={{ margin: 0, fontSize: compact ? 16 : 18, color: "var(--ink)" }}>
-            5-Course Bespoke Visual Atlas
+            Bespoke Course Visual Atlas
           </h3>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>
-            Signature 2.5D Coffee-Cream architectural plates across all five first-principles agent engineering courses.
+            Signature 2.5D Coffee-Cream architectural plates across every first-principles agent engineering course.
           </p>
         </div>
         {onSelectCourse && selectedCourse && selectedCourse !== "all" && (
           <Button variant="quiet" size="sm" onClick={() => onSelectCourse("all")}>
-            Show All 5 Courses
+            Show All Courses
           </Button>
         )}
       </div>
@@ -2062,7 +2062,7 @@ export function CourseVisualsBoard({
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <h3 style={{ margin: 0, fontSize: 17, color: "var(--ink)" }}>
-                4-Plane Agent OS — Architecture &amp; Interactive Evidence
+                How Safe Execution, Verification, Learning, and Human Trust Fit Together
               </h3>
               <StatusTag kind="public">CMU 11-768 Visual Board</StatusTag>
             </div>
@@ -2072,7 +2072,7 @@ export function CourseVisualsBoard({
           </div>
           {onJumpToDeck && (
             <Button variant="primary" size="sm" onClick={onJumpToDeck}>
-              Open 16-Slide Conference Deck
+              Open Conference Deck
             </Button>
           )}
         </div>
@@ -2085,7 +2085,7 @@ export function CourseVisualsBoard({
         </div>
       </div>
 
-      {/* 5-Course Bespoke Visual Atlas */}
+      {/* Bespoke Course Visual Atlas */}
       <FiveCourseVisualAtlas />
 
       {/* Interactive SVG Charts Grid */}
@@ -2772,10 +2772,10 @@ export function WhitepaperStudio({
   const jumpLinks = [
     { id: "wp-overview", label: "Overview" },
     { id: "wp-live-math", label: "Live Math Check" },
-    { id: "wp-four-planes", label: "4-Plane Illustrations" },
-    { id: "wp-five-courses", label: "5-Course Visual Atlas" },
+    { id: "wp-four-planes", label: "Architecture Illustrations" },
+    { id: "wp-five-courses", label: "Course Visual Atlas" },
     { id: "wp-charts", label: "Interactive Evidence" },
-    { id: "wp-limits-table", label: "6 Fundamental Limits" },
+    { id: "wp-limits-table", label: "Fundamental Limits" },
     ...(sections.length > 0 ? [{ id: "wp-sections", label: "Whitepaper Sections" }] : []),
     { id: "wp-laws", label: "Durable Laws" },
   ];
@@ -2912,7 +2912,7 @@ export function WhitepaperStudio({
               Printable Whitepaper HTML ↗
             </a>
             <Button variant="primary" size="md" onClick={handleJumpToDeck}>
-              Open 16-Slide Conference Deck →
+              Open Conference Deck →
             </Button>
           </div>
         </div>

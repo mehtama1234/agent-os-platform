@@ -1067,7 +1067,7 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
       {/* 2. Interactive Pillar Overview Grid */}
       <div className="srm-section-head">
         <h3 className="srm-section-title">
-          {pillars.length} Pillars Overview (Select a Pillar to Filter)
+          Research Domains Overview (Select a Domain to Filter)
         </h3>
         <Button
           variant={selectedPillarId === "all" ? "primary" : "secondary"}
@@ -1075,7 +1075,7 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
           onClick={() => setSelectedPillarId("all")}
           aria-pressed={selectedPillarId === "all"}
         >
-          All {pillars.length} Pillars
+          All Domains
         </Button>
       </div>
 
@@ -1222,7 +1222,7 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
               {" "}
               in{" "}
               <strong>
-                Pillar {activePillar.number} · {activePillar.title}
+                {activePillar.title}
               </strong>
             </>
           ) : null}
@@ -1236,15 +1236,15 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
         </span>
         {selectedPillarId !== "all" && (
           <Button variant="quiet" size="sm" onClick={() => setSelectedPillarId("all")}>
-            All {pillars.length} Pillars
+            All Research Areas
           </Button>
         )}
       </div>
 
-      {/* 4. Structured Pillar Summaries & Subtopic Breakdown Cards */}
+      {/* Structured Research Area Summaries & Subtopic Breakdown Cards */}
       {filteredEntries.length === 0 ? (
         <div className="srm-empty">
-          <p>No SOTA subtopics match the active filters.</p>
+          <p>No research subtopics match the active filters.</p>
           <Button variant="secondary" size="sm" onClick={resetAllFilters}>
             Reset all filters
           </Button>
@@ -1253,14 +1253,12 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
         <div className="srm-cards-list">
           {groupedPillars.map(({ pillar, subtopics }) => (
             <div key={pillar.id} className="srm-pillar-group">
-              {/* Pillar Summary with Wave 1 Horizon & Commercial Panels */}
               <section
                 className="srm-pillar-brief"
-                aria-label={`Pillar ${pillar.number} Summary: ${pillar.title}`}
+                aria-label={`Research Area Summary: ${pillar.title}`}
               >
                 <div className="srm-pillar-brief-head">
                   <div className="srm-pillar-brief-meta">
-                    <span className="srm-pillar-ref">Pillar {pillar.number}</span>
                     <span className="srm-plane-badge">{pillar.plane}</span>
                     <span className="srm-pillar-count">
                       {subtopics.length} {subtopics.length === 1 ? "subtopic" : "subtopics"} shown
@@ -1276,14 +1274,14 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
                       pillar.future_3_to_5_years && (
                         <FutureHorizonPanel
                           horizon={pillar.future_3_to_5_years}
-                          heading={`Pillar ${pillar.number} · Next 3–5 Years`}
+                          heading={`${pillar.title} · Next 3–5 Years`}
                         />
                       )}
                     {(focusView === "all" || focusView === "commercial") &&
                       pillar.commercial_opportunity && (
                         <CommercialOpportunityPanel
                           opportunity={pillar.commercial_opportunity}
-                          heading={`Pillar ${pillar.number} · Commercial Opportunity`}
+                          heading={`${pillar.title} · Commercial Opportunity`}
                         />
                       )}
                   </div>
@@ -1297,7 +1295,7 @@ export function SotaResearchMap({ onJump }: SotaResearchMapProps) {
                   <div className="srm-card-header">
                     <div className="srm-card-badges">
                       <span className="srm-pillar-ref">
-                        Pillar {pillar.number} · {pillar.title}
+                        {pillar.title}
                       </span>
                       <StatusTag kind={LIMIT_TAG_KIND[subtopic.fundamental_limit] ?? "reading"}>
                         {formatLimitLabel(subtopic.fundamental_limit)}

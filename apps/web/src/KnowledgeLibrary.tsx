@@ -141,32 +141,32 @@ type ConceptLayerTab = "layer1" | "layer2" | "layer3" | "whyladder";
 const PLANES = [
   {
     id: "Plane 1",
-    label: "Plane 1 · Execution & Security",
+    label: "Safe Execution & Security",
     summary: "Safe isolated workspaces, strict permission checks, steady starting instructions, and clear tool limits.",
   },
   {
     id: "Plane 2",
-    label: "Plane 2 · Verification & Evals",
+    label: "Independent Verification & Evals",
     summary: "Balanced grading checks, repeat-run reliability gates, source-backed lookup, and automatic rule-checkers.",
   },
   {
     id: "Plane 3",
-    label: "Plane 3 · Self-Improving Flywheel",
+    label: "Self-Improving Flywheel",
     summary: "Exact step-by-step record keeping, trace-guided self-editing, and careful selection of verified training examples.",
   },
   {
     id: "Plane 4",
-    label: "Plane 4 · Trust & Human Control",
+    label: "Trust & Human Control",
     summary: "Clear before-and-after change previews, privacy-aware outgoing data checks, and smart human handoffs.",
   },
 ] as const;
 
 const COURSE_PLAIN_FOCUS: Record<string, string> = {
-  "cmu-11768": "Layers 1–3 · Safe workspaces, automated grading, and trial-and-error learning",
-  "stanford-cs146s": "Layers 1 & 4 · Automated software teams and standard tool connectors",
-  "stanford-cs329a": "Layers 2 & 3 · Step-by-step checking and automatic rule-checkers",
-  "stanford-cs329z": "Layers 1–4 · Agent wrappers, trace-guided self-editing, four-part scorecards, and privacy",
-  "google-advent-of-agents": "Layers 1–4 · Agent toolkits, web tool bridges, agent-to-agent handoffs, and layered testing",
+  "cmu-11768": "Safe workspaces, automated grading, and trial-and-error learning",
+  "stanford-cs146s": "Automated software teams, standard tool connectors, and human review control",
+  "stanford-cs329a": "Step-by-step checking, automatic rule-checkers, and self-improving loops",
+  "stanford-cs329z": "Agent wrappers, trace-guided self-editing, four-part scorecards, and privacy",
+  "google-advent-of-agents": "Agent toolkits, web tool bridges, agent-to-agent handoffs, and layered testing",
 };
 
 function plainizeCopy(text: string): string {
@@ -272,7 +272,7 @@ const FALLBACK_DURABLE_LAWS: KnowledgeIndex["durable_laws"] = {
     {
       title: "Contextual Integrity & Linkage",
       detail:
-        "Privacy is a flow-context property (sender, recipient, subject, info_type, principle); enforce redaction in Plane 1 egress gates.",
+        "Privacy is a flow-context property (sender, recipient, subject, info_type, principle); enforce redaction in runtime outbound gates.",
       category: "durable_law",
     },
     {
@@ -284,13 +284,13 @@ const FALLBACK_DURABLE_LAWS: KnowledgeIndex["durable_laws"] = {
     {
       title: "Local-Optima Context Anchoring (The 5× Rerun Trap)",
       detail:
-        "Grounded in Mini-Frontier-Lab (arXiv:2612.17333v1): scaling tokens alone (46M–184M/run) cannot overcome a 5:1 local-tweak bias (<50% Frontier gap, 3.4% pass@1) without an external fresh-context forced-pivot governor (ADR-265).",
+        "Grounded in Mini-Frontier-Lab (arXiv:2612.17333v1): scaling tokens alone (46M–184M/run) cannot overcome a 5:1 local-tweak bias (<50% Frontier gap, 3.4% pass@1) without an external fresh-context forced-pivot governor.",
       category: "durable_law",
     },
     {
       title: "Single-Writer / Multi-Reader Context Topology",
       detail:
-        "Serialize state mutations behind one writer, fan out parallel read-only scouts (~15× research token multiplier), audit via zero-shared-context reviewers, and govern stalls with Dual Ledgers + typed handoffs (Cognition, Anthropic, Magentic-One, OpenAI, xAI Grok 4.20 ~4× throughput/observability trade-off; ADR-266).",
+        "Serialize state mutations behind one writer, fan out parallel read-only scouts (~15× research token multiplier), audit via zero-shared-context reviewers, and govern stalls with Dual Ledgers + typed handoffs (Cognition, Anthropic, Magentic-One, OpenAI, xAI Grok 4.20 ~4× throughput/observability trade-off).",
       category: "durable_law",
     },
   ],
@@ -1217,7 +1217,7 @@ export function KnowledgeLibrary() {
               introducing technical terms.
             </li>
             <li>
-              <strong>16-Slide Deck &amp; Whitepaper:</strong> A complete visual story and written
+              <strong>Conference Deck &amp; Whitepaper:</strong> A complete visual story and written
               guide showing how AI helpers evolve from fragile chat prompts into checked,
               trustworthy software systems.
             </li>
@@ -1229,16 +1229,16 @@ export function KnowledgeLibrary() {
           </ul>
         </section>
 
-        {/* 5-Course Bespoke 2.5D Coffee-Cream Visual Atlas */}
-        <section className="kl-plane-strip" aria-label="Five-Course Bespoke Visual Atlas">
+        {/* Course Visual Atlas */}
+        <section className="kl-plane-strip" aria-label="Course Visual Atlas">
           <div className="kl-plane-header">
-            <span className="kl-section-label">5-Course Bespoke Visual Atlas</span>
+            <span className="kl-section-label">Course Visual Atlas</span>
             <Button
               variant={selectedCourse === "all" ? "primary" : "secondary"}
               size="sm"
               onClick={() => setSelectedCourse("all")}
             >
-              All {knowledgeIndex.courses.length} Courses ({knowledgeIndex.total_packets})
+              All Courses
             </Button>
           </div>
           <div className="kl-course-grid">
@@ -1277,16 +1277,16 @@ export function KnowledgeLibrary() {
           </div>
         </section>
 
-        {/* Interactive 4-Plane Architecture Strip */}
-        <section className="kl-plane-strip" aria-label="Four-Plane Architecture Filter">
+        {/* System Responsibility Filter */}
+        <section className="kl-plane-strip" aria-label="System Responsibility Filter">
           <div className="kl-plane-header">
-            <span className="kl-section-label">Four-Plane Architecture Filter</span>
+            <span className="kl-section-label">Filter by System Responsibility</span>
             <Button
               variant={selectedPlane === "all" ? "primary" : "secondary"}
               size="sm"
               onClick={() => setSelectedPlane("all")}
             >
-              All Planes ({knowledgeIndex.total_packets})
+              All Areas
             </Button>
           </div>
           <div className="kl-plane-grid">
@@ -1393,7 +1393,7 @@ export function KnowledgeLibrary() {
             className="kl-tab"
             onClick={() => setStudioTab("sota")}
           >
-            SOTA Research Map (9 Pillars)
+            SOTA Research Map
           </button>
           <button
             type="button"
@@ -1404,7 +1404,7 @@ export function KnowledgeLibrary() {
             className="kl-tab"
             onClick={() => setStudioTab("cmu")}
           >
-            CMU 11-768 Hub (23 Lectures · 4 Assignments)
+            CMU 11-768 Hub
           </button>
           <button
             type="button"
@@ -1579,7 +1579,7 @@ export function KnowledgeLibrary() {
                         className="kl-layer-tab"
                         onClick={() => setConceptLayer("layer1")}
                       >
-                        Layer 1: Plain Words
+                        Plain Answer
                       </button>
                       <button
                         type="button"
@@ -1588,7 +1588,7 @@ export function KnowledgeLibrary() {
                         className="kl-layer-tab"
                         onClick={() => setConceptLayer("layer2")}
                       >
-                        Layer 2: Analogy & Transfer Quiz
+                        Real-World Check
                       </button>
                       <button
                         type="button"
@@ -1597,7 +1597,7 @@ export function KnowledgeLibrary() {
                         className="kl-layer-tab"
                         onClick={() => setConceptLayer("layer3")}
                       >
-                        Layer 3: Formal Terms & Proof
+                        Technical Proof &amp; Sources
                       </button>
                       <button
                         type="button"
@@ -1606,7 +1606,7 @@ export function KnowledgeLibrary() {
                         className="kl-layer-tab"
                         onClick={() => setConceptLayer("whyladder")}
                       >
-                        5-Rung Why-Ladder
+                        Deep Why Chain
                       </button>
                     </div>
 
@@ -1981,7 +1981,7 @@ export function KnowledgeLibrary() {
         {/* ADR-277: 16-Slide Conference Keynote Deck Presenter */}
         {studioTab === "deck" && (
           <section id="panel-deck" role="tabpanel" aria-labelledby="tab-deck">
-            <Suspense fallback={<div className="kl-card">Loading 16-Slide Conference Deck…</div>}>
+            <Suspense fallback={<div className="kl-card">Loading Conference Deck…</div>}>
               <ConferenceDeckPresenter
                 deck={
                   knowledgeIndex.conference_deck ?? {

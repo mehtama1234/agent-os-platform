@@ -10,7 +10,7 @@
 - **SHA-256:** `5c6e9385540fdedd5e802b1af8266af8239d5a5e079f42e29fb56a004993d7fc`
 - **Inspection scope:** `selected_sections_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Context engineering replaces ad-hoc prompt tweaking with four named failure modes inside the working context window. They are poisoning (a false premise stays in history), distraction (long irrelevant history drowns the active goal), confusion (excess tools or files trigger wrong calls), and conflict (contradictory docs or rules).
 2. **Why it helps:** Naming the exact failure mode tells an engineer which intervention actually fixes it. You clear or compact history for distraction, prune tools for confusion, reset tainted state for poisoning, or set an authority hierarchy for conflict—instead of blindly adding instructions that worsen bloat.

@@ -1,69 +1,60 @@
-# Agent OS — 6-Slide Plain-Language Executive Deck
+# Why Automated Assistants Need Hard Limits, Independent Proof, and Human Sign-Off
 
-> *A clear briefing on safe, verifiable automation across operations, software, and research.*  
-> **Review status:** Working draft waiting for human review.
-
----
-
-## Slide 1 · Start From Zero & The Core Insight
-### Why automated work needs hard limits, clear proof, and human sign-off
-
-**Start from zero:** Automated software assistants can now read customer messages, edit files, and inspect billing records in seconds. Agent OS is the shared safety and checking layer that enforces hard limits, verifies real outcomes, and requires human sign-off before risky changes go live.
-
-Getting an assistant to act is easy. Knowing whether the action was allowed, whether the real outcome matched the promise, and stopping unapproved changes before they happen is the real challenge.
-
-- **Core rule:** Zero unapproved writes.
-- **Verified foundation:** 23 automated structure, safety, and scale tests passing locally.
-- **Honest boundary:** Live partner actions stay safely turned off until real cloud and partner checks complete.
+> *A plain-language executive briefing on safe, verifiable automation across operations, software, and research.*
 
 ---
 
-## Slide 2 · Why Ordinary Automation Fails
-### Four concrete failure modes
+## Speed Without Proof Turns Small Assistant Mistakes Into Silent Outages
 
-1. **Broad passwords:** Giving an assistant unrestricted access lets one mistake move money or expose private records.
-2. **Self-grading:** Asking an assistant if it finished correctly hides broken changes and missed billing errors.
-3. **Shared overload:** One busy customer can use up all shared database capacity and stall every other team.
-4. **Silent drift:** Retraining on unchecked outputs rewards shortcuts and lowers real accuracy.
+Automated software assistants can now read customer messages, edit files, and inspect billing records in seconds. Speed is no longer the bottleneck. Knowing whether an action was allowed, whether the real outcome matched the promise, and stopping unapproved changes before they hit live systems is the real challenge.
 
----
-
-## Slide 3 · The Four-Layer Design
-### Strict separation enforced on every build
-
-- **Layer 1 (Safe Execution):** Hard spending limits, zero secret passwords inside untrusted work areas, duplicate-proof retries.
-- **Layer 2 (Independent Verification):** Locked test rooms and locked, time-stamped source proofs.
-- **Layer 3 (Controlled Improvement):** Clear permission grants per purpose, withdrawal cleanup, and operator stop switches.
-- **Layer 4 (Multi-Customer Service Layer):** Strict per-customer database separation, per-customer load caps, and 12 clean, separate service modules.
+- **Non-negotiable rule:** Zero unapproved writes to live money, code, or customer records.
+- **How Agent OS helps:** It sits between the assistant and company systems to enforce hard limits, check real outcomes independently, and pause before risky actions go live.
+- **Honest deployment posture:** Live partner writes remain turned off until cloud isolation and partner trials complete.
 
 ---
 
-## Slide 4 · Four Practical Tools on One Foundation
-### Built to add new tools without rewriting the core
+## Why Ordinary Automation Breaks When Connected to Live Systems
 
-- **VaultOps:** Compares support promises against billing records (read-only first; hard-capped writes only after approval).
-- **ForgeProof:** Checks software edits inside locked test rooms before human review.
-- **CiteDesk:** Ties every written claim to a locked, time-stamped source passage.
-- **ScottyStudio:** Grades candidate updates on fresh unseen test cases before deployment.
-- **Open Tool Registry:** New tools plug in cleanly without changing Layers 1 through 4.
+- **Broad passwords create blast radius:** Giving an assistant unrestricted credentials lets one mistake issue refunds or expose private records.
+- **Self-grading hides silent failures:** Asking an assistant whether it finished correctly hides broken edits and missed billing mismatches.
+- **One runaway job can starve everyone:** Unbounded shared database connections let one busy workload stall every other team.
+- **Retraining on unchecked outputs teaches shortcuts:** Feeding unverified runs back into training lowers real reliability while gaming easy scores.
 
 ---
 
-## Slide 5 · Built to Scale Cleanly
-### Modular, bounded, and isolated
+## Separating Execution, Checking, Learning, and Tenant Isolation Stops Cascading Failures
 
-- **Zero cluttered startup file:** All 42 service actions live in 12 clean, separate modules.
-- **Bounded database connections:** Startup checks prevent connection exhaustion before the service launches.
-- **Dedicated background worker:** Maintenance and alert loops run separately from live customer web servers.
-- **Fair-share protection:** Per-customer request caps protect shared capacity while keeping health checks open.
+- **Safe Execution:** Keeps secret passwords out of untrusted work areas, enforces hard spending and action limits, and logs planned actions before calling outside systems so retries never double-charge.
+- **Independent Verification:** Checks real outcomes using locked test rooms, locked source copies, and time-stamped records instead of trusting the assistant's own summary.
+- **Controlled Improvement:** Records exact inputs and outputs, tracks explicit permission grants per purpose, and halts training immediately if a source is withdrawn or an operator flips the stop switch.
+- **Multi-Tenant Isolation:** Separates every customer's records at the database row level and bounds per-customer request load so one tenant never degrades another.
 
 ---
 
-## Slide 6 · What Would Prove Us Wrong & Next Steps
+## One Safety Core Powers Finance, Software, Research, and Model Audits
 
-**Disproof test:** This platform would be unnecessary if unrestricted assistants never made unapproved changes, never misreported outcomes, and never got worse under self-training.
+- **VaultOps:** Compares support promises against billing records—starting read-only and allowing hard-capped writes only after explicit human approval.
+- **ForgeProof:** Runs assistant-written software edits inside locked test rooms and attaches a reproducible proof bundle before a human reviews the diff.
+- **CiteDesk:** Ties every written claim to a locked, time-stamped source passage and blocks expired or withdrawn sources automatically.
+- **ScottyStudio:** Grades candidate model or workflow updates on unseen test cases before deployment so regressions never reach production.
 
-**Next real-world steps (outside milestones):**
-1. Set up the live hosted cloud database and secure password vault.
-2. Qualify live external model providers and isolated execution rooms.
-3. Run the first three read-only VaultOps partner trials with independent human grading.
+---
+
+## Built for Predictable Operations Under Real Load
+
+- **Modular service boundaries:** Each product capability runs behind clean, isolated interfaces so teams can add new tools without rewriting the safety core.
+- **Bounded database connections:** Startup checks prevent connection exhaustion before a deployment accepts traffic.
+- **Dedicated background workers:** Retention cleanup and alerting run separately from live customer request paths.
+- **Fair-share rate protection:** Per-customer request caps protect shared capacity while keeping health checks responsive.
+
+---
+
+## What Would Prove This Design Unnecessary — And What Ships Next
+
+**Disproof test:** This platform would be unnecessary if unrestricted assistants never exceeded spending limits, never misreported failed outcomes, and improved reliably without outside verification.
+
+**Next real-world milestones:**
+1. Provision the hosted cloud database and secret vault under owner control.
+2. Qualify live model providers and isolated execution sandboxes against hostile inputs.
+3. Run read-only VaultOps partner trials with independent finance grading before enabling capped writes.

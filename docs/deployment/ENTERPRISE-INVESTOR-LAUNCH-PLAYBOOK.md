@@ -4,7 +4,7 @@ This operational guide walks engineering, security, and go-to-market teams from 
 
 ---
 
-## 1. Production SSO/OIDC & Multi-Tenant RBAC Checklist
+## Production SSO/OIDC & Multi-Tenant RBAC Checklist
 
 Before onboarding any external enterprise workspace, replace static demo credentials with scoped, named operator identities and enforced tenant boundaries.
 
@@ -30,7 +30,7 @@ Before onboarding any external enterprise workspace, replace static demo credent
 
 ---
 
-## 2. Public HTTPS / CDN / PostgreSQL Deployment & OpenTelemetry Observability
+## Public HTTPS / CDN / PostgreSQL Deployment & OpenTelemetry Observability
 
 ### Network, TLS & Edge Caching
 - [ ] **Public HTTPS & strict TLS**: Serve the unified API + React console container behind a TLS 1.3 load balancer or managed PaaS (see `render.yaml` and `docs/deployment/SELF-HOSTED-COMPOSE-AND-RENDER.md`).
@@ -54,7 +54,7 @@ Before onboarding any external enterprise workspace, replace static demo credent
 
 ---
 
-## 3. Community Open-Lab & Benchmark Contribution Workflow
+## Community Open-Lab & Benchmark Contribution Workflow
 
 Agent OS ships with 9 research fields, 27 open problems, 81 approaches, 47 course briefs, and 36 zero-GPU deterministic verification labs. External researchers and engineers can add new labs or benchmark slices using a strict four-step gate:
 
@@ -77,7 +77,7 @@ Agent OS ships with 9 research fields, 27 open problems, 81 approaches, 47 cours
 
 ---
 
-## 4. 30-Day Enterprise Design-Partner & Investor Demo Runbook
+## 30-Day Enterprise Design-Partner & Investor Demo Runbook
 
 ### Week 1 (Days 1–7): Readiness Verification & Press-Kit Distribution
 - **Verify live stack**: Confirm `GET /healthz`, `GET /readyz`, `GET /api/v1/public/press-kit`, and `POST /api/v1/public/roi-estimate` return `200 OK` over HTTPS.

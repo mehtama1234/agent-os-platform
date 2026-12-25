@@ -7,7 +7,7 @@
 
 ---
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Instead of querying a language model once per problem and keeping its single reply, the system spends extra inference compute to draw many independent candidates in parallel (such as 10 to 1,000 samples). Model weights stay frozen, and an automated checker picks a valid candidate.
 2. **Why it helps:** When a single draw has a small nonzero hit chance p, drawing k independent attempts raises the chance of at least one valid solution to 1 - (1 - p)^k. Across a benchmark with a long tail of hard problems, combining these curves yields a smooth power-law rise in coverage as k grows.
@@ -17,7 +17,7 @@
 
 ---
 
-## Layer 1 — Plain-Language Answer (Everyday Words First)
+## Plain Answer: Why This Matters
 
 **Everyday words used:** `tries`, `chance`, `checker`, `rare`, `crowd`
 
@@ -29,7 +29,7 @@
 
 ---
 
-## Layer 2 — Real-World Example, Break Point & Transfer
+## Real-World Check: Where It Holds and Where It Breaks
 
 **Real-world example:** On KernelBench, a model generates hundreds of candidate GPU kernels and an automated equivalence harness checks each kernel's output against PyTorch. Even when 99% of drafts fail, the automated test isolates a working kernel in seconds.
 
@@ -44,7 +44,7 @@
 
 ---
 
-## Layer 3 — Precise Terms & Evidence Boundaries
+## Technical Proof & Primary Sources
 
 | Technical Term | Anchored Plain Meaning |
 | --- | --- |

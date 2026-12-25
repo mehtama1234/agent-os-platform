@@ -15,7 +15,7 @@ Every reader-facing writeup and standalone presentation file is checked against 
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | `knowledge/cmu-11768/CONFERENCE_DECK.md` | Flagship Writeup | 15.2 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/LECTURES_AND_ASSIGNMENTS.md` | Flagship Writeup | 21.9 | 0 | 0 | 0 | 0 | **PASS** |
-| `knowledge/cmu-11768/WHITEPAPER.md` | Flagship Writeup | 16.1 | 0 | 0 | 0 | 0 | **PASS** |
+| `knowledge/cmu-11768/WHITEPAPER.md` | Flagship Writeup | 16.0 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/deep-surveys/agent-evals-sandboxing-and-monitoring.md` | Deep Survey | 25.7 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/deep-surveys/assignment-1-harness-compaction-and-chess-ab.md` | Deep Survey | 21.6 | 0 | 0 | 0 | 0 | **PASS** |
 | `knowledge/cmu-11768/deep-surveys/assignment-2-vlm-validator-and-harbor-evals.md` | Deep Survey | 26.9 | 0 | 0 | 0 | 0 | **PASS** |

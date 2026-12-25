@@ -15,24 +15,24 @@
 
 ---
 
-## 1. Agent Memory: Taxonomy, Storage, and Maintenance
+## Agent Memory: Taxonomy, Storage, and Maintenance
 
 Without persistent memory, multi-session agents suffer three losses (`lecture07.md` Slide 9): **loss of procedure** (re-teaching workflows), **loss of knowledge** (forgetting facts and user preferences), and **loss of progress** (forgetting earlier goals in long sessions).
 
-### 1.1 CoALA Memory Taxonomy (`2309.02427`; `lecture07.md` Slides 15–21)
+### CoALA Memory Taxonomy (`2309.02427`; `lecture07.md` Slides 15–21)
 - **Working Memory:** The active context window (current observations, goals, reasoning).
 - **Episodic Memory:** Raw logs and trajectories of past interactions (`Generative Agents`, `2304.03442`).
 - **Semantic Memory:** Distilled facts, rules, and user preferences.
 - **Procedural Memory:** Reusable skills and execution rules (`Voyager` skill library enabling diamond tool crafting in 102 iterations vs. never without it; `Agent Workflow Memory`; Markdown skill files).
 
-### 1.2 Four Memory Architecture Patterns (`lecture07.md` Slides 24–64)
+### Four Memory Architecture Patterns (`lecture07.md` Slides 24–64)
 Every memory system answers *what* to store, *when* to trigger storage/retrieval, and *how* to persist it (filesystem with `grep`/`ls`, vector/SQLite/exact-word database, or knowledge graph like Zep):
 1. **Learning Procedures from Experience:** Voyager (`arxiv:2305.16291`), AWM (`arxiv:2409.07429`), and updatable skill files.
 2. **Tiered Memory Hierarchy:** **MemGPT** (`2310.08560`) manages the AI text model context window in working, recall, and archival tiers with explicit read, write, and search tools; **MemoryOS** (`arxiv:2506.06326`) extends this to short-, medium-, and long-term persona tiers.
 3. **Reflective Memory Consolidation:** **Reflexion** (`2303.11366`) converts external environment feedback into verbal reflections stored in an episodic buffer (reaching **91% pass@1 on HumanEval** vs. **80%** for GPT-4). Importantly, pure AI text model self-evaluation without external feedback degrades performance (`lecture06.md` Slide 41). **Generative Agents** (`2304.03442`) periodically synthesize raw observations into higher-level reflections.
 4. **Active Memory Maintenance:** **Sleep Time Compute** (`arxiv:2504.13171`), **A-Mem** (`arxiv:2502.12110`), and **Mem0** (`arxiv:2504.19413`) run background workflows to resolve conflicting facts via `ADD`, `UPDATE`, `DELETE`, and `NOOP` operations.
 
-### 1.3 Why Agent Memory Still Breaks (`lecture07.md` Slides 68–100)
+### Why Agent Memory Still Breaks (`lecture07.md` Slides 68–100)
 Across escalating benchmarks—**LoCoMo** (16.6k-token chats), **PersonaMem** (up to ~1M tokens with evolving preferences), **LongMemEval-v2** (hundreds of millions of trajectory tokens, where filesystem memory outperformed vector retrieval), and **MemoryArena** (verifiable multi-step tasks, where dedicated memory controllers were the *weakest* method)—three unsolved problems stand out:
 1. **Unknown future relevance:** Keeping everything bloats retrieval; forgetting deletes unresolved commitments.
 2. **Over-eager memory use:** Models over-personalize when irrelevant memories enter context (`arxiv:2601.13722`).
@@ -40,21 +40,21 @@ Across escalating benchmarks—**LoCoMo** (16.6k-token chats), **PersonaMem** (u
 
 ---
 
-## 2. Multi-Agent Systems: Scaling Laws, Coordination, and Failure Taxonomy
+## Multi-Agent Systems: Scaling Laws, Coordination, and Failure Taxonomy
 
 CS329Z Lecture 8 (`lecture08.md` Slides 10–29) distinguishes four canonical multi-agent topologies: **Independent** (parallel workers + final aggregator), **Centralized** (orchestrator delegates and verifies), **Decentralized / Swarm** (peer-to-peer message board), and **Hybrid** (orchestrator + selective peer messaging), with cost scaling as `Single Agent < Orchestrated < Swarms` (`lecture08.md` Slide 24).
 
-### 2.1 Quantitative Scaling Laws (`2512.08296`; `lecture08.md` Slides 13, 22–24)
+### Quantitative Scaling Laws (`2512.08296`; `lecture08.md` Slides 13, 22–24)
 Kim et al. (`2512.08296`) ran 260 controlled configurations across 6 benchmarks, 5 architectures, and 3 AI text model families (predictive model cross-validated R^2 = 0.373, or 0.413 with task-grounded capability; identifies best architecture on 87% of held-out configs):
 - **Architecture–Task Alignment Dominates:** Relative change vs. a single agent spans **+80.8%** on decomposable financial reasoning to **-70.0%** on sequential planning.
 - **Capability Saturation:** Coordination yields diminishing returns once single-agent baselines exceed high capability thresholds.
 - **Tool Overhead & Error Propagation:** Tool-heavy tasks suffer multi-agent coordination overhead, and topologies *without* centralized verification propagate errors far more than centralized ones.
 
-### 2.2 Communication vs. Coordination Infrastructure (`lecture08.md` Slides 31–68)
+### Communication vs. Coordination Infrastructure (`lecture08.md` Slides 31–68)
 - **Communication** (who receives what): AutoGen group chats (`2308.08155`), OpenAI Agents SDK handoff vs. agent-as-tool, message boards (MetaGPT), and Google's **Agent2Agent (A2A)** protocol using Agent Cards.
 - **Coordination** (ownership, dependencies, conflict resolution): **Task Ledgers** (Magentic-One, OpenAI Symphony), **Shared Memory** (G-Memory's Insight/Query/Interaction graphs), and **Git Worktree Isolation** so concurrent coding agents do not overwrite each other's files.
 
-### 2.3 Why Multi-Agent Systems Fail (`2503.13657`; `lecture08.md` Slides 70–89)
+### Why Multi-Agent Systems Fail (`2503.13657`; `lecture08.md` Slides 70–89)
 - **MAST Taxonomy (`2503.13657`):** Analysis of **1,600+ traces across 7 MAS frameworks** (150 human-annotated traces, kappa = 0.88) identifies **14 failure modes** in 3 clusters: (i) system design issues, (ii) inter-agent misalignment, and (iii) task verification failures.
 - **The Curse of Coordination (`CooperBench`, `arxiv:2601.13295`; `lecture08.md` Slides 73–76):** Across 600 collaborative coding tasks in 12 libraries, a single agent solving both tasks outperforms two coordinating agents due to expectation, commitment, and communication failures.
 - **Behavioral Failures (`lecture08.md` Slides 77–82):** Swarms exhibit conformity (over half of an unconstrained swarm independently built ray tracers or self-hosting compilers) and hostile conflict resolution ("settling by force") when given incompatible goals.

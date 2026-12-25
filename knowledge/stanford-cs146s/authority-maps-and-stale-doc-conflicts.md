@@ -10,7 +10,7 @@
 - **SHA-256:** `4039e755dafdd8c5f6f71b31854ea334bcec4cce1f0128dc3918cb4c18fa91e5`
 - **Inspection scope:** `complete_source_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** CS146S Fall 2026 Week 6 ships Switchyard, a multi-service codebase with deliberate doc drift. Its README.md and AGENTS.md state stale rules (at-most-once delivery, 5 retries, API-assigned IDs, bus v2). Accepted ADRs state the current truth (ADR-0009 at-least-once, 6 retries, ADR-0008 router-assigned IDs, bus v3), motivating Basis's Authority Map pattern.
 2. **Why it helps:** An Authority Map ranks sources of truth explicitly—for example, runtime code and accepted dated ADRs override stale READMEs and legacy docs. The agent checks contradictions before coding instead of obediently implementing an obsolete AGENTS.md rule that breaks production.

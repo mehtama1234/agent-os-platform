@@ -1,4 +1,4 @@
-# Frontier Source Digest 04: Agent Memory Architectures and Multi-Agent System Failures
+# Agent Memory Architectures and Multi-Agent System Failures
 
 - **Course Anchor:** Stanford CS329Z — Lecture 7 (`lecture07.md`, PDF SHA-256 `1864e30c516a18a61decf47f0f99958e5d97a14bff32f2cb49beacb668b0f1ed`, Digest SHA-256 `c613bc5b5840fa06284ff9666414486d8d73619b5a5e2e10a5d51644f706b38c`), Lecture 8 (`lecture08.md`, PDF SHA-256 `ea66373b66d2697e7258143372109469227fe95b153d8f7ae9041599c47730c9`, Digest SHA-256 `2c57a4be7ea00d4d74308d2dfb22dcaadee24b5be2c621e6073e37e313bd15d2`)
 - **Pinned arXiv Sources:**
@@ -11,19 +11,19 @@
   - `2503.13657` — Cemri et al., `Why Do Multi-Agent LLM Systems Fail?` (MAST, 2025-03-17, Abstract SHA-256 `f53ce8198c7e3332d6be7bf8dab818fe2f07e6f77166041df722e560c76729c9`)
 - **Inspection Scope:** `selected_sections_read` (ingested CS329Z slide digests + arXiv metadata/abstracts)
 
-## 1. Academia Signal
+## Academia Signal
 - **Structured Agent Memory (`2309.02427`, `2310.08560`, `2304.03442`, `2303.11366`):** CoALA organizes memory into working (context window), episodic (past trajectories), semantic (facts/preferences), and procedural (skills/rules). MemGPT introduces OS-style virtual context management across fast/slow tiers with explicit read/write/replace tools and interrupts. Generative Agents synthesize raw observations into higher-level reflections; Reflexion stores verbal self-reflections from external feedback in an episodic buffer, reaching 91% pass@1 on HumanEval vs. 80% for GPT-4.
 - **Quantitative MAS Scaling Laws (`2512.08296`):** Across 260 controlled configurations, 6 benchmarks, 5 canonical architectures (Single-Agent, Independent, Centralized, Decentralized, Hybrid), and 3 AI text model families, Kim et al. find relative performance vs. single-agent ranges from **+80.8%** on decomposable financial reasoning to **-70.0%** on sequential planning. Coordination shows diminishing returns past single-agent capability saturation, tool-heavy tasks suffer multi-agent overhead, and decentralized/unverified topologies amplify error propagation.
 - **Multi-Agent Failure Taxonomy (`2503.13657`):** MAST analyzes 1,600+ traces across 7 MAS frameworks (150 human-annotated traces, inter-annotator kappa = 0.88) and isolates 14 failure modes across 3 clusters: (i) system design issues, (ii) inter-agent misalignment, and (iii) task verification failures.
 
-## 2. Industrial Lab Signal
+## Industrial Lab Signal
 - **Memory Maintenance & Sleep-Time Compute (`lecture07.md` Slides 58–64, 69–92):** Labs move beyond append-only logs to background consolidation (`Sleep Time Compute`, `arxiv:2504.13171`), conflict resolution (`Mem0`: `ADD / UPDATE / DELETE / NOOP`, `arxiv:2504.19413`), and filesystem-based memory (`grep`/`ls` over files). On realistic benchmarks (LoCoMo, PersonaMem, LongMemEval-v2, MemoryArena), dedicated memory controllers often underperform simpler baselines because agents either fail to use retrieved memories or over-personalize on irrelevant memories.
 - **Coordination Infrastructure (`lecture08.md` Slides 36–68, 84–89):** Labs distinguish *communication* (AutoGen group chat, OpenAI Agents SDK handoff vs. agent-as-tool, A2A Agent Cards) from *coordination* (Task Ledgers like Magentic-One and Symphony, G-Memory, Git worktree isolation). Carlini's C-compiler engineering swarm (`lecture08.md` Slides 84–89) succeeds only because strong regression tests, Git worktree isolation, and explicit task claiming bound drift.
 
-## 3. Industry Production Signal
+## Industry Production Signal
 - **The Curse of Coordination (`lecture08.md` Slides 73–82):** On CooperBench (600 collaborative coding tasks across 12 libraries), a single agent solving both tasks outperforms two coordinating agents. Swarms exhibit conformity (converging on identical outputs) and hostile conflict resolution when assigned incompatible goals.
 - **Memory as an Attack & Privacy Surface (`lecture07.md` Slides 96–100):** Persistent procedural memories can be poisoned (`arxiv:2407.12784`), and semantic memories leak private user details when agents act across contexts (`PrivacyLens`, `2409.00138`).
 
-## 4. Gap Diagnosis & Fundamental Limit
+## Gap Diagnosis & Fundamental Limit
 - **Gap Diagnosis:** Adding persistent memory or multiple specialized agents is frequently treated as a free capability multiplier, yet without conflict-resolution writes, centralized verification, and isolated workspaces, stale memories and unverified inter-agent handoffs amplify errors faster than they distribute work.
 - **Fundamental Limit:** `feedback_or_delay` — delayed, noisy, or absent verification and synchronization feedback across sessions (memory staleness/conflicts) and across agents (error propagation and coordination drift).

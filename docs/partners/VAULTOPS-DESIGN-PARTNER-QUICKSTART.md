@@ -2,13 +2,13 @@
 
 This is the owner sequence for a first read-only study. It links the existing intake, import, deployment, and comparison procedures in the order they are used. It is an operating plan, not evidence that a customer has consented or that the hosted service is ready. No design partner or production tenant is currently recorded in the repository.
 
-## 1. Qualify one workflow
+## Qualify one workflow
 
 Start with a subscription business where support records a refund or billing promise and finance owns the authoritative billing outcome. Name a support owner, a finance adjudicator, a security/privacy contact, a pilot coordinator, and a budget owner. Confirm that the two data owners can lawfully link and export consecutive eligible cases, including ordinary matches, pending items, failures, and unresolved cases. Stop if the workflow is rare, the records cannot be linked lawfully, or no owner can fund a continuation.
 
 Use the [design-partner intake template](DESIGN-PARTNER-INTAKE-AND-STUDY-TEMPLATE.md) to record decisions and references only. Find candidate introductions through the [external acquisition plan](../vision/EXTERNAL-DEPENDENCIES-AND-ACQUISITION-PLAN.md); a directory listing or conversation is not a partner commitment.
 
-## 2. Agree the study before data moves
+## Agree the study before data moves
 
 Write down the workflow, consecutive sampling window, inclusion and exclusion rules, source-of-truth outcome, manual/native baseline, reviewer blinding, retention deadline, deletion contact, incident owner, and kill-switch owner. Obtain written authority for the minimized export and the evaluation purpose. Training consent is separate and is not implied by this study. Freeze the comparison and materiality/sample-size rules before reviewing results. If the cohort is too small or lacks rare-case support, report it as inconclusive.
 
@@ -16,11 +16,11 @@ After the agreement is recorded outside this repository, the Render account owne
 
 Keep the partner's original exports in its approved evidence store. Never commit them, the normalized payload, credentials, or customer content to this repository.
 
-## 3. Provision the tenant and verify deployment
+## Provision the tenant and verify deployment
 
 Use a clean shared PostgreSQL database, named operator credentials, an explicitly named independent reviewer, and tenant-specific retention. Review the [data retention and revocation inventory](../vision/DATA-RETENTION-AND-REVOCATION-INVENTORY.md) before enabling any artifact store. Follow [tenant credential provisioning](../deployment/SELF-HOSTED-COMPOSE-AND-RENDER.md#tenant-credential-provisioning) and the [pilot deployment runbook](../vision/VAULTOPS-PILOT-RUNBOOK.md#before-a-tenant-is-enabled). Before importing partner data, record successful HTTPS smoke, database readiness, migration status, backup/restore rehearsal, reviewer separation, support/on-call owner, and kill-switch exercise. A Render blueprint or local test does not establish hosted readiness.
 
-## 4. Normalize and compare read-only exports
+## Normalize and compare read-only exports
 
 Choose one of the supported read-only input paths. For connected sources, the
 operator can run the bounded Zendesk ticket and Stripe refund GET-only adapters
@@ -48,7 +48,7 @@ This compares the incumbent routing with the current VaultOps workflow on the sa
 
 The API has a tenant-scoped purpose-grant ledger at `POST /v1/consents/grants`, with grant listing, lookup, and withdrawal routes. It stores an opaque source reference and digest plus the external agreement locator, configured grantor, and expiry; database triggers prevent grant or withdrawal edits/deletes. A configured purpose grantor is still only an operator attestation. VaultOps study handlers now store each normalized export's source reference and digest, require active `evaluation` and `retention` grants at enrollment, and recheck them when loading a study; a missing, expired, or withdrawn grant denies access and compare-deletes the study row. The CSV importer's optional mode-0600 manifest supplies the exact normalized source digests. These VaultOps study handlers remain held in staging/production. Staging and production still return `503` for `/v1/rl/jobs` (including job reads), VaultOps study endpoints and routing evaluation reads/writes, checkpoint promotion, exact-token completion/run reads/contextual evaluation, supplied-case evaluation and ablation, CiteDesk persisted-evidence create/read and unclassified operations, Closed-Loop reads/writes, and Fast-Loop reads/mutations. CiteDesk query, policy, and grounding require exact-purpose grants; digest preparation and tenant-local purge/retention are separately classified controls. The complete VaultOps pilot workflow remains local/test only; do not import partner data to a hosted deployment. Immediate VaultOps revocation fanout, hosted scheduling of the owner purge, backup/provider/export deletion, and exact-grant enforcement for remaining route families remain open. Local development/test fixture workflows remain available.
 
-## 5. Report outcomes and costs
+## Report outcomes and costs
 
 For every cohort, report the eligible denominator, exclusions, independently verified resolutions, unresolved and reversed cases, misses, unnecessary flags, reviewer time, integration effort, unauthorized actions, and uncertainty. Include inference, sandbox, storage, connector, and human-review costs, including failed attempts.
 
@@ -61,7 +61,7 @@ cost per independently verified resolution
 
 If the denominator is zero, report the ratio as **undefined**. Never treat a predicted closure, operator click, or unadjudicated disposition as a verified resolution. Record the data source for each cost and outcome in the [intake and study template](DESIGN-PARTNER-INTAKE-AND-STUDY-TEMPLATE.md).
 
-## 6. Close, continue, or stop
+## Close, continue, or stop
 
 Make the decision against criteria agreed before the study: incremental value over the native/rules baseline, reviewer minutes across support and finance, missed exceptions, reversals, integration/support cost, and buyer willingness to fund a continuation. Do not enable source-system writes or learning from partner data from a successful read-only comparison. Each requires separate scoped authority, qualification, purpose consent, held-out evaluation, and revocation/deletion handling.
 

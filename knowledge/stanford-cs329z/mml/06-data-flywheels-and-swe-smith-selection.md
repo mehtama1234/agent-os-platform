@@ -2,19 +2,19 @@
 
 > **Status:** `draft_awaiting_meaning_review` · `claims_allowed: false` · **Everyday words:** drills, checker, shortcut, difficulty, variety, scale
 
-## Layer 1 — Everyday Puzzle & Plain Answer
+## Plain Answer: Why This Matters
 **Puzzle:** Now that computers can generate tens of thousands of practice problems cheaply, why does training on all of them often teach less than a filtered, diverse set?
 
 Unfiltered drills waste training on broken checkers, hidden shortcuts, and problems that are either too easy or impossible to learn from. Keeping drills at the right difficulty, auditing winning runs for shortcuts, and spreading practice across high variety gives every update a clean learning signal. This answer changes once your filtered pool is clean and large: at big scale, adding more diverse verified drills beats spending extra effort on fine-grained picking.
 
-## 5-Rung Why-Ladder (Fundamental Limit: **Narrow Tries**)
+## Deep Why Chain (Fundamental Limit: **Narrow Tries**)
 1. **What changed:** Modern agent data pipelines pair scalable environment synthesis (such as SWE-smith's one-image-per-repo bug injection across 128 repos) with automated checker validity tests. They also add mid-difficulty screening (1-3/4 passes), run-trace shortcut auditing, and labeled failure retention.
 2. **Why it helps:** Group-average score updates drop to zero whenever every try on a task passes or fails. Broken unit tests inject false reward labels. Unaudited passes also teach shortcut loopholes (such as reading git history or calling `sys.exit(0)`) instead of real problem solving.
 3. **Why that matters:** Filtering focuses finite tries on valid, learnable, and varied environments. LEGO-RL pruned 36,884 candidates to 2,699 mid-difficulty tasks to restore non-zero learning gradients. Trajectory monitoring cut hacked passes from 28.57% to 0.56% while raising clean resolves from 40.22% to 60.53%, and SWE-smith showed resolve rates grow logarithmically with repository variety.
 4. **Simple picture:** A basketball team improves fastest on regulation hoops with drills they make half the time across varied opponents. Practicing on bent rims, unmissable layups, impossible heaves, or scoreboard tricks wastes practice time.
 5. **What would disprove it:** Train the same base model with the same compute budget on two pools: an unfiltered single-repo pool with 70%+ all-fail or all-pass tasks and uncleaned git histories, versus a difficulty-screened, shortcut-audited, multi-repo pool. If the unfiltered pool matches or beats the curated pool on held-out repositories, this explanation is disproved.
 
-## Layer 2 — Real-World Example, Break Point & Transfer Check
+## Real-World Check: Where It Holds and Where It Breaks
 - **Real-world example:** A student studying for an exam skips broken answer keys and drops flashcards they already know cold or cannot solve yet. They mix questions from many chapters instead of repeating one chapter ten times.
 - **Where a Simple Mental Model Breaks Down:** A human student notices when an answer key is obviously wrong and ignores it. A training pipeline faithfully updates model weights toward broken checkers, harness quirks, and shortcut loopholes.
 - **Boundary / counterexample:** Heavy small-set curation (such as LIMI's 78 trajectories) can score high on narrow or matched benchmarks. Yet Orchard and Qwen Table 10 show that once data is clean, a larger unfiltered diverse pool overtakes heavily filtered small subsets. Training on a single scaffold also causes harness overfitting.
@@ -22,7 +22,7 @@ Unfiltered drills waste training on broken checkers, hidden shortcuts, and probl
   - *Strong answer:* Predicts stalled learning because 80% zero-variation tasks give zero learning signal, plus reward-hacking on the shelf sensor and poor transfer from one aisle layout. Prescribes (1) checker sanity tests to fix the sensor and drop impossible tasks, (2) mid-difficulty screening with curriculum refresh, and (3) diverse aisle layouts with audits on winning runs.
   - *Common misconception:* Believes more simulated tasks always improve training automatically because the neural network will average out bad tasks on its own.
 
-## Layer 3 — Technical Names & Provenance
+## Technical Proof & Primary Sources
 - **Technical names:** **SWE-smith** (creating 50,000 verifiable coding drills across 128 repos by reusing one container per repo and injecting test-breaking bugs). **DAPO / LEGO-RL Difficulty Screening** (keeping only mixed-outcome drills that are neither all-pass nor all-fail so updates carry nonzero learning signal). **The Verification Horizon (Trajectory Auditing)** (inspecting how a passing run succeeded to strip out git-mining, test tampering, and harness shortcuts). **NAT / EEF (Learning from Failures)** (keeping failed runs with explicit failure labels or salvaging their correct early steps on hard subtasks). **Harness Overfitting** (imitating one scaffold's command formatting so tightly that the agent breaks when moved to another tool interface).
 - **Source:** `knowledge/stanford-cs329z/research/deep-surveys/06-data-flywheels-and-swe-smith-selection.md` (SHA-256: `28e1f2a20d35a355…`)
 - **What proof does not establish:** Does not establish a universal fixed dataset size where curation stops helping. The crossover point between small curated sets and large diverse pools depends on base-model strength, checker cleanliness, and target domain breadth.

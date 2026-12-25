@@ -10,7 +10,7 @@
 - **SHA-256:** `5c6e9385540fdedd5e802b1af8266af8239d5a5e079f42e29fb56a004993d7fc`
 - **Inspection scope:** `selected_sections_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** CS146S highlights Geoffrey Litt's thesis ('Understanding is the new bottleneck') and the `explain-diff` skill. It turns an AI-written patch into a structured behavioral walkthrough and actively quizzes the human author before merge.
 2. **Why it helps:** AI-written diffs look locally neat and idiomatic even when they violate subtle cross-module invariants. Forcing the human owner to answer targeted behavioral questions about the diff exposes comprehension gaps *before* the code enters production.

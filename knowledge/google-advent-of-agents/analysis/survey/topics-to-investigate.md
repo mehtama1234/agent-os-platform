@@ -15,7 +15,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 1. WebMCP (`/.well-known/mcp.json` & `navigator.modelContext`) — `[P0]`
+## WebMCP (`/.well-known/mcp.json` & `navigator.modelContext`) — `[P0]`
 
 - **Source Anchor:** `raw-digests/mcp.json` (schema `2026-03-01`, `webMcpTools`, `contentNegotiation`), `raw-digests/llms.txt` (lines 4–5), S3 Day 31.
 - **Why it matters:** WebMCP turns any web application into an agent-native tool surface without brittle DOM scraping or custom wrappers. By publishing `/.well-known/mcp.json`, supporting `Accept: text/markdown` / `.md` routes, and registering browser-side tools via `navigator.modelContext`, sites expose typed schemas directly to both CLI and browser agents.
@@ -26,7 +26,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 2. `google/skills` Progressive `SKILL.md` Spec & CI Skill Scanning — `[P0]`
+## `google/skills` Progressive `SKILL.md` Spec & CI Skill Scanning — `[P0]`
 
 - **Source Anchor:** `raw-digests/s4-day04.md` (lines 75–76, `https://github.com/google/skills`), S2 Day 06 (*ADK Skills*), S2 Day 07 (*Five Design Patterns: Tool Wrapper, Generator, Reviewer, Inversion, Pipeline*), S3 Day 14 (*Skill Scanning*).
 - **Why it matters:** Loading every procedural SOP into the base system prompt wastes tokens and dilutes attention. Progressive-disclosure `SKILL.md` modules load instructions only when triggered, while CI skill scanning blocks hidden prompt injections and exfiltration directives before a skill reaches production registries.
@@ -37,7 +37,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 3. 3-Tier Testing Pyramid vs. Balanced Grader Correlation Score / Pass^k — `[P0]`
+## 3-Tier Testing Pyramid vs. Balanced Grader Correlation Score / Pass^k — `[P0]`
 
 - **Source Anchor:** `raw-digests/s4-day04.md` (chapters `07:25`–`08:37`, companion *3-Tier Testing Pyramid*), S2 Day 22 (*ADK Evaluation: Trajectory Tests*), S3 Day 22 (0.33 doc quality score caught by trace-to-eval pipeline), S3 Day 30 (*Continuous Alignment* & AQuA).
 - **Why it matters:** S4 Day 04's three-tier pyramid (deterministic code checks → evidence-grounded model-as-a-judge → human UX review) complements statistical reliability metrics like balanced grader correlation and multi-trial Pass^k. Deterministic checks catch hard contract violations cheaply; evidence-grounded judges catch explanation drift; Pass^k and balanced grader correlation expose run-to-run flakiness and class-imbalance gaming that single-pass evals hide.
@@ -48,7 +48,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 4. ADK Session vs. State vs. Memory Bank Architecture — `[P1]`
+## ADK Session vs. State vs. Memory Bank Architecture — `[P1]`
 
 - **Source Anchor:** `raw-digests/s4-day04.md` (chapters `01:40`–`02:46`), `raw-digests/s4-day01.md` (four-layer memory & Dream Mode), S1 Days 08–10 (Context as Compiled View, Undo/Time Travel, Context Compaction), S3 Day 15 (Memory Bank scopes & IAM Conditions).
 - **Why it matters:** Conflating raw conversation history, active workflow variables, and long-term user preferences causes "lost in the middle" failures, high token costs, and cross-tenant data leaks. Treating context as a compiled view over three distinct stores (Session, State, Memory Bank) makes runs resumable, rewindable, and tenant-isolated.
@@ -59,7 +59,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 5. Season 3 Obsidian Agent Identity & Data-Flow Privacy Auditing — `[P1]`
+## Season 3 Obsidian Agent Identity & Data-Flow Privacy Auditing — `[P1]`
 
 - **Source Anchor:** `raw-digests/s4-day04.md` (chapters `05:18`–`06:54`), `raw-digests/s4-day01.md` (governance & budget caps), S3 Days 05–15, 22, 27 (`seasons/season-3-index.md`), `raw-digests/mcp.json` (Swyx/CMU IPI & Karan Shingde ADK callbacks).
 - **Why it matters:** Prompt instructions cannot stop indirect prompt injection or accidental PII leakage. Production agents need per-agent cryptographic identities (SPIFFE), on-behalf-of (OBO) and offline token delegation, Principal Access Boundaries (PAB), sandbox isolation, in-process pre-tool scrubbers, and end-to-end data-flow audits tracking where tool outputs land (hosted AI text models, session logs, Memory Bank, BigQuery).
@@ -70,7 +70,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 6. Software Factories Without AI Slop — `[P1]`
+## Software Factories Without AI Slop — `[P1]`
 
 - **Source Anchor:** `raw-digests/s4-day04.md` (Rody Davis, *Build a "Software Factory" That Doesn't Produce AI Slop*; Ryan Lopopolo & Tilde Thurium, *Harness Engineering Explained*), `raw-digests/s4-day02.md` (`/grill-me`, parallel `/swarm`), S2 Day 20 (Generate-Validate-Refine), S2 Day 27 (Scion worktree isolation), S3 Days 25–26 (CodeMender exploit proof & 5 governance gates + Day 0 kill-switch).
 - **Why it matters:** Multi-agent swarms can generate thousands of lines of code in minutes, but without spec-first alignment (`/grill-me`), isolated worktrees, deterministic verification loops, and rollback kill-switches, velocity turns into unreviewable "AI slop" and silent security regressions.
@@ -81,7 +81,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 7. A2A Agent Cards & Cross-Framework Federation — `[P2]`
+## A2A Agent Cards & Cross-Framework Federation — `[P2]`
 
 - **Source Anchor:** S1 Days 14, 16, 20 (*A2A Extensions Sidecar*), 24 (*A2A-ify Anything*); S2 Day 28 (*A2A 1.0: Decoupling Reasoning from Execution — Python LangGraph ↔ Go ADK*); S3 Day 31.
 - **Why it matters:** Enterprise agent estates span multiple frameworks and languages. A2A Agent Cards standardize discovery, capability advertisement, and task delegation across framework boundaries, while A2A Extensions let teams carry domain-specific telemetry, provenance, or policy metadata in a backward-compatible sidecar.
@@ -92,7 +92,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 8. A2UI Declarative Surfaces (JSONL Streaming UI) — `[P2]`
+## A2UI Declarative Surfaces (JSONL Streaming UI) — `[P2]`
 
 - **Source Anchor:** S1 Day 15 (*Introducing A2UI*), S2 Day 21 (*Six Protocols Disambiguated*), S2 Day 31 (*A2UI & A2A: Building the Dog Weather App*).
 - **Why it matters:** Traditional chat transcripts are a poor interface for structured approvals, diff reviews, and interactive dashboards, yet letting agents emit arbitrary executable HTML/JS introduces XSS and design-system drift. A2UI decouples UI definition from rendering by streaming declarative JSONL component payloads rendered safely by the host app's native component library.

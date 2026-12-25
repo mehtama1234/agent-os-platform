@@ -11,7 +11,7 @@
 
 ---
 
-## 1. What It Means to "Engineer" Agents
+## What It Means to "Engineer" Agents
 
 CS329Z Lecture 5 frames AI system engineering around **three pillars**: **Data** (training examples, rollouts, demonstrations, feedback), **System/Model** (AI text model, compound workflow, or agent harness), and **Evaluation + Metric** (pass rate, exact match, model judge, cost, latency) (`lecture05.md` Slides 10–12). Frameworks sit across the agency spectrum (`lecture05.md` Slides 14–18):
 - **Declarative Program Frameworks (`DSPy`, `2310.03714`):** Separate *what* a step must do (**Signatures**: typed input/output contracts), *how* it executes (**Modules**: `Predict`, `ChainOfThought`, `BestOfN`, `ReAct`), and how prompts or weights improve against a metric (**Optimizers**). Compiled DSPy programs outperform standard few-shot prompting by **>25%** on GPT-3.5 and **>65%** on Llama2-13b-chat, allowing 770M T5 and Llama2-13b-chat to compete with expert prompt chains on GPT-3.5.
@@ -19,7 +19,7 @@ CS329Z Lecture 5 frames AI system engineering around **three pillars**: **Data**
 
 ---
 
-## 2. Action Form Factors and Plan-Then-Execute Compilation
+## Action Form Factors and Plan-Then-Execute Compilation
 
 How an agent expresses actions directly governs how many sequential round-trips it must wait through:
 - **Agent-Computer Interface (`SWE-agent`, `2405.15793`):** Just as human developers rely on IDEs rather than raw syscalls, LM agents need purpose-built interfaces for navigating repositories, editing code, and running tests. Designing a tailored ACI lifted SWE-agent to **12.5% pass@1 on SWE-bench** and **87.7% on HumanEvalFix**, far exceeding non-interactive LMs.
@@ -28,7 +28,7 @@ How an agent expresses actions directly governs how many sequential round-trips 
 
 ---
 
-## 3. Open-Source Agent Harnesses and the "Harness Tax"
+## Open-Source Agent Harnesses and the "Harness Tax"
 
 An **agent harness** packages the model's tools, state/history representation, context manager, and execution sandbox. CS329Z Lecture 5 (`lecture05.md` Slides 81–88) and Lecture 6 (`lecture06.md` Slides 76–83) compare four real-world harnesses to expose how design choices trade off latency, token overhead, and safety:
 
@@ -44,7 +44,7 @@ Arena AI's empirical analysis (`lecture05.md` Slide 86, `coding-agents-harness-t
 
 ---
 
-## 4. Production Orchestration, Durability, and Observability
+## Production Orchestration, Durability, and Observability
 
 Because autonomous agents run over long horizons (`lecture05.md` Slides 92–122), CS329Z stresses importing battle-tested distributed-systems practices:
 - **Durable Execution (`Temporal`, `lecture05.md` Slides 95–117):** Separate flaky **Activities** (AI text model calls, external API calls) from deterministic **Workflows** backed by persisted execution history, task queues, and automatic retry/backoff policies so crashes never lose multi-minute progress.

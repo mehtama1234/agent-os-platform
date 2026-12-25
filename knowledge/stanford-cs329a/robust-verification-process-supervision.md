@@ -8,7 +8,7 @@
 
 ---
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Outcome verifiers train only on whether a finished solution matches the final ground-truth answer. Process supervision labels each intermediate reasoning step (positive, negative, or neutral) and scores a candidate by multiplying its step-level correctness probabilities.
 2. **Why it helps:** Checking each intermediate step pinpoints the exact early misstep that derails a multi-step solution. It also filters out false-positive chains that invent broken math yet stumble onto the right final number.
@@ -18,7 +18,7 @@
 
 ---
 
-## Layer 1 — Plain-Language Answer (Everyday Words First)
+## Plain Answer: Why This Matters
 
 **Everyday words used:** `steps`, `lucky`, `mistake`, `score`, `final`
 
@@ -30,7 +30,7 @@
 
 ---
 
-## Layer 2 — Real-World Example, Break Point & Transfer
+## Real-World Check: Where It Holds and Where It Breaks
 
 **Real-world example:** A compiler and unit-test suite check each function and intermediate assertion in a build pipeline rather than inspecting only whether the final binary exits with code zero. Process supervision applies that same intermediate verification to multi-step reasoning chains.
 
@@ -45,7 +45,7 @@
 
 ---
 
-## Layer 3 — Precise Terms & Evidence Boundaries
+## Technical Proof & Primary Sources
 
 | Technical Term | Anchored Plain Meaning |
 | --- | --- |

@@ -10,7 +10,7 @@
 - **SHA-256:** `5c6e9385540fdedd5e802b1af8266af8239d5a5e079f42e29fb56a004993d7fc`
 - **Inspection scope:** `selected_sections_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** Fall 2026 Week 8 replaces one-prompt demo app building with background coding agents (such as Stripe's Minions and Monaco's agent-developer workspaces). Each agent runs asynchronously in an isolated sandbox where it can boot the app, run tests, and open an engineer-reviewed PR from an issue.
 2. **Why it helps:** Moving agents from a developer's interactive laptop terminal into isolated, reproducible cloud workspaces lets multiple agents run in parallel. They no longer block the human, collide on local files, or edit code blind without runtime feedback.

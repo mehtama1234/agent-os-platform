@@ -4,7 +4,7 @@ This document specifies the build-ready backend architecture powering all four p
 
 ---
 
-## 1. Service Topology & Responsibility Boundaries
+## Service Topology & Responsibility Boundaries
 
 ```text
 Clients (Web UI / CLI / GitHub App / Slack)
@@ -32,9 +32,9 @@ Clients (Web UI / CLI / GitHub App / Slack)
 
 ---
 
-## 2. Core Data Model (Postgres + Object Store / ClickHouse)
+## Core Data Model (Postgres + Object Store / ClickHouse)
 
-### 2.1 Relational Tables (Postgres — System of Record)
+### Relational Tables (Postgres — System of Record)
 ```sql
 CREATE TABLE tenants (
   tenant_id       UUID PRIMARY KEY,
@@ -138,20 +138,20 @@ CREATE TABLE rl_jobs (
 
 ---
 
-## 3. Core Backend Engine Algorithms & Invariants
+## Core Backend Engine Algorithms & Invariants
 
-### 3.1 Saved-Prompt-Math-Stable Prompt Compiler & Pinned-Rule Compaction (`plane1/prompt_compiler.py`)
+### Saved-Prompt-Math-Stable Prompt Compiler & Pinned-Rule Compaction (`plane1/prompt_compiler.py`)
 1. **Immutable Prefix Layout:** `[SYSTEM_PROMPT + PINNED_RULES + SKILL_METADATA_INDEX]` sits strictly at index 0. Dynamic timestamps, random IDs, or active turn counters are **forbidden** inside this block (preserving ~85% saved prompt math read savings).
 2. **Progressive Disclosure (`load_skills`):** Only YAML `name` and `description` (~35 tokens/skill) enter the prefix. Full `body_markdown` appends to the tail as a `tool` observation only when `invoke_skill(slug)` is called.
 3. **Compaction (`maybe_compact_context`):** Calibrates token estimates via latest provider `usage`. Above `compact_threshold_tokens` (default `6,000`), summarizes *only* middle turns `[first_action .. latest_step - keep_recent]`, keeping `[SYSTEM_PROMPT + PINNED_RULES + TASK_SPEC]` and `latest_step` **100% verbatim** (eliminating OpenClaw-style rule loss).
 
-### 3.2 Least-Privilege Credential Proxy & Runtime Monitor (`plane1/security_proxy.py`)
+### Least-Privilege Credential Proxy & Runtime Monitor (`plane1/security_proxy.py`)
 1. **Zero-Secret Sandbox:** Agent containers (`Modal`/`Docker`) receive an ephemeral scoped proxy token (`PROXY_URL`, `RUN_TOKEN`)—never raw Stripe/DB/GitHub credentials.
 2. **Two-Stage Interception:** Every tool call passes through:
    - **Stage 1 (Deterministic Policy Engine, <2ms):** Validates JSON schema + hard policy caps (`amount_cents <= 5000`, `SQL AST is SELECT-only`, `git diff touches zero locked test files`). Violations immediately return `block` or `pause_approval`.
    - **Stage 2 (Async/Sync Model Monitor, L13/L16):** Scores tool call + tool result for indirect prompt injection, credential probing, or reward hacking; can pause the run mid-episode and emit an SSE `approval_required` event to Plane 4.
 
-### 3.3 Exact-Token Sequence-Extension Stitcher & Bounded-Staleness Asynchronous Group-Ranked Training (`plane3/rl_engine.py`)
+### Exact-Token Sequence-Extension Stitcher & Bounded-Staleness Asynchronous Group-Ranked Training (`plane3/rl_engine.py`)
 Grounded directly in CMU 11-768 Lecture 12 and Assignment 3 (`scottyrl`):
 1. **`extension_suffix(accumulated_ids, next_prompt_ids)`:** Verifies exact token-ID prefix equality. If `preserve_thinking_history=True` and extension holds, stitches the full multi-turn episode into **one** masked `TokenSequence` (saving 5–7× redundant prefix compute); otherwise cleanly splits on extension break.
 2. **`compute_group_advantages(rewards, method="grpo")`:** Centers binary rewards across `G` rollouts per task (`r_i - mean(r)`), flags zero-variance groups (`0/G` or `G/G`) for curriculum routing.
@@ -161,7 +161,7 @@ Grounded directly in CMU 11-768 Lecture 12 and Assignment 3 (`scottyrl`):
 
 ---
 
-## 4. API Contracts (REST + SSE Event Stream)
+## API Contracts (REST + SSE Event Stream)
 
 | Endpoint | Method | Purpose |
 | :--- | :---: | :--- |

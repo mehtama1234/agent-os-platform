@@ -607,7 +607,7 @@ export function ConstellationAtlas() {
               fontSize: "0.9rem",
             }}
           >
-            <option value="all">All 6 Fundamental Limits ({INDEX.total_trends})</option>
+            <option value="all">All Fundamental Limits ({INDEX.total_trends})</option>
             {INDEX.fundamental_limits.map((item) => (
               <option key={item.limit} value={item.limit}>
                 {formatLimitLabel(item.limit)} ({item.trend_count} trends · {item.brief_count}{" "}

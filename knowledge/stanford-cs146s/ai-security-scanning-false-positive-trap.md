@@ -10,7 +10,7 @@
 - **SHA-256:** `5c6e9385540fdedd5e802b1af8266af8239d5a5e079f42e29fb56a004993d7fc`
 - **Inspection scope:** `selected_sections_read`
 
-## 5-Rung Why-Ladder
+## Deep Why Chain: From Symptom to Root Limit
 
 1. **What changed:** CS146S Security week (with guest Isaac Evans, CEO of Semgrep) pairs deterministic static analysis (SAST/SCA) with AI text model security review. It highlights Semgrep's 11-repo study: Claude Code found 46 real vulnerabilities, but produced an 82–86% false-positive rate and non-deterministic outputs on identical code.
 2. **Why it helps:** Knowing that AI text model scanners combine high semantic recall with an ~85% false-positive noise floor stops teams from wiring raw AI alerts as blocking CI gates. Instead, teams pair low-noise, repeatable SAST rules with targeted AI triage and evidence-backed exploit checks.
