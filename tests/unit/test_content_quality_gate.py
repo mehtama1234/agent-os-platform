@@ -872,3 +872,41 @@ def test_adr295_s2s_markdown_landing_and_all_eight_exports() -> None:
         for tok in ("Fraunces", "Inter Tight", "JetBrains Mono", "#f4ede1", "#fbf8f2", "#9b4019"):
             assert tok in html, f"{filename} missing Sense-to-Silicon token: {tok}"
 
+
+def test_adr296_platform_architecture_sota_keynote_and_whitepaper() -> None:
+    """Permanent ADR-296 gate: Platform Architecture & SOTA Conference Keynote and Companion Whitepaper compile from canonical Markdown with handcrafted S2S SVGs."""
+    keynote_md = ROOT / "docs" / "decks" / "PLATFORM-ARCHITECTURE-SOTA-KEYNOTE.md"
+    wp_md = ROOT / "docs" / "PLATFORM-ARCHITECTURE-SOTA-WHITEPAPER.md"
+    assert keynote_md.is_file(), "Missing docs/decks/PLATFORM-ARCHITECTURE-SOTA-KEYNOTE.md"
+    assert wp_md.is_file(), "Missing docs/PLATFORM-ARCHITECTURE-SOTA-WHITEPAPER.md"
+
+    exports_dir = ROOT / "apps" / "web" / "public" / "exports"
+    keynote_html = (exports_dir / "agent-os-platform-architecture-sota-keynote.html").read_text(encoding="utf-8")
+    wp_html = (exports_dir / "agent-os-platform-architecture-sota-whitepaper.html").read_text(encoding="utf-8")
+
+    for name, html in (
+        ("agent-os-platform-architecture-sota-keynote.html", keynote_html),
+        ("agent-os-platform-architecture-sota-whitepaper.html", wp_html),
+    ):
+        for tok in ("Fraunces", "Inter Tight", "JetBrains Mono", "#f4ede1", "#fbf8f2", "#9b4019"):
+            assert tok in html, f"{name} missing Sense-to-Silicon token: {tok}"
+
+    for marker in (
+        "Four Separated Operating Layers",
+        "Reusable Platform Primitives",
+        "Shared Module Reuse Across Finance, Code, Research, and Audits",
+        "From Chip Math &amp; Memory Pipes",
+        "Where Autonomous Software Is Headed",
+        "Two-Speed Improvement",
+    ):
+        assert marker in keynote_html, f"Platform Architecture Keynote missing handcrafted SVG marker: {marker}"
+
+    for marker in (
+        "Four Separated Operating Layers",
+        "Reusable Platform Primitives",
+        "Shared Module Reuse Across Finance, Code, Research, and Audits",
+        "Where Autonomous Software Is Headed",
+    ):
+        assert marker in wp_html, f"Platform Architecture Whitepaper missing inline SVG marker: {marker}"
+
+
