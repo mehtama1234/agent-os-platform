@@ -40,12 +40,12 @@ consent, adjudication, external deletion, or measured business value.
    closed until owner controls are proven.
 2. **Data lifecycle and revocation — active phase.** Continue tenant-scoped
    retention and withdrawal fanout over journal runs/jobs/checkpoints, evidence
-   stores, trajectory receipts/splits, TITO/provider caches, audit exports, and
+   stores, trajectory receipts/splits, exact-token and provider caches, audit exports, and
    derived artifacts. ADR-043 now preserves minimized VaultOps receipt digest,
    source family, version, and purge disposition through atomic retention/consent
    cleanup and exact verification. ADR-044 enforces permanent ID no-reuse against
    Closed-Loop and Fast-Loop artifact tombstones; ADR-045 records that Closed-Loop
-   summary lineage is process-local and keeps independent shared TITO rows out of
+   summary lineage is process-local and keeps independent shared exact-token rows out of
    cycle retention absent an explicit durable link. ADR-048 binds new VaultOps
    telemetry to the exact study, isolates it at the API, and cascades it on study
    deletion; legacy tenant counters remain unbound pending an owner retention
@@ -60,7 +60,7 @@ consent, adjudication, external deletion, or measured business value.
    evaluation/training disabled unless separate purpose grants, support, and
    measured held-out benefit pass.
 4. **Qualified adapters and hosted operation.** Qualify exact-token inference only
-   for a workflow that needs TITO; qualify sandbox isolation only for hostile-code
+   for a workflow that needs exact-token capture; qualify sandbox isolation only for hostile-code
    execution. Provision the maintained cloud target with restricted PostgreSQL
    roles, TLS, health/readiness, logs/alerts, backups, restore, incident response,
    owner-run retention, and documented SLOs. Keep live writes disabled during the
@@ -84,14 +84,14 @@ consent, adjudication, external deletion, or measured business value.
 | Gate | State | What clears it |
 |---|---|---|
 | Shared tenant persistence, migrations, PostgreSQL 17 RLS and CI restore rehearsal | GitHub Actions run #89 passes the restore fixture, tenant offboarding, ADR-038 current-worklist evidence binding, and all other CI jobs. Hosted restore remains unqualified | Hosted account-owner rehearsal with service URL/revision, backup/restore results, restricted-role checks, and named operational owner |
-| M3 governed TITO SFT boundary | ADR-116 now binds standalone captures to verified-only VaultOps masked SFT, durable exact-purpose use receipts, typed checkpoint lineage, request-time receipt deadlines, owner retention/withdrawal fanout, and restore quarantine. Owner retention preserves jobs when finance/reviewer maps are unavailable and reports review-required. The PostgreSQL offboarding allowlist includes the real VaultOps receipt tombstone guard. Hosted TITO/RL remains fail-closed; this is repository-only evidence. | If hosted TITO is needed, obtain owner-approved provider/model qualification, retention and deletion evidence, and a hosted restore/withdrawal rehearsal. These are separate from the M5 read-only VaultOps study gate. |
-| M3 trajectory evidence index | Repo-only receipts exist; ADR-031 adds manifest-bound receipt expiry and hash-tombstone purge. ADR-032 adds tenant-approved ForgeProof deadlines and retention tombstones. ADR-049 binds linked ForgeProof proofs to exact evaluation/retention grants, rechecks authority, purges v2 bundles to withdrawal tombstones, and gates linked bundle reads on both grants. ADR-070 adds a no-store query-preparation endpoint and binds CiteDesk query grants to the exact question, normalized corpus, and hop limit; the route checks an active tenant-scoped evaluation grant on every request, with only the fixed synthetic demo question exempt. ADR-071 releases supplied-document policy-resolution and grounding under exact operation grants. ADR-072 binds persisted CiteDesk evidence grants to source-family identity, claims, temporal cutoff, and retention deadline; ADR-073 quarantines unbound v1 ciphertext before restore access and blocks on malformed v2 bindings. ADR-074 binds declared Closed-Loop cycles to source families and purges withdrawn-family cycles to tombstones; unbound legacy cycles remain owner-review candidates. ADR-105/106 require active family registrations and recomputed persisted trajectory/split digests; ADR-107 binds persisted CiteDesk evidence to the exact active family member and adds restore quarantine. ADR-109 extends the registry for a VaultOps cohort record plus exact support and billing source members. ADR-108/110 make the route matrix check live response-code coverage, all no-store responses, and 403 declarations for exact-purpose/preparation routes; ADR-112/113 add evidence preparation and tenant cleanup controls. The latest local route audit matches all 99 live/OpenAPI operations in staging and production with zero findings (67 held); this is not hosted deployment evidence. Persisted-evidence create/read routes remain held; ADR-112 releases evidence digest preparation, while ADR-113 releases tenant-authenticated local purge and retention cleanup; ADR-114 keeps those deletion paths available without the encryption key while reads and writes fail closed. Other CiteDesk route releases remain limited to exact query, policy, and grounding operations and their non-persistent preparation paths. Other operation families remain held until separately bound and verified. CiteDesk query-use auditing writes minimized per-grant receipts; the shared ledger reports malformed grant expiries as inactive `invalid` state (ADR-117), and Closed-Loop cycle reads fail closed on missing or malformed grant expiry. Retention, tombstone purge, restore quarantine, and tenant offboarding have repository controls. Account-owner-approved retention values and external-copy deletion evidence remain outstanding. ADR-051 applies request-time binding to supplied score and ablation data using canonical request digests. ADR-052 binds custom TITO contextual train/holdout cases and the seed to exact active evaluation grants; only the fixed synthetic demo bypasses that grant. ADR-053 gates TITO completions on exact inference, provider-processing, and retention grants before dispatch. ADR-054 purges bound local turn/provider payloads on withdrawal and owner-run expiry sweep. ADR-055 binds new `/turns` and `/ingest` writes to exact canonical request digests and the same three purposes; legacy unbound payloads remain review-only. ADR-056 checks those grants again before local run reads and excludes inactive or unbound runs. ADR-050 binds owner claims to verifier-resolved records across all four products and gates integrity receipts on exact identity match; ADR-057 makes concurrent identical owner retries idempotent; ADR-058 serializes receipt insertion with family withdrawal; ADR-059 purges CiteDesk encrypted evidence on family withdrawal and blocks later writes under that family ID; ADR-060 purges ForgeProof bundles to family-withdrawal tombstones and blocks new bundle writes; ADR-061 purges VaultOps studies and adjudication receipts and blocks re-enrollment/reissue under a withdrawn family; ADR-062 purges digest/version-matched ScottyStudio runs to immutable family-withdrawal tombstones and prevents run-ID reuse. ADR-063 purges derived integrity receipts to digest tombstones on family withdrawal. ADR-064 scrubs linked trajectory manifests and whole frozen splits to no-reuse tombstones and blocks writes under withdrawn families. Legacy, partial, and malformed payloads appear in a minimized owner `lineage_review` inventory and fail closed for governed/read access; inventory does not infer grants or source validity. Manifest-only helpers keep eligibility disabled and verified denominator at zero. External authority/provenance, hosted release of persisted CiteDesk evidence, deletion through backups/exports, grouped held-out evaluation, and calibrated reporting remain open; ADR-069/102/103/108/110/112/113/115 audit and enforce hosted route coverage in CI | Continue repository-owned restore/deletion reconciliation for held persistence and remaining route families; independently verify external provenance and deletion across backups/exports; keep grouped held-out evaluation and calibrated reporting closed until evidence exists |
+| M3 governed exact-token SFT boundary | ADR-116 now binds standalone captures to verified-only VaultOps masked SFT, durable exact-purpose use receipts, typed checkpoint lineage, request-time receipt deadlines, owner retention/withdrawal fanout, and restore quarantine. Owner retention preserves jobs when finance/reviewer maps are unavailable and reports review-required. The PostgreSQL offboarding allowlist includes the real VaultOps receipt tombstone guard. Hosted exact-token and RL remains fail-closed; this is repository-only evidence. | If hosted exact-token is needed, obtain owner-approved provider/model qualification, retention and deletion evidence, and a hosted restore/withdrawal rehearsal. These are separate from the M5 read-only VaultOps study gate. |
+| M3 trajectory evidence index | Repo-only receipts exist; ADR-031 adds manifest-bound receipt expiry and hash-tombstone purge. ADR-032 adds tenant-approved ForgeProof deadlines and retention tombstones. ADR-049 binds linked ForgeProof proofs to exact evaluation/retention grants, rechecks authority, purges v2 bundles to withdrawal tombstones, and gates linked bundle reads on both grants. ADR-070 adds a no-store query-preparation endpoint and binds CiteDesk query grants to the exact question, normalized corpus, and hop limit; the route checks an active tenant-scoped evaluation grant on every request, with only the fixed synthetic demo question exempt. ADR-071 releases supplied-document policy-resolution and grounding under exact operation grants. ADR-072 binds persisted CiteDesk evidence grants to source-family identity, claims, temporal cutoff, and retention deadline; ADR-073 quarantines unbound v1 ciphertext before restore access and blocks on malformed v2 bindings. ADR-074 binds declared Closed-Loop cycles to source families and purges withdrawn-family cycles to tombstones; unbound legacy cycles remain owner-review candidates. ADR-105/106 require active family registrations and recomputed persisted trajectory/split digests; ADR-107 binds persisted CiteDesk evidence to the exact active family member and adds restore quarantine. ADR-109 extends the registry for a VaultOps cohort record plus exact support and billing source members. ADR-108/110 make the route matrix check live response-code coverage, all no-store responses, and 403 declarations for exact-purpose/preparation routes; ADR-112/113 add evidence preparation and tenant cleanup controls. The latest local route audit matches all 99 live/OpenAPI operations in staging and production with zero findings (67 held); this is not hosted deployment evidence. Persisted-evidence create/read routes remain held; ADR-112 releases evidence digest preparation, while ADR-113 releases tenant-authenticated local purge and retention cleanup; ADR-114 keeps those deletion paths available without the encryption key while reads and writes fail closed. Other CiteDesk route releases remain limited to exact query, policy, and grounding operations and their non-persistent preparation paths. Other operation families remain held until separately bound and verified. CiteDesk query-use auditing writes minimized per-grant receipts; the shared ledger reports malformed grant expiries as inactive `invalid` state (ADR-117), and Closed-Loop cycle reads fail closed on missing or malformed grant expiry. Retention, tombstone purge, restore quarantine, and tenant offboarding have repository controls. Account-owner-approved retention values and external-copy deletion evidence remain outstanding. ADR-051 applies request-time binding to supplied score and ablation data using canonical request digests. ADR-052 binds custom exact-token contextual train/holdout cases and the seed to exact active evaluation grants; only the fixed synthetic demo bypasses that grant. ADR-053 gates exact-token completions on exact inference, provider-processing, and retention grants before dispatch. ADR-054 purges bound local turn/provider payloads on withdrawal and owner-run expiry sweep. ADR-055 binds new `/turns` and `/ingest` writes to exact canonical request digests and the same three purposes; legacy unbound payloads remain review-only. ADR-056 checks those grants again before local run reads and excludes inactive or unbound runs. ADR-050 binds owner claims to verifier-resolved records across all four products and gates integrity receipts on exact identity match; ADR-057 makes concurrent identical owner retries idempotent; ADR-058 serializes receipt insertion with family withdrawal; ADR-059 purges CiteDesk encrypted evidence on family withdrawal and blocks later writes under that family ID; ADR-060 purges ForgeProof bundles to family-withdrawal tombstones and blocks new bundle writes; ADR-061 purges VaultOps studies and adjudication receipts and blocks re-enrollment/reissue under a withdrawn family; ADR-062 purges digest/version-matched ScottyStudio runs to immutable family-withdrawal tombstones and prevents run-ID reuse. ADR-063 purges derived integrity receipts to digest tombstones on family withdrawal. ADR-064 scrubs linked trajectory manifests and whole frozen splits to no-reuse tombstones and blocks writes under withdrawn families. Legacy, partial, and malformed payloads appear in a minimized owner `lineage_review` inventory and fail closed for governed/read access; inventory does not infer grants or source validity. Manifest-only helpers keep eligibility disabled and verified denominator at zero. External authority/provenance, hosted release of persisted CiteDesk evidence, deletion through backups/exports, grouped held-out evaluation, and calibrated reporting remain open; ADR-069/102/103/108/110/112/113/115 audit and enforce hosted route coverage in CI | Continue repository-owned restore/deletion reconciliation for held persistence and remaining route families; independently verify external provenance and deletion across backups/exports; keep grouped held-out evaluation and calibrated reporting closed until evidence exists |
 | M4 read-only partner import | CSV normalization and Zendesk/Stripe GET-only adapters pass synthetic tests, full local checks, and GitHub Actions run #49. No provider account or customer data has been accessed. | Account-owner read-only scope verification, explicit query-use retention approval, and completeness/freshness/cohort rehearsal |
-| M3 exact-purpose ledger and source-family integrity | ADR-184 audits live exact-purpose handler authorization; ADR-185/186 validate single and bundle use receipts; ADR-195/196 make malformed source-family registration and record-resolution inputs fail closed; ADR-197/198 validate withdrawal and grant intent at the ledger persistence boundary; ADR-200/201 bind new grant digests to the composite tenant/grant identity while retaining explicit legacy compatibility; ADR-202 hardens SQLite purpose-use expiry; ADR-203 makes both database triggers require a non-null parseable run-retention deadline when expiry is the cleanup basis. ADR-204 adds static CI checks for these SQLite/PostgreSQL deadline guard clauses; ADR-207 makes SQLite/PostgreSQL receipt inserts reject malformed identity/digest/time bounds, bind authorization to the grant active interval and operation-allowed purpose from a canonical registry shared by the application and restore verifier and pinned against the migration by static CI, which scans receipt writers, and reject future authorization times; family-bound inserts require an active operation-appropriate member: CiteDesk/VaultOps enrollment match the grant reference, supervised-run write receipts match it to one of four product families, and TITO manifest receipts require a VaultOps member because their grant targets the manifest; PostgreSQL insert/withdrawal serialization is enforced. The application still enforces the exact member digest because receipts intentionally omit it. ADR-208 makes restore quarantine audit every surviving receipt for grant/time/withdrawal and family-source lineage; invalid rows remain review-required and block apply before purge, with an optional protected mode-0600 review file for tenant/use IDs and reason codes. ADR-209 binds Fast-Loop patches to the canonical digest of the fixed repository-owned synthetic benchmark; new requests reject unmodeled fields, and legacy/stale benchmark rows are marked review-required and cannot be pruned. Static route and retention audits pass; hosted migrations and external authority evidence remain outstanding. | Continue repository-owned retention/revocation reconciliation and exact-purpose coverage. Expand Fast-Loop to partner/customer cases only after an exact governed-source grant contract is defined; until then it is synthetic-benchmark-only and held in hosted environments. |
+| M3 exact-purpose ledger and source-family integrity | ADR-184 audits live exact-purpose handler authorization; ADR-185/186 validate single and bundle use receipts; ADR-195/196 make malformed source-family registration and record-resolution inputs fail closed; ADR-197/198 validate withdrawal and grant intent at the ledger persistence boundary; ADR-200/201 bind new grant digests to the composite tenant/grant identity while retaining explicit legacy compatibility; ADR-202 hardens SQLite purpose-use expiry; ADR-203 makes both database triggers require a non-null parseable run-retention deadline when expiry is the cleanup basis. ADR-204 adds static CI checks for these SQLite/PostgreSQL deadline guard clauses; ADR-207 makes SQLite/PostgreSQL receipt inserts reject malformed identity/digest/time bounds, bind authorization to the grant active interval and operation-allowed purpose from a canonical registry shared by the application and restore verifier and pinned against the migration by static CI, which scans receipt writers, and reject future authorization times; family-bound inserts require an active operation-appropriate member: CiteDesk/VaultOps enrollment match the grant reference, supervised-run write receipts match it to one of four product families, and exact-token manifest receipts require a VaultOps member because their grant targets the manifest; PostgreSQL insert/withdrawal serialization is enforced. The application still enforces the exact member digest because receipts intentionally omit it. ADR-208 makes restore quarantine audit every surviving receipt for grant/time/withdrawal and family-source lineage; invalid rows remain review-required and block apply before purge, with an optional protected mode-0600 review file for tenant/use IDs and reason codes. ADR-209 binds Fast-Loop patches to the canonical digest of the fixed repository-owned synthetic benchmark; new requests reject unmodeled fields, and legacy/stale benchmark rows are marked review-required and cannot be pruned. Static route and retention audits pass; hosted migrations and external authority evidence remain outstanding. | Continue repository-owned retention/revocation reconciliation and exact-purpose coverage. Expand Fast-Loop to partner/customer cases only after an exact governed-source grant contract is defined; until then it is synthetic-benchmark-only and held in hosted environments. |
 | M4 signed field-evidence workflow | ADR-190/191/192/193 add protected template, public-key trust-store builder, encrypted-key signatures, artifact-digest verification, canonical gate checks, and CI/M4 rehearsal contract audit. ADR-194 independently validates trust-store roles; ADR-199 requires distinct identities for each passing gate actor role. ADR-205 replaces the dirty-worktree blocker with a commit/tracked-diff/untracked-source snapshot digest that the runner rechecks before writing protected synthetic receipt v5; the verifier can optionally match it against the current checkout. ADR-206 adds create-only mode-0600 minimized verifier reports outside the repository. No owner keys or external evidence packet exists; this is tooling only. | Account owner verifies signer identities and trust-store distribution out of band; operators collect the required deployed, provider, alert, deletion, and restore artifacts; distinct field reviewer signs the complete packet |
 | Data retention and revocation | Application-side purge/revocation, restore quarantine, current-worklist-bound provider evidence intake/review (ADR-038), owner custody attestation (ADR-039), study-scoped telemetry cleanup (ADR-048), and an explicit legacy-counter purge horizon pass synthetic CI through run #47529105724. These software records do not establish provider deletion, offsite custody controls, or external-copy deletion. | Hosted owner rehearsal and independent evidence for each provider, backup, log, and export copy; complete remaining store/route fanout and compare-and-delete checks |
 | SLO alerting and incident operations | Tenant metrics and configurable thresholds now have a signed webhook outbox with retry and tenant RLS; named on-call and hosted exercises remain open | Delivery/retry tests, approved receiver, named on-call owner, tested alert/stop/escalation, restore and deletion exercises against the deployed revision |
-| Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs/logprobs, retries, no-resample behavior, latency, cost, and retention |
+| Exact-token inference qualification | Mock contract coverage exists; no live provider evidence | Account owner and operator provision a pinned provider/model; observe exact token IDs and word-choice probabilities, retries, no-resample behavior, latency, cost, and retention |
 | Hostile-code sandbox qualification | Adapter/config and synthetic checks exist; no live threat qualification | Dedicated least-privilege environment; hostile-code, egress, credential, resource, timeout, cleanup, identity and artifact tests with security signoff |
 | M5 partner study | No partner-authorized cohort or outcome evidence is recorded | Named partner owner and finance adjudicator, signed purpose/retention terms, authorized consecutive records, frozen protocol, held-out report and deletion evidence |
 
@@ -140,7 +140,7 @@ customer consent is claimed. Next, continue repository-owned exact-purpose and
 restore/deletion work while the account owner decides whether to contact a
 channel.
 
-**Additional lifecycle slice:** the owner purge now supports per-tenant TITO turn
+**Additional lifecycle slice:** the owner purge now supports per-tenant exact-token turn
 retention. It scrubs token/output payloads to tombstones, hides them from turn reads,
 preserves completion request identities against provider resampling, and returns 410
 for an expired identical request. Dry-run/apply, malformed timestamp review, and
@@ -187,12 +187,12 @@ the pilot dry-run result. The protected mode-0600 receipt is
 scopes, approved alert receiver, named on-call, hosted restore, provider cleanup,
 and external-copy deletion remain open and are marked `not_run` in that receipt.
 
-**Next repo-owned platform work:** the TITO local verified-only SFT path now
+**Next repo-owned platform work:** the exact-token local verified-only SFT path now
 spans admission, dispatch/checkpoint revalidation, owner retention, withdrawal,
-and restore quarantine; hosted TITO/RL remains held. The hosted route matrix
+and restore quarantine; hosted exact-token and RL remains held. The hosted route matrix
 now covers every registered exception, including synthetic, exact-purpose,
 preparation, control, and dynamic revocation/interrupt routes, and both hosted
-profiles pass with zero findings. Recovery custody is v6 and binds TITO,
+profiles pass with zero findings. Recovery custody is v6 and binds exact-token capture,
 training-job, product-retention, and purpose-bound-run review evidence. Continue
 the cross-store retention/restore audit and verify each product fanout against
 its owner and restore paths before any hosted gate changes. The restore verifier applies configured product-artifact
@@ -230,8 +230,8 @@ payloads with digest-only tombstones and keeps the hosted legacy shadow routes
 held. Unbound legacy events remain owner-review candidates. This closes a local
 revocation fanout gap, not the broader hosted route matrix.
 
-**M3 TITO restore quarantine (ADR-083):** the owner-operated PostgreSQL restore
-purge now revalidates TITO turn bindings against the exact inference,
+**M3 exact-token restore quarantine (ADR-083):** the owner-operated PostgreSQL restore
+purge now revalidates exact-token turn bindings against the exact inference,
 provider-processing, and retention grants. Expired or withdrawn turns are
 scrubbed with no-resample identities retained, and linked successful provider
 response payloads are cleared atomically. Unbound or inconsistent lineage,
@@ -240,8 +240,8 @@ restored runtime access closed. This closes local restore reconciliation only;
 provider, backup, log, and export deletion evidence remains open.
 
 Recent request-time checks now cover CiteDesk supplied-document evaluation,
-scoring/ablation payloads, TITO contextual evaluation cases, and TITO provider
-completion dispatch. TITO completion, turn capture, and upstream ingestion now
+scoring/ablation payloads, exact-token contextual evaluation cases, and exact-token provider
+completion dispatch. Exact-token completion, turn capture, and upstream ingestion now
 require exact inference, provider-processing, and retention grants bound to a
 canonical request digest; `/v1/tito/turns/prepare` and
 `/v1/tito/ingest/prepare` return that digest without persistence. ADR-054 purges
@@ -349,10 +349,10 @@ retention tombstones are written. The Fast-Loop application check remains for a
 clear error, and standalone SQLite stores install the same database guard.
 
 **Additional M3 lineage boundary (ADR-045):** Closed-Loop persists only summary
-TITO metrics and lineage inside its cycle record; its `TitoGateway` is
-process-local. The separate shared TITO SQL store has no explicit cycle link, so
+Exact-token metrics and lineage inside its cycle record; its `TitoGateway` is
+process-local. The separate shared exact-token SQL store has no explicit cycle link, so
 retention no longer treats coincident cycle/run IDs as proof of derivation. A
-synthetic test verifies cycle purge leaves independent TITO rows intact. Durable
+synthetic test verifies cycle purge leaves independent exact-token rows intact. Durable
 cross-store linkage, provider deletion, backups, and external copies remain open.
 
 **Additional M3 retention recovery slice (ADR-046):** trajectory retention now
@@ -361,7 +361,7 @@ committed a manifest tombstone but stopped before scrubbing the split. The
 dry-run/apply test reproduces that partial state and verifies retry cleanup.
 Cross-store atomicity and external-copy deletion remain open.
 
-**Additional M3 TITO retention slice (ADR-047):** expiring a durable TITO turn
+**Additional M3 exact-token retention slice (ADR-047):** expiring a durable exact-token turn
 now scrubs its linked successful provider response by the completion intent's
 exact upstream request ID in the same transaction. Dry-run remains read-only
 and reports the number of linked provider calls selected; apply reports both
@@ -422,7 +422,7 @@ deletion only after an owner supplies a per-tenant retention horizon. Legacy
 rows with missing or malformed timestamps remain for review. Commit `f1e8e52`
 passes all five CI jobs, including PostgreSQL RLS for the renamed legacy table.
 
-**Additional TITO hosted hold:** the staging and production gate now covers the entire TITO
+**Additional exact-token hosted hold:** the staging and production gate now covers the entire exact-token
 namespace, including `/turns/prepare`, `/turns`, `/ingest/prepare`, and `/ingest`, as well as completions, run reads,
 and contextual evaluation. The dynamic OpenAPI route matrix proves all routes
 stay at 503 in staging/production, even if the separate trusted-proxy check
@@ -732,10 +732,10 @@ header in the OpenAPI contract. Static Python compilation, YAML parsing, and
 `git diff --check` pass; tests were not run. This is response privacy for
 existing operations, not a route-gate release or hosted readiness evidence.
 
-TITO responses now receive the same runtime no-store enforcement for all route
+Exact-token responses now receive the same runtime no-store enforcement for all route
 statuses; the router documents the header for successful responses and common
 errors. This closes response-cache behavior only and does not release hosted
-TITO.
+exact-token capture.
 
 **M3 CiteDesk registry-binding increment:** persisted evidence writes now fail
 closed unless the exact tenant source-family ID is registered and not
@@ -758,7 +758,7 @@ compilation and `git diff --check` pass; tests were not run. Hosted execution
 and restore evidence remain unverified; external authority, provider deletion,
 and the M5 partner study remain open.
 
-**M3 TITO exact-grant persistence increment (ADR-075):** durable TITO capture and provider
+**M3 exact-token exact-grant persistence increment (ADR-075):** durable exact-token capture and provider
 completion now check the three exact, unexpired purpose grants before creating
 their durable completion intent and recheck them before persistence, locking
 their rows at both points; grant withdrawal uses the same lock. A late
@@ -780,7 +780,7 @@ review, not evidence of provider-side deletion. Withdrawal retry now scrubs
 settled successful provider responses, leaves dispatching calls pending, and
 returns a separate review count for ambiguous or abandoned provider outcomes.
 Settled contract-invalid results are tombstoned and scrubbed, while transport
-errors remain pending. The TITO router now advertises `no-store` for successful
+errors remain pending. The exact-token router now advertises `no-store` for successful
 and common error responses, with runtime middleware covering all route
 responses. An owner-only mode-0600 export now maps pending run/turn/request IDs
 to local provider-call states without exposing them in the API response.
@@ -806,7 +806,7 @@ benchmark provides no customer-source lineage to authorize.
 
 **M3 tenant-data cache contract alignment:** the runtime and generated OpenAPI
 now share one no-store classifier for the source-family, consent, provider
-deletion, trajectory/split, run/RL, VaultOps, TITO, and four-product data routes.
+deletion, trajectory/split, run/RL, VaultOps, exact-token capture, and four-product data routes.
 The checked-in contract declares the reusable no-store header on all 405
 responses across those routes, including validation, authorization, and hosted
 hold outcomes. Static compilation, YAML parsing, header coverage, and
@@ -1151,16 +1151,16 @@ operation grant. The M4 owner runbook now records the registration and
 prepare/grant/execute sequence. Python compilation, CLI help, and whitespace
 checks passed; tests and hosted database exercises were not run.
 
-**M3 TITO source-family withdrawal (ADR-093):** family-linked completions,
+**M3 exact-token source-family withdrawal (ADR-093):** family-linked completions,
 turn captures, and upstream ingests now bind the registration digest into their
 exact request and grant identities. Durable writes recheck the active family;
 withdrawal tombstones turns and cached provider responses, blocks late response
-caching, and reports unresolved provider calls for operator review. Hosted TITO
+caching, and reports unresolved provider calls for operator review. Hosted exact-token
 routes remain held. Python compilation and whitespace checks passed; tests and
 provider/database exercises were not run.
 
-**M3 TITO restore quarantine (ADR-094):** PostgreSQL restore verification now
-accepts ADR-093 family-bound TITO lineage only when the stored registration
+**M3 exact-token restore quarantine (ADR-094):** PostgreSQL restore verification now
+accepts ADR-093 family-bound exact-token lineage only when the stored registration
 digest and exact source-reference/content-digest membership match the restored
 family registry. It tombstones verified withdrawn-family turns, completion
 requests, and provider responses; mixed or malformed bindings and unresolved
@@ -1168,7 +1168,7 @@ provider calls still block release for owner review. The report exposes a
 withdrawn-family candidate count. Python compilation and whitespace checks
 passed; tests and a live restore rehearsal were not run.
 
-**M3 TITO withdrawal reconciliation (ADR-095):** the protected worklist now
+**M3 exact-token withdrawal reconciliation (ADR-095):** the protected worklist now
 exports ambiguous, dispatching, and abandoned-but-unreviewed provider calls even
 when source-family withdrawal has already tombstoned the completion request.
 Operators can select by purpose grant or source family; the worklist retains
@@ -1176,23 +1176,23 @@ only selector digests, opaque request IDs, and local provider state and continue
 to mark external outcomes unverified. Python compilation, CLI help, and
 whitespace checks passed; tests and live provider reconciliation were not run.
 
-**M4 TITO restore evidence (ADR-096):** the protected PostgreSQL recovery
-manifest now retains the TITO quarantine status, checked/candidate/purged counts,
+**M4 exact-token restore evidence (ADR-096):** the protected PostgreSQL recovery
+manifest now retains the exact-token quarantine status, checked/candidate/purged counts,
 withdrawn-family count, provider-response scrub count, lineage-review count, and
-candidate/purged identifier digests. Raw TITO identifiers remain excluded, and
+candidate/purged identifier digests. Raw exact-token identifiers remain excluded, and
 external deletion remains unverified. Python compilation and whitespace checks
 passed; tests and a live restore rehearsal were not run.
 
 **M4 recovery-custody manifest validation (ADR-097):** new owner custody
 attestations require a v2 recovery manifest with consistent archive metadata,
-forced-RLS evidence, and a review-free TITO quarantine summary. The attestation
+forced-RLS evidence, and a review-free exact-token quarantine summary. The attestation
 binds the summary digest and reports only owner-attested custody; external
 deletion remains unverified. Existing manifest fixtures were updated for the
 v2 structure. Python compilation and whitespace checks passed; tests were not
 run.
 
-**M4 TITO provider-deletion evidence (ADR-098):** the append-only provider
-deletion ledger now accepts a current source-family TITO worklist, verifies the
+**M4 exact-token provider-deletion evidence (ADR-098):** the append-only provider
+deletion ledger now accepts a current source-family exact-token worklist, verifies the
 request digest is present with exact family lineage, and records minimized
 target/worklist/evidence digests under the existing distinct-reviewer flow. The
 v3 withdrawn-family worklist retains settled and locally reviewed calls for
@@ -1314,15 +1314,15 @@ release or external gate changes.
 **M4 external gate handoff:** the synthetic rehearsal receipt now enumerates
 the exact owner actions for hosted PostgreSQL deployment/recovery, deployed
 route and stop evidence, source authority/coverage, alert/on-call, deletion
-across external copies, conditional TITO and ForgeProof qualifications, and the
+across external copies, conditional exact-token and ForgeProof qualifications, and the
 partner study. Every gate remains `not_run`; provider capabilities are marked
 conditional on their workflow, and the synthetic receipt makes no readiness
 claim. The receipt schema is v2 and gives each gate explicit owner and required
 evidence fields so external handoffs do not depend on interpreting prose.
 
-**TITO training boundary (ADR-116):** the current RL endpoint consumes journal
+**Exact-token training boundary (ADR-116):** the current RL endpoint consumes journal
 source records under separate exact training grants and does not read the
-standalone TITO capture table. Direct TITO-capture training therefore remains
+standalone exact-token capture table. Direct exact-token-capture training therefore remains
 an open repository feature. A strict canonical model and tenant-scoped store
 now bind exact `(tenant, run, turn, payload digest)` references,
 three capture-grant IDs, verifier-backed outcome reference, exact optional
@@ -1344,10 +1344,10 @@ resolvers, atomic training-use receipts,
 RL job ingestion, transaction-bound dispatch/checkpoint rechecks, and
 downstream lineage remain open. Grant or family withdrawal purges manifests to
 tombstones, and owner retention dry-run/apply purges expired manifests and
-those with inactive grants. No TITO-derived training checkpoints exist yet to
+those with inactive grants. No exact-token-derived training checkpoints exist yet to
 invalidate; hosted registration remains held. Journal-backed checkpoint
 lineage now explicitly tags its source kind, with backward-compatible handling
-for earlier journal-only records. TITO manifests still need distinct job
+for earlier journal-only records. Exact-token manifests still need distinct job
 identity, reward/grouping rules, and complete revocation fanout before they can
 be admitted; the current job revalidator rejects any non-journal source kind.
 The immutable training-invalidation ledger now retains source kind, source
@@ -1357,7 +1357,7 @@ Typed invalidation insertion and lookup now use the same canonical source key;
 retries verify the stored binding digest and reject conflicting evidence.
 Withdrawal or expiry of any source, outcome, or grant must invalidate the whole
 derived job and release state; legacy unlinked captures remain review-only.
-Run-ID equality alone is insufficient, and hosted TITO/RL routes stay held.
+Run-ID equality alone is insufficient, and hosted exact-token and RL routes stay held.
 
 **M3 cross-product identity aggregation:** the server verifier now emits one
 explicit match only when all four product record digests/versions match and the
@@ -1424,7 +1424,7 @@ denominator and receipt-join success. Their output formats are versioned as
 v3 and v2 respectively so consumers can identify the stronger acceptance
 signal.
 
-**M3 TITO source validation:** the training-source manifest now binds the
+**M3 exact-token source validation:** the training-source manifest now binds the
 `tito-turn.v1` capture schema. Preparation rejects a stored row whose embedded
 run/turn identity differs from its database key or whose tokens, sampling
 log-probabilities, masks, or lineage fail the shared `TITOTurn` contract. This
@@ -1439,7 +1439,7 @@ lineage remain open; standalone captures remain unavailable to governed
 training, and hosted registration stays held.
 
 **M3 route-matrix continuation (2026-12-06):** reran the repository-generated
-hosted route audit for staging and production after adding TITO source
+hosted route audit for staging and production after adding exact-token source
 registration. Both environments matched all 96 live operations to OpenAPI with
 zero findings; the new route remains held in both hosted environments. This
 verifies route metadata and contract coverage in the checked-out revision only,
@@ -1447,7 +1447,7 @@ not a deployed service, hosted identity, or external readiness. Python
 compilation and `git diff --check` passed; tests were not run.
 
 **M3 retention-report escalation (2026-12-06):** the owner retention command
-now raises its overall status to `review_required` when either TITO training
+now raises its overall status to `review_required` when either exact-token training
 manifest expiry or inactive-grant cleanup reports malformed manifests that
 need review. These per-scope reports already identified review cases, but the
 top-level status omitted them, which could let an operator mistake the sweep
@@ -1455,7 +1455,7 @@ for complete. Manifest deletion remains distinct from per-turn capture deletion
 and its separate capture-grant and retention checks. Static syntax and
 whitespace checks passed; tests were not run.
 
-**M3 TITO restore-lineage quarantine (2026-12-06):** PostgreSQL restore now
+**M3 exact-token restore-lineage quarantine (2026-12-06):** PostgreSQL restore now
 revalidates each persisted training-source manifest against exact restored turn
 payloads, capture/training/retention grants, source-family registration/member,
 and its VaultOps finance receipt. Expired/inactive dependencies are purged to
@@ -1466,41 +1466,41 @@ Python compilation and `git diff --check` passed; tests and live PostgreSQL
 restore were not run. Other outcome verifier adapters, RL job/use-receipt
 lineage, external deletion, and hosted training remain open.
 
-**M3 TITO durable-use admission primitive (2026-12-06):** added
+**M3 exact-token durable-use admission primitive (2026-12-06):** added
 `TitoTrainingSourceStore.admit_job`, which rechecks registered manifest,
 capture-turn, exact-purpose grant, and source-family bindings under row locks;
 requires an outcome verifier callback against the same transaction; writes
 purpose-use receipt rows for the exact grants; and inserts the initial `training`
 or `sampling` job document atomically. The job stores a stable binding digest,
 per-source snapshot digests, and receipt IDs for later checkpoint lineage. The
-RL route does not call the primitive yet, so no TITO training can enter through
+RL route does not call the primitive yet, so no exact-token training can enter through
 it. Syntax compilation/import and `git diff --check` passed; tests were not run.
 
-**M3 TITO request intent gate (2026-12-06):** `/v1/rl/jobs` now has an explicit
+**M3 exact-token request intent gate (2026-12-06):** `/v1/rl/jobs` now has an explicit
 `tito_training_manifest_ids` request field with exact manifest-ID validation.
 Until VaultOps outcome mapping and dispatch/checkpoint lineage are integrated,
 the endpoint returns 503 before writing either a job or purpose-use receipt.
-This prevents a client from sending TITO intent that Pydantic would otherwise
+This prevents a client from sending exact-token intent that Pydantic would otherwise
 silently ignore while the handler trained only its journal sources. The OpenAPI
 contract and ADR-116 now state this held behavior. Hosted training remains
 fail-closed; static compilation and contract whitespace checks pass, and tests
 were not run.
 
-**M3 VaultOps TITO SFT contract (2026-12-06):** implemented a pure
+**M3 VaultOps exact-token SFT contract (2026-12-06):** implemented a pure
 outcome-to-example mapper and source-run episode builder. Only the independent
 `verified` finance outcome maps to a positive masked-SFT sample; unresolved,
 reversed, and not-verified outcomes are omitted rather than mislabeled as
 negative examples. Captured turns must retain exact digest, row identity,
 purpose-grant, family binding, order, and trainable action-mask checks; each
-`run_id` is stitched as its own episode. This does not define a GRPO reward or
+`run_id` is stitched as its own episode. This does not define a group-ranked reward or
 cross-run sibling group. The RL endpoint still rejects manifest input until the
 mapper is connected to transactional admission, active-source rechecks, and
 typed checkpoint lineage. Syntax/import checks and OpenAPI parsing pass; tests
 were not run.
 
-**M3 TITO local governed-SFT integration (2026-12-06):** `/v1/rl/jobs` now
-accepts registered TITO manifest IDs only for local verified-only masked SFT,
-with no mixed journal sources, fresh rollouts, or GRPO interpretation. It
+**M3 exact-token local governed-SFT integration (2026-12-06):** `/v1/rl/jobs` now
+accepts registered exact-token manifest IDs only for local verified-only masked SFT,
+with no mixed journal sources, fresh rollouts, or group-ranked training interpretation. It
 resolves the current independently adjudicated VaultOps finance receipt and
 exact turn payloads, constructs source-run-local episodes, then creates the
 initial job and exact purpose-use receipts in one transaction. Training checks
@@ -1508,23 +1508,23 @@ the active tenant control and revalidates source grants, outcome, family,
 manifest turns, and receipt IDs before dispatch and again before checkpoint
 publication. Checkpoint lineage carries the typed manifest, exact turn and
 grant identities, finance receipt, family registration, and purpose-use
-snapshot/receipt IDs. A caller-supplied TITO request ID binds identical retries
+snapshot/receipt IDs. A caller-supplied exact-token request ID binds identical retries
 to the existing job, and a concurrent duplicate admission does not start a
-second trainer. Hosted TITO and RL routes remain fail-closed. This is
+second trainer. Hosted exact-token and RL routes remain fail-closed. This is
 repository-owned local software evidence only: it does not establish provider
 qualification, account-owner approval, external deletion, or an M5 study.
-The interrupt route now accepts admitted TITO jobs and its journal revision
+The interrupt route now accepts admitted exact-token jobs and its journal revision
 prevents stale training completion from overwriting the stop. Receipt identifier
 and snapshot digests are format-checked before database lookup. Static
 compilation and contract checks passed; tests and live database work were not
-run. Purpose-grant withdrawal now scrubs affected jobs for TITO training,
+run. Purpose-grant withdrawal now scrubs affected jobs for exact-token training,
 retention, and capture grants and revalidates all jobs to catch a now-missing
-VaultOps outcome receipt; source-family withdrawal directly matches the TITO
+VaultOps outcome receipt; source-family withdrawal directly matches the exact-token
 family binding. This is local application payload cleanup only; external
 checkpoint deletion remains unverified.
 
-**M4 TITO-derived-job restore quarantine (2026-12-06):** PostgreSQL restore
-purge now processes expired purpose-use receipts and TITO source manifests
+**M4 exact-token-derived-job restore quarantine (2026-12-06):** PostgreSQL restore
+purge now processes expired purpose-use receipts and exact-token source manifests
 before checking dependent RL jobs. It marks jobs ineligible when the registered
 manifest is stale/missing, the VaultOps outcome is no longer `verified`, any
 exact use receipt is absent/expired/mismatched, a source family is withdrawn,
@@ -1534,9 +1534,9 @@ access can be restored; unresolved lineage keeps the restored database closed.
 Python compilation and whitespace checks passed; tests and live PostgreSQL
 restore were not run.
 
-**M3 owner-retention fanout for TITO-derived jobs (2026-12-06):** the owner
+**M3 owner-retention fanout for exact-token-derived jobs (2026-12-06):** the owner
 retention dry-run/apply now scans tenant-local training jobs and revalidates
-TITO manifest identity, source-family binding, verified VaultOps outcome,
+Exact-token manifest identity, source-family binding, verified VaultOps outcome,
 active purpose grants, and exact unexpired purpose-use receipts. When a source
 is demonstrably stale or purged, apply records typed invalidations and scrubs
 the local job/checkpoint and dependent release artifacts to tombstones. If the
@@ -1549,7 +1549,7 @@ inventory now names these boundaries.
 Python compilation, OpenAPI parsing, and `git diff --check` passed; tests and a
 live database purge were not run.
 
-**M3 TITO request-time use-receipt expiry (2026-12-06):** the shared training
+**M3 exact-token request-time use-receipt expiry (2026-12-06):** the shared training
 job revalidator now checks each durable purpose-use receipt's own retention
 deadline before dispatch and checkpoint publication. Missing, malformed,
 naive-timezone, or expired receipt deadlines fail closed even when the source
@@ -1557,7 +1557,7 @@ manifest remains valid, since the configured receipt horizon can be shorter
 than source retention. ADR-116 now records this control. Python compilation,
 OpenAPI parsing, and `git diff --check` passed; tests were not run.
 
-**M3 cross-path receipt-deadline consistency (2026-12-06):** audited TITO
+**M3 cross-path receipt-deadline consistency (2026-12-06):** audited exact-token
 purpose-use receipt expiry handling across job revalidation, owner retention,
 and PostgreSQL restore quarantine. Restore and retention already rejected
 expired/malformed receipt deadlines; the request-time revalidator had only
@@ -1570,7 +1570,7 @@ not run.
 **M3 receipt-purge dependency hold (2026-12-06, ADR-155):** the direct expired
 purpose-use receipt purge and PostgreSQL restore quarantine now inspect
 same-tenant retained journal jobs before deletion. A receipt referenced by a
-TITO training source, or malformed TITO lineage that prevents ruling out a
+Exact-token training source, or malformed exact-token lineage that prevents ruling out a
 dependency, holds the candidate set for owner review. Reports include counts
 and digests of affected job identities, not raw IDs. Resolve these holds through
 the coordinated training-job/release retention sweep before retrying. Static
@@ -1581,10 +1581,10 @@ scrubs ineligible jobs while receipts remain available, then purges receipts
 before runtime release; unresolved dependencies keep the target closed. The
 protected recovery manifest retains digest-only dependency, malformed-lineage,
 changed-candidate, and tombstone-review summaries. Repository-wide reference
-search found TITO training manifests are the only durable consumer of purpose-
+search found exact-token training manifests are the only durable consumer of purpose-
 use receipt IDs; query authorization consumes receipts synchronously.
 
-**M4 restore retry for interrupted TITO release cleanup (2026-12-06):**
+**M4 restore retry for interrupted exact-token release cleanup (2026-12-06):**
 PostgreSQL restore quarantine now detects older revoked-job tombstones without a
 dependent-release cleanup marker, reports their count in dry-run and recovery
 manifests, scrubs any remaining release evaluations/stack references during
@@ -1599,27 +1599,27 @@ found the PostgreSQL `vaultops_adjudication_receipts_tombstone_before_delete`
 guard was not classified, which would prevent the offline tenant-erasure
 transaction from completing. The guard is now disabled only inside the
 owner-confirmed transaction and restored before commit. I initially misread the
-TITO tombstone migration: its delete guard is SQLite-only, so it was removed
+Exact-token tombstone migration: its delete guard is SQLite-only, so it was removed
 from the PostgreSQL allowlist before any offboarding was run. The M4 runbook
 now names the actual VaultOps guard. Python compilation and `git diff --check`
 passed; tests and a live offboarding were not run.
 
-**M4 TITO training retention operator steps (2026-12-06):** the owner
-rehearsal now directs operators to record governed TITO manifest/inactive-grant
+**M4 exact-token training retention operator steps (2026-12-06):** the owner
+rehearsal now directs operators to record governed exact-token manifest/inactive-grant
 and derived-job counts/digests, reconcile `review_required` against the
 protected finance-adjudicator and blind-reviewer maps, and rerun dry-run before
 apply after restoring owner-approved mappings. It explicitly says not to invent
 role maps and keeps external checkpoint deletion unverified. This makes the
-new TITO cleanup path actionable in the M4 field procedure without treating
+new exact-token cleanup path actionable in the M4 field procedure without treating
 missing verification as authority to purge. Documentation review and
 `git diff --check` passed; tests were not run.
 
 **M3/M4 gate-register refresh (2026-12-06):** added a current gate row for
-repository-owned verified-only TITO SFT, including its admission/use-receipt,
+repository-owned verified-only exact-token SFT, including its admission/use-receipt,
 request-time expiry, owner retention/withdrawal, and restore controls. It keeps
-hosted TITO/RL closed and separates conditional provider qualification from the
+hosted exact-token and RL closed and separates conditional provider qualification from the
 read-only VaultOps M5 study. The “next repo-owned platform work” summary now
-reflects that integrated local TITO state and points to remaining route/store
+reflects that integrated local exact-token state and points to remaining route/store
 fanout and restore reconciliation. Markdown review and `git diff --check`
 passed; tests were not run.
 
@@ -1695,7 +1695,7 @@ audit, and `git diff --check` passed; tests were not run.
 
 **M3/M4 hosted route contract re-audit (2026-12-06):** reran the registered
 route matrix against both staging and production policies after the route,
-consent, and TITO updates. All 96 live operations match the OpenAPI contract
+consent, and exact-token updates. All 96 live operations match the OpenAPI contract
 and have a fail-closed or explicitly authorized classification; both reports
 have zero findings. Production currently reports 67 held operations, with
 exact-purpose, preparation-only, explicit control, revocation, interrupt, and
@@ -1710,7 +1710,7 @@ exact-purpose checks. Governed training-source revalidation returns
 `grant_invalid`, and CiteDesk cleanup identifies an invalid purpose grant in its
 lineage reason. The M4 rehearsal now has an owner procedure to preserve invalid
 grant identity, obtain fresh authority before reissue, and complete cleanup.
-TITO retention reports dependent payloads for owner review instead of silently
+Exact-token retention reports dependent payloads for owner review instead of silently
 omitting an invalid grant; `purge_vaultops_retention` propagates that component
 to the per-tenant and aggregate `review_required` result. The M4 runbook and
 retention inventory describe owner reconciliation. Restore-time training-job
@@ -1726,25 +1726,25 @@ matches Alembic head `d4e8b1c6a920`. Production continues to hold 67 operations;
 this is repository contract/schema evidence only, not evidence of a live
 deployment, owner authority, or partner study. Tests were not run.
 
-**M3 TITO retention malformed-manifest review (2026-12-06):** the owner sweep
+**M3 exact-token retention malformed-manifest review (2026-12-06):** the owner sweep
 now flags a job whose persisted source manifest is malformed, including a
-non-object entry, instead of silently treating it as non-TITO and skipping
+non-object entry, instead of silently treating it as non-exact-token and skipping
 revalidation. It also compares the durable `tito_training_use` marker with the
-source-kind entries, so changing or removing a single TITO source-kind marker
+source-kind entries, so changing or removing a single exact-token source-kind marker
 cannot silently bypass cleanup review. Mismatches remain intact for owner
 lineage review; valid jobs continue through independent cleanup. The M4
 runbook records this disposition. Python compilation and `git diff --check`
 passed; tests were not run.
 
-**M4 TITO restore-use marker parity (2026-12-06):** restore quarantine now
-requires the TITO source-kind entries, durable `tito_training_use` record, and
+**M4 exact-token restore-use marker parity (2026-12-06):** restore quarantine now
+requires the exact-token source-kind entries, durable `tito_training_use` record, and
 binding digest to agree. Missing or mismatched markers produce a minimized
 review-candidate digest; local payloads are quarantined and the result remains
 `review_required` with runtime access closed. The M4 runbook records the owner
 reconciliation step. Static compilation and `git diff --check` passed; tests
 and live restore operations were not run.
 
-**M3 TITO owner/restore binding parity follow-up (2026-12-06):** the owner
+**M3 exact-token owner/restore binding parity follow-up (2026-12-06):** the owner
 retention sweep now checks the admission-binding digest itself against the
 durable use marker as well as matching marker contents to source-kind entries.
 Owner retention and restore quarantine therefore surface a digest/marker
@@ -1761,36 +1761,36 @@ tests were not run.
 
 **M3 RL job read lineage gate (2026-12-06):** published-job responses now fail
 closed with the existing no-store `503` when the source manifest contains
-malformed entries or the TITO-use marker, admission digest, and source-kind
+malformed entries or the exact-token-use marker, admission digest, and source-kind
 entries disagree. The check also runs before a checkpoint exists, so malformed
 training jobs are not returned as ordinary in-progress records. The M4 runbook
 records the owner-review behavior. Python compilation, route-contract audit,
 and `git diff --check` passed; tests were not run.
 
-**M4 shared TITO marker validator (2026-12-06):** restore quarantine now uses
-the same TITO job-binding validator as RL reads and owner retention, including
+**M4 shared exact-token marker validator (2026-12-06):** restore quarantine now uses
+the same exact-token job-binding validator as RL reads and owner retention, including
 the required marker field set and source-kind cross-check. This removes
 validator drift between runtime release and restore quarantine. Python
 compilation, staging/production route audits (96/96, zero findings), and
 `git diff --check` passed; live restore and tests were not run.
 
 **M4 restore manifest review classification (2026-12-06):** malformed source
-manifests are now reported separately from TITO marker mismatches in restore
+manifests are now reported separately from exact-token marker mismatches in restore
 quarantine, with distinct candidate counts and minimized identity digests.
 Both categories scrub local job payloads but preserve `review_required` and
 closed runtime access until owner reconciliation. The M4 runbook explains the
 separate report fields. Python compilation and `git diff --check` passed; tests
 and live restore operations were not run.
 
-**M3 withdrawal TITO marker parity (2026-12-06):** immediate grant/family/
-trajectory revocation and inactive-source fanout now call the shared TITO job
+**M3 withdrawal exact-token marker parity (2026-12-06):** immediate grant/family/
+trajectory revocation and inactive-source fanout now call the shared exact-token job
 binding validator before classifying affected jobs. Mismatched marker lineage
 remains owner-review work even when it no longer matches the withdrawn grant or
 family fields; well-formed jobs continue through cleanup. The M4 runbook
 records the signal. Python compilation and `git diff --check` passed; tests and
 live withdrawal operations were not run.
 
-**M3/M4 immutable TITO admission registry (ADR-118, 2026-12-06):** admission
+**M3/M4 immutable exact-token admission registry (ADR-118, 2026-12-06):** admission
 now atomically stores hash-only job/use/source digests and a source count in a
 tenant-scoped append-only table alongside the purpose-use receipts and initial
 job row. RL reads, withdrawal, owner retention, and restore quarantine compare
@@ -1803,7 +1803,7 @@ check, staging/production route audits (96/96, zero findings), and
 `git diff --check` passed. Tests, live database migration, offboarding, and
 restore were not run.
 
-**M3 orphaned TITO admission reconciliation (2026-12-06):** restore quarantine
+**M3 orphaned exact-token admission reconciliation (2026-12-06):** restore quarantine
 and the owner retention sweep now compare every immutable job-binding row with
 the tenant's job keys. An orphaned digest is counted as owner-review work and
 kept intact; restore remains `review_required`, and retention includes the
@@ -1813,7 +1813,7 @@ passed; tests and live restore/retention rehearsals were not run.
 
 **M4 recovery custody binds job-lineage review (2026-12-06):** protected
 recovery manifests now carry separate counts and minimized ID digests for
-invalid grant lineage, TITO admission mismatch, orphan admission records, and
+invalid grant lineage, exact-token admission mismatch, orphan admission records, and
 malformed job source manifests. Custody creation rejects any nonzero review
 count and binds the summary digest into the owner attestation. The recovery
 manifest and custody formats advance to v5 so prior manifests are regenerated
@@ -1821,7 +1821,7 @@ before use. Python compilation and `git diff --check` passed; tests and live
 restore/custody rehearsals were not run.
 
 The v5 custody validator also checks quarantine status/count consistency: a
-`clean` TITO section must have zero candidates, while `purged` must represent
+`clean` exact-token section must have zero candidates, while `purged` must represent
 at least one fully purged candidate. Empty training-job review categories must
 bind the canonical empty-ID digest. Python compilation, schema-head check, and
 `git diff --check` passed; tests were not run.
@@ -1834,13 +1834,13 @@ purger also no longer requires a valid creation time before deleting an
 artifact whose exact purpose grant is already inactive. Python compilation and
 `git diff --check` passed; tests and live restore were not run.
 
-V5 custody also requires TITO candidate and purge identity digests to match when
+V5 custody also requires exact-token candidate and purge identity digests to match when
 the full candidate set was purged, and to equal the canonical empty-set digest
 for zero counts. This ties recorded counts to the same resolved identities.
 Python compilation, schema-head check, and `git diff --check` passed; tests were
 not run.
 
-The combined TITO quarantine status is checked against both the turn and
+The combined exact-token quarantine status is checked against both the turn and
 training-source subreports, so source-manifest purges remain valid even when
 the turn candidate set is empty. Python compilation and `git diff --check`
 passed; tests were not run.
@@ -1900,7 +1900,7 @@ ForgeProof retention assertion was updated. Python compilation and
 
 **M3 source-family withdrawal coordinator audit (2026-12-06):** verified the
 coordinator persists family withdrawal before cleanup, then retries the full
-tenant-scoped fanout across CiteDesk, TITO capture/training, generic purpose-
+tenant-scoped fanout across CiteDesk, exact-token capture/training, generic purpose-
 bound runs, ForgeProof, trajectory manifests/splits and integrity receipts,
 training jobs/releases, VaultOps studies/receipts, ScottyStudio runs, and
 Closed-Loop cycles/outcome evidence. Component failures and unresolved
@@ -1919,10 +1919,10 @@ starting. The concurrent-insert recovery path still verifies the committed
 withdrawal before returning. Python compilation and `git diff --check` passed;
 tests and live withdrawal were not run.
 
-**M3 TITO capture size limits (2026-12-06):** constrained standalone persisted
+**M3 exact-token capture size limits (2026-12-06):** constrained standalone persisted
 token sequences to 131,072 elements each, matching the provider completion
 prompt bound, and limited upstream-ingest payloads to 10,500,000 bytes of
-canonical compact UTF-8 JSON. The six TITO capture/completion JSON endpoints
+canonical compact UTF-8 JSON. The six exact-token capture/completion JSON endpoints
 also have a 16 MiB ASGI streamed-body cap before model parsing, as does the
 large RL job ingestion route which accepts bounded VaultOps snapshots and
 source selections; all return a no-store 413 response. The standalone vLLM shim
@@ -1939,7 +1939,7 @@ token/index ranges, and binary loss-mask bounds. Static checks only; tests and
 live provider ingestion were not run.
 
 **M3 exact-purpose request contract guard (ADR-120, 2026-12-06):** added a CI
-audit that compares generated live TITO capture, upstream-ingest, and completion
+audit that compares generated live exact-token capture, upstream-ingest, and completion
 request schemas against the checked-in OpenAPI components. It ignores generated
 titles and normalizes equivalent nullable representations, while checking array
 bounds, strict token ranges, aligned data constraints, and canonical payload
@@ -1951,7 +1951,7 @@ source-level API consistency evidence, not a hosted deployment or external
 provider check.
 
 **M3/M4 pre-parse body limits (ADR-121, 2026-12-06):** ASGI receive-counting
-limits now cover all six TITO capture/completion endpoints, `/v1/rl/jobs`, and
+limits now cover all six exact-token capture/completion endpoints, `/v1/rl/jobs`, and
 the standalone shim completion endpoint. Added a CI guard that checks route
 coverage, configured byte limits, 413 declarations, and no-store headers in live
 and checked-in contracts. The M4 runbook requires local chunked-body rehearsal
@@ -2107,23 +2107,23 @@ passed; tests and the full rehearsal were not run. The current worktree is
 dirty, which the rehearsal intentionally rejects; a clean reviewed worktree is
 required before producing the protected receipt.
 
-**M3 TITO retention coverage (ADR-140, 2026-12-06):** source preparation and
+**M3 exact-token retention coverage (ADR-140, 2026-12-06):** source preparation and
 transactional manifest registration now require every capture-retention grant
 to cover the exact manifest retention deadline, matching the existing
 job-admission check. This prevents persisting a source manifest whose derived
-retention claim outlives authorization for a captured turn. Hosted TITO/RL
+retention claim outlives authorization for a captured turn. Hosted exact-token and RL
 routes remain held. Static compilation and `git diff --check` passed; tests
 were not run.
 
-**M3 TITO registration-time authorization (ADR-141, 2026-12-06):** the final
+**M3 exact-token registration-time authorization (ADR-141, 2026-12-06):** the final
 locked grant-expiry check now uses current UTC time captured inside the
 registration transaction. Caller-supplied `created_at` remains record
-metadata and cannot backdate the authorization decision. Hosted TITO/RL routes
+metadata and cannot backdate the authorization decision. Hosted exact-token and RL routes
 remain held; compilation and static contract checks passed, with no tests run.
 
 **M3 typed training revocation (ADR-142, 2026-12-06):** revoked journal
 trajectory IDs are now matched only against `journal_run` sources in training
-jobs. TITO manifest IDs retain their separate matching path through exact
+jobs. Exact-token manifest IDs retain their separate matching path through exact
 grants and source-family identity, preventing equal opaque IDs across
 namespaces from invalidating unrelated jobs. Hosted training remains held.
 
@@ -2134,9 +2134,9 @@ returns a controlled owner-review response; malformed lineage cannot match and
 enters the existing scrub path. Compilation and static route audits passed;
 tests were not run.
 
-**M3 dependency-first TITO retention (ADR-144, 2026-12-06):** the owner sweep
+**M3 dependency-first exact-token retention (ADR-144, 2026-12-06):** the owner sweep
 now revalidates and tombstones dependent jobs and local release artifacts
-before purging TITO turns or manifests. It includes expired manifest and
+before purging exact-token turns or manifests. It includes expired manifest and
 configured turn-retention horizons in the pre-purge job pass. If lineage or
 review cleanup needs owner attention, apply mode holds related source deletion
 and reports the dependency. External-copy deletion remains unverified.
@@ -2146,7 +2146,7 @@ withdrawal now runs both dependent-job cleanup passes immediately after the
 grant is withdrawn and before the remaining source-store cleanup. Source-family
 withdrawal scrubs jobs before purpose-bound runs and family payloads. If the
 trajectory-to-family inventory fails, dependency resolution is incomplete and
-the TITO purge is held too. Incomplete job cleanup keeps TITO manifests and
+the exact-token purge is held too. Incomplete job cleanup keeps exact-token manifests and
 captured turns available for retry while withdrawn authority remains unusable.
 Static compilation and staging/production route audits passed; tests were not
 run.
@@ -2158,14 +2158,14 @@ imports without changing the installed-distribution fingerprint. The runbook
 now records this boundary. Static compilation and diff checks passed; no tests
 were run.
 
-**M3 TITO purge row integrity (ADR-147, 2026-12-06):** retention, inactive-
+**M3 exact-token purge row integrity (ADR-147, 2026-12-06):** retention, inactive-
 grant, grant-withdrawal, and family-withdrawal scans now compare each persisted
 manifest against its indexed tenant and immutable manifest IDs, authorization
 digest, grant IDs, and retention deadline. Malformed or inconsistent rows remain intact and
 count as review-required instead of being deleted as ordinary candidates.
 Static compilation and diff checks passed; tests were not run.
 
-**M3 TITO manifest read integrity (ADR-148, 2026-12-06):** manifest reads now
+**M3 exact-token manifest read integrity (ADR-148, 2026-12-06):** manifest reads now
 validate the full persisted row against its tenant, JSON identity, indexed
 digest, grant IDs, and deadline. Missing manifests remain distinct from present but
 inconsistent rows. Training admission returns a controlled conflict, source
@@ -2173,7 +2173,7 @@ invalidation records an integrity-review reason, and owner cleanup retains
 corrupt-row dependencies for review. Static compilation and diff checks passed;
 tests were not run.
 
-**M3/M4 restored TITO row binding (ADR-149, 2026-12-06):** PostgreSQL
+**M3/M4 restored exact-token row binding (ADR-149, 2026-12-06):** PostgreSQL
 restore inspection and restore-time quarantine now compare manifest JSON with
 the indexed tenant, manifest ID, authorization digest, training and retention
 grant IDs, and retention deadline. Any mismatch enters the restore review set
@@ -2181,13 +2181,13 @@ and prevents release rather than being treated as an ordinary purge candidate.
 Static compilation and diff checks passed; tests and live PostgreSQL restore
 were not run.
 
-**M3 TITO preparation expiry parity (ADR-150, 2026-12-06):** preparation now
+**M3 exact-token preparation expiry parity (ADR-150, 2026-12-06):** preparation now
 uses one UTC instant to check that the manifest and every capture, training,
 and retention grant remain unexpired. Retention grants must also cover the
 manifest deadline. Atomic job-admission checks remain the transaction-bound
 final gate. Static compilation and diff checks passed; tests were not run.
 
-**M3 TITO retention grant binding (ADR-151, 2026-12-06):** inactive-grant
+**M3 exact-token retention grant binding (ADR-151, 2026-12-06):** inactive-grant
 manifest cleanup now validates distinct training/retention grant identities,
 exact purpose/source/digest bindings, and retention coverage. A grant binding
 mismatch is review-required and preserves the manifest, even if another grant
@@ -2195,7 +2195,7 @@ is inactive; an expired or insufficient retention grant remains purge-eligible
 when indexed bindings are consistent. Static compilation and
 diff checks passed; tests were not run.
 
-**M3 TITO capture-grant retention lineage (ADR-152, 2026-12-06):** owner
+**M3 exact-token capture-grant retention lineage (ADR-152, 2026-12-06):** owner
 manifest cleanup now compares every live capture turn's exact grant-purpose,
 source, digest, and family bindings with its ledger grants before classifying
 inactive-grant cleanup. Inconsistent payloads are preserved for review, missing
@@ -2204,15 +2204,15 @@ retention state. Registration/preparation reject malformed binding value types
 before set comparisons. Static compilation and diff checks passed; tests were
 not run.
 
-**M3/M4 TITO purge dependency order (ADR-153, 2026-12-06):** live grant and
+**M3/M4 exact-token purge dependency order (ADR-153, 2026-12-06):** live grant and
 family withdrawal now hold captured-turn deletion when manifest cleanup finds
 unresolved lineage. The owner sweep reconciles and purges eligible manifests
 while live capture payloads remain available, then purges turns; apply-mode
 manifest review holds capture deletion, and job-review continues to hold all
-TITO source and turn deletion. Static compilation and diff checks passed; tests
+Exact-token source and turn deletion. Static compilation and diff checks passed; tests
 were not run.
 
-**M4 TITO purge evidence (ADR-154, 2026-12-06):** expired, inactive-grant,
+**M4 exact-token purge evidence (ADR-154, 2026-12-06):** expired, inactive-grant,
 grant-withdrawal, and family-withdrawal manifest purges now return tenant-bound
 candidate, purged, and review ID digests. Apply deletes match the exact
 manifest authorization digest and fail the transaction on a changed row. The
@@ -2221,27 +2221,27 @@ OpenAPI contract is updated. Static compilation and diff checks passed; tests
 were not run.
 
 **M3 purpose-use purge lineage and contract re-audit (ADR-155, 2026-12-06):**
-expired purpose-use receipts are held while retained TITO jobs cite them;
+expired purpose-use receipts are held while retained exact-token jobs cite them;
 restore and coordinated owner retention scrub dependent jobs before receipt
 purge. Candidate drift, malformed lineage, and tombstone checks remain visible
-as digest-only evidence in reports and recovery manifests. The TITO request
+as digest-only evidence in reports and recovery manifests. The exact-token request
 schema audit matches live models, and staging plus production route audits each
 match all 96 OpenAPI operations with zero findings. These are repository static
 checks; tests, hosted operations, and external evidence remain unverified.
 
-**M3 next outcome-adapter contract (ADR-157, 2026-12-06):** the TITO manifest
+**M3 next outcome-adapter contract (ADR-157, 2026-12-06):** the exact-token manifest
 source-family member schema names four products, but only VaultOps currently
 has an admissible outcome resolver and SFT reward mapping. ADR-157 makes
 complete transaction-bound registration, admission, dispatch/checkpoint,
 owner-retention, and restore verification a requirement for adding another
 product adapter. ForgeProof is the next candidate because its proof record has
 a deterministic local verifier; its hosted routes and external sandbox
-qualification remain held. The TITO request schema now advertises only the
+qualification remain held. The exact-token request schema now advertises only the
 VaultOps product and `vaultops-finance-outcome.v1` for outcome references, and
 the OpenAPI audit checks both the full manifest and nested outcome model.
 ForgeProof training remains unavailable; hosted gates did not change.
 
-**M3 exact TITO lineage request contract (ADR-157, 2026-12-06):** TITO manifest
+**M3 exact exact-token lineage request contract (ADR-157, 2026-12-06):** Exact-token manifest
 requests now require a source-family ID, its registration digest, and the exact
 VaultOps family member because the only supported outcome resolver already
 requires all three. The live and checked-in OpenAPI schemas match for both the
@@ -2253,7 +2253,7 @@ match before the manifest can be persisted.
 
 **M4 rehearsal contract coverage (ADR-156, 2026-12-06):** the protected
 synthetic rehearsal now records the tenant-retention inventory audit and full
-TITO request/OpenAPI contract audit as required digest-bound stages. This binds
+Exact-token request/OpenAPI contract audit as required digest-bound stages. This binds
 the documentation coverage and currently supported outcome schema to the same
 commit/toolchain evidence as the route matrices. The rehearsal itself was not
 run; hosted readiness and external gates remain unverified.
@@ -2341,7 +2341,7 @@ Withdrawal of an invalid grant still runs cleanup across all purpose families
 by grant ID, returns `202`, and
 marks integrity review required. Restore quarantine and owner-retention direct
 SQL readers now use the same shared digest validator and hold mismatches for
-lineage review. Closed-Loop publication, TITO capture and training admission,
+lineage review. Closed-Loop publication, exact-token capture and training admission,
 VaultOps receipt issuance, and ForgeProof persistence now apply the validator
 inside their transactional authorization checks. The M4 runbook explains owner
 reconciliation. Static compilation and `git diff --check` pass; no tests or live
@@ -2420,7 +2420,7 @@ in a single transaction. PostgreSQL shared locks use the same family → grants
 crossing an acknowledged withdrawal. SQLite uses the same checks without row
 locks. Static compilation and `git diff --check` pass; tests were not run.
 
-**M3 TITO admission-time authorization (ADR-171, 2026-12-06):** each manifest
+**M3 exact-token admission-time authorization (ADR-171, 2026-12-06):** each manifest
 admission now locks all exact purpose grants in sorted ID order before taking
 the final UTC authorization timestamp. It rechecks grant expiry and the
 manifest's retention deadline against that timestamp, then records every
@@ -2428,14 +2428,14 @@ purpose-use receipt with it, so verifier or lock-wait time cannot make expired
 lineage appear current. Static compilation and `git diff --check` pass; tests
 were not run.
 
-**M3 multi-manifest admission lock order (ADR-172, 2026-12-06):** TITO job
+**M3 multi-manifest admission lock order (ADR-172, 2026-12-06):** Exact-token job
 admission canonicalizes manifest acquisition by source-family ID and manifest
 ID before hashing or locking; each manifest's training turn order stays intact.
 Equivalent multi-source admissions therefore take family/manifest locks in
 the same order. Static compilation and `git diff --check` pass; tests were not
 run.
 
-**M3 transactional TITO registration outcome (ADR-173, 2026-12-06):** source
+**M3 transactional exact-token registration outcome (ADR-173, 2026-12-06):** source
 registration now requires a transaction-bound verifier and rechecks the
 VaultOps receipt, sealed study, and their exact grants on the persistence
 connection after family and capture validation. It locks the study before the
@@ -2445,7 +2445,7 @@ fail-closed if no transactional verifier is supplied; downstream ADR-157
 lifecycle hooks remain open. Static compilation and `git diff --check` pass;
 tests were not run.
 
-**M3 TITO source-validation snapshot (ADR-174, 2026-12-06):** invalidation and
+**M3 exact-token source-validation snapshot (ADR-174, 2026-12-06):** invalidation and
 idempotent-read checks now validate capture turns, source-family registration
 and member, plus the VaultOps outcome on one connection. PostgreSQL locks the
 family and source rows while the outcome resolver locks the study, receipt, and
@@ -2454,16 +2454,16 @@ repeats outcome resolution before final expiry checks. This remains a
 point-in-time gate rather than an atomic wrapper for external provider calls.
 Static compilation and `git diff --check` pass; tests were not run.
 
-**M3 TITO registration-time authorization (ADR-141 refinement, 2026-12-06):**
+**M3 exact-token registration-time authorization (ADR-141 refinement, 2026-12-06):**
 manifest persistence now takes its final UTC timestamp after locking the exact
 grants and reading withdrawal state, then checks both grant expiry and manifest
 retention. Backdated `created_at` and lock wait cannot extend eligibility.
 Static compilation and `git diff --check` pass; tests were not run.
 
-**M4 TITO outcome-grant restore reconciliation (ADR-175, 2026-12-06):**
+**M4 exact-token outcome-grant restore reconciliation (ADR-175, 2026-12-06):**
 PostgreSQL restore quarantine now checks the VaultOps outcome receipt's exact
 grant bindings, grant intent/expiry/withdrawal, receipt/study retention parity,
-and study retention deadline before preserving a dependent TITO manifest.
+and study retention deadline before preserving a dependent exact-token manifest.
 Expired outcome authority purges the manifest and marks related jobs ineligible;
 malformed lineage requires owner review. Static compilation and `git diff --check`
 pass; restore rehearsal and tests were not run.
@@ -2471,7 +2471,7 @@ pass; restore rehearsal and tests were not run.
 **M3/M4 complete VaultOps outcome purposes (ADR-176, 2026-12-06):** the shared
 receipt parser now requires both evaluation and retention grants for every
 receipt source snapshot, rejects duplicate purpose/source groups, and validates
-grant ID shape. Outcome reads, TITO preparation, and PostgreSQL restore
+grant ID shape. Outcome reads, exact-token preparation, and PostgreSQL restore
 quarantine therefore agree on complete-purpose lineage; incomplete receipts
 fail closed for owner review. Trajectory evidence verification uses the same
 parser, so it cannot treat an incomplete receipt as a valid outcome. Training
@@ -2685,7 +2685,7 @@ bounds, missing/inactive grants, future or backdated authorization times, and wi
 They also bind each operation to its allowed grant purposes from a canonical registry shared by the application and restore verifier; static CI scans the API/Plane 3 call sites and pins it to the migration.
 PostgreSQL locks the grant row and rechecks withdrawal to serialize concurrent
 authorization and revocation. Family-bound inserts also require an active
-registered operation-appropriate source member (CiteDesk/VaultOps enrollment match the grant source, supervised-run write receipts match one of four product families, and TITO uses a VaultOps member while its grant targets the manifest), and PostgreSQL locks the registration against concurrent family withdrawal. The application
+registered operation-appropriate source member (CiteDesk/VaultOps enrollment match the grant source, supervised-run write receipts match one of four product families, and exact-token uses a VaultOps member while its grant targets the manifest), and PostgreSQL locks the registration against concurrent family withdrawal. The application
 still checks the exact family-member digest. The static retention inventory
 audit now pins these clauses. Migration-head verification, retention audit, static
 compilation, and `git diff --check` pass; no database migration or tests were
@@ -2695,7 +2695,7 @@ run. Hosted gates and external authority evidence remain unchanged.
 quarantine now checks every surviving purpose-use receipt for ID/digest and
 timestamp validity, grant-intent integrity, authorization within the grant's
 active interval, grant/family withdrawal ordering, and operation-specific family/source
-linkage for CiteDesk, VaultOps enrollment, supervised runs, and TITO manifest receipts.
+linkage for CiteDesk, VaultOps enrollment, supervised runs, and exact-token manifest receipts.
 Invalid rows, including operation/purpose mismatches, remain review-required;
 apply aborts before receipt purge. An optional mode-0600 outside-repository
 review manifest carries only tenant/use IDs and reason codes; normal output
@@ -2741,7 +2741,7 @@ pass; no hosted worker evidence exists yet.
 **M3 lineage cleanup compare-and-delete audit (ADR-212, 2026-12-07):** the
 retention audit now also pins withdrawn-family receipt cleanup, digest/revision
 checks and no-reuse tombstones for ScottyStudio journal records, atomic
-VaultOps study-evidence deletion, TITO manifest digest/tombstone cleanup,
+VaultOps study-evidence deletion, exact-token manifest digest/tombstone cleanup,
 VaultOps intent and recovery-attempt compare-and-delete, Closed-Loop outcome
 event tombstones, ForgeProof digest/deadline matching, and exact creation-time
 CAS for held-out case exposure expiry. This extends ADR-210's purpose-use and
@@ -2757,7 +2757,7 @@ Markdown operator documentation remains checked as prose. Compilation,
 retention inventory audit, schema-head verification, and `git diff --check`
 pass. No tests were run.
 
-**M3 TITO family purge guard (ADR-214, 2026-12-07):** direct TITO source-family
+**M3 exact-token family purge guard (ADR-214, 2026-12-07):** direct exact-token source-family
 cleanup now requires the immutable tenant/source-family withdrawal marker in
 the same transaction before locking and scrubbing turns, completion requests,
 or cached provider responses. The static retention audit pins this guard and
@@ -2835,7 +2835,7 @@ state. The VaultOps release module passes 8/8, training-purpose 6/6, pilot
 smoke 13/13, and focused source-family withdrawal passes. Full-suite
 verification now reports 24 failed, 406 passed, and 1 skipped (down from 32
 failures before these fixes). Remaining failures group around VaultOps studies
-and writes, backup/restore verification fixtures, and TITO completion fixtures
+and writes, backup/restore verification fixtures, and exact-token completion fixtures
 that do not yet supply the new exact-purpose fields. External M5 evidence and
 hosted qualification remain unclaimed.
 
@@ -2847,10 +2847,10 @@ now loads the sealed study and case before comparing the receipt payload. Four
 focused study tests pass, including hosted enrollment with distinct exact-source
 evaluation/retention grants and a retention grant that covers the full study
 window. The full suite has not been rerun after this batch; two VaultOps study
-fixtures still need current receipt lineage, while TITO completion and
+fixtures still need current receipt lineage, while exact-token completion and
 backup/restore fixture gaps remain. No external evidence is claimed.
 
-**M3 TITO completion and recovery-fixture update (2026-12-07):** changed
+**M3 exact-token completion and recovery-fixture update (2026-12-07):** changed
 completion retry tests to call `/prepare`, create three persisted grants bound
 to the exact request digest, and use a separately authorized changed request
 for idempotency-conflict coverage. The recovery module passes 2/2. Recovery
@@ -2993,7 +2993,7 @@ repository suite passes with 460 passed and 2 skipped. Runtime schema matches
 Alembic head `b8c5d7a2e641`; the retention inventory covers 55 tenant tables
 and 33 immutable-guarded stores. The staging and production hosted route
 matrices each classify all 99 operations with no findings and keep 67 hosted
-routes held. M4 signed-evidence and the TITO, request-body, CiteDesk, and
+routes held. M4 signed-evidence and the exact-token, request-body, CiteDesk, and
 VaultOps schema contract audits pass. These results verify repository
 contracts only; they do not constitute owner retention approval, hosted
 provider evidence, or a real M5 study.
@@ -3074,7 +3074,7 @@ unknown status; CI and the M4 runbook pin the allowlist.
 
 **Continuation contract audit (2026-12-07):** runtime schema matches Alembic
 head `b8c5d7a2e641`; retention inventory coverage, M4 signed-evidence gates,
-TITO/OpenAPI, request-body limits, CiteDesk, and VaultOps schema audits all
+Exact-token/OpenAPI, request-body limits, CiteDesk, and VaultOps schema audits all
 pass. Staging and production route matrices each classify 99 live/contract
 operations with no findings and keep 67 routes held. These are repository
 contracts only; hosted qualification and external evidence remain open.
@@ -3168,7 +3168,7 @@ compliance or release held routes.
 **ADR-250 `Pass^k` consecutive-run reliability and 3-tier evaluation pyramid (2026-12-07):**
 Plane 2 adds a verification module (`packages/plane2_verification/reliability.py`)
 computing `pass@k`, `pass^k`, and 3-tier pyramid metrics (deterministic code
-checks, calibrated Macro-MCC judge, and human UX review) while preserving
+checks, calibrated balanced-grader-correlation judge, and human UX review) while preserving
 `external_m5_acceptance: "not_established"`. This is repository-only evidence
 and does not establish hosted or partner acceptance.
 
@@ -3191,16 +3191,16 @@ external compliance gates remain unchanged.
 
 **ADR-253 `Pass^k` and 3-tier evaluation pyramid promotion gate (2026-12-07):**
 Plane 3 adds `packages/plane3_flywheel/promotion_gate.py`, which refuses
-candidate promotion when consecutive-run `pass^k`, calibrated judge Macro-MCC,
+candidate promotion when consecutive-run `pass^k`, calibrated judge balanced correlation,
 defect recall, or zero-regression thresholds fail, while unconditionally pinning
 `evidence_class: "repository_local_only"`, `external_m5_acceptance: "not_established"`,
 and `hosted_release_authorized: false`.
 
-**ADR-254 multi-product TITO verifier outcome adapters (2026-12-07):**
+**ADR-254 multi-product exact-token verifier outcome adapters (2026-12-07):**
 Plane 3 adds fail-closed ForgeProof and CiteDesk verifier-outcome adapters
 (`packages/plane3_flywheel/product_outcome_adapters.py`) enforcing tenant match,
 non-withdrawn source-family membership, digest validation, and verified-only
-checks. Hosted TITO/RL routes remain held (`503`), and external provider
+checks. Hosted exact-token and RL routes remain held (`503`), and external provider
 qualification remains open.
 
 **ADR-255 cloud staging IaC kit and M4 field-evidence collector (2026-12-07):**
@@ -3219,26 +3219,26 @@ a cryptographic 5-link executive decision-replay bundle
 privacy audit, verifier proof, human approval, and trace ID while pinning
 `evidence_class: "repository_local_only"` and `external_m5_acceptance: "not_established"`.
 
-**ADR-257 vLLM/SGLang HTTPS TITO proxy adapter and hardened MicroVM sandbox runner (2026-12-07):**
-Adds an HTTPS-only vLLM/SGLang TITO capture response parser
+**ADR-257 vLLM/SGLang HTTPS exact-token proxy adapter and hardened lightweight isolated virtual machine sandbox runner (2026-12-07):**
+Adds an HTTPS-only vLLM/SGLang exact-token capture response parser
 (`packages/plane2_verification/vllm_tito_proxy.py`, rejecting string-only or
-missing-logprob payloads) and a fail-closed container/MicroVM isolation builder
+missing word-choice probability payloads) and a fail-closed container and isolated virtual machine builder
 and red-team policy matrix (`packages/plane1_execution/microvm_sandbox.py`,
 enforcing `--network=none`, `--read-only`, `--cap-drop=ALL`, non-root
 `10001:10001`, zero host env passthrough). Both pin `live_*_qualification: false`
 until owner-provisioned live qualification is completed.
 
-**ADR-258 trace-guided GEPA Pareto prompt evolution engine (2026-12-07):**
+**ADR-258 trace-guided GEPA best trade-off frontier prompt evolution engine (2026-12-07):**
 Adds `packages/plane3_flywheel/gepa_evolver.py`, performing deterministic
-reflective prompt mutation and multi-objective Pareto-frontier selection gated
-directly by ADR-253 (`Pass^k`, calibrated Macro-MCC judge, defect recall, and
+reflective prompt mutation and multi-objective best trade-off frontier selection gated
+directly by ADR-253 (`Pass^k`, calibrated balanced-correlation judge, defect recall, and
 zero regressions) while pinning `external_m5_acceptance: "not_established"` and
 `hosted_release_authorized: false`.
 
 **ADR-259 executive decision-replay UI component (2026-12-07):**
 Adds the read-only Signal Desk–styled `apps/web/src/DecisionReplay.tsx`
 component displaying the 5-link cryptographic replay chain, OTel span latency
-and KV-cache breakdown, and an explicit repository/synthetic preview banner
+and saved prompt math breakdown, and an explicit repository/synthetic preview banner
 without relaxing any hosted `503` route hold.
 
 **ADR-260 full-stack vertical wiring for Decision Replay and GEPA `Pass^k` evolution (2026-12-07):**
@@ -3246,7 +3246,7 @@ Mounts `GET /v1/governance/decision-replay/{run_id}` (`apps/api/decision_replay.
 stitching live `AgentSpanRecorder`, `ContextualPrivacyGuard`, and
 `build_decision_replay_bundle`) and `POST /v1/flywheel/fast-loop/evolve`
 (`apps/api/fast_loop.py`, running `evolve_and_gate_candidate` under ADR-253
-`Pass^k` + Macro-MCC gates), wires both into `DecisionReplay.tsx` and
+`Pass^k` + balanced-correlation gates), wires both into `DecisionReplay.tsx` and
 `FastLoopStudio.tsx` in the ScottyStudio workspace, syncs OpenAPI, and adds
 cross-viewport Playwright E2E (`apps/web/e2e/vertical_wiring.spec.ts`). Both
 endpoints declare `Cache-Control: no-store` and remain fail-closed (`503`-held)
@@ -3294,7 +3294,7 @@ inside `/library` (`ConstellationAtlas.tsx` interactive SVG graph + 3-Lens board
 `ZeroGpuPlayground.tsx` 4 browser-native deterministic SVG simulators, and
 `MasteryWorkbench.tsx` localStorage self-grading + Course × Limit mastery
 heatmap), upgrades `DecisionReplay.tsx` with a clickable 5-node Visual Trace DAG
-SVG, synthetic TITO telemetry strip, and `/library` concept deep-links, and
+SVG, synthetic exact-token telemetry strip, and `/library` concept deep-links, and
 verifies all four waves across 4 viewport/theme Playwright E2E projects
 (`apps/web/e2e/constellation_studio.spec.ts`). No hosted API routes are
 modified; hosted `503` holds and external M4/M5 gates remain unchanged.

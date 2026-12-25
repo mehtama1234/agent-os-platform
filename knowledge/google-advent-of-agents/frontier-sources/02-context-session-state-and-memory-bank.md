@@ -5,7 +5,7 @@
   - `knowledge/google-advent-of-agents/raw-digests/s4-day01.md` (SHA-256: `48ffea7a00a2a590a38a8cb7cda67e12d324040698fc83ce0ae07291b2d77727`, `complete_source_read`)
   - `knowledge/google-advent-of-agents/raw-digests/s4-day03.md` (SHA-256: `48dd1221af7bbc8d4f83f8d8e28e21a416f24771e2827f524f621c99a3c6ce03`, `complete_source_read`)
   - `knowledge/google-advent-of-agents/seasons/season-1-index.md` (SHA-256: `1b3a8d1c6f9cbb1673461faf8c07089cc2e3ec9779758b82887e7078cc9859aa`, `complete_source_read`) — S1 Day 08 (Context as a Compiled View), S1 Day 09 (Undo/Time Travel), S1 Day 10 (Big Context ≠ Better Memory)
-  - `knowledge/google-advent-of-agents/seasons/season-2-index.md` (SHA-256: `3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011`, `complete_source_read`) — S2 Day 05 (GoodmemPlugin), S2 Day 15 (Agentic RAG with Vector Search 2.0)
+  - `knowledge/google-advent-of-agents/seasons/season-2-index.md` (SHA-256: `3ac762d2d324c5f40e185220bbfb20da3556a3d5a7ec301e78b062f92ee10011`, `complete_source_read`) — S2 Day 05 (GoodmemPlugin), S2 Day 15 (Agentic search-grounded reading with Vector Search 2.0)
   - `knowledge/google-advent-of-agents/seasons/season-3-index.md` (SHA-256: `5269ca6b29c64bc6be9ea95b82fcfe69628bef9e67b45c8f53f5f048674de437`, `complete_source_read`) — S3 Day 15 (Agent Memory: Stop Leaks Across Users, Teams & Regions)
 - **Fundamental Limit:** `information`
 
@@ -23,16 +23,16 @@ Across Seasons 1–4, Advent of Agents converges on a strict architectural separ
 ## 2. Three-Lens Synthesis
 
 ### Academia Signal
-Cognitive architectures for LLM agents distinguish working memory (bounded attention window), episodic logs, semantic stores, and procedural routines. Long-context evaluations consistently show attention dilution ("lost in the middle") when raw transcripts accumulate without selective compilation or structured state extraction.
+Cognitive architectures for AI text model agents distinguish working memory (bounded attention window), episodic logs, semantic stores, and procedural routines. Long-context evaluations consistently show attention dilution ("lost in the middle") when raw transcripts accumulate without selective compilation or structured state extraction.
 
 ### Industrial Lab Signal
-Google Cloud ADK and Gemini Enterprise operationalize this taxonomy in software: ADK separates `Session` transcripts from key-value `State` and cross-session `Memory Bank` (S4 Day 04), supports semantic plugins like `GoodmemPlugin` (S2 Day 05) and Agentic RAG via Vector Search 2.0 (S2 Day 15), and adds automated offline distillation via Dream Mode (S4 Day 01) and scheduled preference learning (S4 Day 03).
+Google Cloud ADK and Gemini Enterprise operationalize this taxonomy in software: ADK separates `Session` transcripts from key-value `State` and cross-session `Memory Bank` (S4 Day 04), supports semantic plugins like `GoodmemPlugin` (S2 Day 05) and agentic search-grounded reading via Vector Search 2.0 (S2 Day 15), and adds automated offline distillation via Dream Mode (S4 Day 01) and scheduled preference learning (S4 Day 03).
 
 ### Industry Production Signal
 In enterprise deployments, unsegmented memory creates two production failures: (1) stale or noisy conversation history corrupts active task decisions and inflates token latency, and (2) cross-user or cross-region memory retrieval violates tenant isolation and privacy rules (S3 Day 15, S4 Day 04 privacy audit).
 
 ## 3. Gap Diagnosis
-Labs and demos highlight seamless personalization (Dream Mode, persistent memory across desktop/mobile/CLI), while production security warns that every persisted memory record is a potential **cross-tenant leak vector** or **stale-preference trap**. Without explicit scope keys, IAM conditions, and clear boundaries between ephemeral scratchpad state and durable distilled memory, personalization degrades into data leakage and unpredictable drift.
+Labs and demos highlight automatic personalization (Dream Mode, persistent memory across desktop/mobile/CLI), while production security warns that every persisted memory record is a potential **cross-tenant leak vector** or **stale-preference trap**. Without explicit scope keys, IAM conditions, and clear boundaries between ephemeral scratchpad state and durable distilled memory, personalization degrades into data leakage and unpredictable drift.
 
 ## 4. Evidence Boundaries
 - Grounded in `raw-digests/s4-day04.md`, `raw-digests/s4-day01.md`, `raw-digests/s4-day03.md`, and the ingested Season 1–3 index summaries.

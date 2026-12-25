@@ -19,7 +19,7 @@ Curated first-principles knowledge pack for **Google Advent of Agents** (`https:
 | **4. ADK Parallel Graphs & Retry Caps** | S4 D04, S2 D10, S3 D28 | Parallel fan-out verification (unit + lint + browser + security), strict per-node retry caps | `waiting_or_movement` | `labs/lab04_adk_parallel_graph_retry_caps.py` |
 | **5. A2A Delegation & A2UI Schema Gate** | S1 D14–D15/D20, S2 D21/D28/D31 | A2A JSON-RPC task cards, extension sidecars, A2UI strict JSONL component-catalog gate | `information` | `labs/lab05_a2a_delegation_and_a2ui_schema_gate.py` |
 | **6. Code-Enforced Sandbox & Guardrails** | S4 D04, S1 D22, S3 D08/D10/D13–D14 | Air-gapped sandbox, synthetic data, code-enforced tool permissions, Model Armor, HITL | `boundary_constraint` | `labs/lab06_code_enforced_sandbox_vs_prompt_guard.py` |
-| **7. Three-Tier Evaluation Pyramid** | S4 D04, S2 D22, S3 D30 | Deterministic code/trajectory checks + evidence-grounded LLM judge + targeted human UX review | `incentive_or_proxy_gap` | `labs/lab07_three_tier_eval_pyramid_cost_recall.py` |
+| **7. Three-Tier Evaluation Pyramid** | S4 D04, S2 D22, S3 D30 | Deterministic code/trajectory checks + evidence-grounded model judge + targeted human UX review | `incentive_or_proxy_gap` | `labs/lab07_three_tier_eval_pyramid_cost_recall.py` |
 | **8. Software Factory Anti-Slop Gate** | S4 D04 (Factory), S3 D25–D26 | Immutable test cages, minimal-diff caps, spec-traceable PR proof bundles, kill-switches | `incentive_or_proxy_gap` | `labs/lab08_software_factory_slop_gate.py` |
 
 ## 3. Eight Deterministic Zero-GPU Python Verification Labs
@@ -40,7 +40,7 @@ python3 knowledge/google-advent-of-agents/labs/run_all_labs.py
 | `aoa_lab04` | ADK parallel fan-out cuts p50 verification latency from `28.1s` to `12.6s` (`2.23x` speedup); capping retries at `3` retains `94.5%` transient recovery and cuts runaway calls on deterministic failures by `75.0%`. |
 | `aoa_lab05` | A2A structured task cards + typed sidecars lift 3-hop multi-agent completion from `23.2%` to `100.0%` (`100.0%` vs. `74.6%` field preservation); the A2UI JSONL schema gate blocks `100.0%` of unsafe UI/script payloads (`34` -> `0`). |
 | `aoa_lab06` | Prompt-only guardrails leak `24.7%` of indirect prompt-injection attacks and Model Armor alone still leaks `5.3%`; code-enforced sandboxing + tool permission boundaries drive attack success to `0.0%` at `99.7%` benign utility. |
-| `aoa_lab07` | The 3-Tier Eval Pyramid reaches `96.3%` total defect recall (`84.4%` on subtle UX flaws) vs. `61.0%` (code-only) and `68.0%` (LLM-judge-only), while cutting evaluation cost by `88.2%` vs. full human review (`$317.73` vs. `$2700.00`). |
+| `aoa_lab07` | The 3-Tier Eval Pyramid reaches `96.3%` total defect recall (`84.4%` on subtle UX flaws) vs. `61.0%` (code-only) and `68.0%` (model-judge-only), while cutting evaluation cost by `88.2%` vs. full human review (`$317.73` vs. `$2700.00`). |
 | `aoa_lab08` | Combining an immutable test cage, minimal-diff cap, and proof-bundle check cuts factory slop/regression escape from `92.0%` (naive CI) to `0.9%`, catching `100.0%` of test-tampering PRs while preserving `100.0%` valid PR throughput. |
 
 ## 4. Investigation Radar (`analysis/survey/topics-to-investigate.md`)
@@ -57,8 +57,8 @@ Open research questions, production gaps, and follow-up engineering spikes surfa
   - Code-enforced air-gapped sandboxes, synthetic test fixtures, deterministic tool allowlists, and SPIFFE-scoped runtime boundaries (`lab06`).
   - Compiled 3-layer context (session transcript vs. KV state vs. tenant-scoped Memory Bank) and progressive-disclosure `SKILL.md` + WebMCP contracts (`lab02`, `lab03`).
   - ADK-style parallel fan-out verification graphs with strict per-node retry caps and spend circuit breakers (`lab04`).
-- **Plane 2 · Verification, Eval & TITO Trace Plane (`incentive_or_proxy_gap`)**:
-  - Three-Tier Evaluation Pyramid combining deterministic code/trajectory gates, evidence-grounded LLM-as-a-Judge scoring, and targeted human UX audits (`lab07`).
+- **Plane 2 · Verification, Eval & Exact-Token Trace Plane (`incentive_or_proxy_gap`)**:
+  - Three-Tier Evaluation Pyramid combining deterministic code/trajectory gates, evidence-grounded model-as-a-Judge scoring, and targeted human UX audits (`lab07`).
   - Immutable test cages, diff-bloat caps, and spec-traceable PR Proof Bundles for **ForgeProof** (`lab08`).
 - **Plane 3 · Self-Improving Flywheel (`feedback_or_delay` / `sample_support`)**:
   - Bounded read-edit-test-revise harness loops with structured failure traces and human escalation when retries stall (`lab01`).

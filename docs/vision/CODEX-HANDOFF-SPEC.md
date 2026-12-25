@@ -50,21 +50,21 @@ agent-os-platform/
 
 ### Phase 0 — Contracts, Database & Mock Inference Harness (Days 1–2)
 - Define Pydantic v2 schemas in `packages/core/` matching `SYSTEM-DESIGN-BACKEND.md` (`AgentRun`, `TITOTurn`, `CredentialPolicy`, `Skill`, `EvalRun`, `RLJob`).
-- Implement `MockPolicy` (zero API cost, deterministic token IDs & logprobs) so **100% of unit and integration tests run offline without GPUs or paid keys**.
+- Implement `MockPolicy` (zero API cost, deterministic token IDs and word-choice probabilities) so **100% of unit and integration tests run offline without GPUs or paid keys**.
 
 ### Phase 1 — Plane 1: Execution, Context Economics & Security (Days 3–6)
 - Build `prompt_compiler.py`: enforce byte-identical leading prefix (assert zero dynamic timestamps in header) + `maybe_compact_context` at `6,000` tokens preserving pinned rules and latest step verbatim.
 - Build `skill_registry.py`: discover `SKILL.md` folders, inject YAML `name`+`description` only, load body on `invoke_skill`.
 - Build `security_proxy.py` + `runtime_monitor.py`: zero raw secrets in sandbox; enforce deterministic JSON caps (e.g., `max_amount_cents: 5000`, read-only SQL AST check, immutable test-file lock) and emit `pause_approval` / `block`.
 
-### Phase 2 — Plane 2: TITO Store, Macro-MCC Eval & Distillation (Days 7–10)
+### Phase 2 — Plane 2: Exact-Token Store, Balanced Grader Evaluation & Distillation (Days 7–10)
 - Build `tito_store.py`: persist exact `prompt_token_ids`, `output_token_ids`, `sampling_logprobs`, `action_loss_mask`, and `extends_prev_turn`.
 - Build `macro_mcc.py`: exact terminal-exclusion `macro_mcc` formula with `insufficient_support` flags; verify rubber-stamp predictor scores `0.000`.
 - Build `distillation.py`: `Pass@k` curve tracker + PDR summary distiller + RTV tournament voting.
 
 ### Phase 3 — Plane 3: Fast & Slow Self-Improving Flywheel (Days 11–14)
 - Build `sequence_stitcher.py` (`extension_suffix`, `stitch_trajectory`) and `advantages.py` (`reinforce` vs. `grpo`).
-- Build `async_grpo_trainer.py` compatible with Tinker/SkyRL service interface (`forward_backward`, `optim_step`, `sample`), enforcing `max_staleness <= 4` and off-policy importance weighting (verified offline with `MockPolicy`).
+- Build `async_grpo_trainer.py` compatible with Tinker/SkyRL service interface (`forward_backward`, `optim_step`, `sample`), enforcing `max_staleness <= 4` and stale-run importance weighting (verified offline with `MockPolicy`).
 - Build `harness_optimizer.py`: proposer loop that edits `SKILL.md` and promotes changes **only** when held-out `macro_mcc` strictly improves without regressions.
 
 ### Phase 4 — API, Post-IDE Frontend & All 4 Vertical Products (Days 15–21)
@@ -106,7 +106,7 @@ The pilot scorecard measures agreement with the operator who saw the VaultOps fi
 |---|---|---|
 | 0 · Contracts and persistence | A tenant opens a session, launches a run, and reconnects to its persisted event stream. The mock emits exact byte-token trajectories. [API tests](../../tests/integration/test_api.py) | The contract suite checks public operations and fixture payloads. Hosted sampler identity and capture are tested at the transport boundary. [Policy tests](../../tests/unit/test_policy.py) |
 | 1 · Execution | A clarification pins task constraints. Compaction preserves the prefix, a selected skill discloses its body, and the credential proxy checks structured tool calls before execution. [Invariant tests](../../specs/acceptance/test_invariants.py) | The suite exercises repeated compaction, capability scope, retry semantics and denial. Measured provider cache hits, latency and token charges require deployment telemetry. |
-| 2 · Verification | Exact action tokens and observation masks feed training. Each product cage checks its own artifacts, and the evaluation board reports support and terminal-exclusion macro-MCC. [Plane tests](../../tests/unit/test_planes.py) | Search-budget and distillation tests exercise candidate selection. ForgeProof checks a locked regression and CiteDesk checks named spans and arithmetic in a fixed corpus. General code repair and open-domain citation quality need independent task sets. |
+| 2 · Verification | Exact action tokens and observation masks feed training. Each product cage checks its own artifacts, and the evaluation board reports support and terminal-exclusion balanced grader correlation. [Plane tests](../../tests/unit/test_planes.py) | Search-budget and distillation tests exercise candidate selection. ForgeProof checks a locked regression and CiteDesk checks named spans and arithmetic in a fixed corpus. General code repair and open-domain citation quality need independent task sets. |
 | 3 · Improvement | Verified runs feed held-out skill evaluation, masked learning and fresh grouped rollouts. The release workflow reserves separate cases, checks error counts and supports rollback and revocation. [Skill release](../../tests/integration/test_skill_release.py) · [Fresh rollouts](../../tests/integration/test_fresh_rollouts.py) · [Routing release](../../tests/integration/test_vaultops_releases.py) | The offline learner establishes the update mechanics. Actual specialization payback depends on a measured lift and tenant serving volume. |
 | 4 · Supervision and pilot | All four workspaces exercise the run, trace and proof flow. VaultOps also supports read-only reconciliation, decision history and a separate blinded comparison of two workflows. [Workspace checks](../../apps/web/e2e/workspaces.spec.ts) · [Blind comparison](../../apps/web/e2e/studies.spec.ts) | Desktop and mobile checks cover light and dark themes. The paired pilot report can support a purchase decision once a partner supplies real cases, baseline observations and measured time. |
 
