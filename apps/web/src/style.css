@@ -1,7 +1,70 @@
 @import "./signal-desk-ui/src/tokens.css";
 @import "./signal-desk-ui/src/base.css";
 @import "tailwindcss";
+
+/* Self-hosted Sense-to-Silicon editorial fonts (SIL OFL 1.1, zero external requests) */
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/guide/fonts/fraunces-latin-400-normal.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/guide/fonts/fraunces-latin-400-italic.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/guide/fonts/fraunces-latin-500-normal.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/guide/fonts/fraunces-latin-500-italic.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Inter Tight";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/guide/fonts/inter-tight-latin-400-normal.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Inter Tight";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/guide/fonts/inter-tight-latin-500-normal.woff2) format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/guide/fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/guide/fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2");
+}
+
 :root {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Inter Tight", system-ui, -apple-system, sans-serif;
+  --font-label: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
   font-family: var(--font-body);
   --bg: var(--page);
   --text: var(--ink);
@@ -11,6 +74,22 @@
   color: var(--text);
   background: var(--bg);
   color-scheme: light;
+}
+:root,
+:root[data-theme="research-light"] {
+  --page: #f4ede1;
+  --paper: #fbf8f2;
+  --sand: #ece4d5;
+  --line: #dccfba;
+  --ink: #211a16;
+  --muted: #54493f;
+  --espresso: #3a2e26;
+  --rust: #9b4019;
+  --rust-dark: #7a3112;
+  --bg: var(--page);
+  --text: var(--ink);
+  --sub: var(--muted);
+  --accent: var(--rust);
 }
 :root[data-theme="research-dark"] {
   color-scheme: dark;

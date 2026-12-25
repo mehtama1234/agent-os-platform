@@ -821,3 +821,54 @@ def test_adr294_insightful_headlines_zero_internal_numbers() -> None:
             if phrase in text:
                 ui_violations.append(f"{rel}: contains {phrase!r}")
     assert not ui_violations, "Internal numbering clichés found in core React UI pages:\n" + "\n".join(ui_violations)
+
+
+def test_adr295_s2s_markdown_landing_and_all_eight_exports() -> None:
+    """Permanent ADR-295 gate: Landing Page compiles from docs/LANDING-PAGE.md, style.css loads self-hosted S2S fonts, and all 8 flagship whitepapers/decks export in S2S style."""
+    import hashlib
+
+    landing_md = ROOT / "docs" / "LANDING-PAGE.md"
+    landing_json = ROOT / "apps" / "web" / "src" / "generated" / "landing-content.json"
+    assert landing_md.is_file(), "Missing canonical docs/LANDING-PAGE.md"
+    assert landing_json.is_file(), "Missing compiled apps/web/src/generated/landing-content.json"
+
+    expected_sha = hashlib.sha256(landing_md.read_text(encoding="utf-8").encode("utf-8")).hexdigest()[:16]
+    compiled = json.loads(landing_json.read_text(encoding="utf-8"))
+    assert compiled.get("source_sha256") == expected_sha, (
+        "apps/web/src/generated/landing-content.json is out of sync with docs/LANDING-PAGE.md; "
+        "run python3 scripts/build_landing_content.py"
+    )
+
+    style_css = (ROOT / "apps" / "web" / "src" / "style.css").read_text(encoding="utf-8")
+    for token in (
+        "fraunces-latin-400-normal.woff2",
+        "inter-tight-latin-400-normal.woff2",
+        "jetbrains-mono-latin-400-normal.woff2",
+        "#f4ede1",
+        "#fbf8f2",
+        "#9b4019",
+    ):
+        assert token in style_css, f"apps/web/src/style.css missing Sense-to-Silicon token: {token}"
+
+    landing_tsx = (ROOT / "apps" / "web" / "src" / "Landing.tsx").read_text(encoding="utf-8")
+    for banned in ("01 / REQUEST", "02 / SUPERVISE", "03 / VERIFY", "01 — 03", "01 — 05"):
+        assert banned not in landing_tsx, f"Landing.tsx still contains internal numbering cliché: {banned!r}"
+
+    exports_dir = ROOT / "apps" / "web" / "public" / "exports"
+    all_eight = (
+        "all-9-fields-whitepaper.html",
+        "agent-os-executive-whitepaper.html",
+        "cmu-11768-whitepaper.html",
+        "agent-os-state-of-field-startups-patents-deck.html",
+        "agent-os-investor-deck.html",
+        "agent-os-enterprise-deck.html",
+        "agent-os-executive-deck.html",
+        "cmu-11768-conference-deck.html",
+    )
+    for filename in all_eight:
+        path = exports_dir / filename
+        assert path.is_file(), f"Missing Sense-to-Silicon HTML export: {filename}"
+        html = path.read_text(encoding="utf-8")
+        for tok in ("Fraunces", "Inter Tight", "JetBrains Mono", "#f4ede1", "#fbf8f2", "#9b4019"):
+            assert tok in html, f"{filename} missing Sense-to-Silicon token: {tok}"
+

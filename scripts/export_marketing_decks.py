@@ -3149,6 +3149,64 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def build_executive_slides(md_path: Path) -> list[dict[str, Any]]:
+    """Parse docs/EXECUTIVE-DECK.md into Sense-to-Silicon slide dicts with handcrafted SVG visuals."""
+    raw = md_path.read_text(encoding="utf-8")
+    matches = list(_SLIDE_HEADER_RE.finditer(raw))
+    if not matches:
+        raise ValueError(f"No '## ...' slide sections found in {md_path}")
+
+    meta_by_index = [
+        ("Thesis", "Executive Summary", "0", "Unapproved live writes permitted", "governance_flow", "Why speed without proof fails: silent mistakes compound into live outages."),
+        ("Failure Modes", "Why Demos Break", "38% → 1.5%", "Hostile escape drop with isolation", "compounding_error_curve", "Why direct credentials fail: one bad step hits billing, code, or private data."),
+        ("Architecture", "Four-Layer Safety Core", "4 Layers", "Execution, checking, learning, isolation", "six_hard_limits", "Separating execution from verification stops one failure from cascading."),
+        ("Products", "Shared Safety Core", "4 Workspaces", "Finance, code, research, and audits", "buyer_wedges", "One safety core powers VaultOps, ForgeProof, CiteDesk, and ScottyStudio."),
+        ("Operations", "Predictable Load", "100%", "Per-tenant row isolation & rate caps", "enterprise_roi_bars", "Bounded pools and fair-share caps keep one noisy job from stalling everyone."),
+        ("Milestones", "Disproof & Rollout", "3 Gates", "Cloud vault, sandbox audit, partner trial", "pilot_timeline", "Read-only trials with independent grading precede any capped live writes."),
+    ]
+
+    slides: list[dict[str, Any]] = []
+    for idx, m in enumerate(matches):
+        title = m.group(2).strip()
+        start = m.end()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
+        block = raw[start:end].strip()
+
+        bullets: list[str] = []
+        paragraphs: list[str] = []
+        for line in block.splitlines():
+            s = line.strip()
+            if not s or s == "---":
+                continue
+            if s.startswith("- "):
+                bullets.append(s[2:].strip())
+            elif re.match(r"^\d+\.\s+", s):
+                bullets.append(re.sub(r"^\d+\.\s+", "", s))
+            else:
+                paragraphs.append(s)
+
+        act, kicker, stat_val, stat_lbl, svg_key, deep_why = meta_by_index[min(idx, len(meta_by_index) - 1)]
+        thesis = paragraphs[0] if paragraphs else title
+        if not bullets:
+            bullets = paragraphs[1:] or [thesis]
+
+        slides.append(
+            {
+                "act": act,
+                "kicker": kicker,
+                "title": title,
+                "thesis": thesis,
+                "bullets": bullets,
+                "deep_why": deep_why,
+                "stat_value": stat_val,
+                "stat_label": stat_lbl,
+                "visual_html": SVG_VISUAL_REGISTRY[svg_key](),
+                "notes": f"Source: docs/EXECUTIVE-DECK.md — {title}",
+            }
+        )
+    return slides
+
+
 def export_marketing_artifacts(
     whitepaper_md: Path = DEFAULT_WHITEPAPER_MD,
     out_dir: Path = DEFAULT_EXPORT_DIR,
@@ -3159,14 +3217,18 @@ def export_marketing_artifacts(
 
     investor_slides = build_investor_slides(investor_md)
     enterprise_slides = build_enterprise_slides(enterprise_md)
+    exec_deck_md = REPO_ROOT / "docs" / "EXECUTIVE-DECK.md"
+    exec_wp_md = REPO_ROOT / "docs" / "EXECUTIVE-WHITEPAPER.md"
+    exec_slides = build_executive_slides(exec_deck_md)
 
     investor_html = build_deck_html(
         badge_text="INVESTOR DECK",
         deck_title="Agent OS · Investor Pitch Deck",
-        deck_subtitle="From Prompts to Proof-Carrying Agent Systems: 12-slide investor briefing.",
+        deck_subtitle="From Fragile Chat Demos to Proof-Carrying Agent Systems.",
         footer_left="Agent OS Platform · Proof-Carrying Agent Systems",
         sibling_links=[
             ("Enterprise Deck", "agent-os-enterprise-deck.html"),
+            ("Executive Deck", "agent-os-executive-deck.html"),
             ("Whitepaper", "all-9-fields-whitepaper.html"),
         ],
         slides=investor_slides,
@@ -3175,13 +3237,27 @@ def export_marketing_artifacts(
     enterprise_html = build_deck_html(
         badge_text="ENTERPRISE",
         deck_title="Agent OS · Enterprise & Community Architecture Deck",
-        deck_subtitle="Deploying AI Agents Your Security & Engineering Teams Can Audit: 10-slide architecture briefing.",
+        deck_subtitle="Deploy AI Agents Your Security and Engineering Teams Can Audit End to End.",
         footer_left="Agent OS Platform · Security, Verification & Governance Architecture",
         sibling_links=[
             ("Investor Deck", "agent-os-investor-deck.html"),
+            ("Executive Deck", "agent-os-executive-deck.html"),
             ("Whitepaper", "all-9-fields-whitepaper.html"),
         ],
         slides=enterprise_slides,
+    )
+
+    exec_deck_html = build_deck_html(
+        badge_text="EXECUTIVE BRIEFING",
+        deck_title="Agent OS · Executive Briefing Deck",
+        deck_subtitle="Why Automated Assistants Need Hard Limits, Independent Proof, and Human Sign-Off.",
+        footer_left="Agent OS Platform · Executive Briefing",
+        sibling_links=[
+            ("Executive Whitepaper", "agent-os-executive-whitepaper.html"),
+            ("Investor Deck", "agent-os-investor-deck.html"),
+            ("Enterprise Deck", "agent-os-enterprise-deck.html"),
+        ],
+        slides=exec_slides,
     )
 
     if whitepaper_md.exists():
@@ -3192,18 +3268,28 @@ def export_marketing_artifacts(
         source_label = "built-in fallback (docs/ALL-9-FIELDS-WHITEPAPER.md not present)"
 
     whitepaper_html = build_whitepaper_html(wp_md_text, source_label=source_label)
+    exec_wp_html = build_whitepaper_html(
+        exec_wp_md.read_text(encoding="utf-8"),
+        source_label=str(exec_wp_md.relative_to(REPO_ROOT)),
+    )
 
     investor_path = out_dir / "agent-os-investor-deck.html"
     enterprise_path = out_dir / "agent-os-enterprise-deck.html"
     whitepaper_path = out_dir / "all-9-fields-whitepaper.html"
+    exec_deck_path = out_dir / "agent-os-executive-deck.html"
+    exec_wp_path = out_dir / "agent-os-executive-whitepaper.html"
 
     investor_bytes = investor_html.encode("utf-8")
     enterprise_bytes = enterprise_html.encode("utf-8")
     whitepaper_bytes = whitepaper_html.encode("utf-8")
+    exec_deck_bytes = exec_deck_html.encode("utf-8")
+    exec_wp_bytes = exec_wp_html.encode("utf-8")
 
     investor_path.write_bytes(investor_bytes)
     enterprise_path.write_bytes(enterprise_bytes)
     whitepaper_path.write_bytes(whitepaper_bytes)
+    exec_deck_path.write_bytes(exec_deck_bytes)
+    exec_wp_path.write_bytes(exec_wp_bytes)
 
     return {
         "investor_deck": {
@@ -3220,18 +3306,31 @@ def export_marketing_artifacts(
             "slides": len(enterprise_slides),
             "source": str(enterprise_md.relative_to(REPO_ROOT)) if enterprise_md.is_relative_to(REPO_ROOT) else str(enterprise_md),
         },
+        "executive_deck": {
+            "path": str(exec_deck_path),
+            "bytes": len(exec_deck_bytes),
+            "sha256": sha256_bytes(exec_deck_bytes),
+            "slides": len(exec_slides),
+            "source": str(exec_deck_md.relative_to(REPO_ROOT)),
+        },
         "whitepaper": {
             "path": str(whitepaper_path),
             "bytes": len(whitepaper_bytes),
             "sha256": sha256_bytes(whitepaper_bytes),
             "source": source_label,
         },
+        "executive_whitepaper": {
+            "path": str(exec_wp_path),
+            "bytes": len(exec_wp_bytes),
+            "sha256": sha256_bytes(exec_wp_bytes),
+            "source": str(exec_wp_md.relative_to(REPO_ROOT)),
+        },
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Export standalone Coffee-Cream Investor Deck, Enterprise Deck, and All-9-Fields Whitepaper."
+        description="Export standalone Sense-to-Silicon Investor Deck, Enterprise Deck, Executive Deck, Executive Whitepaper, and AI Agents Whitepaper."
     )
     parser.add_argument("--whitepaper-md", type=Path, default=DEFAULT_WHITEPAPER_MD)
     parser.add_argument("--investor-md", type=Path, default=DEFAULT_INVESTOR_DECK_MD)
