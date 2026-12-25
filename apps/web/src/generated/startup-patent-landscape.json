@@ -1,0 +1,395 @@
+{
+  "schema_version": "1.0.0",
+  "title": "AI Agents 2026–2030: Research SOTA, Startup Landscape, Patent Terrain & Whitespace",
+  "generated_date": "2026-12-24",
+  "evidence_note": "Grounded in verified 2025–2026 public company disclosures, USPTO published patent filings, and repository-local zero-GPU lab measurements.",
+  "uspto_genai_trend": [
+    { "period": "2023", "applications": 939, "llm_title_count": 7 },
+    { "period": "2024", "applications": 1141, "llm_title_count": 112 },
+    { "period": "2025", "applications": 2754, "llm_title_count": 601 },
+    { "period": "Jan–Oct 2026", "applications": 4187, "llm_title_count": 780 }
+  ],
+  "top_llm_filers_2026": [
+    { "assignee": "SAP", "count": 35 },
+    { "assignee": "Google", "count": 35 },
+    { "assignee": "IBM", "count": 33 }
+  ],
+  "notable_patent_clusters": [
+    {
+      "patent_id": "US12412138B1",
+      "title": "Agentic orchestration",
+      "focus": "UiPath patent for routing AI agents, fixed software scripts, and human approvals inside modeled business workflows.",
+      "crowding": "High",
+      "open_whitespace": "Proof-carrying execution receipts and outside-the-model policy walls that block unsafe actions before execution."
+    },
+    {
+      "patent_id": "US12450494B1",
+      "title": "Validating autonomous artificial intelligence (AI) agents using generative AI",
+      "focus": "Citibank patent using a second AI model to check proposed agent actions against written rules before execution.",
+      "crowding": "High",
+      "open_whitespace": "Deterministic rule engines and cryptographic approval proofs that do not rely on another guessing model."
+    },
+    {
+      "patent_id": "US20260017525A1",
+      "title": "Validating autonomous artificial intelligence (AI) agents using generative AI",
+      "focus": "Citibank application pairing one model to propose actions, a second to spot rule gaps, and a third to edit actions.",
+      "crowding": "High",
+      "open_whitespace": "Hard tool-gateway enforcement with signed action budgets and automatic rollback when a check fails."
+    },
+    {
+      "patent_id": "US12111859B2",
+      "title": "Enterprise generative artificial intelligence architecture",
+      "focus": "C3.AI patent for a central coordinator splitting requests across specialized agents over company records.",
+      "crowding": "High",
+      "open_whitespace": "Versioned memory conflict tracking and verifiable provenance showing which record replaced an older fact."
+    },
+    {
+      "patent_id": "US12346713B1",
+      "title": "Unified artificial intelligence agent, robotic process automation robot, and agentic orchestration process development applications",
+      "focus": "UiPath patent for a shared builder combining AI agents, fixed scripts, tool links, and saved human escalation fixes.",
+      "crowding": "High",
+      "open_whitespace": "Exact replayable execution sandboxes that verify saved fixes across software updates before reuse."
+    },
+    {
+      "patent_id": "US20250165890A1",
+      "title": "Automated software development workflows",
+      "focus": "Twilio application linking a memory manager, planner, engineer, and critic agent to a code repository.",
+      "crowding": "Medium",
+      "open_whitespace": "Exact token-level training-serving parity and deterministic verification gates tied to code merge receipts."
+    }
+  ],
+  "categories": [
+    {
+      "id": "cat-01-context-memory",
+      "number": "01",
+      "name": "Context & Long-Term Memory",
+      "hard_limit": "Missing Facts",
+      "crowding_score": 4,
+      "whitespace_score": 4,
+      "problem_solved": "AI models start every session blank and forget older facts once conversation history grows past active memory.",
+      "sota_tech_today": "Systems keep recent tool logs intact, hide older clutter behind pointers, and query external fact timelines.",
+      "startups": [
+        {
+          "name": "Letta",
+          "unique_value_prop": "Lets agents edit their own long-term memory blocks across sessions with explicit read and write tools."
+        },
+        {
+          "name": "Mem0",
+          "unique_value_prop": "Extracts and updates user and session facts automatically through a simple developer memory layer."
+        },
+        {
+          "name": "Zep / Graphiti",
+          "unique_value_prop": "Stores facts in a time-stamped knowledge graph that tracks when a newer fact replaces an older one."
+        },
+        {
+          "name": "Sentra",
+          "unique_value_prop": "Builds organizational memory across meetings, chats, and code so teams share current decisions."
+        }
+      ],
+      "where_startups_fail": "Most tools blend conflicting facts into one summary and rarely enforce strict access rules per user or tenant.",
+      "whitespace_opportunity": "Conflict-aware enterprise memory with signed provenance, instant fact revocation, and tenant-level access proof.",
+      "patent_density": "Medium",
+      "patent_whitespace": "Deterministic conflict-resolution graphs and cryptographic provenance tags attached to every retrieved memory item."
+    },
+    {
+      "id": "cat-02-sandboxes-isolation",
+      "number": "02",
+      "name": "Sandboxes & Tool Isolation",
+      "hard_limit": "Hard Walls",
+      "crowding_score": 3,
+      "whitespace_score": 4,
+      "problem_solved": "Agents that run code or shell commands can delete data, leak secrets, or break host machines without hard isolation.",
+      "sota_tech_today": "Micro-virtual machines boot in under a second, pause on idle, and snapshot disk state for repeatable runs.",
+      "startups": [
+        {
+          "name": "E2B",
+          "unique_value_prop": "Provides fast cloud micro-virtual machines built specifically for AI code execution and browser sessions."
+        },
+        {
+          "name": "Daytona",
+          "unique_value_prop": "Spins up standardized, stateful developer workspaces with rapid creation times for coding agents."
+        },
+        {
+          "name": "Modal",
+          "unique_value_prop": "Runs serverless containers and isolated sandboxes at high concurrency with fast cold starts."
+        },
+        {
+          "name": "Runloop",
+          "unique_value_prop": "Delivers repeatable cloud development boxes paired with snapshotting and automated agent evaluation runs."
+        }
+      ],
+      "where_startups_fail": "Sandboxes isolate compute well, yet outbound network rules, credential scoping, and side-effect rollback remain bolted on.",
+      "whitespace_opportunity": "Capability-scoped sandboxes that issue single-use credentials, inspect outbound calls, and roll back failed external writes.",
+      "patent_density": "Low",
+      "patent_whitespace": "Transactional side-effect undo logs and hardware-enforced per-tool network egress leases for autonomous agents."
+    },
+    {
+      "id": "cat-03-multi-agent-orchestration",
+      "number": "03",
+      "name": "Multi-Agent Orchestration",
+      "hard_limit": "Delayed Feedback",
+      "crowding_score": 5,
+      "whitespace_score": 3,
+      "problem_solved": "Long multi-step agent runs crash, loop forever, or lose progress when one tool call times out or fails.",
+      "sota_tech_today": "Durable workflow graphs save state after every step, retry failed calls safely, and pause cleanly for human sign-off.",
+      "startups": [
+        {
+          "name": "LangGraph",
+          "unique_value_prop": "Models agent loops as stateful graphs with checkpoints, human pauses, and step-by-step replay."
+        },
+        {
+          "name": "CrewAI",
+          "unique_value_prop": "Organizes multi-agent workflows around clear team roles, task handoffs, and structured outputs."
+        },
+        {
+          "name": "Temporal",
+          "unique_value_prop": "Provides durable workflow execution that survives server crashes, network drops, and long human waits."
+        },
+        {
+          "name": "Google ADK",
+          "unique_value_prop": "Offers a code-first toolkit for building, testing, and deploying coordinated multi-agent hierarchies."
+        }
+      ],
+      "where_startups_fail": "Multi-agent chatter multiplies costs and hides which step caused a failure when several agents edit shared state.",
+      "whitespace_opportunity": "Budget-bounded execution controllers that cap spend, isolate shared state writes, and halt runaway loops automatically.",
+      "patent_density": "High",
+      "patent_whitespace": "Deterministic conflict-free state merging across concurrent agents with hard per-task cost and step circuit breakers."
+    },
+    {
+      "id": "cat-04-evals-observability",
+      "number": "04",
+      "name": "Evals, Verification & Observability",
+      "hard_limit": "Broken Incentives",
+      "crowding_score": 4,
+      "whitespace_score": 5,
+      "problem_solved": "Teams cannot tell whether a prompt or model change fixed a bug or quietly broke ten other workflows.",
+      "sota_tech_today": "Trace collectors record every tool call and latency spike, while automated test suites score outputs before release.",
+      "startups": [
+        {
+          "name": "Braintrust",
+          "unique_value_prop": "Combines offline evaluation suites, prompt playgrounds, and live trace scoring in one release workflow."
+        },
+        {
+          "name": "Langfuse",
+          "unique_value_prop": "Provides open-source tracing, cost tracking, prompt versioning, and evaluation pipelines for agent runs."
+        },
+        {
+          "name": "Arize",
+          "unique_value_prop": "Monitors production agent traces to detect drift, failure clusters, and broken tool calls at scale."
+        },
+        {
+          "name": "Promptfoo",
+          "unique_value_prop": "Runs fast local command-line evaluations and automated security red-teaming inside software build pipelines."
+        }
+      ],
+      "where_startups_fail": "Most suites rely on another AI model to grade outputs, which misses silent policy breaks and shifts over time.",
+      "whitespace_opportunity": "Executable verification suites that test real tool outcomes in replayable sandboxes and emit signed release certificates.",
+      "patent_density": "Medium",
+      "patent_whitespace": "Deterministic behavioral replay harnesses that turn production incidents into permanent, zero-flake regression tests."
+    },
+    {
+      "id": "cat-05-coding-task-agents",
+      "number": "05",
+      "name": "Coding & Autonomous Task Agents",
+      "hard_limit": "Delayed Feedback",
+      "crowding_score": 5,
+      "whitespace_score": 3,
+      "problem_solved": "Software teams spend most of their week on routine bug fixes, migrations, test writing, and multi-file edits.",
+      "sota_tech_today": "Background coding agents clone repositories into cloud sandboxes, edit files, run test suites, and open pull requests.",
+      "startups": [
+        {
+          "name": "Cursor",
+          "unique_value_prop": "Pairs an AI-native code editor with fast codebase indexing and background agents for multi-file changes."
+        },
+        {
+          "name": "Cognition (Devin)",
+          "unique_value_prop": "Runs an autonomous software engineer inside its own shell, editor, and browser to ship full tickets."
+        },
+        {
+          "name": "Poolside",
+          "unique_value_prop": "Trains specialized coding models directly from real software execution feedback inside private enterprise environments."
+        },
+        {
+          "name": "Factory",
+          "unique_value_prop": "Deploys specialized software engineering agents across issue trackers, repositories, and deployment pipelines."
+        }
+      ],
+      "where_startups_fail": "Agents generate large diffs fast, yet they struggle with unwritten architecture rules and overwhelm human code reviewers.",
+      "whitespace_opportunity": "Specification-first coding agents that prove every change passes architecture rules, security checks, and minimal diff budgets.",
+      "patent_density": "High",
+      "patent_whitespace": "Machine-checkable change contracts that link every generated code diff to verified runtime invariants."
+    },
+    {
+      "id": "cat-06-agent-training-infra",
+      "number": "06",
+      "name": "Agent Training & Post-Training Infra",
+      "hard_limit": "Sparse Evidence",
+      "crowding_score": 2,
+      "whitespace_score": 5,
+      "problem_solved": "General models fail on specialized multi-step tools unless trained directly on real task outcomes and verifiable rewards.",
+      "sota_tech_today": "Post-training platforms run thousands of simulated tool episodes and reward models only when final checks pass.",
+      "startups": [
+        {
+          "name": "Prime Intellect",
+          "unique_value_prop": "Coordinates distributed compute and open verifiable training environments for multi-step agent post-training."
+        },
+        {
+          "name": "Thinking Machines (Tinker)",
+          "unique_value_prop": "Exposes a clean low-level training interface so teams fine-tune large models without managing cluster hardware."
+        },
+        {
+          "name": "OpenPipe",
+          "unique_value_prop": "Captures live agent request logs and turns successful production traces into smaller, faster fine-tuned models."
+        },
+        {
+          "name": "SkyRL",
+          "unique_value_prop": "Provides modular open-source reinforcement training infrastructure designed for long-horizon tool-using agents."
+        }
+      ],
+      "where_startups_fail": "Small text-format mismatches between training and serving engines silently corrupt learning and stall model gains.",
+      "whitespace_opportunity": "Turnkey environment factories that match training and serving engines exactly and turn company workflows into verified curricula.",
+      "patent_density": "Low",
+      "patent_whitespace": "Exact training-to-serving numeric parity protocols and automated reward-hacking detectors for multi-turn environments."
+    },
+    {
+      "id": "cat-07-hitl-code-ops-review",
+      "number": "07",
+      "name": "Human-in-the-Loop Code & Ops Review",
+      "hard_limit": "Waiting & Movement",
+      "crowding_score": 4,
+      "whitespace_score": 4,
+      "problem_solved": "Autonomous agents now produce code and operational changes faster than senior engineers can safely inspect and approve.",
+      "sota_tech_today": "Review tools stack small diffs, map full repository dependencies, and flag bugs before a human opens the pull request.",
+      "startups": [
+        {
+          "name": "Graphite",
+          "unique_value_prop": "Breaks large changes into stacked pull requests with automated merge queues and AI-assisted review checks."
+        },
+        {
+          "name": "CodeRabbit",
+          "unique_value_prop": "Posts line-by-line automated code reviews, summaries, and one-click fixes directly inside pull requests."
+        },
+        {
+          "name": "Greptile",
+          "unique_value_prop": "Indexes full codebase graphs so automated reviews catch cross-file bugs and architectural mismatches."
+        },
+        {
+          "name": "Qodo",
+          "unique_value_prop": "Generates targeted test suites and code integrity checks alongside pull request reviews."
+        }
+      ],
+      "where_startups_fail": "Noisy review comments create alert fatigue, and few tools separate low-risk auto-merges from high-risk human decisions.",
+      "whitespace_opportunity": "Risk-tiered approval routers that auto-verify safe edits and present concise evidence packets for high-impact human sign-off.",
+      "patent_density": "Medium",
+      "patent_whitespace": "Blast-radius scoring engines that route agent changes dynamically by live production impact and rollback cost."
+    },
+    {
+      "id": "cat-08-model-serving-routing",
+      "number": "08",
+      "name": "Model Serving & Cost Routing",
+      "hard_limit": "Waiting & Movement",
+      "crowding_score": 4,
+      "whitespace_score": 4,
+      "problem_solved": "Multi-turn agents re-read long histories on every step, causing serving latency and monthly compute bills to explode.",
+      "sota_tech_today": "Serving engines reuse saved prompt prefixes across turns, batch active requests tightly, and route easy steps to smaller models.",
+      "startups": [
+        {
+          "name": "vLLM",
+          "unique_value_prop": "Drives high-throughput open-source model serving with paged memory management and prefix reuse."
+        },
+        {
+          "name": "SGLang",
+          "unique_value_prop": "Speeds up structured multi-turn agent loops through tree-based prefix reuse and constrained output decoding."
+        },
+        {
+          "name": "Fireworks AI",
+          "unique_value_prop": "Runs low-latency hosted inference tuned for fast tool calling, structured outputs, and high concurrency."
+        },
+        {
+          "name": "Together AI",
+          "unique_value_prop": "Combines high-speed open-model hosting with dedicated clusters and custom fine-tuning infrastructure."
+        }
+      ],
+      "where_startups_fail": "Agent frameworks frequently break prefix reuse by accident, and routers lack live quality proof when downgrading models.",
+      "whitespace_opportunity": "Agent-aware serving gateways that enforce prefix stability automatically and route turns using verified task-difficulty signals.",
+      "patent_density": "High",
+      "patent_whitespace": "Cross-node prefix-pinned session schedulers paired with deterministic prompt-stability compilers."
+    },
+    {
+      "id": "cat-09-security-trust-governance",
+      "number": "09",
+      "name": "Agent Security, Trust & Governance",
+      "hard_limit": "Hard Walls",
+      "crowding_score": 4,
+      "whitespace_score": 5,
+      "problem_solved": "Untrusted web text or emails can trick an agent into leaking private data or running unauthorized financial actions.",
+      "sota_tech_today": "Security gateways scan prompts for hidden attacks, block sensitive data leaks, and log every model interaction for audits.",
+      "startups": [
+        {
+          "name": "Lakera",
+          "unique_value_prop": "Detects prompt injection attacks and unsafe inputs in real time through a low-latency security firewall."
+        },
+        {
+          "name": "Protect AI",
+          "unique_value_prop": "Scans AI models, software supply chains, and runtime pipelines to block vulnerabilities before deployment."
+        },
+        {
+          "name": "Patronus AI",
+          "unique_value_prop": "Automates safety auditing, hallucination detection, and regulatory compliance checks for enterprise AI systems."
+        },
+        {
+          "name": "CalypsoAI",
+          "unique_value_prop": "Enforces centralized enterprise security policies, model firewalls, and audit logs across every deployed AI tool."
+        }
+      ],
+      "where_startups_fail": "Text classifiers can still be tricked by clever wording because security checks sit inside probabilistic text layers.",
+      "whitespace_opportunity": "Outside-the-model policy walls that enforce hard tool permissions, human quorum approvals, and tamper-evident audit receipts.",
+      "patent_density": "High",
+      "patent_whitespace": "Cryptographically signed action-authorization tokens enforced at the tool boundary independent of model weights."
+    }
+  ],
+  "open_whitespace_bets": [
+    {
+      "id": "bet-01",
+      "title": "Proof-Carrying Agent Action Gateway",
+      "why_open": "Most security tools filter chat text with another guessing model instead of enforcing hard rules at the tool boundary.",
+      "who_pays": "Banks, healthcare networks, and regulated enterprises moving agents from read-only drafts to live system writes.",
+      "defensible_ip": "Outside-the-model policy compilation, cryptographically signed action receipts, and deterministic pre-execution verification."
+    },
+    {
+      "id": "bet-02",
+      "title": "Conflict-Aware Enterprise Memory Ledger",
+      "why_open": "Current memory stores summarize away exact numbers, keep stale facts alive, and lack tenant-scoped revocation proofs.",
+      "who_pays": "Legal, finance, and engineering organizations running multi-week agents across shared company knowledge.",
+      "defensible_ip": "Versioned fact replacement graphs, explicit conflict-resolution protocols, and provable memory erasure across caches."
+    },
+    {
+      "id": "bet-03",
+      "title": "Transactional Tool Sandboxes with Instant Undo",
+      "why_open": "Compute sandboxes isolate code execution well, but external API writes and database edits still lack safe rollback.",
+      "who_pays": "Operations, DevOps, and customer-support platform teams granting autonomous agents write access to production tools.",
+      "defensible_ip": "Compensating-action transaction logs, single-use scoped credential leases, and automated side-effect staging proxies."
+    },
+    {
+      "id": "bet-04",
+      "title": "Exact Training-to-Serving Environment Factory",
+      "why_open": "Post-training platforms still suffer silent drift between training runners and live serving stacks on long multi-turn tools.",
+      "who_pays": "Vertical AI startups and enterprise AI labs turning proprietary operational logs into specialized low-cost agent models.",
+      "defensible_ip": "Zero-drift training-serving parity harnesses and automated reward-gaming detectors over replayable tool environments."
+    },
+    {
+      "id": "bet-05",
+      "title": "Prefix-Stable Serving & Verified Cost Router",
+      "why_open": "Multi-turn agents burn budgets by accidentally breaking saved prompt prefixes and routing trivial steps to expensive models.",
+      "who_pays": "High-volume coding, research, and support agent vendors spending millions per year on repeated prompt reading.",
+      "defensible_ip": "Automated prompt-prefix compilers, session-pinned serving schedulers, and quality-verified dynamic model routing."
+    },
+    {
+      "id": "bet-06",
+      "title": "Risk-Tiered Autonomous Merge & Ops Control Plane",
+      "why_open": "Agents already outpace human reviewers, yet teams lack a trusted way to auto-approve safe changes and escalate risky ones.",
+      "who_pays": "Software engineering leaders and site reliability teams managing hundreds of daily agent-generated pull requests.",
+      "defensible_ip": "Live blast-radius impact analyzers, machine-checkable diff contracts, and evidence-backed human approval routing."
+    }
+  ]
+}

@@ -249,6 +249,15 @@ const DISTRIBUTABLE_EXPORTS: ReadonlyArray<DistributableExportItem> = [
     summary: "Printable course monograph with four-plane plates, evidence charts, and durable laws.",
     tagKind: "illustrative",
   },
+  {
+    id: "state-of-field-startups-patents-deck",
+    category: "Deck",
+    title: "18-Slide State-of-Field, Startups & Patents Keynote Deck",
+    href: "/exports/agent-os-state-of-field-startups-patents-deck.html",
+    summary:
+      "2026–2030 state of the field covering 9 categories, 36 startups, USPTO patent surge, and 6 open whitespace bets.",
+    tagKind: "public",
+  },
 ];
 
 function DistributableStudioStrip({ idPrefix }: { idPrefix: string }) {
@@ -280,7 +289,7 @@ function DistributableStudioStrip({ idPrefix }: { idPrefix: string }) {
           <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 700, color: "var(--ink, #2A211C)" }}>
             Distributable Decks &amp; Whitepapers (Print / Save as PDF)
           </h3>
-          <StatusTag kind="public">5 Offline HTML Editions</StatusTag>
+          <StatusTag kind="public">{DISTRIBUTABLE_EXPORTS.length} Offline HTML Editions</StatusTag>
         </div>
         <span style={{ fontSize: 12, color: "var(--muted, #5A4D44)" }}>
           Opens standalone Coffee-Cream pages — press Ctrl/Cmd+P to save as PDF

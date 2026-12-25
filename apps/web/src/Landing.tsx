@@ -219,6 +219,16 @@ const pressKitItems = [
     href: "/exports/cmu-11768-conference-deck.html",
     cta: "Open Technical Deck",
   },
+  {
+    mark: "P",
+    category: "State-of-Field Deck · 18 Slides",
+    title: "18-Slide State-of-Field, Startups & Patents Deck",
+    headline: "9 startup categories, 4,187 USPTO filings, and 6 open whitespace bets.",
+    description:
+      "Offline coffee-cream keynote mapping 36 verified startups, 2023–2026 patent crowding, and defensible 2026–2030 systems opportunities.",
+    href: "/exports/agent-os-state-of-field-startups-patents-deck.html",
+    cta: "Open State-of-Field & Patents Deck",
+  },
 ];
 
 const deploymentTiers = [
@@ -575,6 +585,7 @@ export function LandingPage() {
           <div className="start-here-links">
             <a className="button-link" href="/library?tab=whitepaper">Read the Plain-English Whitepaper →</a>
             <a className="text-link" href="/library?tab=deck">View the 16-Slide Conference Deck →</a>
+            <a className="text-link" href="/library?tab=landscape">Explore Startups, Patents &amp; Whitespace →</a>
           </div>
         </section>
         <section className="product-section" id="products" aria-labelledby="products-title">
@@ -621,7 +632,7 @@ export function LandingPage() {
               <p className="eyebrow">Distributable investor &amp; enterprise press kit</p>
               <h2 id="press-kit-title">Coffee-cream offline decks and whitepapers.</h2>
             </div>
-            <span>01 — 04</span>
+            <span>01 — 05</span>
           </div>
           <div className="product-grid">
             {pressKitItems.map((item) => (
