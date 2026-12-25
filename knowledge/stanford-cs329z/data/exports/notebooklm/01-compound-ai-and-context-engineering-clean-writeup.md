@@ -14,7 +14,7 @@ A small desk can only hold so many open pages before clutter hides the one fact 
 4. **Simple picture:** A mechanic repairing an engine keeps only the current wiring diagram and active wrench on the bench while filing old inspection sheets in a binder, instead of piling ten years of repair manuals on top of the hood.
 5. **What would disprove it:** Feed a model 100 noisy historical tool logs alongside one buried requirement in the middle of the prompt and compare its accuracy and decode latency against a pruned prompt keeping only the stable goal and active evidence; if full raw history matches or beats curated context in both accuracy and latency across long horizons, the explanation is false.
 
-## 3. Analogy & Where It Breaks
+## 3. Where a Simple Mental Model Stops Working
 - **Familiar example:** Cooking a multi-course dinner using one small counter: if you leave every dirty bowl, empty wrapper, and old recipe page on the counter, you misread measurements and knock over ingredients; clearing finished scraps into the sink while keeping the active recipe pinned on a stand prevents mistakes.
 - **Where it breaks:** Clearing a kitchen counter permanently removes physical scraps from sight, whereas an agent's persistent event log keeps every raw event on disk for auditing or later retrieval, and changing the first line of a recipe on a stand does not force a human cook to re-read every word from scratch the way a prefix edit invalidates a GPU KV cache.
 

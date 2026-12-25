@@ -6,7 +6,7 @@
   - `1706.03762` — Vaswani et al., *Attention Is All You Need* (Abstract SHA-256 `062c384a940b00416e76c513973d595aeb1fbc6e0e09a433c18fddc5bdf529eb`)
   - `2006.16236` — Katharopoulos et al., *Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention* (Abstract SHA-256 `d3138d1a8695ab6225227336211ea6f997c0531628f460d08cc60e7d5e41cdcf`)
   - `2407.16741` — Wang et al., *OpenHands: An Open Platform for AI Software Developers as Generalist Agents* (Abstract SHA-256 `cb94bd5d52d4abf7ff8511a64ac49d4699c795baa0446cd47e2b79616cc10408`)
-  - `2310.08560` — Packer et al., *MemGPT: Towards LLMs as Operating Systems* (Abstract SHA-256 `7e9ea28f6bffe59d3373a8da20d6a3d065feda8656f59f0f55daeb09ad23bc2e`)
+  - `2310.08560` — Packer et al., `MemGPT: Towards LLMs as Operating Systems` (Abstract SHA-256 `7e9ea28f6bffe59d3373a8da20d6a3d065feda8656f59f0f55daeb09ad23bc2e`)
 - **Fundamental Limit:** `information`
 - **Inspection Scope:** `selected_sections_read`
 
@@ -14,17 +14,17 @@
 
 ## 1. From Monolithic Models to Compound AI Systems
 
-CS329Z opens by framing modern agent engineering as the intersection of **modeling** (pretraining, post-training, prompting, evaluation) and **systems engineering** (tools, APIs, environments, infrastructure) (`lecture01.md` Slide 5). Rather than treating a single forward pass of a Large Language Model (LLM) as the entire application, frontier systems are **compound AI systems** (Zaharia et al., BAIR 2024; `lecture01.md` Slide 56): an LLM coupled with deterministic software components such as retrievers, code interpreters, verifiers, and state stores.
+CS329Z opens by framing modern agent engineering as the intersection of **modeling** (pretraining, post-training, prompting, evaluation) and **systems engineering** (tools, APIs, environments, infrastructure) (`lecture01.md` Slide 5). Rather than treating a single forward pass of an AI text model as the entire application, frontier systems are **compound AI systems** (Zaharia et al., BAIR 2024; `lecture01.md` Slide 56): an AI text model coupled with deterministic software components such as retrievers, code interpreters, verifiers, and state stores.
 
 ### 1.1 The Agency Spectrum: Workflows vs. Agents
 A central design boundary in CS329Z (`lecture01.md` Slide 56; `lecture06.md` Slides 9–12) is **who owns control flow**:
 - **Workflows:** Program code fixes the sequence of steps, branches, and loops (e.g., Agentless, AlphaCode 2 generating up to 1 million candidate programs then filtering and scoring them). Workflows are reproducible, predictable, and best for tasks with repeatable structure.
-- **Agents:** The LLM dynamically chooses the next step based on environment observations (e.g., SWE-agent, coding agents, customer-support investigators). Agents handle open-ended exploration but introduce compounding errors and non-determinism.
+- **Agents:** The AI text model dynamically chooses the next step based on environment observations (e.g., SWE-agent, coding agents, customer-support investigators). Agents handle open-ended exploration but introduce compounding errors and non-determinism.
 
 Lecture 6 (`lecture06.md` Slides 14–25) maps Anthropic's five canonical workflow patterns—**Prompt Chaining**, **Routing**, **Parallelization** (sectioning and voting), **Orchestrator-Workers**, and **Evaluator-Optimizer**—and shows how real systems like STORM (`arxiv:2402.14207`) compose these primitives rather than defaulting to unconstrained agent loops.
 
 ### 1.2 Interleaving Reasoning and Acting (ReAct)
-When an LLM reasons purely in its own text (Chain-of-Thought), early factual errors propagate unchecked (`lecture01.md` Slides 35–37). **ReAct** (`2210.03629`) interleaves internal reasoning traces (`Think[...]`) with external environment actions (`Act:`) and observations (`Obs:`).
+When an AI text model reasons purely in its own text (Chain-of-Thought), early factual errors propagate unchecked (`lecture01.md` Slides 35–37). **ReAct** (`2210.03629`) interleaves internal reasoning traces (`Think[...]`) with external environment actions (`Act:`) and observations (`Obs:`).
 - On HotpotQA and FEVER, querying a Wikipedia API mid-trajectory grounds intermediate claims and cuts hallucination.
 - On interactive benchmarks (ALFWorld and WebShop), ReAct beats imitation and reinforcement learning baselines by **+34%** and **+10%** absolute success rate with only 1–2 in-context examples.
 
@@ -34,9 +34,9 @@ When an LLM reasons purely in its own text (Chain-of-Thought), early factual err
 
 A common engineering misconception is that larger advertised context windows eliminate the need for context curation. CS329Z grounds why raw context expansion runs into hard computational and informational limits:
 
-1. **Quadratic Attention Complexity (`1706.03762`, `2006.16236`):** Standard Transformer self-attention scales as O(N^2) in sequence length N. While kernelized linear attention (`2006.16236`) reduces complexity to O(N) and exposes the Transformer-to-RNN equivalence (up to 4000x faster on very long autoregressive sequences), mainstream frontier models still rely on attention over growing key-value (KV) caches.
-2. **Prefill vs. Decode Roofline (`lecture02.md` Slides 120–137):** During inference, **prefill** processes prompt tokens in parallel (compute-bound), whereas **decode** generates one token at a time while repeatedly streaming model weights and the entire KV cache from GPU memory (memory-bandwidth-bound). Mutating earlier parts of a prompt invalidates the cached prefix, forcing expensive recomputation.
-3. **Attention Dilution & Saturation (`lecture04.md` Slides 6–7, `lecture06.md` Slides 58–59):** Empirical evaluations (Liu et al., 2023) show LLMs cannot attend uniformly across long contexts ("lost in the middle"). On multi-document QA, GPT-3.5-Turbo reaches ~88.5% with a single oracle document versus ~56% closed-book, yet end-to-end RAG performance saturates after **10–20 documents** even as retriever recall continues rising toward 90%.
+1. **Quadratic Attention Complexity (`1706.03762`, `2006.16236`):** Standard Transformer self-attention scales as O(N^2) in sequence length N. While kernelized linear attention (`2006.16236`) reduces complexity to O(N) and exposes the Transformer-to-RNN equivalence (up to 4000x faster on very long autoregressive sequences), mainstream frontier models still rely on attention over growing saved prompt math.
+2. **Prefill vs. Decode Roofline (`lecture02.md` Slides 120–137):** During inference, **prefill** processes prompt tokens in parallel (compute-bound), whereas **decode** generates one token at a time while repeatedly streaming model weights and the entire saved prompt state from GPU memory (memory-bandwidth-bound). Mutating earlier parts of a prompt invalidates the cached prefix, forcing expensive recomputation.
+3. **Attention Dilution & Saturation (`lecture04.md` Slides 6–7, `lecture06.md` Slides 58–59):** Empirical evaluations (Liu et al., 2023) show AI text models cannot attend uniformly across long contexts ("lost in the middle"). On multi-document QA, GPT-3.5-Turbo reaches ~88.5% with a single oracle document versus ~56% closed-book, yet end-to-end search-grounded reading accuracy saturates after **10–20 documents** even as retriever recall continues rising toward 90%.
 
 ---
 
@@ -44,13 +44,13 @@ A common engineering misconception is that larger advertised context windows eli
 
 Lecture 6 (`lecture06.md` Slides 57–75) distills context engineering into two governing invariants:
 1. **Focus the Context:** Keep only what is needed for the immediate step; excess history becomes *context bloat* that distracts attention.
-2. **Preserve Continuity:** Maintain task goals, constraints, and progress while keeping the prompt prefix stable to preserve GPU KV-cache reuse.
+2. **Preserve Continuity:** Maintain task goals, constraints, and progress while keeping the prompt prefix stable to preserve GPU saved prompt math reuse.
 
 Five composable patterns enforce these invariants in production agents:
-- **Persistent Event Log (`OpenHands`, `2407.16741`; `lecture06.md` Slides 62–63):** Record every step immutably as an append-only event on disk, and reconstruct a clean, tailored LLM input window from that log before each call.
+- **Persistent Event Log (`OpenHands`, `2407.16741`; `lecture06.md` Slides 62–63):** Record every step immutably as an append-only event on disk, and reconstruct a clean, tailored AI text model input window from that log before each call.
 - **Memory Offloading (`MemGPT`, `2310.08560`; `lecture06.md` Slide 64):** Externalize durable facts or files to storage so working context can be pruned without permanent loss.
 - **Compaction (`lecture06.md` Slide 65):** Summarize older reasoning-action-observation turns into fewer tokens (often agentically).
-- **Observation Masking (`arxiv:2508.21433`; `lecture06.md` Slides 66–68):** Truncate or hide bulky historical tool outputs (such as long terminal logs in coding agents) instead of paying an LLM call to summarize them.
+- **Observation Masking (`arxiv:2508.21433`; `lecture06.md` Slides 66–68):** Truncate or hide bulky historical tool outputs (such as long terminal logs in coding agents) instead of paying an AI text model call to summarize them.
 - **Context Isolation & Progressive Disclosure (`lecture06.md` Slides 69–70):** Delegate bounded sub-tasks to isolated subagents or load specialized instructions on demand via skill files rather than stuffing every tool and rule into the initial system prompt.
 
 ---
@@ -63,5 +63,5 @@ CS329Z emphasizes that single-run task success is not production reliability (`l
 - **Human Skill Erosion:** Shen & Tamkin (Anthropic, 2026; `lecture01.md` Slide 15) report in an RCT of 52 engineers that AI assistance caused a **17% decrease** in follow-up quiz mastery, most pronounced in debugging.
 
 ### What the Inspected Evidence Does Not Establish
-- The inspected slide digests and arXiv abstracts do not provide a universal optimal context-token threshold across all model families, nor do they measure exact KV-cache hit-rate cost savings on proprietary inference stacks.
+- The inspected slide digests and arXiv abstracts do not provide a universal optimal context-token threshold across all model families, nor do they measure exact saved prompt math hit-rate cost savings on proprietary inference stacks.
 - Context pruning strategies (compaction vs. observation masking) carry task-dependent tradeoffs: aggressive truncation can discard a rare error detail needed dozens of turns later.

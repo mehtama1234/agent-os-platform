@@ -14,7 +14,7 @@ A code writer alone can only suggest text and cannot read files or run checks. A
 4. **Simple picture:** Think of a chef calling out recipe tweaks from behind glass while a kitchen runner fetches ingredients, tastes the soup, checks allergy rules, and stops the burner if smoke appears.
 5. **What would disprove it:** Disable the harness tool runner and test feedback loop on a multi-file bug fix; if the bare model matches the harnessed pass rate on the first shot without reading files or running tests, the harness adds no real value.
 
-## 3. Analogy & Where It Breaks
+## 3. Everyday Example & Where It Stops
 - **Familiar example:** A hospital lab technician follows a strict checklist to draw blood, run the analyzer, verify safety labels, and hand exact lab numbers back to the doctor before the doctor adjusts a prescription.
 - **Where it breaks:** A human technician can notice weird unscripted hazards using common sense, whereas a software harness only enforces the exact sandbox, tool permissions, and stop checks written into its code.
 

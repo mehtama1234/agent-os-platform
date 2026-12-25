@@ -12,7 +12,7 @@
 
 ## 1. Executive Synthesis: Turning Single-Shot "AI Slop" into Evidence-Backed Software Factories
 
-A language model writing code in one pass produces plausible-looking text with minimal **sample_support**: there is only one unverified generation and zero execution evidence that the code compiles, passes unit and browser tests, preserves production topology, or survives process crashes.
+A language model writing code in one pass produces plausible-looking text with **thin test coverage**: there is only one unverified generation and zero execution evidence that the code compiles, passes unit and browser tests, preserves production topology, or survives process crashes.
 
 Across Seasons 1–4 of *Advent of Agents*, **Software Factories** and **Production Harness Engineering** systematically replace single-shot prompting with repeatable, multi-stage execution pipelines:
 - **Plan and decompose first** (`/grill-me` planning and parallel `/swarm` builds in S4 Day 02; Five Phases of Agent Development Lifecycle from Scope to Optimize in S3 Day 01).
@@ -29,7 +29,7 @@ In **S4 Day 04**, Annie Wang decomposes production coding harnesses into four in
 1. **Context and memory separation:** Full conversation/tool transcripts live in the **session**, active task fields live in structured key-value **application state**, and distilled cross-session preferences live in **long-term memory** (ADK session and memory services).
 2. **Tools and execution flow:** Python functions and MCP servers supply deterministic file editing, test execution, and build-log inspection. **ADK graph workflows** run independent verification checks (**unit tests and browser tests**) in parallel and enforce **strict retry limits** (`04:23`) so failing loops cannot burn unbounded tokens.
 3. **Runtime isolation and enforced permissions:** Sandboxed execution with synthetic test data and code-enforced tool permissions (`05:18`, `06:00`).
-4. **Three-part evaluation:** Deterministic checks, evidence-grounded LLM-as-a-judge, and human review (`07:25`–`08:37`).
+4. **Three-part evaluation:** Deterministic checks, evidence-grounded AI text model grader, and human review (`07:25`–`08:37`).
 
 ### 2.2 Progressive-Disclosure Skills and Anti-Slop Factories
 - **Progressive-disclosure `SKILL.md` modules (S2 Days 06–07; S4 Day 04 Companion Reading):** Load complex instructions only when needed using five structured patterns (*Tool Wrapper, Generator, Reviewer, Inversion, Pipeline*) and curated cloud workflows (Google Cloud Developer Plugin, 150+ curated skills).
@@ -52,7 +52,7 @@ In **S4 Day 04**, Annie Wang decomposes production coding harnesses into four in
 ### 3.3 Durability, Batch Scale, and Deterministic Cost Routing
 - **Durable execution (S1 Day 23, *Durable, Resilient Agents with Google ADK + Restate*):** Prevents fragile agent crashes by persisting execution state so workflows survive failures and can pause for days without losing context.
 - **Asynchronous 10k-scale orchestration (S2 Day 24, *Batch Processing: Scale to 10k with ADK*):** Shifts high-volume workloads from interactive loops to an **Agent as Orchestrator** pattern backed by the **Gemini Batch API**.
-- **Cost caps and zero-LLM model routing (S3 Days 28–29):** Caps agent loops, Cloud Run instances, and project spend (S3 Day 28), and routes incoming requests across tiered Gemini models using a **deterministic ADK `FunctionNode` heuristic** over structured metadata with **zero LLM calls in the router** (S3 Day 29).
+- **Cost caps and deterministic model routing (S3 Days 28–29):** Caps agent loops, Cloud Run instances, and project spend (S3 Day 28), and routes incoming requests across tiered Gemini models using a **deterministic ADK `FunctionNode` heuristic** over structured metadata with **zero AI text model calls in the router** (S3 Day 29).
 - **Autonomous operations fleet (S3 Day 31):** Combines ADK, A2A, WebMCP, and Cloud Run into a self-monitoring engineering fleet.
 
 ---

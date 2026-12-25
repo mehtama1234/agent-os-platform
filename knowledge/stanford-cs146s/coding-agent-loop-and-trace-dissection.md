@@ -28,7 +28,7 @@
 ## MML Layer 2 — Real-World Example, Boundary & Transfer
 
 - **Real-world example:** A developer sees Claude Code repeatedly ignore a local test script. Capturing the `POST /v1/messages` wire trace reveals a mid-turn `<system-reminder>` and a truncated tool output that never appeared in the terminal UI.
-- **Where a Simple Mental Model Breaks Down:** A standard API log reflects deterministic server code. An LLM coding agent re-reads a growing conversation history every turn and can still take different paths even on the exact same trace prefix.
+- **Where a Simple Mental Model Breaks Down:** A standard API log reflects deterministic server code. An AI text model coding agent re-reads a growing conversation history every turn and can still take different paths even on the exact same trace prefix.
 - **Unfamiliar transfer puzzle:** An automated customer-refund bot occasionally issues duplicate credits during busy hours, yet its chat transcript looks polite and normal. Support engineers keep tweaking the greeting text with no effect. What should they capture and inspect first, and what risk must they guard against when saving those captures?
 - **Same mechanism:** Both cases hit the **Missing Facts** limit. The visible chat hides the structured tool calls, retry payloads, and system reminders sent between the app harness and the model. Meanwhile, raw captures can expose sensitive user credentials or payment data.
 

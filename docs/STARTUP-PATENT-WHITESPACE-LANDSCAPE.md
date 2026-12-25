@@ -1,7 +1,7 @@
 # AI Agents 2026–2030: Startup Landscape, Patent Terrain & Whitespace
 
 **Generated:** 2026-12-24  
-**Evidence Basis:** Verified 2025–2026 public company disclosures, USPTO published patent filings, and repository-local zero-GPU lab measurements.
+**Evidence Basis:** Verified 2025–2026 public company disclosures, U.S. Patent Office published patent filings, and repository-local zero-GPU lab measurements.
 
 ---
 
@@ -11,7 +11,7 @@ Autonomous AI agents have moved from text assistants that suggest answers to sof
 
 Across nine startup categories, early companies solved surface demos first. Crowding is highest in multi-agent orchestration frameworks and autonomous coding assistants. Open commercial whitespace sits deeper in the stack: outside-the-model policy walls, conflict-aware memory ledgers, transactional undo sandboxes, exact training-to-serving parity, prefix-stable serving routers, and risk-tiered human approval planes.
 
-Patent activity mirrors this pattern. Published USPTO generative AI applications jumped from **939 in 2023** to **4,187 in Jan–Oct 2026**. Applications with large language model terms in the title climbed from **7** to **780** over the same window. Large enterprise incumbents—led by **SAP (35)**, **Google (35)**, and **IBM (33)** in 2026—concentrate heavily on workflow orchestration and model-based checking. Determinism, cryptographic execution proofs, and hardware-enforced tool isolation remain wide open for defensible intellectual property.
+Patent activity mirrors this pattern. Published U.S. Patent Office generative AI applications jumped from **939 in 2023** to **4,187 in Jan–Oct 2026**. Applications with large language model terms in the title climbed from **7** to **780** over the same window. Large enterprise incumbents—led by **SAP (35)**, **Google (35)**, and **IBM (33)** in 2026—concentrate heavily on workflow orchestration and model-based checking. Determinism, cryptographic execution proofs, and hardware-enforced tool isolation remain wide open for defensible intellectual property.
 
 ---
 
@@ -149,18 +149,18 @@ Patent activity mirrors this pattern. Published USPTO generative AI applications
 
 ---
 
-## USPTO Patent Surge and Verified Patent Clusters (2023–2026)
+## U.S. Patent Office Surge and Verified Patent Clusters (2023–2026)
 
-### Published USPTO Generative AI Filings Quadrupled Between 2023 and 2026
+### Published U.S. Patent Office Generative AI Filings Quadrupled Between 2023 and 2026
 
-| Period | Published GenAI Applications | Applications with LLM in Title |
+| Period | Published Text-and-Image AI Applications | Applications with AI Text Model in Title |
 | :--- | ---: | ---: |
 | 2023 | 939 | 7 |
 | 2024 | 1,141 | 112 |
 | 2025 | 2,754 | 601 |
 | Jan–Oct 2026 | 4,187 | 780 |
 
-In 2026, top LLM-titled assignees are large enterprise incumbents: **SAP (35)**, **Google (35)**, and **IBM (33)**. Their filings cluster around workflow orchestration, multi-agent routing, and model-based validation.
+In 2026, top AI text model assignees are large enterprise incumbents: **SAP (35)**, **Google (35)**, and **IBM (33)**. Their filings cluster around workflow orchestration, multi-agent routing, and model-based validation.
 
 ### Incumbent Patents Cluster on Orchestration While Deterministic Proofs Stay Open
 

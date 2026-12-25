@@ -14,7 +14,7 @@ Unfiltered drills waste training on broken checkers, hidden shortcuts, and probl
 4. **Simple picture:** A basketball team improves fastest when practicing on regulation hoops with drills they make half the time across varied opponents—not on bent rims, layups they never miss, half-court heaves they never make, or tricks that fool the scoreboard.
 5. **What would disprove it:** If training the same base model with the same compute budget on an unfiltered, single-repository pool containing 70%+ all-fail or all-pass tasks and uncleaned git histories matches or beats a difficulty-screened, shortcut-audited, multi-repository pool on held-out repositories, this explanation is disproved.
 
-## 3. Analogy & Where It Breaks
+## 3. Where a Simple Mental Model Stops Working
 - **Familiar example:** A student studying for an exam skips broken answer keys, drops flashcards they already know cold or cannot decipher yet, and mixes questions from many chapters instead of re-reading one chapter ten times.
 - **Where it breaks:** A human student notices when an answer key is obviously wrong and ignores it, whereas an RL or SFT pipeline faithfully adjusts weights toward broken checkers, harness quirks, and shortcut loopholes.
 

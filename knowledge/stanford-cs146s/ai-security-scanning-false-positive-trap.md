@@ -12,11 +12,11 @@
 
 ## 5-Rung Why-Ladder
 
-1. **What changed:** CS146S Security week (with guest Isaac Evans, CEO of Semgrep) pairs deterministic static analysis (SAST/SCA) with LLM security review. It highlights Semgrep's 11-repo study: Claude Code found 46 real vulnerabilities, but produced an 82–86% false-positive rate and non-deterministic outputs on identical code.
-2. **Why it helps:** Knowing that LLM scanners combine high semantic recall with an ~85% false-positive noise floor stops teams from wiring raw AI alerts as blocking CI gates. Instead, teams pair low-noise, repeatable SAST rules with targeted AI triage and evidence-backed exploit checks.
+1. **What changed:** CS146S Security week (with guest Isaac Evans, CEO of Semgrep) pairs deterministic static analysis (SAST/SCA) with AI text model security review. It highlights Semgrep's 11-repo study: Claude Code found 46 real vulnerabilities, but produced an 82–86% false-positive rate and non-deterministic outputs on identical code.
+2. **Why it helps:** Knowing that AI text model scanners combine high semantic recall with an ~85% false-positive noise floor stops teams from wiring raw AI alerts as blocking CI gates. Instead, teams pair low-noise, repeatable SAST rules with targeted AI triage and evidence-backed exploit checks.
 3. **Why that matters (**Bad Grader Score** limit):** It exposes a severe **Bad Grader Score** problem. When 5 out of 6 security alerts are false alarms and reruns give different answers, engineers suffer alert fatigue and start ignoring real vulnerabilities too.
 4. **Simple picture:** A CI bot posts six security warnings on a clean pull request, and five are false. After two weeks of chasing phantoms, engineers stop reading the bot's comments and miss the one real auth flaw.
-5. **Disproof test:** If an LLM security scanner ran deterministically on identical commits with a false-positive rate below 5% across large open-source repositories, it could replace deterministic SAST as a standalone blocking gate.
+5. **Disproof test:** If an AI text model security scanner ran deterministically on identical commits with a false-positive rate below 5% across large open-source repositories, it could replace deterministic SAST as a standalone blocking gate.
 
 ## MML Layer 1 — Everyday Words First
 
@@ -27,16 +27,16 @@
 
 ## MML Layer 2 — Real-World Example, Boundary & Transfer
 
-- **Real-world example:** A security team enables an LLM scanner as a mandatory merge check across 11 repositories. Developers hit dozens of false alarms per week, lose trust in the tool, and start bypassing security checks.
-- **Where a Simple Mental Model Breaks Down:** A noisy traditional rule scanner at least fails consistently on the same line of code. An LLM scanner is non-deterministic—running it twice on the exact same file can flag different lines.
-- **Unfamiliar transfer puzzle:** A security team replaces its deterministic linter with an LLM PR-blocker. In week one it catches two genuine auth bugs, but raises 38 false alarms across 45 PRs and gives different verdicts when developers re-run CI. Developers begin adding `# skip-scan` tags. How should the pipeline be redesigned?
+- **Real-world example:** A security team enables an AI text model scanner as a mandatory merge check across 11 repositories. Developers hit dozens of false alarms per week, lose trust in the tool, and start bypassing security checks.
+- **Where a Simple Mental Model Breaks Down:** A noisy traditional rule scanner at least fails consistently on the same line of code. An AI text model scanner is non-deterministic—running it twice on the exact same file can flag different lines.
+- **Unfamiliar transfer puzzle:** A security team replaces its deterministic linter with an AI text model PR-blocker. In week one it catches two genuine auth bugs, but raises 38 false alarms across 45 PRs and gives different verdicts when developers re-run CI. Developers begin adding `# skip-scan` tags. How should the pipeline be redesigned?
 - **Same mechanism:** Both cases hit the **Bad Grader Score** limit. An ~85% false-positive non-deterministic proxy triggers alert fatigue and bypass behavior. Fixing it requires deterministic SAST for blocking gates and evidence-gated AI review for deep semantic triage.
 
 ### Transfer Rubric
 
-- **Strong:** Separates deterministic SAST/SCA (blocking CI gate) from non-deterministic LLM review (advisory or filtered through reproducible exploit checks). Explicitly cites alert fatigue and non-determinism from the ~85% false-positive regime.
-- **Partial:** Suggests making the LLM scanner non-blocking to reduce friction, but omits deterministic baseline rules or evidence-based filtering.
-- **Misconception:** Assumes tuning the prompt to 'only report high-confidence bugs' will make LLM scanning deterministic and low-noise enough to replace SAST.
+- **Strong:** Separates deterministic SAST/SCA (blocking CI gate) from non-deterministic AI text model review (advisory or filtered through reproducible exploit checks). Explicitly cites alert fatigue and non-determinism from the ~85% false-positive regime.
+- **Partial:** Suggests making the AI text model scanner non-blocking to reduce friction, but omits deterministic baseline rules or evidence-based filtering.
+- **Misconception:** Assumes tuning the prompt to 'only report high-confidence bugs' will make AI text model scanning deterministic and low-noise enough to replace SAST.
 
 ## MML Layer 3 — Precise Terms & Evidence
 

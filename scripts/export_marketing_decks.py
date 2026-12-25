@@ -20,7 +20,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from s2s_theme import (
@@ -32,6 +32,8 @@ from s2s_theme import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ILLUSTRATIONS_DIR = REPO_ROOT / "apps" / "web" / "public" / "illustrations"
 DEFAULT_WHITEPAPER_MD = REPO_ROOT / "docs" / "ALL-9-FIELDS-WHITEPAPER.md"
+DEFAULT_INVESTOR_DECK_MD = REPO_ROOT / "docs" / "decks" / "INVESTOR-PITCH-DECK.md"
+DEFAULT_ENTERPRISE_DECK_MD = REPO_ROOT / "docs" / "decks" / "ENTERPRISE-ROLLOUT-DECK.md"
 DEFAULT_EXPORT_DIR = REPO_ROOT / "apps" / "web" / "public" / "exports"
 
 PLAIN_ENGLISH_GLOSSARY: tuple[tuple[str, str], ...] = (
@@ -703,418 +705,138 @@ def _svg_pilot_timeline() -> str:
 
 
 # ---------------------------------------------------------------------------
-# Slide Deck Data Definitions (Investor 12-Slide & Enterprise 10-Slide)
+# Markdown-First Slide Deck Loader (docs/decks/*.md Single Source of Truth)
 # ---------------------------------------------------------------------------
 
+SVG_VISUAL_REGISTRY: dict[str, Callable[[], str]] = {
+    "compounding_error_curve": _svg_compounding_error_curve,
+    "six_hard_limits": _svg_six_hard_limits,
+    "proof_scorecard": _svg_proof_scorecard,
+    "nine_fields_grid": _svg_nine_fields_grid,
+    "horizon_timeline": _svg_horizon_timeline,
+    "buyer_wedges": _svg_buyer_wedges,
+    "business_flywheel": _svg_business_flywheel,
+    "enterprise_roi_bars": _svg_enterprise_roi_bars,
+    "governance_flow": _svg_governance_flow,
+    "pilot_timeline": _svg_pilot_timeline,
+}
 
-def build_investor_slides() -> list[dict[str, Any]]:
-    return [
-        {
-            "act": "Why Now",
-            "kicker": "Investor Briefing · Agent OS",
-            "title": "Proof-Carrying Agent Systems Replace Fragile Chat Demos",
-            "thesis": "Agent OS turns fragile chat demos into auditable software workers backed by locked sandboxes, independent checkers, and human sign-off.",
-            "bullets": [
-                "AI models can already write code and read records, yet real enterprise teams block deployment because errors compound silently.",
-                "We build the safety and verification layer around the model: locked execution, independent checking, controlled learning, and human approval.",
-                "Every production action ships with a replayable proof bundle and zero unapproved external writes.",
-            ],
-            "deep_why": "Why do teams need an operating system around AI models instead of waiting for the next larger model release?",
-            "stat_value": "Zero Unapproved Writes",
-            "stat_label": "Every production action runs in a locked box with replayable proof",
-            "visual_html": render_embedded_image_card(
-                "big-picture-4plane-os-25d.jpg",
-                "Agent OS four-layer architecture overview",
-                "Safe execution, independent verification, controlled learning, and human sign-off around the model.",
-            ),
-            "notes": "Open with the core shift: enterprise buyers do not lack fluent text generation; they lack proof that multi-step automated work stayed inside security and accuracy bounds.",
-        },
-        {
-            "act": "Why Now",
-            "kicker": "The Market Problem",
-            "title": "Why Single-Reply AI Demos Fail on Real Work",
-            "thesis": "Independent errors multiply across chained steps, turning a 99.8% lucky demo into a 16.8% five-step production failure.",
-            "bullets": [
-                "At 70% single-step reliability, trying five times yields a 99.8% chance of one lucky clip, but completing all five steps in a row drops to 16.8%.",
-                "Changing line 1 of a working block forces the model to redo 245,000 words of math across 12 turns instead of 37,800 words.",
-                "Teams burn engineering hours chasing flaky retries and auditing giant, unverified outputs.",
-            ],
-            "deep_why": "How can a demo pass almost every sales call yet fail five out of six times in a real multi-step workflow?",
-            "stat_value": "83.0 pt Gap",
-            "stat_label": "99.8% lucky demo vs. 16.8% all-5-steps-in-a-row reliability",
-            "visual_html": _svg_compounding_error_curve(),
-            "notes": "Walk investors through the top curve first: demos measure at least one lucky try, while production requires every step in sequence to hold.",
-        },
-        {
-            "act": "Why Now",
-            "kicker": "Durable Constraints",
-            "title": "Six System Limits Larger Models Do Not Remove",
-            "thesis": "Scaling model size improves single-turn fluency, but six physical, security, and feedback limits remain permanent systems problems.",
-            "bullets": [
-                "Rework & Waiting and No Hard Wall persist whenever rules share one text stream with untrusted input or slow tasks block worker machines.",
-                "Bad Grader Score and Late Signal persist whenever teams grade runs with rubber-stamp checks or wait until step 40 to inspect output.",
-                "Missing Facts and Narrow Tries persist whenever parallel writers clash on files or retries keep a broken first guess in view.",
-            ],
-            "deep_why": "Which failure modes survive every model generation because they come from system boundaries rather than model weights?",
-            "stat_value": "Six Root Limits",
-            "stat_label": "Permanent engineering constraints that larger models do not erase",
-            "visual_html": _svg_six_hard_limits(),
-            "notes": "Emphasize that Agent OS is built on durable systems laws, not temporary prompt tricks that expire when the next model drops.",
-        },
-        {
-            "act": "The Platform",
-            "kicker": "The Product",
-            "title": "One Safety Core Across Finance, Code, Research, and Model Audits",
-            "thesis": "One shared execution and verification core powers four vertical workspaces without rewriting isolation, billing caps, or audit logs.",
-            "bullets": [
-                "Execution locks every tool call inside isolated boxes with hard spending limits and zero host secrets.",
-                "Verification runs independent automated checkers and pins source spans so agents never approve their own outputs.",
-                "Learning and governance manage verified training queues, multi-tenant isolation, and focused human approval queues.",
-            ],
-            "deep_why": "Why build one shared safety core powering four vertical workspaces instead of four disconnected point tools?",
-            "stat_value": "4 Workflows, 1 Core",
-            "stat_label": "Shared isolation, spending caps, and audit logs across every team",
-            "visual_html": render_embedded_image_card(
-                "plane1-harness-sandbox-25d.jpg",
-                "Isolated sandbox and execution harness",
-                "Locked sandboxes, hard spending caps, and outside key gatekeepers isolate every tool call.",
-            ),
-            "notes": "Highlight the four workspaces: VaultOps (billing vs. promises), ForgeProof (verified code diffs), CiteDesk (source-pinned writing), and ScottyStudio (unseen update grading).",
-        },
-        {
-            "act": "The Platform",
-            "kicker": "Verifiable Proof",
-            "title": "Reproducible Proofs Anyone Can Run on a Laptop",
-            "thesis": "Every claim in our platform is backed by deterministic local Python proofs that any engineer or investor can run in minutes.",
-            "bullets": [
-                "Local Python verification labs reproduce the exact math for rework savings, grader blind spots, sandbox isolation, and parallel training.",
-                "Source-pinned engineering briefs document every mechanism directly from university curricula and measured lab runs.",
-                "Automated plain-language checks keep every brief and customer report clear, concise, and free of jargon.",
-            ],
-            "deep_why": "How can buyers verify architectural claims before signing a multi-year enterprise contract?",
-            "stat_value": "100% Reproducible",
-            "stat_label": "Every cost, security, and accuracy claim runs locally without GPUs",
-            "visual_html": _svg_proof_scorecard(),
-            "notes": "Point out that our zero-GPU verification suite turns technical claims into repeatable proofs rather than slideware.",
-        },
-        {
-            "act": "The Platform",
-            "kicker": "Stack Coverage",
-            "title": "Nine Engineering Problems Decide Whether Production Agents Hold Up",
-            "thesis": "Agent OS covers all nine engineering problems required to run reliable agents, mapping every control directly to its root limit.",
-            "bullets": [
-                "Execution controls keep prompt costs flat, lock tool sandboxes, and prevent parallel helpers from overwriting files.",
-                "Verification and learning controls enforce consecutive-run tests, break stuck retry loops, and train on exact word-piece records.",
-                "Operations and human controls ship small proof-carrying diffs, delete obsolete patches on upgrades, and block private agent shorthand.",
-            ],
-            "deep_why": "What happens when a team solves only one problem—such as tool calling—while leaving grading and isolation unsolved?",
-            "stat_value": "End-to-End Coverage",
-            "stat_label": "From prompt cost control to human review governance",
-            "visual_html": _svg_nine_fields_grid(),
-            "notes": "Use this grid to show breadth with discipline: every area ties back to a specific limit and a specific verification lab.",
-        },
-        {
-            "act": "Market & Moat",
-            "kicker": "Three-to-Five-Year Horizon",
-            "title": "2026–2027 Consolidation vs. 2028–2030 Proof-Carrying Standard",
-            "thesis": "Early wrapper scripts consolidate over the next 24 months as enterprise security and audit rules make proof-carrying execution mandatory.",
-            "bullets": [
-                "2026–2027: Engineering teams retire brittle prompt chains and standardize on locked sandboxes and consecutive-run test suites.",
-                "2028–2030: Enterprise insurers, regulators, and procurement teams require signed proof bundles for every automated code or billing action.",
-                "Companies that own the verified execution ledger compound value across every underlying model swap.",
-            ],
-            "deep_why": "Why does the durable value shift from raw model endpoints to the verification and governance layer?",
-            "stat_value": "2026 → 2030",
-            "stat_label": "From ad-hoc agent scripts to auditable proof-carrying standards",
-            "visual_html": _svg_horizon_timeline(),
-            "notes": "Frame the 5-year thesis clearly: model weights commoditize over time, while verified run ledgers and audit controls become sticky infrastructure.",
-        },
-        {
-            "act": "Market & Moat",
-            "kicker": "Commercial Strategy",
-            "title": "Enterprise Budgets Move First to High-Consequence Finance, Code, and Audit Work",
-            "thesis": "Enterprise budgets move fastest where one unchecked mistake causes direct financial loss, security breach, or compliance failure.",
-            "bullets": [
-                "VaultOps lands with Finance and RevOps in read-only mode, reconciling customer promises against live billing records.",
-                "ForgeProof lands with VP Engineering teams drowning in large AI-generated pull requests that stall human reviewers.",
-                "CiteDesk and ScottyStudio expand into Legal, Compliance, and AI Platform teams needing source pinning and upgrade testing.",
-            ],
-            "deep_why": "Which buyer entry points convert from pilot to annual platform budget without waiting for a company-wide AI overhaul?",
-            "stat_value": "Read-Only Entry",
-            "stat_label": "Land with zero write risk -> prove ROI -> enable capped writes",
-            "visual_html": _svg_buyer_wedges(),
-            "notes": "Highlight the low-friction entry path: read-only verification first, followed by hard-capped writes only after human audit sign-off.",
-        },
-        {
-            "act": "Market & Moat",
-            "kicker": "Defensible Moat",
-            "title": "Permanent Verification Laws Outlast Throwaway Instruction Patches",
-            "thesis": "Competitors accumulate fragile prompt patches that break on every model upgrade; Agent OS compounds permanent verification infrastructure.",
-            "bullets": [
-                "When a stronger model ships, roughly 11% of old instruction patches become dead weight that slows runs and causes conflicts.",
-                "Our moat sits in cheat-tested sandboxes, balanced error checkers, exact-ID run histories, and multi-tenant approval ledgers.",
-                "Every new enterprise workflow adds verified test cases that transfer cleanly across model providers.",
-            ],
-            "deep_why": "Why do prompt-wrapper startups lose their edge every six months while verification platforms grow stronger?",
-            "stat_value": "11% Pruned",
-            "stat_label": "Old instruction patches expire; verification suites compound",
-            "visual_html": render_embedded_image_card(
-                "plane2-harbor-evals-25d.jpg",
-                "Automated verification and isolated grading boxes",
-                "Consecutive-run release gates and cheat-tested grading cages compound across every model swap.",
-            ),
-            "notes": "Emphasize that model-agnostic verification suites and replayable run logs create high switching costs without locking customers into one model vendor.",
-        },
-        {
-            "act": "Go-To-Market",
-            "kicker": "Enterprise Trust",
-            "title": "Small Proof-Carrying Diffs and Write Caps Keep Humans in Command",
-            "thesis": "Enterprises adopt autonomous workers when human reviewers stay in command through small diffs, explicit proof bundles, and review budgets.",
-            "bullets": [
-                "Sandboxes keep untrusted tool commands physically separated from host files and production credentials.",
-                "Small, focused diffs paired with automated checker logs prevent review fatigue and catch silent logic drift.",
-                "Stakes-based rules define exactly when an agent can proceed, when it must pause for approval, and how an operator stops it immediately.",
-            ],
-            "deep_why": "How do organizations scale agent output tenfold without overwhelming senior engineers with unreviewable changes?",
-            "stat_value": "Human in Command",
-            "stat_label": "Hard write caps + named human sign-off on high-stakes actions",
-            "visual_html": render_embedded_image_card(
-                "plane4-human-trust-25d.jpg",
-                "Human trust and review control",
-                "Small review diffs, compact proof bundles, and explicit stop switches keep operators in command.",
-            ),
-            "notes": "Security and engineering leaders approve deployments faster when human control is enforced in code rather than promised in documentation.",
-        },
-        {
-            "act": "Go-To-Market",
-            "kicker": "Business Model",
-            "title": "Open Verification Labs Feed Paid Team and Enterprise Governance Contracts",
-            "thesis": "Open zero-GPU verification labs build bottom-up developer trust and feed high-retention Team and Enterprise Governance contracts.",
-            "bullets": [
-                "Tier 1 (Open Labs): Free deterministic benchmarks and plain-language briefs establish the shared engineering vocabulary.",
-                "Tier 2 (Team Workspace): Per-seat and metered sandbox runs for engineering, finance, and research teams.",
-                "Tier 3 (Enterprise Governance): Annual platform licenses for multi-tenant isolation, role approvals, and compliance replay.",
-            ],
-            "deep_why": "How does an open verification community lower enterprise acquisition cost while raising contract retention?",
-            "stat_value": "3-Tier Funnel",
-            "stat_label": "Open Labs -> Team Workspace -> Enterprise Governance",
-            "visual_html": _svg_business_flywheel(),
-            "notes": "Explain the flywheel: anonymized failure patterns from enterprise pilots become new open verification labs, drawing in the next wave of engineering leaders.",
-        },
-        {
-            "act": "Go-To-Market",
-            "kicker": "Roadmap & Ask",
-            "title": "Eighteen-Month Roadmap: Hosted Multi-Tenant Core to Audited Enterprise Scale",
-            "thesis": "We are raising to harden hosted multi-tenant infrastructure, qualify live partner sandboxes, and scale our first three enterprise deployments.",
-            "bullets": [
-                "Months 1–6: Launch hosted cloud database, secret vault, and three read-only VaultOps and ForgeProof design-partner pilots.",
-                "Months 7–12: Expand automated verification suites across CiteDesk and ScottyStudio with full compliance audit exports.",
-                "Months 13–18: Scale self-serve Team Workspaces and open the partner connector registry for enterprise governance buyers.",
-            ],
-            "deep_why": "What concrete milestones turn a locally verified safety platform into the default enterprise agent operating system?",
-            "stat_value": "18 Months",
-            "stat_label": "Hosted cloud core -> 3 audited pilots -> Team & Enterprise scale",
-            "visual_html": render_embedded_image_card(
-                "cs146s-software-factory-25d.jpg",
-                "Modern software factory with verified agent loops",
-                "Continuous verification and human-on-the-loop control across production engineering workflows.",
-            ),
-            "notes": "Close with a clear ask: capital and enterprise design-partner introductions in finance operations, software engineering, and regulated research.",
-        },
-    ]
+_SLIDE_HEADER_RE = re.compile(r"^##\s+Slide\s+(\d+):\s*(.+?)\s*$", re.MULTILINE)
 
 
-def build_enterprise_slides() -> list[dict[str, Any]]:
-    return [
-        {
-            "act": "Security & Verification",
-            "kicker": "Enterprise Architecture",
-            "title": "Deploying AI Agents Your Security & Engineering Teams Can Audit",
-            "thesis": "Agent OS separates model reasoning from tool execution, verification, and write approval so every automated action is bounded and inspectable.",
-            "bullets": [
-                "Security teams get hard container isolation, narrow credential brokers, and zero unapproved external writes.",
-                "Engineering teams get small, proof-carrying diffs checked automatically before a human opens a review.",
-                "Operations and compliance teams get a replayable audit ledger pinning every input, tool call, and approval.",
-            ],
-            "deep_why": "Why do security reviews stall ordinary AI tools while approving architectures with explicit execution and verification boundaries?",
-            "stat_value": "Auditable by Default",
-            "stat_label": "Strict separation between reasoning, execution, checking, and sign-off",
-            "visual_html": render_embedded_image_card(
-                "big-picture-4plane-os-25d.jpg",
-                "Enterprise agent architecture",
-                "Strict separation across execution, automated verification, learning, and governance.",
-            ),
-            "notes": "Set expectations for CISOs and VPs of Engineering: this architecture assumes AI models will make mistakes and builds hard walls so mistakes cannot cause damage.",
-        },
-        {
-            "act": "Security & Verification",
-            "kicker": "Security & Isolation",
-            "title": "Locked Sandboxes Cut Hostile Instruction Escapes From 38.0% to 1.5%",
-            "thesis": "Instruction text inside a shared stream cannot stop hostile inputs; real security lives in locked sandboxes and code-enforced boundaries.",
-            "bullets": [
-                "Every tool call runs inside a throwaway locked box with strict filesystem, network, and spending limits.",
-                "Secret keys never enter untrusted work areas; a narrow gatekeeper signs approved requests outside the sandbox.",
-                "Moving enforcement outside the model cuts hostile instruction escapes from 38.0% down to 1.5%.",
-            ],
-            "deep_why": "Why does telling a model in plain text to ignore hostile instructions still fail 38% of the time?",
-            "stat_value": "38% → 1.5%",
-            "stat_label": "Hostile escape rate drop with outside-the-model sandboxes",
-            "visual_html": render_embedded_image_card(
-                "plane1-harness-sandbox-25d.jpg",
-                "Locked sandbox isolation",
-                "Throwaway execution boxes keep host files and secret keys unreachable from untrusted tool runs.",
-            ),
-            "notes": "Walk security teams through the boundary: untrusted documents and code never share memory or credentials with production databases.",
-        },
-        {
-            "act": "Security & Verification",
-            "kicker": "Automated Verification",
-            "title": "Independent Checkers and Balanced Audits Catch Silent Fake Passes",
-            "thesis": "Independent automated checkers grade final files, test suites, and rendered screens so agents never approve their own mistakes.",
-            "bullets": [
-                "Rubber-stamp graders can display 78.2% raw accuracy while missing every real bug; balanced error scores expose blind spots immediately.",
-                "Even a 15% false-pass rate caps picking the best of 64 retries at 60%, proving exact checks beat extra retries.",
-                "Consecutive-run tests verify that workflows succeed reliably across repeated trials rather than one lucky pass.",
-            ],
-            "deep_why": "Why do extra retries fail to fix an agent when the automated grader stamps wrong answers as passing?",
-            "stat_value": "15% Cap",
-            "stat_label": "False-pass graders cap 64 retries at 60%; exact checks remove the ceiling",
-            "visual_html": render_embedded_image_card(
-                "plane2-harbor-evals-25d.jpg",
-                "Automated verification and grading",
-                "Balanced error scores and locked post-run grading cages prevent agents from gaming their own checks.",
-            ),
-            "notes": "Show engineering leads how Harbor-style isolated grading prevents agents from editing test files or faking green checks.",
-        },
-        {
-            "act": "Operations & Learning",
-            "kicker": "Human Control",
-            "title": "Small Proof-Carrying Diffs Keep Human Reviewers Ahead of Agent Output",
-            "thesis": "Small diffs paired with automated proof bundles let senior engineers approve more work in less time without losing code understanding.",
-            "bullets": [
-                "Large automated dumps create review backlogs and understanding debt across engineering teams.",
-                "Agent OS enforces focused diffs attached to exact test results, source spans, and risk labels.",
-                "Stakes-based rules route low-risk read checks automatically while pausing high-stakes writes for named human sign-off.",
-            ],
-            "deep_why": "Why does generating ten times more code slow shipping down unless diff size and proof quality are bounded?",
-            "stat_value": "Small Diffs",
-            "stat_label": "Proof-carrying changes calibrated to human review budgets",
-            "visual_html": render_embedded_image_card(
-                "plane4-human-trust-25d.jpg",
-                "Human review and trust controls",
-                "Proof bundles, diff budgets, and instant stop switches keep human reviewers in command.",
-            ),
-            "notes": "Address the code-review bottleneck directly: engineering velocity increases only when verification and human comprehension keep pace with generation.",
-        },
-        {
-            "act": "Operations & Learning",
-            "kicker": "Measurable ROI",
-            "title": "System Controls Cut Rework by 84.6% Before Any Custom Model Training",
-            "thesis": "First-principles system controls deliver verified reductions in compute waste, silent visual defects, and security escape risk.",
-            "bullets": [
-                "Freezing fixed rules at line 1 cuts 12-turn repeated prompt math from 245,000 words to 37,800 words (84.6% less rework).",
-                "Pairing image inspection with text checks lifts visual verification reliability to 95.0% compared to blind text self-checks.",
-                "Moving policy enforcement outside the model cuts hostile escape rates from 38.0% down to 1.5%.",
-            ],
-            "deep_why": "Where do the largest day-one cost and risk savings come from before training a custom model?",
-            "stat_value": "-84.6% Rework",
-            "stat_label": "84.6% less prompt rework · 95% visual check · 38% -> 1.5% escapes",
-            "visual_html": _svg_enterprise_roi_bars(),
-            "notes": "Walk buyers through each bar pair: every number is reproduced by a deterministic local Python script in our open verification suite.",
-        },
-        {
-            "act": "Operations & Learning",
-            "kicker": "Safe Learning",
-            "title": "Exact Word-Piece Logs and Parallel Queues Lift Training Chip Use Past 90%",
-            "thesis": "Exact-ID run logs and bounded parallel training queues let organizations improve agent reliability without stalling live machines or causing drift.",
-            "bullets": [
-                "Recording exact word-piece IDs prevents subtle boundary mismatches when replaying historical runs for model updates.",
-                "Overlapping practice runs through a bounded training queue lifts worker machine usage from 29% to above 90%.",
-                "Candidate updates must pass fresh unseen test suites in ScottyStudio before any production traffic shifts.",
-            ],
-            "deep_why": "Why do naive self-training loops degrade accuracy while exact-ID, unseen-tested updates compound reliability?",
-            "stat_value": "29% → >90%",
-            "stat_label": "Worker machine utilization via bounded parallel training queues",
-            "visual_html": render_embedded_image_card(
-                "plane3-scottyrl-flywheel-25d.jpg",
-                "Safe learning flywheel and parallel queues",
-                "Exact word-piece history and bounded parallel queues turn verified runs into safer model updates.",
-            ),
-            "notes": "Clarify for privacy and ML leaders: learning uses explicit per-purpose permissions, withdrawal cleanup, and unseen holdout verification.",
-        },
-        {
-            "act": "Governance & Rollout",
-            "kicker": "Interoperability",
-            "title": "On-Demand Tool Manuals and Single-Writer Locks Connect Existing Software Cleanly",
-            "thesis": "Standardized tool manuals and agent-to-agent handoffs connect existing enterprise software without rewriting your security core.",
-            "bullets": [
-                "On-demand tool manuals load instructions only when needed, keeping the working context clean and predictable.",
-                "One-writer, many-readers coordination lets specialist read workers gather facts in parallel without file edit collisions.",
-                "An open tool registry lets internal APIs, ticketing systems, and billing ledgers plug in under existing tenant caps.",
-            ],
-            "deep_why": "How do enterprise teams connect dozens of internal tools without overloading the model context or breaking permissions?",
-            "stat_value": "Zero Edit Collisions",
-            "stat_label": "Parallel read scouts paired with serialized writes and on-demand manuals",
-            "visual_html": render_embedded_image_card(
-                "advent-protocols-mesh-25d.jpg",
-                "Interoperable agent protocol mesh",
-                "On-demand tool manuals and typed handoffs connect existing enterprise systems cleanly.",
-            ),
-            "notes": "Reassure enterprise architects that Agent OS integrates with existing Git hosts, ticketing queues, and billing systems through narrow typed interfaces.",
-        },
-        {
-            "act": "Governance & Rollout",
-            "kicker": "Governance & Compliance",
-            "title": "Per-Tenant Isolation, Rate Caps, and SHA-256 Logs Satisfy Enterprise Audits",
-            "thesis": "Strict per-tenant isolation, fair-share request caps, and SHA-256 pinned evidence logs satisfy enterprise security and audit reviews.",
-            "bullets": [
-                "Each tenant runs with separate database boundaries and per-tenant rate caps so one busy team never stalls another.",
-                "Dedicated background workers keep maintenance and alert loops separated from live customer web traffic.",
-                "Every run stores exact inputs, checker outcomes, and named human approvals for full end-to-end replay.",
-            ],
-            "deep_why": "What architectural guarantees prevent one noisy team or runaway loop from impacting other business units?",
-            "stat_value": "100% Replay",
-            "stat_label": "Per-tenant isolation · role approvals · instant operator stop switch",
-            "visual_html": _svg_governance_flow(),
-            "notes": "Highlight operational maturity: clean service boundaries, bounded database connections, and instant per-tenant kill switches.",
-        },
-        {
-            "act": "Governance & Rollout",
-            "kicker": "Open Verification",
-            "title": "Laptop-Verifiable Open Labs Let Security Teams Audit Every Claim First",
-            "thesis": "Anyone on your security or engineering team can run our local verification labs to verify every claim before a pilot begins.",
-            "bullets": [
-                "Every verification lab runs deterministically on a standard laptop with zero paid GPU clusters or hidden APIs.",
-                "Plain-language engineering briefs document the exact cause-and-effect mechanisms across university and lab curricula.",
-                "Teams use the open labs to train internal engineers and establish shared hiring and review standards.",
-            ],
-            "deep_why": "Why publish our core verification labs openly instead of keeping evaluation methods behind a closed sales wall?",
-            "stat_value": "Laptop-Verifiable",
-            "stat_label": "Independent benchmarks your security team can run before a pilot",
-            "visual_html": render_embedded_image_card(
-                "cs329z-compound-ai-25d.jpg",
-                "Compound AI engineering and open verification labs",
-                "Reproducible local benchmarks give security and engineering teams a shared verification standard.",
-            ),
-            "notes": "Invite the audience to run the local verification suite with their own engineering teams during technical diligence.",
-        },
-        {
-            "act": "Governance & Rollout",
-            "kicker": "Pilot Blueprint",
-            "title": "Thirty-Day Enterprise Pilot: Four Weekly Gates From Read-Only to Capped Writes",
-            "thesis": "A four-week gated rollout takes one high-value workflow from read-only discovery to audited, capped production writes.",
-            "bullets": [
-                "Week 1–2: Connect one target workflow in read-only mode, enforce tenant caps, and wire automated checkers on 25 real tasks.",
-                "Week 3: Run shadow tasks generating small proof-carrying diffs while measuring false passes and human review minutes.",
-                "Week 4: Complete security audit replay and enable hard-capped production writes with an instant operator stop switch.",
-            ],
-            "deep_why": "How can an enterprise prove measurable value in 30 days without exposing production systems to unverified writes?",
-            "stat_value": "30-Day Pilot",
-            "stat_label": "4 weekly gates · read-only first · audited production cutover",
-            "visual_html": _svg_pilot_timeline(),
-            "notes": "Close with clear next steps: select one high-consequence workflow, assign a security and engineering sponsor, and start Week 1 in read-only mode.",
-        },
-    ]
+def _resolve_slide_visual(visual_spec: str, title: str, caption: str) -> str:
+    spec = visual_spec.strip()
+    if spec.startswith("svg:"):
+        svg_key = spec.split(":", 1)[1].strip()
+        renderer = SVG_VISUAL_REGISTRY.get(svg_key)
+        if renderer is None:
+            raise ValueError(f"Unknown SVG visual identifier in deck Markdown: {svg_key!r}")
+        return renderer()
+    if spec.startswith("image:"):
+        filename = spec.split(":", 1)[1].strip()
+        return render_embedded_image_card(filename, title, caption)
+    raise ValueError(f"Unsupported Visual directive in deck Markdown: {visual_spec!r}")
+
+
+def parse_deck_markdown(md_path: Path) -> list[dict[str, Any]]:
+    """Parse a canonical deck Markdown file (`docs/decks/*.md`) into slide dicts."""
+    if not md_path.is_file():
+        raise FileNotFoundError(f"Missing canonical deck Markdown source: {md_path}")
+
+    raw = md_path.read_text(encoding="utf-8")
+    matches = list(_SLIDE_HEADER_RE.finditer(raw))
+    if not matches:
+        raise ValueError(f"No '## Slide N: ...' sections found in {md_path}")
+
+    slides: list[dict[str, Any]] = []
+    field_map = {
+        "Section": "act",
+        "Eyebrow": "kicker",
+        "Thesis": "thesis",
+        "Stat": "stat_value",
+        "Stat Label": "stat_label",
+        "Visual": "visual_spec",
+        "Caption": "caption",
+        "Deep-Why Question": "deep_why",
+        "Speaker Notes": "notes",
+    }
+
+    for idx, match in enumerate(matches):
+        slide_num = int(match.group(1))
+        title = match.group(2).strip()
+        body_start = match.end()
+        body_end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
+        block = raw[body_start:body_end]
+
+        parsed: dict[str, Any] = {
+            "title": title,
+            "bullets": [],
+            "caption": "",
+        }
+        in_bullets = False
+
+        for line in block.splitlines():
+            stripped = line.strip()
+            if not stripped or stripped == "---":
+                if stripped == "---":
+                    in_bullets = False
+                continue
+
+            if stripped == "Bullets:":
+                in_bullets = True
+                continue
+
+            if in_bullets and stripped.startswith("- "):
+                parsed["bullets"].append(stripped[2:].strip())
+                continue
+
+            matched_field = False
+            for label, key in field_map.items():
+                prefix = f"{label}:"
+                if stripped.startswith(prefix):
+                    in_bullets = False
+                    parsed[key] = stripped[len(prefix) :].strip()
+                    matched_field = True
+                    break
+            if matched_field:
+                continue
+
+        required_keys = ("act", "kicker", "title", "thesis", "stat_value", "stat_label", "visual_spec", "deep_why", "notes")
+        missing = [k for k in required_keys if not str(parsed.get(k, "")).strip()]
+        if missing:
+            raise ValueError(f"{md_path.name} Slide {slide_num} missing required fields: {missing}")
+        if not parsed["bullets"]:
+            raise ValueError(f"{md_path.name} Slide {slide_num} has no bullet items under 'Bullets:'")
+
+        visual_html = _resolve_slide_visual(
+            parsed["visual_spec"],
+            title=parsed["title"],
+            caption=parsed.get("caption", ""),
+        )
+        slides.append(
+            {
+                "act": parsed["act"],
+                "kicker": parsed["kicker"],
+                "title": parsed["title"],
+                "thesis": parsed["thesis"],
+                "bullets": parsed["bullets"],
+                "deep_why": parsed["deep_why"],
+                "stat_value": parsed["stat_value"],
+                "stat_label": parsed["stat_label"],
+                "visual_html": visual_html,
+                "notes": parsed["notes"],
+            }
+        )
+
+    return slides
+
+
+def build_investor_slides(md_path: Path = DEFAULT_INVESTOR_DECK_MD) -> list[dict[str, Any]]:
+    return parse_deck_markdown(md_path)
+
+
+def build_enterprise_slides(md_path: Path = DEFAULT_ENTERPRISE_DECK_MD) -> list[dict[str, Any]]:
+    return parse_deck_markdown(md_path)
 
 
 # ---------------------------------------------------------------------------
@@ -3432,11 +3154,13 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
 def export_marketing_artifacts(
     whitepaper_md: Path = DEFAULT_WHITEPAPER_MD,
     out_dir: Path = DEFAULT_EXPORT_DIR,
+    investor_md: Path = DEFAULT_INVESTOR_DECK_MD,
+    enterprise_md: Path = DEFAULT_ENTERPRISE_DECK_MD,
 ) -> dict[str, dict[str, Any]]:
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    investor_slides = build_investor_slides()
-    enterprise_slides = build_enterprise_slides()
+    investor_slides = build_investor_slides(investor_md)
+    enterprise_slides = build_enterprise_slides(enterprise_md)
 
     investor_html = build_deck_html(
         badge_text="INVESTOR DECK",
@@ -3489,12 +3213,14 @@ def export_marketing_artifacts(
             "bytes": len(investor_bytes),
             "sha256": sha256_bytes(investor_bytes),
             "slides": len(investor_slides),
+            "source": str(investor_md.relative_to(REPO_ROOT)) if investor_md.is_relative_to(REPO_ROOT) else str(investor_md),
         },
         "enterprise_deck": {
             "path": str(enterprise_path),
             "bytes": len(enterprise_bytes),
             "sha256": sha256_bytes(enterprise_bytes),
             "slides": len(enterprise_slides),
+            "source": str(enterprise_md.relative_to(REPO_ROOT)) if enterprise_md.is_relative_to(REPO_ROOT) else str(enterprise_md),
         },
         "whitepaper": {
             "path": str(whitepaper_path),
@@ -3510,12 +3236,16 @@ def main(argv: list[str] | None = None) -> int:
         description="Export standalone Coffee-Cream Investor Deck, Enterprise Deck, and All-9-Fields Whitepaper."
     )
     parser.add_argument("--whitepaper-md", type=Path, default=DEFAULT_WHITEPAPER_MD)
+    parser.add_argument("--investor-md", type=Path, default=DEFAULT_INVESTOR_DECK_MD)
+    parser.add_argument("--enterprise-md", type=Path, default=DEFAULT_ENTERPRISE_DECK_MD)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_EXPORT_DIR)
     args = parser.parse_args(argv)
 
     result = export_marketing_artifacts(
         whitepaper_md=args.whitepaper_md,
         out_dir=args.out_dir,
+        investor_md=args.investor_md,
+        enterprise_md=args.enterprise_md,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0

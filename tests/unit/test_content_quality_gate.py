@@ -711,6 +711,36 @@ def test_adr291_sense_to_silicon_design_system_and_standalone_headers() -> None:
     assert not found_generic, f"Generic non-standalone subheaders found in ALL-9-FIELDS-WHITEPAPER.md: {found_generic}"
 
 
+def test_adr292_markdown_first_single_source_and_recursive_audit() -> None:
+    """Permanent ADR-292 gate: all flagship decks pull from canonical .md sources and 100% of reader-facing .md files pass recursive_editorial_audit.py."""
+    import subprocess
+    import sys
+
+    canonical_deck_mds = (
+        ROOT / "docs" / "decks" / "INVESTOR-PITCH-DECK.md",
+        ROOT / "docs" / "decks" / "ENTERPRISE-ROLLOUT-DECK.md",
+        ROOT / "docs" / "decks" / "STATE-OF-FIELD-STARTUPS-PATENTS-KEYNOTE.md",
+        ROOT / "docs" / "ALL-9-FIELDS-WHITEPAPER.md",
+        ROOT / "knowledge" / "cmu-11768" / "WHITEPAPER.md",
+        ROOT / "knowledge" / "cmu-11768" / "CONFERENCE_DECK.md",
+    )
+    missing = [str(p.relative_to(ROOT)) for p in canonical_deck_mds if not p.is_file()]
+    assert not missing, f"Missing canonical Markdown sources: {missing}"
+
+    script = ROOT / "scripts" / "recursive_editorial_audit.py"
+    proc = subprocess.run(
+        [sys.executable, str(script), "--json"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Recursive editorial audit failed:\n{proc.stdout}\n{proc.stderr}"
+    payload = json.loads(proc.stdout)
+    assert payload["total"] >= 105, f"Expected >= 105 audited Markdown files, got {payload['total']}"
+    assert payload["failed"] == 0, f"Recursive editorial audit failures: {[r for r in payload['results'] if not r['passed']]}"
+
+
 
 
 

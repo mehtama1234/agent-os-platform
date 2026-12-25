@@ -6,7 +6,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 | :--- | :--- | :--- | :--- |
 | **P0** | 1. WebMCP (`/.well-known/mcp.json` & `navigator.modelContext`) | `raw-digests/mcp.json`, `llms.txt`, S3 Day 31 | `packages/plane1_execution/tool_dispatch.py`, `apps/web/`, `apps/api/` |
 | **P0** | 2. `google/skills` Progressive `SKILL.md` Spec & CI Scanning | S4 Day 04, S2 Days 06–07, S3 Day 14 | `packages/plane1_execution/skill_registry.py`, `packages/plane3_flywheel/skill_release.py` |
-| **P0** | 3. 3-Tier Testing Pyramid vs. Macro-MCC / Pass^k | S4 Day 04, S2 Day 22, S3 Days 22 & 30 | `packages/plane2_verification/macro_mcc.py`, `verifier_cages/base.py`, `packages/plane3_flywheel/heldout.py` |
+| **P0** | 3. 3-Tier Testing Pyramid vs. Balanced Grader Correlation Score / Pass^k | S4 Day 04, S2 Day 22, S3 Days 22 & 30 | `packages/plane2_verification/macro_mcc.py`, `verifier_cages/base.py`, `packages/plane3_flywheel/heldout.py` |
 | **P1** | 4. ADK Session vs. State vs. Memory Bank Architecture | S4 Day 04, S4 Day 01, S1 Days 08–10, S3 Day 15 | `packages/plane1_execution/prompt_compiler.py`, `packages/core/database.py`, `packages/plane2_verification/tito_store.py` |
 | **P1** | 5. Season 3 Obsidian Agent Identity & Data-Flow Privacy Auditing | S4 Day 04 (`06:54`), S3 Days 05–15, 22, 27 | `packages/plane1_execution/security_proxy.py`, `sandbox_adapter.py`, `packages/core/policy.py` |
 | **P1** | 6. Software Factories Without AI Slop | S4 Day 04, S4 Day 02, S2 Day 20 & 27, S3 Days 25–26 | `packages/plane3_flywheel/harness_optimizer.py`, `closed_loop.py`, `packages/products/forgeproof/` |
@@ -37,13 +37,13 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 
 ---
 
-## 3. 3-Tier Testing Pyramid vs. Macro-MCC / Pass^k — `[P0]`
+## 3. 3-Tier Testing Pyramid vs. Balanced Grader Correlation Score / Pass^k — `[P0]`
 
 - **Source Anchor:** `raw-digests/s4-day04.md` (chapters `07:25`–`08:37`, companion *3-Tier Testing Pyramid*), S2 Day 22 (*ADK Evaluation: Trajectory Tests*), S3 Day 22 (0.33 doc quality score caught by trace-to-eval pipeline), S3 Day 30 (*Continuous Alignment* & AQuA).
-- **Why it matters:** S4 Day 04's three-tier pyramid (deterministic code checks → evidence-grounded LLM-as-a-judge → human UX review) complements statistical reliability metrics like Macro-MCC and multi-trial Pass^k. Deterministic checks catch hard contract violations cheaply; evidence-grounded judges catch explanation drift; Pass^k and Macro-MCC expose stochastic flakiness and class-imbalance gaming that single-pass evals hide.
-- **Concrete investigation experiment:** Run a controlled eval benchmark over `verifier_cages` comparing (a) deterministic pass/fail + trajectory assertions, (b) evidence-grounded LLM-judge rubric scores, and (c) Macro-MCC + Pass^k (k=5) across mutated prompts/harnesses to quantify false-pass rates when any single tier is removed.
+- **Why it matters:** S4 Day 04's three-tier pyramid (deterministic code checks → evidence-grounded model-as-a-judge → human UX review) complements statistical reliability metrics like balanced grader correlation and multi-trial Pass^k. Deterministic checks catch hard contract violations cheaply; evidence-grounded judges catch explanation drift; Pass^k and balanced grader correlation expose run-to-run flakiness and class-imbalance gaming that single-pass evals hide.
+- **Concrete investigation experiment:** Run a controlled eval benchmark over `verifier_cages` comparing (a) deterministic pass/fail + trajectory assertions, (b) evidence-grounded model-judge rubric scores, and (c) balanced grader correlation + Pass^k (k=5) across mutated prompts/harnesses to quantify false-pass rates when any single tier is removed.
 - **Direct hook into `agent-os-platform`:**
-  - `packages/plane2_verification/macro_mcc.py` & `packages/plane2_verification/verifier_cages/base.py` — integrate explicit Tier-1 (deterministic trajectory/artifact assertions) and Tier-2 (evidence-grounded rubric) outputs alongside Macro-MCC scoring.
+  - `packages/plane2_verification/macro_mcc.py` & `packages/plane2_verification/verifier_cages/base.py` — integrate explicit Tier-1 (deterministic trajectory/artifact assertions) and Tier-2 (evidence-grounded rubric) outputs alongside balanced grader correlation scoring.
   - `packages/plane3_flywheel/heldout.py` — gate harness/skill promotions on both deterministic trajectory regressions and Pass^k stability.
 
 ---
@@ -62,7 +62,7 @@ A prioritized, actionable investigation radar surfaced directly from inspected p
 ## 5. Season 3 Obsidian Agent Identity & Data-Flow Privacy Auditing — `[P1]`
 
 - **Source Anchor:** `raw-digests/s4-day04.md` (chapters `05:18`–`06:54`), `raw-digests/s4-day01.md` (governance & budget caps), S3 Days 05–15, 22, 27 (`seasons/season-3-index.md`), `raw-digests/mcp.json` (Swyx/CMU IPI & Karan Shingde ADK callbacks).
-- **Why it matters:** Prompt instructions cannot stop indirect prompt injection or accidental PII leakage. Production agents need per-agent cryptographic identities (SPIFFE), on-behalf-of (OBO) and offline token delegation, Principal Access Boundaries (PAB), sandbox isolation, in-process pre-tool scrubbers, and end-to-end data-flow audits tracking where tool outputs land (hosted LLMs, session logs, Memory Bank, BigQuery).
+- **Why it matters:** Prompt instructions cannot stop indirect prompt injection or accidental PII leakage. Production agents need per-agent cryptographic identities (SPIFFE), on-behalf-of (OBO) and offline token delegation, Principal Access Boundaries (PAB), sandbox isolation, in-process pre-tool scrubbers, and end-to-end data-flow audits tracking where tool outputs land (hosted AI text models, session logs, Memory Bank, BigQuery).
 - **Concrete investigation experiment:** Build a deterministic data-flow taint test that injects synthetic PII tokens and an indirect prompt-injection payload inside a mock PR diff/tool output, then verifies that (1) the sandbox blocks credential/network egress, (2) pre-tool/pre-model scrubbers redact PII before reaching the model or trace store, and (3) a data-flow audit log records every hop with agent identity + delegated user scope.
 - **Direct hook into `agent-os-platform`:**
   - `packages/plane1_execution/security_proxy.py` & `packages/core/policy.py` — add per-agent principal IDs, OBO scope checks, PAB boundary rules, and PII redaction callbacks (`before_agent` / `before_tool`).

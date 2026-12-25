@@ -14,7 +14,7 @@ Loading every manual and messy web page at once creates clutter that hides the r
 4. **Simple picture:** Think of a repair shop with a labeled pegboard of tools and a tabbed binder where you open only the brake chapter when fixing brakes, after a manager inspects new pages for bad instructions.
 5. **What would disprove it:** Compare an agent given 50 full manuals plus raw HTML pages against the same agent using typed WebMCP schemas and progressive `SKILL.md` loading; if tool-call validity and token cost are identical, progressive menus add no benefit.
 
-## 3. Analogy & Where It Breaks
+## 3. Everyday Example & Where It Stops
 - **Familiar example:** A pilot uses a short index card to locate the exact emergency checklist tab rather than reading the entire aircraft manual from page one during a flight.
 - **Where it breaks:** An aircraft manual is locked and pre-printed before takeoff, whereas remote WebMCP manifests and third-party skills can change online and smuggle malicious instructions unless schemas are pinned and scanned in CI.
 
