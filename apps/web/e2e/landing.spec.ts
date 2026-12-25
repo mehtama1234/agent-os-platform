@@ -36,7 +36,7 @@ test("platform landing pages connect each product to its workspace", async ({ pa
 
 test("platform landing page surfaces Research Library (/library) and Drawing Set (/guide)", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Courses, 95 frontier trends, and live Zero-GPU labs/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Why agents break in production/i })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Course MML Studio" })).toHaveAttribute("href", "/library?tab=briefs");
   await expect(page.getByRole("link", { name: "Open 3-Lens Frontier Atlas" })).toHaveAttribute("href", "/library?tab=atlas");
   await expect(page.getByRole("link", { name: "Launch Lab Playground" })).toHaveAttribute("href", "/library?tab=playground");
