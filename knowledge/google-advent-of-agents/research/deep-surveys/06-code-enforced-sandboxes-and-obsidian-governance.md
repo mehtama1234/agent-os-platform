@@ -16,10 +16,10 @@
 
 Across all four seasons, the single sharpest architectural thesis on agent safety is stated bluntly in **S1 Day 22 (*Security & Guardrails*)** and operationalized in **S4 Day 04 (*AI harnesses and production agents*)**:
 
-> *"Prompt Engineering is not a Security Strategy. Asking an LLM nicely to 'please ignore PII' is not governance; it's wishful thinking."* (S1 Day 22)
+> *"Prompt Engineering is not a Security Strategy. Asking an AI text model nicely to 'please ignore PII' is not governance; it's wishful thinking."* (S1 Day 22)
 > *"Enforce safety in code, not prompts: Use sandbox isolation, restricted tool permissions, and human-approval pauses for sensitive actions instead of asking the model to be careful."* (S4 Day 04, Agent Action Patterns)
 
-This bottoms out in a **boundary_constraint** limit. Inside a language model's context window, system instructions and untrusted external data (files, pull-request diffs, web pages, tool outputs) occupy the same token stream. Because indirect prompt injection can steer the model's next-token distribution, safety cannot rely on the model's voluntary compliance. Every security invariant must be enforced by **deterministic software, cryptographic identity, network perimeter, and sandbox boundaries outside the model**.
+This bottoms out in a **hard safety boundary** limit. Inside a language model's context window, system instructions and untrusted external data (files, pull-request diffs, web pages, tool outputs) occupy the same token stream. Because indirect prompt injection can steer the model's next-token distribution, safety cannot rely on the model's voluntary compliance. Every security invariant must be enforced by **deterministic software, cryptographic identity, network perimeter, and sandbox boundaries outside the model**.
 
 ---
 
@@ -27,7 +27,7 @@ This bottoms out in a **boundary_constraint** limit. Inside a language model's c
 
 ### 2.1 Sandboxing Untrusted Agent Code
 - **Harness-level isolation (S4 Day 04, `05:18` *Runtime: sandboxing the coding agent*):** Coding agents execute inside an isolated sandbox with restricted filesystem and network access and **synthetic / sample customer data** rather than live production databases.
-- **Air-gapped stateful execution (S3 Day 13, *Code Execution Sandbox: Run Untrusted Agent Code Safely*):** Runs LLM-generated code inside an isolated, **air-gapped sandbox** that still preserves stateful memory across conversation turns, preventing exfiltration while maintaining multi-step coding utility.
+- **Air-gapped stateful execution (S3 Day 13, *Code Execution Sandbox: Run Untrusted Agent Code Safely*):** Runs code written by an AI text model inside an isolated, **air-gapped sandbox** that still preserves stateful memory across conversation turns, preventing exfiltration while maintaining multi-step coding utility.
 - **Worktree and container isolation (S2 Day 27, *Scion: an open testbed for agent orchestration*):** Isolates multi-agent runs inside dedicated git worktrees and containers so concurrent agents cannot corrupt shared host filesystems.
 - **Cloud sandbox execution (S4 Day 01):** Persistent cloud Agent Sandbox executes planned subagent code away from the user's local machine.
 

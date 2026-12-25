@@ -34,6 +34,9 @@ from s2s_theme import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ILLUSTRATIONS_DIR = REPO_ROOT / "apps" / "web" / "public" / "illustrations"
+DEFAULT_MARKDOWN_PATH = (
+    REPO_ROOT / "docs" / "decks" / "STATE-OF-FIELD-STARTUPS-PATENTS-KEYNOTE.md"
+)
 DEFAULT_OUTPUT_PATH = (
     REPO_ROOT
     / "apps"
@@ -1148,344 +1151,155 @@ def _svg_strategic_playbook() -> str:
 # ---------------------------------------------------------------------------
 
 
-def build_landscape_slides() -> list[dict[str, Any]]:
-    return [
-        # ---------------- SECTION 1: THE PROBLEM (Slides 01-04) ----------------
-        {
-            "act": "The Problem",
-            "icon": "compass",
-            "kicker": "Market Reality · Proof Over Fluency",
-            "title": "Fluent AI Demos Break at Work Without Verifiable Control",
-            "thesis": "Fluency is now abundant; the next five years of durable enterprise value belong to systems that prove multi-step actions stayed safe and accurate.",
-            "bullets": [
-                "Across 9 engineering fields, 36 active startups, and 4,187 Jan–Oct 2026 U.S. Patent Office text-and-image AI filings, capital crowds demos while control layers stay open.",
-                "Every production agent failure traces back to 6 permanent system limits that larger model weights cannot repeal alone.",
-                "This briefing maps the full landscape from first principles so founders, buyers, and investors separate thin wrappers from compounding moats.",
-            ],
-            "deep_why": "Why do billions in AI model investment still leave enterprise teams unable to trust automated multi-step software workers?",
-            "stat_value": "Proof beats fluency",
-            "stat_label": "Fluent text is common; enterprise buyers pay for actions they can verify",
-            "visual_html": render_embedded_image_card(
-                "landscape-startup-ecosystem-25d.jpg",
-                "2.5D Sense-to-Silicon map of the AI agent startup ecosystem across research, infrastructure, and open gaps",
-                "Where startups crowd around demos while hard control problems stay open",
-            ),
-            "notes": "Set the frame clearly: this briefing avoids hype and jargon. We trace every startup category and patent cluster back to concrete system limits.",
-        },
-        {
-            "act": "The Problem",
-            "icon": "loop",
-            "kicker": "Core Mechanism · Four-Step Loop",
-            "title": "Every AI Agent Runs as a Four-Step Software Loop",
-            "thesis": "An AI agent is not a mysterious mind; it is a four-step software loop pairing a text-predicting model with locked tools and independent checks.",
-            "bullets": [
-                "Each turn sends a working block of rules, history, and tool output to the model, which selects one structured command.",
-                "That command runs inside an isolated computer box so a mistake cannot touch production files, billing records, or private keys.",
-                "An independent checker grades the resulting files or numbers; the loop repeats until checks pass or a human approves the proof bundle.",
-            ],
-            "deep_why": "Which part of the four-step loop actually causes production failures when a team moves from single-turn chat to multi-step work?",
-            "stat_value": "Read, act, isolate, check",
-            "stat_label": "Every automated worker repeats these four steps until checks pass",
-            "visual_html": _svg_agent_loop_and_primer(),
-            "notes": "Use this slide to level-set mixed executive and technical rooms. Remind the audience they can press G at any time to open the plain-English glossary.",
-        },
-        {
-            "act": "The Problem",
-            "icon": "limits",
-            "kicker": "Systems Laws · Six Hard Limits",
-            "title": "Six Engineering Walls That Bigger Models Cannot Erase",
-            "thesis": "Bigger models improve single-step text replies, yet six physical, security, and feedback limits remain permanent systems engineering laws.",
-            "bullets": [
-                "Rework & Waiting and No Hard Wall persist whenever changing line 1 forces 6.5x repeated math or rules share one stream with hostile text.",
-                "Bad Grader Score and Late Signal persist whenever rubber-stamp checkers report 78.2% raw scores or teams wait until step 40 to inspect work.",
-                "Missing Facts and Narrow Tries persist whenever parallel writers overwrite shared files or retries keep a broken first guess in view.",
-            ],
-            "deep_why": "Why do these six limits survive every frontier model release instead of disappearing with the next generation of model weights?",
-            "stat_value": "6.5× rework · 38% escapes",
-            "stat_label": "Measured penalties when teams rely on bigger weights instead of hard rules",
-            "visual_html": _svg_six_hard_limits_matrix(),
-            "notes": "Anchor the room here: every startup valuation and patent claim in the rest of this deck succeeds or fails based on which of these six limits it removes.",
-        },
-        {
-            "act": "The Problem",
-            "icon": "grid9",
-            "kicker": "Field Map · Nine Engineering Domains",
-            "title": "Nine Engineering Domains Hold Twenty-Seven Unsolved Agent Problems",
-            "thesis": "Production agent reliability decomposes cleanly into nine engineering domains, each carrying three unsolved problems across current research.",
-            "bullets": [
-                "Execution domains (F1–F3) govern memory recall, locked tool isolation, and single-writer locks across cooperating software workers.",
-                "Verification domains (F4–F6) govern balanced graders, branch recovery search, and exact word-piece training logs without silent drift.",
-                "Operations domains (F7–F9) govern small human review diffs, split prompt-and-reply serving, and plain-language team contracts.",
-            ],
-            "deep_why": "How do 27 separate academic and lab bottlenecks collapse into a single buildable systems roadmap?",
-            "stat_value": "Isolation, grading & review",
-            "stat_label": "Three stack domains where unresolved enterprise gaps remain widest",
-            "visual_html": _svg_nine_fields_27_problems(),
-            "notes": "Highlight the burnt-rust accent bars (F2 Tools & Sandboxes, F4 Evals & Graders, F7 Human Review) — these three domains hold the widest commercial whitespace.",
-        },
-        # ---------------- SECTION 2: STARTUPS (Slides 05-08) ----------------
-        {
-            "act": "Startups",
-            "icon": "bridge_lab",
-            "kicker": "Research to Production · Handoff Gap",
-            "title": "Why Clean Research Benchmarks Fail in Multi-Tenant Work",
-            "thesis": "Academic papers prove narrow mechanisms on clean benchmarks, while startups must survive messy permissions, billing caps, and legacy tools.",
-            "bullets": [
-                "University labs publish breakthroughs on search trees, memory graphs, and verification math, usually tested on static offline datasets.",
-                "Production startups stall when they copy a paper's prompt loop without tenant isolation, replayable logs, and operator stop switches.",
-                "The strongest 2025–2026 companies translate one hard-limit theorem directly into a narrow, auditable enterprise control plane.",
-            ],
-            "deep_why": "What breaks during the handoff from a reproducible academic paper to a multi-tenant enterprise software product?",
-            "stat_value": "Static benchmarks vs. live audits",
-            "stat_label": "Papers test one clean run; companies audit every failure mode",
-            "visual_html": render_embedded_image_card(
-                "landscape-research-to-startup-25d.jpg",
-                "2.5D Sense-to-Silicon illustration connecting university research labs to production startup infrastructure",
-                "From static academic benchmarks to multi-tenant enterprise software",
-            ),
-            "notes": "Point out that research ideas take 12 to 24 months to harden into enterprise infrastructure, creating a predictable window for focused builders.",
-        },
-        {
-            "act": "Startups",
-            "icon": "ecosystem",
-            "kicker": "Startup Map · 36 Active Companies",
-            "title": "Startup Capital Crowds Coding Screens While Audit Layers Stay Thin",
-            "thesis": "Thirty-six leading startups now map directly onto the nine engineering fields, revealing intense crowding in coding screens and model serving.",
-            "bullets": [
-                "Memory (Letta, Mem0, Zep, Sentra), Sandboxes (E2B, Daytona, Modal, Runloop), and Orchestration (LangGraph, CrewAI, Temporal, Google ADK) anchor the runtime.",
-                "Evals (Braintrust, Langfuse, Arize, Promptfoo), Coding Agents (Cursor, Cognition, Poolside, Factory), and Review Gates (Graphite, CodeRabbit, Greptile, Qodo) compete for developer workflows.",
-                "Post-Training (Prime Intellect, Tinker, OpenPipe, SkyRL), Serving (vLLM, SGLang, Fireworks, Together), and Security (Lakera, Protect AI, Patronus, CalypsoAI) form the compute and defense base.",
-            ],
-            "deep_why": "When 36 well-funded startups already cover every box on the market map, why do enterprise deployments still stall in pilot?",
-            "stat_value": "36 companies · 9 layers",
-            "stat_label": "Capital crowds coding screens while verification layers remain underbuilt",
-            "visual_html": _svg_startup_ecosystem_map(),
-            "notes": "Pause on this map: every single name listed is a real, active 2025–2026 company. The next three slides dissect where these categories still leave major gaps.",
-        },
-        {
-            "act": "Startups",
-            "icon": "quadrant",
-            "kicker": "Execution Isolation · Sandboxes & Proof",
-            "title": "Isolated Sandboxes Cut Escapes but Still Lack Replayable Proof",
-            "thesis": "Current sandbox startups excel at fast container startup and isolation, yet none bundle narrow key brokering with signed replayable proof.",
-            "bullets": [
-                "E2B, Daytona, Modal, and Runloop cluster in high containment, giving agents fast isolated computer boxes that cut host escapes from 38% to 1.5%.",
-                "Passive observability loggers sit in the lower-right: they record what went wrong after an unsafe command already executed.",
-                "The top-right quadrant — Proof-Carrying Execution pairing locked boxes, scoped credentials, and tamper-proof fingerprint replay logs — remains wide open.",
-            ],
-            "deep_why": "Why do security leaders still block sandboxed agents even when the code runs inside an isolated computer box?",
-            "stat_value": "Escapes drop 38% → 1.5%",
-            "stat_label": "Locked sandboxes stop host damage, yet buyers still need signed replay proof",
-            "visual_html": _svg_sandbox_quadrant(),
-            "notes": "Highlight the open top-right target box. Containment stops immediate damage, while replayable proof satisfies enterprise compliance audits.",
-        },
-        {
-            "act": "Startups",
-            "icon": "memory",
-            "kicker": "Governed Memory · Expiry & Provenance",
-            "title": "Unversioned Chat History Causes Agents to Cite Expired Policies",
-            "thesis": "Enterprise memory is shifting from unstructured chat dumps toward time-aware graphs that track fact expiry, source fingerprints, and tenant walls.",
-            "bullets": [
-                "Flat notes grow every turn, re-read outdated prices or policies, and mix unrelated logs until the working block overflows.",
-                "Self-edited summary files shrink prompt length, yet silent overwrites erase audit history and break multi-user permission boundaries.",
-                "Time-aware governed graphs stamp every fact with valid dates, pinned source fingerprints, and per-tenant read gates so agents cite verifiable state.",
-            ],
-            "deep_why": "Why does an agent with access to ten thousand company documents still quote last quarter's cancelled policy to a customer?",
-            "stat_value": "Facts need expiry dates",
-            "stat_label": "Without timestamps and source hashes, stored memory turns stale and un-auditable",
-            "visual_html": _svg_memory_architectures(),
-            "notes": "Connect this to Letta, Mem0, Zep, and Sentra: each pushes past flat chat logs, yet enterprise-grade provenance and deletion audits remain underbuilt.",
-        },
-        # ---------------- SECTION 3: THE NUMBERS (Slides 09-11) ----------------
-        {
-            "act": "The Numbers",
-            "icon": "grader",
-            "kicker": "Evaluation Math · Balanced Grading",
-            "title": "A 15% False-Pass Grader Caps 64 Retries at 60% Real Success",
-            "thesis": "A rubber-stamp grader reports 78.2% raw accuracy while scoring 0.000 on balanced error, and a 15% false-pass rate caps 64 retries at 60%.",
-            "bullets": [
-                "On skewed task sets where most samples pass, approving every output blindly produces an impressive 78.2% headline number while catching zero defects.",
-                "Balanced scoring exposes the illusion immediately by rating a rubber-stamp checker at 0.000.",
-                "When a checker passes 15% of broken runs, throwing 64x more retry compute at the model still hits a hard 60% true success ceiling.",
-            ],
-            "deep_why": "Why does spending 64 times more inference compute on retries fail to push real workflow reliability past 60%?",
-            "stat_value": "78.2% raw · 0.000 real",
-            "stat_label": "A 15% false-pass rate caps 64 parallel retries at 60% verified success",
-            "visual_html": _svg_grader_reality_chart(),
-            "notes": "This is one of the highest-impact technical slides in the deck. Buyers and founders routinely over-spend on retries instead of hardening the checker.",
-        },
-        {
-            "act": "The Numbers",
-            "icon": "compute",
-            "kicker": "AI Hardware & Serving · Silicon Split",
-            "title": "Why Agent Serving Splits Into Separate Reading and Writing Chips",
-            "thesis": "Prompt reading saturates chip math units while word writing saturates memory bandwidth, creating a 6.5× cost gap between disciplined and naive stacks.",
-            "bullets": [
-                "Freezing fixed rules at the top of a 12-turn session cuts repeated prompt-reading math by 84.6%, dropping workload from 245,000 words to 37,800 words.",
-                "Separating compute-bound reading pools from memory-bandwidth-bound writing pools stops long prompt reads from stalling live replies, where chip math sits 86% idle waiting on memory.",
-                "Logging exact word-piece IDs speeds training replay by 7.15×, and background parallel worker queues lift cluster utilization from 29% past 90%.",
-            ],
-            "deep_why": "How can two teams running the exact same base model show a 6× difference in serving cost and reply speed on identical enterprise workflows?",
-            "stat_value": "84.6% less repeated math",
-            "stat_label": "Frozen prefixes, split reading/writing chip pools, and >90% cluster use",
-            "visual_html": _svg_training_serving_economics(),
-            "notes": "Tie the Sense-to-Silicon hardware split directly to gross margin: thin wrappers bleed compute on unfrozen prompts and mixed prefill/decode queues; disciplined systems keep 60–75% software margins.",
-        },
-        {
-            "act": "The Numbers",
-            "icon": "review",
-            "kicker": "Multi-Agent Control · Human Review",
-            "title": "Parallel Coding Agents Collide; One Serialized Writer Restores Merge Speed",
-            "thesis": "Uncontrolled parallel agents create file collisions and 1,800-line diffs; a single serialized writer shipping small proof diffs restores human speed.",
-            "bullets": [
-                "When multiple agents edit the same files concurrently, overwritten lines and broken imports turn automated coding into an engineering cleanup tax.",
-                "Separating parallel read-only scouts from one serialized writer eliminates file clashes while preserving fast codebase discovery.",
-                "Capping pull requests to compact 120-line proof-carrying diffs with attached test outputs lets senior engineers verify changes in minutes.",
-            ],
-            "deep_why": "Why do engineering teams often see merge velocity drop after turning on fleets of parallel coding agents?",
-            "stat_value": "120-line proof diffs",
-            "stat_label": "One serialized writer with small tested diffs beats clashing parallel agents",
-            "visual_html": _svg_human_review_control(),
-            "notes": "Connect this to Graphite, CodeRabbit, Greptile, and Qodo: review throughput is the real speed limit of software engineering, not code generation speed.",
-        },
-        # ---------------- SECTION 4: OPEN GAPS & PATENTS (Slides 12-15) ----------------
-        {
-            "act": "Open Gaps & Patents",
-            "icon": "canyon",
-            "kicker": "Integration Gap · Disconnected Vendors",
-            "title": "Stitching Five Point Vendors Breaks End-to-End Audit Trails",
-            "thesis": "Point tools solve isolated slices of the agent loop, leaving an unbridged gap between fast execution, verified grading, and human sign-off.",
-            "bullets": [
-                "Sandbox vendors isolate containers without verifying business outputs; eval vendors score logs without enforcing live permission walls.",
-                "Enterprise buyers must stitch together five separate vendors, breaking replayable audit trails at every handoff boundary.",
-                "Closing this gap requires one connected operating plane where isolation, balanced grading, and human proof bundles share one ledger.",
-            ],
-            "deep_why": "Why does assembling five point tools still leave enterprises with an un-auditable agent stack?",
-            "stat_value": "Handoffs break proof",
-            "stat_label": "Disconnected tools break replayable records between execution and sign-off",
-            "visual_html": render_embedded_image_card(
-                "landscape-whitespace-canyon-25d.jpg",
-                "2.5D Sense-to-Silicon illustration of the gap separating point tools from unified proof-carrying systems",
-                "The gap between disconnected point tools and one verifiable control plane",
-            ),
-            "notes": "Let the visual breathe here. This is the pivot from diagnosing today's fragmented market to pinpointing exact investable whitespace.",
-        },
-        {
-            "act": "Open Gaps & Patents",
-            "icon": "heatmap",
-            "kicker": "Whitespace Scoring · Four Open Markets",
-            "title": "Four High-Margin Agent Categories Remain Open Despite Startup Crowding",
-            "thesis": "Scoring all nine categories on crowding, hard-limit pain, margin durability, and open whitespace exposes four prime high-margin targets.",
-            "bullets": [
-                "Orchestration and raw Model Serving show high startup crowding and thin margins as base model providers absorb simple routing and inference.",
-                "Sandboxes & Execution, Evals & Graders, Code Review Gates, and Security Walls combine severe limit pain with open enterprise whitespace.",
-                "Memory & Context and Post-Training Infrastructure offer high margin durability for teams that own verifiable, time-stamped run ledgers.",
-            ],
-            "deep_why": "Which four categories combine severe unresolved system limits with low vendor lock-in and high enterprise willingness to pay?",
-            "stat_value": "Four open markets",
-            "stat_label": "Proof sandboxes, balanced graders, review gates, and hard security walls",
-            "visual_html": _svg_whitespace_heatmap(),
-            "notes": "Walk across the burnt-rust 'Open' cells in the right column. Those four rows represent the highest-conviction whitespace for 2026–2030.",
-        },
-        {
-            "act": "Open Gaps & Patents",
-            "icon": "patent_surge",
-            "kicker": "U.S. Patent Surge · 2023–2026 Filings",
-            "title": "U.S. Text-and-Image AI Patent Filings Surged 84% to 4,187 in 2026",
-            "thesis": "U.S. Patent Office text-and-image AI filings surged 4.5× from 939 in 2023 to 4,187 in Jan–Oct 2026 (+84% year-over-year), led by SAP, Google, and IBM.",
-            "bullets": [
-                "Annual U.S. Patent Office text-and-image AI filings climbed from 939 (2023) to 1,141 (2024), 2,754 (2025), and 4,187 through October 2026 (9.99% peak share).",
-                "Top 2026 AI text model patent filers — SAP (35), Google (35), and IBM (33) — are locking down prompt routing, basic guardrails, and enterprise connectors.",
-                "Active clusters including US12412138B1, US12450494B1, US12111859B2, US12346713B1, US20250165890A1, and US20260017525A1 show rising focus on isolation and audit logs.",
-            ],
-            "deep_why": "What are SAP, Google, and IBM patenting today, and where do startups still have clean freedom to file defensible systems patent rights?",
-            "stat_value": "4,187 filings (+84%)",
-            "stat_label": "Jan–Oct 2026 U.S. filings led by SAP (35), Google (35), and IBM (33)",
-            "visual_html": _svg_uspto_patent_surge(),
-            "notes": "Cite the exact U.S. Patent Office figures and real patent/publication numbers. Emphasize that incumbents are filing early, yet deterministic proof-carrying control planes remain thinly claimed.",
-        },
-        {
-            "act": "Open Gaps & Patents",
-            "icon": "patent_shield",
-            "kicker": "Patent Defensibility · Prompts vs. Systems",
-            "title": "Prompt Patents Age Out Quickly; Deterministic Verification Protocols Last",
-            "thesis": "Prompt templates and generic chat routing are crowded and brittle; defensible patent rights live in deterministic walls, balanced graders, and signed ledgers.",
-            "bullets": [
-                "Crowded claim zones cover prompt formatting, basic tool selection, and surface-level text filters that expire when base models upgrade.",
-                "Open patent protection zones cover cross-plane mechanisms: key-brokered sandboxes, exact-ID replay logs, and false-pass-bounded grading loops.",
-                "Startups that patent verifiable execution and audit protocols build durable freedom to operate before enterprise incumbents consolidate the stack.",
-            ],
-            "deep_why": "Why do software patents on prompt chains lose value in twelve months while patents on deterministic verification protocols compound for a decade?",
-            "stat_value": "Systems outlast prompts",
-            "stat_label": "Prompt claims age out with new models; verification protocols compound",
-            "visual_html": render_embedded_image_card(
-                "landscape-patent-terrain-25d.jpg",
-                "2.5D Sense-to-Silicon terrain map contrasting crowded prompt patent claims with open deterministic system patents",
-                "Crowded prompt-routing claims versus open deterministic system patents",
-            ),
-            "notes": "Contrast surface-level prompt filings with systems-level mechanisms tied directly to the 6 hard limits.",
-        },
-        # ---------------- SECTION 5: WHAT WINS (Slides 16-18) ----------------
-        {
-            "act": "What Wins",
-            "icon": "moat_layers",
-            "kicker": "Margin Migration · Ledgers Over Wrappers",
-            "title": "Falling Model Prices Compress Wrappers While Verification Ledgers Keep Margins",
-            "thesis": "As base model prices fall, gross margin migrates away from thin prompt screens toward systems of record that own verified run ledgers.",
-            "bullets": [
-                "Thin wrappers that only format prompts or call remote model services suffer margin compression whenever a base model absorbs their features natively.",
-                "Compounding moats accumulate four durable assets: tenant isolation policies, domain automated checkers, replayable audit trails, and verified run history.",
-                "When a company swaps underlying AI models, thin wrappers get replaced while the verification and governance plane stays anchored.",
-            ],
-            "deep_why": "Which layer of the AI agent stack keeps pricing power even if base model inference prices drop another 90%?",
-            "stat_value": "Ledgers keep margins",
-            "stat_label": "Thin prompt screens erode; verified run ledgers stay anchored across model swaps",
-            "visual_html": render_embedded_image_card(
-                "landscape-compounding-moat-25d.jpg",
-                "2.5D Sense-to-Silicon illustration comparing eroding thin wrappers against compounding verification moats",
-                "How gross margin shifts from thin prompt screens to durable verification ledgers",
-            ),
-            "notes": "Summarize the economic rule of thumb: if your product gets deleted when a new model ships, you are a wrapper; if your verification ledger gets richer, you are a moat.",
-        },
-        {
-            "act": "What Wins",
-            "icon": "horizon",
-            "kicker": "2026–2030 Horizon · Mandatory Standards",
-            "title": "Proof-Carrying Execution Moves From 2026 Pilots to Mandatory 2030 Floor",
-            "thesis": "The market will move from ad-hoc chat pilots in 2026 to mandatory sandboxed execution in 2028 and audited proof-carrying standards by 2030.",
-            "bullets": [
-                "2026 (Pilot & Fragmentation): Teams test 36+ point tools while security reviews block unverified writes in finance, code, and legal.",
-                "2028 (Consolidation & Hard Walls): Locked sandboxes, narrow key brokers, and balanced graders become baseline procurement checkboxes.",
-                "2030 (Proof-Carrying Standard): Insurers, regulators, and enterprise buyers mandate signed proof bundles and replayable audit ledgers for every automated action.",
-            ],
-            "deep_why": "What procurement and compliance forces turn proof-carrying execution from an optional feature in 2026 into an industry floor by 2030?",
-            "stat_value": "Pilots → Walls → Proof",
-            "stat_label": "From fragmented 2026 tests to mandatory audited execution by 2030",
-            "visual_html": render_embedded_image_card(
-                "landscape-2030-horizon-25d.jpg",
-                "2.5D Sense-to-Silicon architectural horizon depicting the 2026 to 2028 to 2030 evolution of AI agent infrastructure",
-                "The three-stage shift from ad-hoc pilots in 2026 to audited standards in 2030",
-            ),
-            "notes": "Walk the timeline from left to right. The winners of 2030 are building the audit and verification floor in 2026 before compliance makes it mandatory.",
-        },
-        {
-            "act": "What Wins",
-            "icon": "playbook",
-            "kicker": "Action Plan · Founders, Buyers & Investors",
-            "title": "Anchor 2026–2030 Decisions on Hard Limits, Balanced Graders, and Proof",
-            "thesis": "Every stakeholder can act today by anchoring decisions on the six hard limits, balanced grading, and replayable proof bundles.",
-            "bullets": [
-                "Founders: Build directly on an unrepealable hard limit, ship compact proof bundles on every action, and patent deterministic control mechanisms.",
-                "Enterprise Buyers: Require locked sandboxes and balanced grader scores during diligence, starting every pilot read-only before enabling capped writes.",
-                "Investors: Avoid thin prompt wrappers vulnerable to model upgrades; back open whitespace in proof-carrying execution, graders, diff gates, and security walls.",
-            ],
-            "deep_why": "What single diligence question separates a durable 2030 infrastructure company from a fragile 2026 demo?",
-            "stat_value": "Ask for the failure log",
-            "stat_label": "One diligence question separates durable infrastructure from fragile demos",
-            "visual_html": _svg_strategic_playbook(),
-            "notes": "Close with the diligence question: 'Show me your balanced error score and replayable proof log when a run fails.' If a vendor cannot answer, walk away.",
-        },
-    ]
+_SVG_VISUAL_BUILDERS: dict[str, Any] = {
+    "agent_loop_and_primer": _svg_agent_loop_and_primer,
+    "six_hard_limits_matrix": _svg_six_hard_limits_matrix,
+    "nine_fields_27_problems": _svg_nine_fields_27_problems,
+    "startup_ecosystem_map": _svg_startup_ecosystem_map,
+    "sandbox_quadrant": _svg_sandbox_quadrant,
+    "memory_architectures": _svg_memory_architectures,
+    "grader_reality_chart": _svg_grader_reality_chart,
+    "training_serving_economics": _svg_training_serving_economics,
+    "human_review_control": _svg_human_review_control,
+    "whitespace_heatmap": _svg_whitespace_heatmap,
+    "patent_surge": _svg_uspto_patent_surge,
+    "uspto_patent_surge": _svg_uspto_patent_surge,
+    "strategic_playbook": _svg_strategic_playbook,
+}
+
+_SLIDE_HEADING_RE = re.compile(r"^##\s+Slide\s+(\d+):\s*(.+?)\s*$")
+_META_FIELD_RE = re.compile(
+    r"^(?:-\s+)?(?:\*\*)?([A-Za-z][A-Za-z0-9 -]*?)(?:\*\*)?:\s*(?:\*\*)?(.*)$"
+)
+_SUB_BULLET_RE = re.compile(r"^\s+-\s+(.+?)\s*$")
+
+
+def _strip_backticks(value: str) -> str:
+    cleaned = value.strip()
+    if len(cleaned) >= 2 and cleaned.startswith("`") and cleaned.endswith("`"):
+        return cleaned[1:-1].strip()
+    return cleaned
+
+
+def _resolve_visual_html(visual_spec: str, caption: str, alt: str) -> str:
+    spec = _strip_backticks(visual_spec)
+    if spec.startswith("image:"):
+        filename = spec[len("image:") :].strip()
+        return render_embedded_image_card(filename, alt or caption, caption)
+    if spec.startswith("svg:"):
+        key = spec[len("svg:") :].strip()
+        if key not in _SVG_VISUAL_BUILDERS:
+            raise ValueError(f"Unknown SVG visual key: {key!r}")
+        return _SVG_VISUAL_BUILDERS[key]()
+    raise ValueError(
+        f"Unsupported Visual spec {spec!r}; expected 'image:<file>' or 'svg:<key>'"
+    )
+
+
+def parse_keynote_markdown(md_path: Path) -> list[dict[str, Any]]:
+    """Parse the canonical Markdown keynote source into structured slide dicts."""
+    if not md_path.is_file():
+        raise FileNotFoundError(f"Missing canonical keynote Markdown: {md_path}")
+
+    raw_text = md_path.read_text(encoding="utf-8")
+    slides: list[dict[str, Any]] = []
+    current_title: str | None = None
+    current_num: int | None = None
+    fields: dict[str, str] = {}
+    bullets: list[str] = []
+    in_bullets = False
+
+    def _flush_slide() -> None:
+        nonlocal current_title, current_num, fields, bullets, in_bullets
+        if current_title is None:
+            return
+        required = (
+            "Section",
+            "Eyebrow",
+            "Icon",
+            "Thesis",
+            "Stat",
+            "Stat Label",
+            "Visual",
+            "Caption",
+            "Deep-Why Question",
+            "Speaker Notes",
+        )
+        missing = [k for k in required if not fields.get(k)]
+        if missing:
+            raise ValueError(
+                f"Slide {current_num} ({current_title!r}) missing fields: {missing}"
+            )
+        if not bullets:
+            raise ValueError(
+                f"Slide {current_num} ({current_title!r}) must define at least one bullet"
+            )
+        slides.append(
+            {
+                "act": fields["Section"],
+                "icon": _strip_backticks(fields["Icon"]),
+                "kicker": fields["Eyebrow"],
+                "title": current_title,
+                "thesis": fields["Thesis"],
+                "bullets": list(bullets),
+                "deep_why": fields["Deep-Why Question"],
+                "stat_value": fields["Stat"],
+                "stat_label": fields["Stat Label"],
+                "visual_html": _resolve_visual_html(
+                    fields["Visual"],
+                    fields["Caption"],
+                    fields.get("Alt", ""),
+                ),
+                "notes": fields["Speaker Notes"],
+            }
+        )
+        current_title = None
+        current_num = None
+        fields = {}
+        bullets = []
+        in_bullets = False
+
+    for line in raw_text.splitlines():
+        heading_match = _SLIDE_HEADING_RE.match(line)
+        if heading_match:
+            _flush_slide()
+            current_num = int(heading_match.group(1))
+            current_title = heading_match.group(2).strip()
+            continue
+
+        if current_title is None:
+            continue
+
+        stripped = line.strip()
+        if not stripped or stripped == "---":
+            continue
+
+        if in_bullets:
+            sub_match = _SUB_BULLET_RE.match(line)
+            if sub_match:
+                bullets.append(sub_match.group(1).strip())
+                continue
+            in_bullets = False
+
+        meta_match = _META_FIELD_RE.match(line)
+        if meta_match:
+            key = meta_match.group(1).strip()
+            val = meta_match.group(2).strip()
+            if key == "Bullets":
+                in_bullets = True
+                if val:
+                    bullets.append(val)
+            else:
+                fields[key] = val
+
+    _flush_slide()
+    return slides
+
+
+def build_landscape_slides(
+    md_path: Path = DEFAULT_MARKDOWN_PATH,
+) -> list[dict[str, Any]]:
+    return parse_keynote_markdown(md_path)
 
 
 # ---------------------------------------------------------------------------
@@ -2431,9 +2245,10 @@ def audit_deck_html(deck_html: str) -> dict[str, Any]:
 
 def export_landscape_keynote_deck(
     out_path: Path = DEFAULT_OUTPUT_PATH,
+    md_path: Path = DEFAULT_MARKDOWN_PATH,
 ) -> dict[str, Any]:
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    slides = build_landscape_slides()
+    slides = build_landscape_slides(md_path=md_path)
     deck_html = build_deck_html(
         badge_text="2026–2030",
         deck_title="AI Agents: What Works, Who Wins & What Remains Open",
@@ -2459,6 +2274,7 @@ def export_landscape_keynote_deck(
     out_path.write_bytes(deck_bytes)
 
     return {
+        "source_markdown": str(md_path),
         "path": str(out_path),
         "bytes": len(deck_bytes),
         "sha256": sha256_bytes(deck_bytes),
@@ -2468,12 +2284,13 @@ def export_landscape_keynote_deck(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Export the 18-slide Visual-First Coffee-Cream Keynote Deck."
+        description="Export the 18-slide Visual-First Sense-to-Silicon Keynote Deck from Markdown."
     )
+    parser.add_argument("--md", type=Path, default=DEFAULT_MARKDOWN_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT_PATH)
     args = parser.parse_args(argv)
 
-    result = export_landscape_keynote_deck(out_path=args.out)
+    result = export_landscape_keynote_deck(out_path=args.out, md_path=args.md)
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 

@@ -28,7 +28,7 @@
 ## MML Layer 2 — Real-World Example, Boundary & Transfer
 
 - **Real-world example:** During a long debugging session, a coding agent loads five unrelated log files, an outdated `AGENTS.md`, and an earlier hallucinated function name. Its next patch keeps calling the nonexistent function despite new prompts.
-- **Where a Simple Mental Model Breaks Down:** A human developer quickly notices that an older note is crossed out or obsolete. An LLM weights tokens in its context window without built-in awareness of which file is newer or authoritative unless told.
+- **Where a Simple Mental Model Breaks Down:** A human developer quickly notices that an older note is crossed out or obsolete. An AI text model weights tokens in its context window without built-in awareness of which file is newer or authoritative unless told.
 - **Unfamiliar transfer puzzle:** After an hour of debugging, a coding assistant keeps re-introducing a deleted helper function and ignoring the current API schema even though the developer keeps pasting new reminders at the bottom. Which context failure modes are happening, and what action fixes them?
 - **Same mechanism:** Both cases hit the **Missing Facts** limit. The stale early guess causes poisoning, the hour-long log causes distraction, and pasting contradictory reminders creates conflict. Compacting or starting a fresh session with a clean spec removes the tainted tokens.
 

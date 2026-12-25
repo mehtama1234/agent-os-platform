@@ -14,12 +14,12 @@ An average mixes up lucky retries with steady reliability. One helper wins throu
 4. **Simple picture:** Two archers both average 50%: one hits the bullseye randomly half the time on every target, while the other hits indoor targets 100% and misses windy outdoor targets 0%—if you only get one shot in a real contest, the average hides who you can trust.
 5. **What would disprove it:** If an uncalibrated automated judge and a single-run mean score rank candidate agents identically to calibrated human preferences and multi-trial pass^k consistency across both retryable coding tasks and irreversible customer-service tasks, this proxy-gap explanation is disproved.
 
-## 3. Analogy & Where It Breaks
+## 3. Where a Simple Mental Model Stops Working
 - **Familiar example:** A driving school that grades students only on whether they parallel-parked cleanly in at least one of five tries, using an examiner who always awards extra points for slower, wordier explanations.
 - **Where it breaks:** In a driving test, the road rules stay fixed while the student is graded; in open-ended AI evaluation (EvalGen), inspecting model outputs shifts what criteria human raters realize they care about (criteria drift).
 
 ## 4. Active-Recall Transfer Check
-- **Scenario:** An airline deploys a customer-refund assistant after seeing 50% average accuracy on a benchmark; Agent A has pass@2 = 83% and pass^2 = 17%, while Agent B has pass@2 = 50% and pass^2 = 50%. Meanwhile, the team evaluates tone with an uncalibrated LLM judge that favors 400-word apologies.
+- **Scenario:** An airline deploys a customer-refund assistant after seeing 50% average accuracy on a benchmark; Agent A has pass@2 = 83% and pass^2 = 17%, while Agent B has pass@2 = 50% and pass^2 = 50%. Meanwhile, the team evaluates tone with an uncalibrated AI text model judge that favors 400-word apologies.
 - **Question:** *Which agent should the airline avoid for live refunds, and what happens if they optimize prompts directly against the uncalibrated tone judge?*
 - **Strong answer:** Flags Agent A as dangerous for live refunds because every attempt reaches a real customer and cannot be silently retried (pass^2 = 17% exposes severe inconsistency despite high pass@2); predicts that optimizing against the uncalibrated judge will inflate wordy, unhelpful apologies (Goodhart's Law / length bias) unless calibrated with length control or human-anchored AutoMetrics.
 - **Common misconception:** Picks Agent A because its pass@2 is much higher (83% vs 50%) and assumes running the tone judge more times will average out its length preference.

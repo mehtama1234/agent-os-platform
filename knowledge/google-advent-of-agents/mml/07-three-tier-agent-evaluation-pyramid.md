@@ -26,7 +26,7 @@ Every single test has a blindspot when grading open-ended work. A fast code chec
 - **Technical names:**
   - **3-Tier Testing Pyramid:** Layering deterministic code checks, evidence-grounded model grading, and targeted human review.
   - **ADK Trajectory Tests:** Automated checklist tests verifying which tools an agent called and in what sequence on every push.
-  - **Evidence-Grounded LLM-as-a-Judge:** A model grader required to score clarity and policy rubrics using recorded execution evidence.
+  - **Evidence-Grounded AI Text Model Grader:** A model grader required to score clarity and policy rubrics using recorded execution evidence.
   - **Hierarchical Trace Observability (OpenTelemetry / Arize Phoenix):** Nested step-by-step traces that expose silent tool and subagent failures.
   - **Continuous Alignment & AQuA:** Gating updates on golden policy rubrics before launch and auditing live production sessions afterward.
 - **Source:** `knowledge/google-advent-of-agents/research/deep-surveys/07-three-tier-agent-evaluation-pyramid.md` (SHA-256: `e272fcd7f060ef99…`)

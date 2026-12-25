@@ -43,7 +43,7 @@
 | Formal term | Everyday anchor |
 |---|---|
 | **Explain-Diff Comprehension Skill** | A workflow that transforms a code patch into a structured behavioral walkthrough and quizzes the human owner on edge cases before merge. |
-| **Illusion of Local Correctness** | The tendency of LLM-generated code to look syntactically clean locally while harboring silent architectural or trust-boundary blind spots. |
+| **Illusion of Local Correctness** | The tendency of AI-generated code to look syntactically clean locally while harboring silent architectural or trust-boundary blind spots. |
 
 ### Evidence Boundaries
 

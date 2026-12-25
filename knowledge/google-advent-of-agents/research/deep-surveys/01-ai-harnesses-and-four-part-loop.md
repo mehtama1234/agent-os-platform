@@ -21,7 +21,7 @@ S4 Day 04 decomposes a production coding harness around one iterative loop (**re
 | **1. Context & Memory** | Assemble relevant files, active flags, and durable user rules without overflowing attention. | ADK Session (transcript + tool history), State (key-value scratchpad), Long-Term Memory / Memory Bank (S4 Day 04 `01:40`–`02:46`). |
 | **2. Tools & Execution Flow** | Execute typed actions and coordinate multi-step verification with explicit termination bounds. | Python tools, MCP servers, ADK graph workflows with parallel unit/browser checks and hard retry limits (S4 Day 04 `03:37`–`04:23`). |
 | **3. Runtime, Security & Privacy** | Isolate untrusted code execution, enforce permissions in code, and audit data movement. | Isolated coding sandbox with synthetic test data, software-enforced tool permissions, credential isolation, human-approval pauses, privacy data-flow audit (S4 Day 04 `05:18`–`06:54`). |
-| **4. Evaluation** | Verify objective correctness, explanation quality, and real UX behavior before release. | Deterministic code checks, evidence-grounded LLM-as-a-judge, and human review (S4 Day 04 `07:25`–`08:37`). |
+| **4. Evaluation** | Verify objective correctness, explanation quality, and real UX behavior before release. | Deterministic code checks, evidence-grounded AI text model grader, and human review (S4 Day 04 `07:25`–`08:37`). |
 
 ## 3. Evolution Across Advent of Agents Seasons 1–4
 1. **Season 1 (Dec 2025) — Execution & Durability:** Day 07 established autonomous code execution, debugging, and refinement; Day 23 paired Google ADK with **Restate** for durable execution so an agent never loses context, survives process crashes, and can pause for days awaiting external events or approvals.

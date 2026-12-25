@@ -8,7 +8,7 @@
 Running checks one by one makes every fix wait too long. An open loop without a stop rule burns budget when a problem is stuck. Putting checks on fixed tracks with parallel lanes and a hard retry limit returns fast results and halts hopeless loops. This answer changes when a task needs only a single fast check with no retries.
 
 ## 5-Rung Why-Ladder (Fundamental Limit: Late Signal)
-1. **What changed:** Execution control moved from an open-ended model retry prompt into an explicit ADK workflow graph. That graph runs independent unit and browser checks in parallel, enforces strict retry counters in code, and routes model tiers with a deterministic zero-LLM `FunctionNode`.
+1. **What changed:** Execution control moved from an open-ended model retry prompt into an explicit ADK workflow graph. That graph runs independent unit and browser checks in parallel, enforces strict retry counters in code, and routes model tiers with a deterministic `FunctionNode` using zero AI text model calls.
 2. **Why it helps:** Independent tests finish in the time of the slowest branch rather than their sum. Deterministic routing avoids extra model calls on every request. Hard retry caps halt non-converging error loops before tokens and API calls spiral.
 3. **Why that matters:** Closed-loop repair depends on how fast each feedback cycle finishes and whether noisy failures cause endless looping. Parallel checks cut feedback delay, while code retry caps stop runaway loops.
 4. **Simple picture:** After an agent edits a web form, the workflow graph launches unit tests and headless browser checks at the same time in isolated workspaces. A code counter stops the loop after 3 failed tries and hands the logs to a developer.
@@ -29,4 +29,4 @@ Running checks one by one makes every fix wait too long. An open loop without a 
   - **Retry Bound / `LoopAgent` Cap:** The hard software limit that forces a stop or human handoff after repeated failures.
   - **Deterministic `FunctionNode` Router:** A code rule that picks the model tier from structured metadata with zero model router calls.
 - **Source:** `raw-digests/s4-day04.md` (SHA-256: `bc586b05fc0572d6…`)
-- **What proof does not establish:** The ingested digests establish the ADK graph, parallel fanout, retry-cap, and zero-LLM routing architecture. They do not publish specific wall-clock speedup numbers or universal retry-cap constants.
+- **What proof does not establish:** The ingested digests establish the ADK graph, parallel fanout, retry-cap, and deterministic routing (zero AI text model calls) architecture. They do not publish specific wall-clock speedup numbers or universal retry-cap constants.

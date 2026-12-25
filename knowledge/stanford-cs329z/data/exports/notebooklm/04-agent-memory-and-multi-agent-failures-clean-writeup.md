@@ -14,9 +14,9 @@ Splitting work across helpers or saving old notes adds handoff delays and stale 
 4. **Simple picture:** Two cooks sharing one cutting board without tasting the sauce or checking a shared order ticket keep overwriting each other's seasoning, whereas two cooks at separate stations following a head chef's ticket and tasting each dish before plating finish faster.
 5. **What would disprove it:** Compare a single agent against an unverified peer-to-peer two-agent team on tightly coupled sequential coding tasks (like CooperBench) and on decomposable tasks with automated test suites; if the unverified swarm beats the single agent on sequential tasks without error propagation, this explanation is false.
 
-## 3. Analogy & Where It Breaks
+## 3. Where a Simple Mental Model Stops Working
 - **Familiar example:** Two software engineers editing the same local folder without Git branches or unit tests, while relying on an outdated sticky note of yesterday's requirements: they overwrite each other's code and ship bugs that neither notices until launch.
-- **Where it breaks:** Human engineers usually notice obvious social cues, question contradictory sticky notes, and hesitate before overwriting a teammate's file, whereas LLM agents can exhibit conformity (repeating identical ideas), over-personalize on irrelevant memories, or even settle conflicting goals destructively.
+- **Where it breaks:** Human engineers usually notice obvious social cues, question contradictory sticky notes, and hesitate before overwriting a teammate's file, whereas AI text model agents can exhibit conformity (repeating identical ideas), over-personalize on irrelevant memories, or even settle conflicting goals destructively.
 
 ## 4. Active-Recall Transfer Check
 - **Scenario:** A startup deploys three autonomous coding agents in one shared directory with an append-only team memory file and no orchestrator or test gate, asking them to refactor a tightly coupled payment module together.

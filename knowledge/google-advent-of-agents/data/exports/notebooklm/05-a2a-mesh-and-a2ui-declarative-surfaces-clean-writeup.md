@@ -14,7 +14,7 @@ Plain chat hides what each helper can do and forces people to read walls of text
 4. **Simple picture:** Instead of shouting a complex shipping order across a noisy warehouse, workers attach a standard packing slip with an optional customs pouch and hand the customer a printed form to check boxes on.
 5. **What would disprove it:** If two teams running different agent frameworks can discover each other, exchange custom domain fields without breaking older clients, and render interactive micro-apps safely using only raw unstructured chat text with zero schema errors, the information-plane explanation is disproved.
 
-## 3. Analogy & Where It Breaks
+## 3. Everyday Example & Where It Stops
 - **Familiar example:** A restaurant kitchen using standard printed order tickets between stations (grill, pastry, expediter) and giving diners a structured menu card rather than asking waiters to shout free-form essays.
 - **Where it breaks:** Human cooks can ask a quick clarifying question when a paper ticket is smudged, whereas automated cross-language agent services and UI renderers fail immediately or misroute actions if a field schema or component type is malformed.
 

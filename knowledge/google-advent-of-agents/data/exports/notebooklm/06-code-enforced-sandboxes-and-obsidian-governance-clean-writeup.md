@@ -10,11 +10,11 @@ Written instructions share the same text box as untrusted files, so hidden text 
 ## 2. 5-Rung Why-Ladder
 1. **What changed:** Safety shifts from natural-language prompt instructions to deterministic enforcement outside the model: air-gapped code sandboxes with synthetic data, per-agent cryptographic SPIFFE identities, Principal Access Boundaries, Agent Gateway deny rules, Model Armor firewalls, PII redaction, and kill-switch rollbacks.
 2. **Why it helps:** External software controls enforce hard permission, network, and identity boundaries that untrusted tokens inside the model's context window cannot rewrite or persuade.
-3. **Why that matters:** It addresses the fundamental boundary_constraint limit: a language model processes trusted instructions and untrusted external data in one undifferentiated token stream, so prompt engineering alone cannot isolate secrets or contain blast radius.
+3. **Why that matters:** It addresses the fundamental hard safety boundary limit: a language model processes trusted instructions and untrusted external data in one undifferentiated token stream, so prompt engineering alone cannot isolate secrets or contain blast radius.
 4. **Simple picture:** A bank does not rely on a paper sign asking visitors not to enter the vault; it uses locked steel doors, individual keycards, metal detectors, and a manager key for large transfers.
 5. **What would disprove it:** If an agent with direct access to production credentials and shell tools resists every indirect prompt injection hidden inside untrusted pull-request diffs and files using only system-prompt wording and zero external sandboxes or gateway controls, the boundary-constraint explanation is disproved.
 
-## 3. Analogy & Where It Breaks
+## 3. Everyday Example & Where It Stops
 - **Familiar example:** Giving a visiting contractor a temporary keycard that only opens one test lab room and requires a supervisor's signature to move equipment, rather than handing over the master key with a polite note.
 - **Where it breaks:** A human contractor can usually recognize a forged memo telling them to ignore company policy, whereas a language model blends untrusted text from files or diffs directly into the same context stream as its system instructions.
 

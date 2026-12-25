@@ -14,7 +14,7 @@ When one huge chat log holds old talk, active flags, and lifelong habits, the as
 4. **Simple picture:** Picture an accountant who keeps a receipt binder for history, a sticky note on the monitor for today's active total, and a locked client folder for each customer's permanent tax preferences.
 5. **What would disprove it:** Run a 40-turn task plus a cross-tenant query comparing a flat transcript against split Session/State/scoped Memory Bank; if flat context shows zero degradation on active-flag recall and zero cross-tenant leakage at equal token cost, splitting is unnecessary.
 
-## 3. Analogy & Where It Breaks
+## 3. Everyday Example & Where It Stops
 - **Familiar example:** A doctor keeps the full visit transcript in the chart, writes current vital signs on a top summary sheet, and stores long-term allergies in a separate patient-locked profile.
 - **Where it breaks:** A human doctor naturally notices when an old preference conflicts with today's emergency, whereas an automated Memory Bank can silently inject stale distilled preferences unless expiration and override rules are coded.
 
