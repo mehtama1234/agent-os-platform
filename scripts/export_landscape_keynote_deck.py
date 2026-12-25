@@ -91,6 +91,25 @@ BANNED_TERMS: tuple[str, ...] = (
     "detokenization",
     "logprobs",
     "stochastic",
+    # Shorthand acronyms banned in visible slide copy
+    "genai",
+    "llm",
+    "llms",
+    "ciso",
+    "cisos",
+    "vm",
+    "vms",
+    "sha-256",
+    "async",
+    "ui",
+    "uis",
+    "uspto",
+    "ip",
+    "yoy",
+    "api",
+    "apis",
+    "gpu",
+    "gpus",
     # Analogies / metaphors
     "imagine ",
     "like a ",
@@ -157,46 +176,46 @@ def render_embedded_image_card(filename: str, alt: str, caption: str) -> str:
 
 
 def _slide_header_icon(icon_id: str) -> str:
-    """Return a crisp 24x24 inline Coffee-Cream editorial SVG icon for the slide header."""
+    """Return a crisp 24x24 inline Coffee-Cream & Espresso SVG icon for the slide header."""
     paths: dict[str, str] = {
         "compass": (
             '<circle cx="12" cy="12" r="9" fill="none" stroke="#2A211C" stroke-width="1.6"/>'
-            '<polygon points="12,5.5 14.5,12 12,18.5 9.5,12" fill="#B84A27"/>'
-            '<circle cx="12" cy="12" r="1.4" fill="#FAF6F0"/>'
+            '<polygon points="12,5.5 14.5,12 12,18.5 9.5,12" fill="#2A211C"/>'
+            '<circle cx="12" cy="12" r="1.5" fill="#FAF6F0"/>'
         ),
         "loop": (
             '<path d="M6.5 9.5A6 6 0 0 1 17.5 8" fill="none" stroke="#2A211C" stroke-width="1.7" stroke-linecap="round"/>'
-            '<polygon points="18.2,4.8 19.2,9.2 14.8,8.5" fill="#B84A27"/>'
-            '<path d="M17.5 14.5A6 6 0 0 1 6.5 16" fill="none" stroke="#2A211C" stroke-width="1.7" stroke-linecap="round"/>'
-            '<polygon points="5.8,19.2 4.8,14.8 9.2,15.5" fill="#B84A27"/>'
+            '<polygon points="18.2,4.8 19.2,9.2 14.8,8.5" fill="#2A211C"/>'
+            '<path d="M17.5 14.5A6 6 0 0 1 6.5 16" fill="none" stroke="#5A4D44" stroke-width="1.7" stroke-linecap="round"/>'
+            '<polygon points="5.8,19.2 4.8,14.8 9.2,15.5" fill="#5A4D44"/>'
         ),
         "limits": (
-            '<rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="#2A211C" stroke-width="1.6"/>'
-            '<line x1="4" y1="12" x2="20" y2="12" stroke="#B84A27" stroke-width="1.8"/>'
-            '<line x1="12" y1="4" x2="12" y2="20" stroke="#2A211C" stroke-width="1.4"/>'
+            '<rect x="4" y="4" width="16" height="16" rx="3" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.6"/>'
+            '<line x1="4" y1="12" x2="20" y2="12" stroke="#2A211C" stroke-width="1.6"/>'
+            '<line x1="12" y1="4" x2="12" y2="20" stroke="#5A4D44" stroke-width="1.4"/>'
         ),
         "grid9": (
             '<rect x="4" y="4" width="4.2" height="4.2" rx="1" fill="#2A211C"/>'
-            '<rect x="9.9" y="4" width="4.2" height="4.2" rx="1" fill="#B84A27"/>'
+            '<rect x="9.9" y="4" width="4.2" height="4.2" rx="1" fill="#5A4D44"/>'
             '<rect x="15.8" y="4" width="4.2" height="4.2" rx="1" fill="#2A211C"/>'
-            '<rect x="4" y="9.9" width="4.2" height="4.2" rx="1" fill="#2A211C"/>'
+            '<rect x="4" y="9.9" width="4.2" height="4.2" rx="1" fill="#5A4D44"/>'
             '<rect x="9.9" y="9.9" width="4.2" height="4.2" rx="1" fill="#2A211C"/>'
-            '<rect x="15.8" y="9.9" width="4.2" height="4.2" rx="1" fill="#B84A27"/>'
-            '<rect x="4" y="15.8" width="4.2" height="4.2" rx="1" fill="#B84A27"/>'
-            '<rect x="9.9" y="15.8" width="4.2" height="4.2" rx="1" fill="#2A211C"/>'
+            '<rect x="15.8" y="9.9" width="4.2" height="4.2" rx="1" fill="#5A4D44"/>'
+            '<rect x="4" y="15.8" width="4.2" height="4.2" rx="1" fill="#2A211C"/>'
+            '<rect x="9.9" y="15.8" width="4.2" height="4.2" rx="1" fill="#5A4D44"/>'
             '<rect x="15.8" y="15.8" width="4.2" height="4.2" rx="1" fill="#2A211C"/>'
         ),
         "bridge_lab": (
-            '<path d="M5 17V9l3-4h2l3 4v8" fill="none" stroke="#2A211C" stroke-width="1.6" stroke-linejoin="round"/>'
-            '<line x1="13" y1="12" x2="19.5" y2="12" stroke="#B84A27" stroke-width="1.8"/>'
-            '<polyline points="17,9.5 19.8,12 17,14.5" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round"/>'
+            '<path d="M5 17V9l3-4h2l3 4v8" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.6" stroke-linejoin="round"/>'
+            '<line x1="13" y1="12" x2="19.5" y2="12" stroke="#2A211C" stroke-width="1.7"/>'
+            '<polyline points="17,9.5 19.8,12 17,14.5" fill="none" stroke="#2A211C" stroke-width="1.7" stroke-linecap="round"/>'
         ),
         "ecosystem": (
-            '<circle cx="12" cy="12" r="3" fill="#B84A27"/>'
-            '<circle cx="5.5" cy="6.5" r="2" fill="#2A211C"/>'
-            '<circle cx="18.5" cy="6.5" r="2" fill="#2A211C"/>'
-            '<circle cx="5.5" cy="17.5" r="2" fill="#2A211C"/>'
-            '<circle cx="18.5" cy="17.5" r="2" fill="#2A211C"/>'
+            '<circle cx="12" cy="12" r="3" fill="#2A211C"/>'
+            '<circle cx="5.5" cy="6.5" r="2" fill="#5A4D44"/>'
+            '<circle cx="18.5" cy="6.5" r="2" fill="#5A4D44"/>'
+            '<circle cx="5.5" cy="17.5" r="2" fill="#5A4D44"/>'
+            '<circle cx="18.5" cy="17.5" r="2" fill="#5A4D44"/>'
             '<line x1="7.2" y1="7.8" x2="9.6" y2="9.8" stroke="#5A4D44" stroke-width="1.3"/>'
             '<line x1="16.8" y1="7.8" x2="14.4" y2="9.8" stroke="#5A4D44" stroke-width="1.3"/>'
             '<line x1="7.2" y1="16.2" x2="9.6" y2="14.2" stroke="#5A4D44" stroke-width="1.3"/>'
@@ -208,63 +227,63 @@ def _slide_header_icon(icon_id: str) -> str:
             '<line x1="12.5" y1="5" x2="12.5" y2="19" stroke="#C8B9A4" stroke-width="1" stroke-dasharray="2 2"/>'
             '<line x1="5" y1="12" x2="19" y2="12" stroke="#C8B9A4" stroke-width="1" stroke-dasharray="2 2"/>'
             '<circle cx="9" cy="8.5" r="1.8" fill="#5A4D44"/>'
-            '<circle cx="16.5" cy="8" r="2.4" fill="#B84A27"/>'
+            '<circle cx="16.5" cy="8" r="2.3" fill="#2A211C"/>'
         ),
         "memory": (
-            '<ellipse cx="12" cy="6.5" rx="7" ry="2.6" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/>'
+            '<ellipse cx="12" cy="6.5" rx="7" ry="2.6" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5"/>'
             '<path d="M5 6.5v11c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-11" fill="none" stroke="#2A211C" stroke-width="1.5"/>'
-            '<path d="M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6" fill="none" stroke="#2A211C" stroke-width="1.3"/>'
+            '<path d="M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6" fill="none" stroke="#5A4D44" stroke-width="1.3"/>'
         ),
         "grader": (
             '<path d="M4.5 16.5A8 8 0 0 1 19.5 16.5" fill="none" stroke="#2A211C" stroke-width="1.7"/>'
-            '<line x1="12" y1="16.5" x2="17" y2="9.5" stroke="#B84A27" stroke-width="1.9" stroke-linecap="round"/>'
-            '<circle cx="12" cy="16.5" r="2" fill="#2A211C"/>'
+            '<line x1="12" y1="16.5" x2="17" y2="9.5" stroke="#2A211C" stroke-width="1.9" stroke-linecap="round"/>'
+            '<circle cx="12" cy="16.5" r="2" fill="#5A4D44"/>'
         ),
         "compute": (
             '<rect x="4" y="13" width="4" height="7" rx="1" fill="#9E8B7B"/>'
-            '<rect x="10" y="9" width="4" height="11" rx="1" fill="#2A211C"/>'
-            '<rect x="16" y="4" width="4" height="16" rx="1" fill="#B84A27"/>'
+            '<rect x="10" y="9" width="4" height="11" rx="1" fill="#5A4D44"/>'
+            '<rect x="16" y="4" width="4" height="16" rx="1" fill="#2A211C"/>'
         ),
         "review": (
-            '<rect x="4" y="4.5" width="7" height="15" rx="1.5" fill="none" stroke="#2A211C" stroke-width="1.5"/>'
-            '<rect x="13" y="4.5" width="7" height="15" rx="1.5" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/>'
-            '<polyline points="14.8,12 16.3,13.6 18.6,10.2" fill="none" stroke="#B84A27" stroke-width="1.7" stroke-linecap="round"/>'
+            '<rect x="4" y="4.5" width="7" height="15" rx="1.5" fill="none" stroke="#5A4D44" stroke-width="1.5"/>'
+            '<rect x="13" y="4.5" width="7" height="15" rx="1.5" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5"/>'
+            '<polyline points="14.8,12 16.3,13.6 18.6,10.2" fill="none" stroke="#2A211C" stroke-width="1.7" stroke-linecap="round"/>'
         ),
         "canyon": (
-            '<path d="M3 18L8 7l4 6 4-6 5 11Z" fill="none" stroke="#2A211C" stroke-width="1.6" stroke-linejoin="round"/>'
-            '<line x1="8" y1="7" x2="16" y2="7" stroke="#B84A27" stroke-width="1.8" stroke-dasharray="2 2"/>'
+            '<path d="M3 18L8 7l4 6 4-6 5 11Z" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.6" stroke-linejoin="round"/>'
+            '<line x1="8" y1="7" x2="16" y2="7" stroke="#5A4D44" stroke-width="1.6" stroke-dasharray="2 2"/>'
         ),
         "heatmap": (
             '<rect x="4" y="4" width="7.2" height="7.2" rx="1.2" fill="#EFE6D8" stroke="#C8B9A4"/>'
-            '<rect x="12.8" y="4" width="7.2" height="7.2" rx="1.2" fill="#B84A27"/>'
-            '<rect x="4" y="12.8" width="7.2" height="7.2" rx="1.2" fill="#2A211C"/>'
-            '<rect x="12.8" y="12.8" width="7.2" height="7.2" rx="1.2" fill="#F6E5DE" stroke="#B84A27"/>'
+            '<rect x="12.8" y="4" width="7.2" height="7.2" rx="1.2" fill="#2A211C"/>'
+            '<rect x="4" y="12.8" width="7.2" height="7.2" rx="1.2" fill="#5A4D44"/>'
+            '<rect x="12.8" y="12.8" width="7.2" height="7.2" rx="1.2" fill="#EFE6D8" stroke="#2A211C"/>'
         ),
         "patent_surge": (
-            '<polyline points="4,17 9,14.5 14,10 19.5,5" fill="none" stroke="#B84A27" stroke-width="2" stroke-linecap="round"/>'
-            '<circle cx="19.5" cy="5" r="2.1" fill="#B84A27"/>'
-            '<line x1="4" y1="19.5" x2="20" y2="19.5" stroke="#2A211C" stroke-width="1.5"/>'
+            '<polyline points="4,17 9,14.5 14,10 19.5,5" fill="none" stroke="#2A211C" stroke-width="2" stroke-linecap="round"/>'
+            '<circle cx="19.5" cy="5" r="2.1" fill="#2A211C"/>'
+            '<line x1="4" y1="19.5" x2="20" y2="19.5" stroke="#5A4D44" stroke-width="1.5"/>'
         ),
         "patent_shield": (
-            '<path d="M12 3.5l7 3v5.5c0 4.2-2.9 7.2-7 8.5-4.1-1.3-7-4.3-7-8.5V6.5l7-3Z" fill="#F6E5DE" stroke="#2A211C" stroke-width="1.6"/>'
-            '<circle cx="12" cy="11.5" r="2.4" fill="#B84A27"/>'
+            '<path d="M12 3.5l7 3v5.5c0 4.2-2.9 7.2-7 8.5-4.1-1.3-7-4.3-7-8.5V6.5l7-3Z" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.6"/>'
+            '<circle cx="12" cy="11.5" r="2.3" fill="#2A211C"/>'
         ),
         "moat_layers": (
-            '<polygon points="12,4 20,8 12,12 4,8" fill="#B84A27"/>'
-            '<polyline points="4,12.5 12,16.5 20,12.5" fill="none" stroke="#2A211C" stroke-width="1.6"/>'
-            '<polyline points="4,16.5 12,20.5 20,16.5" fill="none" stroke="#5A4D44" stroke-width="1.6"/>'
+            '<polygon points="12,4 20,8 12,12 4,8" fill="#2A211C"/>'
+            '<polyline points="4,12.5 12,16.5 20,12.5" fill="none" stroke="#5A4D44" stroke-width="1.6"/>'
+            '<polyline points="4,16.5 12,20.5 20,16.5" fill="none" stroke="#7B6B5E" stroke-width="1.6"/>'
         ),
         "horizon": (
             '<line x1="3.5" y1="16" x2="20.5" y2="16" stroke="#2A211C" stroke-width="1.6"/>'
-            '<path d="M6.5 16a5.5 5.5 0 0 1 11 0" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.6"/>'
-            '<line x1="12" y1="4.5" x2="12" y2="7.5" stroke="#B84A27" stroke-width="1.6" stroke-linecap="round"/>'
-            '<line x1="5.8" y1="8.2" x2="7.6" y2="10" stroke="#B84A27" stroke-width="1.5" stroke-linecap="round"/>'
-            '<line x1="18.2" y1="8.2" x2="16.4" y2="10" stroke="#B84A27" stroke-width="1.5" stroke-linecap="round"/>'
+            '<path d="M6.5 16a5.5 5.5 0 0 1 11 0" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.6"/>'
+            '<line x1="12" y1="4.5" x2="12" y2="7.5" stroke="#5A4D44" stroke-width="1.5" stroke-linecap="round"/>'
+            '<line x1="5.8" y1="8.2" x2="7.6" y2="10" stroke="#5A4D44" stroke-width="1.5" stroke-linecap="round"/>'
+            '<line x1="18.2" y1="8.2" x2="16.4" y2="10" stroke="#5A4D44" stroke-width="1.5" stroke-linecap="round"/>'
         ),
         "playbook": (
-            '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="none" stroke="#2A211C" stroke-width="1.6"/>'
-            '<line x1="8" y1="9" x2="16" y2="9" stroke="#B84A27" stroke-width="1.7" stroke-linecap="round"/>'
-            '<line x1="8" y1="12.8" x2="16" y2="12.8" stroke="#2A211C" stroke-width="1.5" stroke-linecap="round"/>'
+            '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.6"/>'
+            '<line x1="8" y1="9" x2="16" y2="9" stroke="#2A211C" stroke-width="1.7" stroke-linecap="round"/>'
+            '<line x1="8" y1="12.8" x2="16" y2="12.8" stroke="#5A4D44" stroke-width="1.5" stroke-linecap="round"/>'
             '<line x1="8" y1="16.4" x2="13.5" y2="16.4" stroke="#5A4D44" stroke-width="1.5" stroke-linecap="round"/>'
         ),
     }
@@ -272,6 +291,39 @@ def _slide_header_icon(icon_id: str) -> str:
     return (
         '<span class="header-icon" aria-hidden="true">'
         f'<svg viewBox="0 0 24 24" width="22" height="22">{body}</svg>'
+        "</span>"
+    )
+
+
+def _takeaway_bullet_icon(slide_idx: int, bullet_idx: int) -> str:
+    """Return a crisp 18x18 handcrafted Coffee-Cream & Espresso architectural SVG glyph inside a sand circle."""
+    glyphs: tuple[str, ...] = (
+        # 0: Architectural node / compass point
+        '<circle cx="9" cy="9" r="5.2" fill="none" stroke="#2A211C" stroke-width="1.35"/>'
+        '<circle cx="9" cy="9" r="1.8" fill="#2A211C"/>',
+        # 1: Layered plane / stack
+        '<polygon points="9,3.6 14.4,6.4 9,9.2 3.6,6.4" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.25" stroke-linejoin="round"/>'
+        '<polyline points="4.1,9.7 9,12.2 13.9,9.7" fill="none" stroke="#5A4D44" stroke-width="1.25" stroke-linecap="round"/>'
+        '<polyline points="4.1,12.5 9,15 13.9,12.5" fill="none" stroke="#5A4D44" stroke-width="1.25" stroke-linecap="round"/>',
+        # 2: Verified check frame
+        '<rect x="3.5" y="3.5" width="11" height="11" rx="2.4" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.25"/>'
+        '<polyline points="6.2,9.2 8.2,11.2 11.9,7.1" fill="none" stroke="#2A211C" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>',
+        # 3: Shield / hard wall
+        '<path d="M9 3.3l5 2.1v3.7c0 2.9-2.1 5-5 5.9-2.9-.9-5-3-5-5.9V5.4l5-2.1Z" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.25" stroke-linejoin="round"/>'
+        '<line x1="9" y1="6.4" x2="9" y2="11.6" stroke="#5A4D44" stroke-width="1.25" stroke-linecap="round"/>',
+        # 4: Directional vector / trajectory
+        '<line x1="4" y1="13" x2="13.5" y2="5.5" stroke="#2A211C" stroke-width="1.4" stroke-linecap="round"/>'
+        '<polyline points="9.2,5.1 13.8,5.3 13.2,9.8" fill="none" stroke="#2A211C" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
+        # 5: Precision grid / matrix
+        '<rect x="4" y="4" width="4.2" height="4.2" rx="1" fill="#2A211C"/>'
+        '<rect x="9.8" y="4" width="4.2" height="4.2" rx="1" fill="none" stroke="#5A4D44" stroke-width="1.2"/>'
+        '<rect x="4" y="9.8" width="4.2" height="4.2" rx="1" fill="none" stroke="#5A4D44" stroke-width="1.2"/>'
+        '<rect x="9.8" y="9.8" width="4.2" height="4.2" rx="1" fill="#2A211C"/>',
+    )
+    glyph = glyphs[(slide_idx * 3 + bullet_idx) % len(glyphs)]
+    return (
+        '<span class="takeaway-icon" aria-hidden="true">'
+        f'<svg viewBox="0 0 18 18" width="18" height="18">{glyph}</svg>'
         "</span>"
     )
 
@@ -292,12 +344,12 @@ def _svg_agent_loop_and_primer() -> str:
         ("Proof Bundle", "Small edit paired with", "exact test and hash logs."),
     ]
     mini_icons = [
-        '<circle cx="12" cy="12" r="5" fill="#B84A27"/><circle cx="12" cy="12" r="2" fill="#FFFDF9"/>',
-        '<rect x="6" y="7" width="12" height="10" rx="2" fill="none" stroke="#2A211C" stroke-width="1.6"/><line x1="9" y1="12" x2="15" y2="12" stroke="#B84A27" stroke-width="1.6"/>',
-        '<rect x="6" y="5" width="12" height="14" rx="2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/><line x1="8.5" y1="9.5" x2="15.5" y2="9.5" stroke="#B84A27" stroke-width="1.5"/>',
-        '<rect x="6" y="7" width="12" height="11" rx="2" fill="none" stroke="#B84A27" stroke-width="1.6"/><circle cx="12" cy="12.5" r="1.6" fill="#2A211C"/>',
-        '<circle cx="12" cy="12" r="6" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/><polyline points="9.2,12.2 11.2,14.2 15,9.8" fill="none" stroke="#2A211C" stroke-width="1.6"/>',
-        '<rect x="6" y="5.5" width="12" height="13" rx="2" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.5"/><path d="M9 10h6M9 13.5h4.5" stroke="#B84A27" stroke-width="1.5"/>',
+        '<circle cx="12" cy="12" r="5" fill="#2A211C"/><circle cx="12" cy="12" r="2" fill="#FAF6F0"/>',
+        '<rect x="6" y="7" width="12" height="10" rx="2" fill="none" stroke="#2A211C" stroke-width="1.6"/><line x1="9" y1="12" x2="15" y2="12" stroke="#5A4D44" stroke-width="1.6"/>',
+        '<rect x="6" y="5" width="12" height="14" rx="2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/><line x1="8.5" y1="9.5" x2="15.5" y2="9.5" stroke="#2A211C" stroke-width="1.5"/>',
+        '<rect x="6" y="7" width="12" height="11" rx="2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5"/><circle cx="12" cy="12.5" r="1.6" fill="#2A211C"/>',
+        '<circle cx="12" cy="12" r="6" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5"/><polyline points="9.2,12.2 11.2,14.2 15,9.8" fill="none" stroke="#2A211C" stroke-width="1.6"/>',
+        '<rect x="6" y="5.5" width="12" height="13" rx="2" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.5"/><path d="M9 10h6M9 13.5h4.5" stroke="#5A4D44" stroke-width="1.5"/>',
     ]
     cards: list[str] = []
     col_x = [16, 196, 376]
@@ -327,47 +379,48 @@ def _svg_agent_loop_and_primer() -> str:
         </defs>
         <rect x="0" y="0" width="560" height="364" rx="10" fill="#FFFDF9"/>
         <text x="16" y="24" font-size="11.5" font-weight="700" fill="#2A211C">1. The Four-Step Repeating Agent Loop</text>
-        <text x="544" y="24" text-anchor="end" font-size="9.3" font-weight="700" fill="#B84A27">Repeats Until Check Passes</text>
+        <text x="544" y="24" text-anchor="end" font-size="9.2" font-weight="600" fill="#5A4D44">Repeats Until Check Passes</text>
 
         <!-- 4 Loop Boxes -->
-        <rect x="16" y="42" width="116" height="74" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.3"/>
+        <rect x="16" y="42" width="116" height="74" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/>
         <rect x="24" y="50" width="22" height="16" rx="4" fill="#2A211C"/>
         <text x="35" y="61" text-anchor="middle" font-size="9" font-weight="700" fill="#FAF6F0">01</text>
         <text x="52" y="62" font-size="10.4" font-weight="700" fill="#2A211C">Read State</text>
         <text x="24" y="82" font-size="8.9" fill="#5A4D44">Send fixed rules,</text>
         <text x="24" y="95" font-size="8.9" fill="#5A4D44">task &amp; prior logs.</text>
 
-        <line x1="134" y1="79" x2="152" y2="79" stroke="#2A211C" stroke-width="1.8" marker-end="url(#loop-arr)"/>
+        <line x1="134" y1="79" x2="152" y2="79" stroke="#2A211C" stroke-width="1.6" marker-end="url(#loop-arr)"/>
 
-        <rect x="155" y="42" width="116" height="74" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.3"/>
+        <rect x="155" y="42" width="116" height="74" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/>
         <rect x="163" y="50" width="22" height="16" rx="4" fill="#2A211C"/>
         <text x="174" y="61" text-anchor="middle" font-size="9" font-weight="700" fill="#FAF6F0">02</text>
         <text x="191" y="62" font-size="10.4" font-weight="700" fill="#2A211C">Pick Action</text>
         <text x="163" y="82" font-size="8.9" fill="#5A4D44">Model emits one</text>
         <text x="163" y="95" font-size="8.9" fill="#5A4D44">structured tool call.</text>
 
-        <line x1="273" y1="79" x2="291" y2="79" stroke="#2A211C" stroke-width="1.8" marker-end="url(#loop-arr)"/>
+        <line x1="273" y1="79" x2="291" y2="79" stroke="#2A211C" stroke-width="1.6" marker-end="url(#loop-arr)"/>
 
-        <rect x="294" y="42" width="116" height="74" rx="8" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.3"/>
+        <rect x="294" y="42" width="116" height="74" rx="8" fill="#EFE6D8" stroke="#C8B9A4" stroke-width="1.2"/>
         <rect x="302" y="50" width="22" height="16" rx="4" fill="#2A211C"/>
         <text x="313" y="61" text-anchor="middle" font-size="9" font-weight="700" fill="#FAF6F0">03</text>
         <text x="330" y="62" font-size="10.4" font-weight="700" fill="#2A211C">Run in Box</text>
         <text x="302" y="82" font-size="8.9" fill="#5A4D44">Execute inside a</text>
         <text x="302" y="95" font-size="8.9" fill="#5A4D44">locked sandbox.</text>
 
-        <line x1="412" y1="79" x2="430" y2="79" stroke="#B84A27" stroke-width="1.8" marker-end="url(#loop-rust)"/>
+        <line x1="412" y1="79" x2="430" y2="79" stroke="#2A211C" stroke-width="1.6" marker-end="url(#loop-arr)"/>
 
-        <rect x="433" y="42" width="111" height="74" rx="8" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/>
+        <!-- Single Focal Rust Accent: Verify Gate -->
+        <rect x="433" y="42" width="111" height="74" rx="8" fill="#FAF6F0" stroke="#B84A27" stroke-width="1.5"/>
         <rect x="441" y="50" width="22" height="16" rx="4" fill="#B84A27"/>
         <text x="452" y="61" text-anchor="middle" font-size="9" font-weight="700" fill="#FFFDF9">04</text>
-        <text x="469" y="62" font-size="10.4" font-weight="700" fill="#B84A27">Verify</text>
-        <text x="441" y="82" font-size="8.9" fill="#2A211C">Independent check</text>
-        <text x="441" y="95" font-size="8.9" fill="#2A211C">pass or retry loop.</text>
+        <text x="469" y="62" font-size="10.4" font-weight="700" fill="#2A211C">Verify</text>
+        <text x="441" y="82" font-size="8.9" fill="#5A4D44">Independent check</text>
+        <text x="441" y="95" font-size="8.9" fill="#5A4D44">pass or retry loop.</text>
 
         <!-- Return Loop Path -->
-        <path d="M488 117 V144 H74 V120" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#loop-rust)"/>
-        <rect x="196" y="133" width="168" height="20" rx="10" fill="#FAF6F0" stroke="#B84A27"/>
-        <text x="280" y="146.5" text-anchor="middle" font-size="9.1" font-weight="700" fill="#B84A27">Append Tool Output &amp; Repeat</text>
+        <path d="M488 117 V144 H74 V120" fill="none" stroke="#5A4D44" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#loop-arr)"/>
+        <rect x="196" y="133" width="168" height="20" rx="10" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="280" y="146.5" text-anchor="middle" font-size="9.1" font-weight="700" fill="#2A211C">Append Tool Output &amp; Repeat</text>
 
         <!-- Divider -->
         <line x1="16" y1="166" x2="544" y2="166" stroke="#E5D9C7" stroke-width="1"/>
@@ -390,38 +443,39 @@ def _svg_six_hard_limits_matrix() -> str:
         ("06", "Late Signal", "One pass/fail bit at step 40 hides early bugs;", "giant diffs stall human review queues."),
     ]
     icons = [
-        '<circle cx="12" cy="12" r="7" fill="none" stroke="#B84A27" stroke-width="1.6"/><polyline points="12,8 12,12 15,14" fill="none" stroke="#2A211C" stroke-width="1.6"/>',
-        '<rect x="5" y="6" width="14" height="12" rx="2" fill="none" stroke="#B84A27" stroke-width="1.6"/><line x1="12" y1="6" x2="12" y2="18" stroke="#2A211C" stroke-width="1.8"/>',
-        '<polygon points="12,4.5 19.5,18 4.5,18" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.5"/><line x1="12" y1="9.5" x2="12" y2="13.5" stroke="#2A211C" stroke-width="1.6"/><circle cx="12" cy="15.8" r="0.9" fill="#2A211C"/>',
-        '<circle cx="9" cy="12" r="4.5" fill="none" stroke="#2A211C" stroke-width="1.5"/><circle cx="15" cy="12" r="4.5" fill="none" stroke="#B84A27" stroke-width="1.5"/>',
-        '<path d="M6 16c0-5 6-5 6-10M18 16c0-5-6-5-6-10" fill="none" stroke="#2A211C" stroke-width="1.5"/><circle cx="12" cy="6" r="2.2" fill="#B84A27"/>',
-        '<line x1="5" y1="16" x2="19" y2="16" stroke="#2A211C" stroke-width="1.5"/><circle cx="7" cy="16" r="2" fill="#9E8B7B"/><circle cx="12" cy="16" r="2" fill="#9E8B7B"/><circle cx="18" cy="16" r="2.6" fill="#B84A27"/>',
+        '<circle cx="12" cy="12" r="7" fill="none" stroke="#2A211C" stroke-width="1.5"/><polyline points="12,8 12,12 15,14" fill="none" stroke="#5A4D44" stroke-width="1.6"/>',
+        '<rect x="5" y="6" width="14" height="12" rx="2" fill="none" stroke="#2A211C" stroke-width="1.5"/><line x1="12" y1="6" x2="12" y2="18" stroke="#5A4D44" stroke-width="1.7"/>',
+        '<polygon points="12,4.5 19.5,18 4.5,18" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.5"/><line x1="12" y1="9.5" x2="12" y2="13.5" stroke="#2A211C" stroke-width="1.6"/><circle cx="12" cy="15.8" r="0.9" fill="#2A211C"/>',
+        '<circle cx="9" cy="12" r="4.5" fill="none" stroke="#2A211C" stroke-width="1.5"/><circle cx="15" cy="12" r="4.5" fill="none" stroke="#5A4D44" stroke-width="1.5"/>',
+        '<path d="M6 16c0-5 6-5 6-10M18 16c0-5-6-5-6-10" fill="none" stroke="#5A4D44" stroke-width="1.5"/><circle cx="12" cy="6" r="2.2" fill="#2A211C"/>',
+        '<line x1="5" y1="16" x2="19" y2="16" stroke="#5A4D44" stroke-width="1.5"/><circle cx="7" cy="16" r="2" fill="#9E8B7B"/><circle cx="12" cy="16" r="2" fill="#7B6B5E"/><circle cx="18" cy="16" r="2.5" fill="#2A211C"/>',
     ]
     cells: list[str] = []
     col_x = [16, 288]
-    row_y = [44, 148, 252]
+    row_y = [46, 150, 254]
     card_w, card_h = 256, 92
 
     for idx, (num, title, l1, l2) in enumerate(limits):
         cx = col_x[idx % 2]
         cy = row_y[idx // 2]
+        top_bar = "#B84A27" if idx == 1 else "#2A211C"
         cells.append(
             f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
-            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="4" rx="2" fill="#B84A27"/>'
-            f'<rect x="{cx + 10}" y="{cy + 13}" width="26" height="26" rx="6" fill="#F6E5DE" stroke="#B84A27" stroke-width="0.9"/>'
+            f'<rect x="{cx}" y="{cy}" width="{card_w}" height="3" rx="1.5" fill="{top_bar}"/>'
+            f'<rect x="{cx + 10}" y="{cy + 13}" width="26" height="26" rx="6" fill="#EFE6D8" stroke="#D4C6B3" stroke-width="0.9"/>'
             f'<svg x="{cx + 12}" y="{cy + 15}" width="22" height="22" viewBox="0 0 24 24">{icons[idx]}</svg>'
-            f'<text x="{cx + 44}" y="{cy + 24}" font-size="9.2" font-weight="700" fill="#B84A27">LIMIT {num}</text>'
-            f'<text x="{cx + 44}" y="{cy + 39}" font-size="11.6" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
-            f'<text x="{cx + 12}" y="{cy + 61}" font-size="9.4" fill="#5A4D44">{html.escape(l1)}</text>'
-            f'<text x="{cx + 12}" y="{cy + 77}" font-size="9.4" fill="#5A4D44">{html.escape(l2)}</text>'
+            f'<text x="{cx + 44}" y="{cy + 24}" font-size="9" font-weight="700" fill="#5A4D44">LIMIT {num}</text>'
+            f'<text x="{cx + 44}" y="{cy + 39}" font-size="11.5" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 61}" font-size="9.3" fill="#5A4D44">{html.escape(l1)}</text>'
+            f'<text x="{cx + 12}" y="{cy + 77}" font-size="9.3" fill="#5A4D44">{html.escape(l2)}</text>'
         )
 
     return f"""
     <div class="visual-card">
       <div class="visual-caption">Six Hard System Limits That Larger Models Alone Cannot Repeal</div>
-      <svg viewBox="0 0 560 360" class="deck-svg" role="img" aria-label="Six hard limits matrix with geometric icons">
-        <rect x="0" y="0" width="560" height="360" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Every Production Agent Failure Bottoms Out in Six Physical or System Limits</text>
+      <svg viewBox="0 0 560 362" class="deck-svg" role="img" aria-label="Six hard limits matrix with geometric icons">
+        <rect x="0" y="0" width="560" height="362" rx="10" fill="#FFFDF9"/>
+        <text x="16" y="26" font-size="11.3" font-weight="700" fill="#2A211C">Every Production Agent Failure Bottoms Out in Six Permanent Limits</text>
         {"".join(cells)}
       </svg>
     </div>
@@ -450,14 +504,13 @@ def _svg_nine_fields_27_problems() -> str:
         cx = col_x[idx % 3]
         cy = row_y[idx // 3]
         is_rust = code in ("F2", "F4", "F7")
-        accent = "#B84A27" if is_rust else "#2A211C"
-        pill_bg = "#F6E5DE" if is_rust else "#EFE6D8"
+        top_bar = "#B84A27" if is_rust else "#2A211C"
         cells.append(
             f'<rect x="{cx}" y="{cy}" width="{w}" height="{h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
-            f'<rect x="{cx}" y="{cy}" width="{w}" height="4" rx="2" fill="{accent}"/>'
-            f'<text x="{cx + 10}" y="{cy + 22}" font-size="10.2" font-weight="700" fill="{accent}">{code}</text>'
-            f'<rect x="{cx + 88}" y="{cy + 10}" width="70" height="16" rx="4" fill="{pill_bg}"/>'
-            f'<text x="{cx + 123}" y="{cy + 21}" text-anchor="middle" font-size="8.4" font-weight="700" fill="{accent}">3 Open Probs</text>'
+            f'<rect x="{cx}" y="{cy}" width="{w}" height="3" rx="1.5" fill="{top_bar}"/>'
+            f'<text x="{cx + 10}" y="{cy + 22}" font-size="10.2" font-weight="700" fill="#2A211C">{code}</text>'
+            f'<rect x="{cx + 88}" y="{cy + 10}" width="70" height="16" rx="4" fill="#EFE6D8"/>'
+            f'<text x="{cx + 123}" y="{cy + 21}" text-anchor="middle" font-size="8.4" font-weight="700" fill="#5A4D44">3 Open Probs</text>'
             f'<text x="{cx + 10}" y="{cy + 43}" font-size="11" font-weight="700" fill="#2A211C">{html.escape(title)}</text>'
             f'<text x="{cx + 10}" y="{cy + 62}" font-size="9.1" fill="#5A4D44">{html.escape(l1)}</text>'
             f'<text x="{cx + 10}" y="{cy + 77}" font-size="9.1" fill="#5A4D44">{html.escape(l2)}</text>'
@@ -468,8 +521,8 @@ def _svg_nine_fields_27_problems() -> str:
       <div class="visual-caption">Nine Engineering Fields &amp; Twenty-Seven Open Problems (3×3 Frontier Grid)</div>
       <svg viewBox="0 0 560 364" class="deck-svg" role="img" aria-label="3 by 3 grid of 9 engineering fields covering 27 open problems">
         <rect x="0" y="0" width="560" height="364" rx="10" fill="#FFFDF9"/>
-        <text x="16" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Current Engineering Frontier: 9 Domains × 3 Unsolved Problems Each</text>
-        <text x="544" y="26" text-anchor="end" font-size="9.4" font-weight="700" fill="#B84A27">27 Open Problems</text>
+        <text x="16" y="26" font-size="11.3" font-weight="700" fill="#2A211C">Current Engineering Frontier: 9 Domains × 3 Unsolved Problems Each</text>
+        <text x="544" y="26" text-anchor="end" font-size="9.2" font-weight="700" fill="#5A4D44">27 Open Problems</text>
         {"".join(cells)}
       </svg>
     </div>
@@ -497,23 +550,21 @@ def _svg_startup_ecosystem_map() -> str:
     for idx, (cat, firms, is_rust) in enumerate(categories):
         cx = col_x[idx % 3]
         cy = row_y[idx // 3]
-        accent = "#B84A27" if is_rust else "#2A211C"
-        pill_bg = "#F6E5DE" if is_rust else "#EFE6D8"
-        pill_border = "#D79F8A" if is_rust else "#D4C6B3"
+        top_bar = "#B84A27" if is_rust else "#2A211C"
 
         chips: list[str] = []
         for f_idx, firm in enumerate(firms):
             fx = cx + 8 + (f_idx % 2) * 82
             fy = cy + 36 + (f_idx // 2) * 28
             chips.append(
-                f'<rect x="{fx}" y="{fy}" width="78" height="22" rx="5" fill="{pill_bg}" stroke="{pill_border}" stroke-width="0.8"/>'
+                f'<rect x="{fx}" y="{fy}" width="78" height="22" rx="5" fill="#EFE6D8" stroke="#D4C6B3" stroke-width="0.8"/>'
                 f'<text x="{fx + 39}" y="{fy + 14.2}" text-anchor="middle" font-size="8.7" font-weight="700" fill="#2A211C">{html.escape(firm)}</text>'
             )
 
         cells.append(
             f'<rect x="{cx}" y="{cy}" width="{w}" height="{h}" rx="8" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
-            f'<rect x="{cx}" y="{cy}" width="{w}" height="4" rx="2" fill="{accent}"/>'
-            f'<text x="{cx + 9}" y="{cy + 24}" font-size="10.2" font-weight="700" fill="{accent}">{html.escape(cat)}</text>'
+            f'<rect x="{cx}" y="{cy}" width="{w}" height="3" rx="1.5" fill="{top_bar}"/>'
+            f'<text x="{cx + 9}" y="{cy + 24}" font-size="10.2" font-weight="700" fill="#2A211C">{html.escape(cat)}</text>'
             f'{"".join(chips)}'
         )
 
@@ -523,7 +574,7 @@ def _svg_startup_ecosystem_map() -> str:
       <svg viewBox="0 0 580 370" class="deck-svg" role="img" aria-label="Nine-category startup map listing 36 active AI agent companies">
         <rect x="0" y="0" width="580" height="370" rx="10" fill="#FFFDF9"/>
         <text x="16" y="26" font-size="11.5" font-weight="700" fill="#2A211C">Startup Capital Across Nine Agent Stack Layers</text>
-        <text x="564" y="26" text-anchor="end" font-size="9.3" font-weight="700" fill="#B84A27">9 Categories · 36 Startups</text>
+        <text x="564" y="26" text-anchor="end" font-size="9.2" font-weight="700" fill="#5A4D44">9 Categories · 36 Startups</text>
         {"".join(cells)}
       </svg>
     </div>
@@ -546,7 +597,7 @@ def _svg_sandbox_quadrant() -> str:
 
         <!-- Quadrant Backgrounds -->
         <rect x="64" y="42" width="232" height="136" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <rect x="304" y="42" width="236" height="136" rx="6" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <rect x="304" y="42" width="236" height="136" rx="6" fill="#FAF6F0" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="5 3"/>
         <rect x="64" y="186" width="232" height="126" rx="6" fill="#EFE6D8" stroke="#DDD0BD"/>
         <rect x="304" y="186" width="236" height="126" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
 
@@ -558,10 +609,10 @@ def _svg_sandbox_quadrant() -> str:
 
         <!-- Quadrant Headers -->
         <text x="76" y="61" font-size="10.2" font-weight="700" fill="#2A211C">Fast Containment Boxes</text>
-        <text x="76" y="75" font-size="8.8" fill="#5A4D44">Strong VM/container walls · thin proof logs</text>
+        <text x="76" y="75" font-size="8.7" fill="#5A4D44">Isolated computer boxes · thin proof logs</text>
 
-        <text x="316" y="61" font-size="9.4" font-weight="700" fill="#B84A27">OPEN WHITESPACE: Proof-Carrying Runs</text>
-        <text x="316" y="76" font-size="8.9" fill="#2A211C">Locked box + narrow key broker + signed replay</text>
+        <text x="316" y="61" font-size="9.4" font-weight="700" fill="#2A211C">OPEN WHITESPACE: Proof-Carrying Runs</text>
+        <text x="316" y="76" font-size="8.8" fill="#5A4D44">Locked box + narrow key broker + signed replay</text>
 
         <text x="76" y="206" font-size="10.2" font-weight="700" fill="#5A4D44">Unboxed Prompt Scripts</text>
         <text x="76" y="221" font-size="8.8" fill="#5A4D44">Direct host access · 38% escape rate</text>
@@ -586,11 +637,11 @@ def _svg_sandbox_quadrant() -> str:
         <circle cx="198" cy="142" r="5.5" fill="#2A211C"/>
         <text x="208" y="145" font-size="9.6" font-weight="700" fill="#2A211C">Runloop</text>
 
-        <!-- Target Star / Box in Top-Right -->
+        <!-- Single Focal Rust Accent: Target Box in Top-Right -->
         <rect x="334" y="96" width="184" height="66" rx="8" fill="#B84A27"/>
         <text x="426" y="118" text-anchor="middle" font-size="10.6" font-weight="700" fill="#FFFDF9">Proof-Carrying Sandbox</text>
-        <text x="426" y="135" text-anchor="middle" font-size="8.9" fill="#F6E5DE">Exact input + command + output</text>
-        <text x="426" y="149" text-anchor="middle" font-size="8.9" fill="#F6E5DE">hashes sealed per tenant run</text>
+        <text x="426" y="135" text-anchor="middle" font-size="8.9" fill="#FAF6F0">Exact input + command + output</text>
+        <text x="426" y="149" text-anchor="middle" font-size="8.9" fill="#FAF6F0">fingerprints sealed per tenant run</text>
 
         <text x="304" y="352" text-anchor="middle" font-size="9" fill="#5A4D44">Enterprise buyers pay durable margins when isolation and replayable audit proof ship as one unit.</text>
       </svg>
@@ -625,8 +676,8 @@ def _svg_memory_architectures() -> str:
         <text x="100" y="270.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#5A4D44">Auditability: Low</text>
 
         <!-- Col 2: Self-Edited Files -->
-        <rect x="196" y="42" width="168" height="248" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.2"/>
-        <rect x="196" y="42" width="168" height="28" rx="8" fill="#2A211C"/>
+        <rect x="196" y="42" width="168" height="248" rx="8" fill="#FAF6F0" stroke="#C8B9A4" stroke-width="1.2"/>
+        <rect x="196" y="42" width="168" height="28" rx="8" fill="#5A4D44"/>
         <text x="280" y="60" text-anchor="middle" font-size="10.4" font-weight="700" fill="#FAF6F0">2. Self-Edited Files</text>
         <rect x="208" y="84" width="144" height="30" rx="5" fill="#EFE6D8" stroke="#C8B9A4"/>
         <text x="216" y="97" font-size="8.8" font-weight="700" fill="#2A211C">memory/profile.md</text>
@@ -641,33 +692,33 @@ def _svg_memory_architectures() -> str:
         <rect x="208" y="256" width="144" height="22" rx="5" fill="#EFE6D8"/>
         <text x="280" y="270.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#2A211C">Auditability: Medium</text>
 
-        <!-- Col 3: Time-Aware Governed Graph -->
-        <rect x="376" y="42" width="168" height="248" rx="8" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.6"/>
-        <rect x="376" y="42" width="168" height="28" rx="8" fill="#B84A27"/>
-        <text x="460" y="60" text-anchor="middle" font-size="10.2" font-weight="700" fill="#FFFDF9">3. Governed Graph</text>
+        <!-- Col 3: Time-Aware Governed Graph (Single Focal Rust Header + Pill) -->
+        <rect x="376" y="42" width="168" height="248" rx="8" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.3"/>
+        <rect x="376" y="42" width="168" height="28" rx="8" fill="#2A211C"/>
+        <text x="460" y="60" text-anchor="middle" font-size="10.2" font-weight="700" fill="#FAF6F0">3. Governed Graph</text>
         <!-- Mini Graph Nodes -->
-        <circle cx="412" cy="100" r="14" fill="#FFFDF9" stroke="#B84A27" stroke-width="1.4"/>
+        <circle cx="412" cy="100" r="14" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.3"/>
         <text x="412" y="103" text-anchor="middle" font-size="8.2" font-weight="700" fill="#2A211C">Fact</text>
-        <line x1="426" y1="100" x2="452" y2="100" stroke="#B84A27" stroke-width="1.4"/>
-        <circle cx="468" cy="100" r="14" fill="#FFFDF9" stroke="#2A211C" stroke-width="1.4"/>
+        <line x1="426" y1="100" x2="452" y2="100" stroke="#5A4D44" stroke-width="1.4"/>
+        <circle cx="468" cy="100" r="14" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.3"/>
         <text x="468" y="103" text-anchor="middle" font-size="8.2" font-weight="700" fill="#2A211C">Time</text>
-        <line x1="482" y1="100" x2="504" y2="100" stroke="#B84A27" stroke-width="1.4"/>
+        <line x1="482" y1="100" x2="504" y2="100" stroke="#5A4D44" stroke-width="1.4"/>
         <circle cx="518" cy="100" r="14" fill="#2A211C"/>
         <text x="518" y="103" text-anchor="middle" font-size="8.2" font-weight="700" fill="#FAF6F0">Hash</text>
 
-        <rect x="388" y="124" width="144" height="26" rx="5" fill="#FFFDF9" stroke="#B84A27"/>
-        <text x="460" y="140.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#B84A27">Valid: Oct 2026 &rarr; Active</text>
+        <rect x="388" y="124" width="144" height="26" rx="5" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="460" y="140.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Valid: Oct 2026 &rarr; Active</text>
 
-        <text x="388" y="172" font-size="9.4" font-weight="700" fill="#B84A27">Enterprise Controls:</text>
-        <text x="388" y="188" font-size="8.9" fill="#2A211C">• Valid-from / expiry dates</text>
-        <text x="388" y="203" font-size="8.9" fill="#2A211C">• Per-tenant read gates</text>
-        <text x="388" y="218" font-size="8.9" fill="#2A211C">• Pinned source spans</text>
+        <text x="388" y="172" font-size="9.4" font-weight="700" fill="#2A211C">Enterprise Controls:</text>
+        <text x="388" y="188" font-size="8.9" fill="#5A4D44">• Valid-from / expiry dates</text>
+        <text x="388" y="203" font-size="8.9" fill="#5A4D44">• Per-tenant read gates</text>
+        <text x="388" y="218" font-size="8.9" fill="#5A4D44">• Pinned source spans</text>
         <rect x="388" y="256" width="144" height="22" rx="5" fill="#B84A27"/>
         <text x="460" y="270.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#FFFDF9">Auditability: High</text>
 
         <!-- Bottom Takeaway Bar -->
         <rect x="16" y="304" width="528" height="42" rx="8" fill="#2A211C"/>
-        <text x="30" y="322" font-size="9.8" font-weight="700" fill="#F6C5B2">Active Startups: Letta · Mem0 · Zep · Sentra</text>
+        <text x="30" y="322" font-size="9.8" font-weight="700" fill="#FAF6F0">Active Startups: Letta · Mem0 · Zep · Sentra</text>
         <text x="30" y="337" font-size="9.1" fill="#EFE6D8">Open Whitespace: Cross-tool memory provenance with tenant-level deletion and conflict proof.</text>
       </svg>
     </div>
@@ -676,8 +727,6 @@ def _svg_memory_architectures() -> str:
 
 def _svg_grader_reality_chart() -> str:
     """Slide 09: Grader Reality Chart SVG (78.2% Raw vs 0.000 Balanced + 15% False-Pass Ceiling at 60%)."""
-    # Compute smooth ceiling curve: as retries N grow (1, 2, 4, 8, 16, 32, 64),
-    # naive retries with 15% false-pass grader asymptote at 60% verified success.
     pts = [
         (68, 286, "1", "34%"),
         (134, 266, "2", "45%"),
@@ -705,26 +754,26 @@ def _svg_grader_reality_chart() -> str:
         <text x="18" y="24" font-size="11.2" font-weight="700" fill="#2A211C">1. Rubber-Stamp Grader Trap (Approving Every Answer)</text>
 
         <text x="18" y="52" font-size="9.8" font-weight="600" fill="#5A4D44">Raw Accuracy Score</text>
-        <rect x="152" y="38" width="310" height="20" rx="5" fill="#EFE6D8"/>
-        <rect x="152" y="38" width="242" height="20" rx="5" fill="#9E8B7B"/>
-        <text x="470" y="52" font-size="10.4" font-weight="700" fill="#2A211C">78.2% (Misleading)</text>
+        <rect x="152" y="38" width="300" height="20" rx="5" fill="#EFE6D8"/>
+        <rect x="152" y="38" width="234" height="20" rx="5" fill="#9E8B7B"/>
+        <text x="462" y="52" font-size="10.2" font-weight="700" fill="#2A211C">78.2% (Misleading)</text>
 
-        <text x="18" y="84" font-size="9.8" font-weight="600" fill="#B84A27">Balanced Error Score</text>
-        <rect x="152" y="70" width="310" height="20" rx="5" fill="#F6E5DE" stroke="#B84A27" stroke-width="0.9"/>
-        <rect x="152" y="70" width="6" height="20" rx="3" fill="#B84A27"/>
-        <text x="470" y="84" font-size="10.4" font-weight="700" fill="#B84A27">0.000 (True Signal)</text>
+        <text x="18" y="84" font-size="9.8" font-weight="600" fill="#2A211C">Balanced Error Score</text>
+        <rect x="152" y="70" width="300" height="20" rx="5" fill="#EFE6D8" stroke="#C8B9A4" stroke-width="0.9"/>
+        <rect x="152" y="70" width="6" height="20" rx="3" fill="#2A211C"/>
+        <text x="462" y="84" font-size="10.2" font-weight="700" fill="#2A211C">0.000 (True Signal)</text>
 
         <rect x="18" y="102" width="524" height="24" rx="5" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="280" y="117.5" text-anchor="middle" font-size="9.3" font-weight="600" fill="#5A4D44">A checker that says "pass" to every submission scores 78.2% raw on skewed data but catches zero bugs.</text>
+        <text x="280" y="117.5" text-anchor="middle" font-size="9.2" font-weight="600" fill="#5A4D44">A checker that says "pass" to every submission scores 78.2% raw on skewed data but catches zero bugs.</text>
 
         <line x1="18" y1="140" x2="542" y2="140" stroke="#E5D9C7" stroke-width="1"/>
 
-        <!-- Bottom Panel -->
+        <!-- Bottom Panel: Single Focal Rust Accent on the 60% Ceiling Curve -->
         <text x="18" y="162" font-size="11.2" font-weight="700" fill="#2A211C">2. 15% False-Pass Grader Caps 64 Retries at a 60% Ceiling</text>
 
         <!-- Gridlines -->
         <line x1="56" y1="180" x2="520" y2="180" stroke="#E5D9C7" stroke-dasharray="3 3"/>
-        <line x1="56" y1="231" x2="520" y2="231" stroke="#B84A27" stroke-width="1.4" stroke-dasharray="5 3"/>
+        <line x1="56" y1="231" x2="520" y2="231" stroke="#B84A27" stroke-width="1.3" stroke-dasharray="5 3"/>
         <line x1="56" y1="300" x2="520" y2="300" stroke="#2A211C" stroke-width="1.4"/>
         <line x1="56" y1="176" x2="56" y2="300" stroke="#2A211C" stroke-width="1.4"/>
 
@@ -733,11 +782,11 @@ def _svg_grader_reality_chart() -> str:
         <text x="48" y="303" text-anchor="end" font-size="9.2" fill="#5A4D44">0%</text>
 
         <!-- Ceiling Callout -->
-        <rect x="336" y="186" width="182" height="32" rx="6" fill="#F6E5DE" stroke="#B84A27"/>
-        <text x="427" y="200" text-anchor="middle" font-size="9.3" font-weight="700" fill="#B84A27">Hard 60% Verified Ceiling</text>
-        <text x="427" y="212" text-anchor="middle" font-size="8.4" fill="#2A211C">Extra retries pick false passes</text>
+        <rect x="336" y="186" width="182" height="32" rx="6" fill="#FAF6F0" stroke="#C8B9A4"/>
+        <text x="427" y="200" text-anchor="middle" font-size="9.3" font-weight="700" fill="#2A211C">Hard 60% Verified Ceiling</text>
+        <text x="427" y="212" text-anchor="middle" font-size="8.4" fill="#5A4D44">Extra retries pick false passes</text>
 
-        <polyline fill="none" stroke="#B84A27" stroke-width="2.6" points="{poly}"/>
+        <polyline fill="none" stroke="#B84A27" stroke-width="2.4" points="{poly}"/>
         {dots}
         <text x="288" y="335" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5A4D44">Number of Parallel Retries (1 to 64 Attempts)</text>
         <text x="288" y="351" text-anchor="middle" font-size="8.9" fill="#5A4D44">Spending 64x more compute cannot beat a sloppy checker; fix the grader first.</text>
@@ -751,52 +800,52 @@ def _svg_training_serving_economics() -> str:
     return """
     <div class="visual-card">
       <div class="visual-caption">Training &amp; Serving Economics: Three Measured Compute Multipliers</div>
-      <svg viewBox="0 0 560 360" class="deck-svg" role="img" aria-label="Bar chart of 84.6 percent saved prompt math, 7.15x exact-ID speedup, and over 90 percent async chip utilization">
+      <svg viewBox="0 0 560 360" class="deck-svg" role="img" aria-label="Bar chart of 84.6 percent saved prompt math, 7.15x exact-ID speedup, and over 90 percent background parallel chip utilization">
         <rect x="0" y="0" width="560" height="360" rx="10" fill="#FFFDF9"/>
-        <text x="18" y="24" font-size="11.5" font-weight="700" fill="#2A211C">Where Compute Margins Are Won: Prefix Reuse, Exact IDs &amp; Async Queues</text>
+        <text x="18" y="24" font-size="10.9" font-weight="700" fill="#2A211C">Where Compute Margins Are Won: Prefix Reuse, Exact IDs &amp; Parallel Queues</text>
 
         <!-- Band 1 -->
         <rect x="18" y="42" width="524" height="92" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="30" y="63" font-size="11" font-weight="700" fill="#2A211C">1. Prompt Math Across 12 Turns (Frozen Input Top)</text>
-        <text x="528" y="63" text-anchor="end" font-size="11.5" font-weight="700" fill="#B84A27">84.6% Saved Math</text>
+        <text x="30" y="63" font-size="10.8" font-weight="700" fill="#2A211C">1. Prompt Math Across 12 Turns (Frozen Input Top)</text>
+        <text x="528" y="63" text-anchor="end" font-size="11.2" font-weight="700" fill="#2A211C">84.6% Saved Math</text>
 
-        <text x="30" y="88" font-size="9.4" fill="#5A4D44">Unfrozen top line</text>
-        <rect x="156" y="76" width="276" height="16" rx="4" fill="#B84A27"/>
-        <text x="440" y="88" font-size="9.6" font-weight="700" fill="#B84A27">245.0k words</text>
+        <text x="30" y="88" font-size="9.3" fill="#5A4D44">Unfrozen top line</text>
+        <rect x="156" y="76" width="276" height="16" rx="4" fill="#9E8B7B"/>
+        <text x="440" y="88" font-size="9.5" font-weight="700" fill="#5A4D44">245.0k words</text>
 
-        <text x="30" y="114" font-size="9.4" fill="#5A4D44">Frozen fixed rules</text>
+        <text x="30" y="114" font-size="9.3" fill="#2A211C">Frozen fixed rules</text>
         <rect x="156" y="102" width="276" height="16" rx="4" fill="#EFE6D8"/>
         <rect x="156" y="102" width="43" height="16" rx="4" fill="#2A211C"/>
-        <text x="208" y="114" font-size="9.6" font-weight="700" fill="#2A211C">37.8k words (6.5x less compute)</text>
+        <text x="208" y="114" font-size="9.5" font-weight="700" fill="#2A211C">37.8k words (6.5x less compute)</text>
 
         <!-- Band 2 -->
         <rect x="18" y="146" width="524" height="92" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="30" y="167" font-size="11" font-weight="700" fill="#2A211C">2. Multi-Turn Training Log Replay (Exact Word-Piece IDs)</text>
-        <text x="528" y="167" text-anchor="end" font-size="11.5" font-weight="700" fill="#2A211C">7.15× Speedup</text>
+        <text x="30" y="167" font-size="10.8" font-weight="700" fill="#2A211C">2. Multi-Turn Training Log Replay (Exact Word-Piece IDs)</text>
+        <text x="528" y="167" text-anchor="end" font-size="11.2" font-weight="700" fill="#2A211C">7.15× Speedup</text>
 
-        <text x="30" y="192" font-size="9.4" fill="#5A4D44">Text re-encode loop</text>
+        <text x="30" y="192" font-size="9.3" fill="#5A4D44">Text re-encode loop</text>
         <rect x="156" y="180" width="276" height="16" rx="4" fill="#9E8B7B"/>
-        <text x="440" y="192" font-size="9.6" font-weight="700" fill="#5A4D44">1.00× baseline</text>
+        <text x="440" y="192" font-size="9.5" font-weight="700" fill="#5A4D44">1.00× baseline</text>
 
-        <text x="30" y="218" font-size="9.4" fill="#5A4D44">Exact-ID stored log</text>
+        <text x="30" y="218" font-size="9.3" fill="#2A211C">Exact-ID stored log</text>
         <rect x="156" y="206" width="276" height="16" rx="4" fill="#EFE6D8"/>
         <rect x="156" y="206" width="39" height="16" rx="4" fill="#2A211C"/>
-        <text x="204" y="218" font-size="9.6" font-weight="700" fill="#2A211C">0.14× time (7.15× faster · zero ID drift)</text>
+        <text x="204" y="218" font-size="9.5" font-weight="700" fill="#2A211C">0.14× time (7.15× faster · zero ID drift)</text>
 
-        <!-- Band 3 -->
-        <rect x="18" y="250" width="524" height="94" rx="8" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.3"/>
-        <text x="30" y="271" font-size="11" font-weight="700" fill="#2A211C">3. Accelerator Cluster Utilization (Decoupled Async Queue)</text>
-        <text x="528" y="271" text-anchor="end" font-size="11.5" font-weight="700" fill="#B84A27">&gt;90% Chip Use</text>
+        <!-- Band 3: Single Focal Rust Bar -->
+        <rect x="18" y="250" width="524" height="94" rx="8" fill="#FAF6F0" stroke="#C8B9A4" stroke-width="1.2"/>
+        <text x="30" y="271" font-size="10.6" font-weight="700" fill="#2A211C">3. Accelerator Cluster Utilization (Background Parallel Queue)</text>
+        <text x="528" y="271" text-anchor="end" font-size="11.2" font-weight="700" fill="#B84A27">&gt;90% Chip Use</text>
 
-        <text x="30" y="296" font-size="9.4" fill="#5A4D44">Lockstep sync batch</text>
-        <rect x="156" y="284" width="276" height="16" rx="4" fill="#FFFDF9" stroke="#DDD0BD"/>
+        <text x="30" y="296" font-size="9.3" fill="#5A4D44">Lockstep waiting</text>
+        <rect x="156" y="284" width="276" height="16" rx="4" fill="#EFE6D8"/>
         <rect x="156" y="284" width="80" height="16" rx="4" fill="#9E8B7B"/>
-        <text x="244" y="296" font-size="9.6" font-weight="700" fill="#5A4D44">29% busy (71% idle waiting)</text>
+        <text x="244" y="296" font-size="9.5" font-weight="700" fill="#5A4D44">29% busy (71% idle waiting)</text>
 
-        <text x="30" y="322" font-size="9.4" fill="#2A211C">Async worker queue</text>
-        <rect x="156" y="310" width="276" height="16" rx="4" fill="#FFFDF9" stroke="#B84A27"/>
+        <text x="30" y="322" font-size="9.3" fill="#2A211C">Parallel worker queue</text>
+        <rect x="156" y="310" width="276" height="16" rx="4" fill="#EFE6D8"/>
         <rect x="156" y="310" width="254" height="16" rx="4" fill="#B84A27"/>
-        <text x="440" y="322" font-size="9.6" font-weight="700" fill="#B84A27">&gt;90% busy</text>
+        <text x="440" y="322" font-size="9.5" font-weight="700" fill="#B84A27">&gt;90% busy</text>
       </svg>
     </div>
     """
@@ -812,56 +861,56 @@ def _svg_human_review_control() -> str:
           <marker id="hr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#2A211C"/>
           </marker>
-          <marker id="hr-rust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84A27"/>
+          <marker id="hr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5A4D44"/>
           </marker>
         </defs>
         <rect x="0" y="0" width="560" height="360" rx="10" fill="#FFFDF9"/>
 
         <!-- Left Panel: Broken Parallel Clashes -->
         <rect x="16" y="18" width="254" height="324" rx="9" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/>
-        <rect x="16" y="18" width="254" height="32" rx="9" fill="#5A4D44"/>
+        <rect x="16" y="18" width="254" height="32" rx="9" fill="#7B6B5E"/>
         <text x="143" y="38.5" text-anchor="middle" font-size="10.8" font-weight="700" fill="#FAF6F0">Broken: Parallel Writers Clash</text>
 
-        <rect x="30" y="68" width="66" height="32" rx="6" fill="#EFE6D8" stroke="#9E8B7B"/>
+        <rect x="30" y="68" width="66" height="32" rx="6" fill="#EFE6D8" stroke="#C8B9A4"/>
         <text x="63" y="88" text-anchor="middle" font-size="9.2" font-weight="700" fill="#2A211C">Agent A</text>
-        <rect x="110" y="68" width="66" height="32" rx="6" fill="#EFE6D8" stroke="#9E8B7B"/>
+        <rect x="110" y="68" width="66" height="32" rx="6" fill="#EFE6D8" stroke="#C8B9A4"/>
         <text x="143" y="88" text-anchor="middle" font-size="9.2" font-weight="700" fill="#2A211C">Agent B</text>
-        <rect x="190" y="68" width="66" height="32" rx="6" fill="#EFE6D8" stroke="#9E8B7B"/>
+        <rect x="190" y="68" width="66" height="32" rx="6" fill="#EFE6D8" stroke="#C8B9A4"/>
         <text x="223" y="88" text-anchor="middle" font-size="9.2" font-weight="700" fill="#2A211C">Agent C</text>
 
-        <line x1="63" y1="100" x2="128" y2="136" stroke="#B84A27" stroke-width="1.8" marker-end="url(#hr-rust)"/>
-        <line x1="143" y1="100" x2="143" y2="134" stroke="#B84A27" stroke-width="1.8" marker-end="url(#hr-rust)"/>
-        <line x1="223" y1="100" x2="158" y2="136" stroke="#B84A27" stroke-width="1.8" marker-end="url(#hr-rust)"/>
+        <line x1="63" y1="100" x2="128" y2="136" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#hr-muted)"/>
+        <line x1="143" y1="100" x2="143" y2="134" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#hr-muted)"/>
+        <line x1="223" y1="100" x2="158" y2="136" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#hr-muted)"/>
 
-        <rect x="46" y="140" width="194" height="50" rx="7" fill="#F6E5DE" stroke="#B84A27" stroke-width="1.4"/>
-        <text x="143" y="161" text-anchor="middle" font-size="10.2" font-weight="700" fill="#B84A27">Shared File Collision</text>
-        <text x="143" y="177" text-anchor="middle" font-size="8.8" fill="#2A211C">Overwritten edits &amp; broken imports</text>
+        <rect x="46" y="140" width="194" height="50" rx="7" fill="#EFE6D8" stroke="#9E8B7B" stroke-width="1.2"/>
+        <text x="143" y="161" text-anchor="middle" font-size="10.2" font-weight="700" fill="#2A211C">Shared File Collision</text>
+        <text x="143" y="177" text-anchor="middle" font-size="8.8" fill="#5A4D44">Overwritten edits &amp; broken imports</text>
 
-        <line x1="143" y1="191" x2="143" y2="216" stroke="#5A4D44" stroke-width="1.7" marker-end="url(#hr-dark)"/>
+        <line x1="143" y1="191" x2="143" y2="216" stroke="#5A4D44" stroke-width="1.6" marker-end="url(#hr-muted)"/>
 
         <rect x="36" y="220" width="214" height="50" rx="7" fill="#EFE6D8" stroke="#C8B9A4"/>
         <text x="143" y="240" text-anchor="middle" font-size="10" font-weight="700" fill="#2A211C">1,800-Line Unverified Diff</text>
         <text x="143" y="256" text-anchor="middle" font-size="8.8" fill="#5A4D44">No test logs · human queue stalls</text>
 
-        <rect x="36" y="286" width="214" height="40" rx="6" fill="#2A211C"/>
-        <text x="143" y="303" text-anchor="middle" font-size="9.4" font-weight="700" fill="#F6C5B2">Result: Review Bottleneck</text>
+        <rect x="36" y="286" width="214" height="40" rx="6" fill="#5A4D44"/>
+        <text x="143" y="303" text-anchor="middle" font-size="9.4" font-weight="700" fill="#FAF6F0">Result: Review Bottleneck</text>
         <text x="143" y="317" text-anchor="middle" font-size="8.6" fill="#EFE6D8">Engineers spend hours untangling code</text>
 
-        <!-- Right Panel: Working Single Writer + Proof Diffs -->
-        <rect x="290" y="18" width="254" height="324" rx="9" fill="#FAF6F0" stroke="#B84A27" stroke-width="1.5"/>
-        <rect x="290" y="18" width="254" height="32" rx="9" fill="#B84A27"/>
-        <text x="417" y="38.5" text-anchor="middle" font-size="10.8" font-weight="700" fill="#FFFDF9">Working: Single Writer + Proof</text>
+        <!-- Right Panel: Working Single Writer + Proof Diffs (Single Focal Rust Outcome Pill) -->
+        <rect x="290" y="18" width="254" height="324" rx="9" fill="#FAF6F0" stroke="#2A211C" stroke-width="1.3"/>
+        <rect x="290" y="18" width="254" height="32" rx="9" fill="#2A211C"/>
+        <text x="417" y="38.5" text-anchor="middle" font-size="10.8" font-weight="700" fill="#FAF6F0">Working: Single Writer + Proof</text>
 
-        <rect x="304" y="68" width="66" height="32" rx="6" fill="#FFFDF9" stroke="#2A211C"/>
+        <rect x="304" y="68" width="66" height="32" rx="6" fill="#FFFDF9" stroke="#C8B9A4"/>
         <text x="337" y="82" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Scout 1</text>
         <text x="337" y="94" text-anchor="middle" font-size="7.8" fill="#5A4D44">Read-only</text>
 
-        <rect x="384" y="68" width="66" height="32" rx="6" fill="#FFFDF9" stroke="#2A211C"/>
+        <rect x="384" y="68" width="66" height="32" rx="6" fill="#FFFDF9" stroke="#C8B9A4"/>
         <text x="417" y="82" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Scout 2</text>
         <text x="417" y="94" text-anchor="middle" font-size="7.8" fill="#5A4D44">Read-only</text>
 
-        <rect x="464" y="68" width="66" height="32" rx="6" fill="#FFFDF9" stroke="#2A211C"/>
+        <rect x="464" y="68" width="66" height="32" rx="6" fill="#FFFDF9" stroke="#C8B9A4"/>
         <text x="497" y="82" text-anchor="middle" font-size="8.6" font-weight="700" fill="#2A211C">Scout 3</text>
         <text x="497" y="94" text-anchor="middle" font-size="7.8" fill="#5A4D44">Read-only</text>
 
@@ -873,15 +922,15 @@ def _svg_human_review_control() -> str:
         <text x="417" y="161" text-anchor="middle" font-size="10.2" font-weight="700" fill="#FAF6F0">Single Serialized Writer</text>
         <text x="417" y="177" text-anchor="middle" font-size="8.8" fill="#EFE6D8">One lock · runs checks in sandbox</text>
 
-        <line x1="417" y1="191" x2="417" y2="216" stroke="#B84A27" stroke-width="1.8" marker-end="url(#hr-rust)"/>
+        <line x1="417" y1="191" x2="417" y2="216" stroke="#2A211C" stroke-width="1.6" marker-end="url(#hr-dark)"/>
 
-        <rect x="310" y="220" width="214" height="50" rx="7" fill="#F6E5DE" stroke="#B84A27"/>
-        <text x="417" y="240" text-anchor="middle" font-size="10" font-weight="700" fill="#B84A27">120-Line Proof-Carrying Diff</text>
-        <text x="417" y="256" text-anchor="middle" font-size="8.8" fill="#2A211C">Exact tests + hashes attached</text>
+        <rect x="310" y="220" width="214" height="50" rx="7" fill="#FFFDF9" stroke="#2A211C" stroke-width="1.2"/>
+        <text x="417" y="240" text-anchor="middle" font-size="10" font-weight="700" fill="#2A211C">120-Line Proof-Carrying Diff</text>
+        <text x="417" y="256" text-anchor="middle" font-size="8.8" fill="#5A4D44">Exact tests + fingerprints attached</text>
 
         <rect x="310" y="286" width="214" height="40" rx="6" fill="#B84A27"/>
         <text x="417" y="303" text-anchor="middle" font-size="9.4" font-weight="700" fill="#FFFDF9">Result: Fast Human Sign-Off</text>
-        <text x="417" y="317" text-anchor="middle" font-size="8.6" fill="#F6E5DE">Reviewers verify facts in minutes</text>
+        <text x="417" y="317" text-anchor="middle" font-size="8.6" fill="#FAF6F0">Reviewers verify facts in minutes</text>
       </svg>
     </div>
     """
@@ -889,7 +938,6 @@ def _svg_human_review_control() -> str:
 
 def _svg_whitespace_heatmap() -> str:
     """Slide 13: 9x4 Whitespace & Crowding Heatmap SVG."""
-    # Columns: Startup Crowding | Hard Limit Severity | Margin Durability | Open Whitespace
     rows = [
         ("1. Memory & Context", "Med", "High", "High", "High"),
         ("2. Sandboxes & Exec", "Med", "High", "High", "Open"),
@@ -939,7 +987,7 @@ def _svg_whitespace_heatmap() -> str:
         <text x="223" y="51" text-anchor="middle" font-size="9.1" font-weight="700" fill="#5A4D44">CROWDING</text>
         <text x="321" y="51" text-anchor="middle" font-size="9.1" font-weight="700" fill="#5A4D44">LIMIT PAIN</text>
         <text x="419" y="51" text-anchor="middle" font-size="9.1" font-weight="700" fill="#5A4D44">MARGIN MOAT</text>
-        <text x="517" y="51" text-anchor="middle" font-size="9.1" font-weight="700" fill="#B84A27">WHITESPACE</text>
+        <text x="517" y="51" text-anchor="middle" font-size="9.1" font-weight="700" fill="#2A211C">WHITESPACE</text>
 
         {"".join(grid_svg)}
 
@@ -951,16 +999,14 @@ def _svg_whitespace_heatmap() -> str:
         <rect x="118" y="346" width="12" height="12" rx="3" fill="#2A211C"/>
         <text x="135" y="356" font-size="8.8" fill="#2A211C">High</text>
         <rect x="174" y="346" width="12" height="12" rx="3" fill="#B84A27"/>
-        <text x="191" y="356" font-size="8.8" font-weight="700" fill="#B84A27">Open Whitespace (Prime Target)</text>
+        <text x="191" y="356" font-size="8.8" font-weight="700" fill="#2A211C">Open Whitespace (Prime Target)</text>
       </svg>
     </div>
     """
 
 
 def _svg_uspto_patent_surge() -> str:
-    """Slide 14: USPTO GenAI Patent Surge Chart SVG + Top Filers + 6 Real Patent Clusters."""
-    # Surge bars: 2023: 939, 2024: 1,141, 2025: 2,754, Jan-Oct 2026: 4,187
-    # Max height = 118px for 4,187
+    """Slide 14: U.S. Patent Office Text-and-Image AI Patent Surge Chart SVG + Top Filers + 6 Real Patent Clusters."""
     bars_data = [
         ("2023", 939, "#9E8B7B"),
         ("2024", 1141, "#7B6B5E"),
@@ -982,9 +1028,9 @@ def _svg_uspto_patent_surge() -> str:
         )
 
     filers = [
-        ("SAP", 35, "#B84A27"),
-        ("Google", 35, "#2A211C"),
-        ("IBM", 33, "#5A4D44"),
+        ("SAP", 35, "#2A211C"),
+        ("Google", 35, "#5A4D44"),
+        ("IBM", 33, "#7B6B5E"),
     ]
     filer_svg: list[str] = []
     for idx, (name, cnt, color) in enumerate(filers):
@@ -994,7 +1040,7 @@ def _svg_uspto_patent_surge() -> str:
             f'<text x="350" y="{fy + 12}" font-size="9.5" font-weight="700" fill="#2A211C">{name}</text>'
             f'<rect x="404" y="{fy}" width="110" height="16" rx="4" fill="#EFE6D8"/>'
             f'<rect x="404" y="{fy}" width="{fw}" height="16" rx="4" fill="{color}"/>'
-            f'<text x="522" y="{fy + 12}" font-size="9.5" font-weight="700" fill="{color}">{cnt}</text>'
+            f'<text x="522" y="{fy + 12}" font-size="9.5" font-weight="700" fill="#2A211C">{cnt}</text>'
         )
 
     clusters = [
@@ -1009,43 +1055,46 @@ def _svg_uspto_patent_surge() -> str:
     for idx, (pat_id, topic) in enumerate(clusters):
         cx = 16 + (idx % 3) * 184
         cy = 248 + (idx // 3) * 52
-        is_rust = idx in (3, 5)
-        border = "#B84A27" if is_rust else "#DDD0BD"
-        bg = "#F6E5DE" if is_rust else "#FAF6F0"
-        fg = "#B84A27" if is_rust else "#2A211C"
+        is_frontier = idx in (3, 5)
+        accent_bar = (
+            f'<rect x="{cx}" y="{cy}" width="3.5" height="44" rx="1.5" fill="#B84A27"/>'
+            if is_frontier
+            else ""
+        )
         cluster_svg.append(
-            f'<rect x="{cx}" y="{cy}" width="176" height="44" rx="7" fill="{bg}" stroke="{border}" stroke-width="1.1"/>'
-            f'<text x="{cx + 10}" y="{cy + 18}" font-size="9.5" font-weight="700" fill="{fg}">{pat_id}</text>'
-            f'<text x="{cx + 10}" y="{cy + 34}" font-size="8.8" fill="#5A4D44">{html.escape(topic)}</text>'
+            f'<rect x="{cx}" y="{cy}" width="176" height="44" rx="7" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.1"/>'
+            f'{accent_bar}'
+            f'<text x="{cx + 12}" y="{cy + 18}" font-size="9.5" font-weight="700" fill="#2A211C">{pat_id}</text>'
+            f'<text x="{cx + 12}" y="{cy + 34}" font-size="8.8" fill="#5A4D44">{html.escape(topic)}</text>'
         )
 
     return f"""
     <div class="visual-card">
-      <div class="visual-caption">USPTO GenAI Patent Surge (2023–Oct 2026), Top LLM Filers &amp; Real Claim Clusters</div>
-      <svg viewBox="0 0 580 368" class="deck-svg" role="img" aria-label="USPTO GenAI patent filings surging from 939 in 2023 to 4187 in Jan-Oct 2026, top filers SAP, Google, IBM, and six active patent clusters">
+      <div class="visual-caption">U.S. Patent Office Text-and-Image AI Surge (2023–Oct 2026), Top Filers &amp; Claim Clusters</div>
+      <svg viewBox="0 0 580 368" class="deck-svg" role="img" aria-label="U.S. Patent Office text-and-image AI filings surging from 939 in 2023 to 4187 in Jan-Oct 2026, top filers SAP, Google, IBM, and six active patent clusters">
         <rect x="0" y="0" width="580" height="368" rx="10" fill="#FFFDF9"/>
 
-        <!-- Top Left: Bar Chart -->
-        <text x="16" y="24" font-size="11.2" font-weight="700" fill="#2A211C">USPTO GenAI Filings (2023–Oct 2026)</text>
-        <rect x="16" y="34" width="90" height="20" rx="5" fill="#F6E5DE" stroke="#B84A27"/>
-        <text x="61" y="47.5" text-anchor="middle" font-size="9" font-weight="700" fill="#B84A27">+84% YoY</text>
-        <rect x="114" y="34" width="114" height="20" rx="5" fill="#EFE6D8" stroke="#C8B9A4"/>
-        <text x="171" y="47.5" text-anchor="middle" font-size="9" font-weight="700" fill="#2A211C">9.99% Peak Share</text>
+        <!-- Top Left: Bar Chart (Single Focal Rust Bar for Jan-Oct 26) -->
+        <text x="16" y="24" font-size="10.8" font-weight="700" fill="#2A211C">U.S. Text-and-Image AI Filings (2023–26)</text>
+        <rect x="16" y="34" width="94" height="20" rx="5" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="63" y="47.5" text-anchor="middle" font-size="8.9" font-weight="700" fill="#2A211C">+84% / Year</text>
+        <rect x="118" y="34" width="118" height="20" rx="5" fill="#EFE6D8" stroke="#C8B9A4"/>
+        <text x="177" y="47.5" text-anchor="middle" font-size="8.9" font-weight="700" fill="#2A211C">9.99% Peak Share</text>
 
         <line x1="22" y1="178" x2="318" y2="178" stroke="#2A211C" stroke-width="1.4"/>
         {"".join(bars_svg)}
 
-        <!-- Top Right: Top 2026 LLM Filers -->
+        <!-- Top Right: Top 2026 AI Text Model Filers -->
         <rect x="336" y="18" width="228" height="178" rx="8" fill="#FAF6F0" stroke="#DDD0BD"/>
-        <text x="350" y="40" font-size="10.6" font-weight="700" fill="#2A211C">Top 2026 LLM Patent Filers</text>
+        <text x="350" y="40" font-size="10.4" font-weight="700" fill="#2A211C">Top 2026 AI Text Model Filers</text>
         <text x="350" y="56" font-size="8.8" fill="#5A4D44">Enterprise incumbents filing early claims</text>
         {"".join(filer_svg)}
-        <text x="350" y="182" font-size="8.6" font-weight="600" fill="#B84A27">Claims focus on routing &amp; basic prompts</text>
+        <text x="350" y="182" font-size="8.6" font-weight="600" fill="#5A4D44">Claims focus on routing &amp; basic prompts</text>
 
         <!-- Bottom: Active Claim Clusters -->
         <line x1="16" y1="212" x2="564" y2="212" stroke="#E5D9C7" stroke-width="1"/>
-        <text x="16" y="234" font-size="10.8" font-weight="700" fill="#2A211C">Inspected Active USPTO Patent &amp; Publication Clusters</text>
-        <text x="564" y="234" text-anchor="end" font-size="8.8" font-weight="700" fill="#B84A27">Rust = Proof &amp; Isolation Frontier</text>
+        <text x="16" y="234" font-size="10.5" font-weight="700" fill="#2A211C">Inspected U.S. Patent Office Active Claim Clusters</text>
+        <text x="564" y="234" text-anchor="end" font-size="8.6" font-weight="600" fill="#5A4D44">Left Bar = Proof &amp; Isolation Frontier</text>
         {"".join(cluster_svg)}
       </svg>
     </div>
@@ -1058,18 +1107,18 @@ def _svg_strategic_playbook() -> str:
         (
             "For Founders",
             "#B84A27",
-            "#F6E5DE",
+            "#2A211C",
             [
                 ("01", "Own a Hard Limit", "Build where model scale", "cannot erase the wall."),
                 ("02", "Ship Proof Bundles", "Pair every action with", "signed test replay logs."),
-                ("03", "File System IP", "Patent deterministic walls,", "not fragile prompt text."),
+                ("03", "File System Patents", "Patent deterministic walls,", "not fragile prompt text."),
             ],
             "Win: Compounding Trust",
         ),
         (
             "For Enterprise Buyers",
             "#2A211C",
-            "#EFE6D8",
+            "#2A211C",
             [
                 ("01", "Demand Hard Walls", "Require locked sandboxes", "and narrow key brokers."),
                 ("02", "Audit the Grader", "Reject raw accuracy; ask", "for balanced error scores."),
@@ -1080,9 +1129,9 @@ def _svg_strategic_playbook() -> str:
         (
             "For Investors",
             "#5A4D44",
-            "#FAF6F0",
+            "#5A4D44",
             [
-                ("01", "Avoid Thin Wrappers", "Skip prompt UIs wiped out", "by the next model release."),
+                ("01", "Avoid Thin Wrappers", "Skip prompt screens lost", "in the next model release."),
                 ("02", "Back Whitespace", "Fund proof-carrying exec,", "graders, and diff gates."),
                 ("03", "Price Lock-In", "Value owned run ledgers", "that survive model swaps."),
             ],
@@ -1091,26 +1140,26 @@ def _svg_strategic_playbook() -> str:
     ]
     col_svg: list[str] = []
     col_x = [16, 196, 376]
-    for idx, (title, accent, soft_bg, items, footer) in enumerate(cols):
+    for idx, (title, header_bg, badge_bg, items, footer) in enumerate(cols):
         cx = col_x[idx]
         rows_svg: list[str] = []
         for r_idx, (num, head, l1, l2) in enumerate(items):
             ry = 82 + r_idx * 70
             rows_svg.append(
                 f'<rect x="{cx + 8}" y="{ry}" width="152" height="60" rx="6" fill="#FFFDF9" stroke="#DDD0BD"/>'
-                f'<rect x="{cx + 14}" y="{ry + 8}" width="20" height="15" rx="4" fill="{accent}"/>'
-                f'<text x="{cx + 24}" y="{ry + 18.5}" text-anchor="middle" font-size="8.4" font-weight="700" fill="#FFFDF9">{num}</text>'
-                f'<text x="{cx + 40}" y="{ry + 19}" font-size="9.6" font-weight="700" fill="#2A211C">{html.escape(head)}</text>'
-                f'<text x="{cx + 14}" y="{ry + 36}" font-size="8.6" fill="#5A4D44">{html.escape(l1)}</text>'
-                f'<text x="{cx + 14}" y="{ry + 49}" font-size="8.6" fill="#5A4D44">{html.escape(l2)}</text>'
+                f'<rect x="{cx + 14}" y="{ry + 8}" width="20" height="15" rx="4" fill="#EFE6D8"/>'
+                f'<text x="{cx + 24}" y="{ry + 18.5}" text-anchor="middle" font-size="8.4" font-weight="700" fill="#2A211C">{num}</text>'
+                f'<text x="{cx + 40}" y="{ry + 19}" font-size="9.5" font-weight="700" fill="#2A211C">{html.escape(head)}</text>'
+                f'<text x="{cx + 14}" y="{ry + 36}" font-size="8.5" fill="#5A4D44">{html.escape(l1)}</text>'
+                f'<text x="{cx + 14}" y="{ry + 49}" font-size="8.5" fill="#5A4D44">{html.escape(l2)}</text>'
             )
         col_svg.append(
-            f'<rect x="{cx}" y="40" width="168" height="298" rx="9" fill="{soft_bg}" stroke="{accent}" stroke-width="1.3"/>'
-            f'<rect x="{cx}" y="40" width="168" height="32" rx="9" fill="{accent}"/>'
+            f'<rect x="{cx}" y="40" width="168" height="298" rx="9" fill="#FAF6F0" stroke="#DDD0BD" stroke-width="1.2"/>'
+            f'<rect x="{cx}" y="40" width="168" height="32" rx="9" fill="{header_bg}"/>'
             f'<text x="{cx + 84}" y="60.5" text-anchor="middle" font-size="10.8" font-weight="700" fill="#FFFDF9">{html.escape(title)}</text>'
             f'{"".join(rows_svg)}'
-            f'<rect x="{cx + 8}" y="298" width="152" height="28" rx="6" fill="{accent}"/>'
-            f'<text x="{cx + 84}" y="315.5" text-anchor="middle" font-size="8.9" font-weight="700" fill="#FFFDF9">{html.escape(footer)}</text>'
+            f'<rect x="{cx + 8}" y="298" width="152" height="28" rx="6" fill="{badge_bg}"/>'
+            f'<text x="{cx + 84}" y="315.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#FAF6F0">{html.escape(footer)}</text>'
         )
 
     return f"""
@@ -1140,9 +1189,9 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "title": "AI Agents 2026–2030: Research Frontier, Startups, Patents & Whitespace",
             "thesis": "Fluency is now abundant; the next five years of durable enterprise value belong to systems that prove multi-step actions stayed safe and accurate.",
             "bullets": [
-                "Across 9 engineering fields, 36 active startups, and 4,187 Jan–Oct 2026 USPTO GenAI filings, capital has crowded around demos while core control layers remain open.",
-                "Every production agent failure traces back to 6 permanent system limits that larger model weights cannot repeal on their own.",
-                "This deck maps the full landscape from first principles so founders, buyers, and investors can separate thin wrappers from compounding moats.",
+                "Across 9 engineering fields, 36 active startups, and 4,187 Jan–Oct 2026 U.S. Patent Office text-and-image AI filings, capital crowds demos while control layers stay open.",
+                "Every production agent failure traces back to 6 permanent system limits that larger model weights cannot repeal alone.",
+                "This briefing maps the full landscape from first principles so founders, buyers, and investors separate thin wrappers from compounding moats.",
             ],
             "deep_why": "Why do billions in AI model investment still leave enterprise teams unable to trust automated multi-step software workers?",
             "stat_value": "9 Fields · 36 Firms",
@@ -1161,8 +1210,8 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "title": "How an AI Agent Loop Actually Works in Plain Words",
             "thesis": "An AI agent is not a mysterious mind; it is a four-step software loop pairing a text-predicting model with locked tools and independent checks.",
             "bullets": [
-                "On each turn, the software sends a working block of rules, history, and tool output to the model, which selects one structured command.",
-                "That command runs inside a locked sandbox box so an error cannot touch production files, billing records, or private credentials.",
+                "Each turn sends a working block of rules, history, and tool output to the model, which selects one structured command.",
+                "That command runs inside an isolated computer box so a mistake cannot touch production files, billing records, or private keys.",
                 "An independent checker grades the resulting files or numbers; the loop repeats until checks pass or a human approves the proof bundle.",
             ],
             "deep_why": "Which part of the four-step loop actually causes production failures when a team moves from single-turn chat to multi-step work?",
@@ -1178,7 +1227,7 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "title": "Six Hard Limits That Larger Models Alone Cannot Repeal",
             "thesis": "Bigger models improve single-step text replies, yet six physical, security, and feedback limits remain permanent systems engineering laws.",
             "bullets": [
-                "Rework & Waiting and No Hard Wall persist whenever changing line 1 forces 6.5x repeated math or prompt rules share one stream with hostile text.",
+                "Rework & Waiting and No Hard Wall persist whenever changing line 1 forces 6.5x repeated math or rules share one stream with hostile text.",
                 "Bad Grader Score and Late Signal persist whenever rubber-stamp checkers report 78.2% raw scores or teams wait until step 40 to inspect work.",
                 "Missing Facts and Narrow Tries persist whenever parallel writers overwrite shared files or retries keep a broken first guess in view.",
             ],
@@ -1203,7 +1252,7 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "stat_value": "9 Fields · 27 Probs",
             "stat_label": "Three concrete open engineering problems in every stack layer",
             "visual_html": _svg_nine_fields_27_problems(),
-            "notes": "Highlight the burnt-rust cells (F2 Tools & Sandboxes, F4 Evals & Graders, F7 Human Review) — these three domains hold the widest commercial whitespace.",
+            "notes": "Highlight the burnt-rust accent bars (F2 Tools & Sandboxes, F4 Evals & Graders, F7 Human Review) — these three domains hold the widest commercial whitespace.",
         },
         # ---------------- ACT 2: STARTUPS (Slides 05-08) ----------------
         {
@@ -1214,7 +1263,7 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "thesis": "Academic papers prove narrow mechanisms on clean benchmarks, while startups must survive messy permissions, billing caps, and legacy tools.",
             "bullets": [
                 "University labs publish breakthroughs on search trees, memory graphs, and verification math, usually tested on static offline datasets.",
-                "Production startups fail when they copy a paper's prompt loop without building tenant isolation, replayable logs, and operator stop switches.",
+                "Production startups stall when they copy a paper's prompt loop without tenant isolation, replayable logs, and operator stop switches.",
                 "The strongest 2025–2026 companies translate one hard-limit theorem directly into a narrow, auditable enterprise control plane.",
             ],
             "deep_why": "What breaks during the handoff from a reproducible academic paper to a multi-tenant enterprise software product?",
@@ -1232,10 +1281,10 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "icon": "ecosystem",
             "kicker": "Market Map",
             "title": "Nine-Category Startup Ecosystem Map (2025–2026)",
-            "thesis": "Thirty-six leading startups now map directly onto the nine engineering fields, revealing intense crowding in coding UIs and model serving.",
+            "thesis": "Thirty-six leading startups now map directly onto the nine engineering fields, revealing intense crowding in coding screens and model serving.",
             "bullets": [
                 "Memory (Letta, Mem0, Zep, Sentra), Sandboxes (E2B, Daytona, Modal, Runloop), and Orchestration (LangGraph, CrewAI, Temporal, Google ADK) anchor the runtime.",
-                "Evals (Braintrust, Langfuse, Arize, Promptfoo), Coding Agents (Cursor, Cognition, Poolside, Factory), and Review Gates (Graphite, CodeRabbit, Greptile, Qodo) fight for developer workflows.",
+                "Evals (Braintrust, Langfuse, Arize, Promptfoo), Coding Agents (Cursor, Cognition, Poolside, Factory), and Review Gates (Graphite, CodeRabbit, Greptile, Qodo) compete for developer workflows.",
                 "Post-Training (Prime Intellect, Tinker, OpenPipe, SkyRL), Serving (vLLM, SGLang, Fireworks, Together), and Security (Lakera, Protect AI, Patronus, CalypsoAI) form the compute and defense base.",
             ],
             "deep_why": "When 36 well-funded startups already cover every box on the market map, why do enterprise deployments still stall in pilot?",
@@ -1251,26 +1300,26 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "title": "Sandboxes & Execution: Containment vs. Replayable Proof",
             "thesis": "Current sandbox startups excel at fast container startup and isolation, yet none bundle narrow key brokering with signed replayable proof.",
             "bullets": [
-                "E2B, Daytona, Modal, and Runloop cluster in the high-containment quadrant, giving agents fast disposable boxes that cut host escapes from 38% to 1.5%.",
+                "E2B, Daytona, Modal, and Runloop cluster in high containment, giving agents fast isolated computer boxes that cut host escapes from 38% to 1.5%.",
                 "Passive observability loggers sit in the lower-right: they record what went wrong after an unsafe command already executed.",
-                "The top-right quadrant — Proof-Carrying Execution pairing locked boxes, scoped credentials, and SHA-256 replay logs — remains wide open.",
+                "The top-right quadrant — Proof-Carrying Execution pairing locked boxes, scoped credentials, and tamper-proof fingerprint replay logs — remains wide open.",
             ],
-            "deep_why": "Why do CISOs still block sandboxed agents even when the code runs inside an isolated cloud container?",
+            "deep_why": "Why do security leaders still block sandboxed agents even when the code runs inside an isolated computer box?",
             "stat_value": "38% -> 1.5%",
             "stat_label": "Escape drop from locked walls; replay proof enables sign-off",
             "visual_html": _svg_sandbox_quadrant(),
-            "notes": "Highlight the empty top-right box in burnt rust. Containment stops immediate damage, while replayable proof satisfies enterprise compliance audits.",
+            "notes": "Highlight the open top-right target box. Containment stops immediate damage, while replayable proof satisfies enterprise compliance audits.",
         },
         {
             "act": "Act 2 · Startups",
             "icon": "memory",
             "kicker": "Category Deep Dive · Memory",
             "title": "Memory & Context: Flat Notes vs. Self-Edited Files vs. Governed Graphs",
-            "thesis": "Enterprise memory is shifting from unstructured chat dumps toward time-aware graphs that track fact expiry, source hashes, and tenant walls.",
+            "thesis": "Enterprise memory is shifting from unstructured chat dumps toward time-aware graphs that track fact expiry, source fingerprints, and tenant walls.",
             "bullets": [
                 "Flat notes grow every turn, re-read outdated prices or policies, and mix unrelated logs until the working block overflows.",
                 "Self-edited summary files shrink prompt length, yet silent overwrites erase audit history and break multi-user permission boundaries.",
-                "Time-aware governed graphs stamp every fact with valid dates, pinned source hashes, and per-tenant read gates so agents cite verifiable state.",
+                "Time-aware governed graphs stamp every fact with valid dates, pinned source fingerprints, and per-tenant read gates so agents cite verifiable state.",
             ],
             "deep_why": "Why does an agent with access to ten thousand company documents still quote last quarter's cancelled policy to a customer?",
             "stat_value": "3 Memory Tiers",
@@ -1305,13 +1354,13 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "bullets": [
                 "Freezing fixed rules at the top of a 12-turn session cuts repeated prompt math by 84.6%, dropping workload from 245,000 words to 37,800 words.",
                 "Logging exact word-piece IDs instead of re-encoding raw text speeds multi-turn training replay by 7.15x and removes silent ID mismatch bugs.",
-                "Decoupling slow tool tasks into an asynchronous training queue lifts accelerator utilization from 29% lockstep waiting past 90% active use.",
+                "Decoupling slow tool tasks into a background parallel training queue lifts chip utilization from 29% lockstep waiting past 90% active use.",
             ],
             "deep_why": "How can two startups running the exact same base model show a 6x difference in gross margin on identical enterprise workflows?",
             "stat_value": "84.6% · 7.15× · >90%",
-            "stat_label": "Saved prompt math · Exact-ID replay speedup · Async chip use",
+            "stat_label": "Saved prompt math · Exact-ID replay · Background parallel use",
             "visual_html": _svg_training_serving_economics(),
-            "notes": "Tie these three numbers directly to gross margin: thin wrappers bleed compute on unfrozen prompts and idle GPUs; disciplined systems keep 60–75% software margins.",
+            "notes": "Tie these three numbers directly to gross margin: thin wrappers bleed compute on unfrozen prompts and idle compute chips; disciplined systems keep 60–75% software margins.",
         },
         {
             "act": "Act 3 · Economics",
@@ -1330,19 +1379,19 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "visual_html": _svg_human_review_control(),
             "notes": "Connect this to Graphite, CodeRabbit, Greptile, and Qodo: review throughput is the real speed limit of software engineering, not code generation speed.",
         },
-        # ---------------- ACT 4: WHITESPACE & IP (Slides 12-15) ----------------
+        # ---------------- ACT 4: WHITESPACE & PATENTS (Slides 12-15) ----------------
         {
-            "act": "Act 4 · Whitespace & IP",
+            "act": "Act 4 · Whitespace & Patents",
             "icon": "canyon",
             "kicker": "The Structural Gap",
             "title": "The Whitespace Canyon: Where Every Current Category Still Breaks",
             "thesis": "Point tools solve isolated slices of the agent loop, leaving an unbridged canyon between fast execution, verified grading, and human sign-off.",
             "bullets": [
                 "Sandbox vendors isolate containers without verifying business outputs; eval vendors score logs without enforcing live permission walls.",
-                "Enterprise buyers are forced to stitch together five separate vendors, breaking replayable audit trails at every handoff boundary.",
+                "Enterprise buyers must stitch together five separate vendors, breaking replayable audit trails at every handoff boundary.",
                 "Crossing the canyon requires one connected operating plane where isolation, balanced grading, and human proof bundles share one ledger.",
             ],
-            "deep_why": "Why does assembling five best-of-breed point tools still leave enterprises with an un-auditable agent stack?",
+            "deep_why": "Why does assembling five point tools still leave enterprises with an un-auditable agent stack?",
             "stat_value": "The Canyon",
             "stat_label": "Unbridged gap between isolated execution and signed audit proof",
             "visual_html": render_embedded_image_card(
@@ -1353,7 +1402,7 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "notes": "Let the visual breathe here. This is the pivot from diagnosing today's fragmented market to pinpointing exact investable whitespace.",
         },
         {
-            "act": "Act 4 · Whitespace & IP",
+            "act": "Act 4 · Whitespace & Patents",
             "icon": "heatmap",
             "kicker": "Category Matrix",
             "title": "Whitespace & Crowding Heatmap Across All Nine Categories",
@@ -1370,40 +1419,40 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "notes": "Walk across the burnt-rust 'Open' cells in the right column. Those four rows represent the highest-conviction whitespace for 2026–2030.",
         },
         {
-            "act": "Act 4 · Whitespace & IP",
+            "act": "Act 4 · Whitespace & Patents",
             "icon": "patent_surge",
             "kicker": "Patent Intelligence",
-            "title": "USPTO GenAI Patent Surge & Active Claim Clusters (2023–2026)",
-            "thesis": "USPTO GenAI filings surged 4.5x from 939 in 2023 to 4,187 in Jan–Oct 2026 (+84% YoY), led by enterprise incumbents SAP, Google, and IBM.",
+            "title": "U.S. Patent Office Text-and-Image AI Surge & Active Claim Clusters",
+            "thesis": "U.S. Patent Office text-and-image AI filings surged 4.5x from 939 in 2023 to 4,187 in Jan–Oct 2026 (+84% year-over-year), led by SAP, Google, and IBM.",
             "bullets": [
-                "Annual USPTO GenAI filings climbed from 939 (2023) to 1,141 (2024), 2,754 (2025), and 4,187 through October 2026, reaching a 9.99% peak filing share.",
-                "Top 2026 LLM patent filers — SAP (35), Google (35), and IBM (33) — are locking down prompt routing, basic guardrails, and enterprise connectors.",
+                "Annual U.S. Patent Office text-and-image AI filings climbed from 939 (2023) to 1,141 (2024), 2,754 (2025), and 4,187 through October 2026 (9.99% peak share).",
+                "Top 2026 AI text model patent filers — SAP (35), Google (35), and IBM (33) — are locking down prompt routing, basic guardrails, and enterprise connectors.",
                 "Active clusters including US12412138B1, US12450494B1, US12111859B2, US12346713B1, US20250165890A1, and US20260017525A1 show rising focus on isolation and audit logs.",
             ],
-            "deep_why": "What are SAP, Google, and IBM patenting today, and where do startups still have clean freedom to file defensible systems IP?",
+            "deep_why": "What are SAP, Google, and IBM patenting today, and where do startups still have clean freedom to file defensible systems patent rights?",
             "stat_value": "4,187 Filings (+84%)",
-            "stat_label": "Jan–Oct 2026 USPTO GenAI surge · 9.99% peak filing share",
+            "stat_label": "Jan–Oct 2026 U.S. Patent Office surge · 9.99% peak filing share",
             "visual_html": _svg_uspto_patent_surge(),
-            "notes": "Cite the exact USPTO figures and real patent/publication numbers. Emphasize that incumbents are filing early, yet deterministic proof-carrying control planes remain thinly claimed.",
+            "notes": "Cite the exact U.S. Patent Office figures and real patent/publication numbers. Emphasize that incumbents are filing early, yet deterministic proof-carrying control planes remain thinly claimed.",
         },
         {
-            "act": "Act 4 · Whitespace & IP",
+            "act": "Act 4 · Whitespace & Patents",
             "icon": "patent_shield",
-            "kicker": "Defensible IP Map",
-            "title": "Patent Terrain: Crowded Claims vs. Open Defensible IP",
-            "thesis": "Prompt templates and generic chat routing are crowded and brittle; defensible IP lives in deterministic walls, balanced graders, and signed ledgers.",
+            "kicker": "Defensible Patent Map",
+            "title": "Patent Terrain: Crowded Claims vs. Open Defensible Patent Rights",
+            "thesis": "Prompt templates and generic chat routing are crowded and brittle; defensible patent rights live in deterministic walls, balanced graders, and signed ledgers.",
             "bullets": [
                 "Crowded claim zones cover prompt formatting, basic tool selection, and surface-level text filters that expire when base models upgrade.",
-                "Open defensible IP zones protect cross-plane mechanisms: key-brokered sandboxes, exact-ID replay logs, and false-pass-bounded grading loops.",
-                "Startups that patent verifiable execution and audit protocols build real freedom to operate before enterprise incumbents consolidate the stack.",
+                "Open patent protection zones cover cross-plane mechanisms: key-brokered sandboxes, exact-ID replay logs, and false-pass-bounded grading loops.",
+                "Startups that patent verifiable execution and audit protocols build durable freedom to operate before enterprise incumbents consolidate the stack.",
             ],
             "deep_why": "Why do software patents on prompt chains lose value in twelve months while patents on deterministic verification protocols compound for a decade?",
-            "stat_value": "Open IP Frontier",
+            "stat_value": "Open Patent Frontier",
             "stat_label": "Deterministic walls + exact-ID ledgers + proof-carrying diffs",
             "visual_html": render_embedded_image_card(
                 "landscape-patent-terrain-25d.jpg",
-                "2.5D Coffee-Cream terrain map contrasting crowded patent ridges with open defensible IP valleys",
-                "Figure 4 · Patent Terrain: Crowded Prompt Claims vs. Open Defensible Systems IP",
+                "2.5D Coffee-Cream terrain map contrasting crowded patent ridges with open defensible patent valleys",
+                "Figure 4 · Patent Terrain: Crowded Prompt Claims vs. Open Defensible Patent Protection",
             ),
             "notes": "Contrast surface-level prompt filings with systems-level mechanisms tied directly to the 6 hard limits.",
         },
@@ -1413,15 +1462,15 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "icon": "moat_layers",
             "kicker": "Value-Chain Economics",
             "title": "Value-Chain Margin Shift: Thin Wrappers vs. Compounding Moats",
-            "thesis": "As base model prices fall, gross margin migrates away from thin prompt interfaces toward systems of record that own verified run ledgers.",
+            "thesis": "As base model prices fall, gross margin migrates away from thin prompt screens toward systems of record that own verified run ledgers.",
             "bullets": [
-                "Thin wrappers that only format prompts or call model APIs suffer margin compression every time a base model absorbs their features natively.",
-                "Compounding moats accumulate four durable assets: tenant isolation policies, domain-specific automated checkers, replayable audit trails, and verified run history.",
+                "Thin wrappers that only format prompts or call remote model services suffer margin compression whenever a base model absorbs their features natively.",
+                "Compounding moats accumulate four durable assets: tenant isolation policies, domain automated checkers, replayable audit trails, and verified run history.",
                 "When a company swaps underlying AI models, thin wrappers get replaced while the verification and governance plane stays anchored.",
             ],
             "deep_why": "Which layer of the AI agent stack keeps pricing power even if base model inference prices drop another 90%?",
             "stat_value": "Margin Migration",
-            "stat_label": "Value shifts from thin prompt UIs to verified governance planes",
+            "stat_label": "Value shifts from thin prompt screens to verified control planes",
             "visual_html": render_embedded_image_card(
                 "landscape-compounding-moat-25d.jpg",
                 "2.5D Coffee-Cream illustration comparing eroding thin wrappers against compounding verification moats",
@@ -1436,7 +1485,7 @@ def build_landscape_slides() -> list[dict[str, Any]]:
             "title": "Next 3–5 Years Horizon: 2026 → 2028 → 2030",
             "thesis": "The market will move from ad-hoc chat pilots in 2026 to mandatory sandboxed execution in 2028 and audited proof-carrying standards by 2030.",
             "bullets": [
-                "2026 (Pilot & Fragmentation): Teams experiment with 36+ point tools while security reviews block unverified writes in finance, code, and legal.",
+                "2026 (Pilot & Fragmentation): Teams test 36+ point tools while security reviews block unverified writes in finance, code, and legal.",
                 "2028 (Consolidation & Hard Walls): Locked sandboxes, narrow key brokers, and balanced graders become baseline procurement checkboxes.",
                 "2030 (Proof-Carrying Standard): Insurers, regulators, and enterprise buyers mandate signed proof bundles and replayable audit ledgers for every automated action.",
             ],
@@ -1508,7 +1557,8 @@ def build_deck_html(
     for idx, slide in enumerate(slides):
         num = idx + 1
         bullets_html = "\n".join(
-            f"<li>{html.escape(b)}</li>" for b in slide["bullets"]
+            f'<li>{_takeaway_bullet_icon(idx, b_idx)}<span class="takeaway-text">{html.escape(b)}</span></li>'
+            for b_idx, b in enumerate(slide["bullets"])
         )
         icon_html = _slide_header_icon(slide["icon"])
         slide_sections.append(
@@ -1612,7 +1662,7 @@ def build_deck_html(
       padding: 10px 20px;
       background: var(--espresso);
       color: var(--cream);
-      border-bottom: 2px solid var(--rust);
+      border-bottom: 1px solid #4A3D35;
     }}
 
     .brand-group {{
@@ -1624,8 +1674,9 @@ def build_deck_html(
     }}
 
     .brand-tag {{
-      background: var(--rust);
+      background: rgba(250, 246, 240, 0.14);
       color: var(--cream);
+      border: 1px solid rgba(250, 246, 240, 0.25);
       padding: 3px 8px;
       border-radius: 4px;
       font-family: var(--font-mono);
@@ -1670,13 +1721,14 @@ def build_deck_html(
     }}
 
     .ctrl-btn-primary {{
-      background: var(--rust);
-      border-color: var(--rust);
-      color: #FFFDF9;
+      background: var(--cream);
+      border-color: var(--cream);
+      color: var(--espresso);
     }}
 
     .ctrl-btn-primary:hover {{
-      background: #9E3D1E;
+      background: var(--cream-deep);
+      border-color: var(--cream-deep);
     }}
 
     .controls-group {{
@@ -1697,7 +1749,7 @@ def build_deck_html(
     }}
 
     .progress-track {{
-      height: 4px;
+      height: 3px;
       background: #D9CCB9;
       width: 100%;
     }}
@@ -1705,7 +1757,7 @@ def build_deck_html(
     .progress-fill {{
       height: 100%;
       width: {100.0 / total:.2f}%;
-      background: linear-gradient(90deg, var(--rust) 0%, #D2603B 100%);
+      background: var(--espresso);
       transition: width 0.22s ease;
     }}
 
@@ -1769,9 +1821,9 @@ def build_deck_html(
     }}
 
     .act-pill {{
-      background: var(--rust-soft);
-      color: var(--rust);
-      border: 1px solid rgba(184, 74, 39, 0.28);
+      background: var(--cream-deep);
+      color: var(--espresso);
+      border: 1px solid var(--border);
       font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
@@ -1825,27 +1877,44 @@ def build_deck_html(
       font-size: 15px;
       line-height: 1.48;
       color: var(--espresso-muted);
-      margin: 0 0 15px;
+      margin: 0 0 16px;
       padding-left: 13px;
       border-left: 3px solid var(--rust);
     }}
 
     .slide-bullets {{
+      list-style: none;
       margin: 0 0 16px;
-      padding-left: 18px;
+      padding-left: 0;
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 10px;
     }}
 
     .slide-bullets li {{
-      font-size: 14.1px;
-      line-height: 1.48;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      line-height: 1.46;
       color: var(--espresso);
     }}
 
-    .slide-bullets li::marker {{
-      color: var(--rust);
+    .takeaway-icon {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--cream-deep);
+      border: 1px solid #D4C6B3;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }}
+
+    .takeaway-text {{
+      flex: 1;
     }}
 
     .deep-why-box {{
@@ -1864,7 +1933,7 @@ def build_deck_html(
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--rust);
+      color: var(--espresso-muted);
       margin-bottom: 4px;
     }}
 
@@ -1899,7 +1968,7 @@ def build_deck_html(
       font-family: var(--font-mono);
       font-size: 16.8px;
       font-weight: 700;
-      color: #F6C5B2;
+      color: var(--cream);
       white-space: nowrap;
     }}
 
@@ -1953,7 +2022,7 @@ def build_deck_html(
       margin-top: 14px;
       padding: 11px 15px;
       background: #FFFDF9;
-      border: 1px dashed var(--rust);
+      border: 1px dashed var(--border);
       border-radius: 8px;
     }}
 
@@ -1965,7 +2034,7 @@ def build_deck_html(
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
-      color: var(--rust);
+      color: var(--espresso);
       text-transform: uppercase;
       letter-spacing: 0.05em;
       margin-bottom: 4px;
@@ -2042,7 +2111,7 @@ def build_deck_html(
       z-index: 100;
       width: min(440px, 94vw);
       background: var(--cream);
-      border-left: 2px solid var(--rust);
+      border-left: 2px solid var(--espresso);
       box-shadow: -14px 0 36px rgba(42, 33, 28, 0.24);
       padding: 20px 22px 24px;
       overflow-y: auto;
@@ -2068,7 +2137,7 @@ def build_deck_html(
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--rust);
+      color: var(--espresso-muted);
       margin-bottom: 3px;
     }}
 
@@ -2095,8 +2164,8 @@ def build_deck_html(
 
     .glossary-close-btn:hover {{
       background: var(--cream-deep);
-      border-color: var(--rust);
-      color: var(--rust);
+      border-color: var(--espresso);
+      color: var(--espresso);
     }}
 
     .glossary-drawer-intro {{
@@ -2117,7 +2186,7 @@ def build_deck_html(
     .glossary-item {{
       background: var(--paper);
       border: 1px solid var(--border);
-      border-left: 3px solid var(--rust);
+      border-left: 3px solid var(--espresso);
       border-radius: 8px;
       padding: 10px 12px;
     }}
@@ -2357,6 +2426,7 @@ def audit_deck_html(deck_html: str) -> dict[str, Any]:
     """Verify exact 18 slides, zero external CDN URLs, and zero editorial violations."""
     slide_count = len(re.findall(r'<section class="slide"\s', deck_html))
     header_icon_count = len(re.findall(r'<span class="header-icon"', deck_html))
+    takeaway_icon_count = len(re.findall(r'<span class="takeaway-icon"', deck_html))
     embedded_img_count = len(re.findall(r'<img src="data:image/jpeg;base64,', deck_html))
     deck_svg_count = len(re.findall(r'class="deck-svg"', deck_html))
 
@@ -2383,6 +2453,7 @@ def audit_deck_html(deck_html: str) -> dict[str, Any]:
     return {
         "slides": slide_count,
         "header_icons": header_icon_count,
+        "takeaway_icons": takeaway_icon_count,
         "embedded_25d_illustrations": embedded_img_count,
         "inline_deck_svgs": deck_svg_count,
         "external_urls": external_urls,
@@ -2398,7 +2469,7 @@ def export_landscape_keynote_deck(
     deck_html = build_deck_html(
         badge_text="KEYNOTE DECK",
         deck_title="AI Agents 2026–2030 · Frontier, Startups, Patents & Whitespace",
-        deck_subtitle="18-slide visual-first keynote mapping 9 engineering fields, 36 startups, USPTO patent clusters, and open whitespace.",
+        deck_subtitle="18-slide visual-first keynote mapping 9 engineering fields, 36 startups, U.S. Patent Office claim clusters, and open whitespace.",
         footer_left="Agent OS Platform · State of the Field, Startups, Patents & Whitespace",
         sibling_links=[
             ("Investor Deck", "agent-os-investor-deck.html"),

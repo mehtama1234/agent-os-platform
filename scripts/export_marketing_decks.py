@@ -2283,74 +2283,469 @@ def parse_markdown_to_html(md_text: str) -> tuple[str, list[dict[str, Any]], str
     return "\n".join(html_parts), toc, doc_title
 
 
-def _make_wp_figure(filename: str, alt: str, caption: str) -> str:
+def _make_wp_figure(
+    filename: str,
+    alt: str,
+    caption: str,
+    *,
+    extra_class: str = "",
+    focal_metric: str = "",
+    focal_label: str = "",
+) -> str:
     uri = embed_illustration_b64(filename)
+    cls = f"wp-figure {extra_class}".strip()
+    metric_html = ""
+    if focal_metric:
+        metric_html = (
+            '<div class="wp-figure-callout">'
+            f'<span class="wp-focal-num">{html.escape(focal_metric)}</span>'
+            f'<span class="wp-focal-label">{html.escape(focal_label)}</span>'
+            "</div>"
+        )
     return (
-        '<figure class="wp-figure">'
+        f'<figure class="{cls}">'
         f'<img src="{uri}" alt="{html.escape(alt)}">'
+        f"{metric_html}"
         f"<figcaption>{html.escape(caption)}</figcaption>"
         "</figure>\n"
     )
 
 
+def _wp_field_icon_svg(field_num: int) -> str:
+    """Return a crisp 24x24 Coffee-Cream & Espresso editorial SVG icon for Fields 01-09."""
+    icons: dict[int, str] = {
+        1: (
+            '<rect x="4" y="3" width="16" height="5" rx="1.5" fill="#2A211C"/>'
+            '<rect x="4" y="10" width="16" height="4" rx="1.2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
+            '<rect x="4" y="16" width="12" height="4" rx="1.2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
+            '<circle cx="19" cy="18" r="1.8" fill="#B84A27"/>'
+        ),
+        2: (
+            '<path d="M12 3 L19 6 V11.5 C19 16 16 19.3 12 21 C8 19.3 5 16 5 11.5 V6 Z" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5" stroke-linejoin="round"/>'
+            '<rect x="9.2" y="10.8" width="5.6" height="4.8" rx="1" fill="#2A211C"/>'
+            '<path d="M10.4 10.8 V9.3 A1.6 1.6 0 0 1 13.6 9.3 V10.8" fill="none" stroke="#2A211C" stroke-width="1.4"/>'
+            '<circle cx="12" cy="13.2" r="0.9" fill="#B84A27"/>'
+        ),
+        3: (
+            '<circle cx="5.5" cy="6.5" r="2.3" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
+            '<circle cx="5.5" cy="12" r="2.3" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
+            '<circle cx="5.5" cy="17.5" r="2.3" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.4"/>'
+            '<path d="M8 6.5 L14.5 11 M8 12 L14.5 12 M8 17.5 L14.5 13" stroke="#5A4D44" stroke-width="1.3"/>'
+            '<rect x="14.8" y="8.5" width="6.2" height="7" rx="1.5" fill="#2A211C"/>'
+            '<circle cx="17.9" cy="12" r="1.3" fill="#B84A27"/>'
+        ),
+        4: (
+            '<line x1="12" y1="4" x2="12" y2="19" stroke="#2A211C" stroke-width="1.5"/>'
+            '<line x1="5" y1="8" x2="19" y2="8" stroke="#2A211C" stroke-width="1.5"/>'
+            '<path d="M5 8 L3.2 13.5 H6.8 Z M19 8 L17.2 13.5 H20.8 Z" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.2" stroke-linejoin="round"/>'
+            '<line x1="8" y1="19" x2="16" y2="19" stroke="#2A211C" stroke-width="1.6" stroke-linecap="round"/>'
+            '<circle cx="12" cy="8" r="1.6" fill="#B84A27"/>'
+        ),
+        5: (
+            '<circle cx="5" cy="12" r="2.2" fill="#2A211C"/>'
+            '<path d="M7.2 12 H11.5 L15.5 7 H19" fill="none" stroke="#2A211C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<path d="M11.5 12 L15.5 17 H19" fill="none" stroke="#5A4D44" stroke-width="1.4" stroke-dasharray="2 2" stroke-linecap="round"/>'
+            '<circle cx="19" cy="7" r="2" fill="#B84A27"/>'
+            '<path d="M17.5 15.5 L20.5 18.5 M20.5 15.5 L17.5 18.5" stroke="#5A4D44" stroke-width="1.3" stroke-linecap="round"/>'
+        ),
+        6: (
+            '<path d="M18.5 10.5 A6.8 6.8 0 0 0 6.5 7.5" fill="none" stroke="#2A211C" stroke-width="1.6" stroke-linecap="round"/>'
+            '<polyline points="6.2,4.5 6.2,8 9.7,8" fill="none" stroke="#2A211C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<path d="M5.5 13.5 A6.8 6.8 0 0 0 17.5 16.5" fill="none" stroke="#2A211C" stroke-width="1.6" stroke-linecap="round"/>'
+            '<polyline points="17.8,19.5 17.8,16 14.3,16" fill="none" stroke="#2A211C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<circle cx="12" cy="12" r="2.1" fill="#B84A27"/>'
+        ),
+        7: (
+            '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5"/>'
+            '<line x1="7.5" y1="8.5" x2="14.5" y2="8.5" stroke="#5A4D44" stroke-width="1.4" stroke-linecap="round"/>'
+            '<line x1="7.5" y1="12" x2="12" y2="12" stroke="#5A4D44" stroke-width="1.4" stroke-linecap="round"/>'
+            '<polyline points="12.5,14.8 14.6,16.8 18.2,12.4" fill="none" stroke="#B84A27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+        ),
+        8: (
+            '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5"/>'
+            '<rect x="9.5" y="9.5" width="5" height="5" rx="0.8" fill="#2A211C"/>'
+            '<path d="M9.5 3.5 V6.5 M14.5 3.5 V6.5 M9.5 17.5 V20.5 M14.5 17.5 V20.5 M3.5 9.5 H6.5 M3.5 14.5 H6.5 M17.5 9.5 H20.5 M17.5 14.5 H20.5" stroke="#5A4D44" stroke-width="1.4" stroke-linecap="round"/>'
+            '<circle cx="12" cy="12" r="1.1" fill="#B84A27"/>'
+        ),
+        9: (
+            '<path d="M4 6.2 C7 5 9.8 5.2 12 6.8 C14.2 5.2 17 5 20 6.2 V18.5 C17 17.4 14.2 17.6 12 19 C9.8 17.6 7 17.4 4 18.5 Z" fill="#EFE6D8" stroke="#2A211C" stroke-width="1.5" stroke-linejoin="round"/>'
+            '<line x1="12" y1="6.8" x2="12" y2="19" stroke="#2A211C" stroke-width="1.4"/>'
+            '<line x1="6.5" y1="10" x2="9.8" y2="10" stroke="#5A4D44" stroke-width="1.3" stroke-linecap="round"/>'
+            '<line x1="14.2" y1="10" x2="17.5" y2="10" stroke="#5A4D44" stroke-width="1.3" stroke-linecap="round"/>'
+            '<circle cx="15.8" cy="13.8" r="1.5" fill="#B84A27"/>'
+        ),
+    }
+    inner = icons.get(field_num, icons[1])
+    return (
+        f'<span class="wp-field-icon" aria-hidden="true">'
+        f'<svg viewBox="0 0 24 24" width="22" height="22" focusable="false">{inner}</svg>'
+        "</span>"
+    )
+
+
+def _svg_wp_field01_rework_savings() -> str:
+    """Field 01 inline SVG data graph: 12-turn rework savings (245k vs 37.8k = 84.6% saved)."""
+    return """
+    <figure class="wp-figure wp-data-figure">
+      <div class="visual-card">
+        <div class="visual-card-head">
+          <span class="visual-caption">Field 01 Data · 12-Turn Repeated Math Comparison</span>
+          <span class="visual-focal-pill">84.6% saved</span>
+        </div>
+        <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Bar chart comparing 245,000 recomputed word pieces when line 1 changes each turn against 37,800 word pieces with a frozen top, saving 84.6 percent">
+          <rect x="0" y="0" width="640" height="226" rx="10" fill="#FFFDF9"/>
+
+          <text x="24" y="28" font-size="11.5" font-weight="700" fill="#2A211C">Recomputed Word Pieces Across a 12-Turn Agent Session</text>
+          <text x="616" y="28" text-anchor="end" font-size="10.2" fill="#5A4D44">Lower is faster and cheaper</text>
+
+          <!-- Bar 1: Unfrozen -->
+          <text x="24" y="68" font-size="11" font-weight="600" fill="#2A211C">Changing line 1 each turn</text>
+          <text x="24" y="84" font-size="9.6" fill="#5A4D44">Live clock or counter at top</text>
+          <rect x="212" y="54" width="280" height="28" rx="6" fill="#EFE6D8"/>
+          <rect x="212" y="54" width="280" height="28" rx="6" fill="#5A4D44"/>
+          <text x="504" y="72" font-size="11.5" font-weight="700" fill="#2A211C">245.0k word pieces</text>
+
+          <!-- Bar 2: Frozen -->
+          <text x="24" y="128" font-size="11" font-weight="600" fill="#2A211C">Frozen fixed rules at top</text>
+          <text x="24" y="144" font-size="9.6" fill="#5A4D44">Appends new outputs at bottom</text>
+          <rect x="212" y="114" width="280" height="28" rx="6" fill="#EFE6D8"/>
+          <rect x="212" y="114" width="43" height="28" rx="6" fill="#2A211C"/>
+          <text x="266" y="132" font-size="11.5" font-weight="700" fill="#2A211C">37.8k word pieces</text>
+          <text x="386" y="132" font-size="11.5" font-weight="700" fill="#B84A27">(84.6% saved · 6.5x less)</text>
+
+          <!-- Axis ticks -->
+          <line x1="212" y1="158" x2="492" y2="158" stroke="#DDD0BD" stroke-width="1"/>
+          <text x="212" y="172" font-size="9.4" fill="#5A4D44">0</text>
+          <text x="352" y="172" text-anchor="middle" font-size="9.4" fill="#5A4D44">122.5k</text>
+          <text x="492" y="172" text-anchor="end" font-size="9.4" fill="#5A4D44">245.0k</text>
+
+          <!-- Footer strip -->
+          <rect x="24" y="186" width="592" height="26" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Keeping opening rules byte-identical preserves saved turn math instead of redoing every prior turn.</text>
+        </svg>
+      </div>
+      <figcaption>Graph 1 · Deterministic turn-rework math from Lab 02 (245.0k vs. 37.8k recomputed word pieces).</figcaption>
+    </figure>
+    """
+
+
+def _svg_wp_field02_escape_drop() -> str:
+    """Field 02 inline SVG data graph: Hidden-command escape rate drop (38.0% -> 1.5%)."""
+    return """
+    <figure class="wp-figure wp-data-figure">
+      <div class="visual-card">
+        <div class="visual-card-head">
+          <span class="visual-caption">Field 02 Data · Hidden-Command Escape Rate</span>
+          <span class="visual-focal-pill">38.0% → 1.5%</span>
+        </div>
+        <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Bar chart showing hidden-command escape rate dropping from 38.0 percent with text-only rules to 1.5 percent with outside locked isolation">
+          <rect x="0" y="0" width="640" height="226" rx="10" fill="#FFFDF9"/>
+
+          <text x="24" y="28" font-size="11.5" font-weight="700" fill="#2A211C">Share of Hidden-Text Attacks That Escape Control</text>
+          <text x="616" y="28" text-anchor="end" font-size="10.2" fill="#5A4D44">Scale: 0% to 50% escape rate</text>
+
+          <!-- Bar 1: Text-only rules -->
+          <text x="24" y="68" font-size="11" font-weight="600" fill="#2A211C">Text-only prompt rules</text>
+          <text x="24" y="84" font-size="9.6" fill="#5A4D44">Rules share stream with web text</text>
+          <rect x="212" y="54" width="280" height="28" rx="6" fill="#EFE6D8"/>
+          <rect x="212" y="54" width="213" height="28" rx="6" fill="#5A4D44"/>
+          <text x="436" y="72" font-size="11.5" font-weight="700" fill="#2A211C">38.0% escaped</text>
+
+          <!-- Bar 2: Outside sandbox -->
+          <text x="24" y="128" font-size="11" font-weight="600" fill="#2A211C">Outside locked sandbox</text>
+          <text x="24" y="144" font-size="9.6" fill="#5A4D44">Keys held outside by gatekeeper</text>
+          <rect x="212" y="114" width="280" height="28" rx="6" fill="#EFE6D8"/>
+          <rect x="212" y="114" width="9" height="28" rx="4" fill="#2A211C"/>
+          <text x="232" y="132" font-size="11.5" font-weight="700" fill="#B84A27">1.5% escaped</text>
+          <text x="326" y="132" font-size="10.8" font-weight="600" fill="#5A4D44">(96% drop in escapes)</text>
+
+          <!-- Axis ticks -->
+          <line x1="212" y1="158" x2="492" y2="158" stroke="#DDD0BD" stroke-width="1"/>
+          <text x="212" y="172" font-size="9.4" fill="#5A4D44">0%</text>
+          <text x="352" y="172" text-anchor="middle" font-size="9.4" fill="#5A4D44">25%</text>
+          <text x="492" y="172" text-anchor="end" font-size="9.4" fill="#5A4D44">50%</text>
+
+          <!-- Footer strip -->
+          <rect x="24" y="186" width="592" height="26" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Enforcing file, network, and key limits outside the model stream blocks attacks that written rules miss.</text>
+        </svg>
+      </div>
+      <figcaption>Graph 2 · Security boundary test from Labs 01 and 07 (38.0% text-only vs. 1.5% isolated sandbox).</figcaption>
+    </figure>
+    """
+
+
+def _svg_wp_field04_grader_audit() -> str:
+    """Field 04 inline SVG data graph: Raw accuracy vs balanced grader score (78.2% vs 0.000)."""
+    return """
+    <figure class="wp-figure wp-data-figure">
+      <div class="visual-card">
+        <div class="visual-card-head">
+          <span class="visual-caption">Field 04 Data · Raw Pass Score vs. Balanced Grader Check</span>
+          <span class="visual-focal-pill">78.2% vs. 0.000</span>
+        </div>
+        <svg viewBox="0 0 640 226" class="deck-svg" role="img" aria-label="Comparison showing a rubber-stamp grader reports 78.2 percent raw accuracy while scoring 0.000 on balanced error checking">
+          <rect x="0" y="0" width="640" height="226" rx="10" fill="#FFFDF9"/>
+
+          <text x="24" y="28" font-size="11.5" font-weight="700" fill="#2A211C">Why Plain Pass Accuracy Hides a Rubber-Stamp Grader</text>
+          <text x="616" y="28" text-anchor="end" font-size="10.2" fill="#5A4D44">Same always-pass grader</text>
+
+          <!-- Bar 1: Raw accuracy -->
+          <text x="24" y="68" font-size="11" font-weight="600" fill="#2A211C">Raw pass accuracy</text>
+          <text x="24" y="84" font-size="9.6" fill="#5A4D44">Counts easy passes, hides fakes</text>
+          <rect x="224" y="54" width="276" height="28" rx="6" fill="#EFE6D8"/>
+          <rect x="224" y="54" width="216" height="28" rx="6" fill="#5A4D44"/>
+          <text x="452" y="72" font-size="11.5" font-weight="700" fill="#2A211C">78.2% raw score</text>
+
+          <!-- Bar 2: Balanced error score -->
+          <text x="24" y="128" font-size="11" font-weight="600" fill="#2A211C">Balanced error score</text>
+          <text x="24" y="144" font-size="9.6" fill="#5A4D44">Tests both real passes and fakes</text>
+          <rect x="224" y="114" width="276" height="28" rx="6" fill="#EFE6D8"/>
+          <rect x="224" y="114" width="5" height="28" rx="2.5" fill="#B84A27"/>
+          <text x="240" y="132" font-size="11.5" font-weight="700" fill="#B84A27">0.000 true skill</text>
+          <text x="348" y="132" font-size="10.6" font-weight="600" fill="#5A4D44">(zero ability to catch fakes)</text>
+
+          <!-- Axis ticks -->
+          <line x1="224" y1="158" x2="500" y2="158" stroke="#DDD0BD" stroke-width="1"/>
+          <text x="224" y="172" font-size="9.4" fill="#5A4D44">0.000</text>
+          <text x="362" y="172" text-anchor="middle" font-size="9.4" fill="#5A4D44">0.500</text>
+          <text x="500" y="172" text-anchor="end" font-size="9.4" fill="#5A4D44">1.000 (100%)</text>
+
+          <!-- Footer strip -->
+          <rect x="24" y="186" width="592" height="26" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+          <text x="320" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Auditing graders on planted fakes exposes blind spots before teams ship broken checks.</text>
+        </svg>
+      </div>
+      <figcaption>Graph 3 · Balanced grader audit from Lab 07 (78.2% raw accuracy vs. 0.000 balanced error score).</figcaption>
+    </figure>
+    """
+
+
+def _svg_wp_field06_training_speedup() -> str:
+    """Field 06 inline SVG data graph: Training speedup 7.15x and chip use >90%."""
+    return """
+    <figure class="wp-figure wp-data-figure">
+      <div class="visual-card">
+        <div class="visual-card-head">
+          <span class="visual-caption">Field 06 Data · Shared-Turn Speedup &amp; Chip Use</span>
+          <span class="visual-focal-pill">7.15× speedup · &gt;90% chip use</span>
+        </div>
+        <svg viewBox="0 0 640 278" class="deck-svg" role="img" aria-label="Two-panel chart showing merging shared turns cuts training work by 7.15 times and bounded parallel queues lift chip use from 29 percent to over 90 percent">
+          <rect x="0" y="0" width="640" height="278" rx="10" fill="#FFFDF9"/>
+
+          <!-- Top panel: Training work -->
+          <text x="24" y="26" font-size="11.2" font-weight="700" fill="#2A211C">1. Repeated Training Work Across Multi-Turn Runs</text>
+
+          <text x="24" y="56" font-size="10.6" font-weight="600" fill="#5A4D44">Re-encoding every turn</text>
+          <rect x="212" y="42" width="280" height="22" rx="5" fill="#EFE6D8"/>
+          <rect x="212" y="42" width="280" height="22" rx="5" fill="#5A4D44"/>
+          <text x="504" y="57" font-size="11" font-weight="700" fill="#2A211C">7.15x baseline work</text>
+
+          <text x="24" y="90" font-size="10.6" font-weight="600" fill="#2A211C">Merged exact-ID turns</text>
+          <rect x="212" y="76" width="280" height="22" rx="5" fill="#EFE6D8"/>
+          <rect x="212" y="76" width="39" height="22" rx="5" fill="#2A211C"/>
+          <text x="262" y="91" font-size="11" font-weight="700" fill="#2A211C">1.00x work</text>
+          <text x="336" y="91" font-size="11" font-weight="700" fill="#B84A27">(7.15x faster)</text>
+
+          <!-- Divider -->
+          <line x1="24" y1="116" x2="616" y2="116" stroke="#E5D9C7" stroke-width="1"/>
+
+          <!-- Bottom panel: Chip use -->
+          <text x="24" y="142" font-size="11.2" font-weight="700" fill="#2A211C">2. Active Training Chip Use (Rollouts vs. Weight Updates)</text>
+
+          <text x="24" y="172" font-size="10.6" font-weight="600" fill="#5A4D44">Lock-step waiting</text>
+          <rect x="212" y="158" width="280" height="22" rx="5" fill="#EFE6D8"/>
+          <rect x="212" y="158" width="81" height="22" rx="5" fill="#9E8B7B"/>
+          <text x="304" y="173" font-size="11" font-weight="700" fill="#5A4D44">29% active (~70% idle)</text>
+
+          <text x="24" y="206" font-size="10.6" font-weight="600" fill="#2A211C">Bounded parallel queue</text>
+          <rect x="212" y="192" width="280" height="22" rx="5" fill="#EFE6D8"/>
+          <rect x="212" y="192" width="258" height="22" rx="5" fill="#2A211C"/>
+          <text x="480" y="207" font-size="11.2" font-weight="700" fill="#B84A27">&gt;90% active</text>
+
+          <!-- Footer strip -->
+          <rect x="24" y="234" width="592" height="28" rx="6" fill="#FAF6F0" stroke="#DDD0BD"/>
+          <text x="320" y="252" text-anchor="middle" font-size="10" font-weight="600" fill="#5A4D44">Exact word-piece records merge shared turns while bounded queues keep training chips working.</text>
+        </svg>
+      </div>
+      <figcaption>Graph 4 · Training throughput math from Lab 06 (7.15× merged-turn speedup and &gt;90% active chip use).</figcaption>
+    </figure>
+    """
+
+
+WP_FIELD_VISUALS: tuple[dict[str, Any], ...] = (
+    {
+        "num": 1,
+        "image": "field-memory-context-25d.jpg",
+        "alt": "Field 01 illustration showing frozen opening prompt rules, tiered tool pointers, and hybrid search",
+        "caption": "Field 01 Visual Anchor · Frozen Prompt Tops, Pointer-Backed Logs & Authority-Ranked Search",
+        "focal_metric": "84.6% less rework",
+        "focal_label": "245k → 37.8k word pieces · 30.3% → 90.0% multi-step search hit rate",
+        "data_svg": _svg_wp_field01_rework_savings,
+    },
+    {
+        "num": 2,
+        "image": "field-security-walls-25d.jpg",
+        "alt": "Field 02 illustration showing throwaway locked sandboxes, external key gatekeepers, and exit checks",
+        "caption": "Field 02 Visual Anchor · On-Demand Tool Manuals, Locked Sandboxes & External Key Gatekeepers",
+        "focal_metric": "38.0% → 1.5%",
+        "focal_label": "Hidden-command escape rate with outside isolation · 89.6% smaller tool input",
+        "data_svg": _svg_wp_field02_escape_drop,
+    },
+    {
+        "num": 3,
+        "image": "field-multiagent-control-25d.jpg",
+        "alt": "Field 03 illustration showing many read-only scout agents feeding one single writer with a stall counter",
+        "caption": "Field 03 Visual Anchor · Many Read-Only Scouts, One Single Writer & Separate Goal vs. Progress Lists",
+        "focal_metric": "15× token burn",
+        "focal_label": "Avoided when replacing free-form multi-agent chat with single-writer locks",
+        "data_svg": None,
+    },
+    {
+        "num": 4,
+        "image": "plane2-harbor-evals-25d.jpg",
+        "alt": "Field 04 illustration showing locked post-run test cages and balanced grader audits",
+        "caption": "Field 04 Visual Anchor · Consecutive-Run Gates, Balanced Grader Audits & Locked Private Test Cages",
+        "focal_metric": "78.2% vs. 0.000",
+        "focal_label": "Raw pass accuracy vs. balanced error score on a rubber-stamp grader",
+        "data_svg": _svg_wp_field04_grader_audit,
+    },
+    {
+        "num": 5,
+        "image": "field-search-compute-25d.jpg",
+        "alt": "Field 05 illustration showing step checks, fresh-context pivots, and cheap-to-expensive stage gates",
+        "caption": "Field 05 Visual Anchor · Early Step Checks, Fresh-Context Pivots & Cheap-to-Expensive Stage Gates",
+        "focal_metric": "5:1 rerun trap",
+        "focal_label": "Broken by clearing anchored guesses and enforcing ordered cheap stage gates",
+        "data_svg": None,
+    },
+    {
+        "num": 6,
+        "image": "plane3-scottyrl-flywheel-25d.jpg",
+        "alt": "Field 06 illustration showing failure-trace editing, exact word-piece ID logging, and parallel training queues",
+        "caption": "Field 06 Visual Anchor · Failure-Trace Editing, Exact Word-Piece ID Logs & Bounded Parallel Queues",
+        "focal_metric": "7.15× speedup",
+        "focal_label": "Shared-turn merge gain · >90% active chip use vs. 29% lock-step waiting",
+        "data_svg": _svg_wp_field06_training_speedup,
+    },
+    {
+        "num": 7,
+        "image": "plane4-human-trust-25d.jpg",
+        "alt": "Field 07 illustration showing small proof-carrying review diffs, stakes routing, and replayable history",
+        "caption": "Field 07 Visual Anchor · Small Proof-Carrying Diffs, Stakes-Based Ask-vs-Act & Time-Travel Replay",
+        "focal_metric": "31 queued diffs/day",
+        "focal_label": "Review backlog avoided by shipping small scoped diffs with compact proof packets",
+        "data_svg": None,
+    },
+    {
+        "num": 8,
+        "image": "landscape-compounding-moat-25d.jpg",
+        "alt": "Field 08 illustration showing automated patch pruning on upgrades and split prompt-reading vs writing pools",
+        "caption": "Field 08 Visual Anchor · Automated Upgrade Patch Pruning, Split Read/Write Pools & Chip Cost Envelopes",
+        "focal_metric": "11% wasted overhead",
+        "focal_label": "Removed by deleting old model workarounds on every upgrade cycle",
+        "data_svg": None,
+    },
+    {
+        "num": 9,
+        "image": "landscape-2030-horizon-25d.jpg",
+        "alt": "Field 09 illustration showing predictable abstention, merge-time understanding checks, and readable handoffs",
+        "caption": "Field 09 Visual Anchor · Predictable Reliability, Merge-Time Understanding Checks & Readable Handoffs",
+        "focal_metric": "62.3% → 95.0%",
+        "focal_label": "Browser click reliability with visual + page-structure cues under layout shifts",
+        "data_svg": None,
+    },
+)
+
+
+def _inject_field_visual_anchors(body_html: str) -> str:
+    """Inject editorial SVG icons, 1-to-1 2.5D illustrations, and 4 inline SVG data graphs into Fields 01-09."""
+    # Overview 4-plane illustration before the Deep End-to-End Analysis section
+    overview_fig = _make_wp_figure(
+        "big-picture-4plane-os-25d.jpg",
+        "Agent OS four connected system parts across all nine engineering fields",
+        "Overview Figure · Four Connected System Parts Organizing All Nine Engineering Fields",
+        extra_class="wp-overview-figure",
+    )
+    body_html, overview_count = re.subn(
+        r"(<h2\b[^>]*>[^<]*Deep End-to-End Analysis)",
+        overview_fig + r"\1",
+        body_html,
+        count=1,
+    )
+    if overview_count == 0 and "<img " not in body_html:
+        body_html = overview_fig + body_html
+
+    for spec in WP_FIELD_VISUALS:
+        fnum = spec["num"]
+        tag = f"Field {fnum:02d}"
+        icon_html = _wp_field_icon_svg(fnum)
+        fig_html = _make_wp_figure(
+            spec["image"],
+            spec["alt"],
+            spec["caption"],
+            extra_class="wp-field-figure",
+            focal_metric=spec["focal_metric"],
+            focal_label=spec["focal_label"],
+        )
+
+        # Match <h3 ...>Field 0N: ...</h3> plus optional immediate italic subtitle <p class="wp-p"><em>...</em></p>
+        heading_re = re.compile(
+            rf'(<h3\b[^>]*class="wp-h3"[^>]*>)(?P<title>[^<]*\b{re.escape(tag)}\b[^<]*)(</h3>)'
+            rf'(\s*<p class="wp-p"><em>.*?</em></p>)?',
+            re.DOTALL,
+        )
+
+        def _replace_field_heading(match: re.Match[str]) -> str:
+            open_tag = match.group(1).replace('class="wp-h3"', 'class="wp-h3 wp-field-heading"')
+            title_text = match.group("title")
+            close_tag = match.group(3)
+            subtitle = match.group(4) or ""
+            return (
+                f'{open_tag}{icon_html}<span class="wp-field-title-text">{title_text}</span>{close_tag}'
+                f"{subtitle}\n{fig_html}"
+            )
+
+        body_html, matched = heading_re.subn(_replace_field_heading, body_html, count=1)
+
+        # Weave inline SVG data graph inside Fields 01, 02, 04, and 06 right before "4. What Still Breaks Today"
+        # (immediately after "3. Today's Leading Solutions" so the graph sits directly beside the measured proof)
+        data_svg_fn = spec["data_svg"]
+        if matched and data_svg_fn is not None:
+            graph_html = data_svg_fn()
+            # Find the span of this Field section up to the next Field heading or next h2
+            start_m = re.search(rf'class="wp-h3 wp-field-heading"[^>]*>.*?\b{re.escape(tag)}\b', body_html, re.DOTALL)
+            if start_m:
+                sec_start = start_m.start()
+                next_sec_m = re.search(r"<h[23]\b", body_html[start_m.end():])
+                sec_end = start_m.end() + next_sec_m.start() if next_sec_m else len(body_html)
+                section_chunk = body_html[sec_start:sec_end]
+                target_h4 = re.search(r"<h4\b[^>]*>[^<]*4\.\s*What Still Breaks", section_chunk)
+                if target_h4:
+                    insert_at = sec_start + target_h4.start()
+                    body_html = body_html[:insert_at] + "\n" + graph_html + "\n" + body_html[insert_at:]
+                else:
+                    # Fallback: place right after the Field's 2.5D figure
+                    fig_end = section_chunk.find("</figure>")
+                    if fig_end != -1:
+                        insert_at = sec_start + fig_end + len("</figure>")
+                        body_html = body_html[:insert_at] + "\n" + graph_html + "\n" + body_html[insert_at:]
+
+    return body_html
+
+
 def build_whitepaper_html(md_text: str, source_label: str) -> str:
     body_html, toc, doc_title = parse_markdown_to_html(md_text)
 
-    # Embed 2.5D Coffee-Cream illustrations at key architectural milestones if not already in markdown
-    if "<img " not in body_html:
-        placements: list[tuple[str, str, str, str]] = [
-            (
-                r"(<h2\b[^>]*>[^<]*Deep End-to-End Analysis)",
-                "big-picture-4plane-os-25d.jpg",
-                "Agent OS 4-Plane Architecture Overview",
-                "Figure 1 · Agent OS Four Connected Planes Across All Nine Engineering Fields",
-            ),
-            (
-                r"(<h3\b[^>]*>[^<]*Field 02\b)",
-                "plane1-harness-sandbox-25d.jpg",
-                "Plane 1 Locked Sandbox and Execution Harness",
-                "Figure 2 · Plane 1 Safe Execution: Locked Sandboxes, Spending Caps & Narrow Key Brokers",
-            ),
-            (
-                r"(<h3\b[^>]*>[^<]*Field 04\b)",
-                "plane2-harbor-evals-25d.jpg",
-                "Plane 2 Automated Verification and Grading",
-                "Figure 3 · Plane 2 Independent Verification: Balanced Error Scores & Cheat-Tested Boxes",
-            ),
-            (
-                r"(<h3\b[^>]*>[^<]*Field 06\b)",
-                "plane3-scottyrl-flywheel-25d.jpg",
-                "Plane 3 Safe Learning Flywheel",
-                "Figure 4 · Plane 3 Controlled Learning: Exact-ID Run Logs & Bounded Parallel Queues",
-            ),
-            (
-                r"(<h3\b[^>]*>[^<]*Field 07\b)",
-                "plane4-human-trust-25d.jpg",
-                "Plane 4 Human Review and Governance",
-                "Figure 5 · Plane 4 Human Control: Small Diffs, Proof Bundles & Review Budgets",
-            ),
-        ]
-        inserted_any = False
-        for pattern, fname, alt, cap in placements:
-            fig_html = _make_wp_figure(fname, alt, cap)
-            body_html, count = re.subn(pattern, fig_html + r"\1", body_html, count=1)
-            if count:
-                inserted_any = True
-        if not inserted_any:
-            body_html = (
-                _make_wp_figure(
-                    "big-picture-4plane-os-25d.jpg",
-                    "Agent OS 4-Plane Architecture",
-                    "Figure 1 · Agent OS Four-Plane Architecture Across All Nine Engineering Fields",
-                )
-                + body_html
-            )
+    # Inject bespoke per-field SVG icons, 1-to-1 2.5D illustrations (Fields 01-09),
+    # and 4 handcrafted inline SVG data graphs (Fields 01, 02, 04, 06)
+    body_html = _inject_field_visual_anchors(body_html)
 
-    # Inject flagship 9-fields SVG chart before Field 01 or Cross-Field Synthesis
+    # Inject flagship 9-fields SVG summary grid before Cross-Field Synthesis
     nine_fig = (
         '<figure class="wp-figure wp-chart-figure">'
         + _svg_nine_fields_grid()
-        + "<figcaption>Summary Map: All nine engineering fields mapped to their mechanism and root hard limit.</figcaption>"
+        + "<figcaption>Summary Map · All nine engineering fields mapped to their mechanism and root hard limit.</figcaption>"
         + "</figure>\n"
     )
     body_html, injected = re.subn(
@@ -2421,7 +2816,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       background: var(--cream);
       color: var(--espresso);
       font-family: var(--font-sans);
-      line-height: 1.65;
+      line-height: 1.66;
       -webkit-font-smoothing: antialiased;
     }}
 
@@ -2437,7 +2832,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       padding: 10px 24px;
       background: var(--espresso);
       color: var(--cream);
-      border-bottom: 2px solid var(--rust);
+      border-bottom: 1px solid #433730;
     }}
 
     .topbar-left {{
@@ -2449,12 +2844,14 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     }}
 
     .topbar-badge {{
-      background: var(--rust);
-      color: #FFFDF9;
+      background: var(--cream-deep);
+      color: var(--espresso);
       font-family: var(--font-mono);
       font-size: 11px;
+      font-weight: 700;
       padding: 3px 8px;
       border-radius: 4px;
+      letter-spacing: 0.04em;
     }}
 
     .topbar-actions {{
@@ -2466,7 +2863,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
 
     .top-btn {{
       appearance: none;
-      border: 1px solid rgba(250, 246, 240, 0.25);
+      border: 1px solid rgba(250, 246, 240, 0.28);
       background: rgba(250, 246, 240, 0.08);
       color: var(--cream);
       padding: 6px 12px;
@@ -2478,8 +2875,8 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     }}
 
     .top-btn:hover {{ background: rgba(250, 246, 240, 0.18); }}
-    .top-btn-primary {{ background: var(--rust); border-color: var(--rust); color: #FFFDF9; }}
-    .top-btn-primary:hover {{ background: #9E3D1E; }}
+    .top-btn-primary {{ background: var(--cream); border-color: var(--cream); color: var(--espresso); }}
+    .top-btn-primary:hover {{ background: var(--cream-deep); }}
 
     .wp-shell {{
       max-width: 1240px;
@@ -2508,7 +2905,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--rust);
+      color: var(--espresso-muted);
       margin: 0 0 10px;
     }}
 
@@ -2538,22 +2935,23 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     .toc-list a:hover,
     .toc-list a.is-active {{
       background: var(--paper);
-      color: var(--rust);
-      border-left-color: var(--rust);
+      color: var(--espresso);
+      font-weight: 600;
+      border-left-color: var(--espresso);
     }}
 
     .wp-article {{
       background: var(--paper);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 40px 48px 52px;
-      box-shadow: 0 10px 28px rgba(42, 33, 28, 0.06);
+      padding: 42px 48px 54px;
+      box-shadow: 0 10px 28px rgba(42, 33, 28, 0.05);
     }}
 
     .wp-masthead {{
       border-bottom: 2px solid var(--espresso);
       padding-bottom: 22px;
-      margin-bottom: 26px;
+      margin-bottom: 28px;
     }}
 
     .masthead-kicker {{
@@ -2562,13 +2960,13 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--rust);
+      color: var(--espresso-muted);
       margin-bottom: 10px;
     }}
 
     .masthead-title {{
       font-family: var(--font-serif);
-      font-size: 33px;
+      font-size: 34px;
       line-height: 1.18;
       margin: 0 0 14px;
       color: var(--espresso);
@@ -2595,8 +2993,8 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       font-family: var(--font-serif);
       font-size: 24px;
       line-height: 1.25;
-      margin: 34px 0 14px;
-      padding-bottom: 6px;
+      margin: 36px 0 14px;
+      padding-bottom: 7px;
       border-bottom: 1px solid var(--border);
       color: var(--espresso);
       scroll-margin-top: 72px;
@@ -2604,11 +3002,41 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
 
     .wp-h3 {{
       font-family: var(--font-serif);
-      font-size: 18.5px;
+      font-size: 19px;
       line-height: 1.3;
-      margin: 26px 0 10px;
-      color: var(--rust);
+      margin: 28px 0 10px;
+      color: var(--espresso);
       scroll-margin-top: 72px;
+    }}
+
+    .wp-field-heading {{
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 36px 0 12px;
+      padding: 12px 14px;
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--espresso);
+      border-radius: 10px;
+      font-size: 20px;
+      color: var(--espresso);
+    }}
+
+    .wp-field-icon {{
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+    }}
+
+    .wp-field-title-text {{
+      flex: 1 1 auto;
     }}
 
     .wp-h4 {{ font-size: 15.5px; margin: 18px 0 8px; color: var(--espresso); }}
@@ -2640,7 +3068,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       margin: 16px 0;
       padding: 12px 16px;
       background: var(--cream);
-      border-left: 4px solid var(--rust);
+      border-left: 3px solid var(--espresso);
       border-radius: 0 8px 8px 0;
       font-family: var(--font-serif);
       font-style: italic;
@@ -2648,7 +3076,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     }}
 
     .wp-quote p {{ margin: 0; }}
-    .section-rule {{ border: none; border-top: 1px solid var(--border); margin: 28px 0; }}
+    .section-rule {{ border: none; border-top: 1px solid var(--border); margin: 30px 0; }}
 
     .table-wrap {{
       overflow-x: auto;
@@ -2684,32 +3112,64 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
 
     .wp-figure {{
       margin: 20px 0 24px;
-      padding: 12px;
+      padding: 14px;
       background: var(--cream);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
+    }}
+
+    .wp-field-figure {{
+      background: var(--cream);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(42, 33, 28, 0.04);
     }}
 
     .wp-figure img {{
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }}
+
+    .wp-figure-callout {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px 12px;
+      margin-top: 10px;
+      padding: 9px 12px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }}
+
+    .wp-focal-num {{
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--rust);
+      white-space: nowrap;
+    }}
+
+    .wp-focal-label {{
+      font-size: 12.5px;
+      color: var(--espresso-muted);
     }}
 
     .wp-figure figcaption {{
-      margin-top: 8px;
+      margin-top: 9px;
       font-family: var(--font-mono);
       font-size: 11.5px;
       color: var(--espresso-muted);
       text-align: center;
     }}
 
-    .wp-chart-figure {{
+    .wp-chart-figure,
+    .wp-data-figure {{
       padding: 14px 16px;
       background: var(--cream);
       border: 1px solid var(--border);
-      border-top: 3px solid var(--rust);
       border-radius: 12px;
     }}
 
@@ -2720,12 +3180,32 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       padding: 12px 14px;
     }}
 
+    .visual-card-head {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }}
+
     .visual-caption {{
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
       color: var(--espresso);
-      margin: 0 0 8px;
+      margin: 0;
+    }}
+
+    .visual-focal-pill {{
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--rust);
+      background: var(--cream);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
     }}
 
     .deck-svg {{ display: block; width: 100%; height: auto; }}
@@ -2735,9 +3215,9 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       padding: 22px 24px 24px;
       background: var(--cream);
       border: 1px solid var(--border);
-      border-top: 3px solid var(--rust);
+      border-top: 3px solid var(--espresso);
       border-radius: 12px;
-      box-shadow: 0 4px 14px rgba(42, 33, 28, 0.05);
+      box-shadow: 0 4px 14px rgba(42, 33, 28, 0.04);
     }}
 
     .start-here-kicker {{
@@ -2746,7 +3226,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--rust);
+      color: var(--espresso-muted);
       margin-bottom: 6px;
     }}
 
@@ -2767,7 +3247,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
     .wp-glossary-item {{
       background: var(--paper);
       border: 1px solid var(--border);
-      border-left: 3px solid var(--rust);
+      border-left: 3px solid var(--espresso-muted);
       border-radius: 8px;
       padding: 10px 12px;
     }}
@@ -2816,7 +3296,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
       .wp-topbar, .wp-toc {{ display: none !important; }}
       .wp-shell {{ display: block; max-width: none; padding: 0; }}
       .wp-article {{ border: none; box-shadow: none; padding: 0; background: #FFFFFF; }}
-      .wp-h2, .wp-h3 {{ break-after: avoid; page-break-after: avoid; }}
+      .wp-h2, .wp-h3, .wp-field-heading {{ break-after: avoid; page-break-after: avoid; }}
       .wp-figure, .table-wrap, .wp-quote, .code-block, .start-here-card {{ break-inside: avoid; page-break-inside: avoid; }}
       .wp-table {{ font-size: 11px; }}
     }}
@@ -2849,7 +3329,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
         <h1 class="masthead-title">{html.escape(doc_title)}</h1>
         <div class="masthead-meta">
           <span><strong>Source:</strong> <code>{html.escape(source_label)}</code></span>
-          <span><strong>SHA-256:</strong> <code>{source_sha}…</code></span>
+          <span><strong>Source Fingerprint:</strong> <code>{source_sha}…</code></span>
           <span><strong>Mode:</strong> Offline-Ready &amp; Print-Friendly</span>
         </div>
       </header>
@@ -2859,7 +3339,7 @@ def build_whitepaper_html(md_text: str, source_label: str) -> str:
 
       <footer class="wp-footer">
         <span>Agent OS Platform · All 9 Engineering Fields Whitepaper</span>
-        <span>Pinned source <code>{source_sha}</code> · Self-contained HTML5 export</span>
+        <span>Pinned source <code>{source_sha}</code> · Self-contained offline export</span>
       </footer>
     </article>
   </div>
