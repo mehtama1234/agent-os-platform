@@ -708,6 +708,11 @@ def _svg_pilot_timeline() -> str:
 # Markdown-First Slide Deck Loader (docs/decks/*.md Single Source of Truth)
 # ---------------------------------------------------------------------------
 
+try:
+    from scripts.s2s_platform_visuals import PLATFORM_SVG_VISUAL_REGISTRY
+except ImportError:
+    from s2s_platform_visuals import PLATFORM_SVG_VISUAL_REGISTRY  # type: ignore[no-redef]
+
 SVG_VISUAL_REGISTRY: dict[str, Callable[[], str]] = {
     "compounding_error_curve": _svg_compounding_error_curve,
     "six_hard_limits": _svg_six_hard_limits,
@@ -719,6 +724,7 @@ SVG_VISUAL_REGISTRY: dict[str, Callable[[], str]] = {
     "enterprise_roi_bars": _svg_enterprise_roi_bars,
     "governance_flow": _svg_governance_flow,
     "pilot_timeline": _svg_pilot_timeline,
+    **PLATFORM_SVG_VISUAL_REGISTRY,
 }
 
 _SLIDE_HEADER_RE = re.compile(r"^##\s+(?:Slide\s+(\d+):\s*)?(.+?)\s*$", re.MULTILINE)
@@ -3273,23 +3279,65 @@ def export_marketing_artifacts(
         source_label=str(exec_wp_md.relative_to(REPO_ROOT)),
     )
 
+    platform_keynote_md = REPO_ROOT / "docs" / "decks" / "PLATFORM-ARCHITECTURE-SOTA-KEYNOTE.md"
+    platform_wp_md = REPO_ROOT / "docs" / "PLATFORM-ARCHITECTURE-SOTA-WHITEPAPER.md"
+    platform_slides = parse_deck_markdown(platform_keynote_md)
+
+    platform_keynote_html = build_deck_html(
+        badge_text="CONFERENCE KEYNOTE",
+        deck_title="Agent OS · Platform Architecture & State of the Field (2026–2030)",
+        deck_subtitle="System Design, Reusable Modular Building Blocks, and Macro Trends & Subtrends.",
+        footer_left="Agent OS Platform · Architecture & 2026–2030 State of the Field Keynote",
+        sibling_links=[
+            ("Architecture Whitepaper", "agent-os-platform-architecture-sota-whitepaper.html"),
+            ("Startups & Patents Keynote", "agent-os-state-of-field-startups-patents-deck.html"),
+            ("Field Guide Whitepaper", "all-9-fields-whitepaper.html"),
+        ],
+        slides=platform_slides,
+    )
+
+    platform_wp_html = build_whitepaper_html(
+        platform_wp_md.read_text(encoding="utf-8"),
+        source_label=str(platform_wp_md.relative_to(REPO_ROOT)),
+    )
+    # Inject handcrafted Sense-to-Silicon architecture & trend SVGs after key whitepaper chapters
+    for heading_text, svg_key in (
+        ("Why Production Agent Systems Need a Shared Operating Core Instead of Ad-Hoc Scripts", "platform_four_layer_blueprint"),
+        ("Eight Reusable Modular Building Blocks Enforce Every Physical and Security Limit", "modular_building_blocks_grid"),
+        ("One Shared Core Composes Cleanly Into Finance, Software, Research, and Model Audits", "product_composition_matrix"),
+        ("Broader State of the Field (2026–2030): Six Structural Trends and Eighteen Subtrends", "trends_subtrends_horizon_map"),
+    ):
+        escaped_h = html.escape(heading_text)
+        platform_wp_html = re.sub(
+            rf'(<h2\b[^>]*>{re.escape(escaped_h)}</h2>)',
+            lambda m, key=svg_key: f'{m.group(1)}\n<figure class="wp-figure wp-data-figure">{SVG_VISUAL_REGISTRY[key]()}</figure>',
+            platform_wp_html,
+            count=1,
+        )
+
     investor_path = out_dir / "agent-os-investor-deck.html"
     enterprise_path = out_dir / "agent-os-enterprise-deck.html"
     whitepaper_path = out_dir / "all-9-fields-whitepaper.html"
     exec_deck_path = out_dir / "agent-os-executive-deck.html"
     exec_wp_path = out_dir / "agent-os-executive-whitepaper.html"
+    platform_keynote_path = out_dir / "agent-os-platform-architecture-sota-keynote.html"
+    platform_wp_path = out_dir / "agent-os-platform-architecture-sota-whitepaper.html"
 
     investor_bytes = investor_html.encode("utf-8")
     enterprise_bytes = enterprise_html.encode("utf-8")
     whitepaper_bytes = whitepaper_html.encode("utf-8")
     exec_deck_bytes = exec_deck_html.encode("utf-8")
     exec_wp_bytes = exec_wp_html.encode("utf-8")
+    platform_keynote_bytes = platform_keynote_html.encode("utf-8")
+    platform_wp_bytes = platform_wp_html.encode("utf-8")
 
     investor_path.write_bytes(investor_bytes)
     enterprise_path.write_bytes(enterprise_bytes)
     whitepaper_path.write_bytes(whitepaper_bytes)
     exec_deck_path.write_bytes(exec_deck_bytes)
     exec_wp_path.write_bytes(exec_wp_bytes)
+    platform_keynote_path.write_bytes(platform_keynote_bytes)
+    platform_wp_path.write_bytes(platform_wp_bytes)
 
     return {
         "investor_deck": {
@@ -3313,6 +3361,13 @@ def export_marketing_artifacts(
             "slides": len(exec_slides),
             "source": str(exec_deck_md.relative_to(REPO_ROOT)),
         },
+        "platform_architecture_sota_keynote": {
+            "path": str(platform_keynote_path),
+            "bytes": len(platform_keynote_bytes),
+            "sha256": sha256_bytes(platform_keynote_bytes),
+            "slides": len(platform_slides),
+            "source": str(platform_keynote_md.relative_to(REPO_ROOT)),
+        },
         "whitepaper": {
             "path": str(whitepaper_path),
             "bytes": len(whitepaper_bytes),
@@ -3325,12 +3380,18 @@ def export_marketing_artifacts(
             "sha256": sha256_bytes(exec_wp_bytes),
             "source": str(exec_wp_md.relative_to(REPO_ROOT)),
         },
+        "platform_architecture_sota_whitepaper": {
+            "path": str(platform_wp_path),
+            "bytes": len(platform_wp_bytes),
+            "sha256": sha256_bytes(platform_wp_bytes),
+            "source": str(platform_wp_md.relative_to(REPO_ROOT)),
+        },
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Export standalone Sense-to-Silicon Investor Deck, Enterprise Deck, Executive Deck, Executive Whitepaper, and AI Agents Whitepaper."
+        description="Export standalone Sense-to-Silicon decks and whitepapers from canonical Markdown sources."
     )
     parser.add_argument("--whitepaper-md", type=Path, default=DEFAULT_WHITEPAPER_MD)
     parser.add_argument("--investor-md", type=Path, default=DEFAULT_INVESTOR_DECK_MD)

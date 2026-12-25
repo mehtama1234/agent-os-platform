@@ -172,6 +172,26 @@ const startHereCards = landingSections.first_principles.cards.map((card) => ({
 
 const pressKitItems = [
   {
+    mark: "K",
+    category: "Conference Keynote · System Design & SOTA",
+    title: "Platform Architecture, Modular Blocks & 2026–2030 Field Trends",
+    headline: "How eight reusable building blocks power governed agents — and where the field is headed.",
+    description:
+      "Conference-ready Sense-to-Silicon keynote with handcrafted architecture schematics, product composition matrix, silicon stack, and 6 trends × 18 subtrends.",
+    href: "/exports/agent-os-platform-architecture-sota-keynote.html",
+    cta: "Open Architecture & SOTA Keynote",
+  },
+  {
+    mark: "D",
+    category: "Companion Architecture Whitepaper",
+    title: "Agent OS System Design, Reusable Modules & State of the Field",
+    headline: "Deep plain-English system design paired with macro trends and disproof tests.",
+    description:
+      "Standalone cream-and-coffee technical whitepaper compiled directly from docs/PLATFORM-ARCHITECTURE-SOTA-WHITEPAPER.md with inline handcrafted diagrams.",
+    href: "/exports/agent-os-platform-architecture-sota-whitepaper.html",
+    cta: "Read Architecture Whitepaper",
+  },
+  {
     mark: "W",
     category: "Flagship Field Guide Whitepaper",
     title: "How Autonomous Software Agents Actually Work",
